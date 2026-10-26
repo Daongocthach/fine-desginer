@@ -4,10 +4,6 @@ import * as request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/database/prisma.service';
 
-// Keep the test app (with a stubbed database) off the shared dev Redis, where
-// its tag collector would compete with the running server for poll cycles.
-process.env.REDIS_URL = '';
-
 describe('App (e2e)', () => {
   let app: INestApplication;
 
@@ -41,13 +37,5 @@ describe('App (e2e)', () => {
       .expect(200);
     expect(res.body).toHaveProperty('connected');
     expect(res.body).toHaveProperty('models');
-  });
-
-  it('GET /api/health/redis', async () => {
-    const res = await request(app.getHttpServer())
-      .get('/api/health/redis')
-      .expect(200);
-    expect(res.body).toHaveProperty('connected');
-    expect(['up', 'down', 'disabled']).toContain(res.body.status);
   });
 });

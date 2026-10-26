@@ -1,1 +1,1 @@
-export { checkAiHealth, checkBackendHealth, checkRedisHealth } from './health.service'
+export { checkAiHealth, checkBackendHealth } from './health.service'

@@ -2,7 +2,7 @@
 #
 # Mọi image được nạp sẵn từ gói offline (docker load), compose không build và không pull.
 # Cấu hình nằm trong .env cạnh file này (install.sh tạo từ .env.example).
-# Chỉ container "web" mở cổng ra mạng; PostgreSQL và Redis chỉ nằm trong mạng nội bộ của Docker.
+# Chỉ container "web" mở cổng ra mạng; PostgreSQL chỉ nằm trong mạng nội bộ của Docker.
 
 name: fine-designer
 
@@ -31,20 +31,6 @@ services:
       retries: 20
     logging: *logging
 
-  redis:
-    image: ${REDIS_IMAGE:-redis:7-alpine}
-    pull_policy: never
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    logging: *logging
-
   server:
     image: fine-designer/server:${FINE_VERSION:?FINE_VERSION chưa đặt trong .env}
     pull_policy: never
@@ -52,15 +38,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: 3000
       TZ: ${TZ:-Asia/Ho_Chi_Minh}
       DATABASE_URL: postgresql://fine:${POSTGRES_PASSWORD}@postgres:5432/fine_designer
-      REDIS_URL: redis://redis:6379
-      REDIS_KEY_PREFIX: "fine:"
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET chưa đặt trong .env}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
       REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
@@ -124,7 +106,6 @@ networks:
 
 volumes:
   postgres_data:
-  redis_data:
   uploads:
   storage:
   opcua_pki:

@@ -41,7 +41,7 @@ if [ "$BACKUP_VERSION" != "$CURRENT_VERSION" ]; then
   env_set FINE_VERSION "$BACKUP_VERSION"
 fi
 
-dc up -d postgres redis
+dc up -d postgres
 wait_healthy postgres 120 || die "PostgreSQL không chạy"
 
 log "Khôi phục database..."
@@ -59,9 +59,6 @@ for volume in uploads storage; do
     -v "$(volume_name "$volume"):/data" -v "$BACKUP:/backup:ro" \
     "$IMAGE" sh -eu -c "find /data -mindepth 1 -delete && tar -xzf /backup/${volume}.tar.gz -C /data && chown -R 1000:1000 /data"
 done
-
-# Phiên Redis chỉ là cache: xóa để không giữ trạng thái của dữ liệu cũ.
-dc exec -T redis redis-cli FLUSHALL >/dev/null || true
 
 log "Khởi động lại ứng dụng..."
 dc up -d

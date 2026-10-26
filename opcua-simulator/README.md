@@ -28,7 +28,7 @@ Backend có một simulator khác tại `/UA/FineSimulator`, cũng mặc định
 OPCUA_PORT=4841 pnpm dev
 ```
 
-Node của package này có tiền tố `FineSimulator.`; backend dùng node như `ns=1;s=Temperature`. Setpoint của package độc lập là 0–120, khác phạm vi 0–100 của simulator tích hợp. Không dùng lẫn endpoint/NodeId.
+Node của package này có tiền tố `FineSimulator.`; backend dùng node như `ns=1;s=Temperature`. Simulator backend cũng có 50.000 node tải `ns=1;s=FineSimulator.Load.TagNNNNN`, trùng dạng NodeId với node tải của package này nhưng giá trị khác; phân biệt bằng endpoint (`/UA/FineSimulator` và `/FINE/Simulator`). Setpoint của package độc lập là 0–120, khác phạm vi 0–100 của simulator tích hợp. Không dùng lẫn endpoint/NodeId.
 
 ## Cấu hình
 
@@ -61,11 +61,15 @@ lúc khởi động, thường là `1`).
 | --------------------------- | ------- | ---------- | ------------------------------------------------------- |
 | `FineSimulator.Temperature` | Double  | Read       | Tiến dần về Setpoint kèm dao động; giới hạn 0–120 °C    |
 | `FineSimulator.Pressure`    | Double  | Read       | Dao động dạng sin 1–6 bar                               |
-| `FineSimulator.FlowRate`    | Double  | Read       | Dao động 0–100 L/min; về 0 khi dừng                     |
+| `FineSimulator.FlowRate`    | Double  | Read       | Dao động 20–90 L/min khi chạy; về 0 khi dừng            |
 | `FineSimulator.TankLevel`   | Double  | Read       | Dạng tam giác 0–100 %                                   |
 | `FineSimulator.Running`     | Boolean | Read/Write | Bật/dừng mô phỏng                                       |
 | `FineSimulator.Alarm`       | Boolean | Read       | Bật khi Temperature > Setpoint + 10 hoặc TankLevel > 90 |
 | `FineSimulator.Setpoint`    | Double  | Read/Write | Nhiệt độ đặt; chỉ nhận số hữu hạn 0–120                 |
+| `FineSimulator.ProcessArea.Tank.Level`       | Double  | Read | = TankLevel (%); object lồng nhau để thử browse/import đệ quy |
+| `FineSimulator.ProcessArea.Tank.Temperature` | Double  | Read | = Temperature (°C)                                      |
+| `FineSimulator.ProcessArea.Motor.Speed`      | Double  | Read | = FlowRate × 10 (rpm)                                   |
+| `FineSimulator.ProcessArea.Motor.Running`    | Boolean | Read | = Running                                               |
 
 Write không hợp lệ bị từ chối:
 

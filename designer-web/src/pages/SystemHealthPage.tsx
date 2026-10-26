@@ -1,20 +1,14 @@
-import { Bot, Database, MemoryStick, RefreshCw, Server } from 'lucide-react'
+import { Bot, Database, RefreshCw, Server } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { LoadingState } from '@/common/components/feedback'
 import { Button } from '@/common/components/ui/button'
-import { useAiHealth, useBackendHealth, useRedisHealth } from '@/features/system/hooks'
+import { useAiHealth, useBackendHealth } from '@/features/system/hooks'
 import { HealthOverviewBanner } from '@/features/system/components/health/HealthOverviewBanner'
 import { HealthServicesTable } from '@/features/system/components/health/HealthServicesTable'
-import type { RedisStatus } from '@/features/system/types'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 
 const OK_DOT = 'bg-[#10b981]'
 const ERROR_DOT = 'bg-[#f43f5e]'
-const REDIS_STATUS: Record<RedisStatus, { variant: 'active' | 'destructive' | 'offline'; dotClassName: string }> = {
-  up: { variant: 'active', dotClassName: OK_DOT },
-  down: { variant: 'destructive', dotClassName: ERROR_DOT },
-  disabled: { variant: 'offline', dotClassName: 'bg-slate-400' },
-}
 const SERVER_SERVICE_NAME = 'fine-designer-server'
 
 const formatLatency = (latencyMs?: number) => (latencyMs !== undefined ? `${latencyMs} ms` : '--')
@@ -23,18 +17,15 @@ export default function SystemHealthPage() {
   const { t } = useTranslation()
   const backend = useBackendHealth()
   const ai = useAiHealth()
-  const redis = useRedisHealth()
   const health = backend.data
   const aiHealth = ai.data
-  const redisHealth = redis.data
-  const initialLoading = backend.isLoading || ai.isLoading || redis.isLoading
-  const loading = backend.isFetching || ai.isFetching || redis.isFetching
-  const latestTimestamp = Math.max(backend.dataUpdatedAt || 0, ai.dataUpdatedAt || 0, redis.dataUpdatedAt || 0)
+  const initialLoading = backend.isLoading || ai.isLoading
+  const loading = backend.isFetching || ai.isFetching
+  const latestTimestamp = Math.max(backend.dataUpdatedAt || 0, ai.dataUpdatedAt || 0)
   const lastCheckTime = latestTimestamp ? new Date(latestTimestamp).toLocaleTimeString() : ''
   const checking = t('systemHealth.status.checking')
-  const redisStatus = REDIS_STATUS[redisHealth?.status ?? 'down']
 
-  const refresh = () => void Promise.all([backend.refetch(), ai.refetch(), redis.refetch()])
+  const refresh = () => void Promise.all([backend.refetch(), ai.refetch()])
 
   return (
     <DashboardLayout
@@ -152,21 +143,6 @@ export default function SystemHealthPage() {
                     timestamp: aiHealth?.checkedAt ?? new Date().toISOString(),
                   },
                 },
-              },
-              {
-                key: 'redis',
-                icon: MemoryStick,
-                iconClassName: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
-                name: 'Redis',
-                description: redisHealth?.message || t('systemHealth.cards.redisFooter'),
-                status: {
-                  variant: redis.isFetching && !redisHealth ? 'offline' : redisStatus.variant,
-                  dotClassName: redisStatus.dotClassName,
-                  label: redis.isFetching ? checking : t(`systemHealth.redisStatus.${redisHealth?.status ?? 'down'}`),
-                },
-                endpoint: '/api/health/redis',
-                latency: redisHealth?.connected ? `${redisHealth.latencyMs} ms` : '--',
-                details: [{ label: t('systemHealth.cards.role'), value: t('systemHealth.cards.redisRole') }],
               },
             ]}
           />

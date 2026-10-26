@@ -1,6 +1,6 @@
 # FINE Designer Server
 
-Backend NestJS 11 + TypeScript 5.9 + Prisma 6 + PostgreSQL. Cung cấp API designer, phiên runtime riêng theo dự án, OPC UA, WebSocket, screen document, component library, trợ lý Designer và worker build release.
+Backend NestJS 11 + TypeScript 5.9 + Prisma 6 + PostgreSQL. Cung cấp API designer, tài khoản/phiên runtime riêng theo dự án, OPC UA, Modbus TCP (đọc/ghi), biến nội bộ, WebSocket, screen document, component library, cảnh báo/historian/audit log, kết nối database ngoài, trợ lý Designer, endpoint MCP và worker build release.
 
 ## Chạy local
 
@@ -14,17 +14,17 @@ cp .env.example .env
 Đặt DATABASE_URL trỏ đúng database local và thay JWT_SECRET bằng chuỗi ngẫu nhiên tối thiểu 32 ký tự. Sau khi kiểm tra đích kết nối:
 
 ```bash
-docker compose up -d postgres redis
+docker compose up -d postgres
 pnpm prisma:generate
 pnpm prisma:deploy
 pnpm start:dev
 ```
 
-Compose dùng PostgreSQL 17 và Redis 7, cổng 5432/6379. Redis tùy chọn: đặt `REDIS_URL=""` để chạy cache trong process. Seed demo là bước riêng `pnpm prisma:seed`; có ghi lại tài khoản/dữ liệu mẫu, không phải bước nâng cấp database có dữ liệu.
+Compose dùng PostgreSQL 17, cổng 5432. Giá trị tag live nằm trong bộ nhớ của server (một instance, đọc lại sau khi khởi động lại); giá trị biến nội bộ nằm trong bảng `internal_variable_values`. Seed demo là bước riêng `pnpm prisma:seed`; có ghi lại tài khoản/dữ liệu mẫu, không phải bước nâng cấp database có dữ liệu.
 
 Demo từ `prisma/seed.ts`: `admin` / `Admin@123`, `engineer` / `Engineer@123`, `operator` / `Operator@123`. Chỉ dùng dữ liệu này trong local/demo.
 
-API mặc định `http://localhost:3000/api`. `/api/health` là liveness đơn giản, không chứng minh PostgreSQL hay OPC UA hoạt động. `/api/health/ai` và `/api/health/redis` báo trạng thái dịch vụ; Redis down có thể vẫn trả HTTP 200. Swagger `/api/docs` chỉ được đăng ký ngoài production.
+API mặc định `http://localhost:3000/api`. `/api/health` là liveness đơn giản, không chứng minh PostgreSQL hay OPC UA hoạt động. `/api/health/ready` là readiness: trả 503 nếu PostgreSQL không trả lời trong 2 giây. `/api/health/ai` báo trạng thái AI gateway. Swagger `/api/docs` chỉ được đăng ký ngoài production.
 
 ## Kiến trúc request
 
@@ -42,10 +42,16 @@ Bốn guard được đăng ký toàn cục trong `src/app.module.ts`; endpoint 
 | projects, project-members, screens       | Dự án, thành viên, thiết kế, code/symbol/localization qua các controller liên quan |
 | hmi                                      | ScreenDocument, component version, asset, release snapshot                         |
 | release-packages                         | Build, file runtime, export ZIP và import                                          |
-| runtime                                  | Access mode, tài khoản/role/session của dự án và API vận hành                      |
-| datasources, tags                        | Kết nối công nghiệp, tag của dự án và realtime; đang chuyển scope datasource       |
-| database-connections                     | Cấu hình/test database ngoài theo project                                          |
-| designer-agent                           | Hội thoại, AI gateway, validate/apply proposal                                     |
+| runtime                                  | Tài khoản/role/session runtime của dự án, chính sách truy cập theo release, API vận hành |
+| runtime-store                            | Schema PostgreSQL riêng mỗi dự án (`proj_<id>`): tạo khi tạo/import, migrate khi khởi động |
+| datasources, tags                        | Kết nối OPC UA/Modbus TCP, biến nội bộ (`/projects/:projectId/variables`), tag của dự án và realtime |
+| monitoring                               | Cảnh báo theo tag, historian, ack, retention (`MONITORING_ENABLED`, `*_RETENTION_DAYS`) |
+| audit                                    | Nhật ký audit (`/api/audit-logs`, `/api/projects/:projectId/audit-logs`)            |
+| event-handlers                           | Event handler cấp dự án (`/api/projects/:projectId/event-handlers`)                 |
+| database-connections                     | Cấu hình/test database ngoài theo project, schema và truy vấn SELECT cho DATA_TABLE |
+| designer-agent                           | Hội thoại, hàng đợi chat job, AI gateway, validate/apply proposal                   |
+| mcp                                      | Endpoint MCP `/api/mcp` và personal access token `/api/access-tokens` ([MCP](../docs/mcp.md)) |
+| widget-definitions                       | Catalog widget `/api/widget-definitions`                                            |
 | widgets, widget-bindings, widget-actions | Đọc projection; các API ghi rời trả 410                                            |
 
 Tra cứu contract cụ thể tại controller + DTO + service và Swagger. [HMI architecture](../docs/hmi-architecture.md) phân biệt API `/design` đang dùng ở frontend với API `/document`.
@@ -54,7 +60,7 @@ Tra cứu contract cụ thể tại controller + DTO + service và Swagger. [HMI
 
 Access token designer là JWT (mặc định 15 phút). Refresh token ngẫu nhiên nằm trong cookie HttpOnly, database lưu hash SHA-256. Refresh quay vòng token; tái sử dụng token đã dùng thu hồi session. Logout thu hồi session.
 
-Role hệ thống là bảng `roles` + `permissions` + `role_permissions`; quyền dự án là VIEW/EDIT/ADMIN. Tài khoản và role runtime nằm trong bảng riêng, không thay thế tài khoản designer. Chế độ runtime và releaseId được kiểm tra ở server; xem [runtime](../docs/releases-runtime.md).
+Role hệ thống là bảng `roles` + `permissions` + `role_permissions`; quyền dự án là VIEW/EDIT/ADMIN. Role runtime nằm ở `project_runtime_roles` (permission code, màn hình mở đầu); tài khoản, refresh token và lịch sử đăng nhập runtime nằm trong schema riêng của từng dự án `proj_<id>` (RuntimeStore, raw SQL). Tài khoản designer không đăng nhập runtime. Quy tắc truy cập của release active và releaseId được kiểm tra ở server; xem [runtime](../docs/releases-runtime.md).
 
 ## Cấu hình
 
@@ -71,14 +77,22 @@ Nguồn: [.env.example](.env.example), [env.validation.ts](src/config/env.valida
 | `COOKIE_SAME_SITE`, `COOKIE_SECURE`                      | `lax`; secure mặc định true ở production, false ngoài production                                |
 | `TRUST_PROXY`                                            | `0`, số proxy hops 0–10                                                                         |
 | `UPLOAD_DIR`                                             | `uploads`, được phục vụ qua `/uploads/`                                                         |
-| `REDIS_URL`, `REDIS_KEY_PREFIX`                          | Local mặc định `redis://127.0.0.1:6379`, production mặc định tắt; prefix `fine:`                |
 | `OPC_UA_ALLOWED_HOSTS`                                   | Fallback local `localhost,127.0.0.1,::1`; production bắt buộc không rỗng. File mẫu đang đặt `*` |
 | `OPC_UA_SUBSCRIPTIONS_ENABLED`                           | `true`; false dùng polling                                                                      |
+| `MODBUS_ALLOWED_HOSTS`                                   | Fallback local `127.0.0.1`; production bắt buộc. IPv4, CIDR hoặc `*`. File mẫu đặt `*`          |
 | `OPC_UA_SIMULATOR_ENABLED`                               | true ngoài production, false ở production                                                       |
 | `OPC_UA_SIMULATOR_HOST`, `OPC_UA_SIMULATOR_PORT`         | `127.0.0.1`, `4840`                                                                             |
 | `OPC_UA_SIMULATOR_RESOURCE_PATH`                         | `/UA/FineSimulator`                                                                             |
 | `AI_BASE_URL`, `AI_TIMEOUT_MS`                           | `http://127.0.0.1:20128/v1`, `120000`                                                           |
-| `AI_API_KEY`, `AI_API_KEY_FILE`, `AI_MODEL`              | Credential/model gateway, chỉ ở backend; file mẫu chỉ định `.local/9router-api-key`             |
+| `AI_API_KEY`, `AI_API_KEY_FILE`, `AI_MODEL`              | Credential/model gateway, chỉ ở backend. Không đặt key thì ngoài production, với `AI_BASE_URL` local, server tự đọc `.local/9router-api-key` |
+| `AI_REASONING_EFFORT`                                    | Rỗng (mặc định của model) hoặc `none`/`minimal`/`low`/`medium`/`high`                           |
+| `AI_AGENT_LOOP`                                          | `true`; vòng gọi công cụ của Trợ lý                                                             |
+| `AI_ROUTER_PASSWORD`, `AI_ROUTER_PASSWORD_FILE`          | Rỗng; dùng để đọc hạn mức 9Router (`/usage`)                                                     |
+| `MCP_ENABLED`                                            | `true`; false thì `/api/mcp` trả 404                                                            |
+| `ALLOW_REGISTRATION`                                     | Tự đăng ký tài khoản designer; `true` ngoài production, `false` ở production                    |
+| `LOGIN_MAX_FAILURES`                                     | `5` (1–100) lần đăng nhập sai trong 15 phút trước khi tạm khóa                                  |
+| `MONITORING_ENABLED`                                     | `true`; cảnh báo và historian khi dự án RUNNING                                                 |
+| `HISTORY_RETENTION_DAYS`, `ALARM_RETENTION_DAYS`, `AUDIT_RETENTION_DAYS` | `90`, `365`, `365` (1–3650)                                                     |
 | `AI_VISION_MODELS`                                       | Pattern model hỗ trợ ảnh, phân cách dấu phẩy; rỗng dùng danh sách mặc định                      |
 | `DATABASE_CONNECTIONS_ENCRYPTION_KEY`                    | Base64 của đúng 32 byte; thiếu key thì không thể tạo/test kết nối database                      |
 | `RELEASE_STORAGE_DIR`, `RELEASE_WORK_DIR`                | `storage/releases`, `storage/work`                                                              |
@@ -93,9 +107,9 @@ Production không cho wildcard CORS; production hoặc SameSite=None yêu cầu 
 
 ## Live data và simulator
 
-OPC UA subscriptions đẩy thay đổi qua collector/cache → `/api/tag-values/ws`; browser OPC UA dùng `/api/datasource-nodes/ws`. Schema/service datasource hiện chuyển sang projectId; migration 028 thêm mapping ID lịch sử và composite FK để tag cùng project. Controller/consumer đang được cập nhật song song; xem [trạng thái chuyển đổi](../docs/hmi-architecture.md#datasource-đang-chuyển-đổi).
+OPC UA subscriptions/Modbus polling đẩy thay đổi qua collector/cache → `/api/tag-values/ws`; browser OPC UA dùng `/api/datasource-nodes/ws`; cộng tác màn hình dùng `/api/screens/collaboration/ws`. Datasource thuộc project (`/api/projects/:projectId/datasources`, giá trị tag tại `/api/projects/:projectId/tag-values`); migration 028 thêm mapping ID lịch sử và composite FK để tag cùng project. Mỗi site chạy một instance server; giá trị live nằm trong bộ nhớ của nó. Modbus: xem [Modbus TCP](../docs/modbus-tcp.md).
 
-Simulator tích hợp mặc định: `opc.tcp://127.0.0.1:4840/UA/FineSimulator`, anonymous. Các node `ns=1;s=Temperature`, `Pressure`, `Speed`, `Flow`, `Running`, `Alarm`, `Counter`, `Setpoint`; Setpoint ghi được trong khoảng 0–100.
+Simulator tích hợp mặc định: `opc.tcp://127.0.0.1:4840/UA/FineSimulator`, anonymous. Các node `ns=1;s=Temperature`, `Pressure`, `Speed`, `Flow`, `Running`, `Alarm`, `Counter`, `Setpoint`; Setpoint ghi được trong khoảng 0–100. Ngoài ra có 1000 tag live `ns=1;s=Live.Tag0001…Tag1000` và 50.000 tag tải `ns=1;s=FineSimulator.Load.Tag00001…` (nhóm 500).
 
 [Simulator độc lập](../opcua-simulator/README.md) có endpoint/node khác. Chọn cổng khác hoặc tắt simulator tích hợp khi chạy đồng thời.
 
@@ -112,7 +126,7 @@ Reverse proxy phải chuyển `/api` (gồm WebSocket), `/uploads`, `/runtime/`,
 | `pnpm start:dev`                           | Nest watch                                        |
 | `pnpm build`                               | Nest build                                        |
 | `pnpm start:prod`                          | Chạy `dist/main.js`                               |
-| `pnpm test`                                | Jest unit/service tests                           |
+| `pnpm test`, `pnpm test:watch`             | Jest unit/service tests                           |
 | `pnpm test:e2e`                            | Supertest/e2e theo cấu hình test                  |
 | `pnpm lint`, `pnpm format`                 | Có sửa file                                       |
 | `pnpm prisma:generate`                     | Sinh Prisma Client                                |
@@ -121,8 +135,10 @@ Reverse proxy phải chuyển `/api` (gồm WebSocket), `/uploads`, `/runtime/`,
 | `pnpm prisma:seed`                         | Ghi dữ liệu demo                                  |
 | `pnpm bench:tag-values`                    | Benchmark đường realtime                          |
 | `pnpm setup:50k-tags`                      | Script tạo dữ liệu tải; đọc script trước khi chạy |
+| `pnpm modbus:simulator`                    | Modbus TCP simulator `127.0.0.1:5020`             |
+| `pnpm migrate:script-actions`              | Script chuyển đổi action; đọc script trước khi chạy |
 
-Release e2e có ghi dữ liệu: chỉ bật với `RELEASE_E2E=1`, DATABASE_URL local có tên database kết thúc `_test`. E2E dùng storage tạm, tắt simulator và worker tự động. Không dùng database phát triển có dữ liệu quan trọng.
+E2E có ghi dữ liệu chỉ chạy khi bật cờ: `RELEASE_E2E=1` (releases, runtime-accounts; DATABASE_URL localhost có tên database kết thúc `_test`), `HMI_E2E=1` và `DATASOURCES_E2E=1` (DATABASE_URL localhost). E2E dùng storage tạm, tắt Redis, simulator và worker tự động. Không dùng database phát triển có dữ liệu quan trọng.
 
 Ví dụ benchmark không cần database/login:
 
@@ -130,7 +146,7 @@ Ví dụ benchmark không cần database/login:
 pnpm bench:tag-values --tags=10000 --clients=20 --duration=30 --compare-http
 ```
 
-Đọc options trong `scripts/tag-values-benchmark.ts` khi đo polling, Redis hoặc server đang chạy. Không coi con số benchmark là bảo đảm tải production.
+Đọc options trong `scripts/tag-values-benchmark.ts` khi đo polling, subscription hoặc server đang chạy. Không coi con số benchmark là bảo đảm tải production.
 
 ## Chẩn đoán nhanh
 
@@ -141,6 +157,7 @@ pnpm bench:tag-values --tags=10000 --clients=20 --duration=30 --compare-http
 | Runtime yêu cầu reload             | Release active đã thay đổi; tải lại tab                                        |
 | OPC UA không kết nối               | Host allowlist, endpoint, security mode, cổng simulator                        |
 | Không tạo/test database connection | Khóa mã hóa, quyền ADMIN của dự án, host/port/TLS                              |
+| Không có giá trị live              | Host allowlist, endpoint, log `TagValueCollector`                              |
 | 401 hoặc cookie không được gửi     | Origin, credentials, Secure/SameSite, loại phiên designer/runtime              |
 
 Database cũ khởi tạo bằng SQL độc lập cần đối chiếu migration history trước khi baseline. Không áp dụng recipe baseline/seed chung cho mọi database; xem [database README](../database/README.md).

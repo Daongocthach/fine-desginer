@@ -27,6 +27,32 @@ scales → classic dial. Any other id stays and is drawn as a dashed placeholder
 | `scadaColorPrimary` / `scadaColorSecondary` / `scadaColorOutline` / `scadaColorStatus` | CSS color | Color of a zone. Unset = color of the asset. |
 | `scadaResizeMode` | `'keepRatio' \| 'free'` | Unset = free frame. `keepRatio`: corner handles keep the proportions. |
 
+### Level (tanks)
+
+| Key | Meaning |
+| --- | --- |
+| `scadaLevel`, `scadaLevelMin`, `scadaLevelMax` | Level value (bindable) and its range. |
+| `scadaLevelColor`, `scadaLevelMs` | Liquid color and transition time. |
+| `iconLevelProperty` | Widgets converted from the old TANK widget read their level from this property (usually `value`). |
+| `scadaTankTitle` | Name of the tank (e.g. from the label of a converted TANK widget). |
+| `scadaLevelBody`, `scadaLevelWave`, `scadaLevelOpacity` | Liquid drawn in the tank body, wave, opacity. |
+| `scadaLevelHigh`, `scadaLevelLow`, `scadaLevelHighColor`, `scadaLevelLowColor` | High/low marks and their colors. |
+| `scadaLevelTrend`, `scadaLevelDisplay` (`none`/`percent`/`value`), `scadaLevelUnit`, `scadaLevelDecimals`, `scadaLevelScale`, `scadaLevelTitle` | Readout of the level. |
+
+Source: `src/features/widgets/utils/scada-tank-level.utils.ts`, `src/features/widgets/constants/scada-tank-body.constants.ts`.
+
+### Animation
+
+| Key | Meaning |
+| --- | --- |
+| `animMode` | `auto`, `condition` (runs while `animActive` is true) or `off`; unset = off. |
+| `animActive` | Bound condition of the `condition` mode. |
+| `animEffect` | `spin`, `pulse`, `vibrate`, `bubbles`, `fill`, `drain`. |
+| `animColor`, `animSpeed` | Color and speed factor (1 = normal). |
+| `animX`, `animY`, `animW`, `animH` | Area of the effect, in percent of the drawing (`spin`, `bubbles`, `fill`, `drain`). |
+
+Source: `src/features/widgets/constants/scada-animation.constants.ts`, `ScadaAnimationLayer.tsx`.
+
 Zone keys are plain config keys, so a binding on `scadaColorPrimary` (etc.) is resolved by the
 existing binding code (rules, `strictData` quality handling) and merged over the static value.
 

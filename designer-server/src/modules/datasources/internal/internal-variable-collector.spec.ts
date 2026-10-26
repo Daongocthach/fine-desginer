@@ -15,11 +15,9 @@ describe('TagValueCollector internal variables', () => {
     };
     const store = {
       activeDatasources: jest.fn().mockResolvedValue(['internal']),
-      claimPoll: jest.fn().mockResolvedValue(true),
       demanded: jest.fn().mockResolvedValue(['iv|a', 'iv|b']),
       write: jest.fn().mockResolvedValue(undefined),
       markLive: jest.fn().mockResolvedValue(undefined),
-      releasePoll: jest.fn(),
       clear: jest.fn(),
     };
     const variables = {

@@ -25,7 +25,7 @@ Tên migration trong repo là định danh sắp thứ tự, không phải bằn
 
 `seeds/data-table-demo.sql` tạo dữ liệu mẫu cho widget DATA_TABLE trên một database riêng (`createdb fine_demo_plant` rồi `psql -d fine_demo_plant -f database/seeds/data-table-demo.sql`), kèm login chỉ đọc `fine_reader`; không chạy trên database của FINE Designer.
 
-`migrations/` chứa chuỗi SQL riêng; `seeds/001_demo_data.sql` là seed cho luồng đó. Đây không phải đường cài đặt khuyến nghị cho backend Prisma và không khẳng định tự động tương đương hoàn toàn với mọi Prisma migration (ví dụ cần đối chiếu cả session/auth).
+`migrations/` chứa chuỗi SQL riêng; `seeds/001_demo_data.sql` là seed cho luồng đó. Đây không phải đường cài đặt khuyến nghị cho backend Prisma và không khẳng định tự động tương đương hoàn toàn với mọi Prisma migration (ví dụ chuỗi SQL không tạo `auth_sessions`/`refresh_tokens` của designer, vốn đến từ Prisma `20260917000000_add_auth_sessions`, nên backend không đăng nhập được trên database dựng chỉ bằng chuỗi này).
 
 Nếu duy trì một cài đặt SQL độc lập, áp dụng những file còn thiếu theo thứ tự tên đầy đủ; có **hai file cùng tiền tố 016**, không bỏ sót một file chỉ vì số giống nhau. Dùng `psql -v ON_ERROR_STOP=1 -d <local_database> -f <migration_file>` cho từng bước đã kiểm tra. Các migration lịch sử có thể thay đổi dữ liệu, không chỉ thêm bảng.
 
@@ -75,10 +75,11 @@ Danh mục SQL hiện có:
 - `041_retire_basic_widgets.sql`
 - `042_runtime_independent_accounts.sql`
 - `043_runtime_login_screen.sql`
+- `044_internal_variable_values.sql`
 
 ## Các nhóm dữ liệu
 
-Tài khoản designer và RBAC; project/member; datasource/tag theo project; screen/widget/binding/action; ScreenDocument/component versions; localization/code/symbol/assets; publication/release build; hội thoại AI; role runtime và quyền; database connection ngoài. Tài khoản runtime, refresh token và lịch sử đăng nhập không nằm trong `public` mà ở schema riêng `proj_<id>` của từng project (xem [schema reference](docs/database-schema.md)); backup bằng `pg_dump` cả database đã bao gồm các schema này.
+Tài khoản designer và RBAC; project/member; datasource/tag theo project; screen/widget/binding/action; ScreenDocument/component versions; localization/code/symbol/assets; publication/release build; hội thoại AI; token truy cập cá nhân (MCP); Từ điển dự án; event handler; role runtime và quyền; database connection ngoài; cảnh báo (`tag_alarms`, `alarm_events`), historian (`tag_samples`) và audit log (`audit_logs`). Tài khoản runtime, refresh token và lịch sử đăng nhập không nằm trong `public` mà ở schema riêng `proj_<id>` của từng project (xem [schema reference](docs/database-schema.md)); backup bằng `pg_dump` cả database đã bao gồm các schema này. Bảng cũ `project_runtime_users`, `project_runtime_sessions`, `project_runtime_refresh_tokens` vẫn còn trong `public` sau 042 (không dùng, giữ để quay lại phiên bản trước; dữ liệu đã chép sang `proj_<id>`); không đưa `password_hash`/`token_hash` của chúng vào báo cáo. Giá trị hiện tại của biến nội bộ nằm trong `internal_variable_values` (từ 044), nên được backup cùng database.
 
 [Schema reference](docs/database-schema.md) liệt kê tất cả model/field/index hiện tại; [ERD](docs/erd.md) liệt kê quan hệ và cascade. Không coi các bảng widget là nơi duy nhất lưu bản thiết kế: `/design` đồng bộ sang document, `/document` cập nhật projection theo đường riêng.
 

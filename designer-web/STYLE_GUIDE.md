@@ -19,7 +19,7 @@ Bo góc dùng class Tailwind (`rounded-*`), không dùng giá trị tùy ý như
 | Ảnh UI (thumbnail, preview, ô ảnh đính kèm)        | rounded-lg (8px)             |
 | Dialog, AlertDialog                                | rounded-2xl                  |
 | Dropdown/select content                            | rounded-xl; item rounded-lg  |
-| Chip                                               | rounded-lg hoặc pill         |
+| Chip                                               | rounded-lg (size `lg`: rounded-xl) hoặc pill |
 
 Ảnh nằm trong Button hoặc khung `overflow-hidden` nhận bo góc của khung, không cần class riêng. Icon/ảnh nhỏ (≤ 24px) có thể dùng `rounded-md`.
 

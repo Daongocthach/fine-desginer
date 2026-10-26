@@ -37,17 +37,3 @@ export interface AiHealthCheckResult {
   checkedAt: string
   error?: string
 }
-
-export type RedisStatus = 'up' | 'down' | 'disabled'
-
-export interface RedisHealthResponse {
-  connected: boolean
-  status: RedisStatus
-  message: string
-  latencyMs: number
-}
-
-export interface RedisHealthCheckResult extends RedisHealthResponse {
-  checkedAt: string
-  error?: string
-}

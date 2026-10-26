@@ -40,13 +40,13 @@ run docker-version.txt docker version
 run docker-images.txt docker images --filter "reference=fine-designer/*"
 run compose-ps.txt dc ps -a
 run docker-df.txt docker system df
-for service in server web postgres redis; do
+for service in server web postgres; do
   dc logs --no-color --timestamps --tail 3000 "$service" >"$DIR/logs/$service.log" 2>&1
 done
 
 log "Health check..."
 {
-  for path in /api/health /api/health/redis; do
+  for path in /api/health /api/health/ready; do
     echo "== $path"
     dc exec -T server curl -sS -m 5 "http://127.0.0.1:3000$path"
     echo

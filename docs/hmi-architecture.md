@@ -2,14 +2,15 @@
 
 ## Hai đường dữ liệu đang cùng tồn tại
 
-Frontend đang sử dụng `DesignerWidget[]`, không phải editor ScreenDocument thuần. Backend có mô hình ScreenDocument, component version và release format 2. Luồng chuyển tiếp được triển khai trong `ScreensService.syncDocumentFromWidgets`.
+Frontend đang sử dụng `DesignerWidget[]`, không phải editor ScreenDocument thuần. Backend có mô hình ScreenDocument, component version và release format 2. Luồng chuyển tiếp được triển khai trong `syncScreenDocument` ([screen-document-sync.ts](../designer-server/src/modules/screens/screen-document-sync.ts)), gọi từ `ScreensService` khi lưu `/design`; hàm giữ `rootId` cũ và tăng `screen_documents.revision`.
 
 ```text
-DesignerPage → useScreen + useScreenWidgets → DesignerProvider
-  → widget store/reducer → useDesignerAutosave
-  → PUT /api/screens/:id/design
-  → ScreensService: screen + widgets + bindings + actions + localization
-  → convertLegacyScreen → screen_documents (cùng transaction)
+DesignerPage → DesignerScreenLoader: fetchQuery(getScreen) rồi fetchQuery(listScreenWidgets), không cache
+  → DesignerProvider → widget store/reducer → useDesignerAutosave
+  → PUT /api/screens/:id/design (+ expectedVersion)
+  → ScreensService: CAS designVersion + screen + widgets + bindings + actions + localization
+  → syncScreenDocument → screen_documents (cùng transaction)
+  → sự kiện saved qua /api/screens/collaboration/ws
   → Publish → snapshot format 2 → release worker → runtime
 
 API document riêng:
@@ -23,9 +24,11 @@ Nguồn kiểm chứng: [DesignerPage](../designer-web/src/pages/DesignerPage.ts
 
 Store Zustand được tạo riêng cho mỗi `screenId`. Reducer quản lý widget, selection, undo/redo và `documentRevision` cục bộ. Canvas, Layers, palette, property panel, binding/action và symbol đều hoạt động trên mô hình widget.
 
-Autosave gửi toàn bộ thiết kế qua `/design`, mỗi lúc một request; chỉnh sửa phát sinh trong lúc lưu được xếp để lưu tiếp. Có debounce, retry lỗi và hoãn trong lúc gesture đang diễn ra với giới hạn thời gian. Response chỉ đánh dấu đã lưu khi revision cục bộ khớp. Khi rời trang còn thay đổi chưa lưu, app có cảnh báo.
+Autosave gửi toàn bộ thiết kế qua `/design`, mỗi lúc một request; chỉnh sửa phát sinh trong lúc lưu được xếp để lưu tiếp. Có debounce, retry lỗi và hoãn trong lúc gesture đang diễn ra với giới hạn thời gian. Response chỉ đánh dấu đã lưu khi revision cục bộ khớp. Khi rời trang còn thay đổi chưa lưu, app lưu ngay rồi chỉ hỏi nếu lưu lỗi.
 
-`documentRevision` ở client, `screens.design_version` và `screen_documents.revision` là ba giá trị khác nhau. `/design` tăng designVersion và đồng bộ lại document; `expectedVersion` từ client không được dùng làm CAS. Không mô tả đường lưu này là giao diện xử lý conflict 409 của document editor.
+Nhiều người có thể mở cùng màn hình: `useDesignerCollaboration`, `useDesignerRemoteSync` và `useProjectPresence` dùng socket `/api/screens/collaboration/ws` để nhận thay đổi của người khác (server phát `saved` kèm `designVersion`, `clientId`) và hiển thị presence.
+
+`documentRevision` ở client, `screens.design_version` và `screen_documents.revision` là ba giá trị khác nhau. `/design` nhận `expectedVersion` và làm CAS trên `screens.design_version`: lệch thì trả `409 DESIGN_VERSION_CONFLICT` (kèm `currentVersion`). Editor dừng autosave (`saveConflict`) và yêu cầu tải lại; khi đang cộng tác realtime thì tự rebase, tối đa 5 lần. Trợ lý thiết kế áp dụng thay đổi với `expectedVersion` nhưng không `rejectStale`, nên rebase thay vì báo lỗi. CAS này khác `baseRevision`/`REVISION_CONFLICT` của API document.
 
 ## ScreenDocument ở backend
 
@@ -49,13 +52,13 @@ Asset dự án có API upload/list và bảng `project_assets`. Upload ảnh mà
 
 Preview dùng bản nháp và renderer widget hiện hành. Runtime dùng publication, gồm `widgetsByScreen` để tương thích renderer hiện tại; release format 2 đồng thời lưu documents và đúng component versions.
 
-Dữ liệu OPC UA đi qua collector/cache và WebSocket `/api/tag-values/ws`; browser node dùng `/api/datasource-nodes/ws`. Giá trị sống được quản lý riêng với thiết kế. Redis là cache dùng chung tùy chọn, không phải nơi lưu thiết kế hay historian.
+Dữ liệu OPC UA/Modbus TCP đi qua collector/cache và WebSocket `/api/tag-values/ws`; browser node dùng `/api/datasource-nodes/ws`. Giá trị sống được quản lý riêng với thiết kế. Giá trị tag live nằm trong bộ nhớ của server (một instance), mỗi PLC chỉ được đọc một lần dù nhiều client xem; giá trị hiện tại của biến nội bộ nằm trong PostgreSQL (`internal_variable_values`). Historian nằm trong PostgreSQL (`tag_samples`).
 
 Runtime sử dụng API `/api/runtime/:projectId/...` với đúng loại phiên của dự án. Ghi tag chịu kiểm tra quyền, chế độ hoạt động và tài nguyên được release cho phép. Publication và write mang releaseId để phát hiện tab đã lỗi thời. Xem [runtime/release](releases-runtime.md).
 
 ## Trợ lý Designer
 
-Controller hiện có settings, conversations/messages, chat, cancel, context, validate và apply dưới `/api/designer-agent/screens/:id`. Frontend gọi các endpoint này từ `designer-agent.service.ts`; không có luồng `/jobs` được nối như mô tả kiến trúc cũ.
+Controller dưới `/api/designer-agent/screens/:id` có settings, usage, conversations/messages, chat (đồng bộ), `chat/jobs`, `chat/:requestId/job|progress|cancel`, context, validate và apply. Frontend (`designer-agent.service.ts`) gửi `POST …/chat/jobs` (202, `requestId`) rồi poll `GET …/chat/:requestId/job` và `…/progress`. Job do server sở hữu, nằm trong bộ nhớ tiến trình (mất khi restart, không chia sẻ giữa instance) và tiếp tục chạy khi người dùng rời trang. Chi tiết ở [Designer agent](designer-agent.md).
 
 Hội thoại gắn với user và screen, lưu ở `agent_conversations`/`agent_messages`. Proposal, plan và trạng thái apply được lưu trong model message. Backend kiểm tra quyền và xử lý áp dụng thay đổi thiết kế; không suy ra rằng AI được quyền ghi trực tiếp xuống PLC.
 
@@ -65,14 +68,14 @@ Hội thoại gắn với user và screen, lưu ở `agent_conversations`/`agent
 - Tạo/sửa component: EDIT + `components.manage`; publish component: EDIT + `components.publish`.
 - Publish/activate/build release: ADMIN của dự án.
 - API ghi widget, binding và action rời đã chuyển sang trả 410; frontend lưu cả thiết kế qua `/design`.
-- `/api-docs` và `/audit-logs` ở frontend là placeholder; Swagger thật ở backend, chỉ ngoài production.
+- `/api-docs` ở frontend là placeholder; Swagger thật ở backend, chỉ ngoài production. `/audit-logs` là trang nhật ký kiểm toán (quyền `users.manage`).
 - Không có scripts `hmi:convert` hoặc `bench:hmi` trong package.json hiện tại. Chuyển đổi đang có qua service; benchmark được khai báo là `bench:tag-values`.
 
-## Datasource đang chuyển đổi
+## Datasource thuộc project
 
-Trong lần rà soát này có thay đổi source song song: schema và DatasourcesService được chuyển từ kết nối dùng chung sang kết nối thuộc từng project. Migration `028_project_scoped_datasources.sql` và Prisma counterpart `20261012000000_project_scoped_datasources` thêm projectId, sao chép kết nối theo các project đang dùng, remap draft và giữ mapping `datasource_legacy_ids` cho dữ liệu bất biến.
+Kết nối (OPC UA, Modbus TCP, biến nội bộ) thuộc từng project. Migration `028_project_scoped_datasources.sql` và Prisma counterpart `20261012000000_project_scoped_datasources` thêm projectId, sao chép kết nối theo các project đang dùng, remap draft và giữ mapping `datasource_legacy_ids` cho dữ liệu bất biến.
 
-Đây là thay đổi đang làm trong workspace, không phải xác nhận migration đã chạy. Controller hiện đã chuyển sang `/api/projects/:projectId/datasources`: đọc cần VIEW, ghi cần EDIT; test/browse/read còn yêu cầu `designer.access`. Frontend datasource service vẫn còn các lời gọi global tại lần kiểm tra này. Cần đối chiếu DTO, service, socket và consumer khi công việc chuyển đổi hoàn tất. Schema reference mô tả schema mới có trong file, còn tài liệu không khẳng định toàn bộ luồng mới đã được kiểm thử.
+API nằm dưới `/api/projects/:projectId/datasources`: đọc cần VIEW, tạo/sửa/xóa cần EDIT; test/browse/read và Modbus read cần VIEW + `designer.access`; Modbus write cần EDIT + `designer.access`. Frontend chỉ dùng route này; trang `/connections` toàn cục đã bỏ (chuyển về `/projects`), kết nối được quản lý trong designer của dự án. Migration đã được áp dụng hay chưa vẫn tùy từng database.
 
 ## Widget thiết bị đã chuyển sang Icon
 
@@ -80,8 +83,10 @@ Các type `TANK`, `MOTOR`, `PUMP`, `VALVE`, `PIPE`, `CONVEYOR`, `FAN`,
 `SENSOR`, `HEATER`, `CIRCUIT_BREAKER` không còn renderer, palette hay component
 builtin riêng. Thiết kế mới, template, seed demo và Designer Agent dùng `ICON`.
 Bồn dùng SCADA symbol có mức; các thiết bị dùng icon với màu/trạng thái theo tag;
-ống dùng SVG đổi màu theo trạng thái dòng chảy. Hình thức hiển thị chuyển sang
-hệ Icon/Symbol, không giữ nguyên hình vẽ 3D và hiệu ứng dòng chảy của widget cũ.
+ống trở thành ống mềm (`iconSet: 'pipe'`, `pipeShape`), binding `flowing` vẫn
+điều khiển hiệu ứng dòng chảy; SVG do migration 037 ghi được chuyển tiếp khi đọc.
+Hình thức hiển thị chuyển sang hệ Icon/Symbol, không giữ nguyên hình vẽ 3D của
+widget cũ.
 
 Bộ chuyển đổi một chiều ở `retired-equipment` chỉ để đọc thiết kế, bản phát hành
 và component version cũ. ID, vị trí, quan hệ cha/con, binding (kể cả transform),

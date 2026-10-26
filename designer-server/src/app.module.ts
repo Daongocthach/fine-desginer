@@ -13,7 +13,6 @@ import {
 } from './common/realtime/project-changes';
 import { validateEnvironment } from './config/env.validation';
 import { PrismaModule } from './database/prisma.module';
-import { RedisModule } from './database/redis.module';
 import { HealthController } from './health.controller';
 import { AccessControlModule } from './modules/access-control/access-control.module';
 import { AuditModule } from './modules/audit/audit.module';
@@ -42,7 +41,6 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     // Limits are applied per route with UserThrottlerGuard + @Throttle.
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 60 }]),
     PrismaModule,
-    RedisModule,
     ProjectChangesModule,
     AuditModule,
     MonitoringModule,

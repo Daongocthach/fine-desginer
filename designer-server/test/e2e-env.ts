@@ -5,7 +5,6 @@
 import { rmSync } from 'node:fs';
 import { useReleaseFixtures } from './release-fixtures';
 
-process.env.REDIS_URL = '';
 // A developer server or simulator may already own the OPC UA port.
 process.env.OPC_UA_SIMULATOR_ENABLED = 'false';
 // Suites drive release builds themselves (ReleaseBuildWorker.claim/run).

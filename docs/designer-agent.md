@@ -1,6 +1,6 @@
 # Trợ lý thiết kế (Designer Agent)
 
-Đối chiếu source ngày 13/10/2026. Code: `designer-server/src/modules/designer-agent/` (backend), `designer-web/src/features/designer/components/DesignerAgentPanel.tsx` và `AgentProposalDialog.tsx` (frontend).
+Đối chiếu source ngày 23/10/2026. Code: `designer-server/src/modules/designer-agent/` (backend), `designer-web/src/features/designer/components/DesignerAgentPanel.tsx` và `AgentProposalDialog.tsx` (frontend).
 
 ## Hai cách dùng
 
@@ -30,7 +30,7 @@ Gõ trong ô chat của Trợ lý. Widget đang chọn trên canvas (đã lưu) 
 
 ## Chat tự do (vòng lặp công cụ)
 
-`AI_AGENT_LOOP=true` (mặc định): model trả lời bằng giao thức JSON `{"action":"tools"|"ask"|"answer"|"final"}`, gọi tối đa 6 công cụ mỗi lượt, 12 lượt mỗi yêu cầu (`tools/agent-loop.ts`). Lỗi công cụ được trả lại để model tự sửa; trước khi trả đề xuất, bản nháp được kiểm tra (`validate`) và chấm điểm (`lint`). Giao thức không cần tool calling gốc nên chạy được với model local. `AI_AGENT_LOOP=false` dùng lại agent gọi model một lần.
+`AI_AGENT_LOOP=true` (mặc định): model trả lời bằng giao thức JSON `{"action":"tools"|"ask"|"answer"|"final"}`, gọi tối đa 10 công cụ mỗi lượt, 12 lượt mỗi yêu cầu, kể cả lượt sửa lỗi (`tools/agent-loop.ts`). Lỗi công cụ được trả lại để model tự sửa; trước khi trả đề xuất, bản nháp được kiểm tra (`validate`) và chấm điểm (`lint`). Giao thức không cần tool calling gốc nên chạy được với model local; nếu model vẫn trả `tool_calls` gốc thì gateway cũng nhận. `AI_AGENT_LOOP=false` dùng lại agent gọi model một lần.
 
 Chat chỉ gắn tag **người dùng nêu tên** (`explicitTags`): `bind_tags`/`set_chart_series` nhận id hoặc tên tag (không phân biệt hoa thường, dấu, `_`/khoảng trắng); không khớp hoặc khớp nhiều tag thì báo lỗi kèm tên gần giống, không tự chọn tag khác. `auto_bind`, `match_tags`, `find_tag_issues`, `list_datasources`, `browse_datasource` và các công cụ tạo/sửa/đổi tên/xóa tag tắt trong chat; `add_equipment`, `clone_and_remap` không tự gắn tag. Lệnh nhanh và MCP vẫn dùng đủ bộ.
 
@@ -47,19 +47,26 @@ Ví dụ yêu cầu chat:
 | Bảng database chạy `SELECT ...` | `set_data_table` với `query` giữ nguyên câu của người dùng |
 | Dịch màn hình này (sang tiếng Anh) | `translate_screen`: chữ thành `{t.khoa}`, Từ điển dự án có thêm khóa/bản dịch |
 | Dịch phần đang chọn | `translate_screen` với `ids` = widget đang chọn |
+| Lấy bể nước thô và gắn ống nước vào 2 bơm | `add_widgets`: 1 ICON `template-raw-water-basin`, 2 ICON `template-motor-pump`, ống ICON `iconSet: "pipe"` (thẳng `lr`/`tb`, tee `lrb` chia hai nhánh, cút ở chỗ rẽ) |
 
 **Dịch qua Từ điển dự án:** chữ widget dạng `{t.khoa}` lấy nội dung từ Từ điển theo ngôn ngữ đang chọn. `translate_screen` (`tools/glossary.ts`) đổi chữ thường thành `{t.khoa}`: chữ trùng nội dung gốc (không phân biệt hoa thường) với một khóa có sẵn thì dùng lại, không thì tạo khóa mới từ chữ gốc (`Bắt đầu` → `bat_dau`, trùng thì `_2`). Khóa đang dùng mà thiếu ngôn ngữ nào thì AI dịch phần đó (`ProjectLocalizationService.translateGlossary`, mỗi ngôn ngữ một lượt, chia lô 80 chữ, 4 lượt song song). Không đụng: chữ có `{…}` (tag, template), chữ không có chữ cái, `unit`, widget đang khóa. Tối đa 500 khóa mới mỗi lần (Từ điển tối đa 2000 khóa); còn lại thì gọi tiếp. Chỉ dịch sang ngôn ngữ project đã có. Khi áp dụng, `glossaryOperations` được gộp **trước** khi lưu màn hình (`mergeGlossary`): khóa mới được thêm, khóa có sẵn chỉ điền ô trống, không ghi đè chữ đã có, không thay cả Từ điển; lưu lỗi thì hoàn tác (`revertGlossaryMerge`). Đề xuất có thay đổi Từ điển không tự áp dụng ở chế độ nhanh.
 
 **Bảng database:** tên bảng phải có trong schema của kết nối (`read_database_schema`; không phân biệt hoa thường, thiếu schema thì ưu tiên `public`/`dbo`); không thấy thì báo tên gần giống. SQL qua `checkReadOnlySql` (một câu `SELECT`/`WITH`, không từ khóa ghi), rồi chạy thử một lần để lấy `dataColumns` và 20 dòng `dataPreview`. Mỗi bảng tối đa 500 dòng (`dataMaxRows`). Câu SQL người dùng viết mà database báo lỗi thì không gán; `SELECT *` của bảng có thật mà không kết nối được thì vẫn gán, không có xem trước.
-| Lấy bể nước thô và gắn ống nước vào 2 bơm | `add_widgets`: 1 ICON `template-raw-water-basin`, 2 ICON `template-motor-pump`, ống ICON `iconSet: "pipe"` (thẳng `lr`/`tb`, tee `lrb` chia hai nhánh, cút ở chỗ rẽ) |
 
-Tiến trình hiển thị ở thanh trạng thái qua `GET /api/designer-agent/screens/:id/chat/:requestId/progress`.
+## API và hàng đợi
+
+Dưới `/api/designer-agent/screens/:id`:
+
+- `POST chat/jobs` trả 202 với `requestId`; web poll `GET chat/:requestId/job` (`SAVING`/`QUEUED`/`RUNNING`/`DONE`/`FAILED`/`CANCELLED`) và `GET chat/:requestId/progress` để hiện tiến trình ở thanh trạng thái. `POST chat/:requestId/cancel` hủy. `POST chat` (đồng bộ) vẫn còn. Hai route chat giới hạn 20 request/phút mỗi người.
+- Hội thoại: `conversations`, `conversations/:conversationId`, `…/messages`; lịch sử lưu ở PostgreSQL. `settings` và `usage` (hạn mức qua 9Router) cũng ở đây.
+- Job xếp hàng theo hội thoại trong **bộ nhớ server** (tối đa 20 yêu cầu chờ mỗi hội thoại, yêu cầu `priority` được chen lên trước), tiếp tục chạy khi người dùng rời trang, kết quả giữ 1 giờ để poll. Khởi động lại server hoặc chạy nhiều instance thì job đang chạy bị mất; yêu cầu dở được báo "Yêu cầu AI đã bị gián đoạn."
+
 
 ## Danh mục công cụ
 
-Đọc: `get_screen_summary`, `read_widgets`, `search_widget_types`, `inspect_widget_type`, `list_screens`, `search_scada_symbols`, `list_datasources`, `search_tags`, `inspect_tags`, `match_tags`, `find_tag_issues`, `browse_datasource` (OPC UA), `list_database_connections`, `read_database_schema`, `lint_screen`, `list_templates`.
+Đọc: `get_screen_summary`, `read_widgets`, `search_widget_types`, `inspect_widget_type`, `list_screens`, `search_scada_symbols`, `list_datasources`, `search_tags`, `inspect_tags`, `match_tags`, `find_tag_issues`, `browse_datasource` (OPC UA), `list_database_connections`, `read_database_schema`, `lint_screen`, `list_templates`, `get_widget_catalog`, `get_html_design_guide`, `get_screen_widgets` (widget của màn hình khác).
 
-Đề xuất: `add_widgets`, `update_widgets`, `remove_widgets`, `set_screen`, `arrange`, `bind_tags`, `unbind_tags`, `set_chart_series`, `set_navigation`, `create_screen`, `set_data_table`, `translate_screen`, `auto_bind`, `add_equipment`, `clone_and_remap`, `create_tags`, `import_from_datasource`, `update_tags`, `rename_tags`, `delete_tags`.
+Đề xuất: `add_widgets`, `update_widgets`, `remove_widgets`, `copy_from_screen` (chép widget kèm con, binding, action từ màn hình đã lưu khác), `set_screen`, `arrange`, `bind_tags`, `unbind_tags`, `set_chart_series`, `set_navigation`, `create_screen`, `set_data_table`, `translate_screen`, `auto_bind`, `add_equipment`, `clone_and_remap`, `create_tags`, `import_from_datasource`, `update_tags`, `rename_tags`, `delete_tags`.
 
 ### Phân lớp và auto layout
 
@@ -98,7 +105,10 @@ Thư viện ký hiệu bên thứ ba (ThingsBoard 3d/flat, FUXA pid) đã bỏ. 
 | --- | --- | --- |
 | `AI_BASE_URL` | `http://127.0.0.1:20128/v1` | Endpoint OpenAI-compatible (`/models`, `/chat/completions`) |
 | `AI_MODEL` | (model đầu tiên) | Model mặc định |
-| `AI_TIMEOUT_MS` | 120000 | Timeout mỗi lần gọi model |
+| `AI_API_KEY`, `AI_API_KEY_FILE` | (trống) | Key của gateway; ngoài production với `AI_BASE_URL` local, không đặt thì đọc `.local/9router-api-key` |
+| `AI_VISION_MODELS` | (danh sách sẵn) | Pattern model nhận ảnh, phân cách dấu phẩy (`*` khớp mọi chuỗi) |
+| `AI_ROUTER_PASSWORD`, `AI_ROUTER_PASSWORD_FILE` | (trống) | Mật khẩu 9Router để hiện hạn mức (`usage`); trống thì ẩn |
+| `AI_TIMEOUT_MS` | 120000 | Timeout mỗi lần gọi model (1000–300000) |
 | `AI_REASONING_EFFORT` | (trống) | Mức suy nghĩ gửi kèm `reasoning_effort` (`none`, `minimal`, `low`, `medium`, `high`; tùy model). Thấp hơn thì rẻ và nhanh hơn |
 | `AI_AGENT_LOOP` | `true` | Bật vòng lặp công cụ |
 
@@ -119,4 +129,4 @@ Agent có thể dùng `HTML` khi người dùng yêu cầu HTML/CSS; bộ widget
 
 ### Khôi phục thư viện widget
 
-Thư viện mặc định, catalog, thả tag và mẫu bố cục đã được trả về đầy đủ bộ widget trước đây trên mọi project. HTML là lựa chọn bổ sung; không còn chặn native widget trong API tạo widget hoặc agent. Không thay đổi dữ liệu màn hình đã lưu.
+HTML là lựa chọn bổ sung; không chặn native widget trong API tạo widget hoặc agent. Một số widget thiết bị và widget cơ bản đã được gộp một chiều vào loại còn giữ (migration 037/041, xem [Thiết kế SCADA](scada-designer.md#widget-đã-gộp-chuyển-đổi-một-chiều)): dữ liệu màn hình đã lưu được đổi type/config, không xóa widget, binding hay action.

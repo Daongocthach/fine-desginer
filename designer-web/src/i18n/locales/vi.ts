@@ -698,7 +698,6 @@ export const vi = {
     serviceResponding: 'Dịch vụ {{service}} đang phản hồi qua API Health probe.',
     server: 'Máy chủ (Server)',
     database: 'Cơ sở dữ liệu (PostgreSQL)',
-    redis: 'Bộ nhớ đệm (Redis)',
     mqtt: 'Giao thức kết nối (MQTT / OPC-UA)',
     uptime: 'Thời gian hoạt động (Uptime)',
     latency: 'Độ trễ phản hồi',
@@ -707,7 +706,6 @@ export const vi = {
     errors: {
       backend: 'Không thể kết nối đến máy chủ',
       ai: 'Không thể kết nối đến 9Router AI Gateway',
-      redis: 'Không thể kiểm tra Redis',
     },
     status: {
       checking: 'Đang kiểm tra',
@@ -715,11 +713,6 @@ export const vi = {
       error: 'Lỗi',
       connected: 'Đã kết nối',
       disconnected: 'Mất kết nối',
-    },
-    redisStatus: {
-      up: 'Đã kết nối',
-      down: 'Mất kết nối',
-      disabled: 'Đang tắt',
     },
     columns: {
       service: 'Dịch vụ',
@@ -746,8 +739,6 @@ export const vi = {
       defaultModel: 'Model mặc định',
       aiFooter: 'Cổng tích hợp trợ lý AI thiết kế SCADA',
       role: 'Vai trò',
-      redisRole: 'Cache giá trị tag',
-      redisFooter: 'Cache dùng chung giữa các instance server',
     },
   },
   screens: {

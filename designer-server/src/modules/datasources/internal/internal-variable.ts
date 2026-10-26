@@ -2,7 +2,8 @@
  * Internal variables: tags of an INTERNAL datasource. They have no address,
  * only a name and a data type; the value starts as null and is written by
  * scripts (e.g. the JSON result of an API call) or write actions. Values are
- * kept by the server (Redis, or memory without Redis), shared by every client.
+ * stored by the server in PostgreSQL (see InternalVariableStore), shared by
+ * every client.
  */
 export const INTERNAL_TYPE = 'INTERNAL';
 
@@ -36,6 +37,11 @@ export function isVariableDataType(value: string): value is VariableDataType {
 /** Key of a variable's value in the tag value stores (the name may change). */
 export function variableValueKey(tagId: string): string {
   return `iv|${tagId}`;
+}
+
+/** Tag ID of a key made by variableValueKey, undefined for any other key. */
+export function variableTagId(key: string): string | undefined {
+  return key.startsWith('iv|') ? key.slice(3) : undefined;
 }
 
 /** Case-insensitive identity of a variable name, unique per project. */

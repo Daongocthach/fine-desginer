@@ -37,6 +37,25 @@ BACKUP_PATH="$("$FINE_HOME/scripts/backup.sh" | tail -n 1)"
 [ -d "$BACKUP_PATH" ] || die "Backup thất bại, dừng nâng cấp (chưa thay đổi gì)."
 log "Backup: $BACKUP_PATH"
 
+# Bản cũ giữ giá trị biến nội bộ trong Redis (hash fine:iv:<datasource>), bản mới giữ trong
+# PostgreSQL. Chép ra file trong backup khi Redis cũ còn chạy; nạp vào sau khi bản mới lên.
+REDIS_VARIABLES="$BACKUP_PATH/internal-variables.tsv"
+if dc ps --services --status running 2>/dev/null | grep -qx redis; then
+  log "Chép giá trị biến nội bộ từ Redis..."
+  # Mỗi dòng: <datasource id> TAB <iv|tag id> TAB <JSON>; JSON không chứa tab hay xuống dòng.
+  if dc exec -T redis sh -c '
+    redis-cli --scan --pattern "fine:iv:*" | while read -r key; do
+      redis-cli --raw HGETALL "$key" | while read -r field && read -r value; do
+        printf "%s\t%s\t%s\n" "${key#fine:iv:}" "$field" "$value"
+      done
+    done' >"$REDIS_VARIABLES"; then
+    log "Đã chép $(wc -l <"$REDIS_VARIABLES" | tr -d ' ') giá trị biến nội bộ."
+  else
+    warn "Không chép được giá trị biến nội bộ từ Redis; sau nâng cấp các biến sẽ về null."
+    rm -f "$REDIS_VARIABLES"
+  fi
+fi
+
 # 2. Giữ bản sao file cấu hình cũ để quay lại.
 ROLLBACK_DIR="$FINE_HOME/.rollback-$OLD_VERSION"
 rm -rf "$ROLLBACK_DIR"
@@ -76,6 +95,39 @@ dc up -d --remove-orphans
 wait_healthy server 300
 wait_healthy web 60
 trap - ERR
+
+# Nạp giá trị biến nội bộ đã chép từ Redis (bảng internal_variable_values do migration tạo).
+# Lỗi ở bước này không quay lại phiên bản cũ: file vẫn nằm trong backup để nạp lại.
+if [ -s "$REDIS_VARIABLES" ]; then
+  log "Nạp giá trị biến nội bộ vào PostgreSQL..."
+  if {
+    echo "CREATE TEMP TABLE iv_import (datasource_id text, field text, raw text);"
+    # CSV với ký tự quote không xuất hiện trong dữ liệu: đọc nguyên dòng, giữ dấu \ của JSON.
+    echo "COPY iv_import FROM STDIN WITH (FORMAT csv, DELIMITER E'\t', QUOTE E'\x01');"
+    cat "$REDIS_VARIABLES"
+    echo '\.'
+    cat <<'SQL'
+INSERT INTO internal_variable_values (tag_id, datasource_id, value, quality, value_timestamp, updated_at)
+SELECT t.id, t.datasource_id, NULLIF(j -> 'value', 'null'::jsonb),
+       COALESCE(j ->> 'quality', 'Good'),
+       CASE WHEN pg_input_is_valid(j ->> 'timestamp', 'timestamptz')
+            THEN (j ->> 'timestamp')::timestamptz ELSE now() END,
+       CASE WHEN jsonb_typeof(j -> 'readAt') = 'number'
+            THEN to_timestamp((j ->> 'readAt')::double precision / 1000) ELSE now() END
+FROM (
+  SELECT substr(field, 4) AS tag_id, raw::jsonb AS j
+  FROM iv_import
+  WHERE field LIKE 'iv|%' AND pg_input_is_valid(raw, 'jsonb')
+) i
+JOIN tags t ON t.id::text = i.tag_id
+ON CONFLICT (tag_id) DO NOTHING;
+SQL
+  } | dc exec -T postgres psql -U fine -d fine_designer -v ON_ERROR_STOP=1 -q; then
+    log "Đã nạp giá trị biến nội bộ."
+  else
+    warn "Không nạp được giá trị biến nội bộ. File: $REDIS_VARIABLES"
+  fi
+fi
 
 log "Đã nâng cấp lên $NEW_VERSION. Backup trước nâng cấp: $BACKUP_PATH"
 log "Kiểm tra nhanh: đăng nhập, mở một dự án, xem runtime và giá trị tag."

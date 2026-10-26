@@ -1,6 +1,6 @@
 # Tài liệu FINE Designer
 
-Đọc [README tổng](../README.md) để khởi động local. Bộ tài liệu hiện hành được đối chiếu với source ngày 07/10/2026.
+Đọc [README tổng](../README.md) để khởi động local. Bộ tài liệu hiện hành được đối chiếu với source ngày 23/10/2026.
 
 | Nội dung                              | Tài liệu                                                      |
 | ------------------------------------- | ------------------------------------------------------------- |
@@ -15,6 +15,7 @@
 | Faceplate, animation, khung, tra cứu biến | [Thiết kế SCADA](scada-designer.md)                      |
 | Release build, runtime auth, đóng gói | [Release và runtime](releases-runtime.md)                     |
 | Cài đặt offline tại nhà máy (site)    | [Triển khai site](site-deployment.md)                         |
+| OPC UA/Modbus TCP: đọc/ghi Modbus     | [Modbus TCP](modbus-tcp.md)                                   |
 | PostgreSQL/MySQL/SQL Server ngoài     | [Database connections](database-connections.md)               |
 | Migration và seed                     | [Database README](../database/README.md)                      |
 | Toàn bộ model, field, index           | [Database schema](../database/docs/database-schema.md)        |

@@ -42,13 +42,15 @@ Dùng npm theo quy ước package. Không đổi lockfile trong thay đổi tài
 | `/projects/:projectId/database`                                                                         | Kết nối database ngoài             |
 | `/projects/:projectId/screens`                                                                          | Quản lý màn hình                   |
 | `/designer/:screenId`, `/preview/:screenId`                                                             | Thiết kế và preview                |
-| `/runtime/:projectId[/:screenId]`                                                                       | Runtime theo chế độ truy cập dự án |
-| `/users`, `/roles`, `/connections`                                                                      | Quản trị theo quyền                |
+| `/runtime/:projectId[/:screenId]`                                                                       | Runtime; quyền theo tài khoản runtime của dự án (tài khoản designer không mở) |
+| `/users`, `/roles`, `/audit-logs`                                                                       | Quản trị theo quyền (`/audit-logs`: nhật ký kiểm toán, quyền `users.manage`) |
 | `/system-health`, `/profile`, `/settings`                                                               | Hệ thống, hồ sơ, cài đặt           |
 | `/settings/help`, `/settings/feedback`, `/settings/terms`, `/settings/privacy`, `/settings/device-info` | Các trang hỗ trợ/cài đặt           |
-| `/api-docs`, `/audit-logs`                                                                              | Placeholder                        |
+| `/settings/access-tokens`                                                                               | Personal access token (MCP)        |
+| `/scada-demo`                                                                                           | Trang demo SCADA (cần đăng nhập)   |
+| `/api-docs`                                                                                             | Placeholder                        |
 
-`/`, `/dashboard` và `/projects/:projectId/data-sources` chuyển về `/projects`. Quyền route xem tại [router.tsx](src/app/router.tsx); kiểm tra quyền thật vẫn nằm ở server.
+`/`, `/dashboard`, `/connections` và `/projects/:projectId/data-sources` chuyển về `/projects`; kết nối truyền thông nằm trong tab Communication của designer theo từng dự án. Quyền route xem tại [router.tsx](src/app/router.tsx); kiểm tra quyền thật vẫn nằm ở server.
 
 ## Hai bản build
 

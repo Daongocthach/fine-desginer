@@ -8,6 +8,7 @@ roles ─ role_permissions ─ permissions
 users ─ auth_sessions ─ refresh_tokens
   ├─ personal_access_tokens
   ├─ projects ─ project_members ─ users
+  │    ├─ project_languages / project_glossary_terms
   │    ├─ screens ─ screen_documents
   │    │    ├─ event_handlers (screen_id; null = cấp dự án)
   │    │    ├─ widgets ─ widget_bindings ─ tags ─ datasources (theo project)
@@ -18,8 +19,12 @@ users ─ auth_sessions ─ refresh_tokens
   │    ├─ component_definitions ─ component_versions
   │    ├─ project_assets / project_code_assets / project_symbols
   │    ├─ project_database_connections
-  │    └─ project_runtime_roles (startup_screen_id → screens)
+  │    ├─ project_runtime_roles (startup_screen_id → screens)
+  │    ├─ tag_alarms (→ tags) ─ alarm_events
+  │    └─ internal_variable_values (→ tags)
   └─ agent_conversations
+
+Không có FK (ghi nhanh / giữ khi xóa): tag_samples (tag_id), audit_logs (project_id, user_id)
 
 Schema riêng của mỗi project (ngoài Prisma, không có FK sang public):
 proj_<id>.users ─ refresh_tokens
@@ -74,18 +79,24 @@ Mỗi hàng mô tả phía chứa FK → model được tham chiếu. Nullable c
 | `project_runtime_roles`          | `startupScreenId` (startupScreen)           | `screens` → `id`                          | Có       | SetNull           |
 | `projects`                       | `runtimeLoginScreenId` (runtimeLoginScreen) | `screens` → `id`                          | Có       | SetNull           |
 | `project_database_connections`   | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
+| `tag_alarms`                     | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
+| `tag_alarms`                     | `tagId` (tag)                               | `tags` → `id`                             | Không    | Cascade           |
+| `alarm_events`                   | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
+| `alarm_events`                   | `alarmId` (alarm)                           | `tag_alarms` → `id`                       | Không    | Cascade           |
+| `internal_variable_values`       | `tagId` (tag)                               | `tags` → `id`                             | Không    | Cascade           |
 
 ## Cardinality và liên kết không có FK
 
 - Screen có tối đa một ScreenDocumentRow, dùng screenId làm PK/FK.
-- Project/member, project/locale, widget/property/locale, definition/version và project/runtime username có unique key tương ứng.
+- Project/member, project/locale, widget/property/locale, definition/version và project/runtime role code có unique key tương ứng; tài khoản runtime nằm ở `proj_<id>.users` với `employee_code` unique.
 - Project có nhiều publications, đồng thời activePublicationId trỏ một publication. Default runtime role là liên kết tùy chọn riêng với runtime roles.
 - Widget parent là self-relation, onDelete SetNull; widget thuộc screen và definition.
 - Tham chiếu component/tag/asset/screen trong JSON document và action target không phải tất cả đều là FK SQL; service phải kiểm tra project ownership và tính hợp lệ.
 - createdBy/updatedBy dạng UUID không mặc nhiên có FK tới users.
+- `alarm_events.tag_id`, `tag_samples.tag_id`, `audit_logs.project_id`/`user_id` và `role_id` của tài khoản runtime không có FK. `tag_samples` được dọn theo `HISTORY_RETENTION_DAYS`, `alarm_events` theo `ALARM_RETENTION_DAYS`, `audit_logs` theo `AUDIT_RETENTION_DAYS`.
 
 ## Tác động xóa
 
-Theo schema mới, xóa project cascade cả datasource thuộc project và các phiên runtime qua runtime users. Xóa datasource cascade tag và binding liên quan; composite FK giới hạn tag cùng project. datasource_legacy_ids giữ mapping ID lịch sử cho snapshot/component bất biến. Xóa widget cascade action/binding/translation và bỏ liên kết parent của con theo FK; tính nhất quán document cần xử lý qua service.
+Theo schema mới, xóa project cascade cả datasource, cảnh báo và runtime role thuộc project; schema `proj_<id>` (tài khoản, refresh token, auth_events) bị `DROP SCHEMA … CASCADE` trong cùng transaction (RuntimeStore). Xóa datasource cascade tag và binding liên quan; composite FK giới hạn tag cùng project. datasource_legacy_ids giữ mapping ID lịch sử cho snapshot/component bất biến. Xóa widget cascade action/binding/translation và bỏ liên kết parent của con theo FK; tính nhất quán document cần xử lý qua service.
 
-Xóa role hệ thống đang được user sử dụng bị Restrict; runtime role có user cũng bị Restrict. Owner relation của project là bắt buộc; không tự xóa user sở hữu project bằng cascade. Partial index và trigger bổ sung nằm trong SQL migrations, không thể suy ra hết từ sơ đồ này.
+Xóa role hệ thống đang được user sử dụng bị Restrict; runtime role không có FK từ tài khoản: service từ chối (409) xóa role mặc định, role còn tài khoản, hoặc role cuối cùng. Owner relation của project là bắt buộc; không tự xóa user sở hữu project bằng cascade. Partial index và trigger bổ sung nằm trong SQL migrations, không thể suy ra hết từ sơ đồ này.

@@ -27,30 +27,6 @@ describe('HealthController', () => {
     });
   });
 
-  it('reports Redis connection status', async () => {
-    const redis = {
-      health: jest.fn().mockResolvedValue({
-        connected: false,
-        status: 'down',
-        message: 'Không kết nối được Redis; đang dùng cache trong bộ nhớ.',
-        latencyMs: 0,
-      }),
-    };
-    const controller = new HealthController(undefined, redis as any);
-    await expect(controller.checkRedis()).resolves.toMatchObject({
-      connected: false,
-      status: 'down',
-    });
-  });
-
-  it('reports Redis as disabled when the service is missing', async () => {
-    const controller = new HealthController();
-    await expect(controller.checkRedis()).resolves.toMatchObject({
-      connected: false,
-      status: 'disabled',
-    });
-  });
-
   it('handles missing agent gateway gracefully', async () => {
     const controller = new HealthController(undefined);
     const result = await controller.checkAi();
@@ -65,35 +41,17 @@ describe('HealthController', () => {
     const prisma = (result: Promise<unknown>) => ({
       $queryRaw: jest.fn(() => result),
     });
-    const redis = (status: string) => ({
-      ping: jest.fn().mockResolvedValue(status),
-    });
 
-    it('is ready when the database and Redis answer', async () => {
+    it('is ready when the database answers', async () => {
       const res = response();
       const controller = new HealthController(
         undefined,
-        redis('up') as any,
         prisma(Promise.resolve([{ '?column?': 1 }])) as any,
       );
       await expect(controller.ready(res as any)).resolves.toEqual({
         status: 'ok',
         service: 'fine-designer-server',
-        checks: { database: 'up', redis: 'up' },
-      });
-      expect(res.status).not.toHaveBeenCalled();
-    });
-
-    it('is ready without Redis when it is not configured', async () => {
-      const res = response();
-      const controller = new HealthController(
-        undefined,
-        redis('disabled') as any,
-        prisma(Promise.resolve([])) as any,
-      );
-      await expect(controller.ready(res as any)).resolves.toMatchObject({
-        status: 'ok',
-        checks: { redis: 'disabled' },
+        checks: { database: 'up' },
       });
       expect(res.status).not.toHaveBeenCalled();
     });
@@ -102,26 +60,11 @@ describe('HealthController', () => {
       const res = response();
       const controller = new HealthController(
         undefined,
-        redis('up') as any,
         prisma(Promise.reject(new Error('connection refused'))) as any,
       );
       await expect(controller.ready(res as any)).resolves.toMatchObject({
         status: 'unavailable',
-        checks: { database: 'down', redis: 'up' },
-      });
-      expect(res.status).toHaveBeenCalledWith(503);
-    });
-
-    it('returns 503 when configured Redis is down', async () => {
-      const res = response();
-      const controller = new HealthController(
-        undefined,
-        redis('down') as any,
-        prisma(Promise.resolve([])) as any,
-      );
-      await expect(controller.ready(res as any)).resolves.toMatchObject({
-        status: 'unavailable',
-        checks: { database: 'up', redis: 'down' },
+        checks: { database: 'down' },
       });
       expect(res.status).toHaveBeenCalledWith(503);
     });
@@ -132,13 +75,12 @@ describe('HealthController', () => {
         const res = response();
         const controller = new HealthController(
           undefined,
-          undefined,
           prisma(new Promise(() => undefined)) as any,
         );
         const result = controller.ready(res as any);
         await jest.advanceTimersByTimeAsync(2_000);
         await expect(result).resolves.toMatchObject({
-          checks: { database: 'down', redis: 'disabled' },
+          checks: { database: 'down' },
         });
         expect(res.status).toHaveBeenCalledWith(503);
       } finally {

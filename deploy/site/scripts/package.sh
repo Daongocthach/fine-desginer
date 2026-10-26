@@ -5,7 +5,7 @@
 #   deploy/site/scripts/package.sh [--version 1.4.0] [--platform linux/amd64]
 #
 # Kết quả: deploy/site/out/fine-designer-site-<version>-<arch>.tar.gz (+ .sha256)
-# gồm images (server, web, postgres, redis), docker-compose.yml, .env.example, scripts, docs.
+# gồm images (server, web, postgres), docker-compose.yml, .env.example, scripts, docs.
 # Platform phải khớp CPU máy chủ tại site (thường linux/amd64; IPC ARM: linux/arm64).
 # Build khác kiến trúc máy văn phòng cần QEMU/binfmt (docker run --privileged tonistiigi/binfmt --install all).
 
@@ -16,7 +16,6 @@ SITE_DIR="$REPO_ROOT/deploy/site"
 PLATFORM="linux/amd64"
 VERSION=""
 POSTGRES_IMAGE="postgres:17-alpine"
-REDIS_IMAGE="redis:7-alpine"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -61,14 +60,12 @@ for target in server web; do
     -t "fine-designer/$target:$VERSION" --load "$REPO_ROOT"
 done
 
-for image in "$POSTGRES_IMAGE" "$REDIS_IMAGE"; do
-  log "Pull $image ($PLATFORM)..."
-  docker pull --platform "$PLATFORM" "$image"
-done
+log "Pull $POSTGRES_IMAGE ($PLATFORM)..."
+docker pull --platform "$PLATFORM" "$POSTGRES_IMAGE"
 
 log "Xuất images (docker save)..."
 docker save -o "$STAGE/images/fine-designer-images.tar" \
-  "fine-designer/server:$VERSION" "fine-designer/web:$VERSION" "$POSTGRES_IMAGE" "$REDIS_IMAGE"
+  "fine-designer/server:$VERSION" "fine-designer/web:$VERSION" "$POSTGRES_IMAGE"
 
 cp "$SITE_DIR/docker-compose.yml" "$SITE_DIR/.env.example" "$STAGE/"
 cp "$SITE_DIR"/scripts/*.sh "$STAGE/scripts/"

@@ -7,6 +7,7 @@ Các thư mục chính có hướng dẫn riêng:
 - Frontend: `designer-web/AGENTS.md`.
 - Backend: `designer-server/AGENTS.md`.
 - Database SQL và tài liệu schema: `database/AGENTS.md`.
+- OPC UA simulator: `opcua-simulator/AGENTS.md`.
 
 Khi làm trong một thư mục con, áp dụng cả file này và `AGENTS.md` gần source nhất. Hướng dẫn ở file con được ưu tiên cho các chi tiết thuộc package đó.
 
@@ -17,6 +18,7 @@ FINE Designer là ứng dụng Web SCADA/HMI gồm:
 - `designer-web/`: React + TypeScript + Vite + Tailwind CSS + shadcn/ui.
 - `designer-server/`: NestJS + Prisma.
 - `database/`: PostgreSQL migrations, seed và tài liệu thiết kế.
+- `opcua-simulator/`: OPC UA server độc lập cho dev/test (node-opcua, pnpm riêng).
 - `deploy/site/`: đóng gói và cài offline tại nhà máy (Docker images, compose, script cài/nâng cấp/backup). Xem `docs/site-deployment.md`.
 
 Luồng chính:
@@ -28,6 +30,8 @@ React page/feature
 → Prisma
 → PostgreSQL
 ```
+
+Ngoại lệ: tài khoản runtime nằm trong schema riêng `proj_<id>` của từng dự án, truy cập bằng raw SQL qua `RuntimeStore` (`designer-server/src/modules/runtime-store/`), không qua model Prisma. Giá trị tag live nằm trong bộ nhớ của server; giá trị hiện tại của biến nội bộ nằm trong bảng `internal_variable_values`.
 
 ## Source of truth và phạm vi thay đổi
 

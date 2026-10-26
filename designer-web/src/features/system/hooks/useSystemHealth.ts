@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { checkAiHealth, checkBackendHealth, checkRedisHealth } from '../services'
+import { checkAiHealth, checkBackendHealth } from '../services'
 import { healthKeys } from '../system.keys'
 
 interface HealthQueryOptions {
@@ -13,8 +13,4 @@ export function useBackendHealth({ enabled = true }: HealthQueryOptions = {}) {
 
 export function useAiHealth({ enabled = true }: HealthQueryOptions = {}) {
   return useQuery({ queryKey: healthKeys.ai(), queryFn: ({ signal }) => checkAiHealth(signal), enabled })
-}
-
-export function useRedisHealth({ enabled = true }: HealthQueryOptions = {}) {
-  return useQuery({ queryKey: healthKeys.redis(), queryFn: ({ signal }) => checkRedisHealth(signal), enabled })
 }

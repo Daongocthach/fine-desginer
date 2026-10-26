@@ -4,18 +4,19 @@ Hướng dẫn này áp dụng cho toàn bộ `designer-web/` và bổ sung cho 
 
 ## Product và stack hiện tại
 
-Frontend cung cấp đăng nhập, quản trị (người dùng, vai trò, kết nối, sức khỏe hệ thống), quản lý dự án, trình thiết kế HMI, preview và runtime.
+Frontend cung cấp đăng nhập, quản trị (người dùng, vai trò, nhật ký kiểm toán, sức khỏe hệ thống), personal access token (MCP), quản lý dự án (kết nối truyền thông/database thuộc từng dự án), trình thiết kế HMI, preview và runtime.
 
 - React 19, TypeScript 5.9 (`strict: true`) và Vite 7.
 - React Router DOM 7 (route lazy-load), TanStack React Query 5 cho server state.
-- Zustand 5 cho client state dùng chung (auth, theme, designer store theo màn hình).
+- Zustand 5 cho client state dùng chung (auth, theme, designer store theo màn hình, collaboration, designer preferences, confirm dialog, runtime session).
 - React Hook Form 7 + Zod 4 (`@hookform/resolvers`) cho form.
 - i18next/react-i18next với ba ngôn ngữ `vi` (nguồn), `en`, `zh`.
 - Tailwind CSS 4, shadcn/ui primitives (Radix), class-variance-authority, clsx, tailwind-merge; Lucide React cho icon; Sonner cho toast.
-- Monaco Editor (lazy, chỉ phần editor; dialog mở ngay với textarea tạm) cho trình sửa code dự án.
+- Monaco Editor (lazy, chỉ phần editor; dialog mở ngay với textarea tạm) cho trình sửa code dự án; CodeMirror 6 (`@codemirror/state`/`view`) cho ô sửa text template.
+- acorn (phân tích export của script dự án), cmdk (`ui/command.tsx`), `@fontsource-variable/inter` (font đóng gói, không tải ngoài).
 - Vitest 4 + jsdom + Testing Library cho test.
 - Fetch API qua client dùng chung; không dùng Axios.
-- npm với `package-lock.json`.
+- npm với `package-lock.json`. Repo còn `pnpm-lock.yaml`/`pnpm-workspace.yaml` cũ: không cập nhật, `package-lock.json` là nguồn chuẩn.
 
 Không giới thiệu thêm dependency/kiến trúc nếu thay đổi không thực sự cần. Khi thêm dependency, ghim phiên bản chính xác.
 
@@ -25,7 +26,7 @@ Không giới thiệu thêm dependency/kiến trúc nếu thay đổi không th�
 2. Đọc target page/feature và các file lân cận trước khi sao chép pattern.
 3. Cấu hình và source hiện tại được ưu tiên hơn README nếu chúng không khớp.
 4. Không sửa tay `dist/`, `dist-runtime/`, `node_modules/` hoặc `tsconfig.tsbuildinfo`. `dist/` chỉ được cập nhật bằng `npm run build` (bắt buộc sau mỗi lần sửa, xem Verification).
-5. App phải chạy được trong mạng nhà máy không có Internet (`docs/site-deployment.md`): không tải font, ảnh, script hay style từ URL ngoài (CDN, Google Fonts, ảnh online). Đưa tài nguyên vào `public/` hoặc dependency npm.
+5. App phải chạy được trong mạng nhà máy không có Internet (`../docs/site-deployment.md`): không tải font, ảnh, script hay style từ URL ngoài (CDN, Google Fonts, ảnh online). Đưa tài nguyên vào `public/` hoặc dependency npm.
 
 ## Commands
 
@@ -33,7 +34,7 @@ Chạy trong `designer-web/`:
 
 ```bash
 npm install
-npm run dev          # http://localhost:5173, proxy /api và /uploads sang http://localhost:3000
+npm run dev          # http://localhost:5173, proxy /api (kèm WebSocket), /uploads, /runtime*, /runtime-releases, /runtime-template sang http://localhost:3000
 npm run build        # tsc -b && vite build
 npm run build:runtime # FE Runtime riêng → dist-runtime/ (template cho build theo release)
 npm run preview
@@ -50,7 +51,7 @@ npm run validate     # type-check + lint + format:check
 - API base URL: dev luôn dùng `/api` (qua proxy của Vite); build dùng `VITE_API_URL`, fallback `/api`. Biến mẫu nằm trong `.env.example`.
 - Sau mỗi thay đổi code: `npm run validate`, `npm test`, rồi **luôn** `npm run build` (xem Verification).
 - `npm run lint:fix` và `npm run format` ghi lại file; kiểm tra phạm vi thay đổi sau khi chạy.
-- Cảnh báo chunk > 500 kB khi build là đã biết (Monaco trong `CodeEditorDialog`, chunk chính chứa ba bộ locale).
+- Cảnh báo chunk > 500 kB khi build là đã biết (Monaco trong `MonacoCodeEditor`, lazy qua `code-editor-loader.utils.ts`; chunk chính chứa ba bộ locale).
 
 ## Kiến trúc source
 
@@ -63,22 +64,23 @@ src/providers/
   auth/                   authStore.ts (Zustand, token chỉ trong memory), session.ts, AuthProvider
   query/                  queryClient, QueryProvider, clearSessionQueryCache
   theme/                  themeStore.ts (Zustand), ThemeProvider
-src/services/api/         http-client.ts (bearer, refresh, abort), api-error.ts, index.ts
+src/services/api/         http-client.ts (bearer, refresh, abort), runtime-http-client.ts, api-error.ts, index.ts
 src/common/components/
   ui/                     shadcn/ui primitives (file kebab-case)
   form/                   FormSelect, FormErrorAlert, useFieldError
-  feedback/               LoadingState, EmptyState, ErrorBanner, SuccessNotice, RouteFallback
+  feedback/               LoadingState, EmptyState, ErrorBanner, SuccessNotice, RouteFallback, ConfirmDialogHost (+ confirm.store.ts)
   data-table/             ListPagination, SortableHeaderButton
   *.tsx                   FineLogo, LanguageSwitcher, SearchField, ThemeToggleButton
-src/features/<feature>/   access-control, auth, datasources, designer, project-code, projects,
-                          screens, settings, system, tags, users, widgets
-src/hooks/                hook dùng xuyên feature (usePagination, useSortState, useStableCallback)
-src/utils/                helper thuần (cn, storage, date, avatar, schema.utils)
+src/features/<feature>/   access-control, auth, database-connections, datasources, designer, event-handlers,
+                          monitoring, project-code, projects, runtime, screens, settings, system, tags,
+                          users, variables, widgets
+src/hooks/                hook dùng xuyên feature (usePagination, useSortState, useStableCallback, useDebouncedValue, useVirtualRows)
+src/utils/                helper thuần (cn, storage, date, avatar, role-label, schema.utils)
 src/i18n/                 config.ts, validation.ts, locales/{vi,en,zh}.ts
 src/constants/            routes.ts (ROUTES, ROUTE_PATTERNS, paths), app.constants.ts
 src/types/                type dùng xuyên feature (user.types.ts)
-src/styles/               globals.css (design tokens), designer.css, login.css
-src/test/                 setup.ts, render.tsx (helper test)
+src/styles/               globals.css (design tokens), designer.css, login.css, fonts.css
+src/test/                 setup.ts, render.tsx (helper test), fixtures/
 ```
 
 Cấu trúc một feature (chỉ tạo thư mục khi cần):
@@ -157,7 +159,7 @@ route → page → feature component → hook → service → @/services/api →
 
 ## API và authentication
 
-- Mọi request đến backend đi qua `api`/`httpClient` trong `@/services/api` (dùng trong `features/*/services`). Page/component không gọi `fetch` hoặc service trực tiếp.
+- Mọi request đến backend đi qua `api`/`httpClient` trong `@/services/api` (dùng trong `features/*/services`). Page/component không gọi `fetch` hoặc service trực tiếp (ngoại lệ hiện có: `DesignerPage` tải screen rồi widgets bằng `queryClient.fetchQuery`, `staleTime: 0`, để editor luôn mở từ dữ liệu mới).
 - Mọi server state và API call từ React đi qua hook TanStack Query theo domain (`useQuery` để đọc, `useMutation` để ghi), đặt trong `features/<feature>/hooks`.
 - Query key lấy từ factory `<feature>.keys.ts` (ví dụ `projectKeys.detail(id)`); không viết key thủ công. Sau mutation, `setQueryData` và/hoặc `invalidateQueries` đúng phạm vi bị ảnh hưởng.
 - Truyền `signal` của TanStack Query xuống service để hủy request.
@@ -173,8 +175,8 @@ route → page → feature component → hook → service → @/services/api →
 - Shape widget trên canvas: `DesignerWidget` trong `src/features/widgets/types/widget.types.ts`; type của designer trong `src/features/designer/types/`.
 - `src/features/widgets/components/widget-registry.ts` ánh xạ widget type sang renderer; `WidgetRenderer`/`RuntimeWidgetCanvas` dùng chung cho designer, preview và runtime.
 - Palette mặc định: `src/features/designer/constants/palette.constants.ts`. Text khởi tạo của widget mới được dịch lúc chèn bằng `localizeWidgetDefaults` (key `widgets.defaults.<TYPE>.<field>`).
-- Designer store là Zustand vanilla store tạo riêng cho từng màn hình: `DesignerProvider` (key theo `screenId`), `useDesignerStore(selector)`, `useDesignerActions()`, `useDesignerStoreApi()`. Logic chuyển trạng thái nằm trong reducer thuần `designer.reducer.ts` (undo/redo, `documentRevision` tăng cả khi load); selector dùng chung trong `designer.selectors.ts`.
-- Autosave (`useDesignerAutosave`) chỉ đánh dấu đã lưu khi revision của bản lưu còn khớp; không bỏ qua cơ chế này.
+- Designer store là Zustand vanilla store tạo riêng cho từng màn hình: `DesignerProvider` (tạo trong `DesignerScreenLoader` có key theo `screenId`), `useDesignerStore(selector)`, `useDesignerActions()`, `useDesignerStoreApi()`. Logic chuyển trạng thái nằm trong reducer thuần `designer.reducer.ts` (undo/redo, `documentRevision` tăng cả khi load); selector dùng chung trong `designer.selectors.ts`.
+- Autosave (`useDesignerAutosave`) chỉ đánh dấu đã lưu khi revision của bản lưu còn khớp; mỗi lần lưu gửi `expectedVersion` (designVersion), `409 DESIGN_VERSION_CONFLICT` dừng autosave (`saveConflict`) tới khi tải lại, hoặc tự rebase khi đang cộng tác. Không bỏ qua cơ chế này.
 - Khi thêm widget type, kiểm tra đồng bộ type, palette, registry, renderer, property panel, key i18n (`designer.palette.items.<TYPE>`, `widgets.defaults.<TYPE>.*`) và API/database contract liên quan.
 - Giữ rõ đơn vị và hệ tọa độ của `x`, `y`, `width`, `height`; không trộn pixel, tỷ lệ hoặc phần trăm mà không cập nhật toàn bộ consumer.
 

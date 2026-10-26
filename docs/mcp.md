@@ -26,14 +26,14 @@ Quyền thực tế không vượt quyền của tài khoản: công cụ đọc
 
 ```text
 list_projects → list_screens(projectId) → công cụ đọc (screenId)
-→ công cụ bản nháp (add_widgets, bind_tags, auto_bind, add_equipment, create_tags...)
+→ công cụ bản nháp (add_widgets, copy_from_screen, bind_tags, auto_bind, add_equipment, create_tags, create_screen, translate_screen...)
 → preview_changes → người dùng đồng ý → apply_changes
 ```
 
 - Công cụ đề xuất của Trợ lý chỉ sửa **bản nháp** theo (người dùng, màn hình), giữ trong bộ nhớ server: hết hạn sau 2 giờ không dùng, tối đa 10 bản nháp mỗi người, **mất khi server khởi động lại** và không chia sẻ giữa nhiều instance server.
 - Bản nháp chưa đổi gì được dựng lại khi màn hình đã được lưu ở nơi khác, để công cụ đọc thấy bản mới nhất.
 - `preview_changes` chạy kiểm tra như khi Trợ lý trả đề xuất (`validate` + `lint`): danh sách thao tác widget, thay đổi tag, cảnh báo, điểm lint.
-- `apply_changes` đi qua `DesignerAgentService.apply` như nút Áp dụng trong web: tạo tag trước, lưu màn hình với rebase khi người khác vừa lưu, rồi xóa tag; lỗi thì hoàn tác tag. Editor đang mở nhận sự kiện `saved`; thay đổi tag phát `tags`. Mỗi lần áp dụng ghi audit `mcp.apply` (kèm id token).
+- `apply_changes` đi qua `DesignerAgentService.apply` như nút Áp dụng trong web: tạo màn hình mới → tạo/sửa tag → gộp Từ điển → lưu màn hình (rebase khi người khác vừa lưu) → xóa tag; lỗi thì hoàn tác. Editor đang mở nhận sự kiện `design`/`saved`; thay đổi tag, màn hình, Từ điển phát thêm `tags`, `screens`, `localization`. Mỗi lần áp dụng ghi audit `mcp.apply` (kèm id token).
 - Không có công cụ ghi giá trị PLC, publish hay xóa màn hình.
 
 ## Giao thức

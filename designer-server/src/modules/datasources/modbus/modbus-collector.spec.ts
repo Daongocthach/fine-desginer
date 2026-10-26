@@ -4,7 +4,6 @@ import {
   type ModbusSimulator,
 } from '../../../../scripts/modbus-simulator';
 import { PrismaService } from '../../../database/prisma.service';
-import { RedisService } from '../../../database/redis.service';
 import { OpcUaClientService } from '../opc-ua-client.service';
 import { TagValueCollector } from '../tag-value-collector.service';
 import { TagMetadataCache } from '../tag-metadata-cache.service';
@@ -33,11 +32,7 @@ describe('TagValueCollector with Modbus TCP', () => {
     client = new ModbusClientService(
       new ConfigService({ MODBUS_ALLOWED_HOSTS: '127.0.0.1' }),
     );
-    // Without Redis the store keeps its state in memory (single instance).
-    store = new TagValueStore({
-      run: () => Promise.resolve(null),
-      key: (value: string) => value,
-    } as unknown as RedisService);
+    store = new TagValueStore();
     config = {
       host: '127.0.0.1',
       port: sim.port,
@@ -140,10 +135,7 @@ describe('TagValuesService with Modbus TCP tags', () => {
     const client = new ModbusClientService(
       new ConfigService({ MODBUS_ALLOWED_HOSTS: '127.0.0.1' }),
     );
-    const store = new TagValueStore({
-      run: () => Promise.resolve(null),
-      key: (value: string) => value,
-    } as unknown as RedisService);
+    const store = new TagValueStore();
     const datasourceConfig = {
       host: '127.0.0.1',
       port: sim.port,

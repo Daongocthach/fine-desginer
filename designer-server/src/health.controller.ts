@@ -7,11 +7,6 @@ import {
 import type { Response } from 'express';
 import { Public } from './common/decorators/public.decorator';
 import { PrismaService } from './database/prisma.service';
-import {
-  RedisHealth,
-  RedisService,
-  RedisStatus,
-} from './database/redis.service';
 import { AgentGatewayService } from './modules/designer-agent/agent-gateway.service';
 
 /** A database that does not answer within this is reported down. */
@@ -20,7 +15,7 @@ const DATABASE_CHECK_TIMEOUT_MS = 2_000;
 export interface ReadinessReport {
   status: 'ok' | 'unavailable';
   service: string;
-  checks: { database: 'up' | 'down'; redis: RedisStatus };
+  checks: { database: 'up' | 'down' };
 }
 
 @ApiTags('Health')
@@ -29,8 +24,6 @@ export class HealthController {
   constructor(
     @Optional()
     private readonly agentGateway?: AgentGatewayService,
-    @Optional()
-    private readonly redis?: RedisService,
     @Optional()
     private readonly prisma?: PrismaService,
   ) {}
@@ -46,8 +39,7 @@ export class HealthController {
 
   /**
    * Readiness for the container healthcheck and upgrade rollback: 503 unless
-   * the database answers and, when configured, Redis does too (poll leases
-   * fail closed without it). `GET /health` stays a liveness check.
+   * the database answers. `GET /health` stays a liveness check.
    */
   @Public()
   @Get('ready')
@@ -56,7 +48,7 @@ export class HealthController {
       example: {
         status: 'ok',
         service: 'fine-designer-server',
-        checks: { database: 'up', redis: 'up' },
+        checks: { database: 'up' },
       },
     },
   })
@@ -64,16 +56,13 @@ export class HealthController {
   async ready(
     @Res({ passthrough: true }) response: Response,
   ): Promise<ReadinessReport> {
-    const [database, redis] = await Promise.all([
-      this.checkDatabase(),
-      this.redis ? this.redis.ping() : Promise.resolve<RedisStatus>('disabled'),
-    ]);
-    const ok = database === 'up' && redis !== 'down';
+    const database = await this.checkDatabase();
+    const ok = database === 'up';
     if (!ok) response.status(HttpStatus.SERVICE_UNAVAILABLE);
     return {
       status: ok ? 'ok' : 'unavailable',
       service: 'fine-designer-server',
-      checks: { database, redis },
+      checks: { database },
     };
   }
 
@@ -94,32 +83,6 @@ export class HealthController {
       };
     }
     return this.agentGateway.status();
-  }
-
-  /** Redis is optional, so "down" is reported with HTTP 200 (degraded, not failed). */
-  @Public()
-  @Get('redis')
-  @ApiOkResponse({
-    description: 'Check Redis cache connection status',
-    schema: {
-      example: {
-        connected: true,
-        status: 'up',
-        message: 'Đã kết nối Redis.',
-        latencyMs: 1,
-      },
-    },
-  })
-  async checkRedis(): Promise<RedisHealth> {
-    if (!this.redis) {
-      return {
-        connected: false,
-        status: 'disabled',
-        message: 'Dịch vụ Redis chưa được khởi tạo.',
-        latencyMs: 0,
-      };
-    }
-    return this.redis.health();
   }
 
   private async checkDatabase(): Promise<'up' | 'down'> {

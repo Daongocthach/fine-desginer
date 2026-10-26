@@ -8,7 +8,6 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
-import { TagValueStore } from '../datasources/tag-value-store.service';
 import { TagValuesService } from '../datasources/tag-values.service';
 import {
   evaluateAlarm,
@@ -20,7 +19,6 @@ import {
 export const MONITOR_INTERVAL_MS = 1000;
 const CONFIG_REFRESH_MS = 10_000;
 const RETENTION_INTERVAL_MS = 60 * 60_000;
-const LEASE_KEY = '__monitoring__';
 const SAMPLE_MIN_INTERVAL_MS = 1000;
 const SAMPLE_HEARTBEAT_MS = 60_000;
 
@@ -45,10 +43,10 @@ interface MonitoredProject {
 }
 
 /**
- * Alarm engine and historian of running projects. One API instance at a time
- * holds the monitoring lease; it reads the monitored tags every second through
- * the shared tag value path (so the collector keeps them current even when no
- * screen is open), raises and clears alarm events and stores history samples.
+ * Alarm engine and historian of running projects. It reads the monitored tags
+ * every second through the shared tag value path (so the collector keeps them
+ * current even when no screen is open), raises and clears alarm events and
+ * stores history samples.
  */
 @Injectable()
 export class MonitoringService implements OnModuleInit, OnModuleDestroy {
@@ -58,8 +56,8 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
   private projects = new Map<string, MonitoredProject>();
   private configLoadedAt = 0;
   private retentionAt = 0;
-  private owner = false;
-  /** Alarm state by alarm id (restored from open events when the lease is taken). */
+  private restored = false;
+  /** Alarm state by alarm id (restored from open events on the first cycle). */
   private readonly states = new Map<
     string,
     AlarmState & { eventId?: string }
@@ -72,7 +70,6 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly values: TagValuesService,
-    private readonly store: TagValueStore,
     @Optional() private readonly config?: ConfigService,
   ) {}
 
@@ -83,10 +80,8 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
     this.timer.unref();
   }
 
-  async onModuleDestroy(): Promise<void> {
+  onModuleDestroy(): void {
     clearInterval(this.timer);
-    if (this.owner)
-      await this.store.releasePoll(LEASE_KEY).catch(() => undefined);
   }
 
   /** One monitoring cycle; skipped while the previous one still runs. */
@@ -94,16 +89,8 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
     if (this.running) return;
     this.running = true;
     try {
-      const owner = await this.store.claimPoll(
-        LEASE_KEY,
-        MONITOR_INTERVAL_MS * 5,
-      );
-      if (!owner) {
-        this.owner = false;
-        return;
-      }
-      if (!this.owner) {
-        this.owner = true;
+      if (!this.restored) {
+        this.restored = true;
         await this.restoreStates();
       }
       if (now - this.configLoadedAt >= CONFIG_REFRESH_MS)

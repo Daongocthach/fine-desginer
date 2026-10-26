@@ -688,7 +688,6 @@ export const zh: TranslationResource = {
     serviceResponding: '服务 {{service}} 正在通过 API 健康探测正常响应。',
     server: '后端服务器 (Server)',
     database: '数据库 (PostgreSQL)',
-    redis: '缓存 (Redis)',
     mqtt: '通信协议 (MQTT / OPC-UA)',
     uptime: '运行时间 (Uptime)',
     latency: '响应延迟',
@@ -697,7 +696,6 @@ export const zh: TranslationResource = {
     errors: {
       backend: '无法连接服务器',
       ai: '无法连接 9Router AI 网关',
-      redis: '无法检查 Redis',
     },
     status: {
       checking: '检查中',
@@ -705,11 +703,6 @@ export const zh: TranslationResource = {
       error: '错误',
       connected: '已连接',
       disconnected: '连接中断',
-    },
-    redisStatus: {
-      up: '已连接',
-      down: '连接中断',
-      disabled: '已停用',
     },
     columns: {
       service: '服务',
@@ -736,8 +729,6 @@ export const zh: TranslationResource = {
       defaultModel: '默认模型',
       aiFooter: 'SCADA 设计 AI 助手的集成网关',
       role: '作用',
-      redisRole: '变量值缓存',
-      redisFooter: '各服务器实例共享的缓存',
     },
   },
   screens: {

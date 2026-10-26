@@ -3,15 +3,14 @@ import { Activity, ChevronDown, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { cn } from '@/utils/cn'
-import { useAiHealth, useBackendHealth, useRedisHealth } from '../../hooks'
+import { useAiHealth, useBackendHealth } from '../../hooks'
 
-type ProbeState = 'checking' | 'ok' | 'error' | 'off'
+type ProbeState = 'checking' | 'ok' | 'error'
 
 const DOT_CLASS: Record<ProbeState, string> = {
   checking: 'bg-amber-400 animate-pulse',
   ok: 'bg-emerald-500',
   error: 'bg-rose-500',
-  off: 'bg-slate-400',
 }
 
 interface ProbeRow {
@@ -29,10 +28,9 @@ export function LoginHealthPanel() {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const backend = useBackendHealth({ enabled: open })
-  const redis = useRedisHealth({ enabled: open })
   const ai = useAiHealth({ enabled: open })
 
-  const fetching = backend.isFetching || redis.isFetching || ai.isFetching
+  const fetching = backend.isFetching || ai.isFetching
   const latency = (ms?: number) => (ms !== undefined ? `${ms} ms` : '')
 
   const rows: ProbeRow[] = [
@@ -43,18 +41,6 @@ export function LoginHealthPanel() {
       detail: backend.data?.ok ? latency(backend.data.latencyMs) : (backend.data?.error ?? ''),
     },
     {
-      key: 'redis',
-      label: 'Redis',
-      state: redis.isFetching
-        ? 'checking'
-        : redis.data?.status === 'up'
-          ? 'ok'
-          : redis.data?.status === 'disabled'
-            ? 'off'
-            : 'error',
-      detail: t(`systemHealth.redisStatus.${redis.data?.status ?? 'down'}`),
-    },
-    {
       key: 'ai',
       label: '9Router AI',
       state: ai.isFetching ? 'checking' : ai.data?.connected ? 'ok' : 'error',
@@ -62,7 +48,7 @@ export function LoginHealthPanel() {
     },
   ]
 
-  const refresh = () => void Promise.all([backend.refetch(), redis.refetch(), ai.refetch()])
+  const refresh = () => void Promise.all([backend.refetch(), ai.refetch()])
 
   return (
     <section className="mt-4 rounded-xl border border-border/60 text-xs" aria-label={t('auth.healthCheck.title')}>

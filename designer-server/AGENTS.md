@@ -37,7 +37,7 @@ pnpm prisma:seed
 ```
 
 - API mặc định: `http://localhost:3000/api`.
-- Swagger: `http://localhost:3000/api/docs`; health: `http://localhost:3000/api/health`.
+- Swagger: `http://localhost:3000/api/docs` (chỉ ngoài production); health: `http://localhost:3000/api/health`, readiness `/api/health/ready`.
 - `pnpm lint` có `--fix` và `pnpm format` ghi lại file. Chỉ chạy khi thay đổi tự động đó nằm trong phạm vi.
 - Không chạy migrate/seed nếu chưa xác nhận đúng local database từ `.env`.
 
@@ -45,20 +45,25 @@ pnpm prisma:seed
 
 ```text
 src/main.ts                              bootstrap, CORS, pipes, filters, Swagger
-src/app.module.ts                        module registration và global guards
+src/app.module.ts                        module registration, global guards và interceptor
+src/health.controller.ts                 /api/health, /ready, /ai
 src/config/                              environment validation
 src/common/decorators/                   auth/role/project metadata và current user
 src/common/guards/                       authentication và authorization
 src/common/filters/                      HTTP exception normalization
 src/common/enums|interfaces/             shared backend contracts
+src/common/http|localization|realtime|security|utils|validation/  helper dùng chung
 src/database/                            Prisma module/service
+src/hmi-core/                            lõi ScreenDocument/script/template dùng chung
 src/modules/<domain>/<domain>.module.ts  module wiring
 src/modules/<domain>/<domain>.controller.ts
 src/modules/<domain>/<domain>.service.ts
 src/modules/<domain>/dto/                validated request DTOs
 prisma/schema.prisma                     Prisma data model
 prisma/migrations/                       ordered schema migrations
-prisma/seed.ts                           local seed
+prisma/seed.ts, seed-casting-scada.ts    local seed
+prisma/existing-schema-upgrade.sql       script chuyển đổi lịch sử, không phải cách nâng cấp chung
+scripts/                                 simulator Modbus, benchmark, script tạo dữ liệu tải
 ```
 
 Khi sửa API, kiểm tra:
@@ -79,7 +84,7 @@ route/decorator/guard → controller → DTO → service → Prisma → response
 
 ## Authentication và authorization
 
-- `JwtAuthGuard`, `RolesGuard` và `ProjectAccessGuard` là global guards trong `AppModule`.
+- `JwtAuthGuard`, `RolesGuard`, `PermissionsGuard` và `ProjectAccessGuard` là global guards trong `AppModule`; `ProjectChangesInterceptor` là global interceptor.
 - Endpoint mới mặc định chịu global guards. Chỉ dùng public decorator khi endpoint thực sự không cần authentication.
 - Dùng role/project-access decorators hiện có; không viết kiểm tra quyền rời rạc nếu guard đã hỗ trợ.
 - Không nới quyền, bỏ guard hoặc thay đổi CORS/cookie chỉ để test chạy qua.

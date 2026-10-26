@@ -49,7 +49,7 @@ pnpm validate       # type-check + lint + format:check + test
 ## Cấu trúc source
 
 ```text
-src/config.ts            đọc/validate env (OPCUA_*, SIMULATION_*)
+src/config.ts            đọc/validate env (OPCUA_*, SIMULATION_*, SIMULATOR_*)
 src/simulation.ts        state + tick(deltaMs) thuần, xác định, không I/O
 src/address-space.ts     tạo OPCUAServer và các variable OPC UA
 src/index.ts             lifecycle: timer, khởi động, tắt theo SIGINT/SIGTERM

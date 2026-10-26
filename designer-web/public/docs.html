@@ -430,7 +430,7 @@ cp .env.example .env</code></pre>
           Sửa cấu hình local trong <code>.env</code>, đặc biệt <code>DATABASE_URL</code> và <code>JWT_SECRET</code>. Sau
           khi xác nhận database đích là local:
         </p>
-        <pre><code>docker compose up -d postgres redis
+        <pre><code>docker compose up -d postgres
 pnpm prisma:generate
 pnpm prisma:deploy
 pnpm start:dev</code></pre>
@@ -829,8 +829,8 @@ GET/PUT /api/screens/:id/document → DocumentsService
         </p>
         <p>
           Dữ liệu OPC UA đi qua collector/cache và WebSocket <code>/api/tag-values/ws</code>; browser node dùng
-          <code>/api/datasource-nodes/ws</code>. Giá trị sống được quản lý riêng với thiết kế. Redis là cache dùng chung
-          tùy chọn, không phải nơi lưu thiết kế hay historian.
+          <code>/api/datasource-nodes/ws</code>. Giá trị sống được quản lý riêng với thiết kế: giá trị tag nằm trong bộ
+          nhớ của server, giá trị biến nội bộ nằm trong PostgreSQL (<code>internal_variable_values</code>).
         </p>
         <p>
           Runtime sử dụng API <code>/api/runtime/:projectId/...</code> với đúng loại phiên của dự án. Ghi tag chịu kiểm
@@ -898,13 +898,12 @@ cp .env.example .env</code></pre>
           Đặt DATABASE_URL trỏ đúng database local và thay JWT_SECRET bằng chuỗi ngẫu nhiên tối thiểu 32 ký tự. Sau khi
           kiểm tra đích kết nối:
         </p>
-        <pre><code>docker compose up -d postgres redis
+        <pre><code>docker compose up -d postgres
 pnpm prisma:generate
 pnpm prisma:deploy
 pnpm start:dev</code></pre>
         <p>
-          Compose dùng PostgreSQL 17 và Redis 7, cổng 5432/6379. Redis tùy chọn: đặt
-          <code>REDIS_URL=&quot;&quot;</code> để chạy cache trong process. Seed demo là bước riêng
+          Compose dùng PostgreSQL 17, cổng 5432. Seed demo là bước riêng
           <code>pnpm prisma:seed</code>; có ghi lại tài khoản/dữ liệu mẫu, không phải bước nâng cấp database có dữ liệu.
         </p>
         <p>
@@ -914,8 +913,8 @@ pnpm start:dev</code></pre>
         </p>
         <p>
           API mặc định <code>http://localhost:3000/api</code>. <code>/api/health</code> là liveness đơn giản, không
-          chứng minh PostgreSQL hay OPC UA hoạt động. <code>/api/health/ai</code> và <code>/api/health/redis</code> báo
-          trạng thái dịch vụ; Redis down có thể vẫn trả HTTP 200. Swagger <code>/api/docs</code> chỉ được đăng ký ngoài
+          chứng minh PostgreSQL hay OPC UA hoạt động. <code>/api/health/ready</code> trả 503 nếu PostgreSQL không trả
+          lời; <code>/api/health/ai</code> báo trạng thái AI gateway. Swagger <code>/api/docs</code> chỉ được đăng ký ngoài
           production.
         </p>
         <h3>Kiến trúc request</h3>
@@ -1033,12 +1032,6 @@ pnpm start:dev</code></pre>
             <tr>
               <td><code>UPLOAD_DIR</code></td>
               <td><code>uploads</code>, được phục vụ qua <code>/uploads/</code></td>
-            </tr>
-            <tr>
-              <td><code>REDIS_URL</code>, <code>REDIS_KEY_PREFIX</code></td>
-              <td>
-                Local mặc định <code>redis://127.0.0.1:6379</code>, production mặc định tắt; prefix <code>fine:</code>
-              </td>
             </tr>
             <tr>
               <td><code>OPC_UA_ALLOWED_HOSTS</code></td>
@@ -1208,7 +1201,7 @@ pnpm start:dev</code></pre>
         <p>Ví dụ benchmark không cần database/login:</p>
         <pre><code>pnpm bench:tag-values --tags=10000 --clients=20 --duration=30 --compare-http</code></pre>
         <p>
-          Đọc options trong <code>scripts/tag-values-benchmark.ts</code> khi đo polling, Redis hoặc server đang chạy.
+          Đọc options trong <code>scripts/tag-values-benchmark.ts</code> khi đo polling, subscription hoặc server đang chạy.
           Không coi con số benchmark là bảo đảm tải production.
         </p>
         <h3>Chẩn đoán nhanh</h3>

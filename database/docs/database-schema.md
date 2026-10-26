@@ -17,11 +17,13 @@ SQL migrations có partial unique index (startup screen, default language, một
 
 `screen_documents.revision >= 1` khi đã lưu; document chuyển đổi trong bộ nhớ có thể trả revision 0. Component definition cho project là template/composite; version DRAFT/PUBLISHED và version >= 1. Database connection có check type, port 1–65535, timeout 1000–60000 theo bước 1000, configVersion >= 1 và trạng thái test SUCCESS/FAILED hoặc null.
 
-Schema mới gắn datasource với project; composite FK của tag bảo đảm cùng project. Migration 028 chuyển kết nối dùng chung thành bản theo project và thêm datasource_legacy_ids để giữ tham chiếu cũ. API kết nối nằm dưới `/api/projects/:projectId/datasources` (quyền theo project); kết nối của project khác trả về 404, và tag chỉ được tạo trên kết nối cùng project. Hai hệ session designer/runtime tách biệt. Widgets có thể được ghi bởi đường `/design` chuyển tiếp hoặc projection từ `/document`; không sửa trực tiếp bảng để thay thế các service này.
+Schema mới gắn datasource với project; composite FK của tag bảo đảm cùng project. Migration 028 chuyển kết nối dùng chung thành bản theo project và thêm datasource_legacy_ids để giữ tham chiếu cũ. API kết nối nằm dưới `/api/projects/:projectId/datasources` (quyền theo project); kết nối của project khác trả về 404, và tag chỉ được tạo trên kết nối cùng project. Hai hệ session designer/runtime tách biệt.
+
+Migration 042 chỉ mở rộng: bảng cũ `project_runtime_users`, `project_runtime_sessions`, `project_runtime_refresh_tokens` và cột `project_runtime_roles.can_write` vẫn còn trong database (giữ để quay lại phiên bản trước) nhưng không còn trong Prisma và không được dùng; FK từ tài khoản runtime cũ tới role đã bị bỏ. Từ 042, `projects.runtime_auth_mode` có CHECK `PROJECT`/`PUBLIC` (DESIGNER đã chuyển thành PROJECT); từ 043 cột này không còn được dùng. Widgets có thể được ghi bởi đường `/design` chuyển tiếp hoặc projection từ `/document`; không sửa trực tiếp bảng để thay thế các service này.
 
 ## Danh mục model
 
-Có **32 model** trong schema hiện tại.
+Có **36 model** trong schema hiện tại.
 
 | Model                        | Bảng SQL                         | Vai trò                                                                          |
 | ---------------------------- | -------------------------------- | -------------------------------------------------------------------------------- |
@@ -57,6 +59,13 @@ Có **32 model** trong schema hiện tại.
 | `AgentMessage`               | `agent_messages`                 | Tin nhắn, proposal, plan, trạng thái apply; imageNames chỉ giữ tên ảnh.          |
 | `ProjectRuntimeRole`         | `project_runtime_roles`          | Vai trò vận hành theo project: mã quyền và màn hình mở đầu (xuất bản theo release). |
 | `ProjectDatabaseConnection`  | `project_database_connections`   | Kết nối PostgreSQL/MySQL/SQL Server ngoài, cấu hình và test; mật khẩu mã hóa.    |
+| `TagAlarm`                   | `tag_alarms`                     | Điều kiện báo động trên tag, được đánh giá khi dự án RUNNING.                    |
+| `AlarmEvent`                 | `alarm_events`                   | Mỗi lần phát/hết/xác nhận báo động.                                              |
+| `TagSample`                  | `tag_samples`                    | Mẫu historian của tag bật `historyEnabled`; không có FK.                         |
+| `InternalVariableValue`      | `internal_variable_values`       | Giá trị hiện tại của biến nội bộ (tag của datasource INTERNAL); xóa theo tag.    |
+| `AuditLog`                   | `audit_logs`                     | Nhật ký kiểm toán; không có FK để giữ lại khi xóa tài khoản/dự án.               |
+
+Dữ liệu runtime (tài khoản, refresh token, lịch sử đăng nhập) nằm ngoài Prisma, trong schema riêng của từng project; xem mục "Schema runtime của project" bên dưới.
 
 ## User — users
 
@@ -358,6 +367,8 @@ Biến tham chiếu datasource cùng project qua composite FK.
 | `access`       | `access`        | `String`   | `@default("READ") @db.VarChar(50)`                                 |
 | `unit`         | `unit`          | `String?`  | `@db.VarChar(50)`                                                  |
 | `config`       | `config`        | `Json`     | `@default("{}")`                                                   |
+| `historyEnabled`  | `history_enabled`  | `Boolean` | `@default(false) @map("history_enabled")` — lưu lịch sử khi dự án chạy |
+| `historyDeadband` | `history_deadband` | `Float`   | `@default(0) @map("history_deadband")` — thay đổi tối thiểu để lưu |
 | `createdAt`    | `created_at`    | `DateTime` | `@default(now()) @map("created_at") @db.Timestamptz(6)`            |
 | `updatedAt`    | `updated_at`    | `DateTime` | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)` |
 
@@ -530,7 +541,7 @@ Khóa/index khai báo trong Prisma:
 
 ## WidgetAction — widget_actions
 
-Chuỗi hành động theo sự kiện của widget. `event`: `CLICK`, `LOAD`, `VALUE_CHANGE`, `INPUT_CHANGE`, `TIMER`. `action_type`: `NAVIGATE_SCREEN`, `OPEN_POPUP`, `CLOSE_POPUP`, `WRITE_TAG`, `RUN_SCRIPT` (server chuẩn hoá và kiểm tra khi lưu `/design`). Các hành động cùng widget và sự kiện chạy tuần tự theo `sort_order`. `config` của `RUN_SCRIPT`: `{ assetId, function, args?, readTagIds?, writeTagIds? }`; `config` của `VALUE_CHANGE`: `{ tagIds?, debounceMs? }`. Target là chuỗi, không tự coi là foreign key.
+Chuỗi hành động theo sự kiện của widget. `event`: `CLICK`, `LOAD`, `VALUE_CHANGE`, `INPUT_CHANGE`, `TIMER`. `action_type`: `NAVIGATE_SCREEN`, `OPEN_POPUP`, `CLOSE_POPUP`, `WRITE_TAG`, `RUN_SCRIPT`, và `LOGIN`, `LOGOUT`, `REGISTER`, `MANAGE_ACCOUNTS` (chỉ chạy ở runtime, cho màn hình đăng nhập do dự án thiết kế) (server chuẩn hoá và kiểm tra khi lưu `/design`). Các hành động cùng widget và sự kiện chạy tuần tự theo `sort_order`. `config` của `RUN_SCRIPT`: `{ assetId, function, args?, readTagIds?, writeTagIds? }`; `config` của `VALUE_CHANGE`: `{ tagIds?, debounceMs? }`. Target là chuỗi, không tự coi là foreign key.
 
 | Field Prisma | Cột SQL       | Kiểu       | Khai báo                                                           |
 | ------------ | ------------- | ---------- | ------------------------------------------------------------------ |
@@ -829,24 +840,37 @@ Khóa/index khai báo trong Prisma:
 @@index([projectId, name, id], map: "idx_project_database_connections_project_name")
 ```
 
-## Tag (bổ sung 036) — tags
-
-| Field             | Column             | Type      | Ghi chú                                      |
-| ----------------- | ------------------ | --------- | -------------------------------------------- |
-| `historyEnabled`  | `history_enabled`  | `Boolean` | `@default(false)`: lưu lịch sử khi dự án chạy |
-| `historyDeadband` | `history_deadband` | `Float`   | `@default(0)`: thay đổi tối thiểu để lưu      |
-
 ## TagAlarm — tag_alarms
 
 Điều kiện báo động của một biến. `kind`: HIHI, HI, LO, LOLO (dùng `limit_value`), ON, OFF, EQ, NE (dùng `limit_text` hoặc `limit_value`). `deadband` là vùng trễ khi hết báo động, `delay_ms` là thời gian điều kiện phải giữ trước khi báo, `priority` từ 1 (khẩn) đến 4 (thấp). Xoá cascade theo `projects` và `tags`. Index: `project_id`, `tag_id`.
 
+| Field Prisma | Cột SQL       | Kiểu       | Khai báo                                                           |
+| ------------ | ------------- | ---------- | ------------------------------------------------------------------ |
+| `id`         | `id`          | `String`   | `@id @default(dbgenerated("gen_random_uuid()")) @db.Uuid`          |
+| `projectId`  | `project_id`  | `String`   | `@map("project_id") @db.Uuid`                                      |
+| `tagId`      | `tag_id`      | `String`   | `@map("tag_id") @db.Uuid`                                          |
+| `kind`       | `kind`        | `String`   | `@db.VarChar(20)`                                                  |
+| `limit`      | `limit_value` | `Float?`   | `@map("limit_value")`                                              |
+| `limitText`  | `limit_text`  | `String?`  | `@map("limit_text") @db.VarChar(200)`                              |
+| `deadband`   | `deadband`    | `Float`    | `@default(0)`                                                      |
+| `delayMs`    | `delay_ms`    | `Int`      | `@default(0) @map("delay_ms")`                                     |
+| `priority`   | `priority`    | `Int`      | `@default(2)`                                                      |
+| `message`    | `message`     | `String`   | `@db.VarChar(500)`                                                 |
+| `enabled`    | `enabled`     | `Boolean`  | `@default(true)`                                                   |
+| `createdAt`  | `created_at`  | `DateTime` | `@default(now()) @map("created_at") @db.Timestamptz(6)`            |
+| `updatedAt`  | `updated_at`  | `DateTime` | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)` |
+
 ## AlarmEvent — alarm_events
 
-Mỗi lần báo động: `raised_at`, `cleared_at` (null khi đang báo), `acked_at`/`acked_by` (null khi chưa xác nhận), `priority`, `message` và `value` (JSONB) chụp lại tại thời điểm báo. Xoá cascade theo `projects` và `tag_alarms`. Index: `(project_id, raised_at DESC)`, `(project_id, cleared_at, acked_at)`, `alarm_id`.
+Mỗi lần báo động: `tag_id` (biến tại thời điểm báo, không có FK), `raised_at`, `cleared_at` (null khi đang báo), `acked_at`/`acked_by` (null khi chưa xác nhận), `priority`, `message` và `value` (JSONB) chụp lại tại thời điểm báo. Xoá cascade theo `projects` và `tag_alarms`. Index: `(project_id, raised_at DESC)`, `(project_id, cleared_at, acked_at)`, `alarm_id`.
 
 ## TagSample — tag_samples
 
 Mẫu lịch sử: khoá chính `(tag_id, ts)`, `value_num` (số/bool) hoặc `value_text`, `quality`. Không có foreign key, để ghi nhanh; dữ liệu cũ hơn `HISTORY_RETENTION_DAYS` bị dọn mỗi giờ. Index: `ts`.
+
+## InternalVariableValue — internal_variable_values
+
+Giá trị hiện tại của biến nội bộ, một dòng cho mỗi biến đã được ghi (chưa có dòng nghĩa là `null`). Khóa chính `tag_id` (FK → `tags.id`, cascade khi xóa tag), `datasource_id` (không có FK; dùng để nạp và xóa theo datasource), `value` (JSONB, NULL khi giá trị là `null`), `quality`, `value_timestamp`, `updated_at` (thời điểm server lưu, là `readAt` của giá trị). Server nạp mỗi datasource một lần rồi phục vụ từ bộ nhớ (`InternalVariableStore`). Thêm ở 044; trước đó giá trị nằm trong Redis. Index: `datasource_id`.
 
 ## AuditLog — audit_logs
 

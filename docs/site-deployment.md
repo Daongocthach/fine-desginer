@@ -1,6 +1,6 @@
 # Triển khai tại nhà máy (site, mạng cục bộ không Internet)
 
-Mỗi nhà máy chạy một bản FINE Designer riêng, đầy đủ từ database đến frontend: PostgreSQL, Redis, server (NestJS) và web (nginx + SPA). Dữ liệu vận hành (tài khoản runtime, phiên đăng nhập, release đã build, ảnh upload) nằm trong database và volume của site đó; tài khoản runtime của mỗi project nằm trong schema PostgreSQL riêng `proj_<id>` (xem bên dưới). Cài thêm hoặc nâng cấp một site không ảnh hưởng site khác.
+Mỗi nhà máy chạy một bản FINE Designer riêng, đầy đủ từ database đến frontend: PostgreSQL, server (NestJS) và web (nginx + SPA). Dữ liệu vận hành (tài khoản runtime, phiên đăng nhập, release đã build, ảnh upload) nằm trong database và volume của site đó; tài khoản runtime của mỗi project nằm trong schema PostgreSQL riêng `proj_<id>` (xem bên dưới). Cài thêm hoặc nâng cấp một site không ảnh hưởng site khác.
 
 Toàn bộ được đóng gói ở văn phòng thành một file `.tar.gz` (gồm cả Docker images). File này được chép sang site bằng USB hoặc ổ mạng nội bộ, và cài mà không cần Internet.
 
@@ -18,9 +18,10 @@ deploy/site/scripts/package.sh  ──USB──▶  scripts/install.sh | upgrade
 | `web`      | `fine-designer/web:<ver>`     | nginx: SPA, HTTPS, proxy `/api` (kể cả WebSocket), `/uploads`, `/runtime*` | 80 → 443     |
 | `server`   | `fine-designer/server:<ver>`  | API NestJS; tự chạy `prisma migrate deploy` khi khởi động; chứa runtime template | không        |
 | `postgres` | `postgres:17-alpine`          | Database                                                     | không        |
-| `redis`    | `redis:7-alpine`              | Cache giá trị tag                                            | không        |
 
-Volume: `postgres_data`, `redis_data`, `uploads`, `storage` (release và import), `opcua_pki` (chứng chỉ OPC UA client).
+Volume: `postgres_data`, `uploads`, `storage` (release và import), `opcua_pki` (chứng chỉ OPC UA client).
+
+Giá trị tag đọc từ PLC chỉ nằm trong bộ nhớ của `server` và được đọc lại sau khi khởi động lại. Giá trị hiện tại của **biến nội bộ** nằm trong PostgreSQL (bảng `internal_variable_values`), nên còn nguyên sau khi khởi động lại và đi cùng backup. Mỗi site chạy đúng một container `server`.
 
 Source: [deploy/site](../deploy/site).
 
@@ -78,6 +79,8 @@ Script sẽ:
 5. Tạo tài khoản quản trị đầu tiên.
 6. Khởi động hệ thống và chờ các service healthy.
 
+Các biến khác trong `.env` (có giá trị mặc định): `ALLOW_REGISTRATION` (tự đăng ký tài khoản designer, mặc định `false`), `MONITORING_ENABLED` (báo động và lưu lịch sử biến khi dự án chạy, mặc định `true`), `HISTORY_RETENTION_DAYS` / `ALARM_RETENTION_DAYS` / `AUDIT_RETENTION_DAYS` (90 / 365 / 365 ngày), `JWT_EXPIRES_IN`, `REFRESH_TOKEN_TTL_DAYS`, `BACKUP_DIR`, `BACKUP_KEEP`, `AI_*`.
+
 Để cài không tương tác, đặt sẵn biến môi trường `SITE_NAME`, `SITE_ADDRESSES`, `MODBUS_ALLOWED_HOSTS`, `OPC_UA_ALLOWED_HOSTS`, `FINE_ADMIN_USERNAME`, `FINE_ADMIN_PASSWORD`.
 
 Không chạy `prisma db seed` tại site: seed tạo dữ liệu demo với mật khẩu cố định. Tài khoản đầu tiên được tạo bằng `server/bootstrap-admin.cjs`, và script này chỉ tạo khi chưa có ADMIN nào.
@@ -122,6 +125,8 @@ Log Docker được xoay vòng (5 × 20 MB mỗi service) để không đầy �
 15 2 * * * root /opt/fine-designer/scripts/backup.sh >> /var/log/fine-backup.log 2>&1
 ```
 
+Giá trị biến nội bộ nằm trong database nên được backup và khôi phục cùng `pg_dump`; giá trị tag PLC tự đọc lại sau khi khôi phục.
+
 Định kỳ chép thư mục `backups/` ra ổ khác hoặc USB. Backup nằm trên cùng ổ với hệ thống thì không cứu được khi hỏng ổ.
 
 ## Nâng cấp
@@ -134,7 +139,9 @@ sudo ./scripts/upgrade.sh
 
 Trình tự: kiểm tra gói → backup → nạp image mới → cập nhật `docker-compose.yml`/scripts (giữ `.env`, certs, backups và thêm biến mới vào `.env`) → khởi động (server tự chạy migration) → chờ healthy.
 
-Server healthy khi `GET /api/health/ready` trả 200: PostgreSQL trả lời trong 2 giây và Redis (nếu có `REDIS_URL`) đang kết nối. Khi Redis đã cấu hình nhưng mất kết nối, server không nhận quyền đọc PLC và chạy cảnh báo (tránh hai instance cùng đọc), nên được coi là chưa sẵn sàng. `GET /api/health` chỉ cho biết tiến trình còn sống.
+Nâng cấp từ bản còn Redis: trước khi dừng bản cũ, script chép giá trị biến nội bộ từ Redis ra `internal-variables.tsv` trong thư mục backup vừa tạo; sau khi bản mới healthy thì nạp vào `internal_variable_values` (bỏ qua biến đã xóa, không ghi đè giá trị đã có). Container và volume `redis_data` cũ bị gỡ khỏi compose; container bị xóa (`--remove-orphans`), volume giữ lại cho tới khi tự xóa bằng `docker volume rm fine-designer_redis_data`. Nạp lỗi chỉ cảnh báo, không quay lại phiên bản cũ.
+
+Server healthy khi `GET /api/health/ready` trả 200: PostgreSQL trả lời trong 2 giây. `GET /api/health` chỉ cho biết tiến trình còn sống.
 
 Nếu server hoặc web không healthy, script tự quay về phiên bản cũ và khôi phục database từ bản backup vừa tạo. Log lỗi được lưu tại `upgrade-failed-<ver>.log`.
 

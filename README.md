@@ -1,17 +1,17 @@
 # FINE Designer
 
-Ứng dụng Web SCADA/HMI để thiết kế màn hình, kết nối dữ liệu công nghiệp và vận hành dự án đã xuất bản. Tài liệu này đối chiếu với source trong workspace ngày 07/10/2026; không phải cam kết rằng mọi tính năng đã được kiểm thử trên môi trường triển khai.
+Ứng dụng Web SCADA/HMI để thiết kế màn hình, kết nối dữ liệu công nghiệp và vận hành dự án đã xuất bản. Tài liệu này đối chiếu với source trong workspace ngày 23/10/2026; không phải cam kết rằng mọi tính năng đã được kiểm thử trên môi trường triển khai.
 
 ## Thành phần
 
 | Thư mục                                      | Vai trò                                                | Công cụ                               |
 | -------------------------------------------- | ------------------------------------------------------ | ------------------------------------- |
 | [designer-web](designer-web/README.md)       | Designer, quản trị, preview và bản build runtime riêng | React 19, TypeScript 5.9, Vite 7, npm |
-| [designer-server](designer-server/README.md) | REST API, xác thực, OPC UA, WebSocket, release worker  | NestJS 11, Prisma 6, pnpm             |
+| [designer-server](designer-server/README.md) | REST API, xác thực, OPC UA/Modbus TCP, WebSocket, cảnh báo/historian, release worker | NestJS 11, Prisma 6, pnpm             |
 | [database](database/README.md)               | SQL độc lập và tài liệu schema                         | PostgreSQL                            |
 | [opcua-simulator](opcua-simulator/README.md) | OPC UA server độc lập để thử nghiệm                    | Node.js, pnpm                         |
 
-Prisma schema và migrations trong `designer-server/prisma/` là nguồn schema cho backend. Schema datasource đang được chuyển sang thuộc project; tag cũng thuộc project. Xem [trạng thái chuyển đổi](docs/hmi-architecture.md#datasource-đang-chuyển-đổi). Kết nối database ngoài là một tài nguyên riêng của từng dự án, hiện phục vụ cấu hình và kiểm tra kết nối.
+Prisma schema và migrations trong `designer-server/prisma/` là nguồn schema cho backend. Datasource (kết nối OPC UA/Modbus TCP, biến nội bộ) và tag thuộc từng project (`/api/projects/:projectId/datasources`). Kết nối database ngoài là tài nguyên riêng của từng dự án, dùng cho widget DATA_TABLE (truy vấn SELECT chỉ đọc) và Trợ lý thiết kế. Tài khoản runtime nằm trong schema PostgreSQL riêng của từng dự án (`proj_<id>`), tách khỏi tài khoản designer.
 
 ## Chạy local
 
@@ -26,7 +26,7 @@ cp .env.example .env
 Sửa cấu hình local trong `.env`, đặc biệt `DATABASE_URL` và `JWT_SECRET`. Sau khi xác nhận database đích là local:
 
 ```bash
-docker compose up -d postgres redis
+docker compose up -d postgres
 pnpm prisma:generate
 pnpm prisma:deploy
 pnpm start:dev
@@ -54,11 +54,11 @@ Backend có simulator tích hợp mặc định ở cổng 4840. Nếu dùng pac
 ## Luồng sử dụng
 
 1. Đăng nhập; tài khoản cần quyền phù hợp để tạo dự án và mở Designer.
-2. Tạo kết nối OPC UA và tạo/import tag cho dự án; vị trí quản lý kết nối đang được chuyển đổi theo project.
+2. Tạo kết nối OPC UA/Modbus TCP và tạo/import tag (hoặc biến nội bộ) cho dự án.
 3. Thiết kế màn hình, cấu hình binding, action, popup, code và bản dịch; chờ autosave.
 4. Preview để kiểm tra bản nháp. Preview và runtime là hai luồng khác nhau.
 5. Publish tạo release và xếp hàng build. Bản đang active chỉ được thay khi build mới sẵn sàng và còn yêu cầu kích hoạt.
-6. Chọn chế độ truy cập runtime (`DESIGNER`, `PROJECT`, `PUBLIC`) và trạng thái vận hành dự án. Publish không tự chuyển dự án sang RUNNING.
+6. Thiết kế màn hình đăng nhập runtime, cấu hình role/quyền và tài khoản runtime của dự án, rồi chọn trạng thái vận hành. Publish không tự chuyển dự án sang RUNNING; cảnh báo và historian chỉ chạy khi dự án RUNNING.
 
 ## Tài liệu theo nhu cầu
 
@@ -69,10 +69,12 @@ Backend có simulator tích hợp mặc định ở cổng 4840. Nếu dùng pac
 - [HTML/script của dự án](designer-web/docs/project-code.md)
 - [Backend, cấu hình và vận hành](designer-server/README.md)
 - [Publish, runtime, export/import](docs/releases-runtime.md)
+- [Triển khai offline tại nhà máy](docs/site-deployment.md)
+- [Modbus TCP](docs/modbus-tcp.md)
 - [Kết nối database của dự án](docs/database-connections.md)
 - [Schema](database/docs/database-schema.md) và [quan hệ](database/docs/erd.md)
 
-Các trang `/api-docs` và `/audit-logs` trong app hiện là placeholder. Widget biểu đồ/alarm không đồng nghĩa với một historian/alarm engine lưu trữ hoàn chỉnh. Backend đã có ScreenDocument và component version, nhưng frontend hiện vẫn sử dụng widget store và lưu qua `/screens/:id/design`.
+Trang `/api-docs` trong app hiện là placeholder; `/audit-logs` đã nối `GET /api/audit-logs`. Backend có module monitoring: cảnh báo theo tag (`tag_alarms`/`alarm_events`), historian (`tag_samples`, khi tag bật lưu lịch sử) và retention theo `*_RETENTION_DAYS`; chỉ chạy khi `MONITORING_ENABLED` và dự án RUNNING. Backend đã có ScreenDocument và component version, nhưng frontend hiện vẫn sử dụng widget store và lưu qua `/screens/:id/design`.
 
 ## Kiểm tra khi phát triển
 

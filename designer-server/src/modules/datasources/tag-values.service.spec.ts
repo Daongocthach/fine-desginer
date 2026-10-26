@@ -1,7 +1,6 @@
 import { BadGatewayException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../database/prisma.service';
-import { RedisService } from '../../database/redis.service';
 import { OpcUaClientService } from './opc-ua-client.service';
 import { TagMetadataCache } from './tag-metadata-cache.service';
 import { TagValueCollector } from './tag-value-collector.service';
@@ -110,10 +109,7 @@ function setup({
     ),
   };
   const subscriptionsOpened: FakeSubscription[] = [];
-  // Without REDIS_URL the store keeps its state in memory.
-  const store = new TagValueStore(
-    new RedisService({ get: () => undefined } as unknown as ConfigService),
-  );
+  const store = new TagValueStore();
   const collector = new TagValueCollector(
     prisma as unknown as PrismaService,
     opcUaClient as unknown as OpcUaClientService,
@@ -323,17 +319,6 @@ describe('TagValueCollector', () => {
 
     opcUaClient.read.mockClear();
     await collector.tick(Date.now() + TAG_DEMAND_TTL_MS + 1);
-    expect(opcUaClient.read).not.toHaveBeenCalled();
-  });
-
-  it('skips the cycle when another API instance claimed it', async () => {
-    const { service, collector, store, opcUaClient } = setup();
-    await service.read(projectId, { tagIds: [temperatureId] });
-    opcUaClient.read.mockClear();
-    jest.spyOn(store, 'claimPoll').mockResolvedValue(false);
-
-    await collector.tick(Date.now());
-
     expect(opcUaClient.read).not.toHaveBeenCalled();
   });
 });

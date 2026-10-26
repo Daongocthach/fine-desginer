@@ -31,10 +31,9 @@ import {
   TAG_ERROR_TTL_MS,
   TAG_LIVE_TTL_MS,
   TAG_POLL_INTERVAL_MS,
-  TAG_POLL_LOCK_MS,
 } from './tag-values.constants';
 
-/** State of a datasource this instance reads (it holds the lease). */
+/** State of a datasource this server reads. */
 interface Reader {
   /** Raw connection config; a change starts a new reader. */
   configKey: string;
@@ -57,17 +56,16 @@ interface Reader {
 }
 
 /**
- * Keeps every OPC UA node some client is watching current in the shared
- * TagValueStore. One API instance at a time holds a datasource's lease and
- * reads its PLC:
+ * Keeps every OPC UA node some client is watching current in the
+ * TagValueStore, reading each PLC once:
  *
  * - by default through an OPC UA subscription, so the PLC reports only changed
  *   values (every 250 ms) and is not read in full every interval;
  * - by polling once per interval when subscriptions are disabled or refused.
  *
  * Every change is written to the store, whose change log feeds WebSocket
- * clients. PLC load does not grow with the number of open screens, clients or
- * API instances, and nodes nobody watches are not monitored at all.
+ * clients. PLC load does not grow with the number of open screens or clients,
+ * and nodes nobody watches are not monitored at all.
  */
 @Injectable()
 export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
@@ -105,10 +103,7 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     clearInterval(this.timer);
     await Promise.all(
-      Array.from(this.readers.keys(), async (id) => {
-        await this.stopReader(id);
-        await this.store.releasePoll(id);
-      }),
+      Array.from(this.readers.keys(), (id) => this.stopReader(id)),
     );
   }
 
@@ -150,13 +145,6 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
   }
 
   private async poll(datasourceId: string, now: number): Promise<void> {
-    // Every API instance runs this cycle; only the lease holder reads the PLC.
-    // The lease is renewed even while a slow cycle is still running.
-    const owner = await this.store.claimPoll(datasourceId, TAG_POLL_LOCK_MS);
-    if (!owner) {
-      await this.stopReader(datasourceId);
-      return;
-    }
     if (this.polls.has(datasourceId)) return;
     const cycle = this.cycle(datasourceId, now)
       .catch((error: Error) =>
@@ -289,7 +277,7 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
   /**
    * Copies the watched internal variables into the store (null for variables
    * never written). Writes reach clients at once through TagWriteService; this
-   * cycle covers values written on another instance and new watchers.
+   * cycle covers new watchers.
    */
   private async variableCycle(
     datasourceId: string,
@@ -366,7 +354,7 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     return result.values;
   }
 
-  /** Stops this instance's reader of a datasource whose settings changed or that was deleted. */
+  /** Stops the reader of a datasource whose settings changed or that was deleted. */
   async forget(datasourceId: string): Promise<void> {
     await this.stopReader(datasourceId);
   }
@@ -531,7 +519,7 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
       this.logger.log(`Datasource ${datasourceId} is readable again`);
   }
 
-  /** Ends this instance's reading of a datasource (lease lost, nobody watches, config changed). */
+  /** Ends the reading of a datasource (nobody watches, config changed). */
   private async stopReader(datasourceId: string): Promise<void> {
     const reader = this.readers.get(datasourceId);
     if (!reader) return;

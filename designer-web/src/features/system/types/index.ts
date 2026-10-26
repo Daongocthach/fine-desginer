@@ -4,9 +4,6 @@ export type {
   AiModel,
   BackendHealthResponse,
   HealthCheckResult,
-  RedisHealthCheckResult,
-  RedisHealthResponse,
-  RedisStatus,
 } from './health.types'
 export type {
   AuditActionCategory,

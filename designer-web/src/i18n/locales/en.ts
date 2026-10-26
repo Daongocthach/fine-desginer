@@ -700,7 +700,6 @@ export const en: TranslationResource = {
     serviceResponding: 'Service {{service}} is responding via API Health probe.',
     server: 'Server Service',
     database: 'Database (PostgreSQL)',
-    redis: 'Cache (Redis)',
     mqtt: 'Connectivity (MQTT / OPC-UA)',
     uptime: 'Uptime',
     latency: 'Response Latency',
@@ -709,7 +708,6 @@ export const en: TranslationResource = {
     errors: {
       backend: 'Unable to reach the server',
       ai: 'Unable to reach the 9Router AI Gateway',
-      redis: 'Unable to check Redis',
     },
     status: {
       checking: 'Checking',
@@ -717,11 +715,6 @@ export const en: TranslationResource = {
       error: 'Error',
       connected: 'Connected',
       disconnected: 'Disconnected',
-    },
-    redisStatus: {
-      up: 'Connected',
-      down: 'Disconnected',
-      disabled: 'Disabled',
     },
     columns: {
       service: 'Service',
@@ -748,8 +741,6 @@ export const en: TranslationResource = {
       defaultModel: 'Default model',
       aiFooter: 'Gateway for the SCADA design AI assistant',
       role: 'Role',
-      redisRole: 'Tag value cache',
-      redisFooter: 'Cache shared by every server instance',
     },
   },
   screens: {

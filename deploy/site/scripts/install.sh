@@ -68,7 +68,7 @@ generate_certs
 
 # --- Khởi động --------------------------------------------------------------
 log "Khởi động database..."
-dc up -d postgres redis
+dc up -d postgres
 wait_healthy postgres 120 || die "PostgreSQL không lên. Xem: docker compose logs postgres"
 
 # --- Tài khoản quản trị đầu tiên ------------------------------------------

@@ -2,7 +2,7 @@
 
 ## Publish không phải start
 
-`POST /api/projects/:id/publish` yêu cầu project ADMIN, trả 202 với release đang QUEUED. Backend chụp bản nháp thành snapshot format 2 gồm documents, component versions, code, ngôn ngữ/bản dịch, writableTagIds và widgetsByScreen cho runtime hiện hành.
+`POST /api/projects/:id/publish` yêu cầu project ADMIN, trả 202 với release đang QUEUED. Backend chụp bản nháp thành snapshot format 2 gồm screens, documents, component versions, assets, code được tham chiếu, event handlers, ngôn ngữ/bản dịch/từ điển (glossary), writableTagIds, widgetsByScreen và quy tắc truy cập runtime (`runtimeAccess`).
 
 Worker chuyển `QUEUED → BUILDING → READY` hoặc `FAILED`. Bản cũ tiếp tục active trong khi build; chỉ release còn `activateOnReady` mới được kích hoạt khi READY. Publish mới hoặc rollback xóa yêu cầu kích hoạt của build cũ đang chờ. Publish không đổi project thành RUNNING.
 
@@ -43,15 +43,15 @@ Static entry không thay thế kiểm tra quyền API. Tab giữ releaseId đã 
 
 ## Runtime access
 
-| Chế độ     | Người truy cập                                                   |
-| ---------- | ---------------------------------------------------------------- |
-| `DESIGNER` | Tài khoản designer có quyền dự án                                |
-| `PROJECT`  | Tài khoản runtime riêng của dự án                                |
-| `PUBLIC`   | Khách được vào; có thể đăng nhập runtime để nhận quyền theo role |
+Từ migration 042/043 không còn chế độ `DESIGNER`/`PROJECT`/`PUBLIC` (cột `runtime_auth_mode` chỉ giữ để rollback). Ai cũng mở được runtime; người chưa đăng nhập thấy các màn hình/widget mở cho mọi role. Tài khoản designer không mở được runtime.
 
-Runtime role có `canWrite`; widget có cấu hình `access.allowedRoleIds`. Quyền hiển thị và ghi còn được kiểm tra theo release/tài nguyên ở server, không chỉ ẩn nút ở frontend. Tự đăng ký nếu được bật tạo tài khoản PENDING để duyệt.
+- Tài khoản runtime là của riêng từng dự án (mã số nhân viên, mật khẩu, bộ phận, xưởng), lưu trong schema PostgreSQL `proj_<id>`; phiên runtime tách với designer.
+- Màn hình đăng nhập do dự án tự thiết kế (`runtimeLoginScreenId`): widget INPUT có "Trường đăng nhập", nút có action `LOGIN`/`LOGOUT`/`REGISTER`/`MANAGE_ACCOUNTS`. Người không đủ quyền mở một màn hình được chuyển tới đó.
+- Runtime role có `permissions` (`tags.write`, `alarms.ack`, `users.view`, `users.manage`) và màn hình mở đầu; màn hình/widget có `access.allowedRoleIds`. Quyền hiển thị và ghi được kiểm tra ở server theo release, không chỉ ẩn nút ở frontend.
+- Role, quyền, màn hình đăng nhập, tự đăng ký và thời hạn token được xuất bản cùng release (`snapshot.runtimeAccess`): sửa trong Designer chỉ có hiệu lực sau khi publish, rollback trả lại quy tắc cũ. Thay đổi tài khoản có hiệu lực ngay.
+- Tự đăng ký (nếu bật `runtimeAllowRegister`) tạo tài khoản PENDING khi `runtimeRequireApproval` bật (mặc định), với role `runtimeDefaultRoleId` hoặc role đầu tiên.
 
-Quản trị ở `/api/projects/:projectId/runtime/settings|roles|users`. Đọc settings/roles cần VIEW; thay đổi và quản lý user cần ADMIN. Đăng nhập, đăng ký, refresh, logout runtime ở `/api/runtime/:projectId/auth/...`; phiên runtime tách với designer.
+Quản trị ở `/api/projects/:projectId/runtime/...`: `settings`, `roles` (đọc cần VIEW, sửa cần ADMIN), `users`, `users/organization`, `users/:userId/events` (ADMIN), `preview-login` (VIEW, đăng nhập thử khi preview). Phía runtime ở `/api/runtime/:projectId/`: `access`, `viewer`, `auth/login|register|refresh|logout`, và `accounts` (GET/PATCH, cho role có `users.view`/`users.manage`).
 
 ## Quản lý release
 
@@ -69,9 +69,9 @@ Package chứa dữ liệu thiết kế để tạo dự án mới. Không chứ
 
 1. `POST /api/project-imports` với multipart `file`, cần `projects.create`, trả preview.
 2. Xem cảnh báo và chọn mapping datasource.
-3. `POST /api/project-imports/:importId/commit` với `{name, code?, datasourceMappings: [{sourceId, targetId}]}`; targetId có thể null.
+3. `POST /api/project-imports/:importId/commit` với `{name, code?, datasourceMappings: [{sourceId, createConnection?, targetId?}]}`. `createConnection: true` tạo kết nối mới trong dự án nhập (chưa có cấu hình/credential); `targetId` chỉ nhận `null` (để tag chưa cấu hình) vì kết nối không dùng chung giữa các dự án.
 4. `DELETE /api/project-imports/:importId` để bỏ phiên import.
 
-Server kiểm tra giới hạn ZIP/file/giải nén, đường dẫn, checksum và format. Không phục vụ dist từ ZIP import; ảnh được xử lý lại. Project mới dùng ID mới, STOPPED, chưa publish, importer là ADMIN và runtime mode trở về DESIGNER. ID hard-code trong custom code được báo thay vì tự sửa chuỗi tùy ý. Cần kiểm tra mapping/code, build và publish lại trước vận hành.
+Server kiểm tra giới hạn ZIP/file/giải nén, đường dẫn, checksum và format. Không phục vụ dist từ ZIP import; ảnh được xử lý lại. Project mới dùng ID mới, STOPPED, chưa publish, importer là ADMIN, tắt tự đăng ký runtime, runtime role lấy từ package (hoặc role mặc định) nhưng không có tài khoản runtime; schema `proj_<id>` được tạo rỗng. ID hard-code trong custom code được báo thay vì tự sửa chuỗi tùy ý. Cần kiểm tra mapping/code, build và publish lại trước vận hành.
 
 Nguồn: [release-packages](../designer-server/src/modules/release-packages), [ReleasesService](../designer-server/src/modules/hmi/releases.service.ts), [runtime service frontend](../designer-web/src/features/runtime/services/runtime.service.ts).

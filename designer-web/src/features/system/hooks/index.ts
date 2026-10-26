@@ -1,1 +1,1 @@
-export { useAiHealth, useBackendHealth, useRedisHealth } from './useSystemHealth'
+export { useAiHealth, useBackendHealth } from './useSystemHealth'

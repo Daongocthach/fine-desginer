@@ -340,6 +340,7 @@ model Tag {
   datasource   Datasource      @relation(fields: [projectId, datasourceId], references: [projectId, id], onDelete: Cascade, onUpdate: NoAction, map: "tags_project_id_datasource_id_fkey")
   bindings     WidgetBinding[]
   alarms       TagAlarm[]
+  variableValue InternalVariableValue?
   createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -797,6 +798,21 @@ model TagSample {
   @@id([tagId, ts])
   @@index([ts], map: "idx_tag_samples_ts")
   @@map("tag_samples")
+}
+
+/// Current value of an internal variable (tag of an INTERNAL datasource); no row reads as null.
+model InternalVariableValue {
+  tagId          String   @id @map("tag_id") @db.Uuid
+  datasourceId   String   @map("datasource_id") @db.Uuid
+  value          Json?
+  quality        String   @db.VarChar(50)
+  valueTimestamp DateTime @map("value_timestamp") @db.Timestamptz(3)
+  /// When the server stored it (readAt of the value).
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  tag            Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([datasourceId], map: "idx_internal_variable_values_datasource_id")
+  @@map("internal_variable_values")
 }
 
 /// Who did what: tag writes, sign-ins, publishing, project start/stop, alarm acknowledgements.

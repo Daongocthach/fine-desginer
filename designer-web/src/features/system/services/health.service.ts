@@ -5,8 +5,6 @@ import type {
   AiHealthResponse,
   BackendHealthResponse,
   HealthCheckResult,
-  RedisHealthCheckResult,
-  RedisHealthResponse,
 } from '../types'
 
 const SERVER_SERVICE_NAME = 'fine-designer-server'
@@ -61,31 +59,6 @@ export async function checkAiHealth(signal?: AbortSignal): Promise<AiHealthCheck
       connected: false,
       models: [],
       defaultModel: '',
-      message,
-      latencyMs: elapsedSince(start),
-      checkedAt: new Date().toISOString(),
-      error: message,
-    }
-  }
-}
-
-/** Checks the shared Redis cache through the server. Never rejects. */
-export async function checkRedisHealth(signal?: AbortSignal): Promise<RedisHealthCheckResult> {
-  const start = performance.now()
-  try {
-    const data = await api.get<RedisHealthResponse>('/health/redis', { signal })
-    return {
-      connected: Boolean(data.connected),
-      status: data.status ?? 'down',
-      message: data.message || '',
-      latencyMs: typeof data.latencyMs === 'number' ? data.latencyMs : elapsedSince(start),
-      checkedAt: new Date().toISOString(),
-    }
-  } catch (error) {
-    const message = getErrorMessage(error, i18n.t('systemHealth.errors.redis'))
-    return {
-      connected: false,
-      status: 'down',
       message,
       latencyMs: elapsedSince(start),
       checkedAt: new Date().toISOString(),

@@ -25,7 +25,6 @@
  *   --change-ratio=0.29     pipeline: share of tags changed per change interval
  *   --change-interval=1000  pipeline: ms between changes
  *   --polling               pipeline: OPC UA polling instead of subscriptions
- *   --redis=redis://...     pipeline: use Redis (isolated key prefix, cleaned up)
  *   --base-url=http://localhost:3000   e2e
  *   --origin=http://localhost:5173     e2e: Origin header (must be in CORS_ORIGINS)
  *   --project=<uuid>        e2e: project whose tags are subscribed
@@ -48,7 +47,6 @@ import { JwtService } from '@nestjs/jwt';
 import { DataType, OPCUAServer, Variant } from 'node-opcua';
 import { WebSocket } from 'ws';
 import { PrismaService } from '../src/database/prisma.service';
-import { RedisService } from '../src/database/redis.service';
 import { JwtStrategy } from '../src/modules/auth/jwt.strategy';
 import { OpcUaClientService } from '../src/modules/datasources/opc-ua-client.service';
 import { TagMetadataCache } from '../src/modules/datasources/tag-metadata-cache.service';
@@ -87,7 +85,6 @@ const options = {
   changeRatio: Math.min(1, number('change-ratio', 0.29)),
   changeInterval: Math.max(50, number('change-interval', 1_000)),
   polling: args.has('polling'),
-  redis: args.get('redis'),
   baseUrl: option('base-url', 'http://localhost:3000').replace(/\/$/, ''),
   origin: option('origin', 'http://localhost:5173'),
   project: args.get('project'),
@@ -413,20 +410,14 @@ async function pipelineTarget(): Promise<Target> {
     OPC_UA_SUBSCRIPTIONS_ENABLED: !options.polling,
     CORS_ORIGINS: 'http://bench.local',
     JWT_SECRET: secret,
-    REDIS_URL: options.redis,
-    REDIS_KEY_PREFIX: `bench:${randomUUID().slice(0, 8)}:`,
   };
   const config = {
     get: (key: string, fallback?: unknown) => settings[key] ?? fallback,
     getOrThrow: (key: string) => settings[key],
   } as unknown as ConfigService;
 
-  const redis = new RedisService(config);
-  await redis.onModuleInit();
-  if (options.redis && !redis.ready)
-    throw new Error(`Redis at ${options.redis} is not reachable`);
   const opcUa = new OpcUaClientService(config);
-  const store = new TagValueStore(redis);
+  const store = new TagValueStore();
   const collector = new TagValueCollector(prisma, opcUa, store, config);
   const metadata = new TagMetadataCache(prisma);
   const service = new TagValuesService(prisma, store, collector, metadata);
@@ -488,7 +479,6 @@ async function pipelineTarget(): Promise<Target> {
     describe: {
       source: 'in-process node-opcua server',
       reader: options.polling ? 'polling (1 s)' : 'OPC UA subscription',
-      store: options.redis ? 'Redis' : 'memory',
       changedPerInterval: perChange,
       changeIntervalMs: options.changeInterval,
     },
@@ -498,10 +488,6 @@ async function pipelineTarget(): Promise<Target> {
       hub.onModuleDestroy();
       await collector.onModuleDestroy();
       await store.clear(datasourceId);
-      await redis.run('bench cleanup', (client) =>
-        client.del(redis.key('tv:active')),
-      );
-      await redis.onModuleDestroy();
       await opcUa.onModuleDestroy();
       await new Promise((resolve) => http.close(resolve));
       await server.shutdown(0);

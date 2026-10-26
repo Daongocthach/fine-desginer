@@ -27,13 +27,6 @@ export const TAG_METADATA_IDLE_MS = 60_000;
 /** Chunked OPC UA reads that run at the same time on one session. */
 export const OPC_UA_READ_CONCURRENCY = 4;
 /**
- * Lease of the API instance that reads (or subscribes to) a datasource. The
- * holder renews it every poll interval; a crashed instance is replaced after
- * this long.
- */
-export const TAG_POLL_LOCK_MS = 5_000;
-
-/**
  * Most tag IDs one client may watch at once (HTTP request or WebSocket
  * subscription). Benchmarked for 1-2 clients at this size; many clients
  * watching this many tags overload the push loop (see bench:tag-values).
