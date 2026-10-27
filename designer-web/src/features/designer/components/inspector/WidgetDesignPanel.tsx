@@ -44,6 +44,7 @@ import { IconControl } from './IconControl'
 import { WidgetActionsPanel } from '../WidgetActionsPanel'
 import { TagTableEditor } from '../TagTableEditor'
 import { DataTableDesign } from './DataTableDesign'
+import { Model3DDesign } from './Model3DDesign'
 import { EffectsSection, TypographySection } from './FigmaDesignSections'
 import { BUTTON_STYLE_PRESETS, TEXT_STYLE_PRESETS } from '../../constants/style-presets.constants'
 import { StylePresets } from './StylePresets'
@@ -172,6 +173,26 @@ export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
       )
     case 'DATETIME':
       return <DateTimeDesign {...props} layout={layout()} effects={effects} />
+    case 'MODEL_3D':
+      return (
+        <Model3DDesign
+          widget={widget}
+          projectId={props.projectId}
+          onChange={onChange}
+          onConfigChange={onConfigChange}
+          layout={layout()}
+          appearance={
+            <StandardStyleGroup
+              widget={widget}
+              onChange={onChange}
+              onConfigChange={onConfigChange}
+              fill={{ unsetColor: 'transparent' }}
+              radius={{ fallback: 0 }}
+            />
+          }
+          effects={effects}
+        />
+      )
     default:
       return null
   }
@@ -410,13 +431,17 @@ function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
               ) : svg ? (
                 svgPreviewUrl && <img src={svgPreviewUrl} alt="" className="h-8 w-8 object-contain" />
               ) : scada ? (
-                <img src={scadaSymbolUrl(current)} alt="" className="h-9 w-9 rounded-lg bg-white object-contain" />
+                <img
+                  src={scadaSymbolUrl(current)}
+                  alt=""
+                  className="h-9 w-9 rounded-lg bg-hmi-surface object-contain"
+                />
               ) : (
                 <DynamicIcon name={current as IconName} size={18} />
               )}
             </span>
             <span className="min-w-0 flex-1 truncate text-left font-mono">{currentLabel}</span>
-            <span className="shrink-0 text-[11px] text-muted-foreground">{t('designer.properties.replaceSymbol')}</span>
+            <span className="shrink-0 text-2xs text-muted-foreground">{t('designer.properties.replaceSymbol')}</span>
           </Button>
           {gauge ? (
             <DialControls widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
@@ -570,7 +595,7 @@ function TextDesign({ widget, widgets, onChange, onConfigChange, projectId }: Ty
           onChange={(textSource) => onConfigChange({ textSource: textSource === 'static' ? undefined : textSource })}
         />
         {widget.config.textSource === 'authMessage' && (
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
+          <p className="text-2xs leading-relaxed text-muted-foreground">
             {t('designer.properties.textSourceAuthMessageHint')}
           </p>
         )}
@@ -644,7 +669,7 @@ function ImageDesign({ widget, onConfigChange, onChange, onImageUpload, projectI
             </Button>
           )}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-medium text-primary/80">{t('designer.properties.presetImages')}</label>
+            <label className="text-2xs font-medium text-primary/80">{t('designer.properties.presetImages')}</label>
             <div className="grid grid-cols-2 gap-1.5">
               {PRESET_IMAGES.map((preset) => {
                 const selected = src === preset.url
@@ -667,14 +692,14 @@ function ImageDesign({ widget, onConfigChange, onChange, onImageUpload, projectI
                       alt={preset.name}
                       className="h-6 w-6 shrink-0 rounded-md object-contain bg-muted/40 p-0.5"
                     />
-                    <span className="truncate text-[11px]">{preset.name}</span>
+                    <span className="truncate text-2xs">{preset.name}</span>
                   </Button>
                 )
               })}
             </div>
           </div>
           {error && (
-            <p role="alert" className="text-[11px] text-destructive">
+            <p role="alert" className="text-2xs text-destructive">
               {error}
             </p>
           )}
@@ -1013,7 +1038,7 @@ function StateRow({
   const { t } = useTranslation()
   return (
     <div className="space-y-1 rounded-md border border-border/60 p-1.5">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>
+      <p className="text-3xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>
       <ColorControl label={t('designer.properties.color')} value={color} onChange={onColor} />
       <TextControl enableSymbols label={t('designer.properties.label')} value={label} onChange={onLabel} />
     </div>
@@ -1049,9 +1074,7 @@ function InputDesign({ widget, onConfigChange, onChange, projectId, layout, effe
             />
           )}
           {type === 'INPUT' && isAuthField && (
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              {t('designer.inspector.authField.hint')}
-            </p>
+            <p className="text-2xs leading-relaxed text-muted-foreground">{t('designer.inspector.authField.hint')}</p>
           )}
           {type === 'INPUT' && !isAuthField && (
             <SegmentedControl

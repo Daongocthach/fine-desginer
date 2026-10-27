@@ -73,6 +73,8 @@ import { DESIGNER_TAG_MIME, DESIGNER_WIDGET_MIME } from '../constants/palette.co
 import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
 import { getTextTemplate } from '@/features/widgets/utils/text-template'
 import { extractImageFiles, uploadAndCreateImageWidgets } from '../utils/designer-image.utils'
+import { placeModelFiles } from '../utils/designer-model.utils'
+import { extractModelFiles } from '@/features/widgets/utils/model-3d.utils'
 import { useThemeStore } from '@/providers/theme'
 import type { PalettePointerDrop } from './DesignerSidebar'
 import { CanvasContextMenu } from './CanvasContextMenu'
@@ -2212,9 +2214,35 @@ export function DesignerCanvas({
     [actions, state.gridSize, state.screen, state.snapToGrid, state.widgets, state.zoom, t],
   )
 
+  // 3D files: dropped on a MODEL_3D widget they replace its model, elsewhere they create one.
+  function handleDropModelFiles(files: File[], clientPoint: { clientX: number; clientY: number }) {
+    const screen = state.screen
+    if (!screen?.projectId || !canvasRef.current) return
+    const rect = canvasRef.current.getBoundingClientRect()
+    void placeModelFiles({
+      files,
+      dropPoint: {
+        x: (clientPoint.clientX - rect.left) / state.zoom,
+        y: (clientPoint.clientY - rect.top) / state.zoom,
+      },
+      projectId: screen.projectId,
+      screenId: screen.id,
+      screenWidth: screen.width,
+      screenHeight: screen.height,
+      widgets: state.widgets,
+      actions,
+      t,
+    })
+  }
+
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
     event.stopPropagation()
+    const modelFiles = extractModelFiles(event.dataTransfer)
+    if (modelFiles.length > 0) {
+      handleDropModelFiles(modelFiles, { clientX: event.clientX, clientY: event.clientY })
+      return
+    }
     const imageFiles = extractImageFiles(event.dataTransfer)
     if (imageFiles.length > 0) {
       void handleInsertImageFiles(imageFiles, { clientX: event.clientX, clientY: event.clientY })
@@ -2435,7 +2463,7 @@ export function DesignerCanvas({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="center" side="top" className="min-w-[170px] p-1 shadow-lg">
-                <DropdownMenuLabel className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <DropdownMenuLabel className="px-2 py-1 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                   {t('designer.canvas.designLanguage')}
                 </DropdownMenuLabel>
                 {projectLanguages.map((language) => {
@@ -2452,7 +2480,7 @@ export function DesignerCanvas({
                       <div className="flex items-center gap-1.5 truncate">
                         <span className="truncate">{language.displayName}</span>
                         {language.isDefault && (
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-3xs text-muted-foreground">
                             ({t('designer.properties.defaultLanguage')})
                           </span>
                         )}
@@ -2622,7 +2650,7 @@ export function DesignerCanvas({
         </div>
       </div>
 
-      <footer className="flex h-[calc(2.25rem+env(safe-area-inset-bottom,0px))] shrink-0 items-center justify-between gap-2 border-t border-border bg-background px-4 pb-[env(safe-area-inset-bottom,0px)] text-[11px] text-muted-foreground">
+      <footer className="flex h-[calc(2.25rem+env(safe-area-inset-bottom,0px))] shrink-0 items-center justify-between gap-2 border-t border-border bg-background px-4 pb-[env(safe-area-inset-bottom,0px)] text-2xs text-muted-foreground">
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate">
             {screen ? `${screen.width} × ${screen.height}` : '—'} ·{' '}
@@ -2635,7 +2663,7 @@ export function DesignerCanvas({
             size="sm"
             aria-pressed={smartGuidesEnabled}
             onClick={() => setPreference('smartGuides', !smartGuidesEnabled)}
-            className="h-6 gap-1 px-2 text-[11px] font-medium"
+            className="h-6 gap-1 px-2 text-2xs font-medium"
             title={t('designer.canvas.smartGuidesToggle')}
           >
             <Magnet size={12} />
@@ -2647,7 +2675,7 @@ export function DesignerCanvas({
               variant="secondary"
               size="sm"
               onClick={simulatorOverrides.clear}
-              className="h-6 gap-1 px-2 text-[11px] font-medium text-amber-700 dark:text-amber-300"
+              className="h-6 gap-1 px-2 text-2xs font-medium text-warning"
               title={t('designer.binding.releaseAllForced')}
             >
               {t('designer.binding.forcedCount', { count: forcedCount })}
@@ -2659,7 +2687,7 @@ export function DesignerCanvas({
             size="sm"
             aria-pressed={showRulers}
             onClick={() => setPreference('showRulers', !showRulers)}
-            className="h-6 gap-1 px-2 text-[11px] font-medium"
+            className="h-6 gap-1 px-2 text-2xs font-medium"
             title={t('designer.tools.rulersToggle')}
           >
             <Ruler size={12} />
@@ -2671,7 +2699,7 @@ export function DesignerCanvas({
             size="sm"
             onClick={handleFitToWindow}
             disabled={!screen}
-            className="h-6 gap-1 px-2 text-[11px] font-medium"
+            className="h-6 gap-1 px-2 text-2xs font-medium"
             title={`${t('designer.canvas.fitToWindow')} (${formatShortcut(['shift', '1'])})`}
           >
             <Maximize2 size={12} />
@@ -2695,7 +2723,7 @@ export function DesignerCanvas({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-6 w-12 px-1 font-mono text-[11px] font-medium text-foreground"
+            className="h-6 w-12 px-1 font-mono text-2xs font-medium text-foreground"
             aria-label={t('designer.shortcuts.zoomReset')}
             title={`${t('designer.shortcuts.zoomReset')} (${formatShortcut(['mod', '0'])})`}
             onClick={() => actions.setZoom(1)}

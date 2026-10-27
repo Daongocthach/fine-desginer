@@ -78,6 +78,13 @@ const ENTRIES: readonly FixtureEntry[] = [
     height: 140,
     config: { src: '', value: 'off', states: [] },
   },
+  {
+    key: 'MODEL_3D',
+    type: 'MODEL_3D',
+    width: 480,
+    height: 360,
+    config: { modelUrl: '', showGrid: true, allowOrbit: true, background: 'transparent' },
+  },
   { key: 'HTML', type: 'HTML', width: 320, height: 180, config: {} },
   { key: 'RECTANGLE', type: 'RECTANGLE', width: 100, height: 100, config: { fill: '#ffffff', stroke: '#dbe3ef' } },
   { key: 'ELLIPSE', type: 'ELLIPSE', width: 100, height: 100, config: { fill: '#ffffff', stroke: '#dbe3ef' } },

@@ -8,7 +8,7 @@ import { DEFAULT_PALETTE, EXTENDED_PALETTE_ITEMS } from './palette.constants'
  * Widget types with an active `widget_definitions` row; saving any other type
  * fails with 404. Sources: database/migrations 003 (core catalog), 007 (HTML),
  * 012 (advanced catalog), 016 (LANGUAGE_SELECTOR), 018 (POPUP), 026
- * (RADIO), 029 (DATA_TABLE), 030 (charts), 032 (TRIANGLE) and INPUT. Retired types
+ * (RADIO), 029 (DATA_TABLE), 030 (charts), 032 (TRIANGLE), 045 (MODEL_3D) and INPUT. Retired types
  * (equipment and basic widgets) are inactive and converted at read time.
  */
 const ACTIVE_DB_WIDGET_TYPES = new Set([
@@ -57,6 +57,8 @@ const ACTIVE_DB_WIDGET_TYPES = new Set([
   'SCATTER_CHART',
   // 032
   'TRIANGLE',
+  // 045
+  'MODEL_3D',
   // retired basic widgets: INPUT replaces TEXT_INPUT and NUMERIC_INPUT
   'INPUT',
 ])

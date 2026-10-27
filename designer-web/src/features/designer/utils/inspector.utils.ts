@@ -96,4 +96,5 @@ export const CONTEXTUAL_DESIGN_TYPES: ReadonlySet<string> = new Set([
   'TAG_TABLE',
   'DATA_TABLE',
   'DATETIME',
+  'MODEL_3D',
 ])

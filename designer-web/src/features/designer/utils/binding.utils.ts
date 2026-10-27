@@ -13,10 +13,18 @@ import {
   SCADA_LEVEL_KEY,
   supportsScadaLevel,
 } from '@/features/widgets/utils/scada-tank-level.utils'
+import { parsePartBindingProperty } from '@/features/widgets/utils/model-3d.utils'
 import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
 
 /** Readable name of a bound property (falls back to the config key). */
 export function bindingPropertyLabel(t: TFunction, property: string): string {
+  // MODEL_3D part bindings (`part_0_2_color`).
+  const part = parsePartBindingProperty(property)
+  if (part)
+    return t('designer.model3d.binding.propertyLabel', {
+      property: t(`designer.model3d.binding.properties.${part.property}`),
+      key: part.key,
+    })
   return t(`designer.binding.properties.${property}`, { defaultValue: property })
 }
 

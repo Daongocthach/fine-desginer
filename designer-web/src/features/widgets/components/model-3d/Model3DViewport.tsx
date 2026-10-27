@@ -1,0 +1,166 @@
+import { AlertTriangle, Loader2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useStableCallback } from '@/hooks/useStableCallback'
+import type { Model3DCamera, Model3DPart, Model3DPartValues, Model3DSettings, Model3DView } from '../../types'
+import { Model3DScene, supportsWebGL } from './model-3d-scene'
+
+/** Camera commands of an interactive viewport (viewer dialog toolbar). */
+export interface Model3DViewportHandle {
+  setView: (view: Model3DView) => void
+  fit: () => void
+  getCamera: () => Model3DCamera
+}
+
+export interface Model3DViewportProps {
+  /** Absolute URL of the model file; the empty grid when missing. */
+  url?: string
+  settings: Model3DSettings
+  /** Orbit, zoom and pan with the mouse/touch. */
+  interactive: boolean
+  /** Tag-driven part values (colour, visibility, angle, spin) by part key. */
+  partValues?: Record<string, Model3DPartValues>
+  /** Part outlined in the scene (key path). */
+  highlightPart?: string | null
+  onPartsChange?: (parts: Model3DPart[]) => void
+  onCameraChange?: (camera: Model3DCamera) => void
+  onReady?: (handle: Model3DViewportHandle | null) => void
+}
+
+/** Outcome of the last finished load; a different `url` than the current one means loading. */
+type LoadResult = { url: string; status: 'ready' } | { url: string; status: 'error'; message: string }
+
+/**
+ * three.js view of a MODEL_3D widget: grid, axes and the model with the saved
+ * camera, part overrides and display options. Loaded lazily (three.js is large).
+ */
+export function Model3DViewport({
+  url,
+  settings,
+  interactive,
+  partValues,
+  highlightPart = null,
+  onPartsChange,
+  onCameraChange,
+  onReady,
+}: Model3DViewportProps) {
+  const { t } = useTranslation()
+  const [scene, setScene] = useState<Model3DScene | null>(null)
+  const [webglError, setWebglError] = useState(() => !supportsWebGL())
+  const [result, setResult] = useState<LoadResult | null>(null)
+  const cameraChanged = useStableCallback((camera: Model3DCamera) => onCameraChange?.(camera))
+  const partsChanged = useStableCallback((parts: Model3DPart[]) => onPartsChange?.(parts))
+  const ready = useStableCallback((handle: Model3DViewportHandle | null) => onReady?.(handle))
+
+  // One scene per mounted container; `interactive` is fixed for its lifetime.
+  const containerRef = useCallback(
+    (container: HTMLDivElement | null) => {
+      if (!container || webglError) return
+      let created: Model3DScene
+      try {
+        created = new Model3DScene(container, { interactive, onCameraChange: cameraChanged })
+      } catch {
+        setWebglError(true)
+        return
+      }
+      setScene(created)
+      ready({
+        setView: (view) => created.setView(view),
+        fit: () => created.fit(),
+        getCamera: () => created.getCamera(),
+      })
+      return () => {
+        ready(null)
+        created.dispose()
+        setScene(null)
+      }
+    },
+    [cameraChanged, interactive, ready, webglError],
+  )
+
+  const { modelFormat, modelName, upAxis, camera, parts, showGrid, wireframe, autoRotate } = settings
+  const loadedUrl = result?.status === 'ready' && result.url === url ? url : undefined
+  const loading = Boolean(scene && url && result?.url !== url)
+  const failed = result?.status === 'error' && result.url === url
+
+  useEffect(() => {
+    if (!scene) return
+    if (!url) {
+      scene.clearModel()
+      partsChanged([])
+      return
+    }
+    let active = true
+    scene
+      .load(url, modelFormat, modelName)
+      .then((tree) => {
+        if (!active) return
+        setResult({ url, status: 'ready' })
+        partsChanged(tree)
+      })
+      .catch((error: unknown) => {
+        if (!active) return
+        setResult({ url, status: 'error', message: error instanceof Error ? error.message : String(error) })
+        partsChanged([])
+      })
+    return () => {
+      active = false
+    }
+  }, [modelFormat, modelName, partsChanged, scene, url])
+
+  // Options re-apply after each load (the new model starts without them).
+  useEffect(() => {
+    scene?.setUpAxis(upAxis)
+  }, [scene, upAxis, loadedUrl])
+  // Compared by value: the settings object is rebuilt on every render (tag updates
+  // included), and re-applying the saved camera would undo the operator's orbit.
+  const cameraKey = camera ? JSON.stringify(camera) : ''
+  const partsKey = JSON.stringify(parts)
+  const partValuesKey = JSON.stringify(partValues ?? {})
+  useEffect(() => {
+    scene?.setCamera(cameraKey ? (JSON.parse(cameraKey) as Model3DCamera) : undefined)
+  }, [scene, cameraKey, upAxis, loadedUrl])
+  useEffect(() => {
+    scene?.setParts(JSON.parse(partsKey) as Model3DSettings['parts'])
+  }, [scene, partsKey, loadedUrl])
+  useEffect(() => {
+    scene?.setPartValues(JSON.parse(partValuesKey) as Record<string, Model3DPartValues>)
+  }, [scene, partValuesKey, loadedUrl])
+  useEffect(() => {
+    scene?.setWireframe(wireframe)
+  }, [scene, wireframe, loadedUrl])
+  useEffect(() => {
+    scene?.setGridVisible(showGrid)
+  }, [scene, showGrid])
+  useEffect(() => {
+    scene?.setAutoRotate(autoRotate)
+  }, [scene, autoRotate])
+  useEffect(() => {
+    scene?.setHighlight(highlightPart)
+  }, [scene, highlightPart, loadedUrl])
+
+  return (
+    <div className="relative h-full w-full">
+      <div ref={containerRef} className="absolute inset-0" style={{ touchAction: interactive ? 'none' : undefined }} />
+      {webglError ? (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-2 text-center text-xs text-muted-foreground">
+          <AlertTriangle size={18} aria-hidden="true" />
+          {t('widgets.model3d.webglUnsupported')}
+        </div>
+      ) : loading ? (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+          <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+          {t('widgets.model3d.loading')}
+        </div>
+      ) : failed ? (
+        <div
+          role="alert"
+          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 p-2 text-center text-xs text-destructive"
+        >
+          <AlertTriangle size={18} aria-hidden="true" />
+          {t('widgets.model3d.loadFailed')}
+        </div>
+      ) : null}
+    </div>
+  )
+}

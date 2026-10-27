@@ -1,0 +1,220 @@
+import type {
+  Model3DAxis,
+  Model3DCamera,
+  Model3DFormat,
+  Model3DPartProperty,
+  Model3DPartStyle,
+  Model3DPartValues,
+  Model3DSettings,
+  Model3DUpAxis,
+  WidgetConfig,
+} from '../types'
+
+/** Mesh formats shown as they are. */
+const MESH_EXTENSIONS: Record<string, Model3DFormat> = { glb: 'glb', stl: 'stl', obj: 'obj' }
+
+/** CAD formats the server converts to GLB. */
+const CAD_EXTENSIONS = new Set(['stp', 'step', 'igs', 'iges', 'brep'])
+
+/** `accept` of the file inputs. */
+export const MODEL_FILE_ACCEPT = '.glb,.stl,.obj,.stp,.step,.igs,.iges,.brep'
+
+function extensionOf(name: string) {
+  const match = /\.([A-Za-z0-9]{1,8})$/.exec(name.trim())
+  return match ? match[1].toLowerCase() : ''
+}
+
+export function isModelFileName(name: string): boolean {
+  const extension = extensionOf(name)
+  return extension in MESH_EXTENSIONS || CAD_EXTENSIONS.has(extension)
+}
+
+/** STEP, IGES or BREP: converted by the server, which can take a while. */
+export function isCadFileName(name: string): boolean {
+  return CAD_EXTENSIONS.has(extensionOf(name))
+}
+
+/** Format of a stored model file (from its URL or name); GLB when unknown. */
+export function modelFormatOf(name: string): Model3DFormat {
+  return MESH_EXTENSIONS[extensionOf(name)] ?? 'glb'
+}
+
+/**
+ * Up axis to start a new model with: GLB (and converted CAD files) are Y-up,
+ * STL is almost always Z-up, OBJ exports are usually Y-up.
+ */
+export function defaultUpAxis(format: Model3DFormat): Model3DUpAxis {
+  return format === 'stl' ? 'Z' : 'Y'
+}
+
+/** 3D model files of a drag-and-drop payload. */
+export function extractModelFiles(dataTransfer: DataTransfer | null | undefined): File[] {
+  if (!dataTransfer?.files?.length) return []
+  return Array.from(dataTransfer.files).filter((file) => isModelFileName(file.name))
+}
+
+function isVector(value: unknown): value is [number, number, number] {
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((item) => typeof item === 'number' && Number.isFinite(item))
+  )
+}
+
+function readCamera(value: unknown): Model3DCamera | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const { position, target } = value as Record<string, unknown>
+  return isVector(position) && isVector(target) ? { position, target } : undefined
+}
+
+function readParts(value: unknown): Record<string, Model3DPartStyle> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const parts: Record<string, Model3DPartStyle> = {}
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!raw || typeof raw !== 'object') continue
+    const { visible, color, axis } = raw as Record<string, unknown>
+    const style: Model3DPartStyle = {}
+    if (typeof visible === 'boolean') style.visible = visible
+    if (typeof color === 'string' && color) style.color = color
+    if (axis === 'x' || axis === 'z') style.axis = axis
+    if (Object.keys(style).length) parts[key] = style
+  }
+  return parts
+}
+
+/** MODEL_3D config with defaults (new widgets: grid on, orbit on, transparent background). */
+export function model3DSettings(config: WidgetConfig): Model3DSettings {
+  const modelUrl = typeof config.modelUrl === 'string' ? config.modelUrl : ''
+  const modelFormat =
+    config.modelFormat === 'glb' || config.modelFormat === 'stl' || config.modelFormat === 'obj'
+      ? config.modelFormat
+      : modelFormatOf(modelUrl)
+  return {
+    modelUrl,
+    modelName: typeof config.modelName === 'string' ? config.modelName : '',
+    modelFormat,
+    upAxis: config.upAxis === 'Z' || config.upAxis === 'Y' ? config.upAxis : defaultUpAxis(modelFormat),
+    showGrid: config.showGrid !== false,
+    allowOrbit: config.allowOrbit !== false,
+    autoRotate: config.autoRotate === true,
+    wireframe: config.wireframe === true,
+    background: typeof config.background === 'string' && config.background ? config.background : 'transparent',
+    camera: readCamera(config.camera),
+    parts: readParts(config.parts),
+  }
+}
+
+/** Config patch for a newly uploaded model: the old camera and part overrides belong to the old model. */
+export function modelConfigPatch(asset: { url: string; name: string }): WidgetConfig {
+  const modelFormat = modelFormatOf(asset.url)
+  return {
+    modelUrl: asset.url,
+    modelName: asset.name,
+    modelFormat,
+    upAxis: defaultUpAxis(modelFormat),
+    camera: undefined,
+    parts: undefined,
+  }
+}
+
+/** Part overrides with one part's style changed; empty styles are dropped. */
+export function withPartStyle(
+  parts: Record<string, Model3DPartStyle>,
+  key: string,
+  patch: Model3DPartStyle,
+): Record<string, Model3DPartStyle> {
+  const next = { ...parts }
+  const style = { ...parts[key], ...patch }
+  if (style.visible !== false) delete style.visible
+  if (!style.color) delete style.color
+  if (style.axis !== 'x' && style.axis !== 'z') delete style.axis
+  if (Object.keys(style).length) next[key] = style
+  else delete next[key]
+  return next
+}
+
+export const MODEL_3D_PART_PROPERTIES: readonly Model3DPartProperty[] = ['color', 'visible', 'angle', 'spin']
+
+const PART_BINDING_RE = /^part_(\d+(?:_\d+)*)_(color|visible|angle|spin)$/
+
+/** Server limit of binding property names (`PROP_NAME_RE`). */
+const MAX_BINDING_PROPERTY_LENGTH = 60
+
+/**
+ * Binding property of a part value, e.g. `part_0_2_color` for part "0/2".
+ * Binding names must be identifiers, so `/` becomes `_`. `undefined` when the
+ * part is too deep for the 60-character limit.
+ */
+export function partBindingProperty(key: string, property: Model3DPartProperty): string | undefined {
+  if (!/^\d+(\/\d+)*$/.test(key)) return undefined
+  const name = `part_${key.replaceAll('/', '_')}_${property}`
+  return name.length <= MAX_BINDING_PROPERTY_LENGTH ? name : undefined
+}
+
+export function parsePartBindingProperty(
+  property: string | undefined,
+): { key: string; property: Model3DPartProperty } | undefined {
+  const match = property ? PART_BINDING_RE.exec(property) : null
+  return match ? { key: match[1].replaceAll('_', '/'), property: match[2] as Model3DPartProperty } : undefined
+}
+
+function truthy(value: unknown): boolean {
+  if (typeof value === 'string') {
+    const text = value.trim().toLowerCase()
+    return text !== '' && text !== '0' && text !== 'false' && text !== 'off'
+  }
+  return Boolean(value)
+}
+
+function finiteNumber(value: unknown): number | undefined {
+  const number =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string'
+        ? Number(value)
+        : typeof value === 'boolean'
+          ? Number(value)
+          : NaN
+  return Number.isFinite(number) ? number : undefined
+}
+
+/**
+ * Part values from the widget's resolved binding values (after transforms and
+ * rules): colour as text, visible as truthy, angle/spin as numbers.
+ */
+export function partBoundValues(values: WidgetConfig | undefined): Record<string, Model3DPartValues> {
+  const parts: Record<string, Model3DPartValues> = {}
+  for (const [name, value] of Object.entries(values ?? {})) {
+    const parsed = parsePartBindingProperty(name)
+    if (!parsed || value === undefined || value === null) continue
+    const part = (parts[parsed.key] ??= {})
+    if (parsed.property === 'color') {
+      if (typeof value === 'string' && value.trim()) part.color = value.trim()
+    } else if (parsed.property === 'visible') {
+      part.visible = truthy(value)
+    } else {
+      const number = finiteNumber(value)
+      if (number !== undefined) part[parsed.property] = number
+    }
+  }
+  return parts
+}
+
+/** Bindings without the part bindings (a new model has other parts). */
+export function withoutPartBindings<T extends { property?: string }>(bindings: readonly T[] | undefined): T[] {
+  return (bindings ?? []).filter((binding) => !parsePartBindingProperty(binding.property))
+}
+
+/** Part keys that have at least one tag binding. */
+export function boundPartKeys(bindings: readonly { property?: string; tagId?: string }[] | undefined): Set<string> {
+  const keys = new Set<string>()
+  for (const binding of bindings ?? []) {
+    const parsed = binding.tagId ? parsePartBindingProperty(binding.property) : undefined
+    if (parsed) keys.add(parsed.key)
+  }
+  return keys
+}
+
+export function partAxisOf(style: Model3DPartStyle | undefined): Model3DAxis {
+  return style?.axis ?? 'y'
+}

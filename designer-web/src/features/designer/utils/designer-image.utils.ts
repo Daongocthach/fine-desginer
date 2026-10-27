@@ -11,6 +11,29 @@ export function isContainerType(type?: string): boolean {
 }
 
 /**
+ * Topmost panel/group a dropped widget lands in: it fits inside, or its centre
+ * is inside.
+ */
+export function findDropContainer(
+  widgets: readonly DesignerWidget[],
+  geometry: { x: number; y: number; width: number; height: number },
+): DesignerWidget | undefined {
+  const cx = geometry.x + geometry.width / 2
+  const cy = geometry.y + geometry.height / 2
+  return [...widgets]
+    .reverse()
+    .find(
+      (widget) =>
+        isContainerType(widget.type) &&
+        ((geometry.x >= widget.x &&
+          geometry.y >= widget.y &&
+          geometry.x + geometry.width <= widget.x + widget.width &&
+          geometry.y + geometry.height <= widget.y + widget.height) ||
+          (cx >= widget.x && cx <= widget.x + widget.width && cy >= widget.y && cy <= widget.y + widget.height)),
+    )
+}
+
+/**
  * Checks whether a file is an image based on its MIME type or file extension.
  */
 export function isImageFile(file: { name?: string; type?: string }): boolean {
@@ -294,20 +317,7 @@ export async function uploadAndCreateImageWidgets({
         offsetIndex: index,
       })
 
-      // Locate parent container if dropped inside a panel/group
-      const cx = geometry.x + geometry.width / 2
-      const cy = geometry.y + geometry.height / 2
-      const parent = [...widgets]
-        .reverse()
-        .find(
-          (widget) =>
-            isContainerType(widget.type) &&
-            ((geometry.x >= widget.x &&
-              geometry.y >= widget.y &&
-              geometry.x + geometry.width <= widget.x + widget.width &&
-              geometry.y + geometry.height <= widget.y + widget.height) ||
-              (cx >= widget.x && cx <= widget.x + widget.width && cy >= widget.y && cy <= widget.y + widget.height)),
-        )
+      const parent = findDropContainer(widgets, geometry)
 
       currentZ += 1
       createdWidgets.push({

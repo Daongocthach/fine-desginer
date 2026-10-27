@@ -5,6 +5,7 @@ import { LineChartWidget, AreaChartWidget } from './LineChartWidget'
 import { PieChartWidget, DonutChartWidget } from './PieChartWidget'
 import { ScatterChartWidget } from './ScatterChartWidget'
 import { ImageWidget } from './ImageWidget'
+import { Model3DWidget } from './Model3DWidget'
 import { ShapeWidget } from './ShapeWidget'
 import { TextWidget } from './TextWidget'
 import { DateTimeWidget, IconWidget, NumericValueWidget, PanelWidget, ProgressBarWidget } from './DashboardWidgets'
@@ -76,6 +77,7 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   ALARM_INFO: AlarmInfoWidget,
   TAG_TABLE: TagTableWidget,
   DATA_TABLE: DataTableWidget,
+  MODEL_3D: Model3DWidget,
   OPC_UA_DASHBOARD: OpcUaDashboardWidget,
 }
 

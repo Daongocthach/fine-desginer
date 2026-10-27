@@ -41,3 +41,17 @@ export type {
   BarChartMode,
   AreaChartMode,
 } from './chart.types'
+export type {
+  Model3DAxis,
+  Model3DCamera,
+  Model3DFormat,
+  Model3DPart,
+  Model3DPartProperty,
+  Model3DPartStyle,
+  Model3DPartValues,
+  Model3DQuality,
+  Model3DSettings,
+  Model3DUpAxis,
+  Model3DView,
+  ModelAsset,
+} from './model-3d.types'

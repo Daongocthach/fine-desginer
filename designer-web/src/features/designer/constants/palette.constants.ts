@@ -3,6 +3,7 @@ import {
   BarChart3,
   Bell,
   Blocks,
+  Box,
   ChartArea,
   ChartNoAxesColumnIncreasing,
   ChartSpline,
@@ -122,6 +123,16 @@ const CORE_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     icon: ImageIcon,
     defaultSize: { width: 320, height: 180 },
     defaultConfig: { src: '', objectFit: 'contain' },
+  },
+  {
+    type: 'MODEL_3D',
+    label: '3D Model',
+    descriptionKey: 'designer.palette.descriptions.MODEL_3D',
+    category: 'Basic',
+    icon: Box,
+    defaultSize: { width: 480, height: 360 },
+    // Same defaults as the widget_definitions row (migration 045).
+    defaultConfig: { modelUrl: '', showGrid: true, allowOrbit: true, background: 'transparent' },
   },
 
   // Shapes

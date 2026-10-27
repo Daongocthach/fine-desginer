@@ -34,6 +34,7 @@ export type WidgetType =
   | 'LANGUAGE_SELECTOR'
   | 'OPC_UA_DASHBOARD'
   | 'DATETIME'
+  | 'MODEL_3D'
   | 'text'
   | 'button'
   | 'image'
