@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>So sánh tính năng HMI</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --border: #d0d7de;
+    --head: #f6f8fa; --group: #eef2f6;
+    --yes: #1a7f37; --part: #9a6700; --no: #cf222e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #8d96a0; --border: #30363d;
+      --head: #161b22; --group: #1c2128;
+      --yes: #3fb950; --part: #d29922; --no: #f85149;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--fg);
+    font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  main { max-width: 800px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  h2 { font-size: 18px; margin: 32px 0 12px; }
+  p.note { color: var(--muted); margin: 24px 0 0; font-size: 13px; }
+  .wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; min-width: 480px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 8px 12px; text-align: left; }
+  thead th { background: var(--head); }
+  th:nth-child(n+2), td:nth-child(n+2) { text-align: center; width: 20%; }
+  tr.group td { background: var(--group); font-weight: 600; text-align: left; }
+  .yes { color: var(--yes); font-weight: 600; }
+  .part { color: var(--part); font-weight: 600; }
+  .no { color: var(--no); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>So sánh tính năng HMI/SCADA</h1>
+
+<h2>FINE Designer, InduSoft / AVEVA Edge và WebIQ Designer</h2>
+<div class="wrap"><table id="all"></table></div>
+
+<h2>FINE Designer và InduSoft / AVEVA Edge</h2>
+<div class="wrap"><table id="indusoft"></table></div>
+
+<h2>FINE Designer và WebIQ Designer</h2>
+<div class="wrap"><table id="webiq"></table></div>
+
+<p class="note">Thông tin InduSoft / AVEVA Edge và WebIQ theo tài liệu công khai của hãng.</p>
+</main>
+
+<script>
+  // [tính năng, FINE, InduSoft, WebIQ]; 'y' = Có, 'p' = Hạn chế, 'n' = Chưa có / Không
+  const GROUPS = [
+    ['Nền tảng', [
+      ['Thiết kế trên trình duyệt, không cần cài', 'y', 'n', 'p'],
+      ['Nhiều người cùng làm một dự án', 'y', 'p', 'p'],
+      ['Xem trên mọi trình duyệt HTML5', 'y', 'y', 'y'],
+      ['Publish phiên bản, rollback', 'y', 'p', 'p'],
+      ['Cài offline tại nhà máy', 'y', 'y', 'y'],
+    ]],
+    ['Kết nối dữ liệu', [
+      ['OPC UA', 'y', 'y', 'y'],
+      ['Modbus TCP', 'y', 'y', 'y'],
+      ['Kết nối PLC trực tiếp', 'y', 'y', 'y'],
+      ['MQTT', 'y', 'y', 'y'],
+      ['Biến nội bộ', 'y', 'y', 'y'],
+      ['Kết nối database (PostgreSQL, MySQL, SQL Server)', 'y', 'y', 'y'],
+    ]],
+    ['Thiết kế giao diện', [
+      ['Thư viện widget (nút, input, trend, chart, bảng…)', 'y', 'y', 'y'],
+      ['Animation động (màu, mức, di chuyển, xoay, nhấp nháy)', 'y', 'y', 'y'],
+      ['Component / symbol tái sử dụng', 'y', 'y', 'y'],
+      ['Popup có tham số (faceplate)', 'y', 'y', 'y'],
+      ['Màn hình khung (master)', 'y', 'y', 'y'],
+      ['Responsive theo màn hình', 'p', 'p', 'y'],
+      ['Tra cứu và thay biến toàn dự án', 'y', 'y', 'y'],
+      ['Đa ngôn ngữ', 'y', 'y', 'y'],
+    ]],
+    ['Logic', [
+      ['Script', 'y', 'y', 'y'],
+      ['Sự kiện (click, mở màn hình, timer, đổi giá trị)', 'y', 'y', 'y'],
+    ]],
+    ['Vận hành', [
+      ['Báo động và xác nhận', 'y', 'y', 'y'],
+      ['Lưu lịch sử, trend', 'y', 'y', 'y'],
+      ['Recipe', 'n', 'y', 'y'],
+      ['Báo cáo (PDF, in)', 'n', 'y', 'p'],
+      ['Gửi email / SMS khi báo động', 'n', 'y', 'p'],
+      ['Redundancy (dự phòng nóng)', 'n', 'y', 'p'],
+    ]],
+    ['Bảo mật', [
+      ['User và phân quyền khi vận hành', 'y', 'y', 'y'],
+      ['Audit log', 'y', 'y', 'y'],
+    ]],
+    ['AI', [
+      ['Trợ lý AI thiết kế màn hình', 'y', 'n', 'n'],
+      ['Kết nối MCP (Claude Code, VSCode)', 'y', 'n', 'n'],
+    ]],
+  ]
+  const LABEL = { y: ['yes', 'Có'], p: ['part', 'Hạn chế'], n: ['no', 'Không'] }
+  const cell = (v, isFine) => {
+    const [cls, text] = LABEL[v]
+    return `<td class="${cls}">${v === 'n' && isFine ? 'Chưa có' : text}</td>`
+  }
+
+  const NAMES = { 2: 'InduSoft / AVEVA Edge', 3: 'WebIQ Designer' }
+
+  function render(id, cols) {
+    let html = '<thead><tr><th>Tính năng</th><th>FINE Designer</th>'
+      + cols.map((c) => `<th>${NAMES[c]}</th>`).join('') + '</tr></thead><tbody>'
+    for (const [group, rows] of GROUPS) {
+      html += `<tr class="group"><td colspan="${cols.length + 2}">${group}</td></tr>`
+      for (const row of rows) {
+        html += `<tr><td>${row[0]}</td>${cell(row[1], true)}${cols.map((c) => cell(row[c])).join('')}</tr>`
+      }
+    }
+    document.getElementById(id).innerHTML = html + '</tbody>'
+  }
+  render('all', [2, 3])
+  render('indusoft', [2])
+  render('webiq', [3])
+</script>
+</body>
+</html>
