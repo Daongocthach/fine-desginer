@@ -1,3 +1,4 @@
+import { buttonVariants } from '@/common/components/ui/button'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Users } from 'lucide-react'
@@ -54,7 +55,7 @@ export function ProjectMembersDialog({ project, onClose }: ProjectMembersDialogP
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Users size={20} className="text-blue-400" aria-hidden="true" />
+              <Users size={20} className="text-primary" aria-hidden="true" />
               <span>{t('projectMembers.title')}</span>
             </DialogTitle>
             <DialogDescription>
@@ -65,7 +66,7 @@ export function ProjectMembersDialog({ project, onClose }: ProjectMembersDialogP
           {membersQuery.isError && (
             <p
               role="alert"
-              className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+              className="rounded-md border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive"
             >
               {getErrorMessage(membersQuery.error, t('projectMembers.loadError'))}
             </p>
@@ -77,19 +78,19 @@ export function ProjectMembersDialog({ project, onClose }: ProjectMembersDialogP
             canGrantMemberManagement={isProjectAdmin}
           />
 
-          <div className="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1324]">
+          <div className="overflow-hidden rounded-md border border-border bg-card">
             {membersQuery.isLoading ? (
-              <p className="p-5 text-sm text-slate-500 dark:text-slate-400 text-center" role="status">
+              <p className="p-5 text-sm text-muted-foreground text-center" role="status">
                 {t('projectMembers.loading')}
               </p>
             ) : members.length === 0 ? (
-              <p className="p-5 text-sm text-slate-500 dark:text-slate-400 text-center">{t('projectMembers.empty')}</p>
+              <p className="p-5 text-sm text-muted-foreground text-center">{t('projectMembers.empty')}</p>
             ) : (
               <MemberList project={project} members={members} onRemove={setDeletingMember} editable={isProjectAdmin} />
             )}
           </div>
 
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-foreground">
             VIEW: {t('projectMembers.permissions.VIEW')} · EDIT: {t('projectMembers.permissions.EDIT')} · ADMIN:{' '}
             {t('projectMembers.permissions.ADMIN')}. {t('projectMembers.manageHint')}
           </p>
@@ -114,7 +115,7 @@ export function ProjectMembersDialog({ project, onClose }: ProjectMembersDialogP
                 void confirmRemoveMember()
               }}
               disabled={removeMember.isPending}
-              className="bg-rose-600 hover:bg-rose-500 text-white"
+              className={buttonVariants({ variant: 'destructive' })}
             >
               {removeMember.isPending
                 ? t('projectMembers.deleteModal.deleting')

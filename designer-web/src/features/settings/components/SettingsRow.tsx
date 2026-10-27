@@ -7,7 +7,7 @@ export type SettingsRowTone = 'default' | 'warning' | 'destructive'
 
 const ICON_TONE_CLASS: Record<SettingsRowTone, string> = {
   default: 'text-foreground/70',
-  warning: 'text-amber-500',
+  warning: 'text-warning',
   destructive: 'text-destructive',
 }
 
@@ -23,7 +23,7 @@ export function SettingsSection({
   const headingId = useId()
   return (
     <section aria-labelledby={headingId} className={cn('min-w-0', className)}>
-      <h2 id={headingId} className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <h2 id={headingId} className="mb-2 px-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
         {title}
       </h2>
       <Card className="overflow-hidden">

@@ -35,12 +35,12 @@ export function MotorPump({
   // Status label & badge colors
   const statusBadge =
     status === 'running'
-      ? { text: 'RUNNING', bg: 'bg-emerald-600 text-white' }
+      ? { text: 'RUNNING', bg: 'bg-hmi-ok text-hmi-surface' }
       : status === 'stopped'
-        ? { text: 'STOPPED', bg: 'bg-slate-700 text-slate-200' }
+        ? { text: 'STOPPED', bg: 'bg-hmi-text-secondary text-hmi-border-subtle' }
         : status === 'fault'
-          ? { text: 'FAULT', bg: 'bg-rose-600 text-white animate-pulse' }
-          : { text: 'NO COMM', bg: 'bg-amber-600 text-white' }
+          ? { text: 'FAULT', bg: 'bg-hmi-bad text-hmi-surface animate-pulse' }
+          : { text: 'NO COMM', bg: 'bg-hmi-warn text-hmi-surface' }
 
   return (
     <div className={cn('relative inline-flex flex-col items-center select-none', className)} style={style}>
@@ -454,7 +454,7 @@ export function MotorPump({
             <span className="font-bold text-xs tracking-wider text-hmi-text uppercase ">{label || 'BƠM'}</span>
             <span
               className={cn(
-                'inline-flex items-center justify-center rounded-sm px-2 py-0.5 font-bold text-[10px] tracking-wider uppercase',
+                'inline-flex items-center justify-center rounded-sm px-2 py-0.5 font-bold text-3xs tracking-wider uppercase',
                 statusBadge.bg,
               )}
             >
@@ -464,12 +464,12 @@ export function MotorPump({
 
           {/* Telemetry data readings (Speed, Current, Pressure) */}
           {(speedRpm !== undefined || currentA !== undefined || pressureBar !== undefined) && (
-            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 rounded-md border border-hmi-border-subtle/80 bg-hmi-surface-muted p-1.5 font-mono text-[11px] ">
+            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 rounded-md border border-hmi-border-subtle/80 bg-hmi-surface-muted p-1.5 font-mono text-2xs">
               {speedRpm !== undefined && (
                 <>
                   <span className="text-hmi-text-muted">Speed</span>
                   <span className="text-right font-semibold text-hmi-text ">
-                    {speedRpm} <span className="text-[9px] text-hmi-text-muted">rpm</span>
+                    {speedRpm} <span className="text-3xs text-hmi-text-muted">rpm</span>
                   </span>
                 </>
               )}
@@ -477,7 +477,7 @@ export function MotorPump({
                 <>
                   <span className="text-hmi-text-muted">Dòng điện</span>
                   <span className="text-right font-semibold text-hmi-text ">
-                    {currentA} <span className="text-[9px] text-hmi-text-muted">A</span>
+                    {currentA} <span className="text-3xs text-hmi-text-muted">A</span>
                   </span>
                 </>
               )}
@@ -485,7 +485,7 @@ export function MotorPump({
                 <>
                   <span className="text-hmi-text-muted">Áp suất ra</span>
                   <span className="text-right font-semibold text-hmi-text ">
-                    {pressureBar} <span className="text-[9px] text-hmi-text-muted">bar</span>
+                    {pressureBar} <span className="text-3xs text-hmi-text-muted">bar</span>
                   </span>
                 </>
               )}

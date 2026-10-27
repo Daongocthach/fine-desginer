@@ -53,7 +53,7 @@ export function WidgetAccessSection({
         {showTitle && (
           <h3
             id={`widget-access-${widget.id}`}
-            className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+            className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground"
           >
             <ShieldCheck size={13} aria-hidden="true" />
             {t(`${texts}.title`)}
@@ -64,7 +64,7 @@ export function WidgetAccessSection({
             type="button"
             variant="ghost"
             size="xs"
-            className="h-6 px-2 text-[11px]"
+            className="h-6 px-2 text-2xs"
             onClick={() => onConfigChange(clearWidgetRoles(widget.config))}
           >
             {t(`${texts}.allRoles`)}
@@ -96,20 +96,20 @@ export function WidgetAccessSection({
                   />
                   <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-xs">
                     <span className="truncate">{role.name}</span>
-                    <span className="font-mono text-[10px] text-muted-foreground">{role.code}</span>
+                    <span className="font-mono text-3xs text-muted-foreground">{role.code}</span>
                   </label>
                 </li>
               )
             })}
           </ul>
-          <p className={visibleCount === 0 ? 'text-[11px] text-destructive' : 'text-[11px] text-muted-foreground'}>
+          <p className={visibleCount === 0 ? 'text-2xs text-destructive' : 'text-2xs text-muted-foreground'}>
             {!allowed
               ? t(`${texts}.everyone`)
               : visibleCount === 0
                 ? t(`${texts}.nobody`)
                 : t(`${texts}.restricted`, { count: visibleCount, total: roles.length })}
           </p>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">{t(`${texts}.hint`)}</p>
+          <p className="text-2xs leading-relaxed text-muted-foreground">{t(`${texts}.hint`)}</p>
         </>
       )}
     </section>

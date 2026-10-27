@@ -90,7 +90,7 @@ export function RuntimeRolesSection({ projectId, roles, canManage }: RuntimeRole
               <TableRow key={role.id}>
                 <TableCell>
                   <p className="truncate font-medium">{role.name}</p>
-                  <p className="font-mono text-[10px] text-muted-foreground">{role.code}</p>
+                  <p className="font-mono text-3xs text-muted-foreground">{role.code}</p>
                 </TableCell>
                 <TableCell>
                   <Select
@@ -159,7 +159,7 @@ export function RuntimeRolesSection({ projectId, roles, canManage }: RuntimeRole
           </TableBody>
         </Table>
       </div>
-      <ul className="space-y-0.5 text-[11px] leading-relaxed text-muted-foreground">
+      <ul className="space-y-0.5 text-2xs leading-relaxed text-muted-foreground">
         {RUNTIME_PERMISSIONS.map((permission) => (
           <li key={permission}>
             <span className="font-medium text-foreground">{t(`runtime.permissions.${permission}.label`)}</span>

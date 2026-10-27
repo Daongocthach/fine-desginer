@@ -16,19 +16,19 @@ export default function LiveDashboardPage() {
   const startupScreen = screensQuery.data?.find((s) => s.isStartup) ?? screensQuery.data?.[0]
 
   return (
-    <div className="flex h-screen h-dvh max-h-dvh flex-col overflow-hidden bg-slate-950 text-foreground">
+    <div className="flex h-screen h-dvh max-h-dvh flex-col overflow-hidden bg-background text-foreground">
       {/* Top navigation toolbar */}
-      <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/90 px-4 py-2 text-xs">
+      <div className="flex items-center justify-between border-b border-border bg-card px-4 py-2 text-xs">
         <div className="flex items-center gap-2">
-          <Button asChild variant="ghost" size="sm" className="h-8 gap-1.5 text-slate-300 hover:text-white">
+          <Button asChild variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-foreground">
             <Link to={ROUTES.projects}>
               <ArrowLeft size={14} />
               <span>{t('projects.backToProjects', 'Dự án')}</span>
             </Link>
           </Button>
-          <span className="text-slate-600">/</span>
-          <span className="font-semibold text-slate-200">{project?.name ?? 'OPC UA Live Dashboard'}</span>
-          <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-400">
+          <span className="text-muted-foreground/70">/</span>
+          <span className="font-semibold text-foreground">{project?.name ?? 'OPC UA Live Dashboard'}</span>
+          <span className="rounded bg-muted px-2 py-0.5 font-mono text-3xs text-muted-foreground">
             {project?.code ?? 'PRJ-OPCUA-1000'}
           </span>
         </div>
@@ -36,38 +36,23 @@ export default function LiveDashboardPage() {
         <div className="flex items-center gap-2">
           {startupScreen && (
             <>
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white"
-              >
+              <Button asChild variant="outline" size="xs">
                 <Link to={paths.designer(startupScreen.id)}>
                   <span>Designer</span>
                 </Link>
               </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white"
-              >
+              <Button asChild variant="outline" size="xs">
                 <Link to={paths.preview(startupScreen.id)}>
-                  <ExternalLink size={12} className="mr-1" />
+                  <ExternalLink size={12} aria-hidden="true" />
                   <span>Preview</span>
                 </Link>
               </Button>
             </>
           )}
           {projectId && (
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="h-7 text-xs border-blue-700/60 bg-blue-900/40 text-blue-300 hover:bg-blue-800/50"
-            >
+            <Button asChild variant="default" size="xs">
               <Link reloadDocument to={paths.runtime(projectId)}>
-                <Play size={12} className="mr-1 text-emerald-400" />
+                <Play size={12} aria-hidden="true" />
                 <span>Runtime</span>
               </Link>
             </Button>

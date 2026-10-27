@@ -28,7 +28,7 @@ import { InspectorCardList, InspectorSection } from './InspectorSection'
 import { INSPECTOR_FIELD_CLASS, INSPECTOR_PAIR_CLASS } from './inspector/inspector-styles'
 import { ToggleControl } from './inspector/InspectorControls'
 
-const INSPECTOR_FIELD_LABEL_CLASS = 'text-[11px] font-medium text-muted-foreground'
+const INSPECTOR_FIELD_LABEL_CLASS = 'text-2xs font-medium text-muted-foreground'
 
 interface MultiWidgetPropertyPanelProps {
   onBulkBinding?: () => void
@@ -115,7 +115,7 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
         <InspectorCardList>
           <div className="flex flex-wrap gap-1 px-1 pt-1">
             {typeCounts.map(([type, count]) => (
-              <Badge key={type} variant="secondary" size="sm" className="font-mono text-[10px]">
+              <Badge key={type} variant="secondary" size="sm" className="font-mono text-3xs">
                 {type} × {count}
               </Badge>
             ))}

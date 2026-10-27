@@ -542,8 +542,8 @@ function DatabaseConnectionForm({
               className={cn(
                 'text-xs',
                 databaseStatus.tone === 'muted' && 'text-muted-foreground',
-                databaseStatus.tone === 'success' && 'text-emerald-600 dark:text-emerald-400',
-                databaseStatus.tone === 'warning' && 'text-amber-600 dark:text-amber-400',
+                databaseStatus.tone === 'success' && 'text-success',
+                databaseStatus.tone === 'warning' && 'text-warning',
                 databaseStatus.tone === 'error' && 'text-destructive',
               )}
             >

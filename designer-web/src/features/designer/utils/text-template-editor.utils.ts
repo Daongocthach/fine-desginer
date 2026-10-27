@@ -41,9 +41,9 @@ export const GLOSSARY_KEY_ATTRIBUTE = 'data-glossary-key'
 
 export const GLOSSARY_TOKEN_CLASS = {
   known:
-    'cursor-pointer rounded-[3px] bg-sky-500/10 px-0.5 font-medium text-sky-700 underline decoration-sky-500/60 underline-offset-2 transition-colors hover:bg-sky-500/20 dark:text-sky-300',
+    'cursor-pointer rounded-sm bg-info/10 px-0.5 font-medium text-info underline decoration-info/60 underline-offset-2 transition-colors hover:bg-info/20',
   missing:
-    'cursor-pointer rounded-[3px] px-0.5 font-medium text-amber-700 underline decoration-amber-500 decoration-dashed underline-offset-2 transition-colors hover:bg-amber-500/10 dark:text-amber-300',
+    'cursor-pointer rounded-sm px-0.5 font-medium text-warning underline decoration-warning decoration-dashed underline-offset-2 transition-colors hover:bg-warning/10',
 } as const
 
 /** `{t.key}` tokens outside of tag placeholders. */
@@ -62,7 +62,7 @@ export const TOKEN_ATTRIBUTE = 'data-template-token'
 export const TOKEN_CLASS = {
   bound: TAG_TOKEN_CLASS_NAME,
   unbound:
-    "cursor-pointer italic text-amber-700 dark:text-amber-300 rounded px-0.5 text-[11px] font-semibold underline decoration-amber-500 decoration-dashed underline-offset-2 after:ml-0.5 after:align-super after:text-[9px] after:font-bold after:content-['!'] hover:bg-amber-500/10 transition-colors",
+    "cursor-pointer italic text-warning rounded px-0.5 text-2xs font-semibold underline decoration-warning decoration-dashed underline-offset-2 after:ml-0.5 after:align-super after:text-3xs after:font-bold after:content-['!'] hover:bg-warning/10 transition-colors",
   invalid:
     'cursor-pointer text-destructive bg-destructive/10 rounded px-1 py-0.5 font-medium underline decoration-destructive decoration-wavy underline-offset-2 hover:bg-destructive/20 transition-colors',
 } as const

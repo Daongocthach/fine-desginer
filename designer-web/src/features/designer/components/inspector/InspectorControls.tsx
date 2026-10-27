@@ -402,7 +402,7 @@ export function SegmentedControl<T extends string>({
             disabled={option.disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              'h-6 min-w-0 flex-1 px-1 text-[11px] font-medium shadow-none active:scale-100',
+              'h-6 min-w-0 flex-1 px-1 text-2xs font-medium shadow-none active:scale-100',
               active
                 ? 'bg-background text-foreground shadow-xs hover:bg-background'
                 : 'text-muted-foreground hover:bg-transparent hover:text-foreground',
@@ -424,5 +424,5 @@ export function SegmentedControl<T extends string>({
 
 /** Small muted hint below a group of controls. */
 export function InspectorHint({ children }: { children: ReactNode }) {
-  return <p className="text-[10px] leading-relaxed text-muted-foreground">{children}</p>
+  return <p className="text-3xs leading-relaxed text-muted-foreground">{children}</p>
 }

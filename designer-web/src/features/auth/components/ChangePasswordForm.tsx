@@ -61,14 +61,14 @@ export function ChangePasswordForm() {
   return (
     <form
       onSubmit={(event) => void onSubmit(event)}
-      className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#0b1424]"
+      className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm"
       noValidate
     >
       <div>
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
           <KeyRound size={18} aria-hidden="true" /> {t('profile.changePassword')}
         </h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t('profile.passwordMinLength')}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t('profile.passwordMinLength')}</p>
       </div>
       {saved && <SuccessNotice message={t('profile.passwordSuccess')} />}
       <FormErrorAlert message={errors.root?.server?.message} />

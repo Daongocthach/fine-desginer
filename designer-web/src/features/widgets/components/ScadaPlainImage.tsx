@@ -13,7 +13,7 @@ export function ScadaPlainImage({ symbolId, alt }: { symbolId: string | undefine
       className="pointer-events-none h-full w-full select-none object-contain"
     />
   ) : (
-    <div className="grid h-full w-full place-items-center text-[10px] text-muted-foreground">
+    <div className="grid h-full w-full place-items-center text-3xs text-hmi-text-muted">
       {t('widgets.symbolMissing')}
     </div>
   )

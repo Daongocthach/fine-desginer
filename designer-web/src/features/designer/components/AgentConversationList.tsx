@@ -54,10 +54,10 @@ export function AgentConversationList({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <h3 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
           {t('designer.agent.conversations.history')}
         </h3>
-        <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-[10px]" onClick={onNew}>
+        <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-3xs" onClick={onNew}>
           <Plus size={12} aria-hidden="true" /> {t('designer.agent.conversations.newChat')}
         </Button>
       </div>
@@ -102,7 +102,7 @@ export function AgentConversationList({
                       <span className={cn('block truncate text-xs', unread ? 'font-semibold' : 'font-medium')}>
                         {titleOf(conversation)}
                       </span>
-                      <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                      <span className="mt-0.5 flex items-center gap-1.5 text-3xs text-muted-foreground">
                         {busy && (
                           <span className="inline-flex items-center gap-1 text-primary">
                             <Loader2 size={10} className="animate-spin" aria-hidden="true" />

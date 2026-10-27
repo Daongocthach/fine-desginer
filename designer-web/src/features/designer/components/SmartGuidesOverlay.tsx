@@ -190,7 +190,7 @@ export function SmartGuidesOverlay({
             style={
               guide.type === 'vertical' ? { left: guide.coordinate, top: 12 } : { left: 16, top: guide.coordinate }
             }
-            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded bg-rose-500/90 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white shadow-sm"
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded bg-destructive/90 px-1.5 py-0.5 font-mono text-3xs font-semibold text-destructive-foreground shadow-sm"
           >
             {guide.type === 'vertical' ? t('designer.canvas.guideCenterX') : t('designer.canvas.guideCenterY')}
           </div>
@@ -210,10 +210,10 @@ export function SmartGuidesOverlay({
             <div
               key="rotation-angle-badge"
               style={{ left: badgeX, top: badgeY }}
-              className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 select-none whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none shadow-md ${
+              className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 select-none whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-3xs font-bold leading-none shadow-md ${
                 isCardinal
-                  ? 'border border-rose-300 bg-rose-500 text-white ring-1 ring-rose-400/50'
-                  : 'border border-blue-300 bg-blue-600 text-white ring-1 ring-blue-400/50'
+                  ? 'border border-destructive/40 bg-destructive text-destructive-foreground ring-1 ring-destructive/50'
+                  : 'border border-primary/40 bg-primary text-primary-foreground ring-1 ring-primary/50'
               }`}
             >
               {guide.label ?? `${guide.angle}°`}
@@ -232,10 +232,10 @@ export function SmartGuidesOverlay({
           <div
             key={`pill-${guide.id}`}
             style={{ left: midX, top: midY }}
-            className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 select-none whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none shadow-md ${
+            className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 select-none whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-3xs font-bold leading-none shadow-md ${
               guide.isEqual
-                ? 'border border-fuchsia-300 bg-fuchsia-600 text-white ring-1 ring-fuchsia-400/50'
-                : 'border border-rose-300/40 bg-rose-500 text-white'
+                ? 'border border-warning/40 bg-warning text-warning-foreground ring-1 ring-warning/50'
+                : 'border border-destructive/40 bg-destructive text-destructive-foreground'
             }`}
           >
             {value}

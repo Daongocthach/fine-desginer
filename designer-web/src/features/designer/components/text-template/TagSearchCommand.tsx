@@ -26,17 +26,17 @@ function getDataTypeBadge(dataType?: string | null) {
   switch (category) {
     case 'NUMBER':
       return {
-        className: 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+        className: 'border-info/25 bg-info/10 text-info',
         icon: Hash,
       }
     case 'BOOLEAN':
       return {
-        className: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+        className: 'border-success/25 bg-success/10 text-success',
         icon: ToggleLeft,
       }
     case 'STRING':
       return {
-        className: 'border-purple-500/25 bg-purple-500/10 text-purple-700 dark:text-purple-300',
+        className: 'border-primary/25 bg-primary/10 text-primary',
         icon: Type,
       }
     default:
@@ -86,16 +86,16 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
       {/* Header bar */}
       <div className="flex items-center justify-between border-b border-border/60 pb-2">
         <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ">
             <Database size={15} />
           </div>
           <div>
             <h4 className="text-xs font-semibold text-foreground">{t('designer.textTemplate.chooseTag')}</h4>
-            <p className="text-[10px] text-muted-foreground">{t('designer.textTemplate.searchTagsPrompt')}</p>
+            <p className="text-3xs text-muted-foreground">{t('designer.textTemplate.searchTagsPrompt')}</p>
           </div>
         </div>
         {tags.length > 0 && (
-          <span className="rounded-full bg-muted/80 px-2 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums">
+          <span className="rounded-full bg-muted/80 px-2 py-0.5 text-3xs font-medium text-muted-foreground tabular-nums">
             {items.length}/{total}
           </span>
         )}
@@ -126,19 +126,21 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
           ).map((chip) => {
             const active = category === chip.id
             return (
-              <button
+              <Button
                 key={chip.id}
                 type="button"
+                variant={null}
+                size={null}
                 onClick={() => changeCategory(chip.id)}
                 className={cn(
-                  'rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors shrink-0',
+                  'h-auto rounded-full px-2 py-0.5 text-3xs font-medium transition-colors shrink-0',
                   active
                     ? 'bg-primary text-primary-foreground shadow-2xs'
                     : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >
                 {chip.label}
-              </button>
+              </Button>
             )
           })}
         </div>
@@ -183,9 +185,7 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
                 aria-current={selected}
                 className={cn(
                   'group flex items-center justify-between gap-2.5 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors',
-                  selected
-                    ? 'bg-blue-50/90 text-blue-950 dark:bg-blue-950/60 dark:text-blue-100 font-medium'
-                    : 'hover:bg-accent/60 text-foreground',
+                  selected ? 'bg-primary/10 text-foreground font-medium' : 'hover:bg-accent/60 text-foreground',
                 )}
               >
                 <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -204,14 +204,14 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
                       {tag.name}
                     </span>
                     {tag.address && (
-                      <span className="truncate font-mono text-[10px] text-muted-foreground">{tag.address}</span>
+                      <span className="truncate font-mono text-3xs text-muted-foreground">{tag.address}</span>
                     )}
                   </div>
                 </div>
                 {tag.dataType && (
                   <span
                     className={cn(
-                      'flex items-center gap-1 shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-tight',
+                      'flex items-center gap-1 shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-3xs font-medium tracking-tight',
                       badge.className,
                     )}
                   >
@@ -223,13 +223,13 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
             )
           })}
           {total > items.length && (
-            <div className="flex items-center justify-between gap-2 pt-2 pb-1 px-1 border-t border-border/40 text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between gap-2 pt-2 pb-1 px-1 border-t border-border/40 text-2xs text-muted-foreground">
               <span>{t('designer.textTemplate.moreResults', { shown: items.length, total })}</span>
               <Button
                 type="button"
                 variant="ghost"
                 size="xs"
-                className="h-6 text-[11px] font-medium shrink-0 text-primary hover:text-primary"
+                className="h-6 text-2xs font-medium shrink-0 text-primary hover:text-primary"
                 onClick={() => setLimit((current) => current + TAG_PICKER_MAX_RESULTS)}
               >
                 {t('designer.properties.showMoreTags', {

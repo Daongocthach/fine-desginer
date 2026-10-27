@@ -111,6 +111,15 @@ function starterSource(kind: CodeAsset['kind'], t: TFunction): string {
 const CODE_CLASS_NAME = 'rounded bg-muted px-1.5 py-0.5 text-foreground font-mono'
 
 /** Marker owners: live parse of the editor content, and the last server rejection. */
+/** Monaco needs a literal family name; keep in sync with `--font-mono` in globals.css. */
+const MONACO_FONT_FAMILY = "'JetBrains Mono Variable', ui-monospace, monospace"
+
+/** Surface colours of Monaco's built-in themes, so the frame around the editor matches it. */
+const MONACO_SURFACES: Record<'vs-dark' | 'light', { background: string; foreground: string; statusBar?: string }> = {
+  'vs-dark': { background: '#1e1e1e', foreground: '#d4d4d4', statusBar: '#181818' },
+  light: { background: '#ffffff', foreground: '#000000' },
+}
+
 const SYNTAX_MARKER_OWNER = 'fine-syntax'
 const SAVE_MARKER_OWNER = 'fine-save'
 
@@ -430,8 +439,8 @@ export function CodeEditorDialog({
           {/* Bên trái: Icon, File name input, loại mã, trạng thái lưu */}
           <div className="flex items-center gap-2 overflow-hidden">
             <div
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-white shadow-xs ${
-                kind === 'HTML' ? 'bg-orange-600' : 'bg-amber-500'
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-warning-foreground shadow-xs ${
+                kind === 'HTML' ? 'bg-warning' : 'bg-warning/80'
               }`}
             >
               {kind === 'HTML' ? <Code2 size={16} /> : <FileCode2 size={16} />}
@@ -452,22 +461,22 @@ export function CodeEditorDialog({
                 className="h-8 w-44 sm:w-60 md:w-72 font-mono text-xs font-medium"
                 placeholder={kind === 'HTML' ? 'widget.html' : 'handler.js'}
               />
-              <Badge variant="outline" size="sm" className="hidden sm:inline-flex text-[11px] font-mono uppercase">
+              <Badge variant="outline" size="sm" className="hidden sm:inline-flex text-2xs font-mono uppercase">
                 {kind === 'HTML' ? 'HTML / CSS' : 'JavaScript'}
               </Badge>
               {dirty ? (
-                <Badge variant="warning" size="sm" className="gap-1 text-[11px]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+                <Badge variant="warning" size="sm" className="gap-1 text-2xs">
+                  <span className="h-1.5 w-1.5 rounded-full bg-warning animate-pulse" />
                   <span className="hidden sm:inline">{t('codeEditor.unsavedBadge')}</span>
                 </Badge>
               ) : (
-                <Badge variant="active" size="sm" className="gap-1 text-[11px]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                <Badge variant="active" size="sm" className="gap-1 text-2xs">
+                  <span className="h-1.5 w-1.5 rounded-full bg-success" />
                   <span className="hidden sm:inline">{t('codeEditor.savedBadge')}</span>
                 </Badge>
               )}
               {baseRevision !== undefined && (
-                <span className="hidden md:inline text-[11px] text-muted-foreground font-mono">r{baseRevision}</span>
+                <span className="hidden md:inline text-2xs text-muted-foreground font-mono">r{baseRevision}</span>
               )}
             </div>
           </div>
@@ -523,7 +532,7 @@ export function CodeEditorDialog({
                         className="text-xs flex flex-col items-start gap-0.5"
                       >
                         <span className="font-medium text-foreground">{usageLabel(u, t)}</span>
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-3xs text-muted-foreground">
                           {u.screenName
                             ? t('codeEditor.usageScreen', { name: u.screenName })
                             : t('scripts.usage.project')}
@@ -659,9 +668,8 @@ export function CodeEditorDialog({
 
         {/* Khung soạn thảo Monaco Editor (Chiếm toàn bộ không gian còn lại) */}
         <div
-          className={`relative flex-1 min-h-0 w-full overflow-hidden ${
-            editorTheme === 'vs-dark' ? 'bg-[#1e1e1e]' : 'bg-white'
-          }`}
+          className="relative flex-1 min-h-0 w-full overflow-hidden"
+          style={{ backgroundColor: MONACO_SURFACES[editorTheme].background }}
         >
           <Suspense
             fallback={
@@ -673,10 +681,12 @@ export function CodeEditorDialog({
                 spellCheck={false}
                 autoFocus
                 wrap={wordWrap ? 'soft' : 'off'}
-                className={`h-full w-full resize-none border-0 px-4 py-3 font-mono text-sm leading-[19px] outline-none ${
-                  editorTheme === 'vs-dark' ? 'bg-[#1e1e1e] text-[#d4d4d4]' : 'bg-white text-black'
-                }`}
-                style={{ fontFamily: "Fira Code, Cascadia Code, Consolas, 'Courier New', monospace", tabSize: 2 }}
+                className="h-full w-full resize-none border-0 px-4 py-3 font-mono text-sm leading-[19px] outline-none"
+                style={{
+                  backgroundColor: MONACO_SURFACES[editorTheme].background,
+                  color: MONACO_SURFACES[editorTheme].foreground,
+                  tabSize: 2,
+                }}
               />
             }
           >
@@ -699,7 +709,7 @@ export function CodeEditorDialog({
                 lineNumbers: 'on',
                 wordWrap: wordWrap ? 'on' : 'off',
                 fontSize: 14,
-                fontFamily: "Fira Code, Cascadia Code, Consolas, 'Courier New', monospace",
+                fontFamily: MONACO_FONT_FAMILY,
                 tabSize: 2,
                 automaticLayout: true,
                 scrollBeyondLastLine: false,
@@ -730,22 +740,21 @@ export function CodeEditorDialog({
 
         {/* Thanh trạng thái phong cách VS Code (Status Bar) */}
         <div
-          className={`flex h-6 shrink-0 items-center justify-between border-t px-3 text-[11px] select-none ${
+          className={`flex h-6 shrink-0 items-center justify-between border-t px-3 text-2xs select-none ${
             editorTheme === 'vs-dark'
-              ? 'border-border/40 bg-[#181818] text-slate-400'
-              : 'border-border bg-slate-100 text-slate-600'
+              ? 'border-border/40 text-muted-foreground'
+              : 'border-border bg-muted text-foreground/80'
           }`}
+          style={{ backgroundColor: MONACO_SURFACES[editorTheme].statusBar }}
         >
           <div className="flex items-center gap-3">
             <span>{t('codeEditor.status.position', { line: cursorPos.line, column: cursorPos.col })}</span>
             {selectionCount > 0 && <span>{t('codeEditor.status.selection', { count: selectionCount })}</span>}
             <span className="hidden sm:inline">{t('codeEditor.status.spaces', { size: 2 })}</span>
             <span className="hidden sm:inline">UTF-8</span>
-            <span className={editorTheme === 'vs-dark' ? 'font-semibold text-sky-400' : 'font-semibold text-sky-600'}>
-              {kind === 'HTML' ? 'HTML' : 'JavaScript'}
-            </span>
+            <span className="font-semibold text-info">{kind === 'HTML' ? 'HTML' : 'JavaScript'}</span>
           </div>
-          <div className="flex items-center gap-3 text-[10px] opacity-80">
+          <div className="flex items-center gap-3 text-3xs opacity-80">
             <span className="hidden md:inline">{t('codeEditor.shortcuts.save')}</span>
             <span className="hidden md:inline">{t('codeEditor.shortcuts.format')}</span>
             <span className="hidden md:inline">{t('codeEditor.shortcuts.wordWrap')}</span>

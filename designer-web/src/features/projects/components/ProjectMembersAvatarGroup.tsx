@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, type CSSProperties } from 'react'
 import { Crown, UserCog, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { getAvatarColor, getSingleInitial, type AvatarColor } from '@/utils/avatar.utils'
+import { avatarColorStyle, getAvatarStyle, getSingleInitial, OWNER_AVATAR_COLOR } from '@/utils/avatar.utils'
 import type { Project } from '../types'
 import { Badge } from '@/common/components/ui/badge'
+import { Button } from '@/common/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -35,7 +36,7 @@ export function ProjectMembersAvatarGroup({
       name: string
       username: string
       initials: string
-      avatarStyle: AvatarColor
+      avatarStyle: CSSProperties
       isOwner: boolean
       permission?: string
     }> = []
@@ -55,9 +56,7 @@ export function ProjectMembersAvatarGroup({
           name,
           username: m.user?.username ? `@${m.user.username}` : '',
           initials,
-          avatarStyle: isOwner
-            ? { bg: 'bg-purple-600', text: 'text-white', border: 'border-purple-700/50' }
-            : getAvatarColor(initials),
+          avatarStyle: isOwner ? avatarColorStyle(OWNER_AVATAR_COLOR) : getAvatarStyle(initials),
           isOwner,
           permission: m.permission,
         })
@@ -71,7 +70,7 @@ export function ProjectMembersAvatarGroup({
         name: ownerName,
         username: project.owner.username ? `@${project.owner.username}` : '',
         initials,
-        avatarStyle: { bg: 'bg-purple-600', text: 'text-white', border: 'border-purple-700/50' },
+        avatarStyle: avatarColorStyle(OWNER_AVATAR_COLOR),
         isOwner: true,
         permission: 'ADMIN',
       })
@@ -88,10 +87,10 @@ export function ProjectMembersAvatarGroup({
   const sizeClasses =
     avatarSize === 'sm'
       ? {
-          wrapper: 'h-7 w-7 text-[10px] border-2',
+          wrapper: 'h-7 w-7 text-3xs border-2',
           crown: '-top-1.5 left-1/2 -translate-x-1/2',
           crownIcon: 11,
-          overflow: 'h-7 w-7 text-[10px] border-2',
+          overflow: 'h-7 w-7 text-3xs border-2',
         }
       : {
           wrapper: 'h-8 w-8 text-xs border-2',
@@ -103,16 +102,18 @@ export function ProjectMembersAvatarGroup({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
+        <Button
           type="button"
+          variant="ghost"
           aria-label={t('projects.members.title')}
-          className="inline-flex items-center -space-x-2 pt-1.5 pb-0.5 cursor-pointer outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-blue-500 rounded-full"
+          className="h-auto gap-0 -space-x-2 rounded-full p-0 pt-1.5 pb-0.5 transition-opacity hover:bg-transparent hover:opacity-90"
           onClick={(e) => e.stopPropagation()}
         >
           {visibleMembers.map((member) => (
             <div key={member.id} className="relative inline-block transition-transform hover:z-20 hover:scale-105">
               <div
-                className={`flex ${sizeClasses.wrapper} items-center justify-center rounded-full border-white font-semibold shadow-xs dark:border-[#0b1324] ${member.avatarStyle.bg} ${member.avatarStyle.text}`}
+                className={`flex ${sizeClasses.wrapper} items-center justify-center rounded-full border-card font-semibold shadow-xs`}
+                style={member.avatarStyle}
                 title={member.isOwner ? `${member.name} (${t('projects.members.owner')})` : member.name}
               >
                 {member.initials}
@@ -124,7 +125,7 @@ export function ProjectMembersAvatarGroup({
                 >
                   <Crown
                     size={sizeClasses.crownIcon}
-                    className="fill-amber-400 text-amber-500 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+                    className="fill-warning text-warning drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
                   />
                 </span>
               )}
@@ -133,27 +134,27 @@ export function ProjectMembersAvatarGroup({
 
           {overflowCount > 0 && (
             <div
-              className={`relative z-10 flex ${sizeClasses.overflow} items-center justify-center rounded-full border-white bg-slate-100 font-bold text-slate-700 shadow-xs dark:border-[#0b1324] dark:bg-slate-800 dark:text-slate-200 transition-transform hover:scale-105`}
+              className={`relative z-10 flex ${sizeClasses.overflow} items-center justify-center rounded-full border-card bg-muted font-bold text-foreground/80 shadow-xs transition-transform hover:scale-105`}
               title={t('projects.members.more', { count: overflowCount })}
             >
               +{overflowCount}
             </div>
           )}
-        </button>
+        </Button>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent
         align="start"
         sideOffset={6}
-        className="w-64 p-2 shadow-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f172a] rounded-xl z-50"
+        className="w-64 p-2 shadow-xl border border-border bg-popover rounded-xl z-50"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-2 py-1.5 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 mb-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
-            <Users size={13} className="text-slate-500" />
+        <div className="px-2 py-1.5 flex items-center justify-between border-b border-border mb-1">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+            <Users size={13} className="text-muted-foreground" />
             <span>{t('projects.members.listTitle')}</span>
           </div>
-          <Badge variant="outline" className="text-[10px] h-4.5 px-1.5 font-mono">
+          <Badge variant="outline" className="text-3xs h-4.5 px-1.5 font-mono">
             {membersList.length}
           </Badge>
         </div>
@@ -162,11 +163,12 @@ export function ProjectMembersAvatarGroup({
           {membersList.map((m) => (
             <div
               key={m.id}
-              className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+              className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-accent transition-colors"
             >
               <div className="relative shrink-0 pt-1.5">
                 <div
-                  className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ${m.avatarStyle.bg} ${m.avatarStyle.text}`}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold"
+                  style={m.avatarStyle}
                 >
                   {m.initials}
                 </div>
@@ -175,27 +177,22 @@ export function ProjectMembersAvatarGroup({
                     title={t('projects.members.owner')}
                     className="absolute top-0 left-1/2 -translate-x-1/2 z-10 flex items-center justify-center pointer-events-none"
                   >
-                    <Crown
-                      size={12}
-                      className="fill-amber-400 text-amber-500 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
-                    />
+                    <Crown size={12} className="fill-warning text-warning drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]" />
                   </span>
                 )}
               </div>
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">{m.name}</span>
+                  <span className="text-xs font-medium text-foreground truncate">{m.name}</span>
                   {m.isOwner && (
-                    <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 px-1 py-0.2 rounded shrink-0">
-                      <Crown size={9} className="fill-amber-500" />
+                    <Badge variant="warning" size="sm" className="shrink-0 gap-0.5 rounded-md px-1 font-semibold">
+                      <Crown size={9} className="fill-warning" />
                       {t('projects.members.owner')}
-                    </span>
+                    </Badge>
                   )}
                 </div>
-                {m.username && (
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{m.username}</div>
-                )}
+                {m.username && <div className="text-2xs text-muted-foreground truncate">{m.username}</div>}
               </div>
             </div>
           ))}
@@ -209,7 +206,7 @@ export function ProjectMembersAvatarGroup({
                 e.stopPropagation()
                 onManageMembers(project)
               }}
-              className="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400 cursor-pointer focus:text-blue-700 focus:bg-blue-50 dark:focus:bg-blue-950/40 rounded-lg px-2 py-1.5"
+              className="flex items-center gap-2 text-xs font-medium text-primary cursor-pointer focus:text-primary focus:bg-primary/10 rounded-lg px-2 py-1.5"
             >
               <UserCog size={14} />
               <span>{t('projects.actions.members')}</span>

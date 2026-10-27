@@ -7,8 +7,8 @@ import { HealthOverviewBanner } from '@/features/system/components/health/Health
 import { HealthServicesTable } from '@/features/system/components/health/HealthServicesTable'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 
-const OK_DOT = 'bg-[#10b981]'
-const ERROR_DOT = 'bg-[#f43f5e]'
+const OK_DOT = 'bg-success'
+const ERROR_DOT = 'bg-destructive'
 const SERVER_SERVICE_NAME = 'fine-designer-server'
 
 const formatLatency = (latencyMs?: number) => (latencyMs !== undefined ? `${latencyMs} ms` : '--')
@@ -54,7 +54,7 @@ export default function SystemHealthPage() {
               {
                 key: 'backend',
                 icon: Server,
-                iconClassName: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
+                iconClassName: 'bg-primary/10 text-primary',
                 name: t('systemHealth.cards.backend'),
                 description: t('systemHealth.cards.backendFooter'),
                 status: {
@@ -83,7 +83,7 @@ export default function SystemHealthPage() {
               {
                 key: 'postgres',
                 icon: Database,
-                iconClassName: 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400',
+                iconClassName: 'bg-info/10 text-info',
                 name: 'PostgreSQL',
                 description: t('systemHealth.cards.databaseFooter'),
                 status: { variant: 'active', dotClassName: OK_DOT, label: t('systemHealth.status.connected') },
@@ -99,7 +99,7 @@ export default function SystemHealthPage() {
               {
                 key: 'ai',
                 icon: Bot,
-                iconClassName: 'bg-purple-500/10 text-purple-600 dark:text-purple-400',
+                iconClassName: 'bg-primary/10 text-primary',
                 name: '9Router AI',
                 description: aiHealth?.message || t('systemHealth.cards.aiFooter'),
                 status: {

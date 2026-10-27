@@ -98,9 +98,7 @@ export function LinkedComponentBanner({ widget, projectId }: { widget: DesignerW
         </span>
       </div>
       {latest && (
-        <p className="text-[11px] text-amber-700 dark:text-amber-300">
-          {t('designer.linkedComponent.newer', { revision: latest.latest })}
-        </p>
+        <p className="text-2xs text-warning">{t('designer.linkedComponent.newer', { revision: latest.latest })}</p>
       )}
       <div className="flex flex-wrap gap-1.5">
         {latest && (
@@ -136,7 +134,7 @@ export function LinkedComponentBanner({ widget, projectId }: { widget: DesignerW
           {t('designer.linkedComponent.detach')}
         </Button>
       </div>
-      {latest && <p className="text-[10px] text-muted-foreground">{t('designer.linkedComponent.updateHint')}</p>}
+      {latest && <p className="text-3xs text-muted-foreground">{t('designer.linkedComponent.updateHint')}</p>}
     </div>
   )
 }

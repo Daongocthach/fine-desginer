@@ -152,7 +152,7 @@ export function ScriptTestRunPanel({
           {running ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
           {t('scripts.testRun.run')}
         </Button>
-        <p className="basis-full text-[11px] text-muted-foreground">{t('scripts.testRun.hint')}</p>
+        <p className="basis-full text-2xs text-muted-foreground">{t('scripts.testRun.hint')}</p>
       </div>
       <ScriptConsolePanel hosts={[host]} className="h-48" />
     </section>

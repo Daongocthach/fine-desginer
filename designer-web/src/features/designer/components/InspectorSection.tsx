@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { cn } from '@/utils/cn'
 import { useInspectorSection } from '../hooks/useInspectorSections'
+import { INSPECTOR_BLOCK_TITLE_CLASS } from './inspector/inspector-styles'
 
 interface InspectorSectionProps {
   /** Key of the remembered open/closed state, e.g. `operation.data`. */
@@ -192,10 +193,7 @@ function InspectorBlock({
       {(title || action) && (
         <div className="flex min-h-6 items-center justify-between gap-2">
           {title ? (
-            <h4
-              id={headingId}
-              className="m-0 flex min-w-0 items-center gap-1.5 text-[11px] font-bold tracking-wide text-foreground"
-            >
+            <h4 id={headingId} className={cn(INSPECTOR_BLOCK_TITLE_CLASS, 'flex min-w-0 items-center gap-1.5')}>
               <span className="truncate">{title}</span>
               {meta}
             </h4>
@@ -215,7 +213,7 @@ export function InspectorSubsection({ title, children }: { title: string; childr
   const headingId = useId()
   return (
     <div role="group" aria-labelledby={headingId} className="space-y-2">
-      <h4 id={headingId} className="m-0 text-[11px] font-bold tracking-wide text-foreground">
+      <h4 id={headingId} className={INSPECTOR_BLOCK_TITLE_CLASS}>
         {title}
       </h4>
       {children}
@@ -231,7 +229,7 @@ export function InspectorCount({ count, label }: { count: number; label: string 
       <span
         aria-hidden="true"
         title={label}
-        className="rounded-full bg-primary/15 px-1.5 font-mono text-[10px] leading-4 text-primary"
+        className="rounded-full bg-primary/15 px-1.5 font-mono text-3xs leading-4 text-primary"
       >
         {count}
       </span>
@@ -244,10 +242,7 @@ export function InspectorCount({ count, label }: { count: number; label: string 
 export function InspectorSummary({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'warning' }) {
   return (
     <span
-      className={cn(
-        'truncate text-[10px] font-normal',
-        tone === 'warning' ? 'text-destructive' : 'text-muted-foreground',
-      )}
+      className={cn('truncate text-3xs font-normal', tone === 'warning' ? 'text-destructive' : 'text-muted-foreground')}
     >
       {children}
     </span>
@@ -283,7 +278,7 @@ export function InspectorHeader({
         <p className="truncate text-sm font-bold text-foreground" title={title}>
           {title}
         </p>
-        {subtitle && <p className="truncate font-mono text-[9px] text-primary">{subtitle}</p>}
+        {subtitle && <p className="truncate font-mono text-3xs text-primary">{subtitle}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
     </div>

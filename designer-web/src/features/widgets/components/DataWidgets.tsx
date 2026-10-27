@@ -1,6 +1,7 @@
 import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { ServerAlarmList } from '@/features/monitoring/components/ServerAlarmList'
 import { useState } from 'react'
+import { Button } from '@/common/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-react'
 import type { WidgetComponentProps } from '../types'
@@ -120,14 +121,14 @@ function TagAlarmListWidget({ widget, values, tagSnapshot, runtime }: WidgetComp
     }
     if (boundRowsState === 'bad') {
       return (
-        <div role="alert" className="flex h-full w-full items-center justify-center p-4 text-xs text-rose-500">
+        <div role="alert" className="flex h-full w-full items-center justify-center p-4 text-xs text-hmi-bad">
           {t('widgets.alarmList.sourceError', 'Mất kết nối nguồn dữ liệu')}
         </div>
       )
     }
     if (parseError) {
       return (
-        <div role="alert" className="flex h-full w-full items-center justify-center p-4 text-xs text-rose-500">
+        <div role="alert" className="flex h-full w-full items-center justify-center p-4 text-xs text-hmi-bad">
           {t('widgets.alarmList.invalid', 'Dữ liệu không hợp lệ')}
         </div>
       )
@@ -253,12 +254,12 @@ export function AlarmInfoWidget({ widget }: WidgetComponentProps) {
   const severity = text(config.severity, t('widgets.severity.high'))
   const sample = typeof config.title !== 'string' || typeof config.message !== 'string'
   return (
-    <div className="flex h-full w-full gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-950 ">
-      <TriangleAlert className="mt-0.5 shrink-0 text-rose-600 " size={22} />
+    <div className="flex h-full w-full gap-3 rounded-xl border border-hmi-bad/25 bg-hmi-bad/10 p-4 text-hmi-text">
+      <TriangleAlert className="mt-0.5 shrink-0 text-hmi-bad" size={22} />
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <strong className="truncate">{text(config.title, t('widgets.fallback.activeAlarm'))}</strong>
-          <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">{severity}</span>
+          <span className="rounded-full bg-hmi-bad px-2 py-0.5 text-3xs font-bold text-hmi-surface">{severity}</span>
           {sample && <SampleDataBadge className="" />}
         </div>
         <p className="mt-1 text-sm">{text(config.message, t('widgets.fallback.alarmDetails'))}</p>
@@ -520,7 +521,7 @@ function TableFrameBody({
   const [infiniteCount, setInfiniteCount] = useState(batchSize)
 
   // With a custom text color the pager follows it, so it stays readable on dark screens.
-  const pagerButtonClass = `flex h-5 w-5 items-center justify-center rounded border cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
+  const pagerButtonClass = `flex h-5 w-5 items-center justify-center rounded border p-0 text-inherit cursor-pointer transition-colors hover:text-inherit active:scale-100 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-30 ${
     hasCustomTextColor
       ? 'border-current/40 bg-transparent hover:bg-current/10'
       : 'border-hmi-border-subtle bg-hmi-surface hover:bg-hmi-surface-muted '
@@ -641,14 +642,14 @@ function TableFrameBody({
         {(remote?.status || (!remote && rows.length === 0 && emptyText)) && (
           <div
             role="status"
-            className={`py-3 text-center text-[11px] ${hasCustomTextColor ? 'opacity-70' : 'text-hmi-text-muted '}`}
+            className={`py-3 text-center text-2xs ${hasCustomTextColor ? 'opacity-70' : 'text-hmi-text-muted '}`}
           >
             {remote?.status ?? emptyText}
           </div>
         )}
 
         {pagingMode === 'infinite' && (
-          <div className="py-2 text-center text-[10px] text-hmi-text-muted ">
+          <div className="py-2 text-center text-3xs text-hmi-text-muted">
             {visibleRows.length < rows.length
               ? t('widgets.table.loadingMore')
               : rows.length > 0
@@ -660,7 +661,7 @@ function TableFrameBody({
 
       {pagingMode === 'pagination' && (
         <div
-          className={`flex shrink-0 items-center justify-between border-t text-[10px] ${
+          className={`flex shrink-0 items-center justify-between border-t text-3xs ${
             showTitle ? 'mt-2.5 pt-2' : 'px-2 py-1.5'
           } ${hasCustomTextColor ? '' : 'text-hmi-text-muted '} ${hasCustomDivider ? '' : 'border-hmi-border-subtle/80 '}`}
           // A custom text color (e.g. light text on a dark screen) applies to the pager too.
@@ -677,8 +678,10 @@ function TableFrameBody({
             })}
           </span>
           <div className="flex items-center gap-1 shrink-0">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               disabled={currentPage <= 1}
               onClick={(e) => {
                 e.stopPropagation()
@@ -689,12 +692,14 @@ function TableFrameBody({
               title={t('widgets.table.prevPage')}
             >
               <ChevronLeft size={12} />
-            </button>
+            </Button>
             <span className={`px-1.5 font-mono font-medium ${hasCustomTextColor ? '' : 'text-hmi-text-secondary '}`}>
               {currentPage} / {totalPages}
             </span>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               disabled={currentPage >= totalPages}
               onClick={(e) => {
                 e.stopPropagation()
@@ -705,7 +710,7 @@ function TableFrameBody({
               title={t('widgets.table.nextPage')}
             >
               <ChevronRight size={12} />
-            </button>
+            </Button>
           </div>
         </div>
       )}

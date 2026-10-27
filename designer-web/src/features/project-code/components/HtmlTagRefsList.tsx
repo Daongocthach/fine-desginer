@@ -56,7 +56,7 @@ export function HtmlTagRefsList({
                     {t(`designer.properties.htmlTags.${status}`)}
                   </span>
                 )}
-                <Badge variant="outline" size="sm" className="shrink-0 text-[10px]">
+                <Badge variant="outline" size="sm" className="shrink-0 text-3xs">
                   {scan.writes.has(name)
                     ? t('designer.properties.htmlTags.write')
                     : t('designer.properties.htmlTags.read')}
@@ -68,7 +68,7 @@ export function HtmlTagRefsList({
       )}
       {scan.dynamic && <p className="text-xs text-muted-foreground">{t('designer.properties.htmlTags.dynamic')}</p>}
       {outdated && onChange && (
-        <div className="flex items-center gap-2 rounded-md bg-amber-500/10 px-2 py-1.5 text-xs" role="status">
+        <div className="flex items-center gap-2 rounded-md bg-warning/10 px-2 py-1.5 text-xs" role="status">
           <span className="flex-1">{t('designer.properties.htmlTags.outdated')}</span>
           <Button
             type="button"

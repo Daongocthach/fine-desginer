@@ -60,18 +60,18 @@ interface DraftRow {
 }
 
 const AREA_CHIP: Record<ModbusArea, string> = {
-  HR: 'bg-blue-500/10 text-blue-700 ring-blue-500/20 dark:text-blue-300',
-  IR: 'bg-violet-500/10 text-violet-700 ring-violet-500/20 dark:text-violet-300',
-  CO: 'bg-amber-500/10 text-amber-700 ring-amber-500/20 dark:text-amber-300',
-  DI: 'bg-emerald-500/10 text-emerald-700 ring-emerald-500/20 dark:text-emerald-300',
+  HR: 'bg-primary/10 text-primary ring-primary/20',
+  IR: 'bg-primary/10 text-primary ring-primary/20',
+  CO: 'bg-warning/10 text-warning ring-warning/20',
+  DI: 'bg-success/10 text-success ring-success/20',
 }
 
 /** Dot on the connection icon; nothing while untested so the header stays quiet. */
 const STATUS_DOT: Partial<Record<ModbusStatusKind, string>> = {
-  testing: 'bg-sky-500 animate-pulse',
-  readOk: 'bg-emerald-500',
-  tcpOnly: 'bg-amber-500',
-  exception: 'bg-amber-500',
+  testing: 'bg-info animate-pulse',
+  readOk: 'bg-success',
+  tcpOnly: 'bg-warning',
+  exception: 'bg-warning',
   timeout: 'bg-destructive',
   refused: 'bg-destructive',
   config: 'bg-destructive',
@@ -331,17 +331,18 @@ function ManagerBody({
         className={cn('h-10 px-3', className)}
         aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
       >
-        <button
+        <Button
           type="button"
+          variant="ghost"
           onClick={() => toggleSort(field)}
           className={cn(
-            'inline-flex cursor-pointer items-center gap-1 rounded-md transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+            'h-auto gap-1 rounded-md p-0 text-[length:inherit] font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground active:scale-100',
             active && 'text-foreground',
           )}
         >
           {label}
           <Icon aria-hidden="true" className={cn('size-3', !active && 'opacity-50')} />
-        </button>
+        </Button>
       </TableHead>
     )
   }
@@ -647,7 +648,7 @@ function ManagerBody({
                                 <span className="inline-flex items-center gap-1.5">
                                   <span
                                     className={cn(
-                                      'inline-flex h-5 items-center rounded-md px-1.5 font-mono text-[11px] font-semibold ring-1 ring-inset',
+                                      'inline-flex h-5 items-center rounded-md px-1.5 font-mono text-2xs font-semibold ring-1 ring-inset',
                                       AREA_CHIP[row.area],
                                     )}
                                     title={t(`modbus.areas.${row.area}`)}
@@ -679,7 +680,7 @@ function ManagerBody({
             </div>
 
             {/* Status bar */}
-            <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border/70 px-6 py-2.5 text-[11px] text-muted-foreground">
+            <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border/70 px-6 py-2.5 text-2xs text-muted-foreground">
               <span className="tabular-nums">
                 {visible.length === rows.length
                   ? t('modbus.manager.count', { count: rows.length })
@@ -687,7 +688,7 @@ function ManagerBody({
               </span>
               {lastUpdate && (
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
-                  <span aria-hidden="true" className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
+                  <span aria-hidden="true" className="size-1.5 animate-pulse rounded-full bg-success" />
                   {t('modbus.manager.updatedAt', { time: lastUpdate })}
                 </span>
               )}

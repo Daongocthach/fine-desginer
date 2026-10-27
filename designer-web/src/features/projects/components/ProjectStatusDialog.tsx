@@ -46,9 +46,7 @@ export function ProjectStatusDialog({ project, onClose }: { project: Project | n
             <span
               className={cn(
                 'p-2 rounded-xl flex items-center justify-center shrink-0',
-                running
-                  ? 'bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400'
-                  : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400',
+                running ? 'bg-warning/15 text-warning' : 'bg-success/15 text-success',
               )}
               aria-hidden="true"
             >
@@ -56,7 +54,7 @@ export function ProjectStatusDialog({ project, onClose }: { project: Project | n
             </span>
             <AlertDialogTitle>{t(`${modal}.title`)}</AlertDialogTitle>
           </div>
-          <AlertDialogDescription className="text-slate-600 dark:text-slate-400">
+          <AlertDialogDescription className="text-foreground/80">
             {t(`${modal}.description`, { name: project?.name ?? '' })}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -70,8 +68,8 @@ export function ProjectStatusDialog({ project, onClose }: { project: Project | n
             }}
             className={
               running
-                ? 'bg-amber-600 hover:bg-amber-700 text-white focus:ring-amber-600'
-                : 'bg-emerald-600 hover:bg-emerald-700 text-white focus:ring-emerald-600'
+                ? 'bg-warning hover:bg-warning/90 text-warning-foreground focus:ring-warning'
+                : 'bg-success hover:bg-success/90 text-success-foreground focus:ring-success'
             }
           >
             {updateProject.isPending ? t('projects.createModal.saving') : t(`${modal}.confirm`)}

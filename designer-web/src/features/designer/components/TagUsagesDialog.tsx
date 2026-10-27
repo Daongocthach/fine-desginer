@@ -117,13 +117,14 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
       <ul className="divide-y divide-border rounded-lg border border-border">
         {items.map((usage, index) => (
           <li key={`${usage.tagId}:${usage.widgetId}:${usage.kind}:${usage.detail}:${index}`}>
-            <button
+            <Button
               type="button"
+              variant="ghost"
               disabled={!usage.screenId}
               onClick={() => openUsage(usage)}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-muted/60 disabled:cursor-default disabled:hover:bg-transparent"
+              className="h-auto w-full justify-start gap-2 whitespace-normal rounded-none px-3 py-2 text-left text-xs font-normal hover:bg-muted/60 hover:text-foreground active:scale-100 disabled:cursor-default disabled:opacity-100 disabled:hover:bg-transparent"
             >
-              <Badge variant="secondary" className="shrink-0 text-[10px]">
+              <Badge variant="secondary" className="shrink-0 text-3xs">
                 {t(`designer.tagUsages.kinds.${usage.kind}`, usage.kind)}
               </Badge>
               <span className="min-w-0 flex-1 truncate">
@@ -135,7 +136,7 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
                 {usage.screenName ?? t('designer.tagUsages.projectLevel')}
                 {usage.screenId === screenId && ` (${t('designer.tagUsages.thisScreen')})`}
               </span>
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
@@ -161,7 +162,7 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
             >
               {t(`designer.tagUsages.views.${item}`)}
               {item === 'broken' && report && report.broken.length > 0 && (
-                <Badge variant="destructive" className="ml-1 text-[10px]">
+                <Badge variant="destructive" className="ml-1 text-3xs">
                   {report.broken.length}
                 </Badge>
               )}
@@ -219,7 +220,7 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
                       label={t('designer.tagUsages.replaceWith')}
                     />
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-2xs text-muted-foreground">
                         {t('designer.tagUsages.replaceOnScreen', { count: onScreen?.changed ?? 0 })}
                         {otherScreens > 0 && ` ${t('designer.tagUsages.replaceOtherScreens', { count: otherScreens })}`}
                       </span>
@@ -233,7 +234,7 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
                       </Button>
                     </div>
                     <div className="flex items-center justify-between gap-2 border-t border-border pt-2">
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-2xs text-muted-foreground">
                         {confirmAll
                           ? t('designer.tagUsages.replaceProjectConfirm')
                           : t('designer.tagUsages.replaceProjectHint')}
@@ -274,7 +275,7 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
                 <ul className="flex flex-wrap gap-1.5">
                   {report?.unusedTagIds.map((id) => (
                     <li key={id}>
-                      <Badge variant="outline" className="font-mono text-[11px]">
+                      <Badge variant="outline" className="font-mono text-2xs">
                         {tagName.get(id.toLowerCase()) ?? id}
                       </Badge>
                     </li>

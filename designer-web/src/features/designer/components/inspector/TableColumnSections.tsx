@@ -184,7 +184,7 @@ export function TableColumnSections({ widget, column, name, part, onChange }: Ta
       <InspectorSection
         id="design.tableColumnRules"
         title={t('designer.tableCell.rules')}
-        meta={rules.length > 0 ? <span className="text-[10px] text-muted-foreground">{rules.length}</span> : undefined}
+        meta={rules.length > 0 ? <span className="text-3xs text-muted-foreground">{rules.length}</span> : undefined}
       >
         {rules.map((rule, index) => (
           <div key={index} className="space-y-2 rounded-lg border border-border bg-muted/20 p-2">
@@ -257,7 +257,7 @@ export function TableColumnSections({ widget, column, name, part, onChange }: Ta
           type="button"
           variant="outline"
           size="sm"
-          className="h-8 w-full gap-1 text-[11px]"
+          className="h-8 w-full gap-1 text-2xs"
           disabled={rules.length >= TABLE_MAX_RULES}
           onClick={() => setRules([...rules, { op: 'eq', value: '', color: '#DC2626' }], `${rules.length}:add`)}
         >

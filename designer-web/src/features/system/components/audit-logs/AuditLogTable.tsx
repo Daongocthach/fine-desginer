@@ -18,7 +18,7 @@ export function AuditLogTable({ entries, onInspect, onClearFilters }: AuditLogTa
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:bg-[#080f1c] dark:text-slate-400 dark:border-slate-800">
+        <thead className="bg-muted/50 text-2xs font-bold uppercase tracking-wider text-muted-foreground border-b border-border">
           <tr>
             <th className="px-4 py-3.5">{t('auditLogs.columns.timeEvent')}</th>
             <th className="px-4 py-3.5">{t('auditLogs.columns.operator')}</th>
@@ -29,16 +29,16 @@ export function AuditLogTable({ entries, onInspect, onClearFilters }: AuditLogTa
             <th className="px-4 py-3.5 text-right">{t('auditLogs.columns.detail')}</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80">
+        <tbody className="divide-y divide-border">
           {entries.length === 0 ? (
             <tr>
-              <td colSpan={7} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
+              <td colSpan={7} className="px-6 py-12 text-center text-muted-foreground">
                 <div className="max-w-sm mx-auto flex flex-col items-center">
-                  <div className="p-3 rounded-full bg-slate-100 text-slate-400 mb-3 dark:bg-slate-800/60">
+                  <div className="p-3 rounded-full bg-muted text-muted-foreground mb-3">
                     <ClipboardList size={28} />
                   </div>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{t('auditLogs.empty.title')}</p>
-                  <p className="text-xs text-slate-500 mt-1">{t('auditLogs.empty.desc')}</p>
+                  <p className="text-sm font-semibold text-foreground">{t('auditLogs.empty.title')}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{t('auditLogs.empty.desc')}</p>
                   <Button
                     type="button"
                     variant="outline"
@@ -53,15 +53,12 @@ export function AuditLogTable({ entries, onInspect, onClearFilters }: AuditLogTa
             </tr>
           ) : (
             entries.map((entry) => (
-              <tr
-                key={entry.id}
-                className="hover:bg-slate-50 transition-colors text-slate-700 dark:hover:bg-slate-800/30 dark:text-slate-300"
-              >
+              <tr key={entry.id} className="hover:bg-muted/50 transition-colors text-foreground/80">
                 <td className="px-4 py-3.5 whitespace-nowrap">
                   <div className="flex flex-col">
-                    <span className="font-mono text-xs text-slate-800 dark:text-slate-200">{entry.timestamp}</span>
-                    <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                      <span className="font-mono text-slate-400 dark:text-slate-500">{entry.id}</span>
+                    <span className="font-mono text-xs text-foreground">{entry.timestamp}</span>
+                    <span className="text-2xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                      <span className="font-mono text-muted-foreground">{entry.id}</span>
                       <span aria-hidden="true">•</span>
                       <span>{formatRelativeTime(entry.timestamp, i18n.language)}</span>
                     </span>
@@ -71,15 +68,15 @@ export function AuditLogTable({ entries, onInspect, onClearFilters }: AuditLogTa
                   <div className="flex items-center gap-2.5">
                     <div
                       aria-hidden="true"
-                      className="w-7 h-7 rounded-full bg-blue-600 border border-blue-700/50 dark:border-blue-500/50 text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm"
+                      className="w-7 h-7 rounded-full bg-primary border border-primary/50 text-primary-foreground text-xs font-bold flex items-center justify-center shrink-0 shadow-sm"
                     >
                       {entry.user.avatarInitials}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-slate-900 dark:text-white truncate max-w-[140px]">
+                      <div className="text-xs font-semibold text-foreground truncate max-w-[140px]">
                         {entry.user.displayName}
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate max-w-[140px]">
+                      <div className="text-2xs text-muted-foreground truncate max-w-[140px]">
                         {getRoleLabel(t, entry.user.role)} • {entry.ipAddress}
                       </div>
                     </div>
@@ -88,32 +85,32 @@ export function AuditLogTable({ entries, onInspect, onClearFilters }: AuditLogTa
                 <td className="px-4 py-3.5">
                   <div className="flex flex-col items-start gap-1">
                     <AuditCategoryBadge category={entry.category} />
-                    <span className="text-xs font-medium text-slate-800 dark:text-slate-200 mt-0.5">
+                    <span className="text-xs font-medium text-foreground mt-0.5">
                       {auditActionLabel(t, entry.action)}
                     </span>
                   </div>
                 </td>
                 <td className="px-4 py-3.5">
                   <span
-                    className="font-mono text-xs text-blue-700 bg-blue-50 px-2 py-1 rounded-md border border-blue-200 inline-block max-w-[200px] truncate dark:text-blue-300 dark:bg-blue-950/40 dark:border-blue-800/40"
+                    className="font-mono text-xs text-primary bg-primary/10 px-2 py-1 rounded-md border border-primary/25 inline-block max-w-[200px] truncate"
                     title={entry.targetResource}
                   >
                     {entry.targetResource}
                   </span>
                 </td>
                 <td className="px-4 py-3.5 max-w-[280px]">
-                  <p className="text-xs text-slate-700 dark:text-slate-300 truncate" title={entry.details.description}>
+                  <p className="text-xs text-foreground/80 truncate" title={entry.details.description}>
                     {entry.details.description}
                   </p>
                   {entry.details.oldValue !== undefined && entry.details.newValue !== undefined && (
-                    <div className="flex items-center gap-1.5 mt-1 font-mono text-[11px]">
-                      <span className="text-rose-600 line-through bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded dark:text-rose-400 dark:bg-rose-950/40 dark:border-transparent">
+                    <div className="flex items-center gap-1.5 mt-1 font-mono text-2xs">
+                      <span className="text-destructive line-through bg-destructive/10 border border-destructive/25 px-1.5 py-0.5 rounded dark:border-transparent">
                         {String(entry.details.oldValue)}
                       </span>
-                      <span className="text-slate-400" aria-hidden="true">
+                      <span className="text-muted-foreground" aria-hidden="true">
                         →
                       </span>
-                      <span className="text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded dark:text-emerald-400 dark:bg-emerald-950/40 dark:border-transparent">
+                      <span className="text-success font-semibold bg-success/10 border border-success/25 px-1.5 py-0.5 rounded dark:border-transparent">
                         {String(entry.details.newValue)}
                       </span>
                     </div>

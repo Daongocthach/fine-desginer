@@ -13,7 +13,7 @@ export function ProjectNavRail({ isItemActive, onSelect }: ProjectNavRailProps) 
 
   return (
     <nav
-      className="flex w-[86px] shrink-0 flex-col items-center border-r border-slate-200/80 bg-slate-50/75 pt-3 pb-6 sm:pb-8 px-1.5 dark:border-slate-800/80 dark:bg-[#070d18] overflow-y-auto scrollbar-none [padding-bottom:max(1.5rem,env(safe-area-inset-bottom,0px)+0.75rem)]"
+      className="flex w-[86px] shrink-0 flex-col items-center border-r border-border/80 bg-background/75 pt-3 pb-6 sm:pb-8 px-1.5 overflow-y-auto scrollbar-none [padding-bottom:max(1.5rem,env(safe-area-inset-bottom,0px)+0.75rem)]"
       aria-label={t('designer.sidebar.projectTabsAria')}
     >
       <div className="flex w-full flex-col items-center gap-1.5">
@@ -37,12 +37,12 @@ export function ProjectNavRail({ isItemActive, onSelect }: ProjectNavRailProps) 
               className={cn(
                 'relative flex h-auto w-full flex-col items-center justify-center py-2.5 px-1 whitespace-normal transition-all gap-1.5 cursor-pointer min-h-[56px] focus-visible:ring-0 focus-visible:outline-none focus:outline-none',
                 active
-                  ? 'bg-blue-600 text-white shadow-xs font-semibold hover:bg-blue-600 hover:text-white'
-                  : 'text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-white',
+                  ? 'bg-primary text-primary-foreground shadow-xs font-semibold hover:bg-primary hover:text-primary-foreground'
+                  : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground',
               )}
             >
               <Icon size={20} className="shrink-0" />
-              <span className="w-full text-center text-[10.5px] font-medium leading-tight tracking-tight break-words [word-break:break-word] hyphens-auto px-0.5">
+              <span className="w-full text-center text-2xs font-medium leading-tight tracking-tight break-words [word-break:break-word] hyphens-auto px-0.5">
                 {shortLabel}
               </span>
             </Button>

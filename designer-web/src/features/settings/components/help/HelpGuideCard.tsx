@@ -32,7 +32,7 @@ export function HelpGuideCard({ guide }: { guide: HelpGuide }) {
           <li key={step} className="flex gap-3 text-sm leading-5 text-foreground/90">
             <span
               aria-hidden="true"
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold tabular-nums text-muted-foreground"
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-2xs font-semibold tabular-nums text-muted-foreground"
             >
               {index + 1}
             </span>

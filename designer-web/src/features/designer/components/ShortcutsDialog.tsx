@@ -126,7 +126,7 @@ export function ShortcutsDialog({ open, onOpenChange }: ShortcutsDialogProps) {
                       {item.keys.map((combo) => (
                         <kbd
                           key={combo.join('-')}
-                          className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                          className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-3xs text-muted-foreground"
                         >
                           {formatShortcut(combo)}
                         </kbd>

@@ -31,8 +31,7 @@ export interface HealthServiceRow {
 export function HealthServicesTable({ rows }: { rows: HealthServiceRow[] }) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState<string | null>(null)
-  const headClassName =
-    'py-3.5 px-4 font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap bg-slate-50 dark:bg-[#09101d]'
+  const headClassName = 'py-3.5 px-4 font-semibold text-foreground/80 whitespace-nowrap bg-muted/50'
 
   return (
     <div className="bg-card border border-border rounded-xl shadow-xs overflow-hidden">
@@ -64,7 +63,7 @@ export function HealthServicesTable({ rows }: { rows: HealthServiceRow[] }) {
                       <div className="min-w-0">
                         <div className="text-sm font-semibold text-foreground">{row.name}</div>
                         <div
-                          className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[220px] mt-0.5"
+                          className="text-xs text-muted-foreground truncate max-w-[220px] mt-0.5"
                           title={row.description}
                         >
                           {row.description}
@@ -80,24 +79,21 @@ export function HealthServicesTable({ rows }: { rows: HealthServiceRow[] }) {
                   </TableCell>
                   <TableCell className="py-3 px-4">
                     <span
-                      className="text-xs text-slate-600 dark:text-slate-400 truncate block max-w-[200px]"
+                      className="text-xs text-foreground/80 truncate block max-w-[200px]"
                       title={row.endpointTitle ?? row.endpoint}
                     >
                       {row.endpoint}
                     </span>
                   </TableCell>
-                  <TableCell className="py-3 px-4 text-right whitespace-nowrap text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300">
+                  <TableCell className="py-3 px-4 text-right whitespace-nowrap text-xs font-semibold tabular-nums text-foreground/80">
                     {row.latency}
                   </TableCell>
                   <TableCell className="py-3 px-4">
                     <dl className="flex flex-col gap-0.5 text-xs">
                       {row.details.map((detail) => (
                         <div key={detail.label} className="flex gap-1.5 min-w-0">
-                          <dt className="text-slate-500 dark:text-slate-400 shrink-0">{detail.label}:</dt>
-                          <dd
-                            className="font-medium text-slate-700 dark:text-slate-300 truncate max-w-[180px]"
-                            title={detail.title}
-                          >
+                          <dt className="text-muted-foreground shrink-0">{detail.label}:</dt>
+                          <dd className="font-medium text-foreground/80 truncate max-w-[180px]" title={detail.title}>
                             {detail.value}
                           </dd>
                         </div>
@@ -110,7 +106,7 @@ export function HealthServicesTable({ rows }: { rows: HealthServiceRow[] }) {
                         type="button"
                         variant="outline"
                         size="xs"
-                        className="bg-white hover:bg-slate-50 dark:bg-card dark:hover:bg-accent"
+                        className="bg-card hover:bg-muted/50"
                         aria-expanded={open}
                         onClick={() => setExpanded(open ? null : row.key)}
                       >
@@ -123,7 +119,7 @@ export function HealthServicesTable({ rows }: { rows: HealthServiceRow[] }) {
                 {open && row.response && (
                   <TableRow className="hover:bg-transparent bg-muted/30">
                     <TableCell colSpan={6} className="px-4 pt-0 pb-4">
-                      <div className="flex items-center justify-between mb-1.5 text-[11px] text-muted-foreground">
+                      <div className="flex items-center justify-between mb-1.5 text-2xs text-muted-foreground">
                         <span className="font-semibold uppercase tracking-wider">
                           {t('systemHealth.columns.response')}
                         </span>
@@ -131,10 +127,8 @@ export function HealthServicesTable({ rows }: { rows: HealthServiceRow[] }) {
                       </div>
                       <pre
                         className={cn(
-                          'p-3 rounded-md text-xs font-mono overflow-x-auto border bg-white dark:bg-card',
-                          row.response.ok
-                            ? 'border-border text-emerald-700 dark:text-emerald-400'
-                            : 'border-rose-500/20 text-rose-700 dark:text-rose-400',
+                          'p-3 rounded-md text-xs font-mono overflow-x-auto border bg-card',
+                          row.response.ok ? 'border-border text-success' : 'border-destructive/20 text-destructive',
                         )}
                       >
                         {JSON.stringify(row.response.payload, null, 2)}

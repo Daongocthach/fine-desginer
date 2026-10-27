@@ -88,31 +88,31 @@ export function DatabaseSchemaBrowser({
         </div>
 
         {query.isPending ? (
-          <p className="flex items-center gap-1.5 px-1 py-2 text-[11px] text-muted-foreground" role="status">
+          <p className="flex items-center gap-1.5 px-1 py-2 text-2xs text-muted-foreground" role="status">
             <Loader2 className="size-3 animate-spin" aria-hidden />
             {t('databaseConnections.schema.loading')}
           </p>
         ) : errorText ? (
-          <p className="px-1 py-1 text-[11px] leading-snug text-rose-600 dark:text-rose-400" role="alert">
+          <p className="px-1 py-1 text-2xs leading-snug text-destructive" role="alert">
             {errorText}
           </p>
         ) : (
           <>
-            <p className="px-1 text-[10px] text-muted-foreground">
+            <p className="px-1 text-3xs text-muted-foreground">
               {t('databaseConnections.schema.summary', {
                 tables: tables.length - viewCount,
                 views: viewCount,
               })}
             </p>
             {result?.truncated && (
-              <p className="px-1 text-[10px] text-amber-600 dark:text-amber-400" role="note">
+              <p className="px-1 text-3xs text-warning" role="note">
                 {t('databaseConnections.schema.truncated')}
               </p>
             )}
             {tables.length === 0 ? (
-              <p className="px-1 py-1 text-[11px] text-muted-foreground">{t('databaseConnections.schema.empty')}</p>
+              <p className="px-1 py-1 text-2xs text-muted-foreground">{t('databaseConnections.schema.empty')}</p>
             ) : visible.length === 0 ? (
-              <p className="px-1 py-1 text-[11px] text-muted-foreground">{t('databaseConnections.schema.noMatch')}</p>
+              <p className="px-1 py-1 text-2xs text-muted-foreground">{t('databaseConnections.schema.noMatch')}</p>
             ) : (
               <ul
                 className="max-h-80 space-y-0.5 overflow-y-auto pr-0.5"
@@ -210,14 +210,14 @@ function SchemaTableItem({
               <ChevronRight className="size-3 shrink-0 text-muted-foreground" aria-hidden />
             )}
             <Icon
-              className={cn('size-3.5 shrink-0', table.kind === 'VIEW' ? 'text-violet-500' : 'text-sky-500')}
+              className={cn('size-3.5 shrink-0', table.kind === 'VIEW' ? 'text-primary' : 'text-info')}
               aria-hidden
             />
             <span className="min-w-0 flex-1 truncate text-left">
               {showSchema && <span className="text-muted-foreground">{table.schema}.</span>}
               <span className="font-medium text-foreground">{table.name}</span>
             </span>
-            <span className="shrink-0 text-[10px] text-muted-foreground">{columnCount}</span>
+            <span className="shrink-0 text-3xs text-muted-foreground">{columnCount}</span>
           </Button>
           <DropdownMenuTrigger asChild>
             <Button
@@ -246,9 +246,9 @@ function SchemaTableItem({
       {open && (
         <ul id={panelId} className="mb-1 ml-[22px] space-y-px border-l border-border pl-2">
           {columns.map((column) => (
-            <li key={column.name} className="flex min-w-0 items-center gap-2 py-0.5 text-[11px]" title={column.name}>
+            <li key={column.name} className="flex min-w-0 items-center gap-2 py-0.5 text-2xs" title={column.name}>
               <span className="min-w-0 flex-1 truncate font-mono text-foreground">{column.name}</span>
-              <span className="shrink-0 truncate font-mono text-[10px] text-muted-foreground">
+              <span className="shrink-0 truncate font-mono text-3xs text-muted-foreground">
                 {column.dataType}
                 {column.nullable && (
                   <span className="ml-1 text-muted-foreground/70" title={t('databaseConnections.schema.nullable')}>

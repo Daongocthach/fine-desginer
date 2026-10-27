@@ -94,9 +94,7 @@ export function AnimationConditionEditor({
       {draft.rows.map((row, index) => (
         <div key={index} className="flex items-center gap-1">
           {customFormula && (
-            <span className="w-11 shrink-0 font-mono text-[10px] text-muted-foreground">
-              {conditionVariable(index)}
-            </span>
+            <span className="w-11 shrink-0 font-mono text-3xs text-muted-foreground">{conditionVariable(index)}</span>
           )}
           <TagPicker
             projectId={projectId}
@@ -176,13 +174,13 @@ export function AnimationConditionEditor({
         />
       ) : (
         conditionFormula(draft) && (
-          <code className="block break-all rounded-md bg-background/80 px-2 py-1 text-[10px] text-muted-foreground">
+          <code className="block break-all rounded-md bg-background/80 px-2 py-1 text-3xs text-muted-foreground">
             {conditionFormula(draft)}
           </code>
         )
       )}
       {problem && (
-        <p role="alert" className="text-[11px] text-destructive">
+        <p role="alert" className="text-2xs text-destructive">
           {t(`designer.properties.condition.problems.${problem}`)}
         </p>
       )}

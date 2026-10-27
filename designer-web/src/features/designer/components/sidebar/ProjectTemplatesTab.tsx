@@ -118,15 +118,15 @@ export function ProjectTemplatesTab({
   )
 
   return (
-    <div className="flex h-full flex-col bg-white dark:bg-[#080e1a]">
-      <div className="flex min-h-12 shrink-0 items-center gap-2 border-b border-slate-200/80 bg-slate-50/50 px-3 dark:border-slate-800/80 dark:bg-[#09101d]/60">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{t('designer.templatesTab.title')}</h2>
-        <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+    <div className="flex h-full flex-col bg-card">
+      <div className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border/80 bg-muted/50 px-3">
+        <h2 className="text-sm font-semibold text-foreground">{t('designer.templatesTab.title')}</h2>
+        <span className="rounded-full bg-secondary/80 px-2 py-0.5 text-3xs font-medium text-foreground/80">
           {LAYOUT_TEMPLATES.length}
         </span>
       </div>
 
-      <div className="shrink-0 border-b border-slate-200/80 p-2.5 dark:border-slate-800/80">
+      <div className="shrink-0 border-b border-border/80 p-2.5">
         <div className="relative">
           <Input
             value={search}
@@ -149,18 +149,18 @@ export function ProjectTemplatesTab({
             </Button>
           )}
         </div>
-        <p className="mt-2 px-0.5 text-[11px] text-muted-foreground">{t('designer.templatesTab.hint')}</p>
+        <p className="mt-2 px-0.5 text-2xs text-muted-foreground">{t('designer.templatesTab.hint')}</p>
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-3 pb-8">
         {groups.length === 0 ? (
-          <p className="rounded-md border border-dashed border-slate-200 px-3 py-4 text-center text-[11px] text-slate-400 dark:border-slate-800">
+          <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-2xs text-muted-foreground">
             {t('designer.templatesTab.noMatch')}
           </p>
         ) : (
           groups.map((group) => (
             <section key={group.id} aria-label={group.title} className="space-y-2">
-              <div className="sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-white/90 px-4 py-1 text-xs font-semibold text-foreground backdrop-blur dark:bg-[#080e1a]/90">
+              <div className="sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-card/90 px-4 py-1 text-xs font-semibold text-foreground backdrop-blur">
                 <span>{group.title}</span>
                 <span className="ml-auto font-mono font-medium text-muted-foreground">{group.items.length}</span>
               </div>
@@ -172,7 +172,7 @@ export function ProjectTemplatesTab({
                   return (
                     <div
                       key={template.key}
-                      className="group/card min-w-0 overflow-hidden rounded-lg border border-border bg-card shadow-xs transition hover:border-blue-400 hover:shadow-md dark:hover:border-blue-500"
+                      className="group/card min-w-0 overflow-hidden rounded-lg border border-border bg-card shadow-xs transition hover:border-primary hover:shadow-md"
                     >
                       {/* The live thumbnail contains widget buttons, so the card button is an overlay, not its parent. */}
                       <div className="relative">
@@ -180,8 +180,8 @@ export function ProjectTemplatesTab({
                           className={cn(
                             'w-full p-2',
                             themeOf(template.key) === 'dark'
-                              ? 'bg-slate-900'
-                              : 'bg-gradient-to-br from-slate-100 to-slate-200/70 dark:from-slate-800 dark:to-slate-900',
+                              ? 'bg-black/90'
+                              : 'bg-gradient-to-br from-muted to-border/70',
                           )}
                         >
                           <LayoutTemplatePreview
@@ -200,26 +200,24 @@ export function ProjectTemplatesTab({
                           onClick={() => setPreviewKey(template.key)}
                           title={t(`designer.templates.items.${template.key}.description`)}
                           aria-label={t('designer.templatesTab.previewNamed', { name })}
-                          className="absolute inset-0 h-full w-full items-center justify-center rounded-none p-0 opacity-0 transition hover:bg-slate-950/35 hover:opacity-100 focus-visible:bg-slate-950/35 focus-visible:opacity-100"
+                          className="absolute inset-0 h-full w-full items-center justify-center rounded-none p-0 opacity-0 transition hover:bg-black/35 hover:opacity-100 focus-visible:bg-black/35 focus-visible:opacity-100"
                         >
-                          <span className="flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-800 shadow">
+                          <span className="flex items-center gap-1.5 rounded-full bg-card/95 px-3 py-1 text-2xs font-semibold text-foreground shadow">
                             <Maximize2 size={12} aria-hidden="true" />
                             {t('designer.templatesTab.previewNamed', { name: '' }).trim()}
                           </span>
                         </Button>
                       </div>
                       <div className="flex items-start gap-2 border-t border-border/70 px-2.5 py-2">
-                        <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300">
+                        <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
                           <Icon size={13} aria-hidden="true" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[12px] font-semibold text-slate-800 dark:text-slate-100">
-                            {name}
-                          </p>
-                          <p className="line-clamp-2 text-[10.5px] leading-snug text-muted-foreground">
+                          <p className="truncate text-xs font-semibold text-foreground">{name}</p>
+                          <p className="line-clamp-2 text-2xs leading-snug text-muted-foreground">
                             {t(`designer.templates.items.${template.key}.description`)}
                           </p>
-                          <p className="mt-1 font-mono text-[10px] text-slate-400">
+                          <p className="mt-1 font-mono text-3xs text-muted-foreground">
                             {t('designer.templatesTab.sizeLabel', size)}
                           </p>
                         </div>
@@ -248,7 +246,7 @@ export function ProjectTemplatesTab({
                 <DialogDescription>{t(`designer.templates.items.${preview.key}.description`)}</DialogDescription>
               </DialogHeader>
               {themeControl(preview.key)}
-              <div className="min-h-0 overflow-auto rounded-lg bg-slate-50 p-3 dark:bg-slate-950">
+              <div className="min-h-0 overflow-auto rounded-lg bg-muted p-3">
                 <LayoutTemplatePreview
                   templateKey={preview.key}
                   theme={themeOf(preview.key)}
@@ -256,8 +254,8 @@ export function ProjectTemplatesTab({
                   maxHeight={600}
                 />
               </div>
-              <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                <span className="mt-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+              <p className="flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">
+                <span className="mt-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
                 {t('designer.templatesTab.sampleNote')}
               </p>
               <p className="flex items-start gap-2 text-xs text-muted-foreground">

@@ -341,7 +341,7 @@ export function ProjectDataTab({
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h2 className="truncate text-base font-semibold text-foreground">{t('designer.dataTab.title')}</h2>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums">
+            <span className="rounded-full bg-muted px-2 py-0.5 text-3xs font-medium text-muted-foreground tabular-nums">
               {(summary?.total ?? 0).toLocaleString()}
             </span>
           </div>
@@ -448,7 +448,7 @@ export function ProjectDataTab({
                 <p className="text-xs font-medium text-foreground">
                   {q ? t('designer.dataTab.noMatch', { search: q }) : t('designer.dataTab.empty')}
                 </p>
-                <p className="mx-auto mt-1 max-w-xs text-[11px] text-muted-foreground">
+                <p className="mx-auto mt-1 max-w-xs text-2xs text-muted-foreground">
                   {q ? t('designer.sidebar.clearFilter') : t('designer.dataTab.selectHint')}
                 </p>
               </div>
@@ -489,7 +489,7 @@ export function ProjectDataTab({
                           <ChevronDown size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                         )}
                         {isInternal && <Variable size={13} className="shrink-0 text-primary" aria-hidden="true" />}
-                        <span className="min-w-0 truncate text-[13px] font-semibold text-foreground" title={name}>
+                        <span className="min-w-0 truncate text-sm font-semibold text-foreground" title={name}>
                           {name}
                         </span>
                         <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
@@ -579,14 +579,14 @@ export function ProjectDataTab({
 
           {pagesResult.error && (
             <div
-              className="shrink-0 border-t border-amber-500/30 bg-amber-500/10 px-4 py-2 text-[11px] text-amber-700 dark:text-amber-300"
+              className="shrink-0 border-t border-warning/30 bg-warning/10 px-4 py-2 text-2xs text-warning"
               role="alert"
             >
               {t('designer.dataTab.pageLoadError')}
             </div>
           )}
 
-          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 text-2xs text-muted-foreground">
             <span className="truncate tabular-nums">
               {t('designer.dataTab.summary', {
                 tags: t('designer.dataTab.tagCount', { count: summary?.matched ?? 0 }),
@@ -679,12 +679,10 @@ export function ProjectDataTab({
                 <DetailSection title={t('variables.valueSection')}>
                   <div className="space-y-2 rounded-lg border border-border bg-background p-3">
                     {variableReading && (
-                      <p className="text-right font-mono text-[10px] text-muted-foreground">
-                        {variableReading.quality}
-                      </p>
+                      <p className="text-right font-mono text-3xs text-muted-foreground">{variableReading.quality}</p>
                     )}
                     <pre
-                      className="max-h-40 overflow-auto font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap text-foreground select-text"
+                      className="max-h-40 overflow-auto font-mono text-2xs leading-relaxed break-all whitespace-pre-wrap text-foreground select-text"
                       aria-label={t('variables.currentValue')}
                     >
                       {variableReading
@@ -700,13 +698,13 @@ export function ProjectDataTab({
                     className="w-full"
                   >
                     {copiedSnippet ? (
-                      <Check className="text-emerald-500" aria-hidden="true" />
+                      <Check className="text-success" aria-hidden="true" />
                     ) : (
                       <Copy aria-hidden="true" />
                     )}
                     <span>{t('variables.copySnippet')}</span>
                   </Button>
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">{t('variables.scriptHelp')}</p>
+                  <p className="text-2xs leading-relaxed text-muted-foreground">{t('variables.scriptHelp')}</p>
                 </DetailSection>
               )}
 
@@ -745,7 +743,7 @@ export function ProjectDataTab({
             <div className="grid h-full place-items-center p-8 text-center">
               <div className="space-y-1">
                 <p className="text-xs font-medium text-foreground">{t('designer.dataTab.detailTitle')}</p>
-                <p className="max-w-xs text-[11px] text-muted-foreground">{t('designer.dataTab.selectHint')}</p>
+                <p className="max-w-xs text-2xs text-muted-foreground">{t('designer.dataTab.selectHint')}</p>
               </div>
             </div>
           )}

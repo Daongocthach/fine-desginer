@@ -27,7 +27,7 @@ export function ScreenEventsSection({
         <h3 id="screen-events-title" className="flex items-center gap-1.5 text-sm font-semibold">
           <Zap size={14} aria-hidden="true" /> {t('scripts.handlers.screenTitle')}
         </h3>
-        <p className="text-[11px] text-muted-foreground">{t('scripts.handlers.screenHint')}</p>
+        <p className="text-2xs text-muted-foreground">{t('scripts.handlers.screenHint')}</p>
       </div>
       {projectId ? (
         <EventHandlersPanel

@@ -76,7 +76,7 @@ export function PublishProjectDialog({ project, onClose }: { project: Project | 
         <AlertDialogHeader>
           <div className="mb-1 flex items-center gap-2.5">
             <span
-              className="flex shrink-0 items-center justify-center rounded-md bg-blue-100 p-2 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400"
+              className="flex shrink-0 items-center justify-center rounded-md bg-primary/15 p-2 text-primary"
               aria-hidden="true"
             >
               <Upload size={20} />

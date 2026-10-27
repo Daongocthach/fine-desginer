@@ -15,7 +15,7 @@ interface TableStyleFieldsProps {
 function FieldGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="min-w-0 space-y-2.5 rounded-lg border border-border bg-card p-3">
-      <legend className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</legend>
+      <legend className="px-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</legend>
       {children}
     </fieldset>
   )

@@ -63,12 +63,12 @@ export function PopupParamsForm({ action, screenWidgets, tags, onChange }: Popup
   return (
     <div className="space-y-2 rounded-lg border border-dashed border-border p-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold text-foreground">{t('designer.actionsPanel.popupParams')}</span>
-        <Badge variant="secondary" className="text-[10px]">
+        <span className="text-2xs font-semibold text-foreground">{t('designer.actionsPanel.popupParams')}</span>
+        <Badge variant="secondary" className="text-3xs">
           {t('designer.actionsPanel.popupParamsMapped', { count: mapped, total: slots.length })}
         </Badge>
       </div>
-      <p className="text-[11px] text-muted-foreground">{t('designer.actionsPanel.popupParamsHint')}</p>
+      <p className="text-2xs text-muted-foreground">{t('designer.actionsPanel.popupParamsHint')}</p>
       <div className="flex items-end gap-1.5">
         <Input
           label={t('designer.actionsPanel.popupParamsPrefix')}
@@ -102,7 +102,7 @@ export function PopupParamsForm({ action, screenWidgets, tags, onChange }: Popup
               type="button"
               size="xs"
               variant={item.prefix === prefixValue ? 'secondary' : 'ghost'}
-              className="h-6 px-2 font-mono text-[11px]"
+              className="h-6 px-2 font-mono text-2xs"
               onClick={() => applyPrefix(item.prefix)}
             >
               {item.prefix || '—'} · {item.matches}/{slots.length}
@@ -113,7 +113,7 @@ export function PopupParamsForm({ action, screenWidgets, tags, onChange }: Popup
       <ul className="space-y-1.5">
         {slots.map((slot) => (
           <li key={slot.key} className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)_auto] items-center gap-1.5">
-            <span className="truncate font-mono text-[11px] text-muted-foreground" title={slot.label}>
+            <span className="truncate font-mono text-2xs text-muted-foreground" title={slot.label}>
               {slot.label}
             </span>
             <TagPicker

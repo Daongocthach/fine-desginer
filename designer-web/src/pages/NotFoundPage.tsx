@@ -17,7 +17,7 @@ export default function NotFoundPage() {
         aria-hidden="true"
         className="absolute bottom-0 right-0 h-72 w-72 translate-x-1/3 translate-y-1/3 rounded-full bg-primary/5 blur-3xl"
       />
-      <Card className="relative w-full max-w-md overflow-hidden border-border/80 p-6 text-center shadow-xl shadow-slate-950/5 dark:shadow-black/20">
+      <Card className="relative w-full max-w-md overflow-hidden border-border/80 p-6 text-center shadow-xl shadow-black/5 dark:shadow-black/20">
         <CardContent className="p-0">
           <div className="mx-auto mb-5 grid size-16 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-xs">
             <FileQuestion aria-hidden="true" className="size-8" strokeWidth={1.8} />

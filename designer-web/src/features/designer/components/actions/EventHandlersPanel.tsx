@@ -118,7 +118,7 @@ function HandlersDraft({
   return (
     <div className="space-y-3">
       {screenId === null && (
-        <p className="flex gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-amber-800 dark:text-amber-200">
+        <p className="flex gap-1.5 rounded-lg border border-warning/30 bg-warning/10 p-2 text-2xs text-warning">
           <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
           {t('scripts.handlers.projectWarning')}
         </p>
@@ -144,13 +144,13 @@ function HandlersDraft({
         </p>
       )}
       <div className="flex items-center justify-end gap-2">
-        {dirty && <span className="text-[11px] text-muted-foreground">{t('scripts.handlers.unsaved')}</span>}
+        {dirty && <span className="text-2xs text-muted-foreground">{t('scripts.handlers.unsaved')}</span>}
         <Button type="button" size="sm" disabled={!canEdit || !dirty || save.isPending} onClick={() => void submit()}>
           <Save size={14} />
           {save.isPending ? t('common.saving') : t('scripts.handlers.save')}
         </Button>
       </div>
-      <p className="text-[11px] text-muted-foreground">{t('scripts.actions.runtimeOnlyHint')}</p>
+      <p className="text-2xs text-muted-foreground">{t('scripts.actions.runtimeOnlyHint')}</p>
     </div>
   )
 }

@@ -52,7 +52,7 @@ export function TagWatchPanel({ projectId }: { projectId: string }) {
       className={cn('flex min-h-0 shrink-0 flex-col border-t border-border bg-background', collapsed ? 'h-10' : 'h-56')}
     >
       <header className="flex h-9 shrink-0 items-center gap-2 border-b border-border/60 px-3">
-        <h3 className="min-w-0 flex-1 truncate text-[11px] font-semibold">
+        <h3 className="min-w-0 flex-1 truncate text-2xs font-semibold">
           {t('tagWatch.title')} <span className="text-muted-foreground">({tags.length})</span>
         </h3>
         <Button
@@ -84,19 +84,17 @@ export function TagWatchPanel({ projectId }: { projectId: string }) {
       </header>
       <div id={contentId} hidden={collapsed} className="min-h-0 flex-1 overflow-y-auto">
         {tags.length === 0 ? (
-          <p className="px-3 py-5 text-center text-[11px] leading-relaxed text-muted-foreground">
-            {t('tagWatch.empty')}
-          </p>
+          <p className="px-3 py-5 text-center text-2xs leading-relaxed text-muted-foreground">{t('tagWatch.empty')}</p>
         ) : (
           tags.map((tag) => {
             const reading = values.data?.values[tag.id]
             const good = reading?.quality.toLowerCase().startsWith('good') && reading.value !== undefined
             const value = good ? formatVariableValue(reading?.value, 120) : '—'
             return (
-              <div key={tag.id} className="flex h-8 items-center gap-2 border-b border-border/40 px-3 text-[11px]">
+              <div key={tag.id} className="flex h-8 items-center gap-2 border-b border-border/40 px-3 text-2xs">
                 <span
                   aria-hidden="true"
-                  className={cn('size-1.5 shrink-0 rounded-full', good ? 'bg-emerald-500' : 'bg-muted-foreground/50')}
+                  className={cn('size-1.5 shrink-0 rounded-full', good ? 'bg-success' : 'bg-muted-foreground/50')}
                 />
                 <span className="min-w-0 flex-1 truncate" title={tag.name}>
                   {tag.name}
@@ -112,7 +110,7 @@ export function TagWatchPanel({ projectId }: { projectId: string }) {
                   type="button"
                   variant="ghost"
                   size="xs"
-                  className="h-5 shrink-0 px-1 text-[10px]"
+                  className="h-5 shrink-0 px-1 text-3xs"
                   aria-label={`${t('tagManager.change')} ${tag.name}`}
                   onClick={() => {
                     setReplacingId(tag.id)
@@ -162,7 +160,7 @@ export function TagWatchPanel({ projectId }: { projectId: string }) {
         }}
       />
       {!collapsed && values.isError && (
-        <p role="alert" className="shrink-0 px-3 py-1 text-[10px] text-destructive">
+        <p role="alert" className="shrink-0 px-3 py-1 text-3xs text-destructive">
           {t('tagWatch.readError')}
         </p>
       )}

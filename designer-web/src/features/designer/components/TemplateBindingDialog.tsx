@@ -88,7 +88,7 @@ function TemplateBindingForm({
     <>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
-          <Link2 size={16} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />
+          <Link2 size={16} className="text-primary" aria-hidden="true" />
           {t('designer.templateBinding.title', { name: request.name })}
         </DialogTitle>
         <DialogDescription>{t('designer.templateBinding.description')}</DialogDescription>
@@ -105,7 +105,7 @@ function TemplateBindingForm({
         />
         {suggestions.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            <span className="flex items-center gap-1 text-2xs text-muted-foreground">
               <Sparkles size={12} aria-hidden="true" />
               {t('designer.templateBinding.suggestions')}
             </span>
@@ -120,7 +120,7 @@ function TemplateBindingForm({
                 className="gap-1.5 font-mono"
               >
                 {suggestion.prefix || t('designer.templateBinding.noPrefix')}
-                <span className="font-sans text-[10px] text-muted-foreground">
+                <span className="font-sans text-3xs text-muted-foreground">
                   {t('designer.templateBinding.suggestionCount', {
                     matched: suggestion.matches,
                     total: slots.length,
@@ -138,7 +138,7 @@ function TemplateBindingForm({
 
       <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border">
         <table className="w-full table-fixed text-xs">
-          <thead className="sticky top-0 z-10 bg-muted/80 text-left text-[11px] text-muted-foreground backdrop-blur">
+          <thead className="sticky top-0 z-10 bg-muted/80 text-left text-2xs text-muted-foreground backdrop-blur">
             <tr>
               <th className="w-[38%] px-3 py-2 font-medium">{t('designer.templateBinding.slot')}</th>
               <th className="px-3 py-2 font-medium">{t('designer.templateBinding.tag')}</th>
@@ -155,7 +155,7 @@ function TemplateBindingForm({
                       {slot.label}
                     </p>
                     <p
-                      className="truncate font-mono text-[10.5px] text-muted-foreground"
+                      className="truncate font-mono text-2xs text-muted-foreground"
                       title={t('designer.templateBinding.expected')}
                     >
                       {prefix}
@@ -176,10 +176,7 @@ function TemplateBindingForm({
                       <Badge
                         variant="outline"
                         size="sm"
-                        className={cn(
-                          'shrink-0',
-                          isAuto ? 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300' : 'invisible',
-                        )}
+                        className={cn('shrink-0', isAuto ? 'border-success/40 text-success' : 'invisible')}
                       >
                         {t('designer.templateBinding.autoMatched')}
                       </Badge>

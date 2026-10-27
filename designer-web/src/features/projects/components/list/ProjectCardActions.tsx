@@ -6,10 +6,8 @@ import { paths } from '@/constants/routes'
 import type { Project } from '../../types'
 import type { ProjectActionHandler } from './project-actions'
 
-const neutralClassName =
-  'h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800'
-const publishClassName =
-  'h-8 w-8 text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/40'
+const neutralClassName = 'h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-accent'
+const publishClassName = 'h-8 w-8 text-primary hover:bg-primary/10 hover:text-primary'
 
 /** Icon buttons in the footer of a project card. */
 export function ProjectCardActions({ project, onAction }: { project: Project; onAction: ProjectActionHandler }) {
@@ -22,7 +20,7 @@ export function ProjectCardActions({ project, onAction }: { project: Project; on
         type="button"
         variant="ghost"
         size="icon"
-        className="h-8 w-8 text-cyan-600 hover:bg-cyan-50 hover:text-cyan-700 dark:text-cyan-400 dark:hover:bg-cyan-950/40"
+        className="h-8 w-8 text-info hover:bg-info/10 hover:text-info"
         title="Live Dashboard"
         aria-label="Live Dashboard"
       >
@@ -59,8 +57,8 @@ export function ProjectCardActions({ project, onAction }: { project: Project; on
         onClick={() => onAction('toggleStatus', project)}
         className={
           running
-            ? 'h-8 w-8 text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:text-amber-300 dark:hover:bg-amber-950/40'
-            : 'h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:text-emerald-300 dark:hover:bg-emerald-950/40'
+            ? 'h-8 w-8 text-warning hover:text-warning hover:bg-warning/10'
+            : 'h-8 w-8 text-success hover:text-success hover:bg-success/10'
         }
         title={running ? t('projects.actions.stop') : t('projects.actions.start')}
         aria-label={
@@ -116,11 +114,11 @@ export function ProjectCardActions({ project, onAction }: { project: Project; on
         variant="ghost"
         size="icon"
         onClick={() => onAction('delete', project)}
-        className="h-8 w-8 text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:text-rose-300 dark:hover:bg-rose-950/40"
+        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
         title={t('projects.actions.delete')}
         aria-label={t('projects.actions.deleteNamed', { name: project.name })}
       >
-        <Trash2 size={14} className="text-rose-600 dark:text-rose-400" />
+        <Trash2 size={14} className="text-destructive" />
       </Button>
     </>
   )

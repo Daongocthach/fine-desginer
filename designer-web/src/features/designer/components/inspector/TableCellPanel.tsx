@@ -227,7 +227,7 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-8 w-full justify-start gap-1.5 text-[11px]"
+                        className="h-8 w-full justify-start gap-1.5 text-2xs"
                         onClick={() => onSelectCell(columnHeaderKey(columnRef))}
                       >
                         <Columns3 size={12} aria-hidden="true" />
@@ -262,7 +262,7 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-8 w-full gap-1.5 text-[11px]"
+                        className="h-8 w-full gap-1.5 text-2xs"
                         disabled={!hasOverrides}
                         onClick={resetStyle}
                       >

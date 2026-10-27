@@ -23,7 +23,10 @@ export function UserStatusBadge({ status }: { status: UserStatus }) {
   const active = status === 'ACTIVE'
   return (
     <Badge variant={active ? 'active' : 'offline'}>
-      <span aria-hidden="true" className={cn('w-1.5 h-1.5 rounded-full', active ? 'bg-[#10b981]' : 'bg-[#94a3b8]')} />
+      <span
+        aria-hidden="true"
+        className={cn('w-1.5 h-1.5 rounded-full', active ? 'bg-success' : 'bg-muted-foreground')}
+      />
       <span>{active ? t('users.active') : t('users.inactive')}</span>
     </Badge>
   )

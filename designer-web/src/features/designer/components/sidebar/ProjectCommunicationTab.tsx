@@ -225,7 +225,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-3.5">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="truncate text-sm font-semibold text-foreground">{t('designer.sidebar.communication')}</h2>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums">
+          <span className="rounded-full bg-muted px-2 py-0.5 text-3xs font-medium text-muted-foreground tabular-nums">
             {totalClients}
           </span>
         </div>
@@ -367,7 +367,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                       )}
                       <span className="truncate">{group.name}</span>
                     </Button>
-                    <span className="shrink-0 text-[10px] font-medium text-muted-foreground tabular-nums">
+                    <span className="shrink-0 text-3xs font-medium text-muted-foreground tabular-nums">
                       {group.items.length}
                     </span>
                     {canManageConnections && (
@@ -392,7 +392,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                           type="button"
                           variant="ghost"
                           onClick={() => openCreateConnection(group.protocol)}
-                          className="mt-0.5 ml-1.5 h-8 w-[calc(100%-0.375rem)] justify-start gap-1.5 border border-dashed border-border px-2.5 text-[11px] font-normal text-muted-foreground hover:border-primary/40 hover:text-primary"
+                          className="mt-0.5 ml-1.5 h-8 w-[calc(100%-0.375rem)] justify-start gap-1.5 border border-dashed border-border px-2.5 text-2xs font-normal text-muted-foreground hover:border-primary/40 hover:text-primary"
                         >
                           <Plus className="size-3.5" aria-hidden="true" />
                           {addLabel}
@@ -444,7 +444,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                                   >
                                     {item.name}
                                   </span>
-                                  <span className="flex min-w-0 items-center gap-1.5 text-[11px] leading-4 text-muted-foreground">
+                                  <span className="flex min-w-0 items-center gap-1.5 text-2xs leading-4 text-muted-foreground">
                                     {item.isModbus && datasource ? (
                                       <ModbusItemStatus
                                         projectId={projectId}
@@ -469,7 +469,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                                   </span>
                                 </span>
                                 <span
-                                  className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums"
+                                  className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-3xs font-medium text-muted-foreground tabular-nums"
                                   title={tagCountLabel}
                                 >
                                   <span aria-hidden="true">{item.tagCount ?? 0}</span>
@@ -555,18 +555,18 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
 type StatusTone = 'ok' | 'warn' | 'bad' | 'info' | 'muted'
 
 const TONE_DOT: Record<StatusTone, string> = {
-  ok: 'bg-emerald-500',
-  warn: 'bg-amber-500',
-  bad: 'bg-rose-500',
-  info: 'bg-blue-500 animate-pulse',
+  ok: 'bg-success',
+  warn: 'bg-warning',
+  bad: 'bg-destructive',
+  info: 'bg-primary animate-pulse',
   muted: 'bg-muted-foreground/40',
 }
 
 const TONE_TEXT: Record<StatusTone, string> = {
-  ok: 'text-emerald-700 dark:text-emerald-400',
-  warn: 'text-amber-700 dark:text-amber-400',
-  bad: 'text-rose-700 dark:text-rose-400',
-  info: 'text-blue-700 dark:text-blue-400',
+  ok: 'text-success',
+  warn: 'text-warning',
+  bad: 'text-destructive',
+  info: 'text-primary',
   muted: 'text-muted-foreground',
 }
 

@@ -30,7 +30,7 @@ export default function AccessTokensPage() {
     >
       <div className="grid w-full max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
         <section className="min-w-0 space-y-3">
-          <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="px-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
             {t('settings.accessTokens.listTitle')}
           </h2>
           {tokens.isPending ? (

@@ -109,11 +109,11 @@ export function WidgetActionsPanel({
         screenWidgets={screenWidgets}
       />
       {screensQuery.isError && (
-        <p role="alert" className="text-[11px] text-destructive">
+        <p role="alert" className="text-2xs text-destructive">
           {t('designer.properties.loadScreensError')}
         </p>
       )}
-      <p className="text-[11px] text-muted-foreground">{t('scripts.actions.runtimeOnlyHint')}</p>
+      <p className="text-2xs text-muted-foreground">{t('scripts.actions.runtimeOnlyHint')}</p>
     </section>
   )
 }

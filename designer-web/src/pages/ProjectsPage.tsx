@@ -89,8 +89,8 @@ export default function ProjectsPage() {
           </div>
         )}
 
-        <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-200/90 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] overflow-hidden shadow-2xs">
-          <div className="p-4 sm:p-5 bg-white dark:bg-[#0b1324] border-b border-slate-100 dark:border-slate-800/70">
+        <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-border bg-card overflow-hidden shadow-2xs">
+          <div className="p-4 sm:p-5 bg-card border-b border-border">
             <ProjectsToolbar
               search={list.search}
               onSearchChange={list.setSearch}
@@ -124,7 +124,7 @@ export default function ProjectsPage() {
                 onSort={list.toggleSort}
                 onAction={handleAction}
               />
-              <div className="border-t border-slate-100 dark:border-slate-800/80 bg-white dark:bg-[#0b1324]">
+              <div className="border-t border-border bg-card">
                 <ListPagination pagination={list.pagination} itemsLabel={t('pagination.projects')} />
               </div>
             </>

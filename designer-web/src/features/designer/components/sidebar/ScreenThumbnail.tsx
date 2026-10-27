@@ -58,7 +58,7 @@ const ThumbnailFrame = memo(function ThumbnailFrame({
       <div
         ref={boxRef}
         aria-hidden="true"
-        className="pointer-events-none relative w-full select-none overflow-hidden rounded-md border border-black/10 shadow-sm dark:border-white/10"
+        className="pointer-events-none relative w-full select-none overflow-hidden rounded-md border border-black/10 shadow-sm"
         style={{ aspectRatio: `${safeWidth} / ${safeHeight}`, backgroundColor: background || '#ffffff' }}
       >
         {scale > 0 && widgets && widgets.length > 0 && (
@@ -78,9 +78,9 @@ const ThumbnailFrame = memo(function ThumbnailFrame({
             </WidgetSampleModeContext.Provider>
           </div>
         )}
-        {loading && <div className="absolute inset-0 animate-pulse bg-slate-200/60 dark:bg-slate-700/40" />}
+        {loading && <div className="absolute inset-0 animate-pulse bg-secondary/60" />}
         {error && (
-          <div className="absolute inset-0 grid place-items-center text-slate-400">
+          <div className="absolute inset-0 grid place-items-center text-muted-foreground">
             <ImageOff size={16} />
           </div>
         )}

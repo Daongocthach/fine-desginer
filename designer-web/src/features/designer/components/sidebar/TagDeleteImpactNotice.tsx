@@ -41,8 +41,8 @@ export function TagDeleteImpactNotice({ projectId, tagId, onShowUsages }: TagDel
   if (!impact.total) return <p className="text-xs text-muted-foreground">{t('designer.dataTab.deleteDialog.unused')}</p>
 
   return (
-    <div className="space-y-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
-      <p className="flex items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-300">
+    <div className="space-y-1.5 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">
+      <p className="flex items-center gap-1.5 font-semibold text-warning">
         <TriangleAlert size={13} aria-hidden="true" />
         {t('designer.dataTab.deleteDialog.used', { count: impact.total, screens: impact.screens })}
       </p>

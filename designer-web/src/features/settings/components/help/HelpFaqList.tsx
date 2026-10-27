@@ -14,7 +14,7 @@ function FaqCategory({ category, expanded }: { category: HelpFaqCategory; expand
 
   return (
     <section aria-labelledby={headingId}>
-      <h3 id={headingId} className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <h3 id={headingId} className="mb-2 px-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
         {category.title}
       </h3>
       <Card className="divide-y divide-border overflow-hidden">

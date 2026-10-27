@@ -26,7 +26,7 @@ export function LegalDocumentView({ documentKey, content, lastUpdated }: LegalDo
         <Card className="p-4">
           <h2
             id={contentsHeadingId}
-            className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+            className="mb-2 px-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground"
           >
             {t('settings.legal.contents')}
           </h2>

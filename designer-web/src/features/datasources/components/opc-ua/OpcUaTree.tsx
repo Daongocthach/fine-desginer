@@ -12,6 +12,7 @@ import {
   ROOT_NODE_KEY,
   ROOT_OBJECTS_NODE,
 } from '../../utils/opc-ua.utils'
+import { Button } from '@/common/components/ui/button'
 
 export interface OpcUaTreeState extends OpcUaTreeData {
   loadingMoreIds: ReadonlySet<string>
@@ -55,14 +56,16 @@ function ExpandButton({
   onToggle: () => void
 }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="icon-xs"
       onClick={(event) => {
         event.stopPropagation()
         onToggle()
       }}
       aria-label={label}
-      className="flex h-5 w-5 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+      className="h-5 w-5 rounded-md text-muted-foreground hover:bg-transparent hover:text-foreground"
     >
       {loading ? (
         <RefreshCw size={12} className="animate-spin" />
@@ -71,7 +74,7 @@ function ExpandButton({
       ) : (
         <ChevronRight size={14} />
       )}
-    </button>
+    </Button>
   )
 }
 
@@ -82,8 +85,8 @@ function ValueBadge({ entry }: { entry?: OpcUaNodeValue }) {
   return (
     <span
       className={cn(
-        'ml-2 max-w-[45%] shrink-0 truncate font-mono text-[11px] tabular-nums',
-        good ? 'text-foreground/80' : 'text-amber-600 dark:text-amber-400',
+        'ml-2 max-w-[45%] shrink-0 truncate font-mono text-2xs tabular-nums',
+        good ? 'text-foreground/80' : 'text-warning',
       )}
       title={good ? formatNodeValue(entry.value, 2_000) : entry.quality}
     >
@@ -189,14 +192,14 @@ export function OpcUaTree({
       const leaf = { paddingLeft: `${indent(row.depth) + 26}px` }
       if (row.status === 'loading')
         return (
-          <div className="flex h-8 items-center gap-2 text-[11px] text-muted-foreground" style={leaf} role="status">
+          <div className="flex h-8 items-center gap-2 text-2xs text-muted-foreground" style={leaf} role="status">
             <RefreshCw size={12} className="animate-spin" aria-hidden="true" /> {t('ioBrowser.loadingList')}
           </div>
         )
       if (row.status === 'more') {
         const loaded = childrenByParent[row.parentKey]?.length ?? 0
         return (
-          <div className="flex h-8 items-center gap-2 text-[11px] text-muted-foreground" style={leaf} role="status">
+          <div className="flex h-8 items-center gap-2 text-2xs text-muted-foreground" style={leaf} role="status">
             <RefreshCw size={12} className="animate-spin" aria-hidden="true" />
             {t('ioBrowser.loadingMore', {
               loaded: loaded.toLocaleString(),
@@ -206,7 +209,7 @@ export function OpcUaTree({
         )
       }
       return (
-        <div className="flex h-8 items-center text-[11px] text-muted-foreground" style={leaf}>
+        <div className="flex h-8 items-center text-2xs text-muted-foreground" style={leaf}>
           {root
             ? tree.error
               ? t('ioBrowser.loadListError')
@@ -246,7 +249,7 @@ export function OpcUaTree({
           {renderNodeAction?.(node)}
           {linkedNodeIds.has(node.nodeId) && (
             <span
-              className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 shrink-0 ml-auto pr-1"
+              className="flex items-center gap-1 text-2xs font-medium text-success shrink-0 ml-auto pr-1"
               title={t('ioBrowser.linkedTagSuccess')}
             >
               <Check size={12} aria-hidden="true" />
@@ -277,7 +280,7 @@ export function OpcUaTree({
         </span>
         {renderNodeAction?.(node)}
         {expanded && total !== undefined && (
-          <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{total.toLocaleString()}</span>
+          <span className="shrink-0 text-3xs text-muted-foreground tabular-nums">{total.toLocaleString()}</span>
         )}
       </div>
     )

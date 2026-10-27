@@ -22,7 +22,7 @@ export function GlossaryTokenChips({ value }: { value: string }) {
           type="button"
           variant="ghost"
           size="xs"
-          className={cn(GLOSSARY_TOKEN_CLASS.known, 'h-5 max-w-full truncate font-mono text-[11px]')}
+          className={cn(GLOSSARY_TOKEN_CLASS.known, 'h-5 max-w-full truncate font-mono text-2xs')}
           title={t('designer.properties.openGlossaryTerm', { key })}
           onClick={() => window.dispatchEvent(new CustomEvent(OPEN_GLOSSARY_TERM_EVENT, { detail: { key } }))}
         >

@@ -157,7 +157,7 @@ export function FeedbackForm() {
                   <summary className="w-fit cursor-pointer rounded text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {t('settings.feedback.previewDevice')}
                   </summary>
-                  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-field p-3 font-mono text-[11px] leading-5 text-muted-foreground">
+                  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-field p-3 font-mono text-2xs leading-5 text-muted-foreground">
                     {preview}
                   </pre>
                 </details>

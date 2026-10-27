@@ -67,10 +67,10 @@ export function WidgetCodePanel({
             disabled={!projectId}
             onClick={() => setHtmlEditorOpen(true)}
           >
-            <Code2 size={14} className="shrink-0 text-orange-600" aria-hidden="true" />
+            <Code2 size={14} className="shrink-0 text-warning" aria-hidden="true" />
             <span className="truncate">{linkedHtml ? linkedHtml.name : htmlName}</span>
             {!hasHtml && (
-              <Badge variant="outline" size="sm" className="ml-auto font-sans text-[10px]">
+              <Badge variant="outline" size="sm" className="ml-auto font-sans text-3xs">
                 {t('designer.properties.htmlEmpty')}
               </Badge>
             )}

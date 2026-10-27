@@ -44,16 +44,16 @@ import { byteOrdersFor, dataTypesForArea, isWritableArea, modbusWidth } from '..
 export const MODBUS_TAG_TABLE_COLUMNS = 10
 
 const QUALITY_DOT = {
-  good: 'bg-emerald-500',
-  uncertain: 'bg-amber-500',
-  bad: 'bg-rose-500',
+  good: 'bg-success',
+  uncertain: 'bg-warning',
+  bad: 'bg-destructive',
   none: 'bg-muted-foreground/40',
 } as const
 
 const QUALITY_TEXT = {
-  good: 'text-emerald-700 dark:text-emerald-300',
-  uncertain: 'text-amber-700 dark:text-amber-300',
-  bad: 'text-rose-700 dark:text-rose-300',
+  good: 'text-success',
+  uncertain: 'text-warning',
+  bad: 'text-destructive',
   none: 'text-muted-foreground',
 } as const
 
@@ -371,7 +371,7 @@ export function ModbusTagRow({
           {dataType === 'BOOL' ? (
             <Placeholder />
           ) : (
-            <div className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-1 font-mono text-2xs text-muted-foreground">
               <span aria-hidden="true">×</span>
               <Input
                 aria-label={t('modbus.tag.scale')}
@@ -495,7 +495,7 @@ export function ModbusTagRow({
       {(messages.length > 0 || serverError) && (
         <TableRow className={cn('border-border/70 hover:bg-transparent', unsaved && 'bg-primary/5 hover:bg-primary/5')}>
           <TableCell colSpan={MODBUS_TAG_TABLE_COLUMNS} className="px-3 pt-0 pb-2">
-            <p role="alert" className="text-[11px] leading-relaxed text-destructive">
+            <p role="alert" className="text-2xs leading-relaxed text-destructive">
               {[...new Set(messages), ...(serverError ? [serverError] : [])].join(' · ')}
             </p>
           </TableCell>

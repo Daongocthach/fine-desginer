@@ -217,7 +217,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
                   stroke={gridColor}
                   strokeWidth="1"
                   vectorEffect="non-scaling-stroke"
-                  className={gridColor === 'currentColor' ? 'text-slate-200 ' : ''}
+                  className={gridColor === 'currentColor' ? 'text-hmi-border-subtle' : ''}
                 />
               ))}
 

@@ -148,7 +148,7 @@ export function WidgetOperationPanel({
               variant="ghost"
               size="sm"
               onClick={() => onConfigChange(clearWidgetRoles(config))}
-              className="h-6 px-1.5 text-[11px] font-normal text-muted-foreground hover:text-foreground"
+              className="h-6 px-1.5 text-2xs font-normal text-muted-foreground hover:text-foreground"
             >
               {t('designer.operation.allRoles')}
             </Button>
@@ -234,7 +234,7 @@ function OperationSection({
       className="space-y-2.5 border-t border-border/60 pt-4 first:border-t-0 first:pt-0"
     >
       <div className="flex min-h-6 items-center justify-between gap-2">
-        <h3 id={headingId} className="m-0 flex min-w-0 items-center gap-2 text-[13px] font-bold text-foreground">
+        <h3 id={headingId} className="m-0 flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
           <span
             aria-hidden="true"
             className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"

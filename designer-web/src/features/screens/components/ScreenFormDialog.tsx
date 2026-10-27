@@ -39,7 +39,7 @@ interface ScreenFormDialogProps {
 export function ScreenFormDialog({ open, onOpenChange, screenToEdit, ...props }: ScreenFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg border-slate-200 bg-white p-6 text-slate-900 dark:border-slate-800 dark:bg-[#09101d] dark:text-slate-100">
+      <DialogContent className="max-w-lg border-border bg-card p-6 text-foreground">
         {open && (
           <ScreenForm
             key={screenToEdit?.id || 'new-screen'}
@@ -88,12 +88,10 @@ function ScreenForm({
   return (
     <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
       <DialogHeader>
-        <DialogTitle className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+        <DialogTitle className="text-lg font-bold tracking-tight text-foreground">
           {isEdit ? t('screens.form.editTitle') : t('screens.form.createTitle')}
         </DialogTitle>
-        <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
-          {t('screens.form.description')}
-        </DialogDescription>
+        <DialogDescription className="text-xs text-muted-foreground">{t('screens.form.description')}</DialogDescription>
       </DialogHeader>
 
       <FormErrorAlert message={errors.root?.server?.message} className="p-2.5 text-xs" />
@@ -173,7 +171,7 @@ function ScreenForm({
             />
             <span className="space-y-0.5">
               <span className="block text-xs font-semibold text-foreground">{t('screens.form.rootScreen')}</span>
-              <span className="block text-[11px] leading-relaxed text-muted-foreground">
+              <span className="block text-2xs leading-relaxed text-muted-foreground">
                 {t(isCurrentRoot ? 'screens.form.rootScreenCurrentHint' : 'screens.form.rootScreenHint')}
               </span>
             </span>
@@ -181,7 +179,7 @@ function ScreenForm({
         )}
       />
 
-      <DialogFooter className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+      <DialogFooter className="flex items-center justify-end gap-2 border-t border-border pt-3">
         <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
           {t('common.cancel')}
         </Button>

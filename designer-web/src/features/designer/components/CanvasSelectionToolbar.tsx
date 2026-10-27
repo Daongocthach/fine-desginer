@@ -95,7 +95,7 @@ export const CanvasSelectionToolbar = memo(function CanvasSelectionToolbar({
       onPointerDown={(event) => event.stopPropagation()}
       className="absolute left-1/2 top-3 z-40 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-background/95 p-1 shadow-lg backdrop-blur"
     >
-      <span className="px-1.5 text-[11px] font-medium text-muted-foreground whitespace-nowrap">
+      <span className="px-1.5 text-2xs font-medium text-muted-foreground whitespace-nowrap">
         {t('designer.tools.selectedCount', { count: selection.count })}
       </span>
       <Divider />

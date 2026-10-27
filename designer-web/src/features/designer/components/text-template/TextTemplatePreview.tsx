@@ -23,16 +23,14 @@ export function TextTemplatePreview({ resolution, id }: TextTemplatePreviewProps
   return (
     <div id={id} className="flex min-w-0 flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
           {t('designer.textTemplate.preview')}
         </span>
         {label && (
           <span
             className={cn(
-              'rounded-md px-1.5 py-0.5 text-[10px] font-medium',
-              status === 'none'
-                ? 'bg-muted text-muted-foreground'
-                : 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+              'rounded-md px-1.5 py-0.5 text-3xs font-medium',
+              status === 'none' ? 'bg-muted text-muted-foreground' : 'bg-warning/10 text-warning',
             )}
           >
             {label}

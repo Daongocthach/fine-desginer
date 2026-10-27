@@ -37,9 +37,7 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-3.5">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="truncate text-sm font-semibold">{t('databaseConnections.title')}</h2>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-            {total}
-          </span>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-3xs font-medium text-muted-foreground">{total}</span>
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -93,7 +91,7 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
           )}
         </div>
         {!canManage && (
-          <p className="mt-2 text-[11px] text-muted-foreground">{t('databaseConnections.sidebar.readOnly')}</p>
+          <p className="mt-2 text-2xs text-muted-foreground">{t('databaseConnections.sidebar.readOnly')}</p>
         )}
       </div>
 
@@ -118,7 +116,7 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
             <p className="text-xs font-medium">
               {debouncedSearch ? t('databaseConnections.empty.noMatchTitle') : t('databaseConnections.empty.title')}
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-2xs text-muted-foreground">
               {debouncedSearch
                 ? t('databaseConnections.empty.noMatchDescription')
                 : t('databaseConnections.empty.description')}

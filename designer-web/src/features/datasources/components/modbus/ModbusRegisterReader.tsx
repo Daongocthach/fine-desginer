@@ -313,7 +313,7 @@ export function ModbusRegisterReader({
                 )}
               </>
             )}
-            <p className="ml-auto pb-2 text-[11px] text-muted-foreground tabular-nums">
+            <p className="ml-auto pb-2 text-2xs text-muted-foreground tabular-nums">
               {t('modbus.reader.readAt', {
                 time: formatModbusTime(result.timestamp, i18n.language),
                 latency: result.latencyMs,

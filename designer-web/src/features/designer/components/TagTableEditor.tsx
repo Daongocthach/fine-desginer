@@ -20,7 +20,7 @@ export function TagTableEditor({ widget, projectId, onChange }: TagTableEditorPr
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button type="button" size="sm" className="h-8 w-full gap-1.5 text-[11px]" onClick={() => setOpen(true)}>
+      <Button type="button" size="sm" className="h-8 w-full gap-1.5 text-2xs" onClick={() => setOpen(true)}>
         <Table2 size={13} aria-hidden="true" /> {t('designer.tableGrid.open')}
       </Button>
       <TableGridEditorDialog

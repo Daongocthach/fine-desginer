@@ -39,7 +39,7 @@ export function KeyboardShortcutsCard({ shortcuts, descriptions }: KeyboardShort
                     {combo.map((key) => (
                       <kbd
                         key={key}
-                        className="min-w-6 rounded-md border border-border bg-muted px-1.5 py-0.5 text-center font-mono text-[11px] font-medium text-foreground shadow-xs"
+                        className="min-w-6 rounded-md border border-border bg-muted px-1.5 py-0.5 text-center font-mono text-2xs font-medium text-foreground shadow-xs"
                       >
                         {keyLabel(key)}
                       </kbd>

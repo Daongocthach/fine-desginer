@@ -164,9 +164,7 @@ export function InlineTagBinding({
                         onChange={(bindingType) => updateBinding({ bindingType })}
                       />
                       {hasRulesOrFormat && (binding.bindingType === 'WRITE' || binding.bindingType === 'TWO_WAY') && (
-                        <p className="text-[10px] text-amber-600 dark:text-amber-400">
-                          {t('designer.binding.writeWithRules')}
-                        </p>
+                        <p className="text-3xs text-warning">{t('designer.binding.writeWithRules')}</p>
                       )}
                     </div>
                   )
@@ -174,7 +172,7 @@ export function InlineTagBinding({
             </TagTokenDetails>
           ) : (
             <div className="flex flex-col gap-2">
-              <p className="text-[13px] font-semibold">{t('designer.textTemplate.chooseTag')}</p>
+              <p className="text-sm font-semibold">{t('designer.textTemplate.chooseTag')}</p>
               <TagSearchCommand
                 tags={tags}
                 loading={query.isLoading}

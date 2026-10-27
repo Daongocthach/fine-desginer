@@ -148,7 +148,7 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
           onSave={(refreshTokenTtlDays) => save({ refreshTokenTtlDays })}
         />
       </div>
-      <p role="note" className="text-[11px] leading-relaxed text-muted-foreground">
+      <p role="note" className="text-2xs leading-relaxed text-muted-foreground">
         {t('runtime.access.appliesOnPublish')}
       </p>
     </section>

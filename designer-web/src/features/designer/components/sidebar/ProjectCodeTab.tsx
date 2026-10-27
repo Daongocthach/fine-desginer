@@ -95,7 +95,7 @@ export function ProjectCodeTab({
       {query.error && (
         <div
           role="alert"
-          className="rounded-md border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+          className="rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive"
         >
           <p>{query.error.message}</p>
           <Button variant="outline" size="xs" className="mt-2" onClick={() => void query.refetch()}>
@@ -106,7 +106,7 @@ export function ProjectCodeTab({
       {openAssetId && query.data && !requested && (
         <p
           role="alert"
-          className="rounded-md border border-rose-200 bg-rose-50 p-2 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+          className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive"
         >
           {t('designer.codeTab.linkedNotFound')}
         </p>
@@ -114,19 +114,19 @@ export function ProjectCodeTab({
       <section aria-label={t('scripts.codeTab.scripts')} className="space-y-1">
         {query.data && !hasScripts && <p className="text-xs text-muted-foreground">{t('designer.codeTab.empty')}</p>}
         <FolderView folder={tree} depth={0} onOpen={open} onOpenUsage={openUsage} />
-        <p className="pt-1 text-[11px] text-muted-foreground">{t('scripts.codeTab.foldersHint')}</p>
+        <p className="pt-1 text-2xs text-muted-foreground">{t('scripts.codeTab.foldersHint')}</p>
       </section>
       {legacyHtml.length > 0 && (
         <details className="rounded-lg border border-border/70 p-2 text-xs">
           <summary className="cursor-pointer font-semibold">
             {t('scripts.codeTab.legacyHtml', { count: legacyHtml.length })}
           </summary>
-          <p className="my-2 text-[11px] text-muted-foreground">{t('scripts.codeTab.legacyHtmlHint')}</p>
+          <p className="my-2 text-2xs text-muted-foreground">{t('scripts.codeTab.legacyHtmlHint')}</p>
           <ul className="space-y-1.5">
             {legacyHtml.map((item) => (
               <li key={item.id} className="flex items-center gap-1.5">
                 <Button variant="outline" size="xs" className="min-w-0 flex-1 justify-start" onClick={() => open(item)}>
-                  <FileCode2 size={13} className="text-orange-600" />
+                  <FileCode2 size={13} className="text-warning" />
                   <span className="truncate font-mono">{item.name}</span>
                 </Button>
                 <Button
@@ -178,7 +178,7 @@ function FolderView({
           <details open className="group">
             <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium hover:bg-accent">
               <ChevronRight size={12} className="transition-transform group-open:rotate-90" aria-hidden="true" />
-              <Folder size={13} className="text-amber-500" aria-hidden="true" />
+              <Folder size={13} className="text-warning" aria-hidden="true" />
               {child.name}
             </summary>
             <FolderView folder={child} depth={depth + 1} onOpen={onOpen} onOpenUsage={onOpenUsage} />
@@ -216,7 +216,7 @@ function ScriptFileItem({
           title={file.asset.name}
           onClick={() => onOpen(file.asset)}
         >
-          <FileCode2 size={13} className="shrink-0 text-amber-500" />
+          <FileCode2 size={13} className="shrink-0 text-warning" />
           <span className="truncate font-mono">{file.fileName}</span>
         </Button>
         {file.analysis.syntaxError && (
@@ -243,14 +243,14 @@ function ScriptFileItem({
       {file.analysis.functions.length > 0 && (
         <ul className="mt-1 flex flex-wrap gap-1 px-1" aria-label={t('scripts.codeTab.functions')}>
           {file.analysis.functions.map((fn) => (
-            <li key={fn.name} className="rounded bg-muted px-1 font-mono text-[10px] text-muted-foreground">
+            <li key={fn.name} className="rounded bg-muted px-1 font-mono text-3xs text-muted-foreground">
               {fn.name}()
             </li>
           ))}
         </ul>
       )}
       {(usages.length > 0 || file.importedBy.length > 0) && (
-        <details className="mt-1 px-1 text-[11px]">
+        <details className="mt-1 px-1 text-2xs">
           <summary className="cursor-pointer text-muted-foreground">{t('scripts.codeTab.whereUsed')}</summary>
           <ul className="mt-1 space-y-0.5">
             {usages.map((usage, index) => (
@@ -258,7 +258,7 @@ function ScriptFileItem({
                 <Button
                   variant="link"
                   size="xs"
-                  className="h-auto p-0 text-[11px]"
+                  className="h-auto p-0 text-2xs"
                   disabled={!usage.screenId}
                   onClick={() => onOpenUsage(usage)}
                 >

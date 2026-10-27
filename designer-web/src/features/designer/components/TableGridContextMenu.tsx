@@ -12,6 +12,7 @@ import {
   Trash2,
   Unlink,
 } from 'lucide-react'
+import { Button } from '@/common/components/ui/button'
 import { cn } from '@/utils/cn'
 
 export interface GridContextMenuActions {
@@ -57,13 +58,14 @@ interface ItemProps {
 
 function Item({ icon, label, disabled, danger, onSelect }: ItemProps) {
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       role="menuitem"
       disabled={disabled}
       onClick={onSelect}
       className={cn(
-        'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs outline-none transition-colors hover:bg-muted focus-visible:bg-muted disabled:pointer-events-none disabled:opacity-40',
+        'h-auto w-full justify-start gap-2 px-2 py-1.5 text-left text-xs font-normal outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-0 focus-visible:ring-offset-0 active:scale-100 disabled:opacity-40',
         danger && 'text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10',
       )}
     >
@@ -71,7 +73,7 @@ function Item({ icon, label, disabled, danger, onSelect }: ItemProps) {
         {icon}
       </span>
       {label}
-    </button>
+    </Button>
   )
 }
 

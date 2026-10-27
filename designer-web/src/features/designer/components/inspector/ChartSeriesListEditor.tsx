@@ -210,7 +210,7 @@ export function ChartSeriesListEditor({
     <div className="flex flex-col gap-2">
       <div ref={listRef} className="flex flex-col gap-1.5">
         {series.length === 0 && (
-          <p className="rounded-lg border border-dashed border-border/70 px-3 py-4 text-center text-[11px] text-muted-foreground">
+          <p className="rounded-lg border border-dashed border-border/70 px-3 py-4 text-center text-2xs text-muted-foreground">
             {t('designer.inspector.series.empty')}
           </p>
         )}
@@ -346,7 +346,7 @@ export function ChartSeriesListEditor({
                   onUnbind={() => updateItem(idx, { tagId: undefined })}
                 />
                 {isMissingTag && (
-                  <span className="shrink-0 text-amber-500" title={t('designer.binding.tagNotFound')}>
+                  <span className="shrink-0 text-warning" title={t('designer.binding.tagNotFound')}>
                     <AlertCircle size={13} />
                   </span>
                 )}
@@ -425,7 +425,7 @@ export function ChartSeriesListEditor({
         type="button"
         variant="outline"
         size="xs"
-        className="h-8 w-full justify-center gap-1.5 border-dashed text-[11px] font-medium text-primary hover:text-primary"
+        className="h-8 w-full justify-center gap-1.5 border-dashed text-2xs font-medium text-primary hover:text-primary"
         onClick={addSeries}
       >
         <Plus size={13} /> {isPie ? t('designer.inspector.series.addSlice') : t('designer.inspector.series.add')}
@@ -456,7 +456,7 @@ function SeriesColorButton({
           className="h-8.5 w-7 shrink-0 p-0 hover:bg-muted/60"
         >
           <span
-            className="size-4.5 rounded-md border border-black/15 shadow-2xs dark:border-white/20"
+            className="size-4.5 rounded-md border border-foreground/20 shadow-2xs"
             style={{ backgroundColor: color }}
           />
         </Button>
@@ -464,14 +464,16 @@ function SeriesColorButton({
       <PopoverContent className="w-60 p-3" side="left" align="start">
         <div className="mb-3 grid grid-cols-8 gap-1.5">
           {DEFAULT_SERIES_COLORS.map((swatch) => (
-            <button
+            <Button
               key={swatch}
               type="button"
+              variant={null}
+              size={null}
               aria-label={swatch}
               title={swatch}
               onClick={() => onChange(swatch)}
               className={cn(
-                'size-5 rounded-md border border-black/10 transition-transform hover:scale-110',
+                'size-5 rounded-md border border-black/10 p-0 transition-transform hover:scale-110',
                 swatch.toLowerCase() === color.toLowerCase() &&
                   'ring-2 ring-primary ring-offset-1 ring-offset-background',
               )}
@@ -531,7 +533,7 @@ function SeriesTagPicker({
       }}
     >
       <div className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-muted/40 px-2 text-xs">
-        <span className="shrink-0 text-[10px] font-medium text-muted-foreground">{label}</span>
+        <span className="shrink-0 text-3xs font-medium text-muted-foreground">{label}</span>
         <PopoverTrigger asChild>
           <Button
             type="button"
@@ -565,7 +567,7 @@ function SeriesTagPicker({
           />
         ) : (
           <div className="flex flex-col gap-2">
-            <p className="text-[13px] font-semibold">{t('designer.textTemplate.chooseTag')}</p>
+            <p className="text-sm font-semibold">{t('designer.textTemplate.chooseTag')}</p>
             <TagSearchCommand
               tags={tags}
               loading={isLoading}

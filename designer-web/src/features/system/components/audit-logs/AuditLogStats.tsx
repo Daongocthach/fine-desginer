@@ -19,7 +19,7 @@ function StatCard({ label, value, hint, icon: Icon, valueClassName, iconClassNam
       <div>
         <div className="text-xs text-muted-foreground font-medium">{label}</div>
         <div className={`text-2xl font-bold mt-1 ${valueClassName}`}>{value}</div>
-        <div className="text-[11px] text-muted-foreground mt-0.5">{hint}</div>
+        <div className="text-2xs text-muted-foreground mt-0.5">{hint}</div>
       </div>
       <div className={`p-3 rounded-lg border ${iconClassName}`}>
         <Icon size={20} />
@@ -39,31 +39,31 @@ export function AuditLogStats({ logs }: { logs: readonly AuditLogEntry[] }) {
         hint={t('auditLogs.stats.totalHint')}
         icon={ClipboardList}
         valueClassName="text-foreground"
-        iconClassName="bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400"
+        iconClassName="bg-primary/10 border-primary/20 text-primary"
       />
       <StatCard
         label={t('auditLogs.stats.tagOps')}
         value={stats.tagOps}
         hint={t('auditLogs.stats.tagOpsHint')}
         icon={Tag}
-        valueClassName="text-amber-600 dark:text-amber-400"
-        iconClassName="bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
+        valueClassName="text-warning"
+        iconClassName="bg-warning/10 border-warning/20 text-warning"
       />
       <StatCard
         label={t('auditLogs.stats.alarms')}
         value={stats.alarms}
         hint={t('auditLogs.stats.alarmsHint')}
         icon={Bell}
-        valueClassName="text-cyan-600 dark:text-cyan-400"
-        iconClassName="bg-cyan-500/10 border-cyan-500/20 text-cyan-600 dark:text-cyan-400"
+        valueClassName="text-info"
+        iconClassName="bg-info/10 border-info/20 text-info"
       />
       <StatCard
         label={t('auditLogs.stats.critical')}
         value={stats.criticals}
         hint={t('auditLogs.stats.criticalHint')}
         icon={AlertOctagon}
-        valueClassName="text-rose-600 dark:text-rose-400"
-        iconClassName="bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-400"
+        valueClassName="text-destructive"
+        iconClassName="bg-destructive/10 border-destructive/20 text-destructive"
       />
     </div>
   )

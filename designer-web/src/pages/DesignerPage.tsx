@@ -63,10 +63,7 @@ function DesignerScreenLoader({ screenId }: { screenId: string }) {
 
   if (error)
     return (
-      <main
-        role="alert"
-        className="grid h-full w-full place-items-center bg-slate-100 text-rose-600 dark:bg-slate-950 dark:text-rose-300"
-      >
+      <main role="alert" className="grid h-full w-full place-items-center bg-muted text-destructive">
         {getErrorMessage(error, t('designer.page.loadError'))}
       </main>
     )
@@ -82,10 +79,7 @@ function DesignerScreenLoader({ screenId }: { screenId: string }) {
 function DesignerLoading() {
   const { t } = useTranslation()
   return (
-    <main
-      role="status"
-      className="grid h-full w-full place-items-center bg-slate-100 text-slate-600 dark:bg-slate-950 dark:text-slate-400"
-    >
+    <main role="status" className="grid h-full w-full place-items-center bg-muted text-foreground/80">
       {t('designer.page.loading')}
     </main>
   )

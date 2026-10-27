@@ -46,7 +46,7 @@ import { Button } from '@/common/components/ui/button'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import type { ProjectPresenceUser } from '@/features/designer/types'
-import { getAvatarColor, getInitials } from '@/utils/avatar.utils'
+import { getAvatarStyle, getInitials } from '@/utils/avatar.utils'
 import { getRoleLabel } from '@/utils/role-label'
 import { otherOnlineUsers } from '../utils/presence-client.utils'
 import { SUPPORTED_LANGUAGES } from '@/i18n/config'
@@ -55,6 +55,8 @@ import { useSimulatorStatus } from '../hooks/useSimulatorValues'
 
 /** Collaborator avatars shown in the header stack before the +N chip. */
 const MAX_STACKED_COLLABORATORS = 3
+// Signed-in user's avatar: identity colour (data), not a theme token.
+const USER_AVATAR_GRADIENT = 'linear-gradient(to bottom right, #7928ca, #8b5cf6, #2563eb)'
 
 interface DesignerHeaderProps {
   projectName?: string
@@ -134,29 +136,24 @@ export function DesignerHeader({
   const collaborators = otherOnlineUsers(onlineUsers, user?.id).map((person) => {
     const name = person.displayName || person.username
     const initials = getInitials(name)
-    return { ...person, name, initials, avatarStyle: getAvatarColor(initials) }
+    return { ...person, name, initials, avatarStyle: getAvatarStyle(initials) }
   })
   const visibleCollaborators = collaborators.slice(0, MAX_STACKED_COLLABORATORS)
   const hiddenCollaborators = collaborators.length - visibleCollaborators.length
   const onlineCount = collaborators.length + 1
 
   return (
-    <header className="z-30 flex h-[calc(3.5rem+env(safe-area-inset-top,0px))] shrink-0 select-none items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 pt-[env(safe-area-inset-top,0px)] text-slate-800 shadow-xs dark:border-slate-800/90 dark:bg-[#080e1a] dark:text-slate-100">
+    <header className="z-30 flex h-[calc(3.5rem+env(safe-area-inset-top,0px))] shrink-0 select-none items-center justify-between gap-4 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] text-foreground shadow-xs">
       <div className="flex min-w-0 items-center gap-3">
-        <Button
-          asChild
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-        >
+        <Button asChild variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
           <Link to={ROUTES.projects} aria-label={t('designerHeader.backToProjects')}>
             <ArrowLeft size={16} />
           </Link>
         </Button>
         <FineLogo size={23} />
-        <div className="min-w-0 border-l border-slate-200 pl-3 dark:border-slate-700">
-          <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{projectName}</p>
-          <p className="truncate text-[10px] text-slate-500">{screenName ?? t('designerHeader.untitledScreen')}</p>
+        <div className="min-w-0 border-l border-border pl-3">
+          <p className="truncate text-sm font-semibold text-foreground">{projectName}</p>
+          <p className="truncate text-3xs text-muted-foreground">{screenName ?? t('designerHeader.untitledScreen')}</p>
         </div>
       </div>
 
@@ -170,10 +167,10 @@ export function DesignerHeader({
               size="sm"
               onClick={onToggleSimulator}
               className={cn(
-                'h-7 gap-1.5 px-2 text-[10.5px] font-medium transition-all shadow-none',
+                'h-7 gap-1.5 px-2 text-2xs font-medium transition-all shadow-none',
                 simulatorEnabled
-                  ? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-500 hover:border-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-[#0c1424] dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:hover:text-white',
+                  ? 'border-success bg-success text-success-foreground hover:bg-success/90 hover:border-success/90'
+                  : 'border-border bg-card text-foreground/80 hover:border-muted-foreground/30 hover:bg-muted hover:text-foreground',
               )}
               title={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
               aria-label={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
@@ -183,7 +180,7 @@ export function DesignerHeader({
                 size={12}
                 className={cn(
                   simulatorEnabled && simulatorStatus === 'loading' && 'animate-pulse',
-                  simulatorEnabled ? 'text-white' : 'text-slate-400 dark:text-slate-500',
+                  simulatorEnabled ? 'text-success-foreground' : 'text-muted-foreground',
                 )}
               />
               <span className="text-sm leading-none">{t('designerHeader.simulator')}</span>
@@ -191,12 +188,12 @@ export function DesignerHeader({
                 className={cn(
                   'h-1.5 w-1.5 rounded-full',
                   simulatorStatus === 'error'
-                    ? 'bg-rose-400'
+                    ? 'bg-destructive'
                     : simulatorEnabled && simulatorStatus === 'connected'
-                      ? 'bg-emerald-200'
+                      ? 'bg-success-foreground/80'
                       : simulatorEnabled
-                        ? 'bg-emerald-300'
-                        : 'bg-slate-300 dark:bg-slate-600',
+                        ? 'bg-success-foreground/60'
+                        : 'bg-muted-foreground/40',
                 )}
               />
             </Button>
@@ -206,15 +203,17 @@ export function DesignerHeader({
         {/* 1. Cloud Save Status / Publication Dropdown */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-sm"
               className={cn(
-                'relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                'relative shrink-0 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-0',
                 saveFailed
-                  ? 'border border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-400'
+                  ? 'border border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/10 hover:text-destructive'
                   : isAutosaving
-                    ? 'border border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400'
-                    : 'border border-emerald-200/90 bg-emerald-50/80 text-emerald-600 hover:bg-emerald-100/80 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-400',
+                    ? 'border border-warning/30 bg-warning/10 text-warning hover:bg-warning/10 hover:text-warning'
+                    : 'border border-success/30 bg-success/10 text-success hover:bg-success/15 hover:text-success',
               )}
               title={saveStatusLabel}
               aria-label={saveStatusLabel}
@@ -226,17 +225,17 @@ export function DesignerHeader({
               ) : (
                 <Cloud size={16} strokeWidth={2} />
               )}
-            </button>
+            </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 p-1.5">
             <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs">
               <SaveStatusIcon
                 size={14}
                 className={
-                  saveFailed ? 'text-rose-500' : isAutosaving ? 'animate-spin text-amber-500' : 'text-emerald-500'
+                  saveFailed ? 'text-destructive' : isAutosaving ? 'animate-spin text-warning' : 'text-success'
                 }
               />
-              <span className="font-medium text-slate-700 dark:text-slate-300">{saveStatusLabel}</span>
+              <span className="font-medium text-foreground/80">{saveStatusLabel}</span>
             </div>
             {(canPublish || (publishedAt && projectId)) && <DropdownMenuSeparator />}
             {canPublish && onPublish && (
@@ -261,7 +260,7 @@ export function DesignerHeader({
         </DropdownMenu>
 
         {/* Divider */}
-        <div className="h-4 w-[1px] bg-slate-200/90 dark:bg-slate-700/80" aria-hidden="true" />
+        <div className="h-4 w-px bg-border" aria-hidden="true" />
 
         {/* 2. User Avatar */}
         <DropdownMenu>
@@ -270,7 +269,7 @@ export function DesignerHeader({
               type="button"
               variant="ghost"
               className={cn(
-                'h-9 shrink-0 gap-0 rounded-full hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-primary/40 dark:hover:bg-slate-800 transition-colors',
+                'h-9 shrink-0 gap-0 rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors',
                 collaborators.length > 0 ? 'px-1.5 py-0' : 'p-0.5 w-9',
               )}
               aria-label={
@@ -283,28 +282,29 @@ export function DesignerHeader({
               <div className="flex items-center -space-x-2" aria-hidden="true">
                 <span
                   data-slot="avatar"
-                  className="relative z-30 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#7928ca] via-[#8b5cf6] to-[#2563eb] text-[10px] font-bold text-white shadow-xs dark:border-[#080e1a]"
+                  className="relative z-30 flex h-7 w-7 items-center justify-center rounded-full border-2 border-card text-3xs font-bold text-primary-foreground shadow-xs"
+                  style={{ backgroundImage: USER_AVATAR_GRADIENT }}
                   title={user?.displayName || user?.username}
                 >
                   {userInitials}
-                  <span className="absolute right-0 bottom-0 h-2 w-2 rounded-full border border-white bg-emerald-500 dark:border-[#080e1a]" />
+                  <span className="absolute right-0 bottom-0 h-2 w-2 rounded-full border border-card bg-success" />
                 </span>
                 {visibleCollaborators.map((person, index) => (
                   <span
                     key={person.id}
                     data-slot="avatar"
                     title={person.name}
-                    style={{ zIndex: 20 - index }}
-                    className={`relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-[10px] font-semibold shadow-xs dark:border-[#080e1a] ${person.avatarStyle.bg} ${person.avatarStyle.text}`}
+                    style={{ zIndex: 20 - index, ...person.avatarStyle }}
+                    className="relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-card text-3xs font-semibold shadow-xs"
                   >
                     {person.initials}
-                    <span className="absolute right-0 bottom-0 h-2 w-2 rounded-full border border-white bg-emerald-500 dark:border-[#080e1a]" />
+                    <span className="absolute right-0 bottom-0 h-2 w-2 rounded-full border border-card bg-success" />
                   </span>
                 ))}
                 {hiddenCollaborators > 0 && (
                   <span
                     data-slot="avatar"
-                    className="relative z-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-[10px] font-bold text-slate-700 shadow-xs dark:border-[#080e1a] dark:bg-slate-800 dark:text-slate-200"
+                    className="relative z-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-muted text-3xs font-bold text-foreground/80 shadow-xs"
                   >
                     +{hiddenCollaborators}
                   </span>
@@ -314,9 +314,12 @@ export function DesignerHeader({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 p-2">
             <div className="flex items-center gap-2.5 px-2 py-1.5">
-              <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#7928ca] via-[#8b5cf6] to-[#2563eb] text-xs font-bold text-white shadow-xs">
+              <span
+                className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-primary-foreground shadow-xs"
+                style={{ backgroundImage: USER_AVATAR_GRADIENT }}
+              >
                 {userInitials}
-                <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0c1424]" />
+                <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-success ring-2 ring-popover" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-foreground">
@@ -325,13 +328,11 @@ export function DesignerHeader({
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <Badge
                     variant="outline"
-                    className="h-4 px-1.5 text-[10px] font-medium border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300"
+                    className="h-4 px-1.5 text-3xs font-medium border-border bg-muted text-foreground/80"
                   >
                     {getRoleLabel(t, user?.role || 'ADMIN')}
                   </Badge>
-                  <span className="text-[10px] text-muted-foreground truncate">
-                    ({t('common.you', 'Bạn')})
-                  </span>
+                  <span className="text-3xs text-muted-foreground truncate">({t('common.you', 'Bạn')})</span>
                 </div>
               </div>
             </div>
@@ -339,12 +340,12 @@ export function DesignerHeader({
             {collaborators.length > 0 && (
               <>
                 <DropdownMenuSeparator className="my-1.5" />
-                <div className="flex items-center justify-between px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                <div className="flex items-center justify-between px-2 py-1 text-2xs font-semibold text-muted-foreground uppercase tracking-wider">
                   <span className="flex items-center gap-1.5">
-                    <Users size={12} className="text-emerald-500" />
+                    <Users size={12} className="text-success" />
                     {t('designerHeader.onlineNow')}
                   </span>
-                  <Badge variant="outline" className="h-4 px-1 text-[9px]">
+                  <Badge variant="outline" className="h-4 px-1 text-3xs">
                     {onlineCount}
                   </Badge>
                 </div>
@@ -357,18 +358,16 @@ export function DesignerHeader({
                         className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-xs hover:bg-muted/70 transition-colors"
                       >
                         <span
-                          className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${person.avatarStyle.bg} ${person.avatarStyle.text}`}
+                          className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-3xs font-semibold"
+                          style={person.avatarStyle}
                         >
                           {initials}
-                          <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-1 ring-white dark:ring-[#0c1424]" />
+                          <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-success ring-1 ring-popover" />
                         </span>
                         <div className="min-w-0 flex-1">
                           <span className="block truncate font-medium text-foreground text-xs">{name}</span>
                           {person.role && (
-                            <Badge
-                              variant="outline"
-                              className="h-4 px-1.5 text-[9px] font-normal border-slate-200 dark:border-slate-700 mt-0.5"
-                            >
+                            <Badge variant="outline" className="h-4 px-1.5 text-3xs font-normal border-border mt-0.5">
                               {getRoleLabel(t, person.role)}
                             </Badge>
                           )}
@@ -383,7 +382,7 @@ export function DesignerHeader({
         </DropdownMenu>
 
         {/* Divider */}
-        <div className="h-4 w-[1px] bg-slate-200/90 dark:bg-slate-700/80" aria-hidden="true" />
+        <div className="h-4 w-px bg-border" aria-hidden="true" />
 
         {/* 3. GripVertical Menu */}
         <DropdownMenu>
@@ -392,7 +391,7 @@ export function DesignerHeader({
               type="button"
               variant="ghost"
               size="icon"
-              className="h-8 w-8 bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white transition-colors"
+              className="h-8 w-8 bg-muted/90 text-foreground/80 hover:bg-secondary/80 hover:text-foreground transition-colors"
               title={t('designerHeader.optionsMenu')}
               aria-label={t('designerHeader.optionsMenu')}
             >
@@ -409,9 +408,9 @@ export function DesignerHeader({
               >
                 <span className="flex items-center gap-2">
                   {projectStatus === 'RUNNING' ? (
-                    <Square size={13} className="text-rose-500" fill="currentColor" />
+                    <Square size={13} className="text-destructive" fill="currentColor" />
                   ) : (
-                    <Play size={13} className="text-emerald-500" fill="currentColor" />
+                    <Play size={13} className="text-success" fill="currentColor" />
                   )}
                   <span>
                     {projectStatus === 'RUNNING' ? t('designerHeader.stopProject') : t('designerHeader.startProject')}
@@ -419,7 +418,7 @@ export function DesignerHeader({
                 </span>
                 <Badge
                   variant={projectStatus === 'RUNNING' ? 'destructive' : 'secondary'}
-                  className="h-5 px-1.5 text-[10px]"
+                  className="h-5 px-1.5 text-3xs"
                 >
                   {projectStatus === 'RUNNING' ? t('projects.status.running') : t('projects.status.stopped')}
                 </Badge>
@@ -441,18 +440,18 @@ export function DesignerHeader({
                     className="flex items-center justify-between w-full"
                   >
                     <span className="flex items-center gap-2">
-                      <MonitorPlay size={14} className="text-blue-500" />
+                      <MonitorPlay size={14} className="text-primary" />
                       <span>{t('designerHeader.runtime')}</span>
                     </span>
-                    <span className="text-[10px] text-muted-foreground">{t('designerHeader.opensInNewTab')}</span>
+                    <span className="text-3xs text-muted-foreground">{t('designerHeader.opensInNewTab')}</span>
                   </Link>
                 ) : (
                   <div className="flex items-center justify-between w-full opacity-60">
                     <span className="flex items-center gap-2">
-                      <MonitorPlay size={14} className="text-slate-400" />
+                      <MonitorPlay size={14} className="text-muted-foreground" />
                       <span>{t('designerHeader.runtime')}</span>
                     </span>
-                    <span className="text-[10px] text-muted-foreground">{t('designerHeader.notPublished')}</span>
+                    <span className="text-3xs text-muted-foreground">{t('designerHeader.notPublished')}</span>
                   </div>
                 )}
               </DropdownMenuItem>
@@ -496,9 +495,7 @@ export function DesignerHeader({
               <DropdownMenuSubTrigger className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer">
                 <Globe size={14} />
                 <span className="flex-1">{t('common.language')}</span>
-                <span className="text-[11px] text-muted-foreground mr-1 uppercase font-semibold">
-                  {currentLang.code}
-                </span>
+                <span className="text-2xs text-muted-foreground mr-1 uppercase font-semibold">{currentLang.code}</span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="w-40 p-1">
                 {SUPPORTED_LANGUAGES.map((lang) => (
@@ -523,14 +520,10 @@ export function DesignerHeader({
               className="flex items-center justify-between px-2.5 py-2 text-xs cursor-pointer"
             >
               <span className="flex items-center gap-2">
-                {isDarkMode ? (
-                  <Sun size={14} className="text-amber-500" />
-                ) : (
-                  <Moon size={14} className="text-blue-500" />
-                )}
+                {isDarkMode ? <Sun size={14} className="text-warning" /> : <Moon size={14} className="text-primary" />}
                 <span>{t('designerHeader.theme')}</span>
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-2xs text-muted-foreground">
                 {isDarkMode ? t('designerHeader.themeDark') : t('designerHeader.themeLight')}
               </span>
             </DropdownMenuItem>

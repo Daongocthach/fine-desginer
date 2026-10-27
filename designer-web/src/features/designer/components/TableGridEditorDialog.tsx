@@ -667,7 +667,7 @@ function GridEditorBody({
     GUTTER_WIDTH +
     model.columns.reduce((sum, column) => sum + columnWidth(column.width), 0) +
     (canAddColumn ? ADD_COLUMN_WIDTH : 0)
-  const sectionTitle = 'text-[11px] font-semibold uppercase tracking-wider text-muted-foreground'
+  const sectionTitle = 'text-2xs font-semibold uppercase tracking-wider text-muted-foreground'
   const panelCard = 'space-y-2.5 rounded-lg border border-border bg-background/60 p-3'
   const tabClass =
     'h-full w-full gap-1.5 rounded-none border-b-2 border-transparent bg-transparent px-2 text-xs font-medium text-muted-foreground hover:text-foreground data-[state=active]:border-primary data-[state=active]:font-semibold data-[state=active]:text-primary'
@@ -699,7 +699,7 @@ function GridEditorBody({
             </span>
             <DialogTitle className="min-w-0 flex-1 truncate text-base">{t('designer.tableGrid.title')}</DialogTitle>
             {dirty && (
-              <span className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+              <span className="shrink-0 rounded-full bg-warning/15 px-2.5 py-0.5 text-2xs font-medium text-warning">
                 {t('designer.tableGrid.unsaved')}
               </span>
             )}
@@ -772,7 +772,7 @@ function GridEditorBody({
                 >
                   <Eraser size={14} />
                 </ToolButton>
-                <div className="ml-auto flex items-center gap-2 pl-2 pr-1 text-[11px] text-muted-foreground">
+                <div className="ml-auto flex items-center gap-2 pl-2 pr-1 text-2xs text-muted-foreground">
                   <span className="whitespace-nowrap">
                     {t('designer.tableGrid.stats', { rows: model.rows.length, columns: model.columns.length })}
                   </span>
@@ -786,9 +786,9 @@ function GridEditorBody({
               </div>
 
               <div ref={gridFrameRef} className="relative min-h-0 flex-1">
-                <div className="h-full overflow-auto rounded-lg border border-border bg-white shadow-inner">
+                <div className="h-full overflow-auto rounded-lg border border-border bg-hmi-surface shadow-inner">
                   <table
-                    className="border-collapse text-slate-700"
+                    className="border-collapse text-hmi-text-secondary"
                     style={{ width: tableWidth, tableLayout: 'fixed', fontSize: bodyFontSize(viewConfig) }}
                   >
                     <colgroup>
@@ -802,7 +802,7 @@ function GridEditorBody({
                       <tr style={{ height: layout.headerHeight, background: headerBackground, color: headerColor }}>
                         <th
                           scope="col"
-                          className="relative border border-slate-200 bg-slate-100 text-[10px] font-medium text-slate-400"
+                          className="relative border border-hmi-border-subtle bg-hmi-surface-muted text-3xs font-medium text-hmi-neutral"
                           style={{ borderColor: gridLinesColor }}
                         >
                           #
@@ -878,16 +878,18 @@ function GridEditorBody({
                             className="border p-0"
                             style={{ borderColor: gridLinesColor, background: headerBackground }}
                           >
-                            <button
+                            <Button
                               type="button"
+                              variant={null}
+                              size={null}
                               onClick={() => insertColumn(model.columns.length)}
                               aria-label={t('designer.tableGrid.addColumn')}
                               title={t('designer.tableGrid.addColumn')}
-                              className="flex h-full w-full cursor-pointer items-center justify-center opacity-50 transition-opacity hover:bg-primary/10 hover:text-primary hover:opacity-100"
+                              className="h-full w-full rounded-none opacity-50 transition-opacity hover:bg-primary/10 hover:text-primary hover:opacity-100"
                               style={{ color: headerColor }}
                             >
                               <Plus size={14} aria-hidden="true" />
-                            </button>
+                            </Button>
                           </th>
                         )}
                       </tr>
@@ -912,7 +914,7 @@ function GridEditorBody({
                               startReorder(event, 'row', rowIndex)
                             }}
                             className={cn(
-                              'relative cursor-grab touch-none select-none border bg-slate-100 text-center text-[10px] font-medium text-slate-400 transition-colors hover:bg-slate-200/70 active:cursor-grabbing',
+                              'relative cursor-grab touch-none select-none border bg-hmi-surface-muted text-center text-3xs font-medium text-hmi-neutral transition-colors hover:bg-hmi-border-subtle/70 active:cursor-grabbing',
                               focus.row === rowIndex && 'bg-primary/15 font-semibold text-primary hover:bg-primary/20',
                               drag?.kind === 'row' &&
                                 drag.over === rowIndex &&
@@ -967,21 +969,23 @@ function GridEditorBody({
                                 }}
                               >
                                 {binding?.tagId ? (
-                                  <button
+                                  <Button
                                     id={inputId(rowIndex, columnIndex)}
                                     type="button"
+                                    variant={null}
+                                    size={null}
                                     onFocus={() => setFocus({ row: rowIndex, column: columnIndex })}
                                     onClick={() => setFocus({ row: rowIndex, column: columnIndex })}
                                     onKeyDown={(event) => handleKeyDown(event, rowIndex, columnIndex)}
                                     onPaste={(event) => handlePaste(event, rowIndex, columnIndex)}
                                     aria-label={`${label}: ${tag?.name ?? binding.tagId}`}
-                                    className="flex h-full w-full min-w-0 cursor-pointer items-center px-1.5 text-left outline-none focus:bg-primary/5"
+                                    className="h-full w-full min-w-0 justify-start rounded-none px-1.5 text-left font-normal outline-none focus:bg-primary/5 focus-visible:ring-0 focus-visible:ring-offset-0"
                                   >
                                     <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[0.88em] font-medium leading-tight text-primary">
                                       <Link2 size={11} aria-hidden="true" className="shrink-0" />
                                       <span className="truncate">{tag?.name ?? binding.tagId}</span>
                                     </span>
-                                  </button>
+                                  </Button>
                                 ) : (
                                   <input
                                     id={inputId(rowIndex, columnIndex)}
@@ -1000,7 +1004,7 @@ function GridEditorBody({
                           })}
                           {canAddColumn && (
                             <td
-                              className="border bg-slate-50"
+                              className="border bg-hmi-surface-muted/50"
                               style={{ borderColor: gridLinesColor }}
                               aria-hidden="true"
                             />
@@ -1011,34 +1015,36 @@ function GridEditorBody({
                         <tr style={{ height: Math.max(layout.rowHeight, 30) }}>
                           <th
                             scope="row"
-                            className="border bg-slate-100"
+                            className="border bg-hmi-surface-muted"
                             style={{ borderColor: gridLinesColor }}
                             aria-hidden="true"
                           />
                           <td
                             colSpan={model.columns.length}
-                            className="border bg-slate-50 p-0"
+                            className="border bg-hmi-surface-muted/50 p-0"
                             style={{ borderColor: gridLinesColor }}
                           >
-                            <button
+                            <Button
                               type="button"
+                              variant={null}
+                              size={null}
                               onClick={() => insertRow(model.rows.length)}
                               aria-label={t('designer.properties.tagTable.addRow')}
                               title={t('designer.properties.tagTable.addRow')}
-                              className="flex h-full w-full cursor-pointer items-center gap-1.5 px-3 text-xs font-medium text-slate-400 transition-colors hover:bg-primary/10 hover:text-primary"
+                              className="h-full w-full justify-start gap-1.5 rounded-none px-3 text-xs font-medium text-hmi-neutral transition-colors hover:bg-primary/10 hover:text-primary"
                             >
                               <Plus size={14} aria-hidden="true" />
                               <span aria-hidden="true">{t('designer.properties.tagTable.addRow')}</span>
                               {model.rows.length === 0 && (
-                                <span aria-hidden="true" className="font-normal text-slate-400">
+                                <span aria-hidden="true" className="font-normal text-hmi-neutral">
                                   · {t('designer.tableGrid.emptyRows')}
                                 </span>
                               )}
-                            </button>
+                            </Button>
                           </td>
                           {canAddColumn && (
                             <td
-                              className="border bg-slate-50"
+                              className="border bg-hmi-surface-muted/50"
                               style={{ borderColor: gridLinesColor }}
                               aria-hidden="true"
                             />
@@ -1099,7 +1105,7 @@ function GridEditorBody({
                   {t('designer.tableGrid.pasteLimit')}
                 </p>
               )}
-              <p className="flex items-start gap-1.5 text-[11px] leading-snug text-muted-foreground">
+              <p className="flex items-start gap-1.5 text-2xs leading-snug text-muted-foreground">
                 <Keyboard size={13} aria-hidden="true" className="mt-px shrink-0" />
                 <span>{t('designer.tableGrid.shortcuts')}</span>
               </p>
@@ -1132,7 +1138,7 @@ function GridEditorBody({
                           <h3 className={sectionTitle}>{t('designer.tableGrid.cellSection')}</h3>
                           <span
                             role="status"
-                            className="min-w-0 truncate rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+                            className="min-w-0 truncate rounded-md bg-primary/10 px-2 py-0.5 text-2xs font-medium text-primary"
                           >
                             {focusedCellLabel}
                           </span>
@@ -1214,7 +1220,7 @@ function GridEditorBody({
                       <section className={panelCard} aria-label={t('designer.tableGrid.columnSection')}>
                         <div className="flex items-center justify-between gap-2">
                           <h3 className={sectionTitle}>{t('designer.tableGrid.columnSection')}</h3>
-                          <span className="min-w-0 truncate rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium">
+                          <span className="min-w-0 truncate rounded-md bg-muted px-2 py-0.5 text-2xs font-medium">
                             {focusedColumn.label || focus.column + 1}
                           </span>
                         </div>
@@ -1322,8 +1328,9 @@ function GridEditorBody({
                             const used = usedTagIds.has(tag.id)
                             return (
                               <li key={tag.id}>
-                                <button
+                                <Button
                                   type="button"
+                                  variant="ghost"
                                   draggable
                                   onDragStart={(event) => {
                                     event.dataTransfer.setData(TAG_DRAG_MIME, tag.id)
@@ -1332,8 +1339,8 @@ function GridEditorBody({
                                   onClick={() => bindFocused(tag.id, true)}
                                   title={t('designer.tableGrid.tagItemHint')}
                                   className={cn(
-                                    'flex w-full cursor-grab items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted active:cursor-grabbing',
-                                    current && 'bg-primary/10 text-primary hover:bg-primary/15',
+                                    'h-auto w-full cursor-grab justify-start gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-normal transition-colors hover:bg-muted active:scale-100 active:cursor-grabbing',
+                                    current && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary',
                                   )}
                                 >
                                   <GripVertical
@@ -1343,7 +1350,7 @@ function GridEditorBody({
                                   />
                                   <span className="min-w-0 flex-1 truncate font-mono">{tag.name}</span>
                                   {tag.unit && (
-                                    <span className="shrink-0 text-[10px] text-muted-foreground">{tag.unit}</span>
+                                    <span className="shrink-0 text-3xs text-muted-foreground">{tag.unit}</span>
                                   )}
                                   {used && (
                                     <Link2
@@ -1353,7 +1360,7 @@ function GridEditorBody({
                                       className="shrink-0 text-primary"
                                     />
                                   )}
-                                </button>
+                                </Button>
                               </li>
                             )
                           })}
@@ -1364,7 +1371,7 @@ function GridEditorBody({
                           )}
                         </ul>
                       )}
-                      <p className="text-[11px] leading-snug text-muted-foreground">
+                      <p className="text-2xs leading-snug text-muted-foreground">
                         {t('designer.tableGrid.tagItemHint')}
                       </p>
                     </>

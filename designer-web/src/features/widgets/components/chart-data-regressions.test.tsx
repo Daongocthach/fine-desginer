@@ -46,7 +46,7 @@ describe('chart data regressions', () => {
     )
     fireEvent.mouseEnter(container.querySelector('path')!)
     rerender(<PieChartWidget widget={widget} values={{ a: 50, b: 50 }} runtime />)
-    expect(container.querySelector('.text-primary')?.textContent).toBe('50.0%')
+    expect(container.querySelector('.text-hmi-accent')?.textContent).toBe('50.0%')
   })
   it('requires both scatter coordinates and accepts zero', () => {
     const widget = chart('SCATTER_CHART')
@@ -127,7 +127,7 @@ describe('chart data regressions', () => {
     )
     fireEvent.mouseEnter(container.querySelector('circle')!)
     rerender(<ScatterChartWidget widget={widget} values={{ a_x: 30, a_y: 40 }} runtime />)
-    expect(container.querySelector('.text-slate-300')?.textContent).toContain('X: 30, Y: 40')
+    expect(container.querySelector('.text-hmi-border')?.textContent).toContain('X: 30, Y: 40')
   })
 
   it('honors disabling trend points and shrinking the history limit', () => {

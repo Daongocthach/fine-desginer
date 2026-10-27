@@ -176,7 +176,7 @@ export function DataTableDesign({
           )}
           {lastRun?.error && <FormErrorAlert message={lastRun.error} className="p-2 text-xs" />}
           {lastRun?.result && (
-            <p role="status" className="text-[11px] text-emerald-700 dark:text-emerald-400">
+            <p role="status" className="text-2xs text-success">
               {t('designer.dataTable.runSummary', {
                 count: lastRun.result.rowCount,
                 columns: lastRun.result.columns.length,
@@ -294,7 +294,7 @@ function ColumnRow({
         />
       </div>
       <div className="flex items-center gap-1.5 pl-1">
-        <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-muted-foreground" title={column.key}>
+        <span className="min-w-0 flex-1 truncate font-mono text-3xs text-muted-foreground" title={column.key}>
           {column.key}
         </span>
         <div className="w-24 shrink-0">

@@ -81,7 +81,7 @@ export function CollaboratorsOverlay({ canvasRef, scrollportRef, zoom }: Collabo
               return (
                 <div
                   key={id}
-                  className="absolute rounded-[2px] border-2"
+                  className="absolute rounded-sm border-2"
                   style={{
                     left: widget.x * zoom - 1,
                     top: widget.y * zoom - 1,
@@ -93,7 +93,7 @@ export function CollaboratorsOverlay({ canvasRef, scrollportRef, zoom }: Collabo
                 >
                   {index === 0 && (
                     <span
-                      className="absolute -top-5 left-[-2px] max-w-40 truncate rounded-t-sm px-1.5 py-0.5 text-[10px] leading-none font-medium text-white"
+                      className="absolute -top-5 left-[-2px] max-w-40 truncate rounded-t-sm px-1.5 py-0.5 text-3xs leading-none font-medium text-primary-foreground"
                       style={{ backgroundColor: color }}
                     >
                       {name}
@@ -117,7 +117,7 @@ export function CollaboratorsOverlay({ canvasRef, scrollportRef, zoom }: Collabo
                   />
                 </svg>
                 <span
-                  className="absolute top-4 left-3.5 max-w-44 truncate rounded-md px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-white shadow-sm"
+                  className="absolute top-4 left-3.5 max-w-44 truncate rounded-md px-2 py-0.5 text-2xs font-medium whitespace-nowrap text-primary-foreground shadow-sm"
                   style={{ backgroundColor: color }}
                 >
                   {name}

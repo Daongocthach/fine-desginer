@@ -11,7 +11,12 @@ import {
   Unlink2,
   X,
 } from 'lucide-react'
-import { INSPECTOR_FIELD_CLASS, INSPECTOR_LABEL_CLASS, INSPECTOR_PAIR_CLASS } from './inspector-styles'
+import {
+  INSPECTOR_FIELD_CLASS,
+  INSPECTOR_LABEL_CLASS,
+  INSPECTOR_PAIR_CLASS,
+  INSPECTOR_ROW_LABEL_CLASS,
+} from './inspector-styles'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
@@ -481,69 +486,79 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
         <label className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.direction')}</label>
         <div className="flex items-center gap-1.5">
           <div className="flex flex-1 h-8 items-center rounded-lg border border-input/70 bg-field/40 p-0.5">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size={null}
               onClick={() => setLayout({ mode: 'flex', direction: 'row', wrap: false })}
               title={t('designer.autoLayout.directionRow')}
               className={cn(
-                'flex h-7 flex-1 items-center justify-center rounded-lg cursor-pointer transition-all',
+                'h-7 flex-1 transition-all active:scale-100',
                 mode === 'flex' && direction === 'row' && !wrap
-                  ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
+                  ? 'bg-primary/10 text-primary border border-primary/25 font-semibold shadow-2xs hover:bg-primary/10 hover:text-primary'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
               )}
             >
               <FlexRowIcon />
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size={null}
               onClick={() => setLayout({ mode: 'flex', direction: 'column', wrap: false })}
               title={t('designer.autoLayout.directionColumn')}
               className={cn(
-                'flex h-7 flex-1 items-center justify-center rounded-lg cursor-pointer transition-all',
+                'h-7 flex-1 transition-all active:scale-100',
                 mode === 'flex' && direction === 'column'
-                  ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
+                  ? 'bg-primary/10 text-primary border border-primary/25 font-semibold shadow-2xs hover:bg-primary/10 hover:text-primary'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
               )}
             >
               <FlexColumnIcon />
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size={null}
               onClick={() => setLayout({ mode: 'flex', wrap: true })}
               title={t('designer.autoLayout.wrap')}
               className={cn(
-                'flex h-7 flex-1 items-center justify-center rounded-lg cursor-pointer transition-all',
+                'h-7 flex-1 transition-all active:scale-100',
                 mode === 'flex' && wrap
-                  ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
+                  ? 'bg-primary/10 text-primary border border-primary/25 font-semibold shadow-2xs hover:bg-primary/10 hover:text-primary'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
               )}
             >
               <FlexWrapIcon />
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size={null}
               onClick={() => setLayout({ mode: 'grid' })}
               title={t('designer.autoLayout.modeGrid')}
               className={cn(
-                'flex h-7 flex-1 items-center justify-center rounded-lg cursor-pointer transition-all',
+                'h-7 flex-1 transition-all active:scale-100',
                 mode === 'grid'
-                  ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 font-semibold shadow-2xs'
+                  ? 'bg-primary/10 text-primary border border-primary/25 font-semibold shadow-2xs hover:bg-primary/10 hover:text-primary'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
               )}
             >
               <GridLayoutIcon />
-            </button>
+            </Button>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={() => setLayout({ wrap: !wrap })}
             title={t('designer.inspector.fields.wrapChildren')}
             aria-label={t('designer.inspector.fields.wrapChildren')}
             aria-pressed={wrap}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+            className="shrink-0 border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors active:scale-100"
           >
             <ReverseDirectionIcon />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -554,7 +569,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
           <div className="grid flex-1 grid-cols-2 gap-2">
             {/* W control */}
             <div className="flex h-8.5 items-center rounded-lg border border-input/80 bg-field/70 pl-2 pr-0 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field overflow-hidden">
-              <span className="mr-1 text-[11px] font-semibold text-muted-foreground shrink-0 select-none">W</span>
+              <span className="mr-1 text-2xs font-semibold text-muted-foreground shrink-0 select-none">W</span>
               <input
                 type="number"
                 step="0.1"
@@ -564,28 +579,32 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
                 className="w-11 bg-transparent font-mono text-xs text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
               <div className="flex h-full w-4 shrink-0 flex-col border-l border-input/60">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size={null}
                   tabIndex={-1}
                   onClick={() => setWidth(round1Dec(widget.width + 1))}
-                  className="flex flex-1 items-center justify-center text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10"
+                  className="h-auto flex-1 rounded-none p-0 active:scale-100 text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10"
                   aria-label={t('common.increaseValue')}
                 >
                   <ChevronUp size={9} strokeWidth={2.5} />
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="ghost"
+                  size={null}
                   tabIndex={-1}
                   disabled={widget.width <= 1}
                   onClick={() => setWidth(Math.max(1, round1Dec(widget.width - 1)))}
-                  className="flex flex-1 items-center justify-center border-t border-input/60 text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25"
+                  className="h-auto flex-1 rounded-none p-0 active:scale-100 border-t border-input/60 text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25"
                   aria-label={t('common.decreaseValue')}
                 >
                   <ChevronDown size={9} strokeWidth={2.5} />
-                </button>
+                </Button>
               </div>
               <Select value={widthMode} onValueChange={(val) => setSizeMode('width', val as LayoutSizeMode)}>
-                <SelectTrigger className="ml-0.5 h-6 border-0 bg-transparent px-1 text-[11px] font-medium text-muted-foreground hover:text-foreground focus:ring-0 shadow-none">
+                <SelectTrigger className="ml-0.5 h-6 border-0 bg-transparent px-1 text-2xs font-medium text-muted-foreground hover:text-foreground focus:ring-0 shadow-none">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="text-xs">
@@ -596,7 +615,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
             </div>
             {/* H control */}
             <div className="flex h-8.5 items-center rounded-lg border border-input/80 bg-field/70 pl-2 pr-0 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field overflow-hidden">
-              <span className="mr-1 text-[11px] font-semibold text-muted-foreground shrink-0 select-none">H</span>
+              <span className="mr-1 text-2xs font-semibold text-muted-foreground shrink-0 select-none">H</span>
               <input
                 type="number"
                 step="0.1"
@@ -606,28 +625,32 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
                 className="w-11 bg-transparent font-mono text-xs text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
               <div className="flex h-full w-4 shrink-0 flex-col border-l border-input/60">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size={null}
                   tabIndex={-1}
                   onClick={() => setHeight(round1Dec(widget.height + 1))}
-                  className="flex flex-1 items-center justify-center text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10"
+                  className="h-auto flex-1 rounded-none p-0 active:scale-100 text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10"
                   aria-label={t('common.increaseValue')}
                 >
                   <ChevronUp size={9} strokeWidth={2.5} />
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="ghost"
+                  size={null}
                   tabIndex={-1}
                   disabled={widget.height <= 1}
                   onClick={() => setHeight(Math.max(1, round1Dec(widget.height - 1)))}
-                  className="flex flex-1 items-center justify-center border-t border-input/60 text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25"
+                  className="h-auto flex-1 rounded-none p-0 active:scale-100 border-t border-input/60 text-muted-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25"
                   aria-label={t('common.decreaseValue')}
                 >
                   <ChevronDown size={9} strokeWidth={2.5} />
-                </button>
+                </Button>
               </div>
               <Select value={heightMode} onValueChange={(val) => setSizeMode('height', val as LayoutSizeMode)}>
-                <SelectTrigger className="ml-0.5 h-6 border-0 bg-transparent px-1 text-[11px] font-medium text-muted-foreground hover:text-foreground focus:ring-0 shadow-none">
+                <SelectTrigger className="ml-0.5 h-6 border-0 bg-transparent px-1 text-2xs font-medium text-muted-foreground hover:text-foreground focus:ring-0 shadow-none">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="text-xs">
@@ -667,15 +690,17 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
               [0, 1, 2].map((c) => {
                 const active = currentRow === r && currentCol === c
                 return (
-                  <button
+                  <Button
                     key={`${r}-${c}`}
                     type="button"
+                    variant="ghost"
+                    size={null}
                     onClick={() => handleMatrixSelect(r, c)}
                     title={`Căn hàng ${r + 1}, cột ${c + 1}`}
                     className={cn(
-                      'flex items-center justify-center rounded transition-all cursor-pointer',
+                      'h-auto rounded p-0 transition-all active:scale-100',
                       active
-                        ? 'bg-blue-100 text-blue-600 dark:bg-blue-950/80 dark:text-blue-400 border border-blue-300/80 shadow-2xs'
+                        ? 'bg-primary/15 text-primary border border-primary/40 shadow-2xs hover:bg-primary/15 hover:text-primary'
                         : 'text-muted-foreground/60 hover:bg-muted/60 hover:text-foreground',
                     )}
                   >
@@ -688,7 +713,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
                     ) : (
                       <span className="block h-1 w-1 rounded-full bg-current" />
                     )}
-                  </button>
+                  </Button>
                 )
               }),
             )}
@@ -697,9 +722,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
 
         {/* Khoảng cách */}
         <div className="flex flex-col justify-between flex-1 h-[68px]">
-          <label className="text-[11px] font-medium text-muted-foreground select-none">
-            {t('designer.autoLayout.gap')}
-          </label>
+          <label className={INSPECTOR_ROW_LABEL_CLASS}>{t('designer.autoLayout.gap')}</label>
           <FigmaNumberField
             prefix={<GapIcon />}
             ariaLabel={t('designer.autoLayout.gap')}
@@ -742,15 +765,17 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
                 }
               />
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-sm"
               onClick={() => setIndividualPadding(true)}
               title={t('designer.inspector.fields.individualPadding')}
               aria-label={t('designer.inspector.fields.individualPadding')}
-              className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+              className="h-8.5 w-8.5 shrink-0 border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors active:scale-100"
             >
               <IndividualSidesIcon />
-            </button>
+            </Button>
           </div>
         ) : (
           <div className="space-y-1.5">
@@ -780,13 +805,15 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
                 onChange={(val) => setLayout({ padding: { ...padding, left: Math.max(0, val) } })}
               />
             </div>
-            <button
+            <Button
               type="button"
+              variant="link"
+              size={null}
               onClick={() => setIndividualPadding(false)}
-              className="text-[10px] text-primary hover:underline cursor-pointer"
+              className="h-auto p-0 text-3xs font-normal"
             >
               {t('designer.inspector.fields.collapsePadding')}
-            </button>
+            </Button>
           </div>
         )}
       </div>

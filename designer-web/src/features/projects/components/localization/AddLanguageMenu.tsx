@@ -81,7 +81,7 @@ export function AddLanguageMenu({ existingLocales, disabled, pending, onAdd }: A
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-semibold text-foreground">{t('localization.worldLanguages')}</span>
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-3xs text-muted-foreground">
                 {t('localization.languageCount', { count: filtered.length })}
               </span>
             </div>
@@ -115,15 +115,15 @@ export function AddLanguageMenu({ existingLocales, disabled, pending, onAdd }: A
                     <span className="flex min-w-0 items-center gap-1.5">
                       <Globe size={13} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                       <span className="truncate font-medium">{language.displayName}</span>
-                      <span className="truncate text-[10px] text-muted-foreground">({language.nativeName})</span>
+                      <span className="truncate text-3xs text-muted-foreground">({language.nativeName})</span>
                     </span>
                     <span className="shrink-0 text-right">
                       {alreadyAdded ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <span className="inline-flex items-center gap-1 text-3xs font-medium text-success">
                           <Check size={11} aria-hidden="true" /> {t('localization.alreadyAdded')}
                         </span>
                       ) : (
-                        <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground">
+                        <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-3xs text-muted-foreground">
                           {language.locale}
                         </code>
                       )}

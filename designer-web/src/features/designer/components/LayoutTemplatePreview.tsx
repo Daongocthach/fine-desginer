@@ -62,7 +62,7 @@ export function LayoutTemplatePreview({
     <div ref={frameRef} className={cn('w-full', className)}>
       <div
         aria-hidden="true"
-        className="pointer-events-none relative mx-auto overflow-hidden rounded-md border border-black/5 bg-slate-100 shadow-sm select-none dark:border-white/10 dark:bg-slate-900"
+        className="pointer-events-none relative mx-auto overflow-hidden rounded-md border border-border bg-muted shadow-sm select-none"
         style={{ width: Math.round(width * scale), height: Math.max(height, 1) }}
       >
         {scale > 0 && (

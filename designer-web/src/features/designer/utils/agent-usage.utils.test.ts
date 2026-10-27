@@ -39,7 +39,7 @@ describe('quotaForModel', () => {
 
   it('colors low quota', () => {
     expect(quotaTone(8)).toBe('text-destructive')
-    expect(quotaTone(25)).toBe('text-amber-600')
+    expect(quotaTone(25)).toBe('text-warning')
     expect(quotaTone(80)).toBe('text-muted-foreground')
   })
 })

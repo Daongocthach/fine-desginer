@@ -17,6 +17,7 @@ import {
 } from '../schemas'
 import { toRegisterPayload } from '../utils/auth.mapper'
 import { AuthTextField } from './AuthTextField'
+import { Button } from '@/common/components/ui/button'
 
 export function RegisterForm() {
   const { t } = useTranslation()
@@ -99,9 +100,9 @@ export function RegisterForm() {
         </p>
       )}
 
-      <button className="login-submit-btn" disabled={isSubmitting} type="submit">
+      <Button className="login-submit-btn" disabled={isSubmitting} type="submit">
         {isSubmitting ? t('auth.creatingAccount') : t('auth.createAccount')}
-      </button>
+      </Button>
 
       <div className="login-card-footer">
         <span>{t('auth.hasAccount')}</span>

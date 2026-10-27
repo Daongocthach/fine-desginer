@@ -87,7 +87,7 @@ function IssueList({ messages }: { messages: string[] }) {
 }
 
 const ERROR_BOX_CLASS_NAME =
-  'flex gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-[11px] leading-4 text-destructive'
+  'flex gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-2xs leading-4 text-destructive'
 
 export function JsonEditorPanel({
   value,
@@ -203,15 +203,13 @@ export function JsonEditorPanel({
           <FileJson size={15} className="shrink-0 text-primary" aria-hidden="true" />
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-foreground">{t('designer.jsonEditor.title')}</p>
-            <p className="truncate text-[10px] text-muted-foreground">{t('designer.jsonEditor.appliesAfterSave')}</p>
+            <p className="truncate text-3xs text-muted-foreground">{t('designer.jsonEditor.appliesAfterSave')}</p>
           </div>
         </div>
         <span
           className={cn(
-            'rounded-full px-2 py-0.5 text-[10px] font-medium',
-            isDirty
-              ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
-              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
+            'rounded-full px-2 py-0.5 text-3xs font-medium',
+            isDirty ? 'bg-warning/15 text-warning' : 'bg-success/15 text-success',
           )}
         >
           {isDirty ? t('designer.unsaved') : t('designer.saved')}
@@ -219,7 +217,7 @@ export function JsonEditorPanel({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
-        <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+        <div className="flex items-center justify-between text-3xs text-muted-foreground">
           <span className="font-mono">{t('designer.jsonEditor.lineCount', { count: lineCount })}</span>
           <span>{t('designer.jsonEditor.formatHint')}</span>
         </div>
@@ -227,7 +225,7 @@ export function JsonEditorPanel({
         {externalChange && (
           <div
             role="status"
-            className="flex items-center justify-between gap-2 rounded-md border border-amber-300/60 bg-amber-50 p-2 text-[11px] leading-4 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+            className="flex items-center justify-between gap-2 rounded-md border border-warning/30 bg-warning/10 p-2 text-2xs leading-4 text-warning"
           >
             <span>{t('designer.jsonEditor.externalChange')}</span>
             <Button type="button" variant="outline" size="xs" onClick={handleReset} disabled={isBusy}>
@@ -240,7 +238,7 @@ export function JsonEditorPanel({
           <pre
             ref={gutterRef}
             aria-hidden="true"
-            className="m-0 select-none overflow-hidden border-r border-input bg-muted/50 px-2 py-2 text-right font-mono text-[11px] leading-5 text-muted-foreground"
+            className="m-0 select-none overflow-hidden border-r border-input bg-muted/50 px-2 py-2 text-right font-mono text-2xs leading-5 text-muted-foreground"
           >
             {lineNumbers}
           </pre>
@@ -261,7 +259,7 @@ export function JsonEditorPanel({
             aria-label={t('designer.jsonEditor.sourceAriaLabel')}
             aria-invalid={liveMessages.length > 0 || saveErrors.length > 0 || undefined}
             aria-describedby={saveErrors.length > 0 ? 'screen-json-error' : undefined}
-            className="min-h-[240px] flex-1 resize-none rounded-none border-0 bg-transparent p-2 font-mono text-[11px] leading-5 text-foreground shadow-none hover:bg-transparent focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0"
+            className="min-h-[240px] flex-1 resize-none rounded-none border-0 bg-transparent p-2 font-mono text-2xs leading-5 text-foreground shadow-none hover:bg-transparent focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0"
           />
         </div>
 
@@ -278,7 +276,7 @@ export function JsonEditorPanel({
             className={
               liveSyntaxError
                 ? ERROR_BOX_CLASS_NAME
-                : 'flex gap-2 rounded-md border border-amber-300/60 bg-amber-50 p-2 text-[11px] leading-4 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300'
+                : 'flex gap-2 rounded-md border border-warning/30 bg-warning/10 p-2 text-2xs leading-4 text-warning'
             }
           >
             <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -290,7 +288,7 @@ export function JsonEditorPanel({
         )}
 
         {saveMessage && (
-          <p className="flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-300" role="status">
+          <p className="flex items-center gap-1.5 text-2xs text-success" role="status">
             <Check size={13} aria-hidden="true" />
             {saveMessage}
           </p>
@@ -303,7 +301,7 @@ export function JsonEditorPanel({
             size="sm"
             onClick={handleReset}
             disabled={isBusy || !hasEditorChanges}
-            className="h-8 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+            className="h-8 px-2 text-2xs text-muted-foreground hover:text-foreground"
           >
             <RotateCcw size={13} aria-hidden="true" />
             {t('designer.jsonEditor.revert')}
@@ -315,7 +313,7 @@ export function JsonEditorPanel({
               size="sm"
               onClick={handleFormat}
               disabled={isBusy}
-              className="h-8 px-2 text-[11px]"
+              className="h-8 px-2 text-2xs"
             >
               <Code2 size={13} aria-hidden="true" />
               {t('designer.jsonEditor.format')}
@@ -326,7 +324,7 @@ export function JsonEditorPanel({
               size="sm"
               onClick={handleSave}
               disabled={isBusy || !isDirty}
-              className="h-8 px-2 text-[11px]"
+              className="h-8 px-2 text-2xs"
             >
               <Save size={13} aria-hidden="true" />
               {isBusy ? t('designer.saving') : t('designer.jsonEditor.saveAndApply')}

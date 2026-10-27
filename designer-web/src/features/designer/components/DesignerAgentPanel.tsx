@@ -517,7 +517,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
 
   return (
     <section
-      className="relative flex h-full min-h-0 flex-col bg-white text-slate-800 dark:bg-[#080e1a] dark:text-slate-100"
+      className="relative flex h-full min-h-0 flex-col bg-card text-foreground"
       onDragEnter={(event) => {
         event.preventDefault()
         setDragging(true)
@@ -529,7 +529,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
       onDrop={handleDrop}
     >
       {canEdit && (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-slate-200/70 px-2 dark:border-slate-800/70">
+        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border/70 px-2">
           <Button
             type="button"
             variant={view === 'list' ? 'secondary' : 'ghost'}
@@ -553,11 +553,11 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
               <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
             )}
           </Button>
-          <p className="min-w-0 flex-1 truncate text-[11px] font-medium" title={conversationTitle}>
+          <p className="min-w-0 flex-1 truncate text-2xs font-medium" title={conversationTitle}>
             {view === 'list' ? t('designer.agent.conversations.history') : conversationTitle}
           </p>
           {otherBusyCount > 0 && (
-            <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[9px] font-medium text-primary">
+            <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-primary">
               {t('designer.agent.conversations.runningCount', { count: otherBusyCount })}
             </span>
           )}
@@ -605,7 +605,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
             </p>
           ) : messages.length === 0 ? (
             <div className="flex h-full min-h-64 flex-col items-center justify-center text-center">
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-md border border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-900/70 dark:bg-blue-950/40 dark:text-blue-300">
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-md border border-primary/30 bg-primary/10 text-primary">
                 <Bot size={20} aria-hidden="true" />
               </div>
               <h3 className="text-sm font-semibold">{t('designer.agent.howCanIHelp')}</h3>
@@ -620,7 +620,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-auto justify-start whitespace-normal px-2.5 py-2 text-left text-[11px] font-normal"
+                    className="h-auto justify-start whitespace-normal px-2.5 py-2 text-left text-2xs font-normal"
                     onClick={() => setPrompt(suggestion)}
                   >
                     {suggestion}
@@ -639,18 +639,18 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                 return (
                   <div key={message.id} className={cn('flex gap-2', message.role === 'user' && 'justify-end')}>
                     {message.role === 'assistant' && (
-                      <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white">
+                      <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
                         <Sparkles size={12} aria-hidden="true" />
                       </div>
                     )}
                     <div
                       className={cn(
-                        'max-w-[90%] rounded-md px-2.5 py-2 text-[11px] leading-5',
+                        'max-w-[90%] rounded-md px-2.5 py-2 text-2xs leading-5',
                         message.role === 'user'
-                          ? 'bg-blue-600 text-white'
-                          : 'border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-200',
+                          ? 'bg-primary text-primary-foreground'
+                          : 'border border-border bg-muted text-foreground/80',
                         message.status === 'cancelled' && 'opacity-55',
-                        message.status === 'failed' && 'ring-1 ring-rose-400',
+                        message.status === 'failed' && 'ring-1 ring-destructive',
                       )}
                     >
                       {message.content && (
@@ -663,8 +663,8 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                             className={cn(
                               'absolute -top-1.5 -right-2 h-5 w-5 opacity-0 transition-opacity group-hover/message:opacity-100 focus-visible:opacity-100',
                               message.role === 'user'
-                                ? 'text-white hover:bg-white/15 hover:text-white'
-                                : 'bg-slate-50 text-slate-500 dark:bg-slate-900',
+                                ? 'text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground'
+                                : 'bg-muted text-muted-foreground',
                             )}
                             onClick={async () => {
                               if (await copyText(message.content)) toast.success(t('designer.agent.messageCopied'))
@@ -684,7 +684,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                               key={image.src}
                               type="button"
                               variant="ghost"
-                              className="h-14 w-14 overflow-hidden border border-white/30 p-0 hover:opacity-90"
+                              className="h-14 w-14 overflow-hidden border border-primary-foreground/30 p-0 hover:opacity-90"
                               onClick={() => setZoomedImage(image)}
                               aria-label={t('designer.agent.viewImage', { name: image.name })}
                               title={t('designer.agent.viewImage', { name: image.name })}
@@ -696,12 +696,12 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                       ) : null}
                       {!sentImages[message.id] &&
                         message.imageNames.map((name) => (
-                          <p key={name} className="mt-1 flex items-center gap-1 text-[10px] opacity-80">
+                          <p key={name} className="mt-1 flex items-center gap-1 text-3xs opacity-80">
                             <ImagePlus size={11} aria-hidden="true" /> {name}
                           </p>
                         ))}
                       {message.status && (
-                        <div className="mt-1.5 flex items-center justify-end gap-1 text-[9px] opacity-80">
+                        <div className="mt-1.5 flex items-center justify-end gap-1 text-3xs opacity-80">
                           {message.status === 'queued' && <Clock3 size={10} aria-hidden="true" />}
                           <span title={message.error}>{t(`designer.agent.messageStatus.${message.status}`)}</span>
                           {message.status === 'queued' && activeId && (
@@ -709,7 +709,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                               type="button"
                               variant="ghost"
                               size="icon-xs"
-                              className="h-5 w-5 text-current hover:bg-white/15 hover:text-current"
+                              className="h-5 w-5 text-current hover:bg-primary-foreground/15 hover:text-current"
                               onClick={() => runner.removeQueued(activeId, message.id)}
                               aria-label={t('designer.agent.removeQueuedMessage')}
                               title={t('designer.agent.removeFromQueue')}
@@ -720,17 +720,17 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                         </div>
                       )}
                       {message.status === 'failed' && message.error && (
-                        <p className="mt-1 text-[10px] opacity-90">{message.error}</p>
+                        <p className="mt-1 text-3xs opacity-90">{message.error}</p>
                       )}
                       {planOpen && canEdit && !planExpired && (
-                        <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-200 pt-2 dark:border-slate-700">
-                          <Button size="sm" className="h-7 text-[10px]" onClick={() => stored && startDesign(stored)}>
+                        <div className="mt-2 flex flex-wrap gap-1.5 border-t border-border pt-2">
+                          <Button size="sm" className="h-7 text-3xs" onClick={() => stored && startDesign(stored)}>
                             <Sparkles size={12} /> {t('designer.agent.startDesign')}
                           </Button>
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-7 text-[10px]"
+                            className="h-7 text-3xs"
                             onClick={() => {
                               setPrompt(t('designer.agent.adjustPlanPrefix'))
                               textareaRef.current?.focus()
@@ -741,7 +741,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                         </div>
                       )}
                       {planExpired && (
-                        <p className="mt-2 border-t border-slate-200 pt-2 text-[10px] text-muted-foreground dark:border-slate-700">
+                        <p className="mt-2 border-t border-border pt-2 text-3xs text-muted-foreground">
                           {t('designer.agent.planExpired')}
                         </p>
                       )}
@@ -750,7 +750,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-7 text-[10px]"
+                            className="h-7 text-3xs"
                             onClick={() =>
                               setOpenProposal({
                                 proposal: stored.proposal!,
@@ -763,7 +763,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                             {t('designer.agent.viewProposal')}
                           </Button>
                           {stored.proposalState === 'APPLIED' && (
-                            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1 text-3xs text-success">
                               <CheckCircle2 size={11} aria-hidden="true" /> {t('designer.agent.proposal.applied')}
                             </span>
                           )}
@@ -779,7 +779,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
       )}
 
       {view === 'chat' && (requestId || queuedCount > 0) && activeId && (
-        <div className="flex items-center gap-2 border-t border-slate-200/70 px-3 py-2 text-[10px] text-muted-foreground dark:border-slate-800/70">
+        <div className="flex items-center gap-2 border-t border-border/70 px-3 py-2 text-3xs text-muted-foreground">
           <span role="status" className="min-w-0 flex-1 truncate">
             {requestId
               ? cancelling
@@ -801,7 +801,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
               type="button"
               variant="outline"
               size="sm"
-              className="h-7 gap-1 px-2 text-[10px] text-destructive hover:text-destructive"
+              className="h-7 gap-1 px-2 text-3xs text-destructive hover:text-destructive"
               onClick={stopRequest}
               disabled={cancelling}
             >
@@ -816,10 +816,10 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
         </p>
       )}
 
-      <div className="shrink-0 border-t border-slate-200/80 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-[#09101d]">
+      <div className="shrink-0 border-t border-border/80 bg-muted/70 p-2">
         <div className="overflow-hidden rounded-lg border border-input bg-field shadow-xs transition-colors focus-within:border-primary">
           {attachments.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto border-b border-slate-200 p-2 dark:border-slate-800">
+            <div className="flex gap-2 overflow-x-auto border-b border-border p-2">
               {attachments.map((attachment, index) => (
                 <div key={attachment.previewUrl} className="group relative h-12 w-12 shrink-0">
                   <Button
@@ -848,14 +848,14 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
           )}
 
           {selectedWidgets.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 px-2 py-1.5 dark:border-slate-800">
-              <span className="text-[10px] text-muted-foreground">{t('designer.agent.selectionLabel')}</span>
+            <div className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-1.5">
+              <span className="text-3xs text-muted-foreground">{t('designer.agent.selectionLabel')}</span>
               {selectedWidgets.slice(0, MAX_SELECTION_BADGES).map((widget) => {
                 const name = widgetDisplayName(t, widget)
                 return (
                   <span
                     key={widget.id}
-                    className="inline-flex max-w-[140px] items-center gap-0.5 rounded-md bg-primary/10 py-0.5 pl-1.5 pr-0.5 text-[10px] font-medium text-primary"
+                    className="inline-flex max-w-[140px] items-center gap-0.5 rounded-md bg-primary/10 py-0.5 pl-1.5 pr-0.5 text-3xs font-medium text-primary"
                     title={name}
                   >
                     <span className="truncate">{name}</span>
@@ -875,7 +875,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
               })}
               {selectedWidgets.length > MAX_SELECTION_BADGES && (
                 <span
-                  className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                  className="rounded-md bg-muted px-1.5 py-0.5 text-3xs text-muted-foreground"
                   title={selectedWidgets
                     .slice(MAX_SELECTION_BADGES)
                     .map((widget) => widgetDisplayName(t, widget))
@@ -937,7 +937,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
             <Button
               variant="ghost"
               size="sm"
-              className="min-w-0 max-w-48 px-2 text-[10px] font-normal text-muted-foreground"
+              className="min-w-0 max-w-48 px-2 text-3xs font-normal text-muted-foreground"
               aria-label={t('designer.agent.openSettings')}
               title={[
                 model
@@ -986,7 +986,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                 type="button"
                 variant="outline"
                 size="icon-xs"
-                className="ml-auto text-amber-600 hover:text-amber-700"
+                className="ml-auto text-warning hover:text-warning"
                 disabled={!composerReady || cancelling}
                 onClick={() => void submitComposer(true)}
                 aria-label={t('designer.agent.interruptAndSend')}
@@ -1045,7 +1045,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
       <AgentImagePreviewDialog image={zoomedImage} onClose={() => setZoomedImage(undefined)} />
 
       {dragging && (
-        <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-md border-2 border-dashed border-blue-500 bg-blue-50/95 text-blue-700 backdrop-blur-sm dark:bg-blue-950/90 dark:text-blue-200">
+        <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-md border-2 border-dashed border-primary bg-card/95 text-primary backdrop-blur-sm">
           <div className="text-center">
             <ImagePlus size={24} className="mx-auto mb-2" />
             <p className="text-xs font-semibold">{t('designer.agent.dropImagesHint')}</p>

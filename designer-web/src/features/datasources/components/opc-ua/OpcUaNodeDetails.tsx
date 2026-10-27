@@ -69,7 +69,7 @@ function NodeValue({ node, value, error }: { node: OpcUaBrowseNode | null; value
             label: t('ioBrowser.value'),
             value: (
               <span
-                className={cn('text-[13px] font-semibold', good ? 'text-foreground' : 'text-muted-foreground')}
+                className={cn('text-sm font-semibold', good ? 'text-foreground' : 'text-muted-foreground')}
                 aria-label={t('ioBrowser.value')}
               >
                 {formatNodeValue(value.value, 2_000)}
@@ -81,15 +81,10 @@ function NodeValue({ node, value, error }: { node: OpcUaBrowseNode | null; value
           {
             label: t('ioBrowser.quality'),
             value: (
-              <span
-                className={cn(
-                  'inline-flex items-center gap-1.5',
-                  good ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400',
-                )}
-              >
+              <span className={cn('inline-flex items-center gap-1.5', good ? 'text-success' : 'text-warning')}>
                 <span
                   aria-hidden="true"
-                  className={cn('size-2 shrink-0 rounded-full', good ? 'bg-emerald-500' : 'bg-amber-500')}
+                  className={cn('size-2 shrink-0 rounded-full', good ? 'bg-success' : 'bg-warning')}
                 />
                 {value.quality}
               </span>

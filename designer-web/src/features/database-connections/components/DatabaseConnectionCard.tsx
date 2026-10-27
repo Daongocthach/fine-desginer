@@ -28,16 +28,15 @@ import { DatabaseSchemaBrowser } from './DatabaseSchemaBrowser'
 const TYPE_TILE: Record<DatabaseType, { mark: string; className: string }> = {
   POSTGRESQL: {
     mark: 'PG',
-    className: 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/30',
+    className: 'bg-info/10 text-info ring-info/25',
   },
   MYSQL: {
     mark: 'My',
-    className:
-      'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30',
+    className: 'bg-warning/10 text-warning ring-warning/25',
   },
   SQL_SERVER: {
     mark: 'MS',
-    className: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30',
+    className: 'bg-destructive/10 text-destructive ring-destructive/25',
   },
 }
 
@@ -111,7 +110,7 @@ export function DatabaseConnectionCard({
         <div className="flex items-start gap-2.5">
           <span
             className={cn(
-              'flex size-9 shrink-0 items-center justify-center rounded-xl text-[11px] font-bold tracking-tight ring-1 ring-inset',
+              'flex size-9 shrink-0 items-center justify-center rounded-xl text-2xs font-bold tracking-tight ring-1 ring-inset',
               tile.className,
             )}
             aria-hidden
@@ -119,13 +118,13 @@ export function DatabaseConnectionCard({
             {tile.mark}
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="truncate text-[13px] font-semibold leading-5 text-foreground" title={connection.name}>
+            <h3 className="truncate text-sm font-semibold leading-5 text-foreground" title={connection.name}>
               {connection.name}
             </h3>
-            <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <p className="flex items-center gap-1.5 text-2xs text-muted-foreground">
               <span>{DATABASE_TYPE_LABELS[connection.type]}</span>
               {connection.tlsEnabled && (
-                <span className="inline-flex items-center gap-0.5 rounded bg-emerald-50 px-1 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                <span className="inline-flex items-center gap-0.5 rounded bg-success/10 px-1 text-3xs font-medium text-success">
                   <Lock className="size-2.5" aria-hidden />
                   TLS
                 </span>
@@ -134,10 +133,10 @@ export function DatabaseConnectionCard({
           </div>
           <span
             className={cn(
-              'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium',
-              status === 'SUCCESS' && 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300',
-              status === 'FAILED' && 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300',
-              status === 'testing' && 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300',
+              'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-3xs font-medium',
+              status === 'SUCCESS' && 'bg-success/10 text-success',
+              status === 'FAILED' && 'bg-destructive/10 text-destructive',
+              status === 'testing' && 'bg-info/10 text-info',
               status === 'untested' && 'bg-muted text-muted-foreground',
             )}
           >
@@ -147,8 +146,8 @@ export function DatabaseConnectionCard({
               <span
                 className={cn(
                   'size-1.5 rounded-full',
-                  status === 'SUCCESS' && 'bg-emerald-500',
-                  status === 'FAILED' && 'bg-rose-500',
+                  status === 'SUCCESS' && 'bg-success',
+                  status === 'FAILED' && 'bg-destructive',
                   status === 'untested' && 'bg-muted-foreground/50',
                 )}
                 aria-hidden
@@ -161,12 +160,12 @@ export function DatabaseConnectionCard({
         {/* Connection details */}
         <div className="space-y-1.5 rounded-xl bg-muted/50 px-2.5 py-2">
           <p
-            className="truncate font-mono text-[11px] font-medium text-foreground"
+            className="truncate font-mono text-2xs font-medium text-foreground"
             title={`${t('databaseConnections.sidebar.host')}: ${endpointText}`}
           >
             {endpointText}
           </p>
-          <div className="flex min-w-0 items-center gap-3 text-[11px] text-muted-foreground">
+          <div className="flex min-w-0 items-center gap-3 text-2xs text-muted-foreground">
             <span
               className="flex min-w-0 items-center gap-1"
               title={`${t('databaseConnections.sidebar.databaseName')}: ${connection.databaseName}`}
@@ -187,7 +186,7 @@ export function DatabaseConnectionCard({
         </div>
 
         {failureText && (
-          <p className="text-[11px] leading-snug text-rose-600 dark:text-rose-400" role="note">
+          <p className="text-2xs leading-snug text-destructive" role="note">
             {failureText}
           </p>
         )}
@@ -200,7 +199,7 @@ export function DatabaseConnectionCard({
             onClick={() => setSchemaOpen((open) => !open)}
             aria-expanded={schemaOpen}
             aria-controls={schemaPanelId}
-            className="h-7 w-full justify-start gap-1.5 px-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+            className="h-7 w-full justify-start gap-1.5 px-1.5 text-2xs font-medium text-muted-foreground hover:text-foreground"
           >
             {schemaOpen ? (
               <ChevronDown className="size-3" aria-hidden />
@@ -224,7 +223,7 @@ export function DatabaseConnectionCard({
 
       {/* Footer */}
       <div className="flex items-center gap-2 border-t border-border bg-muted/20 px-3 py-1.5">
-        <span className="flex min-w-0 flex-1 items-center gap-1 text-[10px] text-muted-foreground">
+        <span className="flex min-w-0 flex-1 items-center gap-1 text-3xs text-muted-foreground">
           <Clock3 className="size-3 shrink-0" aria-hidden />
           <span className="truncate">
             {testedAtText

@@ -8,7 +8,7 @@ export function ReleaseBuildProgress({ release }: { release: ProjectRelease }) {
   const { status, version } = release
   if (status === 'READY')
     return (
-      <p role="status" className="flex items-start gap-2 text-sm text-emerald-700 dark:text-emerald-300">
+      <p role="status" className="flex items-start gap-2 text-sm text-success">
         <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
         {release.active
           ? t('projects.publishModal.ready', { version })

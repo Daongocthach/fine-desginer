@@ -13,8 +13,7 @@ import { getRoleLabel } from '@/utils/role-label'
 import { useUpdateProfile } from '../hooks/useUpdateProfile'
 import { DISPLAY_NAME_MAX_LENGTH, profileSchema, type ProfileFormValues } from '../schemas'
 
-const cardClassName =
-  'space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#0b1424]'
+const cardClassName = 'space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm'
 
 /** Display name of the signed-in user; the username and role are read-only. */
 export function ProfileForm({ user }: { user: User }) {
@@ -47,8 +46,8 @@ export function ProfileForm({ user }: { user: User }) {
   return (
     <form onSubmit={(event) => void onSubmit(event)} className={cardClassName} noValidate>
       <div>
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{t('profile.accountInfo')}</h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t('profile.accountInfoSubtitle')}</p>
+        <h2 className="text-lg font-semibold text-foreground">{t('profile.accountInfo')}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t('profile.accountInfoSubtitle')}</p>
       </div>
       {saved && <SuccessNotice message={t('profile.profileSuccess')} />}
       <FormErrorAlert message={errors.root?.server?.message} />
@@ -71,13 +70,13 @@ export function ProfileForm({ user }: { user: User }) {
         readOnly
         className="cursor-not-allowed select-none"
       />
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-800 dark:bg-[#070d18]">
-        <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+      <div className="rounded-xl border border-border bg-muted p-4 text-sm">
+        <div className="flex items-center gap-2 text-foreground/80">
           <ShieldCheck size={16} aria-hidden="true" />
           <span>{t('profile.role')}</span>
         </div>
-        <strong className="mt-2 block text-blue-600 dark:text-blue-400">{getRoleLabel(t, user.role)}</strong>
-        <span className="mt-1 block text-xs text-slate-500">{t('profile.roleAssignedByAdmin')}</span>
+        <strong className="mt-2 block text-primary">{getRoleLabel(t, user.role)}</strong>
+        <span className="mt-1 block text-xs text-muted-foreground">{t('profile.roleAssignedByAdmin')}</span>
       </div>
       <Button type="submit" disabled={isSubmitting}>
         <Save size={16} /> {isSubmitting ? t('profile.saving') : t('profile.saveProfile')}

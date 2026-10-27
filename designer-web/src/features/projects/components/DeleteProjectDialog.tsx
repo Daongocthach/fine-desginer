@@ -1,3 +1,4 @@
+import { buttonVariants } from '@/common/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -47,7 +48,7 @@ export function DeleteProjectDialog({ project, onClose }: { project: Project | n
               void confirm()
             }}
             disabled={deleteProject.isPending}
-            className="bg-rose-600 hover:bg-rose-500 text-white"
+            className={buttonVariants({ variant: 'destructive' })}
           >
             {deleteProject.isPending ? t('projects.deleteModal.deleting') : t('projects.deleteModal.confirm')}
           </AlertDialogAction>

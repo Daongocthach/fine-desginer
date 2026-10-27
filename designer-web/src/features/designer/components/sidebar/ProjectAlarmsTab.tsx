@@ -48,7 +48,7 @@ function AlarmsPanel({ projectId, canAcknowledge }: { projectId?: string; canAck
           size="sm"
           variant="outline"
           disabled={!canAcknowledge || unacked === 0 || ack.isPending}
-          className="h-7 gap-1 px-2 text-[11px]"
+          className="h-7 gap-1 px-2 text-2xs"
           onClick={() => ack.mutate(undefined)}
         >
           <CheckCheck size={12} aria-hidden="true" />
@@ -80,7 +80,7 @@ function AlarmsPanel({ projectId, canAcknowledge }: { projectId?: string; canAck
             <div>
               <BellRing className="mx-auto mb-2" size={22} aria-hidden="true" />
               <p>{query.isLoading ? t('designer.alarmsTab.loading') : t('widgets.serverAlarms.empty')}</p>
-              <p className="mt-1 text-[11px]">{t('designer.alarmsTab.hint')}</p>
+              <p className="mt-1 text-2xs">{t('designer.alarmsTab.hint')}</p>
             </div>
           </div>
         ) : (
@@ -93,7 +93,7 @@ function AlarmsPanel({ projectId, canAcknowledge }: { projectId?: string; canAck
               >
                 <div className="flex items-center gap-2">
                   <span
-                    className="rounded px-1.5 text-[10px] font-semibold text-white"
+                    className="rounded px-1.5 text-3xs font-semibold text-primary-foreground"
                     style={{ backgroundColor: PRIORITY_COLORS[row.priority] ?? PRIORITY_COLORS[2] }}
                   >
                     {t(`widgets.serverAlarms.priorities.${row.priority}`)}
@@ -103,14 +103,14 @@ function AlarmsPanel({ projectId, canAcknowledge }: { projectId?: string; canAck
                     <Button
                       size="xs"
                       variant="outline"
-                      className="h-6 px-2 text-[10px]"
+                      className="h-6 px-2 text-3xs"
                       onClick={() => ack.mutate([row.id])}
                     >
                       {t('widgets.serverAlarms.ack')}
                     </Button>
                   )}
                 </div>
-                <p className="mt-1 text-[11px] text-muted-foreground">
+                <p className="mt-1 text-2xs text-muted-foreground">
                   <span className="font-mono">{row.tagName}</span> · {new Date(row.raisedAt).toLocaleString()} ·{' '}
                   {t(`widgets.serverAlarms.states.${row.state}`)}
                   {row.ackedAt && ` · ${row.ackedBy ?? ''}`}

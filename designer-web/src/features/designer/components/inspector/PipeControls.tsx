@@ -88,7 +88,7 @@ export function PipeControls({ widget, projectId, onChange, onConfigChange }: Pi
         </Button>
       )}
 
-      <div className="pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <div className="pt-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
         {t('designer.properties.pipeFlex.flow')}
       </div>
       <SegmentedControl<PipeFlowMode>

@@ -750,14 +750,15 @@ export function ToggleButtonWidget({ widget, value, onValueChange, writePending 
     : {}
 
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       {...interactive}
       className={withRuntimeControl(
-        `flex h-full w-full items-center justify-center rounded-lg border px-3 text-sm font-semibold transition-colors${disabledClass(config)} ${
+        `flex h-full w-full items-center justify-center rounded-lg border px-3 py-0 text-sm font-semibold transition-colors active:scale-100${disabledClass(config)} ${
           active
-            ? 'bg-emerald-600 border-emerald-600 text-white'
-            : 'bg-hmi-surface border-hmi-border text-hmi-text-secondary '
+            ? 'bg-hmi-ok border-hmi-ok text-hmi-surface hover:bg-hmi-ok hover:text-hmi-surface'
+            : 'bg-hmi-surface border-hmi-border text-hmi-text-secondary hover:bg-hmi-surface hover:text-hmi-text-secondary'
         }`,
         Boolean(onValueChange),
         writePending,
@@ -769,7 +770,7 @@ export function ToggleButtonWidget({ widget, value, onValueChange, writePending 
       }}
     >
       {active ? text(config.textOn, t('widgets.states.on')) : text(config.textOff, t('widgets.states.off'))}
-    </button>
+    </Button>
   )
 }
 
@@ -873,11 +874,11 @@ function NumericInput({ widget, value, onValueChange, writePending }: WidgetComp
               )}
             />
             {error ? (
-              <span role="alert" title={error} className="max-w-[60%] truncate px-2 text-[11px] text-rose-600">
+              <span role="alert" title={error} className="max-w-[60%] truncate px-2 text-2xs text-hmi-bad">
                 {error}
               </span>
             ) : writePending ? (
-              <span role="status" className="truncate px-2 text-[11px] text-hmi-text-muted ">
+              <span role="status" className="truncate px-2 text-2xs text-hmi-text-muted">
                 {t('widgets.write.pending')}
               </span>
             ) : text(config.unit) ? (
@@ -987,7 +988,7 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
         {label ? <span className="truncate">{label}</span> : null}
         {/* The range takes the free height (up to 44 px) as its touch target; inputs have no ::after. */}
         <div className="flex min-h-0 flex-1 items-center gap-2">
-          <span className="font-mono text-[10px]">{min}</span>
+          <span className="font-mono text-3xs">{min}</span>
           <input
             type="range"
             min={min}
@@ -1006,7 +1007,7 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
             className={cn('h-full max-h-11 min-h-6 min-w-0 flex-1 cursor-pointer', RUNTIME_FOCUS_CLASS)}
             style={{ accentColor: text(config.color, HMI_COLORS.accent) }}
           />
-          <span className="font-mono text-[10px]">{max}</span>
+          <span className="font-mono text-3xs">{max}</span>
           <span className="font-mono text-hmi-text font-medium">{shown}</span>
         </div>
       </div>
@@ -1020,7 +1021,7 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
     >
       {label ? <span className="truncate">{label}</span> : null}
       <div className="flex items-center gap-2">
-        <span className="font-mono text-[10px]">{min}</span>
+        <span className="font-mono text-3xs">{min}</span>
         <input
           type="range"
           readOnly
@@ -1031,7 +1032,7 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
           className="min-w-0 flex-1"
           style={{ accentColor: text(config.color, HMI_COLORS.accent) }}
         />
-        <span className="font-mono text-[10px]">{max}</span>
+        <span className="font-mono text-3xs">{max}</span>
         <span className="font-mono text-hmi-text font-medium">{value}</span>
       </div>
     </div>
@@ -1107,19 +1108,20 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
   const isConfigured = Boolean(targetScreenId)
 
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       className={cn(
-        'flex h-full w-full items-center gap-2.5 rounded-xl border border-transparent text-sm font-medium transition shadow-xs',
+        'flex h-full w-full items-center gap-2.5 rounded-xl border border-transparent py-0 text-sm font-medium transition shadow-xs active:scale-100 disabled:pointer-events-auto disabled:opacity-100',
         contentAlign,
         isActive
-          ? 'text-white'
+          ? 'text-hmi-surface hover:text-hmi-surface'
           : hasCustomBg
-            ? 'hover:bg-white/10'
-            : 'text-hmi-text-secondary hover:bg-hmi-surface-muted ',
+            ? 'text-inherit hover:bg-hmi-surface/10 hover:text-inherit'
+            : 'text-hmi-text-secondary hover:bg-hmi-surface-muted hover:text-hmi-text-secondary',
         // The "no target yet" hint is a designer aid; runtime and previews stay clean.
-        !isConfigured && !runtime && 'border-dashed border-hmi-border opacity-80 ',
-        config.disabled === true && 'cursor-default opacity-50',
+        !isConfigured && !runtime && 'border-dashed border-hmi-border opacity-80 disabled:opacity-80',
+        config.disabled === true && 'cursor-default opacity-50 disabled:opacity-50',
       )}
       style={{
         color: isActive ? activeColor : hasCustomTextColor ? text(config.textColor) : undefined,
@@ -1145,7 +1147,7 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
       </span>
       {badgeText && (
         <span
-          className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[11px] font-bold text-white shadow-xs"
+          className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-hmi-bad px-1.5 text-2xs font-bold text-hmi-surface shadow-xs"
           aria-label={t('widgets.navigation.badge', '{{badge}} cảnh báo', { badge: badgeText })}
         >
           {badgeText}
@@ -1156,6 +1158,6 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
       ) : (
         <ChevronRight size={15} className="shrink-0 opacity-60" />
       )}
-    </button>
+    </Button>
   )
 }

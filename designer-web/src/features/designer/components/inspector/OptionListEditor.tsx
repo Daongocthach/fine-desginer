@@ -25,7 +25,7 @@ export function OptionListEditor({
   return (
     <div className="space-y-1">
       {options.length > 0 && (
-        <div className="grid grid-cols-[1fr_1fr_auto] gap-1 px-0.5 text-[10px] text-muted-foreground">
+        <div className="grid grid-cols-[1fr_1fr_auto] gap-1 px-0.5 text-3xs text-muted-foreground">
           <span>{t('designer.inspector.options.label')}</span>
           <span>{t('designer.inspector.options.value')}</span>
           <span className="w-[72px]" />
@@ -89,7 +89,7 @@ export function OptionListEditor({
         type="button"
         variant="ghost"
         size="xs"
-        className="h-7 gap-1 px-1.5 text-[11px] text-primary hover:text-primary"
+        className="h-7 gap-1 px-1.5 text-2xs text-primary hover:text-primary"
         onClick={() => {
           const index = options.length + 1
           onChange([

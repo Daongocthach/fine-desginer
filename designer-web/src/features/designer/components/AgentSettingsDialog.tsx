@@ -220,8 +220,8 @@ export function AgentSettingsDialog({
                                       quota.remainingPercent <= 10
                                         ? 'bg-destructive'
                                         : quota.remainingPercent <= 30
-                                          ? 'bg-amber-500'
-                                          : 'bg-emerald-500',
+                                          ? 'bg-warning'
+                                          : 'bg-success',
                                     )}
                                     style={{ width: `${quota.remainingPercent}%` }}
                                   />

@@ -25,6 +25,10 @@ import { isScadaAnimationRunning, readScadaAnimation, scadaAnimationModeOf } fro
 import { pipeConditionUnavailable } from '../utils/flex-pipe.utils'
 import { DEFAULT_DATE_TIME_FORMAT, formatDateTime, resolveDisplayDate } from '../utils/date-time-widget.utils'
 
+/** Defaults the inspector shows for KPI/stat cards (`WidgetPropertyPanel`); drawn while the config leaves them unset. */
+const CARD_ICON_BACKGROUND = '#eff6ff'
+const TREND_UP_COLOR = '#059669'
+
 const icons: Record<string, LucideIcon> = {
   activity: Activity,
   chart: BarChart3,
@@ -197,7 +201,7 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
       >
         <div
           className={cn(
-            'flex items-center justify-between text-[10px] font-semibold tracking-wider text-slate-300',
+            'flex items-center justify-between text-3xs font-semibold tracking-wider text-hmi-border',
             config.showCode === false && 'hidden',
           )}
         >
@@ -212,14 +216,14 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
           )}
         >
           <span
-            className={`text-sm font-bold tracking-tight text-white ${isSample ? 'italic' : ''}`}
+            className={`text-sm font-bold tracking-tight text-hmi-surface ${isSample ? 'italic' : ''}`}
             style={{ ...basicFontStyle(config), color: valueColor }}
           >
             {formatted}
           </span>
           {unit && (
             <span
-              className="text-[10px] font-medium text-slate-300"
+              className="text-3xs font-medium text-hmi-border"
               style={{
                 color: typeof config.unitColor === 'string' ? text(config.unitColor) : undefined,
                 fontSize: typeof config.fontSize === 'number' ? Math.round(config.fontSize * 0.62) : undefined,
@@ -275,7 +279,7 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
           {isBad && <WifiOff size={12} className="text-hmi-text-muted" aria-label={t('widgets.dataState.bad')} />}
           <span>{formatted}</span>
           {unit && (
-            <span className={cn('font-normal opacity-75', hasValueFont ? 'text-[0.72em]' : 'text-[10px]')}>{unit}</span>
+            <span className={cn('font-normal opacity-75', hasValueFont ? 'text-[0.72em]' : 'text-3xs')}>{unit}</span>
           )}
           {isSample && <SampleValueMarker />}
         </div>
@@ -293,7 +297,7 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
       >
         {IconComponent && (
           <div
-            className="grid shrink place-items-center text-blue-600 [&_svg]:h-full [&_svg]:w-full"
+            className="grid shrink place-items-center text-hmi-accent [&_svg]:h-full [&_svg]:w-full"
             style={{
               width: number(config.iconSize, 30),
               height: number(config.iconSize, 30),
@@ -390,9 +394,10 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
             {isSample && <SampleValueMarker />}
             {IconComponent && (
               <div
-                className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 "
+                className="grid h-8 w-8 place-items-center rounded-lg text-hmi-accent"
                 style={{
-                  background: typeof config.iconBackground === 'string' ? text(config.iconBackground) : undefined,
+                  background:
+                    typeof config.iconBackground === 'string' ? text(config.iconBackground) : CARD_ICON_BACKGROUND,
                   color: typeof config.iconColor === 'string' ? text(config.iconColor) : undefined,
                 }}
               >
@@ -425,9 +430,9 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
       style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
     >
       <div
-        className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 "
+        className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-hmi-accent"
         style={{
-          background: typeof config.iconBackground === 'string' ? text(config.iconBackground) : undefined,
+          background: typeof config.iconBackground === 'string' ? text(config.iconBackground) : CARD_ICON_BACKGROUND,
           color: typeof config.iconColor === 'string' ? text(config.iconColor) : undefined,
         }}
       >
@@ -457,12 +462,17 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
         </p>
         {trend && (
           <span
-            className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-              trendPositive ? 'bg-emerald-50 text-emerald-600 ' : 'bg-rose-50 text-rose-600 '
+            className={`mt-1 inline-block rounded-full px-2 py-0.5 text-3xs font-semibold ${
+              trendPositive ? 'bg-hmi-ok/10' : 'bg-hmi-bad/10 text-hmi-bad'
             }`}
             style={{
               background: typeof config.trendBackground === 'string' ? text(config.trendBackground) : undefined,
-              color: typeof config.trendColor === 'string' ? text(config.trendColor) : undefined,
+              color:
+                typeof config.trendColor === 'string'
+                  ? text(config.trendColor)
+                  : trendPositive
+                    ? TREND_UP_COLOR
+                    : undefined,
             }}
           >
             {trendPositive ? '↑ ' : '↓ '}
@@ -571,7 +581,7 @@ export function PanelWidget({ widget, onNavigate, runtime }: WidgetComponentProp
                     size="sm"
                     variant="ghost"
                     onClick={handleViewAll}
-                    className="h-7 px-2 text-xs font-medium normal-case text-blue-600 hover:text-blue-700 "
+                    className="h-7 px-2 text-xs font-medium normal-case text-hmi-accent hover:bg-hmi-surface-muted hover:text-hmi-accent/80"
                     style={{ color: viewAllColor }}
                     aria-label={viewAllLabel}
                   >
@@ -585,8 +595,8 @@ export function PanelWidget({ widget, onNavigate, runtime }: WidgetComponentProp
                   variant="ghost"
                   style={{ color: viewAllColor }}
                   className={cn(
-                    'h-7 px-2 text-xs font-medium normal-case text-blue-600 pointer-events-none',
-                    !viewAllScreenId && 'underline decoration-dashed decoration-amber-500/70 underline-offset-4',
+                    'h-7 px-2 text-xs font-medium normal-case text-hmi-accent pointer-events-none',
+                    !viewAllScreenId && 'underline decoration-dashed decoration-hmi-warn/70 underline-offset-4',
                   )}
                   title={!viewAllScreenId ? t('widgets.panel.viewAllUnset', 'Chưa chọn màn hình đích') : undefined}
                 >
@@ -678,7 +688,7 @@ function IconGraphic({ widget, values, runtime, tagSnapshot }: WidgetComponentPr
       )}
       {iconBadgeText(config, values?.badge, sampleAllowed) && (
         <span
-          className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-bold leading-none text-white shadow ring-2 ring-white/80"
+          className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-2xs font-bold leading-none text-hmi-surface shadow ring-2 ring-hmi-surface/80"
           style={{ backgroundColor: text(config.badgeColor, HMI_COLORS.bad) }}
         >
           {iconBadgeText(config, values?.badge, sampleAllowed)}
@@ -720,9 +730,7 @@ function SvgCodeIcon({ svg, color, alt }: { svg: unknown; color: unknown; alt: s
       className="pointer-events-none h-full w-full select-none object-contain"
     />
   ) : (
-    <div className="grid h-full w-full place-items-center text-[10px] text-muted-foreground">
-      {t('widgets.svgInvalid')}
-    </div>
+    <div className="grid h-full w-full place-items-center text-3xs text-hmi-text-muted">{t('widgets.svgInvalid')}</div>
   )
 }
 
@@ -748,7 +756,7 @@ export function ProgressBarWidget({ widget, value }: WidgetComponentProps) {
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={current}
-      className="relative h-full w-full overflow-hidden bg-slate-200 "
+      className="relative h-full w-full overflow-hidden bg-hmi-border-subtle"
       style={{ borderRadius: barRadius, background: hasCustomTrack ? text(config.trackColor) : undefined }}
     >
       <div
@@ -839,7 +847,7 @@ export function DateTimeWidget({ widget, value }: WidgetComponentProps) {
           )}
         >
           {config.dateFirst === true && (
-            <span className="font-mono text-[13px] text-hmi-text-muted" style={{ color: dateColor }}>
+            <span className="font-mono text-xs text-hmi-text-muted" style={{ color: dateColor }}>
               {dateStr}
             </span>
           )}
@@ -854,7 +862,7 @@ export function DateTimeWidget({ widget, value }: WidgetComponentProps) {
             {timeStr}
           </span>
           {config.dateFirst !== true && (
-            <span className="font-mono text-[11px] text-hmi-text-muted " style={{ color: dateColor }}>
+            <span className="font-mono text-2xs text-hmi-text-muted" style={{ color: dateColor }}>
               {dateStr}
             </span>
           )}

@@ -19,8 +19,8 @@ interface ModbusTestResultViewProps {
 }
 
 const TONE = {
-  success: 'border-emerald-500/30 bg-emerald-500/5',
-  warning: 'border-amber-500/30 bg-amber-500/5',
+  success: 'border-success/30 bg-success/5',
+  warning: 'border-warning/30 bg-warning/5',
   error: 'border-destructive/30 bg-destructive/5',
 } as const
 
@@ -47,7 +47,7 @@ export function ModbusTestResultView({ status, config, className }: ModbusTestRe
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ModbusStatusBadge kind={status.kind} label={status.label} />
-        <span className="text-[11px] text-muted-foreground tabular-nums">
+        <span className="text-2xs text-muted-foreground tabular-nums">
           {t('modbus.test.meta', {
             time: formatModbusTime(result.checkedAt, i18n.language),
             latency: result.latencyMs,
@@ -55,11 +55,9 @@ export function ModbusTestResultView({ status, config, className }: ModbusTestRe
         </span>
       </div>
       <p className="mt-2 text-xs leading-relaxed text-foreground">{describeModbusTest(t, result, config)}</p>
-      {status.kind === 'stale' && (
-        <p className="mt-1 text-[11px] text-muted-foreground">{t('modbus.test.staleHint')}</p>
-      )}
+      {status.kind === 'stale' && <p className="mt-1 text-2xs text-muted-foreground">{t('modbus.test.staleHint')}</p>}
       {read?.ok && (
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]">
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-2xs">
           {read.value !== undefined && (
             <>
               <dt className="text-muted-foreground">{t('modbus.test.value')}</dt>

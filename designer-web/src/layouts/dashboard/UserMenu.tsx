@@ -6,6 +6,7 @@ import { ROUTES } from '@/constants/routes'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import { getInitials } from '@/utils/avatar.utils'
 import { getRoleLabel } from '@/utils/role-label'
+import { Button } from '@/common/components/ui/button'
 
 /** Account footer of the sidebar with links to the profile and sign-out. */
 export function UserMenu({ onLogout }: { onLogout: () => void }) {
@@ -26,15 +27,16 @@ export function UserMenu({ onLogout }: { onLogout: () => void }) {
 
   return (
     <div className="p-3 border-t border-border relative" ref={menuRef}>
-      <button
+      <Button
         type="button"
+        variant="ghost"
         onClick={() => setOpen((current) => !current)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="w-full flex items-center justify-between p-2 rounded-lg hover:bg-muted transition-colors text-left"
+        className="h-auto w-full justify-between p-2 font-normal text-left hover:bg-muted active:scale-100"
       >
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-blue-600 border border-blue-700/50 dark:border-blue-500/50 text-white flex items-center justify-center font-semibold text-xs tracking-wider shadow-sm">
+          <div className="w-9 h-9 rounded-full bg-primary border border-primary/50 text-primary-foreground flex items-center justify-center font-semibold text-xs tracking-wider shadow-sm">
             {getInitials(displayName)}
           </div>
           <div className="flex flex-col">
@@ -45,7 +47,7 @@ export function UserMenu({ onLogout }: { onLogout: () => void }) {
           </div>
         </div>
         <ChevronsUpDown size={16} className="text-muted-foreground" />
-      </button>
+      </Button>
 
       {open && (
         <div
@@ -61,18 +63,19 @@ export function UserMenu({ onLogout }: { onLogout: () => void }) {
             <UserIcon size={16} />
             <span>{t('common.profile')}</span>
           </Link>
-          <button
+          <Button
             type="button"
+            variant="ghost"
             role="menuitem"
             onClick={() => {
               setOpen(false)
               onLogout()
             }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-destructive hover:bg-destructive/10 text-left cursor-pointer"
+            className="h-auto w-full justify-start gap-2.5 rounded-none px-3.5 py-2 font-normal text-destructive hover:bg-destructive/10 hover:text-destructive active:scale-100"
           >
             <LogOut size={16} />
             <span>{t('common.logout')}</span>
-          </button>
+          </Button>
         </div>
       )}
     </div>

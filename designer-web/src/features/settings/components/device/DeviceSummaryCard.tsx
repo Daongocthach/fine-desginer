@@ -26,7 +26,7 @@ export function DeviceSummaryCard({ info }: { info: DeviceInfo }) {
         <Icon size={28} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
           {t('settings.deviceInfo.currentDevice')}
         </p>
         <h2 className="mt-1 break-words text-lg font-bold text-foreground">{title}</h2>

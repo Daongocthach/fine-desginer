@@ -239,7 +239,7 @@ function EventChain({
         />
       )}
       {chain.length === 0 ? (
-        <p className="text-[11px] text-muted-foreground">{t('scripts.actions.emptyChain')}</p>
+        <p className="text-2xs text-muted-foreground">{t('scripts.actions.emptyChain')}</p>
       ) : (
         <ol className="space-y-2" aria-label={t('scripts.actions.chainLabel', { event: label })}>
           {chain.map((action, index) => {
@@ -312,7 +312,7 @@ function EventChain({
                       onChange={(target) => replace(index, { ...action, target })}
                     />
                     {popups.length === 0 && (
-                      <p className="text-[11px] text-muted-foreground">{t('designer.actionsPanel.noPopupsHint')}</p>
+                      <p className="text-2xs text-muted-foreground">{t('designer.actionsPanel.noPopupsHint')}</p>
                     )}
                     {screenWidgets && (
                       <PopupParamsForm
@@ -332,7 +332,7 @@ function EventChain({
                   />
                 )}
                 {(AUTH_ACTION_TYPES as readonly string[]).includes(type) && (
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  <p className="text-2xs leading-relaxed text-muted-foreground">
                     {t(`scripts.actions.authHints.${type}`)}
                   </p>
                 )}

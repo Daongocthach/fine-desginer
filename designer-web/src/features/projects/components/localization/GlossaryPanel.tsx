@@ -29,7 +29,7 @@ const newRowId = () => ++lastRowId
 
 /** Grid cell editor: reads as plain text; the cell shows a selection frame only while focused. */
 const CELL_INPUT_CLASS =
-  'h-9 w-full bg-transparent px-2.5 text-[13px] text-foreground outline-none placeholder:text-muted-foreground/60 disabled:cursor-not-allowed disabled:text-muted-foreground'
+  'h-9 w-full bg-transparent px-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground/60 disabled:cursor-not-allowed disabled:text-muted-foreground'
 const FOCUS_FRAME_CLASS = 'focus-within:z-[1] focus-within:shadow-[inset_0_0_0_2px_var(--color-primary)]'
 
 interface GlossaryRow {
@@ -405,7 +405,7 @@ function GlossaryEditor({
         <div className="flex shrink-0 items-center gap-2">
           {dirty && (
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+              <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />
               {t('localization.glossary.unsaved')}
             </span>
           )}
@@ -524,7 +524,7 @@ function GlossaryEditor({
       )}
 
       <div className="min-h-0 flex-1 overflow-auto bg-card">
-        <table ref={gridRef} className="w-max min-w-full border-separate border-spacing-0 text-[13px]">
+        <table ref={gridRef} className="w-max min-w-full border-separate border-spacing-0 text-sm">
           <thead className="sticky top-0 z-20">
             <tr>
               <th className={cn(headerCell, 'sticky left-0 z-30 w-[84px] min-w-[84px] px-2')}>
@@ -549,7 +549,7 @@ function GlossaryEditor({
                   <div className="flex items-center justify-between gap-1.5">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate font-semibold text-foreground">{language.displayName}</span>
-                      <span className="shrink-0 font-mono text-[10px] font-normal text-muted-foreground">
+                      <span className="shrink-0 font-mono text-3xs font-normal text-muted-foreground">
                         {language.locale}
                       </span>
                       {language.isDefault && (
@@ -557,7 +557,7 @@ function GlossaryEditor({
                           variant="active"
                           size="sm"
                           shape="pill"
-                          className="h-4.5 px-1.5 text-[9px] font-semibold tracking-wider"
+                          className="h-4.5 px-1.5 text-3xs font-semibold tracking-wider"
                         >
                           {t('localization.defaultBadge')}
                         </Badge>
@@ -620,7 +620,7 @@ function GlossaryEditor({
                   className={cn(
                     'group',
                     isSelected ? '[&>td]:bg-primary/5' : 'hover:[&>td]:bg-muted/40',
-                    flashId === row.id && '[&>td]:bg-sky-500/10',
+                    flashId === row.id && '[&>td]:bg-info/10',
                     dragId === row.id && 'opacity-40',
                     dropTarget?.id === row.id &&
                       (dropTarget.position === 'before'
@@ -675,7 +675,7 @@ function GlossaryEditor({
                               }
                             />
                           </span>
-                          <span className="w-6 text-right font-mono text-[11px] text-muted-foreground">
+                          <span className="w-6 text-right font-mono text-2xs text-muted-foreground">
                             {rowNumbers.get(row.id)}
                           </span>
                         </>
@@ -694,7 +694,7 @@ function GlossaryEditor({
                       onKeyDown={(event) => moveFocus(event, rowIndex, 0)}
                       className={cn(
                         CELL_INPUT_CLASS,
-                        'font-mono text-[12.5px]',
+                        'font-mono text-xs',
                         error && 'text-destructive',
                         onAttachKey && !blank && 'pr-9',
                       )}
@@ -704,7 +704,7 @@ function GlossaryEditor({
                         type="button"
                         variant="ghost"
                         size="icon-xs"
-                        className="absolute right-1 top-1 h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:bg-sky-500/10 hover:text-sky-700 focus-visible:opacity-100 group-hover:opacity-100 disabled:pointer-events-auto dark:hover:text-sky-300"
+                        className="absolute right-1 top-1 h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:bg-info/10 hover:text-info focus-visible:opacity-100 group-hover:opacity-100 disabled:pointer-events-auto"
                         disabled={Boolean(attachDisabledReason)}
                         aria-label={t('localization.glossary.attachAria', { key: row.key.trim() })}
                         title={attachDisabledReason ?? t('localization.glossary.attachTitle', { key: row.key.trim() })}

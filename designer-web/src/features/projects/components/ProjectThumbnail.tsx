@@ -1,6 +1,26 @@
 import { useState } from 'react'
 import { Boxes, Building2, Cloud, Cpu, Factory, GitFork, Layers, Network, Waves } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { resolveProjectThumbnailUrl } from '../utils/project-image.utils'
+
+/** Decorative per-project fallback tile colours (identity data, not theme tokens). */
+const THUMBNAIL_COLORS = {
+  teal: { bg: '#093d3d', text: '#5eead4', border: 'rgb(17 94 89 / 0.6)' },
+  violet: { bg: '#7c3aed', text: '#ffffff' },
+  blue: { bg: '#2563eb', text: '#ffffff' },
+  slate: { bg: '#1e293b', text: '#fbbf24', border: 'rgb(51 65 85 / 0.6)' },
+  emerald: { bg: '#059669', text: '#ffffff' },
+  amber: { bg: '#d97706', text: '#ffffff' },
+} satisfies Record<string, { bg: string; text: string; border?: string }>
+
+type ThumbnailColor = { bg: string; text: string; border?: string }
+
+interface ThumbnailFallback {
+  style?: ThumbnailColor
+  bordered?: boolean
+  className?: string
+  Icon: LucideIcon
+}
 
 interface ProjectThumbnailProps {
   src?: string | null
@@ -28,55 +48,32 @@ export function ProjectThumbnail({
   const isWaterTankSchematic = name.includes('water') && (name.includes('tank') || name.includes('scania'))
   const isTrays = name.includes('tray') || name.includes('ifta') || name.includes('packaging')
 
-  const getFallback = () => {
-    if (isPinmixer) {
-      return {
-        bg: 'bg-[#093d3d] text-teal-300 border border-teal-800/60',
-        Icon: Building2,
-      }
-    }
-    if (isWaterTest) {
-      return {
-        bg: 'bg-[#7c3aed] text-white',
-        Icon: Network,
-      }
-    }
-    if (isCloudWater) {
-      return {
-        bg: 'bg-blue-600 text-white',
-        Icon: Cloud,
-      }
-    }
-    if (isWaterTankSchematic) {
-      return {
-        bg: 'bg-white text-blue-600 border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 dark:text-cyan-400',
-        Icon: Waves,
-      }
-    }
-    if (isTrays) {
-      return {
-        bg: 'bg-slate-800 text-amber-400 border border-slate-700/60',
-        Icon: Boxes,
-      }
-    }
+  const getFallback = (): ThumbnailFallback => {
+    if (isPinmixer) return { style: THUMBNAIL_COLORS.teal, bordered: true, Icon: Building2 }
+    if (isWaterTest) return { style: THUMBNAIL_COLORS.violet, Icon: Network }
+    if (isCloudWater) return { style: THUMBNAIL_COLORS.blue, Icon: Cloud }
+    // Schematic tile follows the app theme.
+    if (isWaterTankSchematic) return { className: 'bg-card text-primary border border-border', Icon: Waves }
+    if (isTrays) return { style: THUMBNAIL_COLORS.slate, bordered: true, Icon: Boxes }
 
     // Deterministic fallback for other projects
     const charCode = name.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0)
-    const palettes = [
-      { bg: 'bg-[#093d3d] text-teal-300', Icon: Factory },
-      { bg: 'bg-blue-600 text-white', Icon: Cloud },
-      { bg: 'bg-[#7c3aed] text-white', Icon: GitFork },
-      { bg: 'bg-emerald-600 text-white', Icon: Cpu },
-      { bg: 'bg-amber-600 text-white', Icon: Layers },
+    const palettes: ThumbnailFallback[] = [
+      { style: THUMBNAIL_COLORS.teal, Icon: Factory },
+      { style: THUMBNAIL_COLORS.blue, Icon: Cloud },
+      { style: THUMBNAIL_COLORS.violet, Icon: GitFork },
+      { style: THUMBNAIL_COLORS.emerald, Icon: Cpu },
+      { style: THUMBNAIL_COLORS.amber, Icon: Layers },
     ]
     return palettes[charCode % palettes.length]
   }
 
   if (!imageUrl || failed) {
-    const { bg, Icon } = getFallback()
+    const { style, bordered, className: fallbackClassName = '', Icon } = getFallback()
     return (
       <div
-        className={`flex shrink-0 items-center justify-center ${bg} ${className} shadow-2xs overflow-hidden select-none`}
+        className={`flex shrink-0 items-center justify-center ${fallbackClassName} ${bordered ? 'border' : ''} ${className} shadow-2xs overflow-hidden select-none`}
+        style={style && { backgroundColor: style.bg, color: style.text, borderColor: style.border }}
         title={alt}
       >
         <Icon size={22} className="opacity-90 drop-shadow-xs" aria-hidden="true" />

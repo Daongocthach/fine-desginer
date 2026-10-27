@@ -208,7 +208,7 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
 
             {isDonut && (
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-3xs text-hmi-text-muted">
                   {hoveredSlice ? hoveredSlice.name : t('common.total', 'Tổng')}
                 </span>
                 <span className="font-mono font-bold text-xs">
@@ -217,7 +217,7 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
                     : formatWidgetNumber(total)}
                 </span>
                 {hoveredSlice && (
-                  <span className="font-mono text-[9px] text-primary">{hoveredSlice.percent.toFixed(1)}%</span>
+                  <span className="font-mono text-3xs text-hmi-accent">{hoveredSlice.percent.toFixed(1)}%</span>
                 )}
               </div>
             )}

@@ -8,9 +8,9 @@ import { useAiHealth, useBackendHealth } from '../../hooks'
 type ProbeState = 'checking' | 'ok' | 'error'
 
 const DOT_CLASS: Record<ProbeState, string> = {
-  checking: 'bg-amber-400 animate-pulse',
-  ok: 'bg-emerald-500',
-  error: 'bg-rose-500',
+  checking: 'bg-warning/70 animate-pulse',
+  ok: 'bg-success',
+  error: 'bg-destructive',
 }
 
 interface ProbeRow {

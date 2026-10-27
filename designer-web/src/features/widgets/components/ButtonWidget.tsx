@@ -2,6 +2,7 @@ import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
+import { Button } from '@/common/components/ui/button'
 import { cn } from '@/utils/cn'
 import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../constants/runtime-controls.constants'
 import type { WidgetComponentProps } from '../types'
@@ -99,13 +100,15 @@ export function ButtonWidget({ widget, onValueChange, writePending }: WidgetComp
   ) : null
 
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       disabled={disabled}
       aria-pressed={isMomentary ? pressed : undefined}
       aria-busy={writePending || undefined}
       className={cn(
-        'flex h-full w-full items-center gap-2 rounded-md px-3 text-center font-semibold transition-colors',
+        // Reset the primitive's app sizing/feedback: the widget draws its own HMI look from config.
+        'flex h-full w-full items-center gap-2 whitespace-normal rounded-md px-3 py-0 text-center text-[1em] font-semibold transition-colors active:scale-100 disabled:pointer-events-auto disabled:opacity-100',
         onValueChange && RUNTIME_HIT_TARGET_CLASS,
         onValueChange && RUNTIME_FOCUS_CLASS,
         writePending && 'opacity-70',
@@ -125,6 +128,6 @@ export function ButtonWidget({ widget, onValueChange, writePending }: WidgetComp
       {config.iconPosition !== 'right' && iconElement}
       {label}
       {config.iconPosition === 'right' && iconElement}
-    </button>
+    </Button>
   )
 }

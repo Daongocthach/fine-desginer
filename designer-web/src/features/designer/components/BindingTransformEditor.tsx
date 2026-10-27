@@ -62,7 +62,7 @@ function FormulaEditor({
         onBlur={(event) => update({ formula: event.target.value.trim() ? event.target.value.trim() : undefined })}
         disabled={disabled}
         className="h-7 px-2 font-mono text-xs"
-        labelClassName="text-[10px]"
+        labelClassName="text-3xs"
       />
       {names.map((name) => (
         <div key={name} className="flex items-end gap-1">
@@ -98,13 +98,7 @@ function FormulaEditor({
           onChange={(tagId) => setVariables({ ...variables, [nextName]: tagId })}
           disabled={disabled}
           trigger={
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              className="h-6 gap-1 px-2 text-[10px]"
-              disabled={disabled}
-            >
+            <Button type="button" variant="outline" size="xs" className="h-6 gap-1 px-2 text-3xs" disabled={disabled}>
               <Plus size={10} /> {t('designer.binding.formulaAddTag', { name: nextName })}
             </Button>
           }
@@ -152,7 +146,7 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
       onBlur={(event) => update({ [key]: parseOptionalNumber(event.target.value) })}
       disabled={disabled}
       className="h-7 px-2 text-xs"
-      labelClassName="text-[10px]"
+      labelClassName="text-3xs"
     />
   )
   const setRules = (next: BindingValueRule[]) => update({ rules: next.length ? next : undefined })
@@ -167,7 +161,7 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
         {numberField('min', t('designer.binding.min'))}
         {numberField('max', t('designer.binding.max'))}
         <div className="flex flex-col justify-end gap-1">
-          <span className="text-[10px] font-medium text-muted-foreground">{t('designer.binding.invert')}</span>
+          <span className="text-3xs font-medium text-muted-foreground">{t('designer.binding.invert')}</span>
           <Switch
             checked={transform.invert === true}
             onCheckedChange={(checked) => update({ invert: checked || undefined })}
@@ -184,23 +178,23 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
         onBlur={(event) => update({ format: event.target.value.trim() ? event.target.value : undefined })}
         disabled={disabled}
         className="h-7 px-2 text-xs"
-        labelClassName="text-[10px]"
+        labelClassName="text-3xs"
       />
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-semibold text-muted-foreground">{t('designer.binding.rules')}</span>
+          <span className="text-3xs font-semibold text-muted-foreground">{t('designer.binding.rules')}</span>
           <Button
             type="button"
             variant="outline"
             size="xs"
-            className="h-6 gap-1 px-2 text-[10px]"
+            className="h-6 gap-1 px-2 text-3xs"
             disabled={disabled}
             onClick={() => setRules([...rules, { op: '>=', value: 0, result: '' }])}
           >
             <Plus size={10} /> {t('designer.binding.addRule')}
           </Button>
         </div>
-        {rules.length === 0 && <p className="text-[10px] text-muted-foreground">{t('designer.binding.rulesHint')}</p>}
+        {rules.length === 0 && <p className="text-3xs text-muted-foreground">{t('designer.binding.rulesHint')}</p>}
         {rules.map((rule, index) => (
           <div
             key={`${index}:${rules.length}:${String(rule.value)}:${String(rule.result)}`}
@@ -215,7 +209,7 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
             >
               <SelectTrigger
                 label={t('designer.binding.ruleWhen')}
-                labelClassName="text-[10px]"
+                labelClassName="text-3xs"
                 containerClassName="w-16 shrink-0"
                 className="h-7 px-2 text-xs"
               >
@@ -231,7 +225,7 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
             </Select>
             <Input
               label={t('designer.binding.ruleValue')}
-              labelClassName="text-[10px]"
+              labelClassName="text-3xs"
               containerClassName="min-w-0 flex-1"
               defaultValue={String(rule.value)}
               onBlur={(event) =>
@@ -244,7 +238,7 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
             />
             <Input
               label={t('designer.binding.ruleResult')}
-              labelClassName="text-[10px]"
+              labelClassName="text-3xs"
               containerClassName="min-w-0 flex-1"
               placeholder="#ef4444"
               defaultValue={String(rule.result)}
@@ -275,7 +269,7 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
         {rules.length > 0 && (
           <Input
             label={t('designer.binding.defaultResult')}
-            labelClassName="text-[10px]"
+            labelClassName="text-3xs"
             defaultValue={transform.defaultResult === undefined ? '' : String(transform.defaultResult)}
             onBlur={(event) =>
               update({

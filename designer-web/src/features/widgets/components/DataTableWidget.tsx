@@ -66,8 +66,8 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
 
   return (
     <div
-      className="relative flex h-full w-full flex-col overflow-hidden rounded-[inherit] border border-hmi-border-subtle text-hmi-text-secondary "
-      style={{ fontSize: settings.fontSize }}
+      className="relative flex h-full w-full flex-col overflow-hidden border border-hmi-border-subtle text-hmi-text-secondary"
+      style={{ borderRadius: 'inherit', fontSize: settings.fontSize }}
     >
       {sample && <SampleDataBadge />}
 
@@ -111,7 +111,7 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
         ) : live && !data && errorMessage ? (
           <div
             role="alert"
-            className="flex h-full flex-col items-center justify-center gap-1.5 p-3 text-center text-xs text-rose-600 "
+            className="flex h-full flex-col items-center justify-center gap-1.5 p-3 text-center text-xs text-hmi-bad"
           >
             <TriangleAlert className="size-5" aria-hidden />
             <span>{errorMessage}</span>
@@ -166,14 +166,14 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
       {live && data && errorMessage && (
         <p
           role="alert"
-          className="shrink-0 truncate border-t border-rose-200 bg-rose-50 px-3 py-1 text-[11px] text-rose-700 "
+          className="shrink-0 truncate border-t border-hmi-bad/25 bg-hmi-bad/10 px-3 py-1 text-2xs text-hmi-bad"
         >
           {t('widgets.dataTable.refreshFailed', { message: errorMessage })}
         </p>
       )}
 
       {(rows.length > settings.pageSize || (live && data?.truncated)) && (
-        <div className="flex shrink-0 items-center gap-2 border-t border-hmi-border-subtle px-3 py-1 text-[11px] text-hmi-text-muted ">
+        <div className="flex shrink-0 items-center gap-2 border-t border-hmi-border-subtle px-3 py-1 text-2xs text-hmi-text-muted">
           <span className="min-w-0 flex-1 truncate">
             {rows.length > 0 &&
               t('widgets.dataTable.rowsSummary', {
@@ -182,9 +182,7 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
                 total: rows.length,
               })}
             {live && data?.truncated && (
-              <span className="ml-1.5 text-amber-600 ">
-                {t('widgets.dataTable.truncated', { count: data.rowCount })}
-              </span>
+              <span className="ml-1.5 text-hmi-warn">{t('widgets.dataTable.truncated', { count: data.rowCount })}</span>
             )}
           </span>
           {pageCount > 1 && (

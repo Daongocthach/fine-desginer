@@ -32,9 +32,7 @@ export function DeleteUserDialog({ user, onClose }: { user: User | null; onClose
     <AlertDialog open={Boolean(user)} onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle className="text-rose-600 dark:text-rose-400">
-            {t('users.deleteModal.title')}
-          </AlertDialogTitle>
+          <AlertDialogTitle className="text-destructive">{t('users.deleteModal.title')}</AlertDialogTitle>
           <AlertDialogDescription>
             {t('users.deleteModal.description', {
               name: user?.displayName || user?.username,
@@ -50,7 +48,7 @@ export function DeleteUserDialog({ user, onClose }: { user: User | null; onClose
               void confirm()
             }}
             disabled={deleteUser.isPending}
-            className="bg-rose-600 hover:bg-rose-500 text-white"
+            className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
           >
             {deleteUser.isPending ? t('users.deleteModal.deleting') : t('users.deleteModal.confirm')}
           </AlertDialogAction>

@@ -48,9 +48,5 @@ export function weeklyQuotaForModel(usage: AgentUsage | undefined, modelId: stri
 
 /** Text color for a remaining percentage. */
 export function quotaTone(remainingPercent: number) {
-  return remainingPercent <= 10
-    ? 'text-destructive'
-    : remainingPercent <= 30
-      ? 'text-amber-600'
-      : 'text-muted-foreground'
+  return remainingPercent <= 10 ? 'text-destructive' : remainingPercent <= 30 ? 'text-warning' : 'text-muted-foreground'
 }

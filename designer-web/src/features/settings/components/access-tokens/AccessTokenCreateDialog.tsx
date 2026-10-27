@@ -90,7 +90,7 @@ function AccessTokenCreateForm({ serverUrl, onClose }: Omit<AccessTokenCreateDia
         </DialogHeader>
         <div
           role="alert"
-          className="flex gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs leading-5 text-amber-700 dark:text-amber-300"
+          className="flex gap-2 rounded-xl border border-warning/25 bg-warning/10 p-3 text-xs leading-5 text-warning"
         >
           <TriangleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
           <p>{t('settings.accessTokens.onceWarning')}</p>

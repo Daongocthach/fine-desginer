@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -25,6 +25,39 @@ import {
   mapTankPlcToTankProps,
   type MotorPumpStatus,
 } from '@/features/widgets/components/scada'
+
+/**
+ * Colours of this demo's own dark SCADA look (status colours use the hmi-* tokens).
+ * Exposed as `--scada-*` variables on the page root; classes read them as `bg-(--scada-panel)`.
+ */
+const SCADA_DEMO_COLORS = {
+  bg: '#020617',
+  panel: '#0f172a',
+  raised: '#1e293b',
+  line: '#334155',
+  edge: '#475569',
+  strong: '#ffffff',
+  text: '#f1f5f9',
+  soft: '#e2e8f0',
+  dim: '#cbd5e1',
+  blue: '#60a5fa',
+  sky: '#38bdf8',
+  cyan: '#22d3ee',
+  violet: '#c084fc',
+  'bad-soft': '#fda4af',
+} as const
+
+const SCADA_DEMO_STYLE = Object.fromEntries(
+  Object.entries(SCADA_DEMO_COLORS).map(([name, color]) => [`--scada-${name}`, color]),
+) as CSSProperties
+
+/** Body colour presets of the motor demo (data, drawn with inline style). */
+const MOTOR_COLOR_PRESETS = [
+  { color: '#16a34a', title: 'Xanh công nghiệp' },
+  { color: '#64748b', title: 'Xám tiêu chuẩn' },
+  { color: '#2563eb', title: 'Xanh dương' },
+  { color: '#ea580c', title: 'Cam công nghiệp' },
+] as const
 
 export default function ScadaDemoPage() {
   // --- MOTOR 01 STATE ---
@@ -99,49 +132,49 @@ export default function ScadaDemoPage() {
   })
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-(--scada-panel) text-(--scada-text) flex flex-col" style={SCADA_DEMO_STYLE}>
       {/* 1. SCADA INDUSTRIAL HEADER (Giống thanh tiêu đề trong ảnh mẫu) */}
-      <header className="border-b border-slate-800 bg-slate-950 px-6 py-3 flex flex-wrap items-center justify-between gap-4 shadow-md">
+      <header className="border-b border-(--scada-raised) bg-(--scada-bg) px-6 py-3 flex flex-wrap items-center justify-between gap-4 shadow-md">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-600 font-black text-white shadow-lg">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-hmi-accent font-bold text-(--scada-strong) shadow-lg">
             SCADA
           </div>
           <div>
-            <h1 className="text-base font-bold tracking-wide text-white uppercase">
+            <h1 className="text-base font-bold tracking-wide text-(--scada-strong) uppercase">
               HỆ THỐNG BƠM & BỒN NƯỚC
             </h1>
-            <p className="text-xs text-slate-400">Nhà máy xử lý nước công nghiệp — FINE SCADA Demo</p>
+            <p className="text-xs text-hmi-neutral">Nhà máy xử lý nước công nghiệp — FINE SCADA Demo</p>
           </div>
         </div>
 
         {/* Industrial Communication Status Badges */}
         <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
-          <div className="flex items-center gap-1.5 rounded-full bg-slate-800/80 px-3 py-1 text-slate-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+          <div className="flex items-center gap-1.5 rounded-full bg-(--scada-raised)/80 px-3 py-1 text-(--scada-dim)">
+            <span className="h-2 w-2 rounded-full bg-hmi-ok animate-pulse" />
             <span>PLC (Modbus TCP)</span>
-            <span className="text-emerald-400 font-bold">Online</span>
+            <span className="text-hmi-ok font-bold">Online</span>
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-full bg-slate-800/80 px-3 py-1 text-slate-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+          <div className="flex items-center gap-1.5 rounded-full bg-(--scada-raised)/80 px-3 py-1 text-(--scada-dim)">
+            <span className="h-2 w-2 rounded-full bg-hmi-ok animate-pulse" />
             <span>OPC UA Server</span>
-            <span className="text-emerald-400 font-bold">Online</span>
+            <span className="text-hmi-ok font-bold">Online</span>
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-full bg-slate-800/80 px-3 py-1 text-slate-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          <div className="flex items-center gap-1.5 rounded-full bg-(--scada-raised)/80 px-3 py-1 text-(--scada-dim)">
+            <span className="h-2 w-2 rounded-full bg-hmi-ok" />
             <span>Database (SQL)</span>
-            <span className="text-emerald-400 font-bold">Online</span>
+            <span className="text-hmi-ok font-bold">Online</span>
           </div>
 
           {/* Alarm Badge */}
-          <div className="flex items-center gap-1.5 rounded-md bg-rose-500/20 px-2.5 py-1 text-rose-300 border border-rose-500/40">
-            <AlertTriangle size={13} className="text-rose-400" />
+          <div className="flex items-center gap-1.5 rounded-md bg-hmi-bad/20 px-2.5 py-1 text-(--scada-bad-soft) border border-hmi-bad/40">
+            <AlertTriangle size={13} className="text-hmi-bad" />
             <span className="font-bold">{motor03Status === 'fault' ? '1 Cảnh báo' : '0 Cảnh báo'}</span>
           </div>
 
           {/* Clock */}
-          <div className="font-mono text-sm font-semibold text-slate-300 border-l border-slate-800 pl-4">
+          <div className="font-mono text-sm font-semibold text-(--scada-dim) border-l border-(--scada-raised) pl-4">
             {timeStr}
           </div>
         </div>
@@ -149,11 +182,11 @@ export default function ScadaDemoPage() {
 
       {/* 2. MAIN PROCESS DIAGRAM CANVAS (Sơ đồ công nghệ chân thực) */}
       <main className="flex-1 p-6 space-y-6 max-w-7xl mx-auto w-full">
-        <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-6 shadow-xl backdrop-blur-sm relative overflow-hidden">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-800/80 mb-6">
+        <div className="rounded-xl border border-(--scada-raised) bg-(--scada-bg)/70 p-6 shadow-xl backdrop-blur-sm relative overflow-hidden">
+          <div className="flex items-center justify-between pb-4 border-b border-(--scada-raised)/80 mb-6">
             <div className="flex items-center gap-2">
-              <Activity size={18} className="text-blue-400" />
-              <h2 className="font-bold text-sm uppercase tracking-wider text-slate-200">
+              <Activity size={18} className="text-(--scada-blue)" />
+              <h2 className="font-bold text-sm uppercase tracking-wider text-(--scada-soft)">
                 SƠ ĐỒ CÔNG NGHỆ (P&ID REALISTIC VECTOR)
               </h2>
             </div>
@@ -173,7 +206,7 @@ export default function ScadaDemoPage() {
           {/* PROCESS PIPING & EQUIPMENT LAYOUT */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             {/* CỘT 1: BỂ NƯỚC THÔ (3 cols) */}
-            <div className="lg:col-span-3 flex flex-col items-center justify-center p-3 rounded-lg bg-slate-900/60 border border-slate-800/60">
+            <div className="lg:col-span-3 flex flex-col items-center justify-center p-3 rounded-lg bg-(--scada-panel)/60 border border-(--scada-raised)/60">
               <RawWaterBasin
                 level={basinLevel}
                 transmitterValue={`${((basinLevel / 100) * 3.2).toFixed(1)} m`}
@@ -185,7 +218,7 @@ export default function ScadaDemoPage() {
             {/* CỘT 2: CỤM BƠM (BƠM 01 RUNNING, BƠM 02 STOPPED, BƠM 03 FAULT) (5 cols) */}
             <div className="lg:col-span-5 flex flex-col gap-4">
               {/* Bơm 01 (Đang chạy hoặc điều khiển tùy chỉnh) */}
-              <div className="p-3 rounded-lg bg-slate-900/60 border border-slate-800/60">
+              <div className="p-3 rounded-lg bg-(--scada-panel)/60 border border-(--scada-raised)/60">
                 <MotorPump
                   status={motor01Status}
                   bodyColor={motor01Color}
@@ -202,7 +235,7 @@ export default function ScadaDemoPage() {
               </div>
 
               {/* Bơm 02 (Đang dừng - Thân xám) */}
-              <div className="p-3 rounded-lg bg-slate-900/60 border border-slate-800/60">
+              <div className="p-3 rounded-lg bg-(--scada-panel)/60 border border-(--scada-raised)/60">
                 <MotorPump
                   status={motor02Status}
                   bodyColor={motor02Color}
@@ -218,7 +251,7 @@ export default function ScadaDemoPage() {
             </div>
 
             {/* CỘT 3: BỒN NƯỚC SẠCH (3 cols) */}
-            <div className="lg:col-span-3 flex flex-col items-center justify-center p-3 rounded-lg bg-slate-900/60 border border-slate-800/60">
+            <div className="lg:col-span-3 flex flex-col items-center justify-center p-3 rounded-lg bg-(--scada-panel)/60 border border-(--scada-raised)/60">
               <WaterTank
                 level={tankLevel}
                 waterColor={tankWaterColor}
@@ -230,7 +263,7 @@ export default function ScadaDemoPage() {
             </div>
 
             {/* CỘT 4: ĐỒNG HỒ ÁP SUẤT & LƯU LƯỢNG RA SẢN XUẤT (1 col) */}
-            <div className="lg:col-span-1 flex flex-col items-center justify-around gap-4 p-2 rounded-lg bg-slate-900/60 border border-slate-800/60">
+            <div className="lg:col-span-1 flex flex-col items-center justify-around gap-4 p-2 rounded-lg bg-(--scada-panel)/60 border border-(--scada-raised)/60">
               <PressureGauge
                 value={gaugePressure}
                 tagCode="PT-201"
@@ -248,20 +281,20 @@ export default function ScadaDemoPage() {
         {/* 3. INTERACTIVE CONTROL DASHBOARD (Bảng điều khiển tương tác bằng shadcn/ui) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {/* CARD 1: ĐIỀU KHIỂN MOTOR BƠM 01 */}
-          <Card className="bg-slate-950/80 border-slate-800 text-slate-200 shadow-lg">
+          <Card className="bg-(--scada-bg)/80 border-(--scada-raised) text-(--scada-soft) shadow-lg">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <Sliders size={16} className="text-emerald-400" />
+                <Sliders size={16} className="text-hmi-ok" />
                 Điều khiển Motor Bơm 01
               </CardTitle>
-              <CardDescription className="text-xs text-slate-400">
+              <CardDescription className="text-xs text-hmi-neutral">
                 Thử nghiệm đổi trạng thái, màu sắc và chu kỳ quay minh họa
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
               {/* Chọn trạng thái status */}
               <div className="space-y-1.5">
-                <Label className="text-slate-300 font-semibold">Trạng thái (status):</Label>
+                <Label className="text-(--scada-dim) font-semibold">Trạng thái (status):</Label>
                 <div className="grid grid-cols-4 gap-1.5">
                   {(['running', 'stopped', 'fault', 'unknown'] as MotorPumpStatus[]).map((st) => (
                     <Button
@@ -269,16 +302,16 @@ export default function ScadaDemoPage() {
                       type="button"
                       size="sm"
                       variant={motor01Status === st ? 'default' : 'outline'}
-                      className={`h-7 text-[11px] uppercase font-bold ${
+                      className={`h-7 text-2xs uppercase font-bold ${
                         motor01Status === st
                           ? st === 'running'
-                            ? 'bg-emerald-600 hover:bg-emerald-700'
+                            ? 'bg-hmi-ok hover:bg-hmi-ok/90'
                             : st === 'stopped'
-                              ? 'bg-slate-700 hover:bg-slate-800'
+                              ? 'bg-(--scada-line) hover:bg-(--scada-raised)'
                               : st === 'fault'
-                                ? 'bg-rose-600 hover:bg-rose-700'
-                                : 'bg-amber-600 hover:bg-amber-700'
-                          : 'border-slate-700 bg-slate-900 text-slate-400 hover:bg-slate-800'
+                                ? 'bg-hmi-bad hover:bg-hmi-bad/90'
+                                : 'bg-hmi-warn hover:bg-hmi-warn/90'
+                          : 'border-(--scada-line) bg-(--scada-panel) text-hmi-neutral hover:bg-(--scada-raised)'
                       }`}
                       onClick={() => {
                         setMotor01Status(st)
@@ -295,44 +328,33 @@ export default function ScadaDemoPage() {
               {/* Bộ chọn màu thân motor (bodyColor) */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-slate-300 font-semibold">Màu thân (bodyColor):</Label>
-                  <span className="font-mono text-[11px] text-slate-400">{motor01Color}</span>
+                  <Label className="text-(--scada-dim) font-semibold">Màu thân (bodyColor):</Label>
+                  <span className="font-mono text-2xs text-hmi-neutral">{motor01Color}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <ColorInput
                     value={motor01Color}
                     onValueChange={setMotor01Color}
-                    className="w-full bg-slate-900 border-slate-700 text-slate-200"
+                    className="w-full bg-(--scada-panel) border-(--scada-line) text-(--scada-soft)"
                   />
                   {/* Color Presets */}
                   <div className="flex gap-1 shrink-0">
-                    <button
-                      type="button"
-                      title="Xanh công nghiệp"
-                      className="h-7 w-7 rounded border border-slate-600 bg-[#16a34a]"
-                      onClick={() => setMotor01Color('#16a34a')}
-                    />
-                    <button
-                      type="button"
-                      title="Xám tiêu chuẩn"
-                      className="h-7 w-7 rounded border border-slate-600 bg-[#64748b]"
-                      onClick={() => setMotor01Color('#64748b')}
-                    />
-                    <button
-                      type="button"
-                      title="Xanh dương"
-                      className="h-7 w-7 rounded border border-slate-600 bg-[#2563eb]"
-                      onClick={() => setMotor01Color('#2563eb')}
-                    />
-                    <button
-                      type="button"
-                      title="Cam công nghiệp"
-                      className="h-7 w-7 rounded border border-slate-600 bg-[#ea580c]"
-                      onClick={() => setMotor01Color('#ea580c')}
-                    />
+                    {MOTOR_COLOR_PRESETS.map((preset) => (
+                      <Button
+                        key={preset.color}
+                        type="button"
+                        variant="outline"
+                        size="icon-xs"
+                        title={preset.title}
+                        aria-label={preset.title}
+                        className="rounded border-(--scada-edge) shadow-none"
+                        style={{ backgroundColor: preset.color }}
+                        onClick={() => setMotor01Color(preset.color)}
+                      />
+                    ))}
                   </div>
                 </div>
-                <p className="text-[10px] text-slate-400">
+                <p className="text-3xs text-hmi-neutral">
                   Dù chọn màu nào, hiệu ứng kim loại bóng, gân tản nhiệt và bóng đổ 3D vẫn giữ nguyên.
                 </p>
               </div>
@@ -340,8 +362,8 @@ export default function ScadaDemoPage() {
               {/* Slider tốc độ quay rotationDurationMs */}
               <div className="space-y-1.5">
                 <div className="flex justify-between">
-                  <Label className="text-slate-300 font-semibold">Chu kỳ quay trục (rotationDurationMs):</Label>
-                  <span className="font-mono font-bold text-emerald-400">{motor01RotationMs} ms</span>
+                  <Label className="text-(--scada-dim) font-semibold">Chu kỳ quay trục (rotationDurationMs):</Label>
+                  <span className="font-mono font-bold text-hmi-ok">{motor01RotationMs} ms</span>
                 </div>
                 <input
                   type="range"
@@ -350,13 +372,13 @@ export default function ScadaDemoPage() {
                   step="50"
                   value={motor01RotationMs}
                   onChange={(e) => setMotor01RotationMs(Number(e.target.value))}
-                  className="w-full accent-emerald-500 bg-slate-800"
+                  className="w-full accent-emerald-500 bg-(--scada-raised)"
                 />
               </div>
 
               {/* Công tắc animationEnabled */}
-              <div className="flex items-center justify-between pt-1 border-t border-slate-800/80">
-                <Label htmlFor="motor-anim-toggle" className="text-slate-300 cursor-pointer">
+              <div className="flex items-center justify-between pt-1 border-t border-(--scada-raised)/80">
+                <Label htmlFor="motor-anim-toggle" className="text-(--scada-dim) cursor-pointer">
                   Bật hiệu ứng quay (animationEnabled)
                 </Label>
                 <Switch
@@ -368,7 +390,7 @@ export default function ScadaDemoPage() {
 
               {/* Công tắc blink cảnh báo & Chu kỳ blink */}
               <div className="flex items-center justify-between">
-                <Label htmlFor="motor-blink-toggle" className="text-slate-300 cursor-pointer">
+                <Label htmlFor="motor-blink-toggle" className="text-(--scada-dim) cursor-pointer">
                   Nhấp nháy khi lỗi (blinkEnabled)
                 </Label>
                 <Switch
@@ -381,8 +403,8 @@ export default function ScadaDemoPage() {
               {motor01Blink && (
                 <div className="space-y-1">
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Chu kỳ nhấp nháy (blinkPeriodMs):</span>
-                    <span className="font-mono text-rose-400">{motor01BlinkMs} ms</span>
+                    <span className="text-hmi-neutral">Chu kỳ nhấp nháy (blinkPeriodMs):</span>
+                    <span className="font-mono text-hmi-bad">{motor01BlinkMs} ms</span>
                   </div>
                   <input
                     type="range"
@@ -391,7 +413,7 @@ export default function ScadaDemoPage() {
                     step="50"
                     value={motor01BlinkMs}
                     onChange={(e) => setMotor01BlinkMs(Number(e.target.value))}
-                    className="w-full accent-rose-500 bg-slate-800"
+                    className="w-full accent-rose-500 bg-(--scada-raised)"
                   />
                 </div>
               )}
@@ -399,13 +421,13 @@ export default function ScadaDemoPage() {
           </Card>
 
           {/* CARD 2: ĐIỀU KHIỂN BỒN NƯỚC SẠCH */}
-          <Card className="bg-slate-950/80 border-slate-800 text-slate-200 shadow-lg">
+          <Card className="bg-(--scada-bg)/80 border-(--scada-raised) text-(--scada-soft) shadow-lg">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <Layers size={16} className="text-blue-400" />
+                <Layers size={16} className="text-(--scada-blue)" />
                 Điều khiển Bồn Nước Sạch
               </CardTitle>
-              <CardDescription className="text-xs text-slate-400">
+              <CardDescription className="text-xs text-hmi-neutral">
                 Thay đổi mức nước mượt mà theo clipPath và sóng nước
               </CardDescription>
             </CardHeader>
@@ -413,8 +435,8 @@ export default function ScadaDemoPage() {
               {/* Slider mức nước level */}
               <div className="space-y-1.5">
                 <div className="flex justify-between">
-                  <Label className="text-slate-300 font-semibold">Mức nước bồn (level):</Label>
-                  <span className="font-mono font-bold text-sky-400 text-sm">{tankLevel} %</span>
+                  <Label className="text-(--scada-dim) font-semibold">Mức nước bồn (level):</Label>
+                  <span className="font-mono font-bold text-(--scada-sky) text-sm">{tankLevel} %</span>
                 </div>
                 <input
                   type="range"
@@ -423,7 +445,7 @@ export default function ScadaDemoPage() {
                   step="1"
                   value={tankLevel}
                   onChange={(e) => setTankLevel(Number(e.target.value))}
-                  className="w-full accent-sky-500 bg-slate-800"
+                  className="w-full accent-sky-500 bg-(--scada-raised)"
                 />
                 <div className="flex justify-between gap-1 pt-1">
                   {[0, 25, 50, 75, 100].map((val) => (
@@ -432,7 +454,7 @@ export default function ScadaDemoPage() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-6 px-2 text-[10px] border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                      className="h-6 px-2 text-3xs border-(--scada-line) bg-(--scada-panel) text-(--scada-dim) hover:bg-(--scada-raised)"
                       onClick={() => setTankLevel(val)}
                     >
                       {val}%
@@ -444,21 +466,21 @@ export default function ScadaDemoPage() {
               {/* Màu nước (waterColor) */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-slate-300 font-semibold">Màu nước (waterColor):</Label>
-                  <span className="font-mono text-[11px] text-slate-400">{tankWaterColor}</span>
+                  <Label className="text-(--scada-dim) font-semibold">Màu nước (waterColor):</Label>
+                  <span className="font-mono text-2xs text-hmi-neutral">{tankWaterColor}</span>
                 </div>
                 <ColorInput
                   value={tankWaterColor}
                   onValueChange={setTankWaterColor}
-                  className="w-full bg-slate-900 border-slate-700 text-slate-200"
+                  className="w-full bg-(--scada-panel) border-(--scada-line) text-(--scada-soft)"
                 />
               </div>
 
               {/* Thời gian chuyển tiếp (transitionDurationMs) */}
               <div className="space-y-1.5">
                 <div className="flex justify-between">
-                  <Label className="text-slate-300 font-semibold">Thời gian dâng/hạ (transitionMs):</Label>
-                  <span className="font-mono font-bold text-sky-400">{tankTransitionMs} ms</span>
+                  <Label className="text-(--scada-dim) font-semibold">Thời gian dâng/hạ (transitionMs):</Label>
+                  <span className="font-mono font-bold text-(--scada-sky)">{tankTransitionMs} ms</span>
                 </div>
                 <input
                   type="range"
@@ -467,13 +489,13 @@ export default function ScadaDemoPage() {
                   step="100"
                   value={tankTransitionMs}
                   onChange={(e) => setTankTransitionMs(Number(e.target.value))}
-                  className="w-full accent-sky-500 bg-slate-800"
+                  className="w-full accent-sky-500 bg-(--scada-raised)"
                 />
               </div>
 
               {/* Sóng nước waveEnabled */}
-              <div className="flex items-center justify-between pt-1 border-t border-slate-800/80">
-                <Label htmlFor="wave-toggle" className="text-slate-300 cursor-pointer">
+              <div className="flex items-center justify-between pt-1 border-t border-(--scada-raised)/80">
+                <Label htmlFor="wave-toggle" className="text-(--scada-dim) cursor-pointer">
                   Hiệu ứng sóng nước nhẹ (waveEnabled)
                 </Label>
                 <Switch
@@ -485,7 +507,7 @@ export default function ScadaDemoPage() {
 
               {/* Cảnh báo mức cao alarmActive */}
               <div className="flex items-center justify-between">
-                <Label htmlFor="alarm-toggle" className="text-slate-300 cursor-pointer">
+                <Label htmlFor="alarm-toggle" className="text-(--scada-dim) cursor-pointer">
                   Kích hoạt cảnh báo (alarmActive)
                 </Label>
                 <Switch
@@ -496,10 +518,10 @@ export default function ScadaDemoPage() {
               </div>
 
               {/* Mức nước bể nước thô (basinLevel) */}
-              <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
+              <div className="space-y-1.5 pt-2 border-t border-(--scada-raised)/80">
                 <div className="flex justify-between">
-                  <span className="text-slate-400 font-semibold">Mức Bể Nước Thô (LT-101):</span>
-                  <span className="font-mono text-cyan-400">{basinLevel}%</span>
+                  <span className="text-hmi-neutral font-semibold">Mức Bể Nước Thô (LT-101):</span>
+                  <span className="font-mono text-(--scada-cyan)">{basinLevel}%</span>
                 </div>
                 <input
                   type="range"
@@ -508,34 +530,34 @@ export default function ScadaDemoPage() {
                   step="1"
                   value={basinLevel}
                   onChange={(e) => setBasinLevel(Number(e.target.value))}
-                  className="w-full accent-cyan-500 bg-slate-800"
+                  className="w-full accent-cyan-500 bg-(--scada-raised)"
                 />
               </div>
             </CardContent>
           </Card>
 
           {/* CARD 3: KIỂM TRA ĐỘC LẬP & DATA ADAPTER PLC */}
-          <Card className="bg-slate-950/80 border-slate-800 text-slate-200 shadow-lg">
+          <Card className="bg-(--scada-bg)/80 border-(--scada-raised) text-(--scada-soft) shadow-lg">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <Cpu size={16} className="text-purple-400" />
+                <Cpu size={16} className="text-(--scada-violet)" />
                 Kiểm tra Tính Độc Lập & PLC Adapter
               </CardTitle>
-              <CardDescription className="text-xs text-slate-400">
+              <CardDescription className="text-xs text-hmi-neutral">
                 Xác thực gradients/clipPath không xung đột giữa nhiều instance
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3.5 text-xs">
               {/* Instance Bơm 02 */}
-              <div className="rounded-md border border-slate-800 bg-slate-900/80 p-2.5">
+              <div className="rounded-md border border-(--scada-raised) bg-(--scada-panel)/80 p-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-300">Bơm 02:</span>
+                  <span className="font-semibold text-(--scada-dim)">Bơm 02:</span>
                   <div className="flex gap-1.5">
                     <Button
                       type="button"
                       size="sm"
                       variant={motor02Status === 'stopped' ? 'default' : 'outline'}
-                      className="h-5 px-2 text-[10px]"
+                      className="h-5 px-2 text-3xs"
                       onClick={() => {
                         setMotor02Status('stopped')
                         setMotor02Color('#64748b')
@@ -547,7 +569,7 @@ export default function ScadaDemoPage() {
                       type="button"
                       size="sm"
                       variant={motor02Status === 'running' ? 'default' : 'outline'}
-                      className="h-5 px-2 text-[10px]"
+                      className="h-5 px-2 text-3xs"
                       onClick={() => {
                         setMotor02Status('running')
                         setMotor02Color('#2563eb')
@@ -560,15 +582,15 @@ export default function ScadaDemoPage() {
               </div>
 
               {/* Instance 3 độc lập (Fault Motor) */}
-              <div className="rounded-md border border-slate-800 bg-slate-900/80 p-2.5">
-                <div className="flex items-center justify-between pb-1.5 border-b border-slate-800">
-                  <span className="font-semibold text-slate-300">Instance Bơm 03 (Fault Sample):</span>
+              <div className="rounded-md border border-(--scada-raised) bg-(--scada-panel)/80 p-2.5">
+                <div className="flex items-center justify-between pb-1.5 border-b border-(--scada-raised)">
+                  <span className="font-semibold text-(--scada-dim)">Instance Bơm 03 (Fault Sample):</span>
                   <div className="flex gap-1">
                     <Button
                       type="button"
                       size="sm"
                       variant={motor03Status === 'fault' ? 'destructive' : 'outline'}
-                      className="h-5 px-2 text-[10px]"
+                      className="h-5 px-2 text-3xs"
                       onClick={() => setMotor03Status('fault')}
                     >
                       Fault
@@ -577,7 +599,7 @@ export default function ScadaDemoPage() {
                       type="button"
                       size="sm"
                       variant={motor03Status === 'running' ? 'default' : 'outline'}
-                      className="h-5 px-2 text-[10px]"
+                      className="h-5 px-2 text-3xs"
                       onClick={() => setMotor03Status('running')}
                     >
                       Run
@@ -595,26 +617,26 @@ export default function ScadaDemoPage() {
               </div>
 
               {/* PLC Tag Mapping Result Preview */}
-              <div className="space-y-1.5 rounded-md bg-slate-900/90 border border-slate-800 p-2 font-mono text-[11px]">
-                <div className="text-slate-400 font-bold flex items-center gap-1">
-                  <Database size={11} className="text-blue-400" />
+              <div className="space-y-1.5 rounded-md bg-(--scada-panel)/90 border border-(--scada-raised) p-2 font-mono text-2xs">
+                <div className="text-hmi-neutral font-bold flex items-center gap-1">
+                  <Database size={11} className="text-(--scada-blue)" />
                   PLC Adapter Output:
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Motor01.Status:</span>
-                  <span className="text-emerald-400 font-bold">{testPlcMotor.status}</span>
+                  <span className="text-hmi-text-muted">Motor01.Status:</span>
+                  <span className="text-hmi-ok font-bold">{testPlcMotor.status}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Motor01.Connected:</span>
-                  <span className="text-slate-200">{String(testPlcMotor.isConnected)}</span>
+                  <span className="text-hmi-text-muted">Motor01.Connected:</span>
+                  <span className="text-(--scada-soft)">{String(testPlcMotor.isConnected)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Tank01.ClampedLevel:</span>
-                  <span className="text-sky-400 font-bold">{testPlcTank.level}%</span>
+                  <span className="text-hmi-text-muted">Tank01.ClampedLevel:</span>
+                  <span className="text-(--scada-sky) font-bold">{testPlcTank.level}%</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Tank01.AlarmActive:</span>
-                  <span className={testPlcTank.alarmActive ? 'text-rose-400 font-bold' : 'text-slate-400'}>
+                  <span className="text-hmi-text-muted">Tank01.AlarmActive:</span>
+                  <span className={testPlcTank.alarmActive ? 'text-hmi-bad font-bold' : 'text-hmi-neutral'}>
                     {String(testPlcTank.alarmActive)}
                   </span>
                 </div>
@@ -626,7 +648,7 @@ export default function ScadaDemoPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-7 text-xs border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                  className="h-7 text-xs border-(--scada-line) bg-(--scada-panel) text-(--scada-dim) hover:bg-(--scada-raised)"
                   onClick={() => {
                     setMotor01Status('running')
                     setMotor02Status('stopped')
@@ -636,7 +658,7 @@ export default function ScadaDemoPage() {
                     setTankAlarm(false)
                   }}
                 >
-                  <RotateCcw size={12} className="mr-1.5 text-slate-400" />
+                  <RotateCcw size={12} className="mr-1.5 text-hmi-neutral" />
                   Khôi phục kịch bản mẫu
                 </Button>
               </div>

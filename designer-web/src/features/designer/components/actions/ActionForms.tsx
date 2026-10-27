@@ -139,9 +139,9 @@ export function WriteTagActionForm({
         />
       )}
       {writableTags.length === 0 && (
-        <p className="text-[11px] text-muted-foreground">{t('designer.actionsPanel.noWritableTags')}</p>
+        <p className="text-2xs text-muted-foreground">{t('designer.actionsPanel.noWritableTags')}</p>
       )}
-      <p className="text-[11px] text-muted-foreground">{t('designer.actionsPanel.writeHint')}</p>
+      <p className="text-2xs text-muted-foreground">{t('designer.actionsPanel.writeHint')}</p>
     </div>
   )
 }
@@ -181,7 +181,7 @@ export function TagListField({
         <ul className="flex flex-wrap gap-1" aria-label={label}>
           {value.map((id) => (
             <li key={id}>
-              <Badge variant="outline" size="sm" className="gap-1 font-mono text-[10px]">
+              <Badge variant="outline" size="sm" className="gap-1 font-mono text-3xs">
                 {names.get(id) ?? id}
                 <Button
                   type="button"
@@ -198,7 +198,7 @@ export function TagListField({
           ))}
         </ul>
       ) : (
-        hint && <p className="text-[11px] text-muted-foreground">{hint}</p>
+        hint && <p className="text-2xs text-muted-foreground">{hint}</p>
       )}
     </div>
   )
@@ -276,9 +276,9 @@ export function RunScriptActionForm({
           <Code2 size={14} />
         </Button>
       </div>
-      {scripts.length === 0 && <p className="text-[11px] text-muted-foreground">{t('scripts.actions.noScripts')}</p>}
+      {scripts.length === 0 && <p className="text-2xs text-muted-foreground">{t('scripts.actions.noScripts')}</p>}
       {analysis?.syntaxError && (
-        <p role="alert" className="text-[11px] text-destructive">
+        <p role="alert" className="text-2xs text-destructive">
           {t('scripts.actions.syntaxError', { line: analysis.syntaxError.line, message: analysis.syntaxError.message })}
         </p>
       )}

@@ -6,6 +6,7 @@ import { cn } from '@/utils/cn'
 import { useAcknowledgeAlarms, useAlarmEvents, useMonitoringSource } from '../hooks/useMonitoring'
 import type { AlarmEvent } from '../types/monitoring.types'
 import { PRIORITY_COLORS } from '../constants/alarm-colors.constants'
+import { Button } from '@/common/components/ui/button'
 
 function time(iso: string | null) {
   if (!iso) return ''
@@ -84,19 +85,20 @@ export function ServerAlarmList({ widget, projectId, runtime }: WidgetComponentP
         </span>
         <span className="text-hmi-text-muted">{t('widgets.serverAlarms.counts', { count: rows.length, unacked })}</span>
         {canAck && unacked > 0 && (
-          <button
+          <Button
             type="button"
-            className="ml-auto inline-flex items-center gap-1 rounded border border-hmi-border px-2 py-0.5 hover:bg-hmi-surface"
+            variant="ghost"
+            className="ml-auto h-auto gap-1 rounded border border-hmi-border px-2 py-0.5 text-[length:inherit] font-normal text-inherit hover:bg-hmi-surface hover:text-inherit active:scale-100"
             disabled={ack.isPending}
             onClick={() => ack.mutate(undefined)}
           >
             <CheckCheck size={12} aria-hidden="true" />
             {t('widgets.serverAlarms.ackAll')}
-          </button>
+          </Button>
         )}
       </div>
       {live && query.error ? (
-        <div role="alert" className="flex flex-1 items-center justify-center p-3 text-rose-500">
+        <div role="alert" className="flex flex-1 items-center justify-center p-3 text-hmi-bad">
           {t('widgets.serverAlarms.loadError')}
         </div>
       ) : rows.length === 0 ? (
@@ -133,7 +135,7 @@ export function ServerAlarmList({ widget, projectId, runtime }: WidgetComponentP
                     <td className="whitespace-nowrap px-2 py-1 font-mono">{time(row.raisedAt)}</td>
                     <td className="px-2 py-1">
                       <span
-                        className="inline-block rounded px-1.5 text-[0.85em] font-semibold text-white"
+                        className="inline-block rounded px-1.5 text-[0.85em] font-semibold text-hmi-surface"
                         style={{ backgroundColor: color }}
                       >
                         {t(`widgets.serverAlarms.priorities.${row.priority}`, String(row.priority))}
@@ -154,14 +156,15 @@ export function ServerAlarmList({ widget, projectId, runtime }: WidgetComponentP
                     {canAck && (
                       <td className="px-2 py-1">
                         {!row.ackedAt && (
-                          <button
+                          <Button
                             type="button"
-                            className="rounded border border-hmi-border px-2 py-0.5 text-hmi-text hover:bg-hmi-surface"
+                            variant="ghost"
+                            className="h-auto rounded border border-hmi-border px-2 py-0.5 text-[length:inherit] font-normal text-hmi-text hover:bg-hmi-surface hover:text-hmi-text active:scale-100"
                             disabled={ack.isPending}
                             onClick={() => ack.mutate([row.id])}
                           >
                             {t('widgets.serverAlarms.ack')}
-                          </button>
+                          </Button>
                         )}
                       </td>
                     )}

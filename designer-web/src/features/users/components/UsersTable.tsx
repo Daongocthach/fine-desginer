@@ -16,7 +16,7 @@ export function UsersTable({ users, currentUserId, onEdit, onDelete }: UsersTabl
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-[#0d192c] dark:text-slate-400">
+        <thead className="border-b border-border bg-muted text-xs uppercase text-muted-foreground">
           <tr>
             <th className="px-5 py-3">{t('users.columns.user')}</th>
             <th className="px-5 py-3">{t('users.columns.role')}</th>
@@ -24,15 +24,12 @@ export function UsersTable({ users, currentUserId, onEdit, onDelete }: UsersTabl
             <th className="px-5 py-3 text-right">{t('users.columns.actions')}</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+        <tbody className="divide-y divide-border">
           {users.map((user) => (
-            <tr
-              key={user.id}
-              className="text-slate-700 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/40"
-            >
+            <tr key={user.id} className="text-foreground/80 transition-colors hover:bg-accent">
               <td className="px-5 py-4">
-                <strong className="block text-slate-900 dark:text-white">{user.displayName}</strong>
-                <span className="text-xs text-slate-500">{user.username}</span>
+                <strong className="block text-foreground">{user.displayName}</strong>
+                <span className="text-xs text-muted-foreground">{user.username}</span>
               </td>
               <td className="px-5 py-4">
                 <UserRoleBadge role={user.role} />
@@ -56,7 +53,7 @@ export function UsersTable({ users, currentUserId, onEdit, onDelete }: UsersTabl
                     disabled={user.id === currentUserId}
                     aria-label={t('users.deleteAria', { username: user.username })}
                     onClick={() => onDelete(user)}
-                    className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
                   >
                     <Trash2 size={14} />
                   </Button>

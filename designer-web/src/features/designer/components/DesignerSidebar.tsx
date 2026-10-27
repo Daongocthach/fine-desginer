@@ -14,6 +14,7 @@ import {
   ChartSpline,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock3,
   Image as ImageIcon,
   LayoutGrid,
@@ -102,136 +103,132 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
   switch (type) {
     case 'BUTTON':
       return (
-        <div className="flex h-5 w-14 items-center justify-center rounded bg-blue-600 px-1 text-[9px] font-semibold text-white shadow-xs">
+        <div className="flex h-5 w-14 items-center justify-center rounded bg-primary px-1 text-3xs font-semibold text-primary-foreground shadow-xs">
           {t('designer.palette.preview.button')}
         </div>
       )
     case 'PUSH_BUTTON':
       return (
-        <div className="flex h-5 w-14 items-center justify-center rounded bg-blue-700 px-1 text-[9px] font-bold text-white shadow-xs">
+        <div className="flex h-5 w-14 items-center justify-center rounded bg-primary px-1 text-3xs font-bold text-primary-foreground shadow-xs">
           {t('widgets.defaults.PUSH_BUTTON.text')}
         </div>
       )
     case 'TOGGLE_BUTTON':
       return (
-        <div className="flex h-5 w-14 items-center justify-center rounded bg-emerald-600 px-1 text-[8px] font-semibold text-white shadow-xs">
+        <div className="flex h-5 w-14 items-center justify-center rounded bg-success px-1 text-3xs font-semibold text-success-foreground shadow-xs">
           {t('widgets.states.running')}
         </div>
       )
     case 'SWITCH':
       return (
         <div className="flex items-center gap-1">
-          <div className="relative h-3.5 w-6 rounded-full bg-emerald-500 p-0.5 shadow-2xs">
-            <div className="ml-auto h-2.5 w-2.5 rounded-full bg-white shadow-xs" />
+          <div className="relative h-3.5 w-6 rounded-full bg-success p-0.5 shadow-2xs">
+            <div className="ml-auto h-2.5 w-2.5 rounded-full bg-success-foreground shadow-xs" />
           </div>
         </div>
       )
     case 'INPUT':
       return (
-        <div className="flex h-5 w-14 items-center justify-between rounded border border-slate-300 bg-white px-1 font-mono text-[8.5px] text-slate-800 shadow-2xs dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        <div className="flex h-5 w-14 items-center justify-between rounded border border-border bg-card px-1 font-mono text-3xs text-foreground shadow-2xs">
           <span>50%</span>
-          <div className="flex flex-col text-[5px] leading-none text-slate-400">
-            <span>▲</span>
-            <span>▼</span>
+          <div className="flex flex-col text-muted-foreground" aria-hidden="true">
+            <ChevronUp size={6} strokeWidth={3} />
+            <ChevronDown size={6} strokeWidth={3} />
           </div>
         </div>
       )
     case 'NAVIGATION_BUTTON':
       return (
-        <div className="flex h-5 w-14 items-center justify-between rounded border border-slate-200 bg-white px-1.5 text-[8px] font-medium text-slate-800 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+        <div className="flex h-5 w-14 items-center justify-between rounded border border-border bg-card px-1.5 text-3xs font-medium text-foreground shadow-2xs">
           <span>{t('designer.palette.preview.navigation')}</span>
-          <span className="text-[9px] text-blue-500">›</span>
+          <span className="text-3xs text-primary">›</span>
         </div>
       )
     case 'PROGRESS_BAR':
       return (
         <div className="flex h-5 w-14 flex-col justify-center gap-0.5">
-          <div className="flex justify-between text-[6.5px] font-mono leading-none text-slate-500 dark:text-slate-400">
+          <div className="flex justify-between text-3xs font-mono leading-none text-muted-foreground">
             <span>87%</span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-            <div className="h-full w-[87%] rounded-full bg-blue-600" />
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
+            <div className="h-full w-[87%] rounded-full bg-primary" />
           </div>
         </div>
       )
     case 'DATETIME':
       return (
-        <div className="flex items-center gap-1 rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-[7.5px] font-bold text-slate-800 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-          <Clock3 size={9} className="text-blue-500" />
+        <div className="flex items-center gap-1 rounded border border-border bg-muted px-1 py-0.5 font-mono text-3xs font-bold text-foreground shadow-2xs">
+          <Clock3 size={9} className="text-primary" />
           <span>12:45</span>
         </div>
       )
     case 'CHART':
       return (
-        <div className="flex h-5 w-11 items-end justify-center gap-1 border-b border-slate-300 pb-0.5 dark:border-slate-600">
-          <div className="h-2 w-1.5 rounded-t-xs bg-blue-400" />
-          <div className="h-4 w-1.5 rounded-t-xs bg-blue-600" />
-          <div className="h-2.5 w-1.5 rounded-t-xs bg-blue-500" />
+        <div className="flex h-5 w-11 items-end justify-center gap-1 border-b border-border pb-0.5">
+          <div className="h-2 w-1.5 rounded-t-xs bg-primary/60" />
+          <div className="h-4 w-1.5 rounded-t-xs bg-primary" />
+          <div className="h-2.5 w-1.5 rounded-t-xs bg-primary/80" />
         </div>
       )
     case 'REALTIME_TREND':
       return (
-        <div className="flex h-5 w-11 items-center justify-center text-blue-600 dark:text-blue-400">
+        <div className="flex h-5 w-11 items-center justify-center text-primary">
           <ChartSpline size={18} />
         </div>
       )
     case 'TAG_TABLE':
     case 'DATA_TABLE':
       return (
-        <div className="flex h-5 w-11 flex-col justify-center gap-0.5 rounded border border-slate-200 bg-white p-0.5 shadow-2xs dark:border-slate-700 dark:bg-slate-800">
-          <div className="h-1 w-full rounded-2xs bg-blue-500/40" />
-          <div className="h-0.5 w-full rounded-2xs bg-slate-200 dark:bg-slate-700" />
-          <div className="h-0.5 w-full rounded-2xs bg-slate-200 dark:bg-slate-700" />
+        <div className="flex h-5 w-11 flex-col justify-center gap-0.5 rounded border border-border bg-card p-0.5 shadow-2xs">
+          <div className="h-1 w-full rounded-2xs bg-primary/40" />
+          <div className="h-0.5 w-full rounded-2xs bg-border" />
+          <div className="h-0.5 w-full rounded-2xs bg-border" />
         </div>
       )
     case 'TEXT':
       return (
-        <div className="flex h-5 items-center justify-center font-serif text-xs font-bold text-slate-800 dark:text-slate-100">
+        <div className="flex h-5 items-center justify-center text-xs font-bold text-foreground">
           Aa {t('widgets.defaults.TEXT.text')}
         </div>
       )
     case 'IMAGE':
       return (
-        <div className="flex h-5 w-10 items-center justify-center rounded border border-dashed border-slate-300 bg-slate-100/80 text-slate-400 dark:border-slate-600 dark:bg-slate-800">
+        <div className="flex h-5 w-10 items-center justify-center rounded border border-dashed border-border bg-muted/80 text-muted-foreground">
           <ImageIcon size={13} />
         </div>
       )
     case 'ICON':
       return (
-        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-primary">
           <Activity size={13} />
         </div>
       )
     case 'RECTANGLE':
-      return (
-        <div className="h-4.5 w-10 rounded border border-slate-400 bg-slate-100 shadow-2xs dark:border-slate-500 dark:bg-slate-800/80" />
-      )
+      return <div className="h-4.5 w-10 rounded border border-muted-foreground/50 bg-muted shadow-2xs" />
     case 'ELLIPSE':
     case 'CIRCLE':
-      return (
-        <div className="h-5 w-5 rounded-full border border-slate-400 bg-slate-100 shadow-2xs dark:border-slate-500 dark:bg-slate-800/80" />
-      )
+      return <div className="h-5 w-5 rounded-full border border-muted-foreground/50 bg-muted shadow-2xs" />
     case 'LINE':
       return (
         <div className="flex h-5 w-10 items-center justify-center">
-          <div className="h-0.5 w-full rounded-full bg-slate-400 dark:bg-slate-500" />
+          <div className="h-0.5 w-full rounded-full bg-muted-foreground/60" />
         </div>
       )
     case 'PANEL':
       return (
-        <div className="flex h-5 w-11 flex-col rounded border border-slate-300 bg-white p-0.5 shadow-2xs dark:border-slate-700 dark:bg-slate-800">
-          <div className="h-1 w-2/3 rounded-xs bg-slate-200 dark:bg-slate-700" />
+        <div className="flex h-5 w-11 flex-col rounded border border-border bg-card p-0.5 shadow-2xs">
+          <div className="h-1 w-2/3 rounded-xs bg-border" />
         </div>
       )
     case 'GROUP':
       return (
-        <div className="flex h-5 w-11 items-center justify-center rounded border border-dashed border-slate-400 text-[7px] font-mono text-slate-400 dark:border-slate-600">
+        <div className="flex h-5 w-11 items-center justify-center rounded border border-dashed border-muted-foreground/50 text-3xs font-mono text-muted-foreground">
           {t('designer.palette.preview.group')}
         </div>
       )
     default:
       return (
-        <div className="flex h-5 w-5 items-center justify-center rounded bg-blue-500/10 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
+        <div className="flex h-5 w-5 items-center justify-center rounded bg-primary/10 text-primary">
           <Icon size={14} />
         </div>
       )
@@ -507,7 +504,7 @@ export function DesignerSidebar({
   return (
     <aside
       className={cn(
-        'flex h-full w-72 shrink-0 flex-col border-r border-slate-200/80 bg-white text-xs text-slate-800 shadow-xs dark:border-slate-800/80 dark:bg-[#080e1a] dark:text-slate-200',
+        'flex h-full w-72 shrink-0 flex-col border-r border-border/80 bg-card text-xs text-foreground shadow-xs',
         className,
       )}
     >
@@ -515,44 +512,45 @@ export function DesignerSidebar({
         <div
           role="tablist"
           aria-label={t('designer.sidebar.modeTabsAria')}
-          className="flex shrink-0 items-center border-b border-slate-200/80 bg-slate-50/70 px-1 dark:border-slate-800/80 dark:bg-[#09101d]"
+          className="flex shrink-0 items-center border-b border-border/80 bg-muted/70 px-1"
         >
-          <button
+          <Button
             type="button"
+            variant="ghost"
             role="tab"
             aria-selected={mode === 'widgets' || mode === 'components'}
             onClick={() => setMode('widgets')}
             className={cn(
-              'flex flex-1 items-center justify-center gap-1.5 border-b-2 py-2.5 font-semibold transition',
+              'h-auto flex-1 gap-1.5 rounded-none border-b-2 py-2.5 text-xs font-semibold active:scale-100',
               mode === 'widgets' || mode === 'components'
-                ? 'border-blue-600 bg-blue-50 text-blue-600 dark:border-blue-500 dark:bg-blue-600/15 dark:text-blue-300'
-                : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/40 dark:hover:text-white',
+                ? 'border-primary bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary'
+                : 'border-transparent text-foreground/80 hover:bg-muted hover:text-foreground',
             )}
           >
             <Blocks size={14} aria-hidden="true" />
             {t('designer.sidebar.widgets')}
-          </button>
+          </Button>
           {onClose && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={onClose}
               title={t('designer.sidebar.collapseSidebar')}
               aria-label={t('designer.sidebar.collapseSidebar')}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+              className="shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <PanelLeftClose size={15} aria-hidden="true" />
-            </button>
+            </Button>
           )}
         </div>
       )}
 
       {mode === 'widgets' || mode === 'components' || !jsonValue || !onJsonSave ? (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="shrink-0 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-[#09101d]">
-            <div className="flex h-8.5 items-center gap-2 border-b border-slate-200 px-2.5 dark:border-slate-800">
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                {t('designer.sidebar.widgetList')}
-              </p>
+          <div className="shrink-0 border-b border-border bg-muted">
+            <div className="flex h-8.5 items-center gap-2 border-b border-border px-2.5">
+              <p className="text-sm font-semibold text-foreground">{t('designer.sidebar.widgetList')}</p>
             </div>
 
             <div className="relative p-1.5">
@@ -582,16 +580,17 @@ export function DesignerSidebar({
 
           <div className="min-h-0 flex-1 overflow-y-auto py-1 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
             {Object.keys(groupedItems).length === 0 ? (
-              <div className="rounded-lg border border-dashed border-slate-200/90 p-6 text-center text-xs dark:border-slate-800">
-                <p className="text-slate-500 dark:text-slate-400">{t('designer.sidebar.noWidgetFound')}</p>
+              <div className="rounded-lg border border-dashed border-border/90 p-6 text-center text-xs">
+                <p className="text-muted-foreground">{t('designer.sidebar.noWidgetFound')}</p>
                 {search && (
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
                     onClick={() => setSearch('')}
-                    className="mt-2 text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400"
+                    className="mt-2 h-auto p-0 text-2xs font-medium"
                   >
                     {t('designer.sidebar.clearFilter')}
-                  </button>
+                  </Button>
                 )}
               </div>
             ) : (
@@ -607,12 +606,13 @@ export function DesignerSidebar({
                       className="transition-colors"
                     >
                       {/* Title / Category Header */}
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
                         onClick={() => toggleCategory(category)}
-                        className="flex h-8 w-full items-center gap-1.5 rounded-lg px-1 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors"
+                        className="h-8 w-full justify-start gap-1.5 px-1 text-left font-normal hover:bg-muted/70 active:scale-100"
                       >
-                        <span className="flex size-4.5 items-center justify-center text-slate-400">
+                        <span className="flex size-4.5 items-center justify-center text-muted-foreground">
                           {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
                         </span>
                         <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
@@ -621,7 +621,7 @@ export function DesignerSidebar({
                         <span className="ml-auto pr-1 text-xs font-mono font-medium text-muted-foreground">
                           {items.length}
                         </span>
-                      </button>
+                      </Button>
 
                       {/* Level 1 List with Tree Line & Connector Dots */}
                       {!collapsed && (
@@ -651,7 +651,7 @@ export function DesignerSidebar({
                                 <span
                                   aria-hidden="true"
                                   className={cn(
-                                    'pointer-events-none absolute left-[11px] w-px bg-slate-200 dark:bg-slate-700/80',
+                                    'pointer-events-none absolute left-[11px] w-px bg-border',
                                     isLast ? 'top-0 h-1/2' : 'inset-y-0',
                                   )}
                                 />
@@ -659,18 +659,19 @@ export function DesignerSidebar({
                                 {/* Tree branch horizontal connector */}
                                 <span
                                   aria-hidden="true"
-                                  className="pointer-events-none absolute left-[11px] top-1/2 h-px w-2.5 -translate-y-1/2 bg-slate-200 dark:bg-slate-700/80"
+                                  className="pointer-events-none absolute left-[11px] top-1/2 h-px w-2.5 -translate-y-1/2 bg-border"
                                 />
 
                                 {/* Tree dot */}
                                 <span
                                   aria-hidden="true"
-                                  className="pointer-events-none absolute left-[8.5px] top-1/2 size-1.5 -translate-y-1/2 rounded-full border border-background bg-slate-300 transition-all duration-150 group-hover/item:scale-125 group-hover/item:bg-primary group-hover/item:ring-2 group-hover/item:ring-primary/20 dark:bg-slate-600"
+                                  className="pointer-events-none absolute left-[8.5px] top-1/2 size-1.5 -translate-y-1/2 rounded-full border border-background bg-muted-foreground/40 transition-all duration-150 group-hover/item:scale-125 group-hover/item:bg-primary group-hover/item:ring-2 group-hover/item:ring-primary/20"
                                 />
 
                                 {/* Item Button */}
-                                <button
+                                <Button
                                   type="button"
+                                  variant="ghost"
                                   role="treeitem"
                                   draggable={!disabled}
                                   disabled={disabled}
@@ -686,15 +687,15 @@ export function DesignerSidebar({
                                     getWidgetDescription(item) ||
                                     t('designer.sidebar.dragWidgetHint', { label: localizedLabel })
                                   }
-                                  className="relative ml-5 flex h-8 w-[calc(100%-20px)] touch-pan-y cursor-grab items-center gap-2 rounded-md px-1.5 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/60 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="relative ml-5 h-8 w-[calc(100%-20px)] touch-pan-y cursor-grab justify-start gap-2 px-1.5 text-left font-normal hover:bg-muted active:scale-100 active:cursor-grabbing disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                  <span className="pointer-events-none flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-input/60 bg-muted/40 overflow-hidden text-slate-600 transition-colors group-hover/item:border-primary/40 group-hover/item:bg-primary/5 dark:text-slate-300">
+                                  <span className="pointer-events-none flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-input/60 bg-muted/40 overflow-hidden text-foreground/80 transition-colors group-hover/item:border-primary/40 group-hover/item:bg-primary/5">
                                     <WidgetVisualPreview item={item} />
                                   </span>
-                                  <span className="pointer-events-none min-w-0 flex-1 truncate text-[11px] font-bold tracking-tight text-slate-700 transition-colors group-hover/item:text-primary dark:text-slate-200 dark:group-hover/item:text-primary">
+                                  <span className="pointer-events-none min-w-0 flex-1 truncate text-2xs font-bold tracking-tight text-foreground/80 transition-colors group-hover/item:text-primary">
                                     {localizedLabel}
                                   </span>
-                                </button>
+                                </Button>
 
                                 {/* Symbol actions if symbol */}
                                 {symbolId && onSymbolAction && (
@@ -751,9 +752,9 @@ export function DesignerSidebar({
           <div
             ref={dragGhostRef}
             aria-hidden="true"
-            className="pointer-events-none fixed left-0 top-0 z-[200] flex items-center gap-1.5 rounded-md border border-sky-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-800 shadow-lg will-change-transform dark:border-sky-700 dark:bg-slate-900 dark:text-slate-100"
+            className="pointer-events-none fixed left-0 top-0 z-[200] flex items-center gap-1.5 rounded-md border border-info/30 bg-card px-2.5 py-1.5 text-2xs font-medium text-foreground shadow-lg will-change-transform"
           >
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden text-slate-600 dark:text-slate-300">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden text-foreground/80">
               <WidgetVisualPreview item={dragGhostItem} />
             </span>
             <span className="whitespace-nowrap">{dragGhostItem.label}</span>

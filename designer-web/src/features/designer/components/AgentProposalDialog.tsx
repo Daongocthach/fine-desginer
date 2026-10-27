@@ -111,7 +111,7 @@ export function AgentProposalDialog({
           </div>
         </div>
         {proposal.warnings.length > 0 && (
-          <ul className="max-h-24 overflow-auto text-xs text-amber-700 dark:text-amber-300">
+          <ul className="max-h-24 overflow-auto text-xs text-warning">
             {proposal.warnings.map((warning, index) => (
               <li key={index}>{warning}</li>
             ))}
@@ -122,7 +122,7 @@ export function AgentProposalDialog({
             <p className="font-medium">
               {t('designer.agent.proposal.screenTitle', { count: screenOperations.length })}
             </p>
-            <p className="mt-1 truncate text-emerald-700 dark:text-emerald-400">
+            <p className="mt-1 truncate text-success">
               {screenOperations.map((operation) => operation.name).join(', ')}
             </p>
           </section>
@@ -136,7 +136,7 @@ export function AgentProposalDialog({
             </summary>
             <ol className="mt-1 max-h-28 list-decimal overflow-auto pl-5">
               {proposal.steps.map((step, index) => (
-                <li key={index} className={step.ok ? undefined : 'text-amber-700 dark:text-amber-300'}>
+                <li key={index} className={step.ok ? undefined : 'text-warning'}>
                   {step.summary}
                 </li>
               ))}
@@ -178,9 +178,7 @@ function GlossaryOperationList({ operations }: { operations: AgentGlossaryOperat
       <ul className="mt-1 max-h-40 overflow-auto">
         {operations.slice(0, TAG_PREVIEW_LIMIT).map((operation) => (
           <li key={operation.key} className="truncate">
-            <span
-              className={operation.isNew ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'}
-            >{`{t.${operation.key}}`}</span>{' '}
+            <span className={operation.isNew ? 'text-success' : 'text-muted-foreground'}>{`{t.${operation.key}}`}</span>{' '}
             {Object.entries(operation.texts)
               .map(([locale, text]) => `${locale}: ${text}`)
               .join(' · ')}
@@ -223,9 +221,7 @@ function TagOperationList({
       <p className="font-medium">
         {t('designer.agent.proposal.tagTitle')} · {t('designer.agent.proposal.tagSummary', counts)}
       </p>
-      {counts.deleted > 0 && (
-        <p className="mt-1 text-amber-700 dark:text-amber-300">{t('designer.agent.proposal.tagDeleteWarning')}</p>
-      )}
+      {counts.deleted > 0 && <p className="mt-1 text-warning">{t('designer.agent.proposal.tagDeleteWarning')}</p>}
       <ul className="mt-1 max-h-32 overflow-auto">
         {operations.slice(0, TAG_PREVIEW_LIMIT).map((operation) => (
           <li key={`${operation.type}-${operation.tagId}`} className="truncate">
@@ -234,7 +230,7 @@ function TagOperationList({
                 operation.type === 'DELETE_TAG'
                   ? 'text-destructive'
                   : operation.type === 'CREATE_TAG'
-                    ? 'text-emerald-700 dark:text-emerald-400'
+                    ? 'text-success'
                     : 'text-muted-foreground'
               }
             >

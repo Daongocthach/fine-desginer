@@ -285,7 +285,7 @@ function IconPickerBody({
       >
         <span className="truncate">{label}</span>
         <span
-          className={cn('ml-2 font-mono text-[11px]', active ? 'text-primary-foreground/90' : 'text-muted-foreground')}
+          className={cn('ml-2 font-mono text-2xs', active ? 'text-primary-foreground/90' : 'text-muted-foreground')}
         >
           {count}
         </span>
@@ -408,7 +408,7 @@ function IconPickerBody({
             )}
           </div>
 
-          <p role="status" className="px-1 font-mono text-[11px] text-muted-foreground">
+          <p role="status" className="px-1 font-mono text-2xs text-muted-foreground">
             {t('designer.palette.iconDialog.countInfo', { shown: visible.length, total: filtered.length })}
           </p>
 
@@ -425,7 +425,7 @@ function IconPickerBody({
                       setSearch('')
                       setSelectedCategory(null)
                     }}
-                    className="mt-2 h-auto p-0 text-[11px]"
+                    className="mt-2 h-auto p-0 text-2xs"
                   >
                     {t('designer.sidebar.clearFilter')}
                   </Button>
@@ -464,7 +464,7 @@ function IconPickerBody({
                       {scada ? (
                         <>
                           {item.dialStyle ? (
-                            <span className="flex h-20 w-full items-center justify-center rounded-lg bg-white p-1">
+                            <span className="flex h-20 w-full items-center justify-center rounded-lg bg-hmi-surface p-1">
                               <ScadaDialView
                                 config={{
                                   iconSet: 'gauge',
@@ -478,7 +478,7 @@ function IconPickerBody({
                               />
                             </span>
                           ) : item.pipeShape ? (
-                            <span className="flex h-20 w-full items-center justify-center rounded-lg bg-white p-2">
+                            <span className="flex h-20 w-full items-center justify-center rounded-lg bg-hmi-surface p-2">
                               <FlexPipeView
                                 config={{
                                   pipeShape: item.pipeShape,
@@ -493,7 +493,7 @@ function IconPickerBody({
                           ) : (
                             <ScadaThumbnail id={item.id} />
                           )}
-                          <span className="w-full truncate text-center text-[10px] font-normal text-muted-foreground">
+                          <span className="w-full truncate text-center text-3xs font-normal text-muted-foreground">
                             {item.label}
                           </span>
                         </>
@@ -537,7 +537,7 @@ function RangeField({
     <div className="space-y-1.5">
       <div className="flex items-center justify-between text-xs">
         <span className="font-medium text-foreground">{label}</span>
-        <span className="font-mono text-[11px] text-muted-foreground">{value}px</span>
+        <span className="font-mono text-2xs text-muted-foreground">{value}px</span>
       </div>
       <input
         type="range"
@@ -562,7 +562,7 @@ function ScadaThumbnail({ id }: { id: string }) {
     <span
       className={cn(
         // Fixed-color symbols are drawn for light screens: preview them on white in both themes.
-        'relative flex h-20 w-full items-center justify-center rounded-lg bg-white p-1',
+        'relative flex h-20 w-full items-center justify-center rounded-lg bg-hmi-surface p-1',
         state === 'loading' && 'animate-pulse',
       )}
     >
@@ -577,7 +577,7 @@ function ScadaThumbnail({ id }: { id: string }) {
           className="h-full w-full object-contain"
         />
       ) : (
-        <span className="flex flex-col items-center gap-1 text-[10px] text-muted-foreground">
+        <span className="flex flex-col items-center gap-1 text-3xs text-muted-foreground">
           <ImageOff size={16} aria-hidden="true" />
           {t('designer.palette.iconDialog.previewError')}
         </span>

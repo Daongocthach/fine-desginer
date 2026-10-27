@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChartLegendSettings } from '../utils/chart-series.utils'
 import { formatWidgetNumber, widgetText as text } from '../utils/widget-values.utils'
+import { Button } from '@/common/components/ui/button'
 import { cn } from '@/utils/cn'
 
 export interface ChartLegendItem {
@@ -84,7 +85,7 @@ export function ChartLegend({
           <>
             <span
               aria-hidden="true"
-              className={cn('size-[0.75em] shrink-0', swatch === 'square' ? 'rounded-[2px]' : 'rounded-full')}
+              className={cn('size-[0.75em] shrink-0', swatch === 'square' ? 'rounded-xs' : 'rounded-full')}
               style={{ backgroundColor: item.color }}
             />
             <span className={cn('min-w-0 truncate', item.hidden && 'line-through')}>{item.label}</span>
@@ -101,7 +102,7 @@ export function ChartLegend({
           onMouseEnter: onHover ? () => onHover(item.id) : undefined,
           onMouseLeave: onHover ? () => onHover(null) : undefined,
           className: cn(
-            'flex min-w-0 items-center gap-[0.4em] rounded-[4px] px-[0.3em] py-[0.15em] transition-[opacity,background-color]',
+            'flex min-w-0 items-center gap-[0.4em] rounded-sm px-[0.3em] py-[0.15em] transition-[opacity,background-color]',
             vertical ? 'w-full' : 'max-w-[16em]',
             item.hidden && 'opacity-40',
             highlightedId === item.id && 'bg-hmi-surface-muted',
@@ -109,9 +110,10 @@ export function ChartLegend({
         }
         if (mode === 'toggle' && onToggle) {
           return (
-            <button
+            <Button
               key={item.id}
               type="button"
+              variant="ghost"
               aria-pressed={!item.hidden}
               aria-label={
                 item.hidden
@@ -120,10 +122,13 @@ export function ChartLegend({
               }
               onClick={() => onToggle(item.id)}
               {...common}
-              className={cn(common.className, 'cursor-pointer text-left hover:bg-hmi-surface-muted')}
+              className={cn(
+                common.className,
+                'h-auto cursor-pointer justify-start text-left text-[1em] text-inherit hover:bg-hmi-surface-muted hover:text-inherit active:scale-100',
+              )}
             >
               {content}
-            </button>
+            </Button>
           )
         }
         return (

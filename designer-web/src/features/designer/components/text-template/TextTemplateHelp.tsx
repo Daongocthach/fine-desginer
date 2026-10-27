@@ -34,27 +34,27 @@ function getSampleMeta(id: TextTemplateSampleId) {
     case 'value':
       return {
         icon: Database,
-        badgeClass: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
+        badgeClass: 'bg-primary/10 text-primary border-primary/20',
       }
     case 'fixed':
       return {
         icon: Hash,
-        badgeClass: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20',
+        badgeClass: 'bg-info/10 text-info border-info/20',
       }
     case 'bool':
       return {
         icon: ToggleRight,
-        badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+        badgeClass: 'bg-success/10 text-success border-success/20',
       }
     case 'fallback':
       return {
         icon: ShieldAlert,
-        badgeClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+        badgeClass: 'bg-warning/10 text-warning border-warning/20',
       }
     case 'combined':
       return {
         icon: Layers,
-        badgeClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
+        badgeClass: 'bg-primary/10 text-primary border-primary/20',
       }
     default:
       return {
@@ -93,7 +93,7 @@ export function TextTemplateHelp({ onInsert }: TextTemplateHelpProps) {
         </div>
         <div>
           <p className="text-xs font-semibold text-foreground">{t('designer.textTemplate.helpTitle')}</p>
-          <p className="text-[10px] text-muted-foreground">{t('designer.textTemplate.helpSubtitle')}</p>
+          <p className="text-3xs text-muted-foreground">{t('designer.textTemplate.helpSubtitle')}</p>
         </div>
       </div>
 
@@ -129,7 +129,7 @@ export function TextTemplateHelp({ onInsert }: TextTemplateHelpProps) {
                     size="xs"
                     onClick={() => onInsert(syntax, id)}
                     aria-label={t('designer.textTemplate.insertSample', { name: title })}
-                    className="h-6 gap-1 px-2 text-[11px] font-medium border-input hover:bg-primary hover:text-primary-foreground transition-colors"
+                    className="h-6 gap-1 px-2 text-2xs font-medium border-input hover:bg-primary hover:text-primary-foreground transition-colors"
                   >
                     <CornerDownLeft size={11} aria-hidden="true" />
                     {t('designer.textTemplate.insert')}
@@ -141,13 +141,13 @@ export function TextTemplateHelp({ onInsert }: TextTemplateHelpProps) {
                     onClick={() => void copySample(id, syntax)}
                     aria-label={t('designer.textTemplate.copySample', { name: title })}
                     className={cn(
-                      'h-6 gap-1 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground',
-                      state === 'copied' && 'text-emerald-600 dark:text-emerald-400 font-semibold',
+                      'h-6 gap-1 px-2 text-2xs font-medium text-muted-foreground hover:text-foreground',
+                      state === 'copied' && 'text-success font-semibold',
                       state === 'failed' && 'text-destructive hover:text-destructive',
                     )}
                   >
                     {state === 'copied' ? (
-                      <Check className="size-3 text-emerald-600" aria-hidden="true" />
+                      <Check className="size-3 text-success" aria-hidden="true" />
                     ) : state === 'failed' ? (
                       <TriangleAlert className="size-3" aria-hidden="true" />
                     ) : (
@@ -169,11 +169,11 @@ export function TextTemplateHelp({ onInsert }: TextTemplateHelpProps) {
                   )}
                 </div>
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+              <p className="mt-1 text-2xs leading-relaxed text-muted-foreground">
                 {t(`designer.textTemplate.samples.${id}.description`)}
               </p>
-              <div className="mt-2 flex items-center justify-between rounded-lg bg-slate-900 dark:bg-slate-950 px-2.5 py-1.5 border border-slate-800 shadow-inner">
-                <code className="block break-all font-mono text-[11px] text-sky-300 select-all">{syntax}</code>
+              <div className="mt-2 flex items-center justify-between rounded-lg bg-foreground px-2.5 py-1.5 border border-foreground shadow-inner">
+                <code className="block break-all font-mono text-2xs text-background select-all">{syntax}</code>
               </div>
             </li>
           )
@@ -181,12 +181,12 @@ export function TextTemplateHelp({ onInsert }: TextTemplateHelpProps) {
       </ul>
 
       {/* Helpful shortcuts / hints */}
-      <div className="space-y-1.5 rounded-lg border border-border/50 bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
+      <div className="space-y-1.5 rounded-lg border border-border/50 bg-muted/40 p-2.5 text-2xs text-muted-foreground">
         <div className="flex items-center gap-1.5 font-medium text-foreground">
           <Keyboard size={13} className="text-primary" />
           <span>{t('designer.textTemplate.helpKeyboard')}</span>
         </div>
-        <p className="text-[10px] leading-relaxed">
+        <p className="text-3xs leading-relaxed">
           {t('designer.textTemplate.helpEscape', { escape: '\\{{', braces: '{{' })}
         </p>
       </div>

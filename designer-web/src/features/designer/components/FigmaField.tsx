@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/common/components/ui/button'
 import { cn } from '@/utils/cn'
 
 /** Number of decimal places of a finite number (handles `1e-7` notation). */
@@ -225,7 +226,7 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
             onPointerUp={endScrub}
             onPointerCancel={endScrub}
             className={cn(
-              'mr-1.5 flex h-full shrink-0 touch-none select-none items-center font-mono text-[11px] font-semibold text-muted-foreground',
+              'mr-1.5 flex h-full shrink-0 touch-none select-none items-center font-mono text-2xs font-semibold text-muted-foreground',
               !disabled && 'cursor-ew-resize hover:text-foreground',
             )}
           >
@@ -251,12 +252,12 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
           placeholder={placeholder}
           className="h-full w-full min-w-0 bg-transparent font-mono text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
-        {unit && (
-          <span className="mr-1 shrink-0 select-none font-mono text-[10px] text-muted-foreground/70">{unit}</span>
-        )}
+        {unit && <span className="mr-1 shrink-0 select-none font-mono text-3xs text-muted-foreground/70">{unit}</span>}
         <div className="flex h-full w-4.5 shrink-0 flex-col border-l border-input/70 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size={null}
             tabIndex={-1}
             disabled={!canIncrement}
             onMouseDown={(e) => {
@@ -267,13 +268,15 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
             }}
             onMouseUp={stopTimer}
             onMouseLeave={stopTimer}
-            className="flex flex-1 items-center justify-center text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+            className="h-auto flex-1 rounded-none p-0 text-muted-foreground/70 active:scale-100 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
             aria-label={t('designer.inspector.fields.increase')}
           >
             <ChevronUp size={10} strokeWidth={2.5} />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size={null}
             tabIndex={-1}
             disabled={!canDecrement}
             onMouseDown={(e) => {
@@ -284,11 +287,11 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
             }}
             onMouseUp={stopTimer}
             onMouseLeave={stopTimer}
-            className="flex flex-1 items-center justify-center border-t border-input/70 text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+            className="h-auto flex-1 rounded-none border-t p-0 active:scale-100 border-input/70 text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
             aria-label={t('designer.inspector.fields.decrease')}
           >
             <ChevronDown size={10} strokeWidth={2.5} />
-          </button>
+          </Button>
         </div>
       </div>
     )
@@ -306,12 +309,14 @@ export interface FigmaIconButtonProps extends React.ButtonHTMLAttributes<HTMLBut
 export const FigmaIconButton = React.forwardRef<HTMLButtonElement, FigmaIconButtonProps>(
   ({ className, active, disabled, children, ...props }, ref) => {
     return (
-      <button
+      <Button
         ref={ref}
         type="button"
+        variant="ghost"
+        size="icon-xs"
         disabled={disabled}
         className={cn(
-          'flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-all',
+          'shrink-0 text-muted-foreground transition-all',
           'hover:bg-muted/80 hover:text-foreground active:scale-95 disabled:pointer-events-none disabled:opacity-30',
           active && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary font-semibold',
           className,
@@ -319,7 +324,7 @@ export const FigmaIconButton = React.forwardRef<HTMLButtonElement, FigmaIconButt
         {...props}
       >
         {children}
-      </button>
+      </Button>
     )
   },
 )
@@ -422,10 +427,12 @@ export function FigmaColorPill({
       {/* Pill Container */}
       <div className="flex min-w-0 flex-1 items-center rounded-lg border border-input/80 bg-field/70 pl-2 pr-2 h-8.5 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field">
         {/* Color Swatch */}
-        <button
+        <Button
           type="button"
+          variant={null}
+          size={null}
           onClick={() => colorInputRef.current?.click()}
-          className="relative size-4.5 shrink-0 cursor-pointer overflow-hidden rounded-md border border-black/25 bg-[repeating-conic-gradient(#cbd5e1_0_25%,#fff_0_50%)] bg-[length:8px_8px] shadow-2xs transition-transform hover:scale-105 dark:border-white/20"
+          className="relative size-4.5 shrink-0 cursor-pointer overflow-hidden rounded-md border border-foreground/20 bg-[repeating-conic-gradient(#cbd5e1_0_25%,#fff_0_50%)] bg-[length:8px_8px] shadow-2xs transition-transform hover:scale-105"
           title={ariaLabel}
           aria-label={ariaLabel ? `${ariaLabel}: #${hexValue}` : undefined}
         >
@@ -443,7 +450,7 @@ export function FigmaColorPill({
             className="absolute inset-0 opacity-0 cursor-pointer pointer-events-none"
             tabIndex={-1}
           />
-        </button>
+        </Button>
 
         {/* Hex Text Input */}
         <input
@@ -470,7 +477,7 @@ export function FigmaColorPill({
                 onBlur={handleOpacityBlur}
                 className="w-7 text-right bg-transparent font-mono text-xs text-foreground outline-none disabled:opacity-50"
               />
-              <span className="ml-0.5 select-none font-mono text-[10px] text-muted-foreground">%</span>
+              <span className="ml-0.5 select-none font-mono text-3xs text-muted-foreground">%</span>
             </div>
           </>
         )}

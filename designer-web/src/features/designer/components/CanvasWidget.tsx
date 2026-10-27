@@ -212,7 +212,7 @@ function CanvasWidgetComponent({
       }
     >
       {isFocused && isContainerWidget && (
-        <span className="pointer-events-none absolute -top-5 left-0 z-30 rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground shadow-sm">
+        <span className="pointer-events-none absolute -top-5 left-0 z-30 rounded bg-primary px-1.5 py-0.5 text-3xs font-medium text-primary-foreground shadow-sm">
           {widget.name || widget.type}
         </span>
       )}
@@ -406,7 +406,7 @@ function CanvasWidgetComponent({
           aria-label={
             widget.type.toUpperCase() === 'BUTTON' ? t('designer.canvas.editButtonText') : t('designer.canvas.editText')
           }
-          className="h-full w-full border-2 border-blue-400 bg-white/95 px-2 text-slate-950 outline-none"
+          className="h-full w-full border-2 border-primary bg-hmi-surface/95 px-2 text-hmi-text outline-none"
           style={{
             fontFamily: typeof widget.config.fontFamily === 'string' ? widget.config.fontFamily : undefined,
             fontSize: typeof widget.config.fontSize === 'number' ? widget.config.fontSize : undefined,

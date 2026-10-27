@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+
 /** Initials for an avatar: the first two letters of a single word, else the first and last word's initials. */
 export function getInitials(name: string | null | undefined, fallback = '?'): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean)
@@ -13,23 +15,30 @@ export function getSingleInitial(name: string | null | undefined, fallback = '?'
   return trimmed[0].toUpperCase()
 }
 
-export interface AvatarColor {
-  bg: string
-  text: string
-  border: string
+/**
+ * Per-user identity colours (data, not theme tokens): purple, blue, amber, sky, indigo, emerald.
+ * Applied through inline style so each user keeps a stable hue in both themes.
+ */
+export const AVATAR_PALETTE = ['#9333ea', '#2563eb', '#d97706', '#0284c7', '#4f46e5', '#059669'] as const
+
+/** Identity colour reserved for project owners. */
+export const OWNER_AVATAR_COLOR = AVATAR_PALETTE[0]
+
+/** Text colour drawn on top of an identity colour. */
+const AVATAR_TEXT_COLOR = '#ffffff'
+
+/** Stable identity colour (hex) derived from the initials. */
+export function getAvatarHex(initials: string): string {
+  const charCode = (initials.charCodeAt(0) || 0) + (initials.charCodeAt(1) || 0)
+  return AVATAR_PALETTE[charCode % AVATAR_PALETTE.length]
 }
 
-const AVATAR_COLORS: readonly AvatarColor[] = [
-  { bg: 'bg-purple-600', text: 'text-white', border: 'border-purple-700/50 dark:border-purple-500/50' },
-  { bg: 'bg-blue-600', text: 'text-white', border: 'border-blue-700/50 dark:border-blue-500/50' },
-  { bg: 'bg-amber-600', text: 'text-white', border: 'border-amber-700/50 dark:border-amber-500/50' },
-  { bg: 'bg-sky-600', text: 'text-white', border: 'border-sky-700/50 dark:border-sky-500/50' },
-  { bg: 'bg-indigo-600', text: 'text-white', border: 'border-indigo-700/50 dark:border-indigo-500/50' },
-  { bg: 'bg-emerald-600', text: 'text-white', border: 'border-emerald-700/50 dark:border-emerald-500/50' },
-]
+/** Inline style for an avatar circle filled with the given identity colour. */
+export function avatarColorStyle(backgroundColor: string): CSSProperties {
+  return { backgroundColor, color: AVATAR_TEXT_COLOR }
+}
 
-/** Stable avatar color derived from the initials. */
-export function getAvatarColor(initials: string): AvatarColor {
-  const charCode = (initials.charCodeAt(0) || 0) + (initials.charCodeAt(1) || 0)
-  return AVATAR_COLORS[charCode % AVATAR_COLORS.length]
+/** Inline style for an avatar circle, coloured from the initials. */
+export function getAvatarStyle(initials: string): CSSProperties {
+  return avatarColorStyle(getAvatarHex(initials))
 }

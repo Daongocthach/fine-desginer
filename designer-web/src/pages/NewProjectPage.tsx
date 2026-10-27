@@ -49,7 +49,7 @@ export default function NewProjectPage() {
       <form
         onSubmit={(event) => void onSubmit(event)}
         noValidate
-        className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#0b1424]"
+        className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm"
       >
         <FormErrorAlert message={errors.root?.server?.message} />
         <Input
@@ -68,7 +68,7 @@ export default function NewProjectPage() {
           error={fieldError(errors.description)}
           {...register('description')}
         />
-        <div className="flex justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
+        <div className="flex justify-between border-t border-border pt-4">
           <Button asChild variant="outline">
             <Link to={ROUTES.projects}>
               <ArrowLeft size={16} /> {t('common.back')}

@@ -104,7 +104,7 @@ export function AutoLayoutSection({ widget, widgets, onConfigChange }: AutoLayou
     <>
       {container && (
         <section className="space-y-3">
-          <h4 className="border-t border-border pt-3 text-[11px] font-medium text-muted-foreground">
+          <h4 className="border-t border-border pt-3 text-2xs font-medium text-muted-foreground">
             {t('designer.autoLayout.title')}
           </h4>
           <Select value={layout?.mode ?? 'none'} onValueChange={setMode}>
@@ -192,7 +192,7 @@ export function AutoLayoutSection({ widget, widgets, onConfigChange }: AutoLayou
                 />
               </div>
               {layout.mode === 'flex' && (
-                <label className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                <label className="flex items-center justify-between gap-2 text-foreground/80">
                   <span>{t('designer.autoLayout.wrap')}</span>
                   <Switch
                     checked={layout.wrap === true}
@@ -220,7 +220,7 @@ export function AutoLayoutSection({ widget, widgets, onConfigChange }: AutoLayou
       )}
       {showItem && (
         <section className="space-y-3">
-          <h4 className="border-t border-border pt-3 text-[11px] font-medium text-muted-foreground">
+          <h4 className="border-t border-border pt-3 text-2xs font-medium text-muted-foreground">
             {t('designer.autoLayout.itemTitle')}
           </h4>
           <p className="text-xs text-muted-foreground">

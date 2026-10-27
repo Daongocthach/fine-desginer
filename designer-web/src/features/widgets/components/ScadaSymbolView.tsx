@@ -151,7 +151,7 @@ function MissingScadaSymbol({ symbolId, alt }: { symbolId: string | undefined; a
     <div
       role="img"
       aria-label={alt || symbolId}
-      className="flex h-full w-full items-center justify-center overflow-hidden rounded-md border border-dashed border-slate-400 bg-slate-50/60 p-1 text-center font-mono text-[10px] leading-tight text-slate-500"
+      className="flex h-full w-full items-center justify-center overflow-hidden rounded-md border border-dashed border-hmi-neutral bg-hmi-surface-muted/60 p-1 text-center font-mono text-3xs leading-tight text-hmi-text-muted"
     >
       {symbolId ?? '?'}
     </div>

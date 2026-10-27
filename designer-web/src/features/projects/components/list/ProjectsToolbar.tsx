@@ -42,7 +42,7 @@ export function ProjectsToolbar({
             onChange={onSearchChange}
             placeholder={t('projects.searchPlaceholder')}
             className="w-full max-w-none"
-            inputClassName="h-9 rounded-[8px] text-sm bg-white dark:bg-[#0f172a] border-slate-200 dark:border-slate-800"
+            inputClassName="h-9 rounded-lg text-sm"
           />
         </div>
 
@@ -50,7 +50,7 @@ export function ProjectsToolbar({
           <Select value={status} onValueChange={(value) => onStatusChange(value as ProjectStatusFilter)}>
             <SelectTrigger
               label={t('projects.columns.status')}
-              className="h-9 rounded-[8px] text-sm font-medium bg-white dark:bg-[#0f172a] border-slate-200 dark:border-slate-800 shadow-2xs"
+              className="h-9 rounded-lg text-sm font-medium shadow-2xs"
             >
               <SelectValue placeholder={t('projects.status.all')} />
             </SelectTrigger>
@@ -73,7 +73,7 @@ export function ProjectsToolbar({
           disabled={refreshing}
           aria-label={t('projects.refresh')}
           title={t('projects.refresh')}
-          className="h-9 w-9 p-0 rounded-[8px] shrink-0 bg-white dark:bg-[#0f172a] border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 shadow-2xs"
+          className="h-9 w-9 p-0 rounded-lg shrink-0 bg-card border-border hover:bg-muted/50 shadow-2xs"
         >
           <RefreshCw size={15} className={refreshing ? 'animate-spin' : undefined} />
         </Button>
@@ -84,7 +84,7 @@ export function ProjectsToolbar({
             variant="outline"
             size="md"
             onClick={onImport}
-            className="h-9 px-3.5 rounded-[8px] whitespace-nowrap shrink-0 gap-1.5 text-xs sm:text-sm font-medium bg-white dark:bg-[#0f172a] border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 shadow-2xs"
+            className="h-9 px-3.5 rounded-lg whitespace-nowrap shrink-0 gap-1.5 text-xs sm:text-sm font-medium bg-card border-border hover:bg-muted/50 shadow-2xs"
           >
             <FolderInput size={15} aria-hidden="true" />
             <span>{t('projects.import.button')}</span>
@@ -96,7 +96,7 @@ export function ProjectsToolbar({
             type="button"
             size="md"
             onClick={onCreate}
-            className="h-9 px-4 rounded-[8px] whitespace-nowrap shrink-0 gap-1.5 font-medium shadow-xs bg-blue-600 hover:bg-blue-700 text-white"
+            className="h-9 px-4 whitespace-nowrap shrink-0 gap-1.5 shadow-xs"
           >
             <Plus size={16} aria-hidden="true" />
             <span>{t('projects.newProjectBtn')}</span>

@@ -42,7 +42,7 @@ export function ScadaAnimationControls({ widget, projectId, onChange, onConfigCh
   const key = (name: string) => `designer.properties.scadaAnim.${name}`
   return (
     <>
-      <div className="pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <div className="pt-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
         {t(key('title'))}
       </div>
       <SegmentedControl<ScadaAnimationMode>

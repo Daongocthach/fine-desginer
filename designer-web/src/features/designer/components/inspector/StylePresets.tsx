@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { WidgetConfig } from '@/features/widgets/types'
+import { Button } from '@/common/components/ui/button'
 import { cn } from '@/utils/cn'
 import type { StylePreset } from '../../constants/style-presets.constants'
 import { InspectorSection } from '../InspectorSection'
@@ -17,17 +18,19 @@ export function StylePresets({
     <InspectorSection id="design.presets" title={t('designer.inspector.fields.presetsTitle')}>
       <div className="flex flex-wrap gap-1.5">
         {presets.map((preset) => (
-          <button
+          <Button
             key={preset.id}
             type="button"
+            variant="outline"
+            size="xs"
             className={cn(
-              'h-7 rounded-lg border border-input/80 bg-field/70 px-2.5 text-[11px] font-medium text-foreground',
-              'transition-colors hover:bg-field-hover focus-visible:outline-2 focus-visible:outline-ring',
+              'border-input/80 bg-field/70 text-2xs shadow-none',
+              'transition-colors hover:border-input/80 hover:bg-field-hover hover:text-foreground active:scale-100',
             )}
             onClick={() => onConfigChange(preset.patch)}
           >
             {t(`designer.inspector.fields.${preset.labelKey}`)}
-          </button>
+          </Button>
         ))}
       </div>
     </InspectorSection>

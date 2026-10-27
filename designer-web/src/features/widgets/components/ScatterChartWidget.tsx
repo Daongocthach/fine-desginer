@@ -169,12 +169,12 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
       }}
     >
       {config.showTooltip !== false && hoveredPoint && (
-        <div className="absolute top-1 left-2 z-20 rounded bg-slate-900/90 px-2 py-1 text-[10px] text-white shadow pointer-events-none">
+        <div className="absolute top-1 left-2 z-20 rounded bg-hmi-text/90 px-2 py-1 text-3xs text-hmi-surface shadow pointer-events-none">
           <div className="flex items-center gap-1.5 font-medium">
             <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: hoveredPoint.color }} />
             <span>{hoveredPoint.seriesName}</span>
           </div>
-          <div className="font-mono text-slate-300">
+          <div className="font-mono text-hmi-border">
             X: {hoveredPoint.x}, Y: {hoveredPoint.y}
           </div>
         </div>
@@ -215,7 +215,7 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
                   y2={y}
                   stroke={gridColor}
                   strokeWidth="0.5"
-                  className={gridColor === 'currentColor' ? 'text-slate-200 ' : ''}
+                  className={gridColor === 'currentColor' ? 'text-hmi-border-subtle' : ''}
                 />
               ))}
 

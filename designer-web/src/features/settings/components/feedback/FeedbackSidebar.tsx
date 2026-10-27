@@ -47,7 +47,7 @@ export function FeedbackTipsCard() {
   return (
     <Card className="p-5">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-        <Lightbulb size={16} aria-hidden="true" className="text-amber-500" />
+        <Lightbulb size={16} aria-hidden="true" className="text-warning" />
         {t('settings.feedback.tipsTitle')}
       </h2>
       <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-5 text-muted-foreground">

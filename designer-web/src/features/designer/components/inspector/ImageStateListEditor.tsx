@@ -62,7 +62,7 @@ export function ImageStateListEditor({
         type="button"
         variant="ghost"
         size="xs"
-        className="h-7 gap-1 px-1.5 text-[11px] text-primary hover:text-primary"
+        className="h-7 gap-1 px-1.5 text-2xs text-primary hover:text-primary"
         onClick={() => onChange([...states, { value: String(states.length), src: '', alt: '' }])}
       >
         <Plus size={12} /> {t('designer.inspector.imageStates.add')}

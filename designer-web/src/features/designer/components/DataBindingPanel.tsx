@@ -214,7 +214,7 @@ export function DataBindingPanel({
     return (
       <div className={className || 'space-y-1 text-xs text-muted-foreground'}>
         <span className="font-semibold text-foreground">{t('designer.properties.binding')}</span>
-        <p className="text-[11px]">{t('designer.properties.selectWidgetForTags')}</p>
+        <p className="text-2xs">{t('designer.properties.selectWidgetForTags')}</p>
       </div>
     )
   }
@@ -262,7 +262,7 @@ export function DataBindingPanel({
             <Link2 size={13} aria-hidden="true" className="shrink-0 text-muted-foreground" />
             <span className="truncate">{t('designer.binding.listTitle')}</span>
             {bindings.length > 0 && (
-              <span className="rounded-full bg-primary/15 px-1.5 font-mono text-[10px] leading-4 text-primary">
+              <span className="rounded-full bg-primary/15 px-1.5 font-mono text-3xs leading-4 text-primary">
                 {bindings.length}
               </span>
             )}
@@ -274,12 +274,12 @@ export function DataBindingPanel({
       </div>
 
       {loading && (
-        <p className="animate-pulse text-[11px] text-muted-foreground">{t('designer.properties.loadingTags')}</p>
+        <p className="animate-pulse text-2xs text-muted-foreground">{t('designer.properties.loadingTags')}</p>
       )}
       {error && (
         <p
           role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-[11px] text-destructive"
+          className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-2xs text-destructive"
         >
           {error}
         </p>
@@ -303,7 +303,7 @@ export function DataBindingPanel({
           </span>
           <p className="text-xs font-semibold text-foreground">{t('designer.binding.emptyTitle')}</p>
           {!loading && tags.length === 0 && (
-            <p className="max-w-56 text-[11px] leading-relaxed text-muted-foreground">{t('designer.binding.noTags')}</p>
+            <p className="max-w-56 text-2xs leading-relaxed text-muted-foreground">{t('designer.binding.noTags')}</p>
           )}
         </div>
       ) : pageEntries.length === 0 ? (
@@ -331,7 +331,7 @@ export function DataBindingPanel({
       )}
 
       {pageCount > 1 && (
-        <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-between gap-2 pt-0.5 text-2xs text-muted-foreground">
           <Button
             type="button"
             variant="outline"
@@ -510,8 +510,8 @@ const BindingCard = memo(function BindingCard({
               aria-label={t('designer.binding.propertyOf', { index: number })}
               title={duplicate ? t('designer.binding.duplicateProperty') : binding.property}
               className={cn(
-                'h-7 min-w-0 flex-1 justify-between gap-1 bg-muted/60 px-2 text-[11px] font-medium text-foreground hover:bg-muted active:scale-100',
-                duplicate && 'bg-amber-500/10 text-amber-700 ring-1 ring-amber-500/40 dark:text-amber-300',
+                'h-7 min-w-0 flex-1 justify-between gap-1 bg-muted/60 px-2 text-2xs font-medium text-foreground hover:bg-muted active:scale-100',
+                duplicate && 'bg-warning/10 text-warning ring-1 ring-warning/40',
               )}
             >
               <span className="truncate">{propertyLabel}</span>
@@ -523,7 +523,7 @@ const BindingCard = memo(function BindingCard({
               <DropdownMenuItem key={prop} onSelect={() => onUpdate(index, { property: prop })}>
                 <Check className={cn('mr-1.5 h-3.5 w-3.5 text-primary', prop !== binding.property && 'invisible')} />
                 <span className="flex-1 truncate">{bindingPropertyLabel(t, prop)}</span>
-                <span className="ml-2 font-mono text-[10px] text-muted-foreground">{prop}</span>
+                <span className="ml-2 font-mono text-3xs text-muted-foreground">{prop}</span>
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
@@ -576,7 +576,7 @@ const BindingCard = memo(function BindingCard({
             >
               {transformed ? <SlidersHorizontal size={13} /> : <MoreHorizontal size={14} />}
               {forced !== undefined && (
-                <span aria-hidden="true" className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-amber-500" />
+                <span aria-hidden="true" className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-warning" />
               )}
             </Button>
           </DropdownMenuTrigger>
@@ -590,7 +590,7 @@ const BindingCard = memo(function BindingCard({
               <DropdownMenuItem onSelect={() => setForceDialogOpen(true)}>
                 <Zap className="mr-1.5 h-3.5 w-3.5" />
                 <span className="flex-1">{t('designer.binding.forceValue')}</span>
-                {forced !== undefined && <span className="font-mono text-[10px]">{String(forced)}</span>}
+                {forced !== undefined && <span className="font-mono text-3xs">{String(forced)}</span>}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onRemove(index)}>
@@ -602,9 +602,7 @@ const BindingCard = memo(function BindingCard({
       </div>
 
       {writesWithRules && (
-        <p className="px-0.5 text-[10px] leading-snug text-amber-700 dark:text-amber-400">
-          {t('designer.binding.writeWithRules')}
-        </p>
+        <p className="px-0.5 text-3xs leading-snug text-warning">{t('designer.binding.writeWithRules')}</p>
       )}
     </li>
   )

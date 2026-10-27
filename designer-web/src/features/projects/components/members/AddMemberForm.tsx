@@ -14,7 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/
 import { toast } from '@/common/components/ui/sonner'
 import { useDebouncedValue } from '@/hooks'
 import { getErrorMessage } from '@/services/api'
-import { getAvatarColor, getInitials } from '@/utils/avatar.utils'
+import { getAvatarStyle, getInitials } from '@/utils/avatar.utils'
 import { cn } from '@/utils/cn'
 import { validationMessage } from '@/i18n/validation'
 import { PROJECT_PERMISSIONS } from '../../constants'
@@ -91,7 +91,7 @@ export function AddMemberForm({ projectId, maxPermission, canGrantMemberManageme
   return (
     <form
       onSubmit={(event) => void onSubmit(event)}
-      className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-[#09101d]"
+      className="space-y-3 rounded-xl border border-border bg-muted/50 p-4"
       noValidate
     >
       <div className="grid items-end gap-3 sm:grid-cols-[1fr_170px_auto]">
@@ -148,7 +148,7 @@ export function AddMemberForm({ projectId, maxPermission, canGrantMemberManageme
                       {users.map((user) => {
                         const name = user.displayName || user.username
                         const initials = getInitials(name)
-                        const avatar = getAvatarColor(initials)
+                        const avatarStyle = getAvatarStyle(initials)
                         const isSelected = selected?.id === user.id
                         return (
                           <CommandItem
@@ -159,13 +159,14 @@ export function AddMemberForm({ projectId, maxPermission, canGrantMemberManageme
                           >
                             <span
                               aria-hidden="true"
-                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${avatar.bg} ${avatar.text}`}
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-3xs font-semibold"
+                              style={avatarStyle}
                             >
                               {initials}
                             </span>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate font-medium">{name}</span>
-                              <span className="block truncate text-[11px] text-muted-foreground">@{user.username}</span>
+                              <span className="block truncate text-2xs text-muted-foreground">@{user.username}</span>
                             </span>
                             <Check className={cn('text-primary', isSelected ? 'opacity-100' : 'opacity-0')} />
                           </CommandItem>

@@ -47,7 +47,7 @@ function WarningList({ warnings }: { warnings: ImportWarning[] }) {
   return (
     <section
       aria-labelledby="import-warnings"
-      className="rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"
+      className="rounded-xl border border-warning/60 bg-warning/10 p-3 text-xs text-warning"
     >
       <h3 id="import-warnings" className="mb-1.5 flex items-center gap-1.5 font-semibold">
         <AlertTriangle size={14} aria-hidden="true" />
@@ -297,7 +297,7 @@ function ImportResult({ result, onClose }: { result: ProjectImportResult; onClos
     <DialogContent className="max-w-lg">
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
-          <CheckCircle2 size={18} className="text-emerald-600" aria-hidden="true" />
+          <CheckCircle2 size={18} className="text-success" aria-hidden="true" />
           {t('projects.import.resultTitle')}
         </DialogTitle>
         <DialogDescription>{t('projects.import.resultDescription', { name: result.project.name })}</DialogDescription>

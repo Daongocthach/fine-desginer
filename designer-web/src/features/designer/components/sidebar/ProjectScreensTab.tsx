@@ -170,11 +170,11 @@ export function ProjectScreensTab({
   }
 
   return (
-    <div className="flex h-full flex-col bg-white dark:bg-[#080e1a]">
-      <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/50 px-3 dark:border-slate-800/80 dark:bg-[#09101d]/60">
+    <div className="flex h-full flex-col bg-card">
+      <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border/80 bg-muted/50 px-3">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{t('designer.screensTab.title')}</h2>
-          <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+          <h2 className="text-sm font-semibold text-foreground">{t('designer.screensTab.title')}</h2>
+          <span className="rounded-full bg-secondary/80 px-2 py-0.5 text-3xs font-medium text-foreground/80">
             {pages.length}
           </span>
         </div>
@@ -186,7 +186,7 @@ export function ProjectScreensTab({
             aria-pressed={view === 'grid'}
             aria-label={t('designer.screensTab.viewGrid')}
             title={t('designer.screensTab.viewGrid')}
-            className={cn(view === 'grid' && 'bg-slate-200/80 text-foreground dark:bg-slate-800')}
+            className={cn(view === 'grid' && 'bg-secondary/80 text-foreground')}
           >
             <LayoutGrid size={13} />
           </Button>
@@ -197,7 +197,7 @@ export function ProjectScreensTab({
             aria-pressed={view === 'list'}
             aria-label={t('designer.screensTab.viewList')}
             title={t('designer.screensTab.viewList')}
-            className={cn(view === 'list' && 'bg-slate-200/80 text-foreground dark:bg-slate-800')}
+            className={cn(view === 'list' && 'bg-secondary/80 text-foreground')}
           >
             <List size={13} />
           </Button>
@@ -214,13 +214,13 @@ export function ProjectScreensTab({
         </div>
       </div>
 
-      <div className="shrink-0 border-b border-slate-200/80 p-2.5 dark:border-slate-800/80">
+      <div className="shrink-0 border-b border-border/80 p-2.5">
         <Button size="sm" variant="outline" className="h-9 w-full gap-1.5 text-xs" onClick={onOpenCreateModal}>
           <Plus size={13} aria-hidden="true" /> {t('screens.form.submitCreate')}
         </Button>
       </div>
 
-      <div className="shrink-0 border-b border-slate-200/80 p-2.5 dark:border-slate-800/80">
+      <div className="shrink-0 border-b border-border/80 p-2.5">
         <div className="relative">
           <Input
             value={search}
@@ -252,7 +252,7 @@ export function ProjectScreensTab({
             <span className="ml-auto font-mono font-medium text-muted-foreground">{pages.length}</span>
           </div>
           {pages.length === 0 ? (
-            <p className="rounded-md border border-dashed border-slate-200 px-3 py-4 text-center text-[11px] text-slate-400 dark:border-slate-800">
+            <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-2xs text-muted-foreground">
               {search ? t('designer.screensTab.noMatch') : t('designer.screensTab.empty')}
             </p>
           ) : view === 'grid' ? (
@@ -265,8 +265,8 @@ export function ProjectScreensTab({
                     className={cn(
                       'group relative rounded-lg border p-1.5 transition-colors',
                       active
-                        ? 'border-blue-300 bg-blue-50 ring-1 ring-blue-300 dark:border-blue-800 dark:bg-[#102347] dark:ring-blue-800'
-                        : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-800/40',
+                        ? 'border-primary/30 bg-primary/10 ring-1 ring-primary/30'
+                        : 'border-border hover:border-muted-foreground/30 hover:bg-muted',
                     )}
                   >
                     <Button
@@ -284,18 +284,18 @@ export function ProjectScreensTab({
                         <span
                           className={cn(
                             'truncate text-xs font-medium',
-                            active ? 'text-blue-950 dark:text-blue-100' : 'text-slate-700 dark:text-slate-200',
+                            active ? 'text-foreground' : 'text-foreground/80',
                           )}
                         >
                           {screen.name}
                         </span>
                         {screen.isStartup && <RootScreenIcon label={t('designer.screensTab.root')} />}
-                        <span className="ml-auto shrink-0 font-mono text-[10px] font-normal text-slate-400">
+                        <span className="ml-auto shrink-0 font-mono text-3xs font-normal text-muted-foreground">
                           {screen.width}×{screen.height}
                         </span>
                       </span>
                     </Button>
-                    <div className="absolute right-2.5 top-2.5 flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white/95 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:opacity-100 focus-within:opacity-100 dark:border-slate-700 dark:bg-slate-900/95">
+                    <div className="absolute right-2.5 top-2.5 flex items-center gap-0.5 rounded-lg border border-border bg-card/95 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                       {renderActions(screen, 'h-6 w-6 shrink-0')}
                     </div>
                   </li>
@@ -310,9 +310,7 @@ export function ProjectScreensTab({
                   key={screen.id}
                   className={cn(
                     'group flex items-center gap-1 rounded-md border border-transparent pr-1 transition-colors',
-                    active
-                      ? 'border-blue-200 bg-blue-50 text-blue-950 dark:border-blue-900 dark:bg-[#102347] dark:text-blue-100'
-                      : 'text-slate-700 hover:bg-slate-100/70 dark:text-slate-300 dark:hover:bg-slate-800/60',
+                    active ? 'border-primary/30 bg-primary/10 text-foreground' : 'text-foreground/80 hover:bg-muted/70',
                   )}
                 >
                   <Button
@@ -327,7 +325,7 @@ export function ProjectScreensTab({
                   >
                     <LayoutTemplate
                       size={15}
-                      className={cn('shrink-0', active ? 'text-blue-600 dark:text-sky-400' : 'text-slate-400')}
+                      className={cn('shrink-0', active ? 'text-primary' : 'text-muted-foreground')}
                     />
                     <span className="truncate">{screen.name}</span>
                     {screen.isStartup && <RootScreenIcon label={t('designer.screensTab.root')} />}
@@ -360,7 +358,7 @@ export function ProjectScreensTab({
 /** Marks the project's root (startup) screen. */
 function RootScreenIcon({ label }: { label: string }) {
   return (
-    <House size={12} role="img" aria-label={label} className="shrink-0 text-amber-500 dark:text-amber-400">
+    <House size={12} role="img" aria-label={label} className="shrink-0 text-warning">
       <title>{label}</title>
     </House>
   )

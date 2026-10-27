@@ -196,15 +196,13 @@ export function TagArrayDialog({ open, onOpenChange, projectId, template }: TagA
                   height: grid?.height ?? 0,
                 })}
               </p>
-              {overflows && <p className="text-amber-600 dark:text-amber-400">{t('designer.tagArray.overflow')}</p>}
+              {overflows && <p className="text-warning">{t('designer.tagArray.overflow')}</p>}
               {resultingCount > LARGE_SCREEN_WIDGETS && (
-                <p className="text-amber-600 dark:text-amber-400">
-                  {t('designer.tagArray.large', { count: resultingCount })}
-                </p>
+                <p className="text-warning">{t('designer.tagArray.large', { count: resultingCount })}</p>
               )}
             </div>
             {tags.tags.length > 0 && (
-              <p className="truncate text-[11px] text-muted-foreground">
+              <p className="truncate text-2xs text-muted-foreground">
                 {tags.tags
                   .slice(0, 8)
                   .map((tag) => tag.name)

@@ -119,7 +119,7 @@ function OpcUaBrowser({
           {browser.truncated && (
             <div
               role="alert"
-              className="mx-3 mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300"
+              className="mx-3 mt-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning"
             >
               {t('ioBrowser.truncatedWarning')}
             </div>
@@ -157,8 +157,8 @@ function OpcUaBrowser({
             onSelect={setSelectedNode}
             onVisibleVariablesChange={setVisibleIds}
           />
-          <div className="flex shrink-0 items-center gap-1.5 border-t border-border/70 px-5 py-2.5 text-[11px] text-muted-foreground">
-            {!browser.error && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-emerald-500" />}
+          <div className="flex shrink-0 items-center gap-1.5 border-t border-border/70 px-5 py-2.5 text-2xs text-muted-foreground">
+            {!browser.error && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" />}
             {nodeValues.transport === 'push'
               ? t('ioBrowser.livePush')
               : t('ioBrowser.liveRefresh', { seconds: OPC_UA_NODE_VALUES_REFRESH_MS / 1000 })}

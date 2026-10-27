@@ -47,12 +47,12 @@ export function TagTokenDetails({
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div className="min-w-0">
-        <p className="truncate text-[13px] font-semibold text-foreground" title={tag?.name ?? tagId}>
+        <p className="truncate text-sm font-semibold text-foreground" title={tag?.name ?? tagId}>
           {tag?.name ?? tagId}
         </p>
-        {tag?.address && <p className="truncate font-mono text-[10px] text-muted-foreground">{tag.address}</p>}
+        {tag?.address && <p className="truncate font-mono text-3xs text-muted-foreground">{tag.address}</p>}
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px]">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-2xs">
         <dt className="text-muted-foreground">{t('designer.inspector.token.currentValue')}</dt>
         <dd className="truncate text-right font-mono text-foreground">
           {reading ? formatTagReading(reading.value) : '—'}
@@ -62,7 +62,7 @@ export function TagTokenDetails({
       </dl>
       {decimals !== undefined && onDecimalsChange && (
         <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-primary/80">{t('designer.inspector.token.format')}</span>
+          <span className="text-2xs font-medium text-primary/80">{t('designer.inspector.token.format')}</span>
           <CompactSelect
             label={t('designer.inspector.token.format')}
             value={decimals === null ? 'auto' : String(decimals)}

@@ -12,6 +12,7 @@ import { useLogin } from '../hooks/useLogin'
 import { useRedirectAfterAuth } from '../hooks/useRedirectAfterAuth'
 import { loginSchema, PASSWORD_MAX_LENGTH, USERNAME_MAX_LENGTH, type LoginFormValues } from '../schemas'
 import { AuthTextField } from './AuthTextField'
+import { Button } from '@/common/components/ui/button'
 
 export function LoginForm() {
   const { t } = useTranslation()
@@ -77,9 +78,9 @@ export function LoginForm() {
         </p>
       )}
 
-      <button className="login-submit-btn" disabled={isSubmitting} type="submit">
+      <Button className="login-submit-btn" disabled={isSubmitting} type="submit">
         {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
-      </button>
+      </Button>
 
       {registrationOpen && (
         <div className="login-card-footer">

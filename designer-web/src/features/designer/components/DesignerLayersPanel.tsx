@@ -595,7 +595,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
           {state.screen?.name || t('designer.properties.screen')}
         </Button>
       </div>
-      <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+      <span className="shrink-0 text-3xs tabular-nums text-muted-foreground">
         {t('designer.layers.widgetCount', { count: state.widgets.length })}
       </span>
     </div>
@@ -608,7 +608,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
       <div className="relative h-full select-none">
         <TreeGuides depth={row.depth} guides={row.guides} isLast />
         <div
-          className="flex h-8 items-center pl-6 text-[11px] italic text-muted-foreground"
+          className="flex h-8 items-center pl-6 text-2xs italic text-muted-foreground"
           style={{ marginLeft: row.depth * LEVEL_INDENT }}
         >
           {t('designer.layers.noChildWidgets')}
@@ -651,7 +651,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
             })}
             className="mt-2 flex items-center justify-between gap-2"
           >
-            <span className="truncate text-[11px] font-medium text-muted-foreground">{t('designer.layers.order')}</span>
+            <span className="truncate text-2xs font-medium text-muted-foreground">{t('designer.layers.order')}</span>
             <div className="flex shrink-0 items-center gap-0.5">
               {(
                 [
@@ -759,7 +759,7 @@ function LayerNameInput({
         if (event.key === 'Escape') finish(null)
       }}
       onBlur={() => finish(inputRef.current ? inputRef.current.value : value)}
-      className="h-6 min-w-0 flex-1 rounded-md border border-primary bg-field px-1.5 text-[11px] font-semibold text-foreground outline-none"
+      className="h-6 min-w-0 flex-1 rounded-md border border-primary bg-field px-1.5 text-2xs font-semibold text-foreground outline-none"
     />
   )
 }

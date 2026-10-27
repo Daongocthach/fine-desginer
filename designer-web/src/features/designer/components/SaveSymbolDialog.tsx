@@ -107,7 +107,7 @@ export function SaveSymbolDialog({ open, onOpenChange, projectId }: SaveSymbolDi
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
-          <p className="text-[11px] text-muted-foreground">{t('designer.symbols.slotHint')}</p>
+          <p className="text-2xs text-muted-foreground">{t('designer.symbols.slotHint')}</p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t('common.cancel')}

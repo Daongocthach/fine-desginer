@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   Activity,
   CheckCircle2,
@@ -30,6 +30,43 @@ interface OpcUaDashboardProps extends Partial<WidgetComponentProps> {
 }
 
 type LegacyAreaTab = 'A' | 'B' | 'C'
+
+/**
+ * Decorative colours of this dashboard's own dark look (status colours use the hmi-* tokens).
+ * Exposed as `--dash-*` variables on the root and on portalled select menus; classes read them as `bg-(--dash-panel)`.
+ */
+const DASHBOARD_COLORS = {
+  bg: '#020617',
+  panel: '#0f172a',
+  raised: '#1e293b',
+  line: '#334155',
+  strong: '#ffffff',
+  text: '#f1f5f9',
+  soft: '#e2e8f0',
+  dim: '#cbd5e1',
+  blue: '#60a5fa',
+  'blue-soft': '#93c5fd',
+  'blue-deep': '#172554',
+  'blue-edge': '#1e40af',
+  cyan: '#22d3ee',
+  'cyan-soft': '#67e8f9',
+  'cyan-mid': '#06b6d4',
+  'cyan-deep': '#083344',
+  'cyan-edge': '#0e7490',
+  'ok-soft': '#6ee7b7',
+  'ok-deep': '#022c22',
+  'ok-edge': '#065f46',
+  'warn-soft': '#fcd34d',
+  'warn-deep': '#451a03',
+  'warn-edge': '#92400e',
+  'violet-soft': '#d8b4fe',
+  'violet-deep': '#3b0764',
+  'violet-edge': '#6b21a8',
+} as const
+
+const DASHBOARD_STYLE = Object.fromEntries(
+  Object.entries(DASHBOARD_COLORS).map(([name, color]) => [`--dash-${name}`, color]),
+) as CSSProperties
 
 const LEGACY_AREA_CONFIG: Record<
   LegacyAreaTab,
@@ -260,84 +297,90 @@ export function OpcUaDashboardWidget({
   }
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-slate-950 text-slate-100 font-sans">
+    <div
+      className="flex h-full w-full flex-col overflow-hidden bg-(--dash-bg) text-(--dash-text) font-sans"
+      style={DASHBOARD_STYLE}
+    >
       {/* 1. THANH TIÊU ĐỀ & KẾT NỐI (HEADER) */}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-slate-900/90 px-6 py-3.5 backdrop-blur-sm">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-(--dash-raised) bg-(--dash-panel)/90 px-6 py-3.5 backdrop-blur-sm">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-inner">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-hmi-accent/20 text-(--dash-blue) border border-hmi-accent/30 shadow-inner">
             <Cpu size={22} className="animate-pulse" />
           </div>
           <div>
-            <h1 className="text-base font-bold text-white tracking-wide flex items-center gap-2">
+            <h1 className="text-base font-bold text-(--dash-strong) tracking-wide flex items-center gap-2">
               <span>{widget?.config?.title ? String(widget.config.title) : 'Bảng Giám Sát Tags OPC UA'}</span>
-              <Badge variant="outline" className="border-cyan-500/40 bg-cyan-950/40 text-cyan-300 font-mono text-xs">
+              <Badge
+                variant="outline"
+                className="border-(--dash-cyan-mid)/40 bg-(--dash-cyan-deep)/40 text-(--dash-cyan-soft) font-mono text-xs"
+              >
                 {projectTags.length.toLocaleString()} Tags
               </Badge>
             </h1>
-            <p className="text-xs text-slate-400">FINE Designer Industrial HMI · Tối ưu hiệu năng thời gian thực</p>
+            <p className="text-xs text-hmi-neutral">FINE Designer Industrial HMI · Tối ưu hiệu năng thời gian thực</p>
           </div>
         </div>
 
         {/* Trạng thái kết nối & Chỉ số nhanh */}
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Badge Trạng thái kết nối */}
-          <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5 shadow-inner">
+          <div className="flex items-center gap-2 rounded-xl border border-(--dash-raised) bg-(--dash-bg)/70 px-3 py-1.5 shadow-inner">
             {tagValuesQuery.isError ? (
               <>
-                <WifiOff size={14} className="text-rose-400" />
-                <span className="text-xs font-medium text-rose-400">Lỗi kết nối</span>
+                <WifiOff size={14} className="text-hmi-bad" />
+                <span className="text-xs font-medium text-hmi-bad">Lỗi kết nối</span>
               </>
             ) : isConnected ? (
               <>
                 <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-hmi-ok opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-hmi-ok"></span>
                 </span>
-                <span className="text-xs font-medium text-emerald-400">OPC UA Sẵn sàng</span>
+                <span className="text-xs font-medium text-hmi-ok">OPC UA Sẵn sàng</span>
                 {hasErrors && (
-                  <span className="ml-1 text-[11px] text-amber-400 font-mono">
+                  <span className="ml-1 text-2xs text-hmi-warn font-mono">
                     ({tagValuesQuery.data?.errors?.length ?? 1} lỗi)
                   </span>
                 )}
               </>
             ) : isConnecting ? (
               <>
-                <Wifi size={14} className="text-amber-400 animate-pulse" />
-                <span className="text-xs font-medium text-amber-400">Đang nạp dữ liệu...</span>
+                <Wifi size={14} className="text-hmi-warn animate-pulse" />
+                <span className="text-xs font-medium text-hmi-warn">Đang nạp dữ liệu...</span>
               </>
             ) : (
               <>
-                <WifiOff size={14} className="text-slate-400" />
-                <span className="text-xs font-medium text-slate-400">Chờ đọc</span>
+                <WifiOff size={14} className="text-hmi-neutral" />
+                <span className="text-xs font-medium text-hmi-neutral">Chờ đọc</span>
               </>
             )}
           </div>
 
           {/* Badge Tổng tag */}
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-xs text-slate-300">
-            <Eye size={13} className="text-blue-400" />
+          <div className="flex items-center gap-1.5 rounded-xl border border-(--dash-raised) bg-(--dash-bg)/70 px-3 py-1.5 text-xs text-(--dash-dim)">
+            <Eye size={13} className="text-(--dash-blue)" />
             <span>Tổng:</span>
-            <strong className="text-white font-mono">{projectTags.length.toLocaleString()}</strong>
+            <strong className="text-(--dash-strong) font-mono">{projectTags.length.toLocaleString()}</strong>
           </div>
 
           {/* Badge Đang xem */}
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-xs text-slate-300">
-            <Layers size={13} className="text-cyan-400" />
+          <div className="flex items-center gap-1.5 rounded-xl border border-(--dash-raised) bg-(--dash-bg)/70 px-3 py-1.5 text-xs text-(--dash-dim)">
+            <Layers size={13} className="text-(--dash-cyan)" />
             <span>Đang lọc:</span>
-            <strong className="text-cyan-300 font-mono">{filteredTags.length.toLocaleString()}</strong>
+            <strong className="text-(--dash-cyan-soft) font-mono">{filteredTags.length.toLocaleString()}</strong>
           </div>
 
           {/* Badge Đang poll live */}
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-xs text-slate-300">
-            <Activity size={13} className="text-emerald-400" />
+          <div className="flex items-center gap-1.5 rounded-xl border border-(--dash-raised) bg-(--dash-bg)/70 px-3 py-1.5 text-xs text-(--dash-dim)">
+            <Activity size={13} className="text-hmi-ok" />
             <span>Live poll:</span>
-            <strong className="text-emerald-400 font-mono">{watchedTagIds.length} tags</strong>
+            <strong className="text-hmi-ok font-mono">{watchedTagIds.length} tags</strong>
           </div>
         </div>
       </header>
 
       {/* 2. THANH ĐIỀU HƯỚNG NHÓM (GROUPS HOẶC TABS) */}
-      <nav className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 bg-slate-900/40 px-6 py-2">
+      <nav className="flex flex-wrap items-center justify-between gap-3 border-b border-(--dash-raised)/80 bg-(--dash-panel)/40 px-6 py-2">
         {isLegacy1000Mode ? (
           // Chế độ 3 tab cũ cho 1.000 tags
           <div className="flex gap-2">
@@ -345,38 +388,39 @@ export function OpcUaDashboardWidget({
               const cfg = LEGACY_AREA_CONFIG[tabKey]
               const isActive = legacyTab === tabKey
               return (
-                <button
+                <Button
                   key={tabKey}
                   type="button"
+                  variant="ghost"
                   onClick={() => {
                     setLegacyTab(tabKey)
                     setPage(1)
                   }}
-                  className={`flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-xs font-semibold transition-all border-t border-x ${
+                  className={`flex h-auto items-center gap-2 rounded-t-xl rounded-b-none px-4 py-2.5 text-xs font-semibold transition-all border-t border-x active:scale-100 ${
                     isActive
-                      ? 'border-slate-700 bg-slate-950 text-blue-400 shadow-sm'
-                      : 'border-transparent text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                      ? 'border-(--dash-line) bg-(--dash-bg) text-(--dash-blue) shadow-sm hover:bg-(--dash-bg) hover:text-(--dash-blue)'
+                      : 'border-transparent text-hmi-neutral hover:bg-(--dash-raised) hover:text-(--dash-soft)'
                   }`}
                 >
-                  <Layers size={13} className={isActive ? 'text-blue-400' : 'text-slate-400'} />
+                  <Layers size={13} className={isActive ? 'text-(--dash-blue)' : 'text-hmi-neutral'} />
                   <span>{cfg.name}</span>
-                  <span className="text-[11px] font-normal text-slate-400">({cfg.range})</span>
+                  <span className="text-2xs font-normal text-hmi-neutral">({cfg.range})</span>
                   <span
-                    className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-mono font-bold ${
-                      isActive ? 'bg-blue-500/20 text-blue-300' : 'bg-slate-800 text-slate-400'
+                    className={`ml-1 rounded-full px-2 py-0.5 text-3xs font-mono font-bold ${
+                      isActive ? 'bg-hmi-accent/20 text-(--dash-blue-soft)' : 'bg-(--dash-raised) text-hmi-neutral'
                     }`}
                   >
                     {cfg.count}
                   </span>
-                </button>
+                </Button>
               )
             })}
           </div>
         ) : (
           // Chế độ Nhóm linh hoạt cho 50.000 tags
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-slate-400 flex items-center gap-1.5 font-medium">
-              <Layers size={14} className="text-cyan-400" />
+            <span className="text-xs text-hmi-neutral flex items-center gap-1.5 font-medium">
+              <Layers size={14} className="text-(--dash-cyan)" />
               <span>Phân nhóm:</span>
             </span>
 
@@ -391,8 +435,8 @@ export function OpcUaDashboardWidget({
               }}
               className={`h-8 text-xs ${
                 selectedGroup === 'ALL'
-                  ? 'bg-blue-600 text-white font-semibold shadow'
-                  : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                  ? 'bg-hmi-accent text-(--dash-strong) font-semibold shadow'
+                  : 'border-(--dash-line) bg-(--dash-panel) text-(--dash-dim) hover:bg-(--dash-raised)'
               }`}
             >
               Tất cả 100 Nhóm ({projectTags.length.toLocaleString()})
@@ -406,10 +450,13 @@ export function OpcUaDashboardWidget({
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-8 w-60 border-slate-700 bg-slate-900 text-xs text-slate-200">
+              <SelectTrigger className="h-8 w-60 border-(--dash-line) bg-(--dash-panel) text-xs text-(--dash-soft)">
                 <SelectValue placeholder="Chọn nhóm cụ thể..." />
               </SelectTrigger>
-              <SelectContent className="max-h-72 border-slate-800 bg-slate-900 text-slate-200">
+              <SelectContent
+                style={DASHBOARD_STYLE}
+                className="max-h-72 border-(--dash-raised) bg-(--dash-panel) text-(--dash-soft)"
+              >
                 <SelectItem value="ALL">Tất cả nhóm ({projectTags.length.toLocaleString()} tags)</SelectItem>
                 {allGroups.map((grp) => (
                   <SelectItem key={grp} value={grp}>
@@ -431,24 +478,24 @@ export function OpcUaDashboardWidget({
                     setSelectedGroup(grp)
                     setPage(1)
                   }}
-                  className={`h-7 px-2.5 text-[11px] font-mono ${
+                  className={`h-7 px-2.5 text-2xs font-mono ${
                     selectedGroup === grp
-                      ? 'bg-cyan-950 text-cyan-300 border border-cyan-700/60'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-(--dash-cyan-deep) text-(--dash-cyan-soft) border border-(--dash-cyan-edge)/60'
+                      : 'text-hmi-neutral hover:text-(--dash-soft)'
                   }`}
                 >
                   {grp}
                 </Button>
               ))}
               {allGroups.length > 5 && (
-                <span className="text-[11px] text-slate-400 font-mono">...+{allGroups.length - 5}</span>
+                <span className="text-2xs text-hmi-neutral font-mono">...+{allGroups.length - 5}</span>
               )}
             </div>
           </div>
         )}
 
-        <div className="flex items-center gap-2 text-xs text-slate-400">
-          <Database size={13} className="text-slate-400" />
+        <div className="flex items-center gap-2 text-xs text-hmi-neutral">
+          <Database size={13} className="text-hmi-neutral" />
           <span>Lấy mẫu live trên trang hiển thị</span>
         </div>
       </nav>
@@ -457,69 +504,71 @@ export function OpcUaDashboardWidget({
       <main className="flex-1 flex flex-col min-h-0 overflow-y-auto p-6 space-y-4">
         {/* KPI Cards */}
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-          <Card className="border-slate-800 bg-slate-900/60 shadow-sm">
+          <Card className="border-(--dash-raised) bg-(--dash-panel)/60 shadow-sm">
             <CardContent className="p-3.5">
-              <span className="text-xs font-medium text-slate-400">Tổng tag dự án</span>
+              <span className="text-xs font-medium text-hmi-neutral">Tổng tag dự án</span>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-bold font-mono text-white">{kpiStats.totalAll.toLocaleString()}</span>
-                <Badge variant="outline" className="border-blue-500/30 text-blue-400 text-[10px]">
+                <span className="text-2xl font-bold font-mono text-(--dash-strong)">
+                  {kpiStats.totalAll.toLocaleString()}
+                </span>
+                <Badge variant="outline" className="border-hmi-accent/30 text-(--dash-blue) text-3xs">
                   50K TAGS
                 </Badge>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-slate-800 bg-slate-900/60 shadow-sm">
+          <Card className="border-(--dash-raised) bg-(--dash-panel)/60 shadow-sm">
             <CardContent className="p-3.5">
-              <span className="text-xs font-medium text-slate-400">Tag đang xem</span>
+              <span className="text-xs font-medium text-hmi-neutral">Tag đang xem</span>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-bold font-mono text-cyan-300">
+                <span className="text-2xl font-bold font-mono text-(--dash-cyan-soft)">
                   {kpiStats.filteredTotal.toLocaleString()}
                 </span>
-                <span className="text-xs text-slate-400 font-mono">
+                <span className="text-xs text-hmi-neutral font-mono">
                   {Math.round((kpiStats.filteredTotal / (kpiStats.totalAll || 1)) * 100)}%
                 </span>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-slate-800 bg-slate-900/60 shadow-sm">
+          <Card className="border-(--dash-raised) bg-(--dash-panel)/60 shadow-sm">
             <CardContent className="p-3.5">
-              <span className="text-xs font-medium text-slate-400">Thiết bị BẬT (trang này)</span>
+              <span className="text-xs font-medium text-hmi-neutral">Thiết bị BẬT (trang này)</span>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-bold font-mono text-emerald-300">{kpiStats.activeBoolean}</span>
-                <span className="text-xs text-slate-400">Boolean ON</span>
+                <span className="text-2xl font-bold font-mono text-(--dash-ok-soft)">{kpiStats.activeBoolean}</span>
+                <span className="text-xs text-hmi-neutral">Boolean ON</span>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-slate-800 bg-slate-900/60 shadow-sm">
+          <Card className="border-(--dash-raised) bg-(--dash-panel)/60 shadow-sm">
             <CardContent className="p-3.5">
-              <span className="text-xs font-medium text-slate-400">Tỷ lệ Quality Tốt</span>
+              <span className="text-xs font-medium text-hmi-neutral">Tỷ lệ Quality Tốt</span>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-bold font-mono text-emerald-400">{kpiStats.qualityRate}%</span>
-                <CheckCircle2 size={16} className="text-emerald-500" />
+                <span className="text-2xl font-bold font-mono text-hmi-ok">{kpiStats.qualityRate}%</span>
+                <CheckCircle2 size={16} className="text-hmi-ok" />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-slate-800 bg-slate-900/60 shadow-sm">
+          <Card className="border-(--dash-raised) bg-(--dash-panel)/60 shadow-sm">
             <CardContent className="p-3.5">
-              <span className="text-xs font-medium text-slate-400">Giá trị trung bình</span>
+              <span className="text-xs font-medium text-hmi-neutral">Giá trị trung bình</span>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-bold font-mono text-amber-300">{kpiStats.avgFloat}</span>
-                <Activity size={16} className="text-amber-500/70" />
+                <span className="text-2xl font-bold font-mono text-(--dash-warn-soft)">{kpiStats.avgFloat}</span>
+                <Activity size={16} className="text-hmi-warn/70" />
               </div>
             </CardContent>
           </Card>
         </section>
 
         {/* Thanh công cụ tìm kiếm và bộ lọc */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/50 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--dash-raised) bg-(--dash-panel)/50 p-3">
           <div className="flex flex-1 flex-wrap items-center gap-3 min-w-[280px]">
             {/* Ô tìm kiếm */}
             <div className="relative flex-1 min-w-[220px] max-w-md">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-hmi-neutral" />
               <Input
                 type="text"
                 placeholder="Tìm theo tên Tag, NodeId, địa chỉ..."
@@ -528,7 +577,7 @@ export function OpcUaDashboardWidget({
                   setSearch(e.target.value)
                   setPage(1)
                 }}
-                className="h-9 w-full border-slate-700 bg-slate-950 pl-9 text-xs text-white placeholder:text-slate-400"
+                className="h-9 w-full border-(--dash-line) bg-(--dash-bg) pl-9 text-xs text-(--dash-strong) placeholder:text-hmi-neutral"
               />
             </div>
 
@@ -540,10 +589,13 @@ export function OpcUaDashboardWidget({
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-9 w-40 border-slate-700 bg-slate-950 text-xs text-slate-200">
+              <SelectTrigger className="h-9 w-40 border-(--dash-line) bg-(--dash-bg) text-xs text-(--dash-soft)">
                 <SelectValue placeholder="Kiểu dữ liệu" />
               </SelectTrigger>
-              <SelectContent className="border-slate-800 bg-slate-900 text-slate-200">
+              <SelectContent
+                style={DASHBOARD_STYLE}
+                className="border-(--dash-raised) bg-(--dash-panel) text-(--dash-soft)"
+              >
                 <SelectItem value="ALL">Tất cả kiểu</SelectItem>
                 <SelectItem value="DOUBLE">Double (Số thực kép)</SelectItem>
                 <SelectItem value="FLOAT">Float (Số thực đơn)</SelectItem>
@@ -561,10 +613,13 @@ export function OpcUaDashboardWidget({
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-9 w-36 border-slate-700 bg-slate-950 text-xs text-slate-200">
+              <SelectTrigger className="h-9 w-36 border-(--dash-line) bg-(--dash-bg) text-xs text-(--dash-soft)">
                 <SelectValue placeholder="Quality" />
               </SelectTrigger>
-              <SelectContent className="border-slate-800 bg-slate-900 text-slate-200">
+              <SelectContent
+                style={DASHBOARD_STYLE}
+                className="border-(--dash-raised) bg-(--dash-panel) text-(--dash-soft)"
+              >
                 <SelectItem value="ALL">Mọi Quality</SelectItem>
                 <SelectItem value="GOOD">Chỉ Good</SelectItem>
                 <SelectItem value="BAD_OR_UNCERTAIN">Lỗi / Chờ</SelectItem>
@@ -574,7 +629,7 @@ export function OpcUaDashboardWidget({
 
           {/* Chọn số dòng mỗi trang */}
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400">Số dòng/trang:</span>
+            <span className="text-xs text-hmi-neutral">Số dòng/trang:</span>
             <Select
               value={String(pageSize)}
               onValueChange={(val) => {
@@ -582,10 +637,13 @@ export function OpcUaDashboardWidget({
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-8 w-24 border-slate-700 bg-slate-950 text-xs text-slate-200">
+              <SelectTrigger className="h-8 w-24 border-(--dash-line) bg-(--dash-bg) text-xs text-(--dash-soft)">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-slate-800 bg-slate-900 text-slate-200">
+              <SelectContent
+                style={DASHBOARD_STYLE}
+                className="border-(--dash-raised) bg-(--dash-panel) text-(--dash-soft)"
+              >
                 <SelectItem value="25">25 dòng</SelectItem>
                 <SelectItem value="50">50 dòng</SelectItem>
                 <SelectItem value="100">100 dòng</SelectItem>
@@ -597,25 +655,27 @@ export function OpcUaDashboardWidget({
         </div>
 
         {/* BẢNG DỮ LIỆU HIỂN THỊ TAGS */}
-        <div className="flex-1 rounded-xl border border-slate-800 bg-slate-900/40 overflow-hidden shadow-sm">
+        <div className="flex-1 rounded-xl border border-(--dash-raised) bg-(--dash-panel)/40 overflow-hidden shadow-sm">
           <Table className="w-full text-xs">
-            <TableHeader className="bg-slate-900/90 border-b border-slate-800 sticky top-0 z-10">
-              <TableRow className="border-slate-800 hover:bg-transparent">
-                <TableHead className="w-16 text-slate-400 font-semibold text-center">#</TableHead>
-                <TableHead className="w-36 text-slate-300 font-semibold">Tên Tag</TableHead>
-                <TableHead className="w-64 text-slate-300 font-semibold">Địa chỉ NodeId</TableHead>
-                <TableHead className="w-32 text-slate-300 font-semibold">Nhóm</TableHead>
-                <TableHead className="w-32 text-slate-300 font-semibold">Kiểu dữ liệu</TableHead>
-                <TableHead className="w-40 text-slate-300 font-semibold text-right">Giá trị thời gian thực</TableHead>
-                <TableHead className="w-24 text-slate-300 font-semibold">Đơn vị</TableHead>
-                <TableHead className="w-28 text-slate-300 font-semibold text-center">Quality</TableHead>
-                <TableHead className="w-40 text-slate-300 font-semibold">Thời gian</TableHead>
+            <TableHeader className="bg-(--dash-panel)/90 border-b border-(--dash-raised) sticky top-0 z-10">
+              <TableRow className="border-(--dash-raised) hover:bg-transparent">
+                <TableHead className="w-16 text-hmi-neutral font-semibold text-center">#</TableHead>
+                <TableHead className="w-36 text-(--dash-dim) font-semibold">Tên Tag</TableHead>
+                <TableHead className="w-64 text-(--dash-dim) font-semibold">Địa chỉ NodeId</TableHead>
+                <TableHead className="w-32 text-(--dash-dim) font-semibold">Nhóm</TableHead>
+                <TableHead className="w-32 text-(--dash-dim) font-semibold">Kiểu dữ liệu</TableHead>
+                <TableHead className="w-40 text-(--dash-dim) font-semibold text-right">
+                  Giá trị thời gian thực
+                </TableHead>
+                <TableHead className="w-24 text-(--dash-dim) font-semibold">Đơn vị</TableHead>
+                <TableHead className="w-28 text-(--dash-dim) font-semibold text-center">Quality</TableHead>
+                <TableHead className="w-40 text-(--dash-dim) font-semibold">Thời gian</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody className="divide-y divide-slate-800/60">
+            <TableBody className="divide-y divide-(--dash-raised)/60">
               {paginatedTags.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="h-32 text-center text-slate-400">
+                  <TableCell colSpan={9} className="h-32 text-center text-hmi-neutral">
                     Không tìm thấy tag phù hợp với bộ lọc hiện tại.
                   </TableCell>
                 </TableRow>
@@ -669,25 +729,25 @@ export function OpcUaDashboardWidget({
                   return (
                     <TableRow
                       key={tag.id}
-                      className={`border-slate-800/50 transition-colors ${
-                        isChanged ? 'bg-blue-500/15 duration-200' : 'hover:bg-slate-800/60 duration-500'
+                      className={`border-(--dash-raised)/50 transition-colors ${
+                        isChanged ? 'bg-hmi-accent/15 duration-200' : 'hover:bg-(--dash-raised)/60 duration-500'
                       }`}
                     >
                       {/* Số thứ tự */}
-                      <TableCell className="font-mono text-center text-slate-400">{rowNumber}</TableCell>
+                      <TableCell className="font-mono text-center text-hmi-neutral">{rowNumber}</TableCell>
 
                       {/* Tên Tag */}
-                      <TableCell className="font-mono font-bold text-white tracking-wider">
+                      <TableCell className="font-mono font-bold text-(--dash-strong) tracking-wider">
                         <span className="flex items-center gap-1.5">
                           <span>{tag.name}</span>
                           {isChanged && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-ping inline-block" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-(--dash-cyan) animate-ping inline-block" />
                           )}
                         </span>
                       </TableCell>
 
                       {/* Địa chỉ NodeId */}
-                      <TableCell className="font-mono text-slate-400 truncate max-w-[260px]" title={tag.address}>
+                      <TableCell className="font-mono text-hmi-neutral truncate max-w-[260px]" title={tag.address}>
                         {tag.address}
                       </TableCell>
 
@@ -695,7 +755,7 @@ export function OpcUaDashboardWidget({
                       <TableCell>
                         <Badge
                           variant="outline"
-                          className="text-[10px] font-mono border-slate-700 bg-slate-900/80 text-slate-300"
+                          className="text-3xs font-mono border-(--dash-line) bg-(--dash-panel)/80 text-(--dash-dim)"
                         >
                           {groupName}
                         </Badge>
@@ -705,14 +765,14 @@ export function OpcUaDashboardWidget({
                       <TableCell>
                         <Badge
                           variant="secondary"
-                          className={`text-[10px] font-mono px-2 py-0.5 ${
+                          className={`text-3xs font-mono px-2 py-0.5 ${
                             tag.dataType === 'DOUBLE' || tag.dataType === 'FLOAT'
-                              ? 'bg-blue-950 text-blue-300 border border-blue-800/50'
+                              ? 'bg-(--dash-blue-deep) text-(--dash-blue-soft) border border-(--dash-blue-edge)/50'
                               : tag.dataType === 'BOOLEAN'
-                                ? 'bg-purple-950 text-purple-300 border border-purple-800/50'
+                                ? 'bg-(--dash-violet-deep) text-(--dash-violet-soft) border border-(--dash-violet-edge)/50'
                                 : tag.dataType === 'INTEGER' || tag.dataType === 'INT32'
-                                  ? 'bg-amber-950 text-amber-300 border border-amber-800/50'
-                                  : 'bg-emerald-950 text-emerald-300 border border-emerald-800/50'
+                                  ? 'bg-(--dash-warn-deep) text-(--dash-warn-soft) border border-(--dash-warn-edge)/50'
+                                  : 'bg-(--dash-ok-deep) text-(--dash-ok-soft) border border-(--dash-ok-edge)/50'
                           }`}
                         >
                           {tag.dataType}
@@ -726,23 +786,23 @@ export function OpcUaDashboardWidget({
                             <span
                               className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                                 reading.value
-                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                                  : 'bg-slate-800 text-slate-400 border border-slate-700'
+                                  ? 'bg-hmi-ok/20 text-(--dash-ok-soft) border border-hmi-ok/40'
+                                  : 'bg-(--dash-raised) text-hmi-neutral border border-(--dash-line)'
                               }`}
                             >
                               {formattedValue}
                             </span>
                           ) : (
-                            <span className="text-slate-500 font-normal italic">Chờ đọc...</span>
+                            <span className="text-hmi-text-muted font-normal italic">Chờ đọc...</span>
                           )
                         ) : (
                           <span
                             className={
                               hasValue
                                 ? isChanged
-                                  ? 'text-cyan-300 underline font-extrabold transition-all'
-                                  : 'text-slate-100'
-                                : 'text-slate-500 font-normal italic'
+                                  ? 'text-(--dash-cyan-soft) underline font-bold transition-all'
+                                  : 'text-(--dash-text)'
+                                : 'text-hmi-text-muted font-normal italic'
                             }
                           >
                             {formattedValue}
@@ -751,31 +811,31 @@ export function OpcUaDashboardWidget({
                       </TableCell>
 
                       {/* Đơn vị */}
-                      <TableCell className="text-slate-400 font-mono text-xs">{tag.unit || '—'}</TableCell>
+                      <TableCell className="text-hmi-neutral font-mono text-xs">{tag.unit || '—'}</TableCell>
 
                       {/* Quality */}
                       <TableCell className="text-center">
                         {hasValue ? (
                           <span
-                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-3xs font-semibold ${
                               isGood
-                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                                : 'bg-rose-500/10 text-rose-400 border border-rose-500/30'
+                                ? 'bg-hmi-ok/10 text-hmi-ok border border-hmi-ok/30'
+                                : 'bg-hmi-bad/10 text-hmi-bad border border-hmi-bad/30'
                             }`}
                           >
-                            <span className={`h-1.5 w-1.5 rounded-full ${isGood ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+                            <span className={`h-1.5 w-1.5 rounded-full ${isGood ? 'bg-hmi-ok' : 'bg-hmi-bad'}`} />
                             {qualityStr}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 text-amber-400/80 border border-amber-500/20">
-                            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-3xs font-medium bg-hmi-warn/10 text-hmi-warn/80 border border-hmi-warn/20">
+                            <span className="h-1.5 w-1.5 rounded-full bg-hmi-warn animate-pulse" />
                             Đang chờ
                           </span>
                         )}
                       </TableCell>
 
                       {/* Thời gian */}
-                      <TableCell className="font-mono text-slate-400 text-xs">{formattedTime}</TableCell>
+                      <TableCell className="font-mono text-hmi-neutral text-xs">{formattedTime}</TableCell>
                     </TableRow>
                   )
                 })
@@ -785,14 +845,14 @@ export function OpcUaDashboardWidget({
         </div>
 
         {/* 4. THANH PHÂN TRANG (PAGINATION CONTROLS) */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-800/80 pt-3 text-xs text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-(--dash-raised)/80 pt-3 text-xs text-hmi-neutral">
           <div>
             Hiển thị{' '}
-            <strong className="text-slate-200">
+            <strong className="text-(--dash-soft)">
               {filteredTags.length > 0 ? (safePage - 1) * pageSize + 1 : 0} –{' '}
               {Math.min(safePage * pageSize, filteredTags.length).toLocaleString()}
             </strong>{' '}
-            trên tổng số <strong className="text-slate-200">{filteredTags.length.toLocaleString()}</strong> tags
+            trên tổng số <strong className="text-(--dash-soft)">{filteredTags.length.toLocaleString()}</strong> tags
             {filteredTags.length !== projectTags.length && (
               <span> (lọc từ {projectTags.length.toLocaleString()} tags)</span>
             )}
@@ -807,7 +867,7 @@ export function OpcUaDashboardWidget({
               disabled={safePage <= 1}
               onClick={() => handlePageChange(1)}
               title="Trang đầu"
-              className="h-8 w-8 border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+              className="h-8 w-8 border-(--dash-line) bg-(--dash-panel) text-(--dash-dim) hover:bg-(--dash-raised) disabled:opacity-40"
             >
               <ChevronsLeft size={14} />
             </Button>
@@ -819,14 +879,14 @@ export function OpcUaDashboardWidget({
               size="sm"
               disabled={safePage <= 1}
               onClick={() => handlePageChange(safePage - 1)}
-              className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+              className="h-8 border-(--dash-line) bg-(--dash-panel) text-xs text-(--dash-dim) hover:bg-(--dash-raised) disabled:opacity-40"
             >
               <ChevronLeft size={14} className="mr-0.5" />
               Trước
             </Button>
 
             {/* Ô nhập trang */}
-            <div className="flex items-center gap-1.5 px-1 font-mono text-slate-300">
+            <div className="flex items-center gap-1.5 px-1 font-mono text-(--dash-dim)">
               <span>Trang</span>
               <Input
                 type="text"
@@ -834,7 +894,7 @@ export function OpcUaDashboardWidget({
                 onChange={(e) => setPageInput(e.target.value)}
                 onBlur={handlePageInputBlurOrEnter}
                 onKeyDown={(e) => e.key === 'Enter' && handlePageInputBlurOrEnter()}
-                className="h-7 w-12 text-center border-slate-700 bg-slate-950 font-mono text-xs text-white p-0"
+                className="h-7 w-12 text-center border-(--dash-line) bg-(--dash-bg) font-mono text-xs text-(--dash-strong) p-0"
               />
               <span>/ {totalPages.toLocaleString()}</span>
             </div>
@@ -846,7 +906,7 @@ export function OpcUaDashboardWidget({
               size="sm"
               disabled={safePage >= totalPages}
               onClick={() => handlePageChange(safePage + 1)}
-              className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+              className="h-8 border-(--dash-line) bg-(--dash-panel) text-xs text-(--dash-dim) hover:bg-(--dash-raised) disabled:opacity-40"
             >
               Sau
               <ChevronRight size={14} className="ml-0.5" />
@@ -860,7 +920,7 @@ export function OpcUaDashboardWidget({
               disabled={safePage >= totalPages}
               onClick={() => handlePageChange(totalPages)}
               title="Trang cuối"
-              className="h-8 w-8 border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+              className="h-8 w-8 border-(--dash-line) bg-(--dash-panel) text-(--dash-dim) hover:bg-(--dash-raised) disabled:opacity-40"
             >
               <ChevronsRight size={14} />
             </Button>

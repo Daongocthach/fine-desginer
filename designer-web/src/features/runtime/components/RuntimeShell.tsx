@@ -106,7 +106,7 @@ function RuntimeReleaseNotice() {
   return (
     <div
       role="status"
-      className="fixed left-1/2 top-3 z-[20000] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 shadow-lg dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+      className="fixed left-1/2 top-3 z-[20000] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-warning/25 bg-warning/10 px-4 py-2 text-sm text-warning shadow-lg"
     >
       <span>{t('runtime.release.newRelease')}</span>
       <ReloadButton />

@@ -249,7 +249,7 @@ export function CanvasContextMenu({
             >
               <Icon size={14} className={destructive ? 'text-destructive' : 'text-muted-foreground'} />
               <span className="flex-1">{label}</span>
-              {shortcut && <span className="text-[10px] text-muted-foreground">{formatShortcut(shortcut)}</span>}
+              {shortcut && <span className="text-3xs text-muted-foreground">{formatShortcut(shortcut)}</span>}
             </Button>
           ))}
         </div>

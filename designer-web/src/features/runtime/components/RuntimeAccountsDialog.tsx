@@ -72,7 +72,7 @@ export function RuntimeAccountsDialog({ projectId, viewerKey, currentUserId, onC
                 <li key={user.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-mono font-medium">{user.employeeCode}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">
+                    <p className="truncate text-2xs text-muted-foreground">
                       {[user.department, user.workshop].filter(Boolean).join(' · ') || '—'}
                     </p>
                   </div>

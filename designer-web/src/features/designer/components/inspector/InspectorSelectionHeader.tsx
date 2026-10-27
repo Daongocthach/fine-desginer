@@ -67,7 +67,7 @@ export function InspectorSelectionHeader({
   if (count === 0) {
     return (
       <HeaderFrame>
-        <h2 className="min-w-0 flex-1 truncate text-[11px] font-bold text-foreground" title={screenName}>
+        <h2 className="min-w-0 flex-1 truncate text-2xs font-bold text-foreground" title={screenName}>
           {screenName || t('designer.properties.screen')}
         </h2>
       </HeaderFrame>
@@ -77,7 +77,7 @@ export function InspectorSelectionHeader({
   if (!widget) {
     return (
       <HeaderFrame>
-        <h2 className="min-w-0 flex-1 truncate text-[11px] font-bold text-foreground">
+        <h2 className="min-w-0 flex-1 truncate text-2xs font-bold text-foreground">
           {t('designer.tools.selectedCount', { count })}
         </h2>
         <SelectionMenu />
@@ -111,29 +111,31 @@ export function InspectorSelectionHeader({
             onCommit={(name) => actions.updateWidget(widget.id, { name: name.trim() || undefined })}
           />
           {ownName && ownName !== typeLabel && (
-            <span className="truncate px-1 -ml-1 text-[10px] font-medium text-muted-foreground">{typeLabel}</span>
+            <span className="truncate px-1 -ml-1 text-3xs font-medium text-muted-foreground">{typeLabel}</span>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {/* Shortcuts to the Data tab (kept for keyboard and assistive technology users). */}
           {type !== 'TAG_TABLE' && type !== 'DATA_TABLE' && (
             <>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 aria-label={t('designer.properties.binding')}
                 onClick={() => onSwitchTab?.('operation')}
                 className="sr-only"
               >
                 <Link2 size={15} />
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
                 aria-label={t('designer.properties.browseTags')}
                 onClick={() => onSwitchTab?.('operation')}
                 className="sr-only"
               >
                 <VariableHexagonIcon />
-              </button>
+              </Button>
             </>
           )}
           <PasteStyleButton onPaste={(style) => actions.updateWidgetConfig(widget.id, style)} />

@@ -58,7 +58,7 @@ export const TagPicker = memo(function TagPicker({
   return (
     <div className={className}>
       {label && (
-        <span id={labelId} className="mb-1 block text-[10px] text-muted-foreground">
+        <span id={labelId} className="mb-1 block text-3xs text-muted-foreground">
           {label}
         </span>
       )}

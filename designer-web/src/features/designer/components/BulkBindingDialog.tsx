@@ -211,7 +211,7 @@ export function BulkBindingDialog({ open, onOpenChange, projectId }: BulkBinding
               </tbody>
             </table>
             {pairs.length > PREVIEW_ROWS && (
-              <p className="px-3 py-1.5 text-[11px] text-muted-foreground">
+              <p className="px-3 py-1.5 text-2xs text-muted-foreground">
                 {t('designer.bulkBinding.more', { count: pairs.length - PREVIEW_ROWS })}
               </p>
             )}

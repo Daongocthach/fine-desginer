@@ -75,7 +75,7 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'h-7 px-1 text-[11px]',
+        'h-7 px-1 text-2xs',
         active ? 'bg-background text-foreground shadow-xs hover:bg-background' : 'text-muted-foreground',
       )}
     >
@@ -175,7 +175,7 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
                         selected && 'border-primary bg-primary/10 ring-1 ring-primary',
                       )}
                     >
-                      <span className="flex h-24 w-full items-center justify-center rounded-lg bg-white">
+                      <span className="flex h-24 w-full items-center justify-center rounded-lg bg-hmi-surface">
                         <span className="block" style={frame}>
                           <FlexPipeView
                             config={{
@@ -193,7 +193,7 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
                           />
                         </span>
                       </span>
-                      <span className="w-full truncate text-center text-[10px] font-normal text-muted-foreground">
+                      <span className="w-full truncate text-center text-3xs font-normal text-muted-foreground">
                         {label}
                       </span>
                     </Button>

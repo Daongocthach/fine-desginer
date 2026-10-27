@@ -53,7 +53,7 @@ export function PropertyPanel({
           <InspectorSection id="screen.general" title={t('designer.properties.screen')}>
             <div className="space-y-3">
               <div className="space-y-1">
-                <span className="text-[11px] font-medium text-muted-foreground select-none">
+                <span className="text-2xs font-medium text-muted-foreground select-none">
                   {t('designer.properties.screenName')}
                 </span>
                 <Input
@@ -67,7 +67,7 @@ export function PropertyPanel({
 
               {/* Kích thước: xuống dòng riêng */}
               <div className="space-y-1">
-                <span className="text-[11px] font-medium text-muted-foreground select-none">
+                <span className="text-2xs font-medium text-muted-foreground select-none">
                   {t('designer.properties.dimensions')}
                 </span>
                 <div className="grid grid-cols-2 gap-2">
@@ -95,7 +95,7 @@ export function PropertyPanel({
           {/* Màu tô / Nền: màu và opacity cùng 1 row */}
           <InspectorSection id="screen.background" title={t('designer.properties.fill')}>
             <div className="space-y-1">
-              <span className="text-[11px] font-medium text-muted-foreground select-none">
+              <span className="text-2xs font-medium text-muted-foreground select-none">
                 {t('designer.properties.background')}
               </span>
               <div className="flex items-center gap-1.5">
@@ -131,7 +131,7 @@ export function PropertyPanel({
               />
               <div className="space-y-2">
                 <div className="space-y-1">
-                  <span className="text-[11px] font-medium text-muted-foreground select-none">
+                  <span className="text-2xs font-medium text-muted-foreground select-none">
                     {t('designer.properties.gridSize')}
                   </span>
                   <FigmaNumberField
@@ -145,7 +145,7 @@ export function PropertyPanel({
                   />
                 </div>
                 <div className="space-y-1">
-                  <span className="text-[11px] font-medium text-muted-foreground select-none">
+                  <span className="text-2xs font-medium text-muted-foreground select-none">
                     {t('designer.properties.gridColor')}
                   </span>
                   <FigmaColorPill color={gridColor} onChangeColor={(value) => handleField('gridColor', value)} />

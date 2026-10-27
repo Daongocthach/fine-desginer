@@ -120,7 +120,7 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
               <li key={user.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-mono font-medium">{name}</p>
-                  <p className="truncate text-[11px] text-muted-foreground">
+                  <p className="truncate text-2xs text-muted-foreground">
                     {[user.department, user.workshop].filter(Boolean).join(' · ') || '—'}
                     {' · '}
                     {t('runtime.access.createdAt', { date: created.date })}
@@ -247,7 +247,7 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
                 confirmDelete()
               }}
               disabled={deleteUser.isPending}
-              className="bg-destructive text-white hover:bg-destructive/90"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {t('runtime.access.deleteConfirm')}
             </AlertDialogAction>

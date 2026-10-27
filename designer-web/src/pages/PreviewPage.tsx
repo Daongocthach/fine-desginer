@@ -320,7 +320,7 @@ export default function PreviewPage() {
                           {isDemo && (
                             <div
                               role="status"
-                              className="pointer-events-none fixed bottom-2 left-1/2 z-50 -translate-x-1/2 rounded-md border border-amber-500/40 bg-amber-50/95 px-3 py-1 text-xs font-medium text-amber-800 shadow dark:bg-amber-950/90 dark:text-amber-200"
+                              className="pointer-events-none fixed bottom-2 left-1/2 z-50 -translate-x-1/2 rounded-md border border-warning/40 bg-card/95 px-3 py-1 text-xs font-medium text-warning shadow"
                             >
                               {t('preview.sampleNotice', 'Đang hiển thị dữ liệu mẫu — không phải dữ liệu thực')}
                             </div>

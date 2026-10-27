@@ -91,7 +91,7 @@ export function ModbusTestSection({ projectId, datasource, tags }: ModbusTestSec
                   <SelectItem key={tag.id} value={tag.id}>
                     {tag.name}
                     {address && (
-                      <span className="ml-2 font-mono text-[11px] text-muted-foreground">
+                      <span className="ml-2 font-mono text-2xs text-muted-foreground">
                         {modbusRangeLabel(address.area, address.offset, tag.dataType.toUpperCase() as never)}
                       </span>
                     )}
@@ -112,7 +112,7 @@ export function ModbusTestSection({ projectId, datasource, tags }: ModbusTestSec
             />
             <div className="min-w-0">
               <Label htmlFor={`modbus-probe-${datasource.id}`}>{t('modbus.test.probeToggle')}</Label>
-              <p className="text-[11px] text-muted-foreground">{t('modbus.test.probeHint')}</p>
+              <p className="text-2xs text-muted-foreground">{t('modbus.test.probeHint')}</p>
             </div>
           </div>
           {probe.enabled && (

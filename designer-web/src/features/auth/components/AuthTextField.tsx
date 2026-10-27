@@ -1,6 +1,7 @@
 import { forwardRef, useState, type ComponentProps, type ComponentType } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/common/components/ui/button'
 
 interface AuthTextFieldProps extends Omit<ComponentProps<'input'>, 'id' | 'className'> {
   id: string
@@ -38,16 +39,18 @@ export const AuthTextField = forwardRef<HTMLInputElement, AuthTextFieldProps>(fu
           {...inputProps}
         />
         {revealable && (
-          <button
+          <Button
             type="button"
-            className="input-icon-right-btn"
+            variant="ghost"
+            size="icon-xs"
+            className="input-icon-right-btn h-auto w-auto"
             onClick={() => setRevealed((current) => !current)}
             title={toggleLabel}
             aria-label={toggleLabel}
             aria-pressed={revealed}
           >
             {revealed ? <Eye size={18} strokeWidth={1.8} /> : <EyeOff size={18} strokeWidth={1.8} />}
-          </button>
+          </Button>
         )}
       </div>
       {error && (

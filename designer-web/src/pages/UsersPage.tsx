@@ -42,7 +42,7 @@ export default function UsersPage() {
         {usersQuery.isError && (
           <p
             role="alert"
-            className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-800/50 dark:bg-rose-950/50 dark:text-rose-400"
+            className="rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive"
           >
             {getErrorMessage(usersQuery.error, t('users.loadError'))}
           </p>
@@ -55,11 +55,11 @@ export default function UsersPage() {
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('users.searchPlaceholder')}
         />
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0b1424]">
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
           {usersQuery.isLoading ? (
             <LoadingState message={t('users.loading')} className="rounded-none border-0" />
           ) : visibleUsers.length === 0 ? (
-            <p className="p-6 text-sm text-slate-500 dark:text-slate-400">{t('users.empty')}</p>
+            <p className="p-6 text-sm text-muted-foreground">{t('users.empty')}</p>
           ) : (
             <UsersTable
               users={visibleUsers}

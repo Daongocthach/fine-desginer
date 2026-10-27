@@ -12,14 +12,14 @@ const navItemClasses = ({ isActive }: { isActive: boolean }) =>
   cn(
     'flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors outline-none',
     isActive
-      ? 'bg-primary text-primary-foreground !text-white shadow-sm font-semibold hover:bg-primary/95 hover:!text-white focus:!text-white focus-visible:!text-white [&>*]:!text-white'
+      ? 'bg-primary !text-primary-foreground shadow-sm font-semibold hover:bg-primary/95 hover:!text-primary-foreground focus:!text-primary-foreground focus-visible:!text-primary-foreground [&>*]:!text-primary-foreground'
       : 'text-muted-foreground hover:text-primary hover:bg-primary/10 focus-visible:text-primary focus-visible:bg-primary/10 focus-visible:ring-2 focus-visible:ring-primary/20',
   )
 
 function NavSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <div className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{title}</div>
+      <div className="px-3 mb-2 text-2xs font-bold uppercase tracking-wider text-muted-foreground">{title}</div>
       <div className="space-y-1">{children}</div>
     </div>
   )

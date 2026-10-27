@@ -110,7 +110,7 @@ export function VariableFormDialog({ projectId, variable, onOpenChange }: Variab
             </SelectContent>
           </Select>
 
-          <div className="rounded-lg border border-border/60 bg-muted/30 p-2.5 text-[11px] text-muted-foreground">
+          <div className="rounded-lg border border-border/60 bg-muted/30 p-2.5 text-2xs text-muted-foreground">
             {t('variables.form.initialValue')}
           </div>
 

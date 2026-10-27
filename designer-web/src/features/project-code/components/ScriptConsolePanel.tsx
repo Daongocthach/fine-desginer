@@ -12,9 +12,9 @@ const ALL = '__all'
 const LEVEL_CLASS: Record<ScriptConsoleEntry['level'], string> = {
   log: 'text-foreground',
   info: 'text-muted-foreground',
-  warn: 'text-amber-600 dark:text-amber-400',
+  warn: 'text-warning',
   error: 'text-destructive',
-  command: 'text-sky-700 dark:text-sky-300',
+  command: 'text-info',
 }
 
 /**

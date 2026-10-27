@@ -111,7 +111,7 @@ function ReleasesContent({ project }: { project: Project }) {
       ) : (
         <>
           {!releases.some((release) => release.exportable) && (
-            <p className="text-xs text-amber-700 dark:text-amber-300">{t('projects.releases.noExportable')}</p>
+            <p className="text-xs text-warning">{t('projects.releases.noExportable')}</p>
           )}
           <div className="max-h-[55vh] overflow-auto rounded-xl border">
             <Table>
@@ -137,7 +137,7 @@ function ReleasesContent({ project }: { project: Project }) {
                       </div>
                       {release.note && <p className="mt-0.5 text-xs text-muted-foreground">{release.note}</p>}
                       {release.runtimeVersion && (
-                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        <p className="mt-0.5 text-2xs text-muted-foreground">
                           {t('projects.releases.runtimeVersion', { version: release.runtimeVersion })}
                         </p>
                       )}
@@ -146,12 +146,10 @@ function ReleasesContent({ project }: { project: Project }) {
                     <TableCell className="align-top">
                       <ReleaseStatusBadge status={release.status} />
                       {release.status === 'FAILED' && release.buildError && (
-                        <p className="mt-1 max-w-[16rem] break-words text-[11px] text-destructive">
-                          {release.buildError}
-                        </p>
+                        <p className="mt-1 max-w-[16rem] break-words text-2xs text-destructive">{release.buildError}</p>
                       )}
                       {release.status === 'LEGACY' && (
-                        <p className="mt-1 max-w-[16rem] text-[11px] text-muted-foreground">
+                        <p className="mt-1 max-w-[16rem] text-2xs text-muted-foreground">
                           {t('projects.releases.legacyHint')}
                         </p>
                       )}

@@ -5,7 +5,7 @@ import { Switch } from '@/common/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
 import { getErrorMessage } from '@/services/api'
-import { getAvatarColor, getInitials } from '@/utils/avatar.utils'
+import { getAvatarStyle, getInitials } from '@/utils/avatar.utils'
 import { PROJECT_PERMISSIONS } from '../../constants'
 import { useUpdateProjectMember } from '../../hooks/useProjectMembers'
 import type { Project, ProjectMember, ProjectPermission } from '../../types'
@@ -44,28 +44,29 @@ export function MemberList({ project, members, onRemove, editable }: MemberListP
   }
 
   return (
-    <div className="divide-y divide-slate-200 dark:divide-slate-800">
+    <div className="divide-y divide-border">
       {members.map((member) => {
         const isOwner = member.userId === project.ownerId
         const name = member.user.displayName || member.user.username || t('projects.members.member')
         const initials = getInitials(name)
-        const avatarStyle = getAvatarColor(initials)
+        const avatarStyle = getAvatarStyle(initials)
         return (
           <div
             key={member.id}
-            className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
+            className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-muted/50 transition-colors"
           >
             <div className="flex min-w-0 items-center gap-3">
               <div
                 aria-hidden="true"
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${avatarStyle.bg} ${avatarStyle.text}`}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                style={avatarStyle}
               >
                 {initials}
               </div>
               <div className="min-w-0">
-                <strong className="block truncate text-sm text-slate-900 dark:text-white">{name}</strong>
+                <strong className="block truncate text-sm text-foreground">{name}</strong>
                 {(isOwner || !editable) && (
-                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  <p className="truncate text-xs text-muted-foreground">
                     {t(`projectMembers.permissions.${member.permission}`)}
                     {!isOwner && member.canManageMembers && ` · ${t('projectMembers.canManageMembersShort')}`}
                   </p>
@@ -75,7 +76,7 @@ export function MemberList({ project, members, onRemove, editable }: MemberListP
             {editable && (
               <div className="flex items-center gap-3">
                 {!isOwner && (
-                  <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground/80">
                     <Switch
                       checked={member.permission === 'ADMIN' || member.canManageMembers}
                       disabled={member.permission === 'ADMIN' || updateMember.isPending}
@@ -114,9 +115,9 @@ export function MemberList({ project, members, onRemove, editable }: MemberListP
                   disabled={isOwner}
                   onClick={() => onRemove(member)}
                   aria-label={t('projectMembers.deleteAria', { username: member.user.username })}
-                  className="h-8 w-8 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
+                  className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-30"
                 >
-                  <Trash2 size={16} className="text-rose-600 dark:text-rose-400" />
+                  <Trash2 size={16} className="text-destructive" />
                 </Button>
               </div>
             )}

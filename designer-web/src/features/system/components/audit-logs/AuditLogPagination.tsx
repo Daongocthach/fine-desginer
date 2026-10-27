@@ -14,7 +14,7 @@ export function AuditLogPagination({ pagination }: { pagination: Pagination }) {
   const { page, pageSize, totalPages, totalItems, setPage, setPageSize } = pagination
 
   return (
-    <div className="bg-slate-50 px-4 py-3.5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 dark:bg-[#080f1c] dark:border-slate-800 dark:text-slate-400">
+    <div className="bg-muted/50 px-4 py-3.5 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-foreground/80">
       <div className="flex items-center gap-2">
         <Select value={String(pageSize)} onValueChange={(value) => setPageSize(Number(value))}>
           <SelectTrigger
@@ -34,7 +34,7 @@ export function AuditLogPagination({ pagination }: { pagination: Pagination }) {
           </SelectContent>
         </Select>
         <span>
-          {t('auditLogs.outOfTotal')} <strong className="text-slate-900 dark:text-white">{totalItems}</strong>{' '}
+          {t('auditLogs.outOfTotal')} <strong className="text-foreground">{totalItems}</strong>{' '}
           {t('auditLogs.recordsLabel')}
         </span>
       </div>
@@ -44,7 +44,7 @@ export function AuditLogPagination({ pagination }: { pagination: Pagination }) {
           {t('pagination.previous')}
         </Button>
         <span>
-          {t('pagination.page')} <strong className="text-slate-900 dark:text-white">{page}</strong> / {totalPages}
+          {t('pagination.page')} <strong className="text-foreground">{page}</strong> / {totalPages}
         </span>
         <Button
           type="button"

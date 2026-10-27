@@ -113,7 +113,7 @@ function WidgetRendererComponent({
   const linked = widget.type.toUpperCase() === 'HTML' || widget.config.htmlSource || widget.config.htmlAssetId
   if (!Component && !linked) {
     return (
-      <div className="flex h-full w-full items-center justify-center rounded border border-dashed border-amber-500/60 bg-amber-500/10 p-2 text-center text-xs text-amber-200">
+      <div className="flex h-full w-full items-center justify-center rounded border border-dashed border-hmi-warn/60 bg-hmi-warn/10 p-2 text-center text-xs text-hmi-warn">
         {t('widgets.unsupported', { type: widget.type })}
       </div>
     )
@@ -243,7 +243,7 @@ function WidgetRendererComponent({
   const frameClass = cn(
     'hmi-theme h-full w-full',
     actionEnabled &&
-      'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500',
+      'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmi-accent',
     blinkPeriod !== undefined && 'hmi-blink',
   )
   const frame = createElement(
@@ -306,7 +306,7 @@ function WidgetRendererComponent({
 
   const qualityClass = cn(
     'relative h-full w-full',
-    effectiveQuality === 'bad' && 'outline-dashed outline-2 outline-amber-500 rounded-sm',
+    effectiveQuality === 'bad' && 'outline-dashed outline-2 outline-hmi-warn rounded-sm',
     effectiveQuality === 'noValue' && 'opacity-50',
     effectiveQuality === 'stale' && 'opacity-60',
   )
@@ -322,7 +322,7 @@ function WidgetRendererComponent({
     effectiveQuality === 'bad' &&
       createElement(
         'div',
-        { className: 'pointer-events-none absolute right-0.5 top-0.5 z-50 text-amber-500', 'aria-hidden': 'true' },
+        { className: 'pointer-events-none absolute right-0.5 top-0.5 z-50 text-hmi-warn', 'aria-hidden': 'true' },
         createElement(TriangleAlert, { size: 12 }),
       ),
     createElement('span', { className: 'sr-only' }, qualityTitle),

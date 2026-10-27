@@ -387,7 +387,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
         onUnbind={() => unlinkAlias(tokenAlias)}
       >
         {tokenUses > 1 && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-2xs text-muted-foreground">
             {t('designer.textTemplate.sharedAlias', { alias: tokenAlias })}
           </p>
         )}
@@ -396,7 +396,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
   } else if (popover?.kind === 'token') {
     popoverContent = (
       <div className="flex flex-col gap-2">
-        <p className="truncate text-[13px] font-semibold">
+        <p className="truncate text-sm font-semibold">
           {tokenAlias
             ? t('designer.textTemplate.variable', { alias: tokenAlias })
             : t('designer.textTemplate.invalidToken')}
@@ -410,7 +410,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
         {tokenAlias && (
           <>
             {tokenUses > 1 && (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-2xs text-muted-foreground">
                 {t('designer.textTemplate.sharedAlias', { alias: tokenAlias })}
               </p>
             )}
@@ -442,7 +442,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex h-6 items-center justify-between gap-2">
-        <span id={labelId} className="text-[11px] text-muted-foreground select-none">
+        <span id={labelId} className="text-2xs text-muted-foreground select-none">
           {t('designer.textTemplate.content')}
         </span>
         <div ref={buttonsRef} className="ml-auto flex items-center gap-0.5">
@@ -465,7 +465,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
             type="button"
             variant="ghost"
             size="xs"
-            className="h-6 px-1.5 font-mono text-[11px] font-semibold text-primary hover:text-primary"
+            className="h-6 px-1.5 font-mono text-2xs font-semibold text-primary hover:text-primary"
             title={t('designer.textTemplate.addVariableLabel')}
             aria-label={t('designer.textTemplate.addVariableLabel')}
             aria-haspopup="dialog"
@@ -504,8 +504,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
           ref={hostRef}
           className={cn(
             'group/symbol relative min-w-0 rounded-lg pr-8 transition-all duration-300',
-            highlighted &&
-              'ring-2 ring-blue-500/80 ring-offset-2 ring-offset-background bg-blue-50/20 dark:bg-blue-950/20',
+            highlighted && 'ring-2 ring-primary/80 ring-offset-2 ring-offset-background bg-primary/5',
           )}
         >
           <SymbolPicker
@@ -584,7 +583,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
         />
       )}
       {(listedIssues.length > 0 || notice) && (
-        <ul id={issuesId} className="flex flex-col gap-1 text-[11px]">
+        <ul id={issuesId} className="flex flex-col gap-1 text-2xs">
           {notice && (
             <li className="flex items-start gap-1.5 text-destructive" role="alert">
               <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
@@ -596,7 +595,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
               key={`${issue.code}:${issue.from}:${index}`}
               className={
                 issue.code === 'unbound'
-                  ? 'flex items-start gap-1.5 text-amber-700 dark:text-amber-300'
+                  ? 'flex items-start gap-1.5 text-warning'
                   : 'flex items-start gap-1.5 text-destructive'
               }
             >
@@ -608,7 +607,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
                     type="button"
                     variant="link"
                     size="xs"
-                    className="h-auto px-0 py-0 text-[11px]"
+                    className="h-auto px-0 py-0 text-2xs"
                     onClick={() =>
                       openToken({ alias: String(issue.params?.alias ?? ''), from: issue.from, to: issue.to })
                     }
@@ -706,11 +705,11 @@ function LegacyTextContent({ widget, projectId }: TextTemplateFieldProps) {
         className="h-8 text-xs"
       />
       <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-2.5">
-        <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+        <p className="flex items-start gap-1.5 text-2xs text-muted-foreground">
           <Link2 className="mt-px size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">{t('designer.textTemplate.legacyTitle', { tag: tag.name })}</span>
         </p>
-        <p className="text-[11px] text-muted-foreground">{t('designer.textTemplate.legacyDescription')}</p>
+        <p className="text-2xs text-muted-foreground">{t('designer.textTemplate.legacyDescription')}</p>
         <Button
           type="button"
           variant="outline"

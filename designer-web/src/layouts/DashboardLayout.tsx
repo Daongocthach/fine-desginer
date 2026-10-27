@@ -24,12 +24,12 @@ interface DashboardLayoutProps {
 }
 
 const themeButtonClassName =
-  'rounded-full bg-slate-100/90 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700/80 dark:hover:text-white transition-colors'
+  'rounded-full bg-muted/90 text-foreground/80 hover:bg-secondary/80 hover:text-foreground transition-colors'
 
 function BrandName() {
   return (
     <>
-      Fine <span className="text-[#2575fc]">Designer</span>
+      Fine <span className="text-primary">Designer</span>
     </>
   )
 }

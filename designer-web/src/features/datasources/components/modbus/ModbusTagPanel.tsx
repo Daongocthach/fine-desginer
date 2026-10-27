@@ -62,7 +62,7 @@ interface ModbusTagPanelProps {
   onDirtyChange: (dirty: boolean) => void
 }
 
-const SECTION_TITLE = 'text-[11px] font-semibold tracking-wider text-muted-foreground uppercase'
+const SECTION_TITLE = 'text-2xs font-semibold tracking-wider text-muted-foreground uppercase'
 
 const FIELD_ORDER = ['name', 'area', 'offset', 'dataType', 'byteOrder', 'scale', 'valueOffset', 'unit'] as const
 const ADDRESS_FIELDS = ['area', 'offset', 'dataType', 'byteOrder', 'scale', 'valueOffset'] as const
@@ -194,7 +194,7 @@ export function ModbusTagPanel({
           <h3 id="modbus-tag-panel-title" className="text-sm font-semibold text-foreground">
             {tag ? t('modbus.tag.editTitle') : t('modbus.tag.addTitle')}
           </h3>
-          <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+          <p className="mt-0.5 truncate font-mono text-2xs text-muted-foreground">
             {offset !== null && offset >= 0 ? modbusRangeLabel(area, offset, dataType) : area} · {dataType}
           </p>
         </div>
@@ -336,7 +336,7 @@ export function ModbusTagPanel({
               )}
             />
           )}
-          <div className="flex gap-2 rounded-lg bg-muted/60 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+          <div className="flex gap-2 rounded-lg bg-muted/60 px-3 py-2 text-2xs leading-relaxed text-muted-foreground">
             <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <p aria-live="polite">
               {offset !== null && offset >= 0 && (
@@ -382,7 +382,7 @@ export function ModbusTagPanel({
                 {...register('valueOffset', { valueAsNumber: true })}
               />
             </div>
-            <p className="rounded-lg border border-dashed border-border px-3 py-2 font-mono text-[11px] text-muted-foreground">
+            <p className="rounded-lg border border-dashed border-border px-3 py-2 font-mono text-2xs text-muted-foreground">
               {t('modbus.tag.formula', { scale: formatNumber(scale), offset: formatNumber(valueOffset) })}
             </p>
           </section>
@@ -407,9 +407,7 @@ export function ModbusTagPanel({
               {read.isPending ? t('modbus.status.testing') : t('modbus.tag.readTest')}
             </Button>
           </div>
-          {previewOutdated && (
-            <p className="text-[11px] text-amber-600 dark:text-amber-400">{t('modbus.tag.previewOutdated')}</p>
-          )}
+          {previewOutdated && <p className="text-2xs text-warning">{t('modbus.tag.previewOutdated')}</p>}
           {readError && (
             <p role="alert" className="text-xs text-destructive">
               {readError}
@@ -428,7 +426,7 @@ export function ModbusTagPanel({
                   <span className="ml-1 text-sm font-normal text-muted-foreground">{values.unit}</span>
                 ) : null}
               </p>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-2xs">
                 <dt className="text-muted-foreground">{t('modbus.tag.rawValue')}</dt>
                 <dd className="font-mono break-all">
                   {currentPreview.decoded ? formatModbusValue(currentPreview.decoded.rawValue, i18n.language) : '—'}
@@ -446,7 +444,7 @@ export function ModbusTagPanel({
             </div>
           )}
           {!currentPreview && !read.isPending && !readError && (
-            <p className="text-[11px] text-muted-foreground">{t('modbus.tag.notVerified')}</p>
+            <p className="text-2xs text-muted-foreground">{t('modbus.tag.notVerified')}</p>
           )}
         </section>
         <FormErrorAlert message={errors.root?.server?.message} />
@@ -458,7 +456,7 @@ export function ModbusTagPanel({
             control={control}
             name="writable"
             render={({ field }) => (
-              <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <label className="flex items-center gap-2 text-2xs text-muted-foreground">
                 <Switch
                   ref={field.ref}
                   size="sm"
@@ -475,7 +473,7 @@ export function ModbusTagPanel({
             )}
           />
         ) : (
-          <span className="text-[11px] text-muted-foreground" title={t('modbus.tag.writeReadOnlyArea')}>
+          <span className="text-2xs text-muted-foreground" title={t('modbus.tag.writeReadOnlyArea')}>
             {t('modbus.tag.accessRead')}
           </span>
         )}

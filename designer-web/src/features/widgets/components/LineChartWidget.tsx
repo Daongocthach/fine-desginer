@@ -396,14 +396,14 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
 
             {/* Tooltip display */}
             {config.showTooltip !== false && hoveredPoint && (
-              <div className="absolute top-1 left-2 z-20 rounded bg-slate-900/90 px-2 py-1 text-[10px] text-white backdrop-blur shadow pointer-events-none">
-                <div className="text-[9px] text-hmi-text-muted mb-0.5">{formatTime(hoveredPoint.t)}</div>
+              <div className="absolute top-1 left-2 z-20 rounded bg-hmi-text/90 px-2 py-1 text-3xs text-hmi-surface backdrop-blur shadow pointer-events-none">
+                <div className="text-3xs text-hmi-text-muted mb-0.5">{formatTime(hoveredPoint.t)}</div>
                 {activeSeries.map((s) => {
                   const val = hoveredPoint.values[s.id]
                   return (
                     <div key={s.id} className="flex items-center gap-1.5">
                       <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: s.color }} />
-                      <span className="text-slate-300">{labels[s.id]}:</span>
+                      <span className="text-hmi-border">{labels[s.id]}:</span>
                       <span className="font-mono font-bold">
                         {val !== undefined ? `${formatDisplayValue(val)} ${unit}` : '—'}
                       </span>
@@ -418,10 +418,10 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                 <div className="relative flex shrink-0 items-stretch">
                   {axisTitle && (
                     <span className="flex w-4 items-center justify-center">
-                      <span className="-rotate-90 whitespace-nowrap text-[10px] text-hmi-text-muted">{axisTitle}</span>
+                      <span className="-rotate-90 whitespace-nowrap text-3xs text-hmi-text-muted">{axisTitle}</span>
                     </span>
                   )}
-                  <div className="relative w-7 font-mono text-[10px] text-hmi-text-muted" data-chart-value-axis>
+                  <div className="relative w-7 font-mono text-3xs text-hmi-text-muted" data-chart-value-axis>
                     {axisTicks.map((tick) => (
                       <span
                         key={tick.y}
@@ -453,7 +453,7 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                 )}
                 <g
                   stroke={hasCustomGrid ? text(config.gridColor) : 'currentColor'}
-                  className={hasCustomGrid ? '' : 'text-slate-200 '}
+                  className={hasCustomGrid ? '' : 'text-hmi-border-subtle'}
                   strokeWidth="1"
                 >
                   {showGrid &&
@@ -539,7 +539,7 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
 
             {showTimeAxis && renderedPoints.length > 0 && timeTicks > 0 && (
               <div
-                className="relative mt-1 h-3.5 font-mono text-[10px] text-hmi-text-muted"
+                className="relative mt-1 h-3.5 font-mono text-3xs text-hmi-text-muted"
                 style={{ marginLeft: valueAxis ? (axisTitle ? 48 : 32) : 0 }}
               >
                 {Array.from({ length: timeTicks }, (_, i) => {
@@ -562,7 +562,7 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
               </div>
             )}
             {showTimeAxis && renderedPoints.length > 0 && timeTicks === 0 && (
-              <div className="mt-1 flex items-center justify-between text-[9px] font-mono text-hmi-text-muted">
+              <div className="mt-1 flex items-center justify-between text-3xs font-mono text-hmi-text-muted">
                 <span>{formatTime(renderedPoints[0].t)}</span>
                 {renderedPoints.length > 2 && (
                   <span>{formatTime(renderedPoints[Math.floor(renderedPoints.length / 2)].t)}</span>

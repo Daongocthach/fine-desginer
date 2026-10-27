@@ -165,7 +165,7 @@ function ConnectionForm({
 
         <div className="space-y-4 py-5">
           {legacyEndpoint && (
-            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+            <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
               {t('modbus.form.legacyEndpoint', { endpoint: legacyEndpoint })}
             </p>
           )}
@@ -304,7 +304,7 @@ function CreatedStep({
     <DialogContent className="max-h-[92dvh] w-[500px] max-w-[calc(100vw-1.5rem)] overflow-y-auto p-5 sm:p-6">
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
-          <CheckCircle2 aria-hidden="true" className="size-5 text-emerald-600 dark:text-emerald-400" />
+          <CheckCircle2 aria-hidden="true" className="size-5 text-success" />
           {t('modbus.created.title')}
         </DialogTitle>
         <DialogDescription>{t('modbus.created.description')}</DialogDescription>

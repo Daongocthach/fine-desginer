@@ -114,7 +114,7 @@ function TagMultiSelectBody<T extends MultiSelectTag>({
         startIcon={<Search size={13} />}
         className="text-xs"
       />
-      <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
         <label className="flex cursor-pointer items-center gap-2">
           <Checkbox
             checked={allShown ? true : shownSelected > 0 ? 'indeterminate' : false}
@@ -147,9 +147,9 @@ function TagMultiSelectBody<T extends MultiSelectTag>({
                   onCheckedChange={(value) => toggle(tag.id, value === true)}
                 />
                 <span className="min-w-0 flex-1 truncate font-mono font-medium text-foreground">{tag.name}</span>
-                {tag.unit && <span className="shrink-0 text-[10px] text-muted-foreground">{tag.unit}</span>}
+                {tag.unit && <span className="shrink-0 text-3xs text-muted-foreground">{tag.unit}</span>}
                 {tag.dataType && (
-                  <span className="shrink-0 rounded border border-border px-1 font-mono text-[9px] text-muted-foreground">
+                  <span className="shrink-0 rounded border border-border px-1 font-mono text-3xs text-muted-foreground">
                     {tag.dataType}
                   </span>
                 )}
@@ -162,16 +162,14 @@ function TagMultiSelectBody<T extends MultiSelectTag>({
             type="button"
             variant="ghost"
             size="xs"
-            className="mt-1 w-full text-[11px]"
+            className="mt-1 w-full text-2xs"
             onClick={() => setLimit((current) => current + TAG_PICKER_MAX_RESULTS)}
           >
             {t('designer.properties.showMoreTags', { count: Math.min(TAG_PICKER_MAX_RESULTS, total - items.length) })}
           </Button>
         )}
       </div>
-      {full && (
-        <p className="text-[11px] text-amber-600 dark:text-amber-400">{t('designer.tagMultiSelect.limit', { max })}</p>
-      )}
+      {full && <p className="text-2xs text-warning">{t('designer.tagMultiSelect.limit', { max })}</p>}
       <DialogFooter className="gap-2">
         <Button type="button" variant="outline" onClick={onClose}>
           {t('common.cancel')}
