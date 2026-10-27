@@ -43,7 +43,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import { useSimulatorOverrides, useSimulatorTagValues } from '../hooks/useSimulatorValues'
 import type { DesignerCommands } from '../hooks/useDesignerCommands'
-import { MAX_ZOOM, MIN_ZOOM } from '../constants'
+import { CANVAS_MARQUEE_Z_INDEX, MAX_ZOOM, MIN_ZOOM } from '../constants'
 import { useDesignerPreferences } from '../stores/designer-preferences.store'
 import { bindTag, createWidgetFromTag, parseTagDragPayload, type TagSummary } from '../utils/binding.utils'
 import { layoutItemPatchForResize, readAutoLayout } from '../utils/auto-layout.utils'
@@ -710,27 +710,32 @@ export function DesignerCanvas({
     scrollport.scrollTop += canvasRect.top - viewportRect.top + canvasRect.height / 2 - scrollport.clientHeight / 2
   }, [])
 
-  const handleFitToWindow = useCallback(() => {
-    const scrollport = scrollportRef.current
-    if (!scrollport || !screen?.width || !screen?.height) return
+  const fitToWindow = useCallback(
+    (maxZoom: number) => {
+      const scrollport = scrollportRef.current
+      if (!scrollport || !screen?.width || !screen?.height) return
 
-    const PADDING = 48
-    const availableWidth = Math.max(100, scrollport.clientWidth - PADDING)
-    const availableHeight = Math.max(100, scrollport.clientHeight - PADDING)
-    const fitZoom = Math.min(availableWidth / screen.width, availableHeight / screen.height)
-    const targetZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(fitZoom * 100) / 100))
+      const PADDING = 48
+      const availableWidth = Math.max(100, scrollport.clientWidth - PADDING)
+      const availableHeight = Math.max(100, scrollport.clientHeight - PADDING)
+      const fitZoom = Math.min(availableWidth / screen.width, availableHeight / screen.height)
+      const targetZoom = Math.min(maxZoom, Math.max(MIN_ZOOM, Math.round(fitZoom * 100) / 100))
 
-    zoomAnchorRef.current = null
-    shouldCenterRef.current = true
-    actions.setZoom(targetZoom)
+      zoomAnchorRef.current = null
+      shouldCenterRef.current = true
+      actions.setZoom(targetZoom)
 
-    if (targetZoom === state.zoom) {
-      centerCanvas()
-      window.requestAnimationFrame(() => {
+      if (targetZoom === state.zoom) {
         centerCanvas()
-      })
-    }
-  }, [actions, centerCanvas, screen, state.zoom])
+        window.requestAnimationFrame(() => {
+          centerCanvas()
+        })
+      }
+    },
+    [actions, centerCanvas, screen, state.zoom],
+  )
+
+  const handleFitToWindow = useCallback(() => fitToWindow(MAX_ZOOM), [fitToWindow])
 
   const fitToWindowRef = useRef(handleFitToWindow)
   useEffect(() => {
@@ -799,6 +804,16 @@ export function DesignerCanvas({
     processedZoomTargetRef.current = zoomTarget.id
     zoomToWidget(zoomTarget.widgetId)
   }, [zoomTarget, zoomToWidget])
+
+  // A screen opens fitted to the viewport (never above 100%) so its edges are not cut off.
+  // Runs once per screen; a requested zoom-to-widget takes precedence.
+  const initialFitScreenIdRef = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!screenId || initialFitScreenIdRef.current === screenId) return
+    if (!scrollportRef.current?.clientWidth) return
+    initialFitScreenIdRef.current = screenId
+    if (!zoomTarget) fitToWindow(1)
+  }, [fitToWindow, screenId, zoomTarget])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -2542,7 +2557,7 @@ export function DesignerCanvas({
               <div
                 ref={stageRef}
                 style={{ width: screen.width * state.zoom, height: screen.height * state.zoom }}
-                // `isolate` keeps collaborator cursors (z-[60000]) inside the stage, below portal popups.
+                // `isolate` keeps collaborator cursors inside the stage, below portal popups.
                 className="relative isolate shrink-0"
               >
                 <div
@@ -2636,8 +2651,14 @@ export function DesignerCanvas({
                   )}
                   {marquee && (
                     <div
-                      className="pointer-events-none absolute z-[50000] border border-primary bg-primary/15"
-                      style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }}
+                      className="pointer-events-none absolute border border-primary bg-primary/15"
+                      style={{
+                        left: marquee.x,
+                        top: marquee.y,
+                        width: marquee.width,
+                        height: marquee.height,
+                        zIndex: CANVAS_MARQUEE_Z_INDEX,
+                      }}
                     />
                   )}
                 </div>

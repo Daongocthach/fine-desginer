@@ -148,7 +148,7 @@ export const vi = {
   projects: {
     title: 'Dự án',
     breadcrumb: 'Tổng quan > Dự án',
-    searchPlaceholder: 'Tìm kiếm dự án theo tên, mô tả, nhãn, ID...',
+    searchPlaceholder: 'Tên, mô tả, nhãn hoặc ID…',
     status: {
       all: 'Tất cả',
       running: 'Đang chạy',
@@ -1031,6 +1031,7 @@ export const vi = {
       screens: 'Màn hình',
       screensLabel: 'Màn hình / Screens',
       communication: 'Truyền thông',
+      communicationShort: 'Truyền thông',
       communicationLabel: 'Truyền thông / Nguồn dữ liệu',
       database: 'Database',
       databaseLabel: 'Database: kết nối cơ sở dữ liệu',

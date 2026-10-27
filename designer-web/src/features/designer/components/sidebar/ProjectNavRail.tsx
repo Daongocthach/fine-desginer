@@ -42,7 +42,7 @@ export function ProjectNavRail({ isItemActive, onSelect }: ProjectNavRailProps) 
               )}
             >
               <Icon size={20} className="shrink-0" />
-              <span className="w-full text-center text-2xs font-medium leading-tight tracking-tight break-words [word-break:break-word] hyphens-auto px-0.5">
+              <span className="w-full text-center text-2xs font-medium leading-tight tracking-tight line-clamp-2 px-0.5">
                 {shortLabel}
               </span>
             </Button>

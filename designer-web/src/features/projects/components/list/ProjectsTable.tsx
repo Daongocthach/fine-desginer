@@ -45,25 +45,25 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
   )
 
   return (
-    <Table wrapperClassName="flex-1 overflow-auto min-h-[220px]" className="w-full min-w-[1050px] text-left">
+    <Table wrapperClassName="flex-1 overflow-auto min-h-[220px]" className="w-full min-w-[960px] text-left">
       <TableHeader className="sticky top-0 z-10 bg-background border-b border-border shadow-2xs">
         <TableRow className="border-b border-border hover:bg-transparent">
-          <TableHead className={cn(headClassName, 'min-w-[240px]')}>
+          <TableHead className={cn(headClassName, 'min-w-[220px]')}>
             {sortable('name', t('projects.columns.name'))}
           </TableHead>
-          <TableHead className={cn(headClassName, 'min-w-[220px]')}>{t('projects.columns.description')}</TableHead>
-          <TableHead className={cn(headClassName, 'min-w-[120px]')}>{t('projects.columns.status')}</TableHead>
-          <TableHead className={cn(headClassName, 'min-w-[90px]')}>
+          <TableHead className={cn(headClassName, 'min-w-[180px]')}>{t('projects.columns.description')}</TableHead>
+          <TableHead className={cn(headClassName, 'min-w-[110px]')}>{t('projects.columns.status')}</TableHead>
+          <TableHead className={cn(headClassName, 'min-w-[80px]')}>
             {sortable('screens', t('projects.columns.screens'), true)}
           </TableHead>
           <TableHead className={cn(headClassName, 'min-w-[80px]')}>
             {sortable('tags', t('projects.columns.devices'), true)}
           </TableHead>
-          <TableHead className={cn(headClassName, 'min-w-[140px]')}>
+          <TableHead className={cn(headClassName, 'min-w-[120px]')}>
             {sortable('updatedAt', t('projects.columns.lastUpdated'))}
           </TableHead>
-          <TableHead className={cn(headClassName, 'min-w-[140px]')}>{t('projects.columns.members')}</TableHead>
-          <TableHead className={cn(headClassName, 'text-right min-w-[80px]')}>
+          <TableHead className={cn(headClassName, 'min-w-[110px]')}>{t('projects.columns.members')}</TableHead>
+          <TableHead className={cn(headClassName, 'text-right min-w-[64px]')}>
             {t('projects.columns.actions')}
           </TableHead>
         </TableRow>

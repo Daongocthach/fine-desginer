@@ -69,7 +69,8 @@ export function CollaboratorsOverlay({ canvasRef, scrollportRef, zoom }: Collabo
 
   if (!peers.length) return null
   return (
-    <div className="pointer-events-none absolute inset-0 z-[60000]" aria-hidden="true">
+    // The canvas is its own stacking context (scale transform), so sitting above it is enough.
+    <div className="pointer-events-none absolute inset-0 z-10" aria-hidden="true">
       {peers.map((peer) => {
         const color = peerColor(peer.peerId)
         const name = peer.displayName || peer.username

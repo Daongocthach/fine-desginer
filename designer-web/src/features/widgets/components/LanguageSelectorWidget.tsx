@@ -44,7 +44,7 @@ export function LanguageSelectorWidget({
         align="start"
         side="bottom"
         sideOffset={6}
-        className="z-[10000] min-w-40 rounded-md border-hmi-border-subtle bg-hmi-surface p-1 text-hmi-text"
+        className="min-w-40 rounded-md border-hmi-border-subtle bg-hmi-surface p-1 text-hmi-text"
         onPointerDown={(event) => event.stopPropagation()}
       >
         {projectLanguages.map((language) => (

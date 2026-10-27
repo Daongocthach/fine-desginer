@@ -31,7 +31,7 @@ export function SortableHeaderButton({
       variant="ghost"
       onClick={onSort}
       className={cn(
-        'group h-auto gap-1.5 rounded-none p-0 text-[length:inherit] font-semibold text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground active:scale-100',
+        'group h-auto gap-1.5 rounded-none p-0 text-[length:inherit] [text-transform:inherit] font-semibold text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground active:scale-100',
         className,
       )}
     >

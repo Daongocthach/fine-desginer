@@ -50,7 +50,7 @@ export const PROJECT_NAV_ITEMS: readonly ProjectNavItemDef[] = [
     id: 'communication',
     kind: 'tab',
     labelKey: 'designer.sidebar.communicationLabel',
-    shortLabelKey: 'designer.sidebar.communication',
+    shortLabelKey: 'designer.sidebar.communicationShort',
     icon: Cable,
   },
   {

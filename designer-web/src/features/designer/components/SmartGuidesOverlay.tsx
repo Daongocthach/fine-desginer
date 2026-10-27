@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { CANVAS_SMART_GUIDES_Z_INDEX } from '../constants'
 import type { AlignmentGuide, DistanceGuide, RotationGuide } from '../utils/smart-guides.utils'
 
 export interface ActiveRotationGuideState {
@@ -30,8 +31,8 @@ export function SmartGuidesOverlay({
 
   return (
     <div
-      className="pointer-events-none absolute inset-0 z-[99999]"
-      style={{ width: canvasWidth, height: canvasHeight }}
+      className="pointer-events-none absolute inset-0"
+      style={{ width: canvasWidth, height: canvasHeight, zIndex: CANVAS_SMART_GUIDES_Z_INDEX }}
       aria-hidden="true"
     >
       {/* SVG Layer for crisp guide lines and tick marks */}

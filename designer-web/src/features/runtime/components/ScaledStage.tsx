@@ -47,7 +47,7 @@ export function ScaledStage({ width, height, background, mode, children }: Scale
         mode === 'fit' && 'flex items-center justify-center',
       )}
     >
-      <div className="relative shrink-0" style={{ width: width * scale.x, height: height * scale.y }}>
+      <div className="relative isolate shrink-0" style={{ width: width * scale.x, height: height * scale.y }}>
         <div
           className="relative origin-top-left overflow-hidden"
           style={{

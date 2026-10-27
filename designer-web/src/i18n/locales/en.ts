@@ -150,7 +150,7 @@ export const en: TranslationResource = {
   projects: {
     title: 'Projects',
     breadcrumb: 'Overview > Projects',
-    searchPlaceholder: 'Search projects by name, description, tags, ID...',
+    searchPlaceholder: 'Name, description, tag or ID…',
     status: {
       all: 'All',
       running: 'Running',
@@ -1034,6 +1034,7 @@ export const en: TranslationResource = {
       screens: 'Screens',
       screensLabel: 'Screens',
       communication: 'Communication',
+      communicationShort: 'Comms',
       communicationLabel: 'Communication / Data Sources',
       database: 'Database',
       databaseLabel: 'Database: database connections',

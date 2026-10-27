@@ -46,7 +46,7 @@ export function RuntimePreviewAccessBar({ projectId, roles, viewer, onChange }: 
   const [signingIn, setSigningIn] = useState(false)
 
   return (
-    <div className="fixed right-2 top-2 z-[20001] flex items-center gap-1 rounded-xl border border-border/60 bg-background/90 p-1 text-xs text-foreground shadow-sm backdrop-blur">
+    <div className="fixed right-2 top-2 z-50 flex items-center gap-1 rounded-xl border border-border/60 bg-background/90 p-1 text-xs text-foreground shadow-sm backdrop-blur">
       <span className="flex items-center gap-1 px-1.5 font-medium text-muted-foreground">
         <Eye size={14} aria-hidden="true" />
         {t('runtime.preview.draft')}

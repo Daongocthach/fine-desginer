@@ -366,7 +366,7 @@ export default function PreviewPage() {
                             />
                           )}
                           {accessBar}
-                          <div className="fixed bottom-2 right-2 z-[20001] flex flex-col items-end gap-2">
+                          <div className="fixed bottom-2 right-2 z-50 flex flex-col items-end gap-2">
                             {consoleOpen && (
                               <ScriptConsolePanel
                                 hosts={[screenHost, projectHost]}

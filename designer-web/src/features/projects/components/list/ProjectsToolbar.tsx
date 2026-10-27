@@ -36,7 +36,7 @@ export function ProjectsToolbar({
   return (
     <div className="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-3.5 shrink-0">
       <div className="flex flex-1 items-end gap-3 flex-wrap sm:flex-nowrap min-w-0">
-        <div className="flex-1 min-w-[220px] max-w-sm">
+        <div className="flex-1 min-w-[220px] max-w-md">
           <SearchField
             value={search}
             onChange={onSearchChange}

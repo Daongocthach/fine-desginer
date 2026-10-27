@@ -31,3 +31,11 @@ export const DEFAULT_GRID_COLOR = '#94a3b8'
 /** Scroll area of a right-sidebar tab: the only scroller below the fixed tab bar and header. */
 export const INSPECTOR_SCROLL_CLASS_NAME =
   'min-h-0 flex-1 overflow-y-auto pb-8 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]'
+
+/**
+ * Stacking inside the canvas surface (its `transform` keeps these from reaching the page).
+ * Widgets use their own zIndex and an open popup lifts its content above 10000, so editor
+ * overlays sit past any popup level: the marquee, then smart guides on top.
+ */
+export const CANVAS_MARQUEE_Z_INDEX = 50_000
+export const CANVAS_SMART_GUIDES_Z_INDEX = 50_001

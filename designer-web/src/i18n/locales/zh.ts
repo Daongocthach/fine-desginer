@@ -150,7 +150,7 @@ export const zh: TranslationResource = {
   projects: {
     title: '项目',
     breadcrumb: '概览 > 项目',
-    searchPlaceholder: '按名称、描述、标签、ID 搜索项目...',
+    searchPlaceholder: '名称、描述、标签或 ID…',
     status: {
       all: '全部',
       running: '运行中',
@@ -1019,6 +1019,7 @@ export const zh: TranslationResource = {
       screens: '画面',
       screensLabel: '画面 / Screens',
       communication: '通信',
+      communicationShort: '通信',
       communicationLabel: '通信 / 数据源',
       database: '数据库',
       databaseLabel: '数据库：数据库连接',
