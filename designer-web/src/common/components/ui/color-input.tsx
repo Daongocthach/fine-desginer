@@ -130,7 +130,7 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
             >
               <span className="absolute inset-0 block" style={{ backgroundColor: currentColorDisplay }} />
               {parsed.alpha === 0 && (
-                <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold leading-none text-destructive">
+                <span className="absolute inset-0 flex items-center justify-center text-2xs font-bold leading-none text-destructive">
                   /
                 </span>
               )}
@@ -145,7 +145,7 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
               >
                 <span className="absolute inset-0 block" style={{ backgroundColor: currentColorDisplay }} />
                 {parsed.alpha === 0 && (
-                  <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold leading-none text-destructive">
+                  <span className="absolute inset-0 flex items-center justify-center text-3xs font-bold leading-none text-destructive">
                     /
                   </span>
                 )}
@@ -154,7 +154,7 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
                 <span className="truncate font-mono text-xs font-semibold text-foreground">
                   {currentColorDisplay.toUpperCase()}
                 </span>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-3xs text-muted-foreground">
                   {parsed.alpha}% {t('common.colorPicker.opacity', { defaultValue: 'Độ mờ' }).toLowerCase()}
                 </span>
               </div>
@@ -187,7 +187,7 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
                   className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                 />
                 <div
-                  className="pointer-events-none absolute top-1/2 h-5 w-2 -translate-x-1/2 -translate-y-1/2 rounded-xs border border-white/80 bg-foreground/90 shadow-xs"
+                  className="pointer-events-none absolute top-1/2 h-5 w-2 -translate-x-1/2 -translate-y-1/2 rounded-xs border border-background/80 bg-foreground/90 shadow-xs"
                   style={{ left: `${parsed.alpha}%` }}
                 />
               </div>
@@ -198,7 +198,7 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
                     type="button"
                     onClick={() => handleAlphaChange(presetAlpha)}
                     className={cn(
-                      'h-6 rounded-md border text-[10px] font-medium transition-colors',
+                      'h-6 rounded-md border text-3xs font-medium transition-colors',
                       parsed.alpha === presetAlpha
                         ? 'border-primary bg-primary text-primary-foreground font-semibold'
                         : 'border-input bg-field text-muted-foreground hover:bg-field-hover hover:text-foreground',
@@ -212,7 +212,7 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
 
             {/* Màu mẫu (Presets) */}
             <div className="space-y-1.5 border-t border-border/60 pt-2">
-              <div className="text-[11px] font-medium text-muted-foreground">
+              <div className="text-2xs font-medium text-muted-foreground">
                 {t('common.colorPicker.presets', { defaultValue: 'Màu mẫu' })}
               </div>
               <div className="grid grid-cols-7 gap-1">
@@ -229,7 +229,7 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
                     style={preset.value === 'transparent' ? CHECKERBOARD_STYLE : { backgroundColor: preset.value }}
                   >
                     {preset.value === 'transparent' && (
-                      <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold leading-none text-destructive">
+                      <span className="absolute inset-0 flex items-center justify-center text-3xs font-bold leading-none text-destructive">
                         /
                       </span>
                     )}
@@ -245,7 +245,7 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
                 title={t('common.colorPicker.systemPicker', { defaultValue: 'Chọn từ hệ thống' })}
               >
                 <Palette size={13} className="text-muted-foreground" />
-                <span className="truncate text-[11px]">
+                <span className="truncate text-2xs">
                   {t('common.colorPicker.systemPicker', { defaultValue: 'Màu hệ thống' })}
                 </span>
                 <input
@@ -317,9 +317,7 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
               }
               className="h-8 w-full rounded-lg border border-input bg-field pl-1.5 pr-4 text-right font-mono text-xs text-foreground shadow-xs transition-colors hover:border-foreground/30 focus-visible:border-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
-            <span className="pointer-events-none absolute right-1 select-none text-[10px] text-muted-foreground">
-              %
-            </span>
+            <span className="pointer-events-none absolute right-1 select-none text-3xs text-muted-foreground">%</span>
           </div>
         )}
       </div>

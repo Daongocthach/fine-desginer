@@ -7,7 +7,7 @@ export function SuccessNotice({ message, className }: { message: string; classNa
     <p
       role="status"
       className={cn(
-        'flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800/50 dark:bg-emerald-950/50 dark:text-emerald-400',
+        'flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 p-3 text-sm text-success',
         className,
       )}
     >

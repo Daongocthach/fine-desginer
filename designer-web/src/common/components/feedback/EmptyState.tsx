@@ -15,13 +15,13 @@ export function EmptyState({ icon: Icon, title, description, action, className }
   return (
     <div
       className={cn(
-        'flex-1 min-h-[300px] rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 dark:border-slate-800 dark:bg-[#0b1324]/50 p-16 flex flex-col items-center justify-center text-center text-slate-500 dark:text-slate-400',
+        'flex-1 min-h-[300px] rounded-2xl border border-dashed border-border bg-muted/60 p-16 flex flex-col items-center justify-center text-center text-muted-foreground',
         className,
       )}
     >
-      <Icon size={40} className="mx-auto mb-3.5 text-slate-400 dark:text-slate-600" />
-      <h3 className="text-base font-semibold text-slate-800 dark:text-slate-300">{title}</h3>
-      {description && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">{description}</p>}
+      <Icon size={40} className="mx-auto mb-3.5 text-muted-foreground/70" />
+      <h3 className="text-base font-semibold text-foreground">{title}</h3>
+      {description && <p className="mt-1 text-xs text-muted-foreground max-w-sm mx-auto">{description}</p>}
       {action}
     </div>
   )

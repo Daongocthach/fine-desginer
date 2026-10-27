@@ -13,10 +13,9 @@ import { cn } from '@/utils/cn'
 
 const containerVariants = {
   /** Pinned under a table inside the same card. */
-  footer:
-    'shrink-0 border-t border-slate-200 bg-slate-50/90 dark:border-slate-800/80 dark:bg-[#09101d]/80 backdrop-blur px-4 py-3',
+  footer: 'shrink-0 border-t border-border bg-background/90 backdrop-blur px-4 py-3',
   /** Standalone card below a grid. */
-  card: 'rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0b1324] px-4 py-3 shadow-xs shrink-0',
+  card: 'rounded-2xl border border-border bg-card px-4 py-3 shadow-xs shrink-0',
 } as const
 
 type PaginationControls = Pick<
@@ -41,7 +40,7 @@ export function ListPagination({ pagination, itemsLabel, variant = 'footer', cla
     <div
       className={cn(
         containerVariants[variant],
-        'flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400',
+        'flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground',
         className,
       )}
     >

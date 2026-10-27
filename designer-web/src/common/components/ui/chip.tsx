@@ -11,26 +11,22 @@ const chipVariants = cva(
       variant: {
         default:
           'border-border/80 bg-secondary/80 text-secondary-foreground hover:bg-secondary hover:border-border shadow-xs',
-        primary:
-          'border-primary/20 bg-primary/10 text-primary hover:bg-primary/20 hover:border-primary/40 dark:bg-primary/15 dark:text-blue-400',
+        primary: 'border-primary/20 bg-primary/10 text-primary hover:bg-primary/20 hover:border-primary/40',
         outline:
           'border-border/80 bg-background/80 text-foreground hover:bg-accent hover:text-accent-foreground shadow-xs',
         secondary: 'border-transparent bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground',
-        success:
-          'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300',
-        warning:
-          'border-amber-500/25 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300',
-        destructive:
-          'border-rose-500/25 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300',
+        success: 'border-success/25 bg-success/10 text-success hover:bg-success/20',
+        warning: 'border-warning/25 bg-warning/10 text-warning hover:bg-warning/20',
+        destructive: 'border-destructive/25 bg-destructive/10 text-destructive hover:bg-destructive/20',
       },
       size: {
         default: 'h-7 rounded-lg px-2.5 text-xs',
         md: 'h-7 rounded-lg px-2.5 text-xs',
-        sm: 'h-6 rounded-lg px-2 text-[11px]',
+        sm: 'h-6 rounded-lg px-2 text-2xs',
         lg: 'h-8 rounded-xl px-3 text-sm',
       },
       selected: {
-        true: 'ring-1 ring-primary border-primary bg-primary/15 text-primary dark:text-blue-300 shadow-xs font-semibold',
+        true: 'ring-1 ring-primary border-primary bg-primary/15 text-primary shadow-xs font-semibold',
       },
       pill: {
         true: 'rounded-full',
@@ -104,7 +100,7 @@ const Chip = React.forwardRef<HTMLDivElement, ChipProps>(
               e.stopPropagation()
               onRemove(e)
             }}
-            className="-mr-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full opacity-60 transition-opacity hover:opacity-100 hover:bg-black/10 dark:hover:bg-white/10"
+            className="-mr-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full opacity-60 transition-opacity hover:opacity-100 hover:bg-foreground/10"
           >
             <X className="h-3 w-3" />
           </button>

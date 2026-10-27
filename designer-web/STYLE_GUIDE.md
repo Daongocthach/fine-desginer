@@ -10,6 +10,12 @@ Panel chi tiết chỉ đọc (Tag Manager, OPC UA, Modbus) dùng `DetailSection
 
 Dùng các token `bg-background`, `text-foreground`, `bg-primary`, `border-border`, `text-muted-foreground`, `ring-ring`. Form control dùng `bg-field`, `bg-field-hover`, `border-input`; tránh gán màu trắng/navy riêng làm mất đồng bộ theme.
 
+Màu trạng thái dùng token `destructive`, `success`, `warning`, `info` (mỗi token có `-foreground`). Nền nhạt viết `bg-success/10 border-success/25 text-success`; ưu tiên `Badge` variant `destructive`/`active`/`warning`/`info`/`offline`. Không dùng màu palette Tailwind (`bg-slate-*`, `text-blue-*`…), màu hex tuỳ ý (`bg-[#...]`) hay `white` trong UI app; cặp `x dark:y` thay bằng một token. Widget trên canvas (nội dung HMI) dùng token `hmi-*`, không dùng biến thể `dark:`.
+
+Chữ: font sans là Inter, mono là JetBrains Mono (`font-mono`, `var(--font-mono)`), đều đóng gói sẵn. Thang cỡ chữ: `text-3xs` 10px, `text-2xs` 11px, `text-xs` 12px, `text-sm` 14px, `text-base`, `text-lg`; không dùng `text-[Npx]`. Độ đậm: `font-medium` cho nhãn/nút, `font-semibold` cho tiêu đề, `font-bold` chỉ cho số liệu nổi bật; không dùng `font-black`, `font-extrabold`, `font-serif`.
+
+ESLint (`no-restricted-syntax` trong `eslint.config.js`) chặn màu palette/hex/white, cỡ chữ và bo góc tuỳ ý, các font trên và thẻ `<button>` trần ngoài `common/components/ui`.
+
 Bo góc dùng class Tailwind (`rounded-*`), không dùng giá trị tùy ý như `rounded-[8px]`. Token `--radius` trong `src/styles/globals.css` là `0.5rem`, nên thang bo góc trùng mặc định Tailwind: `rounded-sm` 4px, `rounded-md` 6px, `rounded-lg` 8px, `rounded-xl` 12px, `rounded-2xl` 16px.
 
 | Thành phần                                         | Bo góc                       |
@@ -74,11 +80,11 @@ Khi thêm widget, đồng bộ type, palette, registry, property panel, binding/
 
 | Thành phần | Quy định |
 | --- | --- |
-| Nhãn field | `INSPECTOR_LABEL_CLASS`: `text-[11px] font-medium text-muted-foreground`, nằm trên control. Không dùng `text-primary` cho nhãn. |
-| Nhãn hàng (toggle, pill) | `INSPECTOR_ROW_LABEL_CLASS`, cùng cỡ chữ, nằm bên trái control. |
+| Nhãn field | `INSPECTOR_LABEL_CLASS`: `text-2xs font-medium text-muted-foreground` (11px), nằm trên control. Không dùng `text-primary` cho nhãn. |
+| Nhãn hàng (toggle, pill) | `INSPECTOR_ROW_LABEL_CLASS` (`text-2xs`), cùng cỡ chữ, nằm bên trái control. |
 | Field nhập (text, số, select) | `INSPECTOR_FIELD_CLASS`: cao `h-8.5`, `rounded-lg`, `border-input/80`, `bg-field/70`, `text-xs`. |
 | Hai field cạnh nhau | `INSPECTOR_PAIR_CLASS`: `grid grid-cols-2 gap-2`. |
-| Tiêu đề block trong group | `INSPECTOR_BLOCK_TITLE_CLASS`. Group (cấp cao nhất) là accordion có thể thu gọn. |
+| Tiêu đề block trong group | `INSPECTOR_BLOCK_TITLE_CLASS`: `text-2xs font-bold text-foreground`. Group (cấp cao nhất) là accordion có thể thu gọn. |
 | Toggle | `ToggleControl`, dùng `Switch size="sm"`. Không thu nhỏ bằng `scale-*`. |
 | Số | Ô số có ↑/↓ để tăng/giảm. Enter hoặc blur để lưu, Esc để trả về giá trị cũ. |
 | Màu | Ô màu có hex, độ trong suốt và nút reset khi giá trị là tuỳ chọn. Mặc định hiển thị phải khớp màu widget thật khi chưa đặt. |

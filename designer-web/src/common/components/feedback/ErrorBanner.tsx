@@ -17,7 +17,7 @@ export function ErrorBanner({ message, onDismiss, className }: ErrorBannerProps)
     <div
       role="alert"
       className={cn(
-        'flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800 shrink-0 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300',
+        'flex items-center justify-between rounded-xl border border-destructive/25 bg-destructive/10 p-3.5 text-sm text-destructive shrink-0',
         className,
       )}
     >
@@ -30,7 +30,7 @@ export function ErrorBanner({ message, onDismiss, className }: ErrorBannerProps)
           onClick={onDismiss}
           aria-label={t('common.close')}
           title={t('common.close')}
-          className="h-6 w-6 text-rose-600 hover:text-rose-900 hover:bg-rose-100 dark:text-rose-400 dark:hover:text-white dark:hover:bg-rose-900/40"
+          className="h-6 w-6 text-destructive hover:text-destructive hover:bg-destructive/15"
         >
           <X size={16} />
         </Button>

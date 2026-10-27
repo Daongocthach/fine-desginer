@@ -10,17 +10,14 @@ const badgeVariants = cva(
         default: 'border-transparent bg-primary text-primary-foreground shadow-xs',
         secondary: 'border-border/60 bg-secondary/80 text-secondary-foreground',
         destructive:
-          'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300',
+          'border-destructive/25 bg-destructive/10 text-destructive dark:border-destructive/30 dark:bg-destructive/15',
         outline: 'border-border text-foreground',
-        active:
-          'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300',
-        warning:
-          'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300',
-        info: 'border-blue-500/25 bg-blue-500/10 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300',
+        active: 'border-success/25 bg-success/10 text-success dark:border-success/30 dark:bg-success/15',
+        warning: 'border-warning/25 bg-warning/10 text-warning dark:border-warning/30 dark:bg-warning/15',
+        info: 'border-info/25 bg-info/10 text-info dark:border-info/30 dark:bg-info/15',
         offline:
-          'border-slate-400/25 bg-slate-500/10 text-slate-600 dark:border-slate-500/30 dark:bg-slate-500/15 dark:text-slate-400',
-        archived:
-          'border-slate-400/25 bg-slate-500/10 text-slate-500 dark:border-slate-600/30 dark:bg-slate-700/20 dark:text-slate-400',
+          'border-muted-foreground/25 bg-muted-foreground/10 text-muted-foreground dark:border-muted-foreground/30 dark:bg-muted-foreground/15',
+        archived: 'border-muted-foreground/20 bg-muted text-muted-foreground/80',
       },
       shape: {
         default: 'rounded-lg',
@@ -29,7 +26,7 @@ const badgeVariants = cva(
       size: {
         default: 'px-2 py-0.5 text-xs',
         md: 'px-2 py-0.5 text-xs',
-        sm: 'px-1.5 py-0 text-[10px]',
+        sm: 'px-1.5 py-0 text-3xs',
         lg: 'px-2.5 py-1 text-xs',
       },
     },

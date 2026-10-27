@@ -19,14 +19,14 @@ const DropdownMenuSubTrigger = React.forwardRef<
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      'flex cursor-default select-none items-center rounded-lg px-2 py-1.5 text-xs outline-none focus:bg-slate-100 focus:text-slate-900 data-[state=open]:bg-slate-100 dark:focus:bg-slate-800 dark:focus:text-white dark:data-[state=open]:bg-slate-800',
+      'flex cursor-default select-none items-center rounded-lg px-2 py-1.5 text-xs outline-none focus:bg-accent focus:text-accent-foreground data-[state=open]:bg-accent',
       inset && 'pl-8',
       className,
     )}
     {...props}
   >
     {children}
-    <ChevronRight className="ml-auto h-4 w-4 text-slate-400" />
+    <ChevronRight className="ml-auto h-4 w-4 text-muted-foreground" />
   </DropdownMenuPrimitive.SubTrigger>
 ))
 DropdownMenuSubTrigger.displayName = DropdownMenuPrimitive.SubTrigger.displayName
@@ -150,7 +150,7 @@ const DropdownMenuSeparator = React.forwardRef<
 DropdownMenuSeparator.displayName = DropdownMenuPrimitive.Separator.displayName
 
 const DropdownMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => {
-  return <span className={cn('ml-auto text-[10px] tracking-widest text-muted-foreground', className)} {...props} />
+  return <span className={cn('ml-auto text-3xs tracking-widest text-muted-foreground', className)} {...props} />
 }
 DropdownMenuShortcut.displayName = 'DropdownMenuShortcut'
 

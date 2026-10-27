@@ -29,12 +29,12 @@ export function SearchField({
         type="text"
         label={hideLabel ? undefined : t('common.searchLabel')}
         aria-label={t('common.searchLabel')}
-        startIcon={<Search size={16} className="text-slate-400" />}
+        startIcon={<Search size={16} className="text-muted-foreground" />}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         className={cn(
-          'pr-9 h-9 bg-white dark:bg-[#0f172a] border-slate-200 dark:border-slate-800 placeholder:text-slate-400 text-sm shadow-2xs',
+          'pr-9 h-9 bg-field border-input placeholder:text-muted-foreground text-sm shadow-2xs',
           inputClassName,
         )}
       />

@@ -38,7 +38,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
           size === 'sm' ? 'h-5 w-9' : 'h-6 w-11',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           'disabled:cursor-not-allowed disabled:opacity-50',
-          'data-[state=checked]:bg-primary data-[state=unchecked]:bg-slate-300 dark:data-[state=unchecked]:bg-slate-700',
+          'data-[state=checked]:bg-primary data-[state=unchecked]:bg-muted-foreground/40',
           className,
         )}
       >
@@ -46,7 +46,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
           aria-hidden="true"
           data-state={state}
           className={cn(
-            'pointer-events-none block rounded-full bg-white shadow-sm transition-transform duration-150',
+            'pointer-events-none block rounded-full bg-primary-foreground shadow-sm transition-transform duration-150',
             size === 'sm'
               ? 'size-4 data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0'
               : 'size-5 data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0',

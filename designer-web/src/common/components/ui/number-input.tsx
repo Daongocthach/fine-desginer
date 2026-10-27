@@ -188,9 +188,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
           {...props}
         />
 
-        {unit && (
-          <span className="mr-1.5 shrink-0 select-none font-mono text-[10px] text-muted-foreground">{unit}</span>
-        )}
+        {unit && <span className="mr-1.5 shrink-0 select-none font-mono text-3xs text-muted-foreground">{unit}</span>}
 
         <div className="flex h-full w-5 shrink-0 flex-col border-l border-input">
           <button

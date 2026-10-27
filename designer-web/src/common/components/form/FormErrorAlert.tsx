@@ -12,7 +12,7 @@ export function FormErrorAlert({ message, className }: FormErrorAlertProps) {
     <p
       role="alert"
       className={cn(
-        'rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-800/50 dark:bg-rose-950/50 dark:text-rose-400',
+        'rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive',
         className,
       )}
     >

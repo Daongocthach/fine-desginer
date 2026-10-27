@@ -74,12 +74,12 @@ function FormField({
         </>
       )}
       {isRenderable(hint) && (
-        <p id={hintId} className="text-[11px] leading-4 text-muted-foreground">
+        <p id={hintId} className="text-2xs leading-4 text-muted-foreground">
           {hint}
         </p>
       )}
       {hasError && (
-        <p id={errorId} role="alert" className="text-[11px] font-medium leading-4 text-destructive">
+        <p id={errorId} role="alert" className="text-2xs font-medium leading-4 text-destructive">
           {error}
         </p>
       )}
