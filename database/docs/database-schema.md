@@ -54,7 +54,7 @@ Có **36 model** trong schema hiện tại.
 | `ScreenDocumentRow`          | `screen_documents`               | Document JSON của screen; revision dùng optimistic concurrency ở API document.   |
 | `ComponentDefinition`        | `component_definitions`          | Definition template/composite thuộc project; builtins nằm trong code.            |
 | `ComponentVersion`           | `component_versions`             | Source/checksum theo version; SQL bảo vệ version PUBLISHED.                      |
-| `ProjectAsset`               | `project_assets`                 | Metadata ảnh upload của project; file nằm ngoài PostgreSQL.                      |
+| `ProjectAsset`               | `project_assets`                 | Metadata ảnh và mô hình 3D upload của project; file nằm ngoài PostgreSQL.        |
 | `AgentConversation`          | `agent_conversations`            | Hội thoại riêng của user trên screen.                                            |
 | `AgentMessage`               | `agent_messages`                 | Tin nhắn, proposal, plan, trạng thái apply; imageNames chỉ giữ tên ảnh.          |
 | `ProjectRuntimeRole`         | `project_runtime_roles`          | Vai trò vận hành theo project: mã quyền và màn hình mở đầu (xuất bản theo release). |
@@ -696,7 +696,7 @@ Khóa/index khai báo trong Prisma:
 
 ## ProjectAsset — project_assets
 
-Metadata ảnh upload của project; file nằm ngoài PostgreSQL.
+Metadata file upload của project; file nằm ngoài PostgreSQL (`/uploads/projects/<id>/assets/`). `kind` là `IMAGE` (ảnh, luôn lưu WebP) hoặc `MODEL3D` (mô hình 3D của widget `MODEL_3D`: GLB, STL, OBJ lưu nguyên; STEP/IGES/BREP được chuyển sang GLB lúc upload, không giữ file gốc; `width`/`height` để trống).
 
 | Field Prisma  | Cột SQL      | Kiểu       | Khai báo                                                  |
 | ------------- | ------------ | ---------- | --------------------------------------------------------- |

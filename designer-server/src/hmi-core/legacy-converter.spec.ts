@@ -1,4 +1,5 @@
 import {
+  collectReferences,
   convertLegacyScreen,
   convertLegacySymbol,
   createResolver,
@@ -312,5 +313,39 @@ describe('status table cell bindings', () => {
       transform: { format: '{value} °C' },
     });
     expect(node.meta?.legacyBindings).toBeUndefined();
+  });
+
+  it('keeps MODEL_3D part bindings with their rules, so releases read their tags', () => {
+    const model: LegacyWidget = {
+      id: 'aaaaaaaa-0000-4000-8000-000000000020',
+      type: 'MODEL_3D',
+      name: 'Line',
+      x: 0,
+      y: 0,
+      width: 480,
+      height: 360,
+      config: { modelUrl: '/uploads/projects/p/assets/a.glb' },
+      bindings: [
+        {
+          tagId: TAG,
+          property: 'part_0_2_color',
+          bindingType: 'READ',
+          config: { rules: [{ op: '==', value: 1, result: '#16a34a' }], defaultResult: '#94a3b8' },
+        },
+        { tagId: TAG, property: 'part_0_2_spin', bindingType: 'READ', config: { scale: 6 } },
+      ],
+    };
+    const { document } = convertLegacyScreen({ id: SCREEN, width: 800, height: 600 }, [model]);
+    const errors = validateDocument(document, { resolver: createResolver() }).filter((issue) => issue.severity === 'error');
+    expect(errors).toEqual([]);
+    const node = document.nodes[model.id];
+    expect(node.bindings?.part_0_2_color).toEqual({
+      tagId: TAG,
+      mode: 'read',
+      transform: { rules: [{ op: '==', value: 1, result: '#16a34a' }], defaultResult: '#94a3b8' },
+    });
+    expect(node.bindings?.part_0_2_spin?.transform).toEqual({ scale: 6 });
+    expect(node.meta?.legacyBindings).toBeUndefined();
+    expect(collectReferences(document.nodes).tagIds).toEqual([TAG]);
   });
 });

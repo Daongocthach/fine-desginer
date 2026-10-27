@@ -29,7 +29,7 @@ import { RuntimeSiteService } from './runtime-site.service';
             destination: storage.incomingDir(),
             filename: (_request, _file, callback) => callback(null, `${randomUUID()}.zip`),
           }),
-          limits: { fileSize: config.get<number>('PROJECT_IMPORT_MAX_BYTES', 100 * 1024 * 1024), files: 1, fields: 5 },
+          limits: { files: 1, fields: 5 },
           fileFilter: (_request, file, callback) => {
             const zip = /\.zip$/i.test(file.originalname) || ['application/zip', 'application/x-zip-compressed'].includes(file.mimetype);
             callback(zip ? null : new BadRequestException({ message: 'Choose a .zip project package', code: 'PACKAGE_INVALID' }), zip);

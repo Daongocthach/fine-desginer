@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -144,6 +145,19 @@ export class PageQueryDto {
   @Min(1)
   @Max(200)
   pageSize?: number;
+}
+
+export class AssetQueryDto extends PageQueryDto {
+  @IsOptional()
+  @IsIn(['IMAGE', 'MODEL3D'])
+  kind?: 'IMAGE' | 'MODEL3D';
+}
+
+export class UploadModelDto {
+  /** Triangulation detail of STEP/IGES/BREP files (default medium); ignored for mesh formats. */
+  @IsOptional()
+  @IsIn(['low', 'medium', 'high'])
+  quality?: 'low' | 'medium' | 'high';
 }
 
 export class PublishProjectDto {

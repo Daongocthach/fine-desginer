@@ -46,8 +46,8 @@ server {
     root /usr/share/nginx/html;
     server_tokens off;
 
-    # Import project package (PROJECT_IMPORT_MAX_BYTES mặc định 100 MB) + dư một chút.
-    client_max_body_size 120m;
+    # Không giới hạn dung lượng upload (file 3D và project package đều không giới hạn).
+    client_max_body_size 0;
 
     # Lưu ý: proxy_set_header trong một location thay thế TOÀN BỘ header kế thừa,
     # nên mỗi location proxy khai báo đủ bộ header (giữ Host gốc kèm cổng: server so Origin với Host).

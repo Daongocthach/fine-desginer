@@ -48,6 +48,8 @@ Backend có API dưới `/api/projects/:projectId/components`: list, resolve, va
 
 Asset dự án có API upload/list và bảng `project_assets`. Upload ảnh màn hình còn có đường `/screens/:id/assets/images` phục vụ editor hiện tại.
 
+Mô hình 3D của widget `MODEL_3D` cũng là asset dự án (`kind = MODEL3D`), upload qua `POST /projects/:projectId/assets/models` (field `model`, tùy chọn `quality` = `low`/`medium`/`high`, không giới hạn dung lượng). GLB, STL, OBJ được kiểm tra định dạng rồi lưu nguyên. STEP/STP, IGES/IGS, BREP được chia lưới bằng OpenCascade (`occt-import-js`, WASM nằm trong server, không cần Internet) trong worker thread, mỗi lần một file, rồi lưu thành GLB giữ cây assembly, tên part và màu; file CAD gốc không được giữ. Widget lưu URL `/uploads/...` của file trong `config.modelUrl` nên release copy file vào `media/` như ảnh. Frontend tải three.js lazy, chỉ khi màn hình có widget 3D. Từng chi tiết của mô hình gắn tag bằng binding thường của widget, tên `part_<đường dẫn>_<color|visible|angle|spin>` (đường dẫn là chỉ số con tính từ gốc mô hình, `/` đổi thành `_`, ví dụ `part_0_2_color`), nên transform/quy tắc, release và runtime dùng chung cơ chế binding. `angle` (độ) và `spin` (độ/giây) xoay chi tiết quanh tâm của nó theo trục `config.parts[<key>].axis` (mặc định `y`). Đổi hoặc gỡ file mô hình sẽ xóa các binding chi tiết vì chúng gắn với cây chi tiết của mô hình cũ.
+
 ## Preview, realtime và runtime
 
 Preview dùng bản nháp và renderer widget hiện hành. Runtime dùng publication, gồm `widgetsByScreen` để tương thích renderer hiện tại; release format 2 đồng thời lưu documents và đúng component versions.

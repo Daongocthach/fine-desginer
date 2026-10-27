@@ -60,10 +60,10 @@ export class AssetsService {
     }
   }
 
-  async search(projectId: string, query: { search?: string; page?: number; pageSize?: number }) {
+  async search(projectId: string, query: { search?: string; page?: number; pageSize?: number; kind?: string }) {
     const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 30));
     const page = Math.max(1, query.page ?? 1);
-    const where = { projectId, ...(query.search ? { name: { contains: query.search, mode: 'insensitive' as const } } : {}) };
+    const where = { projectId, ...(query.kind ? { kind: query.kind } : {}), ...(query.search ? { name: { contains: query.search, mode: 'insensitive' as const } } : {}) };
     const [total, items] = await Promise.all([
       this.prisma.projectAsset.count({ where }),
       this.prisma.projectAsset.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),

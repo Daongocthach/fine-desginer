@@ -222,23 +222,11 @@ export function validateEnvironment(config: Record<string, unknown>) {
       1_800_000,
     ),
     RELEASE_BUILD_MAX_ATTEMPTS: integer('RELEASE_BUILD_MAX_ATTEMPTS', 2, 1, 5),
-    PROJECT_IMPORT_MAX_BYTES: integer(
-      'PROJECT_IMPORT_MAX_BYTES',
-      100 * 1024 * 1024,
-      1024 * 1024,
-      2 * 1024 * 1024 * 1024,
-    ),
     PROJECT_IMPORT_MAX_FILES: integer(
       'PROJECT_IMPORT_MAX_FILES',
       5000,
       10,
       100_000,
-    ),
-    PROJECT_IMPORT_MAX_UNCOMPRESSED_BYTES: integer(
-      'PROJECT_IMPORT_MAX_UNCOMPRESSED_BYTES',
-      500 * 1024 * 1024,
-      1024 * 1024,
-      4 * 1024 * 1024 * 1024,
     ),
     AI_BASE_URL: aiUrl.toString().replace(/\/$/, ''),
     AI_TIMEOUT_MS: aiTimeout,

@@ -28,6 +28,7 @@ import { parseProjectPackage } from './package-parse';
 import { packageError, readPackageZip } from './package-zip';
 import type { PackageManifest, ProjectPackage } from './package.types';
 import { remapProjectPackage, type ImportWarning } from './project-import-remap';
+import { isValidMeshFile, meshFormatOf, MESH_FORMATS, type MeshFormat } from '../hmi/model-files';
 import { ReleaseStorage } from './release-storage';
 
 const SESSION_TTL_MS = 60 * 60 * 1000;
@@ -65,7 +66,6 @@ interface ImportSession {
 export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ProjectImportService.name);
   private readonly maxFiles: number;
-  private readonly maxUncompressedBytes: number;
   private timer: NodeJS.Timeout | null = null;
 
   constructor(
@@ -76,7 +76,6 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly runtimeStore?: RuntimeStoreService,
   ) {
     this.maxFiles = config.get<number>('PROJECT_IMPORT_MAX_FILES', 5000);
-    this.maxUncompressedBytes = config.get<number>('PROJECT_IMPORT_MAX_UNCOMPRESSED_BYTES', 500 * 1024 * 1024);
   }
 
   onModuleInit() {
@@ -93,7 +92,7 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
     const id = randomUUID();
     const folder = join(this.storage.importsDir(), id);
     try {
-      const pkg = await readPackageZip(zipPath, join(folder, 'files'), { maxFiles: this.maxFiles, maxUncompressedBytes: this.maxUncompressedBytes });
+      const pkg = await readPackageZip(zipPath, join(folder, 'files'), { maxFiles: this.maxFiles });
       const data = parseProjectPackage(pkg);
       const now = Date.now();
       const session: ImportSession = {
@@ -162,18 +161,22 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
     const projectUploads = join(this.storage.uploadRoot, 'projects', projectId);
     const presetIds = new Map<string, string>();
     const urls = new Map<string, string>();
-    const writes: Array<{ path: string; source: string }> = [];
+    const writes: Array<{ path: string; source: string; model?: MeshFormat }> = [];
+    // 3D models (GLB, STL, OBJ) keep their format; every other file is an image re-encoded to WebP.
     for (const asset of data.assets) {
       const id = randomUUID();
+      const model = meshFormatOf(asset.url);
+      const extension = model ? MESH_FORMATS[model].extension : '.webp';
       presetIds.set(asset.id, id);
-      urls.set(asset.url, `/uploads/projects/${projectId}/assets/${id}.webp`);
-      writes.push({ path: join(projectUploads, 'assets', `${id}.webp`), source: asset.file });
+      urls.set(asset.url, `/uploads/projects/${projectId}/assets/${id}${extension}`);
+      writes.push({ path: join(projectUploads, 'assets', `${id}${extension}`), source: asset.file, model });
     }
     for (const item of data.media) {
       if (urls.has(item.url)) continue;
-      const name = `${randomUUID()}.webp`;
+      const model = meshFormatOf(item.url);
+      const name = `${randomUUID()}${model ? MESH_FORMATS[model].extension : '.webp'}`;
       urls.set(item.url, `/uploads/projects/${projectId}/imported/${name}`);
-      writes.push({ path: join(projectUploads, 'imported', name), source: item.file });
+      writes.push({ path: join(projectUploads, 'imported', name), source: item.file, model });
     }
     const remapped = remapProjectPackage(data, { datasources: mapping, urls, presetIds });
     const warnings: ImportWarning[] = [...remapped.warnings];
@@ -184,7 +187,7 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
       for (const write of writes) {
         const file = session.files[write.source];
         if (!file) throw packageError(`${write.source} is missing from the package`, 'PACKAGE_CHECKSUM');
-        const image = await this.reencode(await readFile(file), write.source);
+        const image = write.model ? await this.checkModel(await readFile(file), write.model, write.source) : await this.reencode(await readFile(file), write.source);
         await mkdir(join(write.path, '..'), { recursive: true });
         await writeFile(write.path, image.data, { flag: 'wx' });
         sizes.set(write.source, { size: image.data.length, width: image.width, height: image.height });
@@ -322,7 +325,10 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
                   name: asset.name,
                   kind: asset.kind,
                   url: asset.url,
-                  mimeType: 'image/webp',
+                  mimeType: (() => {
+                    const model = meshFormatOf(data.assets[index].url);
+                    return model ? MESH_FORMATS[model].mimeType : 'image/webp';
+                  })(),
                   size: written?.size ?? asset.size,
                   width: written?.width ?? asset.width,
                   height: written?.height ?? asset.height,
@@ -403,6 +409,12 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
     await rm(join(this.storage.importsDir(), importId), { recursive: true, force: true }).catch(() => undefined);
     this.logger.log(`Project ${projectId} imported from release ${session.manifest.release.version} by ${user.id}`);
     return { project: { id: projectId, name: dto.name.trim(), status: ProjectStatus.STOPPED }, warnings };
+  }
+
+  /** Same policy as model uploads: the bytes must match the format. */
+  private async checkModel(input: Buffer, format: MeshFormat, name: string): Promise<{ data: Buffer; width?: number; height?: number }> {
+    if (!isValidMeshFile(format, input)) throw packageError(`${name} is not a valid ${format.toUpperCase()} model`, 'PACKAGE_INVALID_DATA');
+    return { data: input };
   }
 
   /** Same policy as uploads: only JPEG/PNG/WebP, re-encoded to WebP so no active content is stored. */

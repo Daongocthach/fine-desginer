@@ -22,8 +22,10 @@ import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { AssetsService } from './assets.service';
 import { ComponentLibraryService } from './component-library.service';
 import { DocumentsService } from './documents.service';
+import { ModelAssetsService } from './model-assets.service';
 import {
   ArchiveComponentDto,
+  AssetQueryDto,
   CreateComponentDto,
   ListComponentsQueryDto,
   PageQueryDto,
@@ -31,6 +33,7 @@ import {
   ResolveComponentsDto,
   SaveComponentDraftDto,
   SaveScreenDocumentDto,
+  UploadModelDto,
   ValidateComponentDto,
 } from './dto/hmi.dto';
 import { ReleasesService } from './releases.service';
@@ -64,6 +67,7 @@ export class ProjectLibraryController {
   constructor(
     private readonly components: ComponentLibraryService,
     private readonly assets: AssetsService,
+    private readonly modelAssets: ModelAssetsService,
     private readonly releases: ReleasesService,
     private readonly tags: TagSearchService,
   ) {}
@@ -154,7 +158,7 @@ export class ProjectLibraryController {
 
   @Get('assets')
   @ProjectAccess(ProjectPermission.VIEW, 'project')
-  listAssets(@Param('projectId', ParseUUIDPipe) projectId: string, @Query() query: PageQueryDto) {
+  listAssets(@Param('projectId', ParseUUIDPipe) projectId: string, @Query() query: AssetQueryDto) {
     return this.assets.search(projectId, query);
   }
 
@@ -165,6 +169,27 @@ export class ProjectLibraryController {
   @UseInterceptors(FileInterceptor('image', { storage: memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } }))
   uploadAsset(@Param('projectId', ParseUUIDPipe) projectId: string, @UploadedFile() image: Express.Multer.File | undefined, @CurrentUser() user: AuthUser) {
     return this.assets.upload(projectId, image, user.id);
+  }
+
+  /** 3D model (GLB, STL, OBJ as is; STEP/IGES/BREP converted to GLB). Answers once the conversion is done. */
+  @Post('assets/models')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['model'],
+      properties: { model: { type: 'string', format: 'binary' }, quality: { type: 'string', enum: ['low', 'medium', 'high'] } },
+    },
+  })
+  @UseInterceptors(FileInterceptor('model', { storage: memoryStorage(), limits: { files: 1 } }))
+  uploadModel(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @UploadedFile() model: Express.Multer.File | undefined,
+    @Body() dto: UploadModelDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.modelAssets.upload(projectId, model, dto.quality ?? 'medium', user.id);
   }
 
   @Get('tags/search')

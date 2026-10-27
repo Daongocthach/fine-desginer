@@ -39,7 +39,7 @@ function manifest(files: Entry[], overrides: Record<string, unknown> = {}) {
   });
 }
 
-const limits = { maxFiles: 100, maxUncompressedBytes: 10 * 1024 * 1024 };
+const limits = { maxFiles: 100 };
 
 describe('readPackageZip', () => {
   let folder: string;
@@ -114,14 +114,10 @@ describe('readPackageZip', () => {
     });
   });
 
-  it('enforces the file count, size and compression ratio limits', async () => {
+  it('enforces the file count and compression ratio limits', async () => {
     const many = Array.from({ length: 5 }, (_, index) => ({ name: `dist/f${index}.js`, content: 'x' }));
     await expect(read(await zip([{ name: 'manifest.json', content: manifest(many) }, ...many]), { ...limits, maxFiles: 3 })).rejects.toMatchObject({
       response: { code: 'PACKAGE_TOO_MANY_FILES' },
-    });
-    const big = { name: 'dist/big.js', content: Buffer.alloc(300_000, 'a') };
-    await expect(read(await zip([{ name: 'manifest.json', content: manifest([big]) }, big]), { ...limits, maxUncompressedBytes: 100_000 })).rejects.toMatchObject({
-      response: { code: 'PACKAGE_TOO_LARGE' },
     });
     const bomb = { name: 'dist/bomb.js', content: Buffer.alloc(5 * 1024 * 1024, 0) };
     await expect(read(await zip([{ name: 'manifest.json', content: manifest([bomb]) }, bomb]))).rejects.toMatchObject({

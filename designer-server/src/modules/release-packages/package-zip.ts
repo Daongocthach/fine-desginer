@@ -10,7 +10,6 @@ import { MANIFEST_FILE, PACKAGE_KIND, SUPPORTED_PACKAGE_FORMATS, type PackageMan
 
 export interface PackageLimits {
   maxFiles: number;
-  maxUncompressedBytes: number;
 }
 
 /** Files of a validated package: JSON documents in memory, binary files extracted to `filesDir` (never served). */
@@ -74,7 +73,6 @@ export async function readPackageZip(zipPath: string, filesDir: string, limits: 
   const hashes = new Map<string, { size: number; sha256: string }>();
   const json = new Map<string, Buffer>();
   const files = new Map<string, string>();
-  let total = 0;
   let fileCount = 0;
   let extracted = 0;
   await mkdir(filesDir, { recursive: true });
@@ -102,9 +100,6 @@ export async function readPackageZip(zipPath: string, filesDir: string, limits: 
         if (hashes.has(name)) throw packageError(`Duplicate entry ${name.slice(0, 120)}`);
         fileCount += 1;
         if (fileCount > limits.maxFiles) throw new PayloadTooLargeException({ message: `The package has more than ${limits.maxFiles} files`, code: 'PACKAGE_TOO_MANY_FILES' });
-        total += entry.uncompressedSize;
-        if (total > limits.maxUncompressedBytes)
-          throw new PayloadTooLargeException({ message: 'The package is too large once decompressed', code: 'PACKAGE_TOO_LARGE' });
         if (entry.uncompressedSize > 1024 * 1024 && entry.uncompressedSize / Math.max(1, entry.compressedSize) > MAX_RATIO)
           throw packageError(`Suspicious compression ratio for ${name.slice(0, 120)}`, 'PACKAGE_UNSAFE_PATH');
         const isJson = name === MANIFEST_FILE || (/^project\/[^/]+\.json$/.test(name));

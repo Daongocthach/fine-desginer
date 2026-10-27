@@ -36,7 +36,7 @@ export class ProjectImportController {
   @ApiOperation({ summary: 'Upload and inspect a project package (ZIP)' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({ schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } })
-  // Storage, size and count limits come from MulterModule (PROJECT_IMPORT_MAX_BYTES).
+  // Storage and count limits come from MulterModule; the package size is not limited.
   @UseInterceptors(FileInterceptor('file'))
   inspect(@UploadedFile() file: Express.Multer.File | undefined, @CurrentUser() user: AuthUser) {
     return this.imports.inspect(file?.path, user);

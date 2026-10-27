@@ -99,9 +99,7 @@ Nguồn: [.env.example](.env.example), [env.validation.ts](src/config/env.valida
 | `RUNTIME_TEMPLATE_DIR`                                   | `../designer-web/dist-runtime`                                                                  |
 | `RELEASE_WORKER_ENABLED`, `RELEASE_BUILD_CONCURRENCY`    | `true`, `1` (1–4)                                                                               |
 | `RELEASE_BUILD_TIMEOUT_MS`, `RELEASE_BUILD_MAX_ATTEMPTS` | `120000`, `2`                                                                                   |
-| `PROJECT_IMPORT_MAX_BYTES`                               | `104857600` (100 MiB)                                                                           |
 | `PROJECT_IMPORT_MAX_FILES`                               | `5000`                                                                                          |
-| `PROJECT_IMPORT_MAX_UNCOMPRESSED_BYTES`                  | `524288000` (500 MiB)                                                                           |
 
 Production không cho wildcard CORS; production hoặc SameSite=None yêu cầu Secure cookie. HTTPS và proxy cần được cấu hình tương ứng. Giữ ổn định khóa mã hóa database connections; mất/đổi key khiến mật khẩu đã lưu không đọc được.
 

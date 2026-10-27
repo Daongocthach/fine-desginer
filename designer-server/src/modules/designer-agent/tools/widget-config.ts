@@ -22,6 +22,7 @@ const FONT_KEYS = ['fontSize', 'fontWeight', 'fontFamily', 'lineHeight'];
 /** Main content keys per type, beyond FRAME_KEYS. */
 export const WIDGET_CONFIG_KEYS: Record<string, string[]> = {
   HTML: ['htmlSource', 'htmlFileName', 'htmlTagRefs'],
+  MODEL_3D: ['modelUrl', 'modelName', 'modelFormat', 'upAxis', 'showGrid', 'allowOrbit', 'autoRotate', 'camera', 'parts', 'wireframe'],
   PANEL: [
     'title',
     'titleIcon',
@@ -247,6 +248,8 @@ export const WIDGET_PURPOSES: Record<string, string> = {
   TAG_TABLE: 'table of tag names and live values',
   DATA_TABLE:
     'rows of a database table or SELECT query; fill it with set_data_table',
+  MODEL_3D:
+    '3D model of a machine/line (GLB/STL/OBJ/STEP) the user uploads; only when asked',
   RECTANGLE: 'background block or frame',
   ELLIPSE: 'round shape or indicator lamp',
   TRIANGLE: 'arrow or direction mark',

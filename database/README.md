@@ -76,6 +76,7 @@ Danh mục SQL hiện có:
 - `042_runtime_independent_accounts.sql`
 - `043_runtime_login_screen.sql`
 - `044_internal_variable_values.sql`
+- `045_add_model_3d_widget.sql`
 
 ## Các nhóm dữ liệu
 
