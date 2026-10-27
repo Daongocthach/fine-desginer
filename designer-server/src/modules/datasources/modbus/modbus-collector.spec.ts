@@ -11,7 +11,11 @@ import { TagValuesService } from '../tag-values.service';
 import { TagValueStore } from '../tag-value-store.service';
 
 jest.mock('node-opcua', () =>
-  require('./testing/node-opcua.mock').createNodeOpcuaMock(),
+  jest
+    .requireActual<typeof import('./testing/node-opcua.mock')>(
+      './testing/node-opcua.mock',
+    )
+    .createNodeOpcuaMock(),
 );
 import { modbusPointOf, modbusValueKey } from './modbus-address';
 import { ModbusClientService } from './modbus-client.service';

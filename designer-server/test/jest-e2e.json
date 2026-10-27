@@ -12,5 +12,6 @@
   },
   "setupFiles": [
     "<rootDir>/test/e2e-env.ts"
-  ]
+  ],
+  "maxWorkers": 1
 }

@@ -39,7 +39,7 @@ export async function subscribeProjectPresence(
         .join('\n')
       if (!data) continue
       try {
-        const parsed = JSON.parse(data) as { users?: ProjectPresenceUser[] }
+        const parsed = JSON.parse(data) as Partial<PresenceEvent>
         if (Array.isArray(parsed.users)) {
           onPresence(parsed.users)
         }

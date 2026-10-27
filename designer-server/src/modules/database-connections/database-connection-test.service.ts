@@ -26,7 +26,9 @@ import {
 import { TestConcurrencyLimiter } from './test-concurrency-limiter';
 import { DatabaseSchemaTable, groupSchemaColumns } from './database-schema';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// Unref: a cleanup wait must not keep the process alive.
+const sleep = (ms: number) =>
+  new Promise((resolve) => setTimeout(resolve, ms).unref());
 
 @Injectable()
 export class DatabaseConnectionTestService {

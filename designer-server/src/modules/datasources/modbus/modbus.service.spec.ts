@@ -20,7 +20,11 @@ import { ModbusClientService } from './modbus-client.service';
 import { ModbusService } from './modbus.service';
 
 jest.mock('node-opcua', () =>
-  require('./testing/node-opcua.mock').createNodeOpcuaMock(),
+  jest
+    .requireActual<typeof import('./testing/node-opcua.mock')>(
+      './testing/node-opcua.mock',
+    )
+    .createNodeOpcuaMock(),
 );
 
 const projectA = '10000000-0000-4000-8000-00000000000a';

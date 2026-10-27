@@ -99,7 +99,9 @@ export interface DatabaseQueryInput {
 }
 
 const DETAIL_MAX_LENGTH = 300;
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// Unref: a cleanup wait must not keep the process alive.
+const sleep = (ms: number) =>
+  new Promise((resolve) => setTimeout(resolve, ms).unref());
 
 /**
  * Runs DATA_TABLE queries on a project's saved database connection: SQL check,
