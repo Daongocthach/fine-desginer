@@ -15,7 +15,6 @@ import type { Screen, ScreenPayload } from '@/features/screens/types'
 import { useCreateScreen, useProjectScreens, useUpdateScreen } from '@/features/screens/hooks'
 import { paths } from '@/constants/routes'
 import { cn } from '@/utils/cn'
-import { ProjectNavRail } from './sidebar/ProjectNavRail'
 import { readProjectPanelIntent } from '../utils/project-nav.utils'
 import {
   INSERT_GLOSSARY_TOKEN_EVENT,
@@ -39,13 +38,19 @@ import type { ProjectSidebarTab } from '../types/designer.types'
 
 export type { ProjectSidebarTab }
 
+/** Project dialogs the header navigation can open; `id` makes each click a new request. */
+export interface ProjectDialogRequest {
+  id: number
+  dialog: 'tags' | 'languages' | 'access'
+}
+
 export interface DesignerProjectSidebarProps {
   openCodeAssetId?: string
   onCloseCodeAsset?: () => void
   projectId: string
   screenId: string
   tab: ProjectSidebarTab
-  onTabChange: (tab: ProjectSidebarTab) => void
+  dialogRequest?: ProjectDialogRequest | null
   onClose: () => void
   designerPanel: ReactNode
   /** Layout template gallery (see `ProjectTemplatesTab`). */
@@ -64,7 +69,7 @@ export function DesignerProjectSidebar({
   onCloseCodeAsset,
   screenId,
   tab,
-  onTabChange,
+  dialogRequest,
   onClose,
   designerPanel,
   templatesPanel,
@@ -103,6 +108,15 @@ export function DesignerProjectSidebar({
     if (panelIntent === 'tags') setDataManagerOpen(true)
     else if (panelIntent === 'languages') setLocalizationOpen(true)
     else if (panelIntent === 'access') setAccessOpen(true)
+  }
+
+  // The header navigation asks for a dialog the same way: open it once per request.
+  const [handledDialogRequestId, setHandledDialogRequestId] = useState<number | null>(null)
+  if (dialogRequest && handledDialogRequestId !== dialogRequest.id) {
+    setHandledDialogRequestId(dialogRequest.id)
+    if (dialogRequest.dialog === 'tags') setDataManagerOpen(true)
+    else if (dialogRequest.dialog === 'languages') setLocalizationOpen(true)
+    else setAccessOpen(true)
   }
 
   useEffect(() => {
@@ -203,30 +217,6 @@ export function DesignerProjectSidebar({
       >
         <PanelLeftClose size={15} />
       </Button>
-
-      {/* Navigation Rail */}
-      <ProjectNavRail
-        isItemActive={(id) => {
-          if (id === 'tags') return false
-          if (id === 'languages') return localizationOpen
-          if (id === 'access') return accessOpen
-          return (
-            (tab as string) === id ||
-            (id === 'widgets' && tab === 'components')
-          )
-        }}
-        onSelect={(id) => {
-          if (id === 'languages') {
-            setLocalizationDialogOpen(true)
-          } else if (id === 'tags') {
-            setDataManagerOpen(true)
-          } else if (id === 'access') {
-            setAccessOpen(true)
-          } else {
-            onTabChange(id)
-          }
-        }}
-      />
 
       {/* Tab Content Panel */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

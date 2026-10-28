@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { paths, ROUTES } from '@/constants/routes'
 import { useTranslation } from 'react-i18next'
 import {
@@ -20,7 +20,6 @@ import {
   Users,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FineLogo } from '@/common/components/FineLogo'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -80,10 +79,13 @@ interface DesignerHeaderProps {
   onlineUsers?: ProjectPresenceUser[]
   /** Saves pending edits before the preview opens. */
   onBeforePreview?: () => Promise<unknown> | void
+  /** Project navigation shown under the project and screen name. */
+  navigation?: ReactNode
 }
 
 export function DesignerHeader({
   onBeforePreview,
+  navigation,
   projectName,
   screenName,
   screenId,
@@ -144,16 +146,24 @@ export function DesignerHeader({
 
   return (
     <header className="z-30 flex h-[calc(3.5rem+env(safe-area-inset-top,0px))] shrink-0 select-none items-center justify-between gap-4 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] text-foreground shadow-xs">
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-1">
         <Button asChild variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
           <Link to={ROUTES.projects} aria-label={t('designerHeader.backToProjects')}>
             <ArrowLeft size={16} />
           </Link>
         </Button>
-        <FineLogo size={23} />
-        <div className="min-w-0 border-l border-border pl-3">
-          <p className="truncate text-sm font-semibold text-foreground">{projectName}</p>
-          <p className="truncate text-3xs text-muted-foreground">{screenName ?? t('designerHeader.untitledScreen')}</p>
+        <div className="h-8 w-px shrink-0 bg-border" aria-hidden="true" />
+        <div className="flex min-w-0 flex-col pl-1">
+          <p className="truncate px-2 text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground" title={projectName}>
+              {projectName}
+            </span>
+            <span className="mx-1.5" aria-hidden="true">
+              /
+            </span>
+            <span>{screenName ?? t('designerHeader.untitledScreen')}</span>
+          </p>
+          {navigation}
         </div>
       </div>
 

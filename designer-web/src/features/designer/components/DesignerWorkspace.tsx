@@ -68,7 +68,8 @@ import { DesignerAgentPanel } from './DesignerAgentPanel'
 import { DesignerCanvas } from './DesignerCanvas'
 import { DesignerInspector } from './DesignerInspector'
 import { DesignerHeader } from './DesignerHeader'
-import { DesignerProjectSidebar, type ProjectSidebarTab } from './DesignerProjectSidebar'
+import { DesignerProjectSidebar, type ProjectDialogRequest, type ProjectSidebarTab } from './DesignerProjectSidebar'
+import { ProjectNavBar } from './sidebar/ProjectNavBar'
 import { extractImageFiles, uploadAndCreateImageWidgets } from '../utils/designer-image.utils'
 import { DesignerRightSidebar } from './DesignerRightSidebar'
 import { DesignerSidebar, type PalettePointerDrop } from './DesignerSidebar'
@@ -517,6 +518,23 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     [setLeftSidebarOpen, setSidebarMode],
   )
 
+  const [projectDialogRequest, setProjectDialogRequest] = useState<ProjectDialogRequest | null>(null)
+
+  /** Header navigation: dialogs open on top; a tab opens the sidebar, and its active tab closes it again. */
+  const selectProjectNav = (id: ProjectSidebarTab) => {
+    if (id === 'tags' || id === 'languages' || id === 'access') {
+      setProjectDialogRequest((current) => ({ id: (current?.id ?? 0) + 1, dialog: id }))
+      return
+    }
+    const active = sidebarMode === id || (id === 'widgets' && sidebarMode === 'components')
+    if (leftSidebarOpen && active) {
+      setLeftSidebarOpen(false)
+      return
+    }
+    if (!active) setSidebarMode(id)
+    setLeftSidebarOpen(true)
+  }
+
   const openProjectSettings = useCallback(() => {
     setSidebarMode('settings')
     setLeftSidebarOpen(true)
@@ -549,6 +567,16 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             simulatorEnabled={simulator.active}
             onToggleSimulator={simulator.toggle}
             onBeforePreview={flush}
+            navigation={
+              screen?.projectId && (
+                <ProjectNavBar
+                  isItemActive={(id) =>
+                    leftSidebarOpen && (sidebarMode === id || (id === 'widgets' && sidebarMode === 'components'))
+                  }
+                  onSelect={selectProjectNav}
+                />
+              )
+            }
           />
         }
       >
@@ -563,7 +591,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
               openCodeAssetId={openCodeAssetId}
               onCloseCodeAsset={() => setOpenCodeAssetId(undefined)}
               tab={sidebarMode}
-              onTabChange={setSidebarMode}
+              dialogRequest={projectDialogRequest}
               onClose={() => setLeftSidebarOpen(false)}
               onProjectLoaded={handleProjectLoaded}
               onProjectSettingsSaved={handleProjectSettingsSaved}
