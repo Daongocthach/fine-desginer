@@ -43,7 +43,6 @@ const LEGACY_LONG_FILES = [
   'src/features/datasources/components/modbus/ModbusTagRow.tsx',
   'src/features/designer/components/DataBindingPanel.tsx',
   'src/features/designer/components/DesignerAgentPanel.tsx',
-  'src/features/designer/components/DesignerCanvas.tsx',
   'src/features/designer/components/DesignerHeader.tsx',
   'src/features/designer/components/DesignerLayersPanel.tsx',
   'src/features/designer/components/DesignerSidebar.tsx',
