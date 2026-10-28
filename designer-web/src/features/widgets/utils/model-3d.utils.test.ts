@@ -43,12 +43,23 @@ describe('model file names', () => {
 })
 
 describe('model3DSettings', () => {
+  it('keeps placement controls finite and supports X-up files', () => {
+    const settings = model3DSettings({ upAxis: 'X', modelRotation: [90, 0, -45], gridOffset: [10, -5, 0] })
+    expect(settings.upAxis).toBe('X')
+    expect(settings.modelRotation).toEqual([90, 0, -45])
+    expect(settings.gridOffset).toEqual([10, -5, 0])
+    const invalid = model3DSettings({ modelRotation: [0, NaN, 0], gridOffset: [0, 1] })
+    expect(invalid.modelRotation).toEqual([0, 0, 0])
+    expect(invalid.gridOffset).toEqual([0, 0, 0])
+  })
   it('defaults a new widget to grid, orbit and a transparent background', () => {
     expect(model3DSettings({})).toEqual({
       modelUrl: '',
       modelName: '',
       modelFormat: 'glb',
       upAxis: 'Y',
+      modelRotation: [0, 0, 0],
+      gridOffset: [0, 0, 0],
       showGrid: true,
       allowOrbit: true,
       autoRotate: false,
@@ -83,6 +94,8 @@ describe('config patches', () => {
       modelName: 'frame.stl',
       modelFormat: 'stl',
       upAxis: 'Z',
+      modelRotation: [0, 0, 0],
+      gridOffset: [0, 0, 0],
       camera: undefined,
       parts: undefined,
     })

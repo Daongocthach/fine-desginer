@@ -59,23 +59,24 @@
 :root {
   --ui-text-2xs: 0.6875rem;
   --ui-text-3xs: 0.625rem;
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f5f7fa;
+  --foreground: #182230;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #182230;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
+  --popover-foreground: #182230;
   --primary: #2563eb;
   --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
+  --secondary: #f1f4f9;
+  --secondary-foreground: #182230;
+  --muted: #f1f4f9;
   --muted-foreground: #64748b;
-  --accent: #f1f5f9;
-  --accent-foreground: #0f172a;
-  --destructive: #b91c1c;
+  --accent: #e8edf5;
+  --accent-foreground: #182230;
+  --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  /* Status colours (badges, alerts, connection state). Tinted surfaces use the /10 opacity modifier. */
+  /* Status colours (badges, alerts, connection state). Tinted surfaces use the /10 opacity modifier.
+     Success/warning stay one shade darker than STYLE_GUIDE's M3 palette so text-success/text-warning keep AA contrast on white. */
   --success: #15803d;
   --success-foreground: #ffffff;
   --warning: #b45309;
@@ -84,7 +85,7 @@
   --info-foreground: #ffffff;
   --border: #e2e8f0;
   /* Form controls (Input, Select, Textarea, NumberInput): nền trắng + viền rõ ở theme sáng */
-  --input: #e2e8f0;
+  --input: #d8e0ea;
   --field: #ffffff;
   --field-hover: #f8fafc;
   --ring: #2563eb;

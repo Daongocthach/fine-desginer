@@ -211,7 +211,7 @@ export function DesignerProjectSidebar({
         variant="ghost"
         size="icon"
         onClick={onClose}
-        className="absolute left-full top-1 z-30 h-9 w-7 rounded-none rounded-r-md border border-l-0 border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground"
+        className="absolute left-full top-1 z-30 h-9 w-7 max-md:hidden rounded-none rounded-r-md border border-l-0 border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground"
         aria-label={t('designer.sidebar.collapseSidebar')}
         title={t('designer.sidebar.collapseSidebar')}
       >
@@ -268,7 +268,10 @@ export function DesignerProjectSidebar({
               />
             ) : null)}
         </div>
-        <TagWatchPanel key={projectId} projectId={projectId} />
+        {/* Its fixed height would fill most of the phone bottom sheet. */}
+        <div className="contents max-md:hidden">
+          <TagWatchPanel key={projectId} projectId={projectId} />
+        </div>
       </div>
 
       {/* Screen Edit/Create Modal */}

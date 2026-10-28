@@ -5,7 +5,7 @@ import { FormErrorAlert } from '@/common/components/form/FormErrorAlert'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { useModelUploadStore } from '@/features/widgets/stores/model-upload.store'
-import type { DesignerWidget, Model3DQuality, Model3DUpAxis, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
+import type { DesignerWidget, Model3DQuality, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import {
   model3DSettings,
   modelConfigPatch,
@@ -17,8 +17,9 @@ import { hasShadowEffect } from '../../utils/inspector.utils'
 import { modelFileProblem, uploadWidgetModel } from '../../utils/designer-model.utils'
 import { InspectorSection } from '../InspectorSection'
 import { DesignGroup } from './DesignGroup'
-import { InspectorHint, SegmentedControl, SelectControl, ToggleControl } from './InspectorControls'
+import { InspectorHint, SelectControl, ToggleControl } from './InspectorControls'
 import { Model3DViewerDialog } from './Model3DViewerDialog'
+import { Model3DPlacementControls } from './Model3DPlacementControls'
 
 interface Model3DDesignProps {
   widget: DesignerWidget
@@ -85,10 +86,6 @@ export function Model3DDesign({
     { value: 'low' as const, label: t('designer.model3d.qualityLow') },
     { value: 'medium' as const, label: t('designer.model3d.qualityMedium') },
     { value: 'high' as const, label: t('designer.model3d.qualityHigh') },
-  ]
-  const axisOptions = [
-    { value: 'Y' as const, label: 'Y' },
-    { value: 'Z' as const, label: 'Z' },
   ]
 
   return (
@@ -165,12 +162,7 @@ export function Model3DDesign({
           <InspectorHint>{t('designer.model3d.formats')}</InspectorHint>
         </InspectorSection>
         <InspectorSection id="design.model3dDisplay" title={t('designer.model3d.sectionDisplay')}>
-          <SegmentedControl<Model3DUpAxis>
-            label={t('designer.model3d.upAxis')}
-            value={settings.upAxis}
-            options={axisOptions}
-            onChange={(upAxis) => onConfigChange({ upAxis })}
-          />
+          <Model3DPlacementControls settings={settings} onConfigChange={onConfigChange} />
           <ToggleControl
             label={t('designer.model3d.showGrid')}
             value={settings.showGrid}

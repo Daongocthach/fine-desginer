@@ -66,10 +66,10 @@ describe('DesignerCanvas', () => {
     const { store, element } = renderCanvas([widget('a', { x: 100, y: 100 })])
     fireEvent.doubleClick(element('a'))
     const handle = () => element('a').querySelector<HTMLElement>('[data-resize-handle="se"]')!
-    expect(handle().style.width).toBe('10px')
+    expect(handle().style.width).toBe('8px')
     act(() => store.getState().actions.setZoom(4))
-    expect(handle().style.width).toBe('2.5px')
-    expect(handle().style.height).toBe('2.5px')
+    expect(handle().style.width).toBe('2px')
+    expect(handle().style.height).toBe('2px')
   })
 
   it('moves by a fractional pixel at high zoom without enabling grid snapping', () => {

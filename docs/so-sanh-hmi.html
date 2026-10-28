@@ -3,147 +3,517 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>So sánh tính năng HMI</title>
+<title>Bảng so sánh tính năng: FINE Designer vs WebIQ vs InduSoft</title>
 <style>
   :root {
+    color-scheme: light;
     --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d0d7de;
-    --head: #f6f8fa; --card: #f6f8fa; --accent: #0969da; --fine: #eaf3ff; --good: #1a7f37; --part: #9a6700; --no: #cf222e;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --border: #30363d;
-      --head: #161b22; --card: #161b22; --accent: #4493f8; --fine: #13233a; --good: #3fb950; --part: #d29922; --no: #f85149;
-    }
+    --head: #f6f8fa; --group-bg: #f0f4f9; --accent: #0969da; --fine: #eaf3ff; --good: #1a7f37; --part: #9a6700; --no: #cf222e;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 24px 16px 48px; background: var(--bg); color: var(--fg);
-    font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
-  main { max-width: 1120px; margin: 0 auto; }
-  h1 { font-size: 24px; margin: 0 0 6px; }
-  h2 { font-size: 20px; margin: 40px 0 6px; padding-bottom: 6px; border-bottom: 2px solid var(--accent); }
-  h3 { font-size: 17px; margin: 24px 0 8px; }
-  p { margin: 0 0 12px; }
-  ul { margin: 0 0 12px; padding-left: 20px; }
-  li { margin: 2px 0; }
-  .muted { color: var(--muted); font-size: 14px; }
-
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; font-size: 14px; }
-  .card.is-fine { background: var(--fine); border-color: var(--accent); }
-  .card h3 { margin: 0 0 8px; font-size: 16px; }
-  .card ul { margin: 0; }
-  .card p:last-child { margin: 0; }
-
-  .wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
-  table { border-collapse: collapse; width: 100%; min-width: 720px; }
-  th, td { border-bottom: 1px solid var(--border); padding: 10px 12px; text-align: left; vertical-align: top; font-size: 14px; }
-  thead th { background: var(--head); }
+  body { margin: 0; padding: 36px 20px 54px; background: var(--bg); color: var(--fg);
+    font: 14.5px/1.65 Arial, -apple-system, sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 24px; font-weight: bold; }
+  h2.section-header { font-size: 18px; margin: 44px 0 16px; color: #1f2328; padding-bottom: 8px; border-bottom: 2px solid var(--accent); font-weight: bold; }
+  
+  .wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); margin-bottom: 28px; }
+  table { border-collapse: collapse; width: 100%; min-width: 720px; background: #fff; }
+  th, td { border-bottom: 1px solid var(--border); padding: 20px 24px; text-align: left; vertical-align: top; font-size: 14px; line-height: 1.65; }
+  thead th { background: var(--head); font-weight: bold; color: #24292f; position: sticky; top: 0; font-size: 14.5px; padding: 16px 24px; }
   tr:last-child td { border-bottom: 0; }
-  td.feat { font-weight: 700; width: 20%; }
+  
+  /* Nhóm phân loại (Section Group Header) */
+  tr.group-row th {
+    background: var(--group-bg);
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 14px 24px;
+    border-top: 1.5px solid #c8d1d9;
+    border-bottom: 1px solid #d0d7de;
+  }
+  
+  td.feat { font-weight: bold; width: 22%; color: #24292f; text-align: center; vertical-align: middle; }
   td.fine { background: var(--fine); }
-  .yes { color: var(--good); font-weight: 700; }
-  .part { color: var(--part); font-weight: 700; }
-  .no { color: var(--no); font-weight: 700; }
-  td .yes, td .part, td .no { display: block; }
-  sup { color: var(--accent); font-weight: 700; }
-  table.matrix { min-width: 600px; }
-  table.matrix td.feat { width: 34%; }
-  .st { width: 22%; }
-  .st span { font-size: 14px; }
-  .st { color: var(--muted); }
+  th.fine { background: #dbeafe; color: #0969da; }
+  
+  .yes { color: var(--good); font-weight: bold; display: block; margin-bottom: 8px; font-size: 14.5px; }
+  .part { color: var(--part); font-weight: bold; display: block; margin-bottom: 8px; font-size: 14.5px; }
+  .no { color: var(--no); font-weight: bold; display: block; margin-bottom: 8px; font-size: 14.5px; }
+  .desc { color: #424a53; font-size: 14px; line-height: 1.65; display: block; }
 </style>
 </head>
 <body>
 <main>
-<h1>FINE Designer: báo cáo năng lực so với InduSoft (AVEVA Edge) và WebIQ</h1>
-<p class="muted">Giải pháp HMI/SCADA web-native do FINE phát triển: kế thừa năng lực công nghiệp của InduSoft, chuẩn web hiện đại của WebIQ, cộng thêm các tính năng quản lý sản xuất. Cập nhật 28/10/2026.</p>
-<p class="legend muted"><b class="yes">Có</b>: đáp ứng · <b class="part">Một phần</b>: hạn chế hoặc phải cài, lập trình thêm · <b class="no">Không</b>: không hỗ trợ · <sup>*</sup> triển khai theo yêu cầu dự án</p>
+<h1>BẢNG SO SÁNH TÍNH NĂNG: FINE DESIGNER VS WEBIQ VS INDUSOFT</h1>
 
-<h2>Phần 1. So sánh tính năng</h2>
-<div class="wrap"><table class="matrix">
-<thead><tr><th>Tính năng</th><th class="st">InduSoft (AVEVA Edge)</th><th class="st">WebIQ</th><th class="st">FINE Designer</th></tr></thead>
-<tbody>
-<tr><td class="feat">Driver PLC đa hãng</td><td class="st"><span class="yes">Có</span>200+ driver</td><td class="st"><span class="no">Không</span></td><td class="st fine"><span class="yes">Có</span>S7, MELSEC<sup>*</sup>, Modbus TCP</td></tr>
-<tr><td class="feat">OPC UA Client / Server</td><td class="st"><span class="yes">Có</span></td><td class="st"><span class="part">Một phần</span>Chỉ client</td><td class="st fine"><span class="yes">Có</span>Server<sup>*</sup></td></tr>
-<tr><td class="feat">Web-native HTML5, đa thiết bị</td><td class="st"><span class="part">Một phần</span>Thin client riêng</td><td class="st"><span class="yes">Có</span></td><td class="st fine"><span class="yes">Có</span></td></tr>
-<tr><td class="feat">Recipe</td><td class="st"><span class="yes">Có</span></td><td class="st"><span class="yes">Có</span></td><td class="st fine"><span class="yes">Có<sup>*</sup></span></td></tr>
-<tr><td class="feat">Historian, Live Trend</td><td class="st"><span class="yes">Có</span></td><td class="st"><span class="yes">Có</span></td><td class="st fine"><span class="yes">Có</span></td></tr>
-<tr><td class="feat">Báo động, Audit Trail</td><td class="st"><span class="yes">Có</span></td><td class="st"><span class="yes">Có</span></td><td class="st fine"><span class="yes">Có</span></td></tr>
-<tr><td class="feat">Dashboard OEE, Downtime, OK/NG</td><td class="st"><span class="part">Một phần</span>Tự viết script</td><td class="st"><span class="no">Không</span></td><td class="st fine"><span class="yes">Có<sup>*</sup></span></td></tr>
-<tr><td class="feat">Cảnh báo Telegram/Zalo/Email</td><td class="st"><span class="part">Một phần</span>Email, SMS</td><td class="st"><span class="no">Không</span></td><td class="st fine"><span class="yes">Có<sup>*</sup></span></td></tr>
-<tr><td class="feat">REST API, MQTT lên MES/ERP</td><td class="st"><span class="yes">Có</span></td><td class="st"><span class="part">Một phần</span>Phải lập trình</td><td class="st fine"><span class="yes">Có<sup>*</sup></span></td></tr>
-<tr><td class="feat">Docker, Linux</td><td class="st"><span class="no">Không</span></td><td class="st"><span class="yes">Có</span></td><td class="st fine"><span class="yes">Có</span></td></tr>
-<tr><td class="feat">Linux nhúng (ctrlX CORE)</td><td class="st"><span class="no">Không</span></td><td class="st"><span class="yes">Có</span></td><td class="st fine"><span class="yes">Có<sup>*</sup></span></td></tr>
-<tr><td class="feat">Windows IPC</td><td class="st"><span class="yes">Có</span></td><td class="st"><span class="yes">Có</span></td><td class="st fine"><span class="yes">Có</span></td></tr>
-</tbody></table></div>
+<!-- BẢNG 1: TỔNG HỢP CẢ 3 BÊN -->
+<h2 class="section-header">Bảng tổng hợp: So sánh 3 hệ thống</h2>
+<div class="wrap">
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 20%;">Tiêu chí</th>
+        <th style="width: 26%;">InduSoft (AVEVA Edge)</th>
+        <th style="width: 26%;">WebIQ</th>
+        <th class="fine" style="width: 28%;">FINE Designer</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="group-row">
+        <th colspan="4">1. Truyền thông kết nối &amp; Cài đặt hệ thống</th>
+      </tr>
+      <tr>
+        <td class="feat">Truyền thông kết nối</td>
+        <td>
+          <span class="yes">Có</span>
+          <span class="desc">200+ driver PLC đa hãng, OPC DA/UA (gắn với môi trường Windows).</span>
+        </td>
+        <td>
+          <span class="part">Hạn chế</span>
+          <span class="desc">Chủ yếu qua OPC UA Client, chưa có driver kết nối trực tiếp PLC.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Tích hợp sẵn driver S7, MELSEC, Modbus TCP, OPC UA Client/Server, MQTT, REST API.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Cài đặt hệ thống</td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Cần cài đặt bộ phần mềm truyền thống trên Windows; máy trạm cần cài thêm client riêng.</span>
+        </td>
+        <td>
+          <span class="part">Một phần</span>
+          <span class="desc">Chỉ cần 1 máy chủ và trình duyệt web; server chưa hỗ trợ macOS.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Chỉ cần 1 máy chủ Docker và trình duyệt web; tương thích cả macOS, Linux, Windows.</span>
+        </td>
+      </tr>
 
-<h2>Phần 2. Tính năng nền tảng (kế thừa &amp; chuẩn hóa)</h2>
-<div class="cards">
-  <section class="card">
-    <h3>1. Kết nối &amp; truyền thông thời gian thực</h3>
-    <ul>
-      <li>OPC UA client: duyệt node, subscription, chứng chỉ bảo mật.</li>
-      <li>Modbus TCP đọc/ghi thanh ghi PLC; MQTT đọc từng trường trong payload JSON.</li>
-      <li>Giá trị đẩy tới trình duyệt qua WebSocket, chỉ gửi tag đang được xem.</li>
-      <li>Đọc PostgreSQL, MySQL, SQL Server hiển thị lên bảng.</li>
-    </ul>
-  </section>
-  <section class="card">
-    <h3>2. Giao diện vận hành web-native</h3>
-    <ul>
-      <li>PC, tablet, điện thoại mở trình duyệt là dùng, không cài app.</li>
-      <li>Thư viện widget công nghiệp: nút, công tắc, đồng hồ, đèn, trend, bảng, mô hình 3D.</li>
-      <li>Màn hình khung chung, popup, đa ngôn ngữ (Việt, Anh, Trung).</li>
-      <li>Tài khoản vận hành riêng từng dự án, phân quyền theo vai trò đến từng nút bấm.</li>
-    </ul>
-  </section>
-  <section class="card">
-    <h3>3. Cấu hình máy &amp; cảnh báo tiêu chuẩn</h3>
-    <ul>
-      <li>Quản lý profile thông số máy, Recipe theo sản phẩm.</li>
-      <li>Historian lưu dữ liệu chu kỳ, thời gian lưu cấu hình được.</li>
-      <li>Báo động ngưỡng HIHI/HI/LO/LOLO, vùng trễ, 4 mức ưu tiên, lưu lịch sử 365 ngày.</li>
-      <li>Nhật ký thao tác đầy đủ cho kiểm tra, truy vết.</li>
-    </ul>
-  </section>
+      <tr class="group-row">
+        <th colspan="4">2. Giao diện thiết kế, Vận hành &amp; Đa nền tảng</th>
+      </tr>
+      <tr>
+        <td class="feat">Giao diện thiết kế</td>
+        <td>
+          <span class="part">Hạn chế</span>
+          <span class="desc">Giao diện desktop kiểu cũ, hạn chế khả năng tương tác mô hình 3D.</span>
+        </td>
+        <td>
+          <span class="yes">Có</span>
+          <span class="desc">Giao diện web hiện đại, nhưng xử lý mô hình 3D còn hạn chế.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Giao diện web kéo thả trực quan, tích hợp tương tác mô hình 3D theo biến live.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Giao diện vận hành</td>
+        <td>
+          <span class="part">Hạn chế</span>
+          <span class="desc">Thiết kế theo độ phân giải cố định, khả năng responsive còn hạn chế.</span>
+        </td>
+        <td>
+          <span class="yes">Có</span>
+          <span class="desc">Chuẩn Web HTML5 responsive trên các kích thước màn hình.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Chuẩn Web HTML5 responsive tối ưu hiển thị từ IPC, PC đến tablet và điện thoại.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Hỗ trợ giao diện đa nền tảng</td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Chỉ thiết kế trên Windows PC, chưa hỗ trợ thiết kế trên tablet hoặc macOS.</span>
+        </td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Xem được đa nền tảng nhưng bộ thiết kế chỉ dành cho PC, chưa tối ưu trên tablet.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Tối ưu giao diện để vừa xem vận hành vừa thiết kế trực tiếp cả trên PC và tablet.</span>
+        </td>
+      </tr>
+
+      <tr class="group-row">
+        <th colspan="4">3. Tự động hóa AI &amp; Cộng tác thời gian thực</th>
+      </tr>
+      <tr>
+        <td class="feat">Tự động hoá bằng trợ lý AI</td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Chưa tích hợp trợ lý AI hỗ trợ thiết kế hay lập trình.</span>
+        </td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Chưa tích hợp trợ lý AI hỗ trợ thiết kế hay lập trình.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Tích hợp trợ lý AI: hỗ trợ dựng layout, gợi ý gán tag và kết nối qua MCP.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Cộng tác thiết kế thời gian thực</td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Chưa hỗ trợ cộng tác đồng thời, làm việc theo file dự án đơn lẻ.</span>
+        </td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Mỗi thời điểm chỉ hỗ trợ một phiên thiết kế đơn lẻ trên dự án.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Nhiều kỹ sư có thể cùng đăng nhập thiết kế đồng thời trên web theo thời gian thực.</span>
+        </td>
+      </tr>
+
+      <tr class="group-row">
+        <th colspan="4">4. Chi phí, Bảo trì &amp; Khả năng mở rộng</th>
+      </tr>
+      <tr>
+        <td class="feat">Tiền bản quyền &amp; Chi phí sử dụng</td>
+        <td>
+          <span class="part">Chi phí cao</span>
+          <span class="desc">Tiền bản quyền Runtime theo tag ($695 - $6,270+/máy) + tiền mua thêm client + tiền bộ thiết kế Studio + phí bảo trì năm.</span>
+        </td>
+        <td>
+          <span class="part">Chi phí cao</span>
+          <span class="desc">Tiền bản quyền Runtime theo tag (~€335 - $2,250+/máy) + tiền mua thêm client pack + phí thuê bao bộ thiết kế năm.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có (Tối ưu)</span>
+          <span class="desc">0 VNĐ tiền bản quyền phần mềm (không giới hạn tag, client). Tiền mua máy chủ server (1 lần) + phí duy trì AI hàng tháng.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Yêu cầu bảo trì &amp; Duy trì vận hành</td>
+        <td>
+          <span class="no">Phức tạp</span>
+          <span class="desc">Phải cài đặt và bảo trì từng máy trạm; dễ xung đột khi Windows Update; phải mua hợp đồng bảo trì hàng năm để được hỗ trợ.</span>
+        </td>
+        <td>
+          <span class="part">Một phần</span>
+          <span class="desc">Máy trạm qua web giảm tải bảo trì; tuy nhiên cập nhật server, quản lý license và xử lý lỗi sâu phụ thuộc hãng nước ngoài.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có (Vận hành &amp; bảo trì dễ dàng)</span>
+          <span class="desc">Đóng gói Docker container chuẩn hóa, nâng cấp hoặc sao lưu chỉ bằng 1 lệnh; máy trạm không cần cài phần mềm; đội ngũ nội bộ hỗ trợ 24/7.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Khả năng mở rộng &amp; Cải tiến</td>
+        <td>
+          <span class="part">Hạn chế</span>
+          <span class="desc">Phụ thuộc hãng, tăng tag/client tốn thêm tiền.</span>
+        </td>
+        <td>
+          <span class="part">Một phần</span>
+          <span class="desc">Bị giới hạn theo gói bản quyền tag/client đã mua.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có (Dễ dàng mở rộng)</span>
+          <span class="desc">Tự chủ mã nguồn, dễ dàng mở rộng tag và tính năng.</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
 </div>
 
-<h2>Phần 3. Tính năng mở rộng (điểm khác biệt cốt lõi)</h2>
-<div class="cards">
-  <section class="card is-fine"><h3>1. Production KPI &amp; Downtime Dashboard</h3><p>Tự tính OEE, thời gian dừng, tỉ lệ OK/NG theo ca. Quản lý xưởng xem báo cáo ca trực quan trên điện thoại, không chờ tổng hợp Excel.</p></section>
-  <section class="card is-fine"><h3>2. Cảnh báo tự động qua OTT / Webhook</h3><p>Sự cố được đẩy ngay tới Telegram, Zalo, Email của người phụ trách, kèm tên máy, mức ưu tiên, thời điểm.</p></section>
-  <section class="card is-fine"><h3>3. Cổng API / MQTT chuẩn mở cho MES/ERP</h3><p>REST API và MQTT chia sẻ dữ liệu sản xuất cho hệ thống nhà máy, không cần phần mềm trung gian.</p></section>
-  <section class="card is-fine"><h3>4. Đóng gói container nhẹ</h3><p>Một gói offline gồm Docker images, script cài, nâng cấp, backup. Chạy trên Linux x86_64/arm64, IPC thông thường và phần cứng nhúng như ctrlX CORE.</p></section>
-</div>
-<h3>Thế mạnh riêng đối thủ không có</h3>
-<div class="cards">
-  <section class="card"><h3>Thiết kế trên trình duyệt, cộng tác thời gian thực</h3><p>Nhiều kỹ sư cùng sửa một màn hình, thấy thay đổi của nhau ngay.</p></section>
-  <section class="card"><h3>Xuất bản có phiên bản</h3><p>Mỗi lần xuất bản là một phiên bản; lỗi thì quay lại bản trước bằng một thao tác.</p></section>
-  <section class="card"><h3>Trợ lý AI và MCP</h3><p>Dựng màn hình từ mô tả hoặc ảnh, gắn biến, rà soát bố cục; Claude Code, VSCode thiết kế trực tiếp trong dự án.</p></section>
-  <section class="card"><h3>Mô hình 3D</h3><p>GLB, STL, OBJ; tự chuyển STEP, IGES; đổi màu, xoay từng chi tiết theo biến.</p></section>
+<!-- BẢNG 2: SO SÁNH FINE DESIGNER VỚI WEBIQ -->
+<h2 class="section-header">So sánh trực tiếp: FINE Designer vs WebIQ</h2>
+<div class="wrap">
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 24%;">Tiêu chí</th>
+        <th style="width: 38%;">WebIQ</th>
+        <th class="fine" style="width: 38%;">FINE Designer</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="group-row">
+        <th colspan="3">1. Truyền thông kết nối &amp; Cài đặt hệ thống</th>
+      </tr>
+      <tr>
+        <td class="feat">Truyền thông kết nối</td>
+        <td>
+          <span class="part">Hạn chế</span>
+          <span class="desc">Chỉ có OPC UA Client, không có driver kết nối trực tiếp PLC (cần OPC server trung gian).</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Tích hợp sẵn driver PLC trực tiếp (S7, MELSEC, Modbus TCP), OPC UA Client &amp; Server, MQTT, REST API.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Cài đặt hệ thống</td>
+        <td>
+          <span class="part">Một phần</span>
+          <span class="desc">1 máy chủ web + trình duyệt; tuy nhiên server chưa hỗ trợ hệ điều hành macOS.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">1 máy chủ Docker nhẹ + trình duyệt web; tương thích hoàn toàn cả macOS, Linux, Windows.</span>
+        </td>
+      </tr>
+
+      <tr class="group-row">
+        <th colspan="3">2. Giao diện thiết kế, Vận hành &amp; Đa nền tảng</th>
+      </tr>
+      <tr>
+        <td class="feat">Giao diện thiết kế</td>
+        <td>
+          <span class="yes">Có</span>
+          <span class="desc">Giao diện web hiện đại, nhưng khả năng hỗ trợ mô hình 3D công nghiệp còn hạn chế.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Giao diện web kéo thả trực quan, hỗ trợ tương tác mô hình 3D (GLB, STL, OBJ) theo biến live.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Giao diện vận hành</td>
+        <td>
+          <span class="yes">Có</span>
+          <span class="desc">Chuẩn Web HTML5 responsive trên các kích thước màn hình máy trạm.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Chuẩn Web HTML5 responsive tối ưu hiển thị trên mọi độ phân giải từ IPC đến tablet và mobile.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Hỗ trợ giao diện đa nền tảng</td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Xem được đa nền tảng nhưng bộ thiết kế chỉ tối ưu chuột/phím PC, chưa hỗ trợ thiết kế trên tablet.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Tối ưu giao diện để vừa xem vận hành vừa hỗ trợ **thiết kế trực tiếp ngay trên cả PC và tablet**.</span>
+        </td>
+      </tr>
+
+      <tr class="group-row">
+        <th colspan="3">3. Tự động hóa AI &amp; Cộng tác thời gian thực</th>
+      </tr>
+      <tr>
+        <td class="feat">Tự động hoá bằng trợ lý AI</td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Chưa tích hợp trợ lý AI hỗ trợ dựng giao diện hay gắn tag biến.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Tích hợp trợ lý AI: hỗ trợ tạo layout tự động từ ảnh/mô tả, gợi ý gắn tag và tích hợp MCP.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Cộng tác thiết kế thời gian thực</td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Mỗi thời điểm chỉ hỗ trợ một phiên làm việc thiết kế đơn lẻ trên dự án.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Nhiều kỹ sư có thể cùng đăng nhập thiết kế đồng thời trên cùng dự án/màn hình theo thời gian thực.</span>
+        </td>
+      </tr>
+
+      <tr class="group-row">
+        <th colspan="3">4. Chi phí, Bảo trì &amp; Khả năng mở rộng</th>
+      </tr>
+      <tr>
+        <td class="feat">Tiền bản quyền &amp; Chi phí sử dụng</td>
+        <td>
+          <span class="part">Chi phí cao</span>
+          <span class="desc">Tiền bản quyền Runtime theo tag (~€335 - $2,250+/máy) + tiền mua thêm client pack + phí thuê bao bộ thiết kế năm.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có (Tối ưu)</span>
+          <span class="desc">0 VNĐ tiền bản quyền phần mềm (không giới hạn tag, client). Tiền mua máy chủ server (1 lần) + phí duy trì AI hàng tháng.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Yêu cầu bảo trì &amp; Duy trì vận hành</td>
+        <td>
+          <span class="part">Một phần</span>
+          <span class="desc">Máy trạm qua web giảm tải bảo trì; tuy nhiên cập nhật server, quản lý license và xử lý lỗi sâu phụ thuộc hãng nước ngoài.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có (Vận hành &amp; bảo trì dễ dàng)</span>
+          <span class="desc">Đóng gói Docker container chuẩn hóa, nâng cấp hoặc sao lưu chỉ bằng 1 lệnh; máy trạm không cần cài phần mềm; đội ngũ nội bộ hỗ trợ 24/7.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Khả năng mở rộng &amp; Cải tiến</td>
+        <td>
+          <span class="part">Một phần</span>
+          <span class="desc">Bị giới hạn theo gói bản quyền tag/client đã mua.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có (Dễ dàng mở rộng)</span>
+          <span class="desc">Tự chủ mã nguồn, dễ dàng mở rộng tag và tính năng.</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
 </div>
 
-<h2>Phần 4. Thông số triển khai &amp; hiệu quả đầu tư</h2>
-<h3>Phần cứng tối thiểu</h3>
-<div class="wrap"><table>
-<thead><tr><th>Hạng mục</th><th>Yêu cầu</th><th>Ghi chú</th></tr></thead>
-<tbody>
-<tr><td class="feat">CPU</td><td>x86_64 hoặc arm64</td><td>Tăng theo số tag và số máy xem</td></tr>
-<tr><td class="feat">RAM</td><td>4 GB</td><td>Gồm database, server, web</td></tr>
-<tr><td class="feat">Ổ lưu trữ</td><td>40 GB trống</td><td>Tăng theo số tag và thời gian lưu historian</td></tr>
-<tr><td class="feat">Hệ điều hành</td><td>Linux hoặc Windows IPC có Docker</td><td>Cài offline, không cần Internet</td></tr>
-<tr><td class="feat">Máy trạm</td><td>Trình duyệt hiện đại</td><td>Không cài phần mềm, không giới hạn số máy xem</td></tr>
-</tbody></table></div>
+<!-- BẢNG 3: SO SÁNH FINE DESIGNER VỚI INDUSOFT -->
+<h2 class="section-header">So sánh trực tiếp: FINE Designer vs InduSoft (AVEVA Edge)</h2>
+<div class="wrap">
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 24%;">Tiêu chí</th>
+        <th style="width: 38%;">InduSoft (AVEVA Edge)</th>
+        <th class="fine" style="width: 38%;">FINE Designer</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="group-row">
+        <th colspan="3">1. Truyền thông kết nối &amp; Cài đặt hệ thống</th>
+      </tr>
+      <tr>
+        <td class="feat">Truyền thông kết nối</td>
+        <td>
+          <span class="yes">Có</span>
+          <span class="desc">Hỗ trợ 200+ driver PLC đa hãng truyền thống, OPC DA/UA (gắn chặt với Windows).</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Tích hợp sẵn driver PLC trực tiếp (S7, MELSEC, Modbus TCP), OPC UA Client/Server, MQTT, REST API.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Cài đặt hệ thống</td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Cần cài đặt bộ phần mềm truyền thống trên Windows; máy trạm cần cài thêm client riêng.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Chỉ cần 1 máy chủ Docker nhẹ và trình duyệt web; tương thích hoàn toàn cả macOS, Linux, Windows.</span>
+        </td>
+      </tr>
 
-<h3>Hiệu quả kinh tế &amp; kỹ thuật</h3>
-<div class="cards">
-  <section class="card"><h3>Tiết kiệm bản quyền</h3><ul><li>Không tính phí theo số tag, số runtime, số máy xem.</li><li>InduSoft tính theo tag và thin client; WebIQ mỗi license runtime chỉ gồm 2 máy xem.</li></ul></section>
-  <section class="card"><h3>Tự chủ mã nguồn</h3><ul><li>Toàn bộ mã nguồn nội bộ, công nghệ phổ biến: React, NestJS, PostgreSQL.</li><li>Script JavaScript/TypeScript thay VBScript đang bị Microsoft ngừng hỗ trợ.</li><li>Không phụ thuộc lộ trình sản phẩm của hãng.</li></ul></section>
-  <section class="card"><h3>Tùy biến theo quy trình</h3><ul><li>Bổ sung driver, widget, báo cáo đúng quy trình sản xuất riêng.</li><li>Đội phát triển nội bộ phản hồi và nâng cấp nhanh theo yêu cầu nhà máy.</li></ul></section>
+      <tr class="group-row">
+        <th colspan="3">2. Giao diện thiết kế, Vận hành &amp; Đa nền tảng</th>
+      </tr>
+      <tr>
+        <td class="feat">Giao diện thiết kế</td>
+        <td>
+          <span class="part">Hạn chế</span>
+          <span class="desc">Giao diện desktop kiểu cũ (Windows Forms), hạn chế khả năng tương tác mô hình 3D.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Giao diện web kéo thả trực quan, hỗ trợ tương tác mô hình 3D (GLB, STL, OBJ) theo biến live.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Giao diện vận hành</td>
+        <td>
+          <span class="part">Hạn chế</span>
+          <span class="desc">Thiết kế theo độ phân giải cố định (fixed resolution), khả năng responsive còn hạn chế.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Chuẩn Web HTML5 responsive tối ưu hiển thị mượt mà trên mọi độ phân giải từ IPC đến tablet và mobile.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Hỗ trợ giao diện đa nền tảng</td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Chỉ thiết kế trên Windows PC, chưa hỗ trợ thiết kế trên máy tính bảng hoặc macOS.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Tối ưu giao diện để vừa xem vận hành vừa hỗ trợ **thiết kế trực tiếp ngay cả trên PC và tablet**.</span>
+        </td>
+      </tr>
+
+      <tr class="group-row">
+        <th colspan="3">3. Tự động hóa AI &amp; Cộng tác thời gian thực</th>
+      </tr>
+      <tr>
+        <td class="feat">Tự động hoá bằng trợ lý AI</td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Chưa tích hợp trợ lý AI hỗ trợ thiết kế hay lập trình.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Tích hợp trợ lý AI: hỗ trợ tạo layout tự động từ ảnh/mô tả, gợi ý gán tag và kết nối qua MCP.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Cộng tác thiết kế thời gian thực</td>
+        <td>
+          <span class="no">Không</span>
+          <span class="desc">Chưa hỗ trợ cộng tác đồng thời, chỉ làm việc theo file dự án đơn lẻ.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có</span>
+          <span class="desc">Nhiều kỹ sư có thể cùng đăng nhập thiết kế đồng thời trên cùng dự án/màn hình theo thời gian thực.</span>
+        </td>
+      </tr>
+
+      <tr class="group-row">
+        <th colspan="3">4. Chi phí, Bảo trì &amp; Khả năng mở rộng</th>
+      </tr>
+      <tr>
+        <td class="feat">Tiền bản quyền &amp; Chi phí sử dụng</td>
+        <td>
+          <span class="part">Chi phí cao</span>
+          <span class="desc">Tiền bản quyền Runtime theo tag ($695 - $6,270+/máy) + tiền mua thêm client + tiền bộ thiết kế Studio + phí bảo trì năm.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có (Tối ưu)</span>
+          <span class="desc">0 VNĐ tiền bản quyền phần mềm (không giới hạn tag, client). Tiền mua máy chủ server (1 lần) + phí duy trì AI hàng tháng.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Yêu cầu bảo trì &amp; Duy trì vận hành</td>
+        <td>
+          <span class="no">Phức tạp</span>
+          <span class="desc">Phải cài đặt và bảo trì từng máy trạm; dễ xung đột khi Windows Update; phải mua hợp đồng bảo trì hàng năm để được hỗ trợ.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có (Vận hành &amp; bảo trì dễ dàng)</span>
+          <span class="desc">Đóng gói Docker container chuẩn hóa, nâng cấp hoặc sao lưu chỉ bằng 1 lệnh; máy trạm không cần cài phần mềm; đội ngũ nội bộ hỗ trợ 24/7.</span>
+        </td>
+      </tr>
+      <tr>
+        <td class="feat">Khả năng mở rộng &amp; Cải tiến</td>
+        <td>
+          <span class="part">Hạn chế</span>
+          <span class="desc">Phụ thuộc hãng, tăng tag/client tốn thêm tiền.</span>
+        </td>
+        <td class="fine">
+          <span class="yes">Có (Dễ dàng mở rộng)</span>
+          <span class="desc">Tự chủ mã nguồn, dễ dàng mở rộng tag và tính năng.</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
 </div>
 
-<h2>Nguồn</h2>
-<p class="muted">InduSoft: trang tính năng InduSoft và AVEVA Edge của nhà phân phối ICP DAS, Maple Systems. WebIQ: trang tính năng và FAQ của Smart HMI (smart-hmi.com). Thông tin đối thủ có thể khác theo phiên bản.</p>
 </main>
 </body>
 </html>

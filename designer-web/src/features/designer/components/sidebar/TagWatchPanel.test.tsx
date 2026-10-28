@@ -73,8 +73,10 @@ describe('sidebar tag watch', () => {
 
   it('adds selected tags, reads only watched IDs, and removes them', () => {
     renderWithProviders(<TagWatchPanel projectId="p1" />)
-    expect(screen.getByRole('region', { name: 'Theo dõi biến' })).toHaveClass('h-56', 'shrink-0')
+    // An empty list keeps the panel compact; it grows once something is watched.
+    expect(screen.getByRole('region', { name: 'Theo dõi biến' })).not.toHaveClass('h-56')
     chooseTag()
+    expect(screen.getByRole('region', { name: 'Theo dõi biến' })).toHaveClass('h-56', 'shrink-0')
     expect(within(screen.getByRole('region', { name: 'Theo dõi biến' })).getByText('0 bar')).toBeInTheDocument()
     expect(useTagValues).toHaveBeenLastCalledWith('p1', expect.objectContaining({ mode: 'live', tagIds: ['t1'] }))
     fireEvent.click(screen.getByRole('button', { name: 'Bỏ theo dõi Pressure' }))

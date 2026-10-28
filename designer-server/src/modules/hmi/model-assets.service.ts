@@ -7,21 +7,31 @@ import { join, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { PrismaService } from '../../database/prisma.service';
 import { convertCadToGlb, type CadFormat, type CadQuality } from './model-conversion';
+import { convertCadNatively, NativeConverterUnavailableError } from './model-native-conversion';
 import { cadFormatOf, isValidCadFile, isValidMeshFile, meshFormatOf, MESH_FORMATS } from './model-files';
 
 /** One CAD conversion at a time: it is CPU heavy and must not starve tag polling. */
 const CONVERSION_TIMEOUT_MS = 5 * 60_000;
+/** The native fallback handles the large files, which take longer. */
+const NATIVE_CONVERSION_TIMEOUT_MS = 15 * 60_000;
 const WORKER_FILE = join(__dirname, 'model-conversion.worker.js');
 
 /**
  * 3D model assets (`kind: MODEL3D`) of a project. GLB, STL and OBJ files are
  * checked and stored as they are; STEP, IGES and BREP files are triangulated
  * to GLB in a worker thread. The original CAD file is not kept.
+ *
+ * The worker's converter (occt-import-js, WebAssembly) is capped at 2 GB of
+ * memory, so large STEP/IGES assemblies come back without geometry. Those are
+ * converted again by native OpenCASCADE (scripts/cad-to-glb.py, Python +
+ * cascadio) when CAD_CONVERTER_PYTHON points to an interpreter that has it.
  */
 @Injectable()
 export class ModelAssetsService {
   private readonly logger = new Logger(ModelAssetsService.name);
   private readonly uploadRoot: string;
+  /** Interpreter of the native fallback; empty disables it. */
+  private readonly converterPython: string;
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -29,6 +39,7 @@ export class ModelAssetsService {
     config: ConfigService,
   ) {
     this.uploadRoot = resolve(__dirname, '../../..', config.get<string>('UPLOAD_DIR', 'uploads'));
+    this.converterPython = config.get<string>('CAD_CONVERTER_PYTHON', 'python3').trim();
   }
 
   upload(projectId: string, file: Express.Multer.File | undefined, quality: CadQuality, userId: string) {
@@ -80,6 +91,27 @@ export class ModelAssetsService {
   }
 
   private async runConversion(content: Uint8Array, format: CadFormat, quality: CadQuality, name: string): Promise<Uint8Array> {
+    try {
+      return await this.runWasmConversion(content, format, quality, name);
+    } catch (error) {
+      if (format === 'brep' || !this.converterPython) throw error;
+      const started = Date.now();
+      try {
+        const glb = await convertCadNatively(this.converterPython, content, format, quality, NATIVE_CONVERSION_TIMEOUT_MS);
+        if (!isValidMeshFile('glb', glb)) throw new Error('The native converter did not produce a GLB file');
+        this.logger.log(`Converted ${format.toUpperCase()} with native OpenCASCADE in ${Date.now() - started} ms (WebAssembly converter failed)`);
+        return glb;
+      } catch (nativeError) {
+        const detail = nativeError instanceof Error ? nativeError.message : String(nativeError);
+        if (nativeError instanceof NativeConverterUnavailableError) this.logger.warn(`Native CAD converter unavailable: ${detail}`);
+        else this.logger.warn(`Native CAD conversion failed after ${Date.now() - started} ms: ${detail}`);
+        // The WebAssembly error stays the answer when the fallback is missing; otherwise the native one is more telling.
+        throw nativeError instanceof NativeConverterUnavailableError ? error : conversionError(detail);
+      }
+    }
+  }
+
+  private async runWasmConversion(content: Uint8Array, format: CadFormat, quality: CadQuality, name: string): Promise<Uint8Array> {
     // Compiled builds run the worker; ts-jest (no .js worker file) converts inline.
     if (!existsSync(WORKER_FILE)) {
       try {

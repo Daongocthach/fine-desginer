@@ -27,12 +27,16 @@ describe('ProjectTemplatesTab', () => {
       view.getAllByRole('button', { name: /^Xem trước / }).map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Xem trước Header SCADA'])
   })
-  it('includes the selected theme in drag payloads and keeps each card independent', () => {
+  it('includes the selected theme in drag payloads and keeps each card independent', async () => {
     renderWithProviders(<ProjectTemplatesTab screenWidth={1280} screenHeight={720} onInsert={vi.fn()} />)
-    // Cards follow the gallery order: header, left menu, right menu.
-    fireEvent.click(view.getAllByRole('button', { name: 'Dark' })[1])
-    expect(view.getAllByRole('button', { name: 'Light' })[0]).toHaveAttribute('aria-pressed', 'true')
-    expect(view.getAllByRole('button', { name: 'Dark' })[1]).toHaveAttribute('aria-pressed', 'true')
+    // Cards follow the gallery order: header, left menu, right menu; the theme is chosen in each card's menu.
+    const openMenu = (index: number) =>
+      fireEvent.keyDown(view.getAllByRole('button', { name: 'Thao tác' })[index], { key: 'Enter' })
+    openMenu(1)
+    fireEvent.click(await view.findByRole('menuitemradio', { name: 'Dark' }))
+    openMenu(0)
+    expect(await view.findByRole('menuitemradio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     const setData = vi.fn()
     fireEvent.dragStart(view.getByRole('button', { name: 'Xem trước Menu trái' }), {
       dataTransfer: { setData, effectAllowed: '' },

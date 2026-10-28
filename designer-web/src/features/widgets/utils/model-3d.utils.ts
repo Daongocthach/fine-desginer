@@ -93,7 +93,12 @@ export function model3DSettings(config: WidgetConfig): Model3DSettings {
     modelUrl,
     modelName: typeof config.modelName === 'string' ? config.modelName : '',
     modelFormat,
-    upAxis: config.upAxis === 'Z' || config.upAxis === 'Y' ? config.upAxis : defaultUpAxis(modelFormat),
+    upAxis:
+      config.upAxis === 'X' || config.upAxis === 'Z' || config.upAxis === 'Y'
+        ? config.upAxis
+        : defaultUpAxis(modelFormat),
+    modelRotation: isVector(config.modelRotation) ? [...config.modelRotation] : [0, 0, 0],
+    gridOffset: isVector(config.gridOffset) ? [...config.gridOffset] : [0, 0, 0],
     showGrid: config.showGrid !== false,
     allowOrbit: config.allowOrbit !== false,
     autoRotate: config.autoRotate === true,
@@ -112,6 +117,8 @@ export function modelConfigPatch(asset: { url: string; name: string }): WidgetCo
     modelName: asset.name,
     modelFormat,
     upAxis: defaultUpAxis(modelFormat),
+    modelRotation: [0, 0, 0],
+    gridOffset: [0, 0, 0],
     camera: undefined,
     parts: undefined,
   }

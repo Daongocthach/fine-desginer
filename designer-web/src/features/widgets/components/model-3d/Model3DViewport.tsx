@@ -109,9 +109,14 @@ export function Model3DViewport({
   }, [modelFormat, modelName, partsChanged, scene, url])
 
   // Options re-apply after each load (the new model starts without them).
+  const rotationKey = JSON.stringify(settings.modelRotation)
+  const groundKey = JSON.stringify(settings.gridOffset)
   useEffect(() => {
-    scene?.setUpAxis(upAxis)
-  }, [scene, upAxis, loadedUrl])
+    scene?.setOrientation(upAxis, JSON.parse(rotationKey) as Model3DSettings['modelRotation'])
+  }, [scene, upAxis, rotationKey, loadedUrl])
+  useEffect(() => {
+    scene?.setGroundOffset(JSON.parse(groundKey) as Model3DSettings['gridOffset'])
+  }, [scene, groundKey, loadedUrl])
   // Compared by value: the settings object is rebuilt on every render (tag updates
   // included), and re-applying the saved camera would undo the operator's orbit.
   const cameraKey = camera ? JSON.stringify(camera) : ''
@@ -119,7 +124,7 @@ export function Model3DViewport({
   const partValuesKey = JSON.stringify(partValues ?? {})
   useEffect(() => {
     scene?.setCamera(cameraKey ? (JSON.parse(cameraKey) as Model3DCamera) : undefined)
-  }, [scene, cameraKey, upAxis, loadedUrl])
+  }, [scene, cameraKey, upAxis, rotationKey, loadedUrl])
   useEffect(() => {
     scene?.setParts(JSON.parse(partsKey) as Model3DSettings['parts'])
   }, [scene, partsKey, loadedUrl])

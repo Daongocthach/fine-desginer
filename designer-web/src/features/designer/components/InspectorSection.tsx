@@ -93,7 +93,7 @@ export function InspectorSection({
         nested
           ? 'rounded-lg border border-border/70 bg-muted/20'
           : card
-            ? 'overflow-hidden rounded-lg border border-border/70 bg-card text-card-foreground shadow-xs'
+            ? 'overflow-hidden rounded-lg border border-border bg-card text-card-foreground'
             : 'border-b border-border last:border-b-0',
       )}
     >
@@ -103,7 +103,7 @@ export function InspectorSection({
           nested
             ? 'h-7 rounded-lg px-2'
             : card
-              ? cn('h-10 pr-2 hover:bg-muted/60 dark:hover:bg-muted/50', open && 'border-b border-border/60')
+              ? cn('h-11 pr-2 hover:bg-muted/60 dark:hover:bg-muted/50', open && 'border-b border-border/60')
               : 'h-9 bg-muted/60 pr-2 hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted/70',
         )}
       >
@@ -117,10 +117,10 @@ export function InspectorSection({
             onClick={toggle}
             className={cn(
               'flex h-full w-full min-w-0 items-center justify-between gap-1.5 text-left text-foreground',
-              nested ? 'font-semibold' : 'font-bold',
+              'font-semibold',
               'hover:bg-transparent hover:text-foreground active:scale-100',
               'focus-visible:ring-inset focus-visible:ring-offset-0',
-              nested ? 'px-0 text-xs' : 'rounded-none py-0 pl-3 pr-1.5 text-xs tracking-normal',
+              nested ? 'px-0 text-xs' : 'rounded-none py-0 pl-3.5 pr-1.5 text-sm tracking-normal',
             )}
           >
             <span className="flex min-w-0 items-center gap-1.5">

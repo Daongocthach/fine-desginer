@@ -16,6 +16,7 @@
     "bench:tag-values": "tsx scripts/tag-values-benchmark.ts",
     "modbus:simulator": "tsx scripts/modbus-simulator.ts",
     "mqtt:broker": "tsx scripts/mqtt-broker.ts",
+    "cad:setup": "python3 -m venv .cad-venv && .cad-venv/bin/pip install -r scripts/cad-converter-requirements.txt",
     "migrate:script-actions": "tsx scripts/migrate-script-actions.ts",
     "setup:50k-tags": "node scripts/setup-50k-tags-project.cjs",
     "prisma:generate": "prisma generate",

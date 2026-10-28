@@ -53,6 +53,7 @@ Mỗi gói có `VERSION`. Ghi lại site nào đang chạy phiên bản nào.
 ## Chuẩn bị máy chủ tại site
 
 - Linux x86_64 (hoặc arm64 khớp với gói), tối thiểu 4 GB RAM và 40 GB ổ trống.
+  - Nếu sẽ upload file CAD (STEP/IGES) lớn cho widget 3D thì nên có 8 GB RAM. File quá lớn với bộ chuyển đổi WebAssembly (giới hạn 2 GB) được image `server` chuyển đổi lại bằng OpenCASCADE native, có sẵn trong image và không cần Internet; một file STEP 160 MB cần khoảng 4 GB RAM trong lúc chuyển đổi.
 - Docker Engine và Docker Compose v2. Khi máy không có Internet, mang theo bộ cài `.deb`/`.rpm` của Docker, hoặc giao máy đã cài sẵn.
 - Đồng bộ giờ: trỏ NTP vào nguồn giờ nội bộ (domain controller, router hoặc PLC/DCS có NTP). Giờ sai làm phiên đăng nhập hết hạn bất thường và lệch timestamp. Script sẽ cảnh báo khi đồng hồ chưa đồng bộ.
 - Mạng:

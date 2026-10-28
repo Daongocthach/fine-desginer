@@ -404,8 +404,8 @@ export function SegmentedControl<T extends string>({
             className={cn(
               'h-6 min-w-0 flex-1 px-1 text-2xs font-medium shadow-none active:scale-100',
               active
-                ? 'bg-background text-foreground shadow-xs hover:bg-background'
-                : 'text-muted-foreground hover:bg-transparent hover:text-foreground',
+                ? 'bg-primary/12 font-semibold text-primary hover:bg-primary/12 hover:text-primary dark:bg-primary/25'
+                : 'text-muted-foreground hover:bg-accent hover:text-foreground',
             )}
           >
             {option.icon ?? <span className="truncate">{option.label}</span>}

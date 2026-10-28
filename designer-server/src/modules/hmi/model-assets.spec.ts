@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { ProjectChangeEvents } from '../../common/realtime/project-changes';
 import { ConfigService } from '@nestjs/config';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { PrismaService } from '../../database/prisma.service';
@@ -113,9 +113,15 @@ describe('ModelAssetsService', () => {
     uploadDir = await mkdtemp(join(tmpdir(), 'model-assets-'));
     // The service resolves UPLOAD_DIR against the server root.
     const relativeDir = relative(resolve(__dirname, '../../..'), uploadDir);
-    const config = { get: (key: string, fallback?: string) => (key === 'UPLOAD_DIR' ? relativeDir : fallback) } as unknown as ConfigService;
-    service = new ModelAssetsService({ projectAsset: { create } } as unknown as PrismaService, config);
+    service = createService(relativeDir, '');
   });
+
+  /** CAD_CONVERTER_PYTHON '' turns the native fallback off. */
+  const createService = (relativeDir: string, converterPython: string) => {
+    const settings: Record<string, string> = { UPLOAD_DIR: relativeDir, CAD_CONVERTER_PYTHON: converterPython };
+    const config = { get: (key: string, fallback?: string) => settings[key] ?? fallback } as unknown as ConfigService;
+    return new ModelAssetsService({ projectAsset: { create } } as unknown as PrismaService, config);
+  };
 
   afterEach(() => rm(uploadDir, { recursive: true, force: true }));
 
@@ -143,6 +149,47 @@ describe('ModelAssetsService', () => {
       response: { code: 'MODEL_CONVERSION_FAILED' },
     });
     expect(create).not.toHaveBeenCalled();
+  });
+
+  describe('native CAD fallback', () => {
+    const relativeDir = () => relative(resolve(__dirname, '../../..'), uploadDir);
+    /** Stand-in for the Python interpreter: called as <python> <script> <format> <input> <output> <linear> <angular>. */
+    const fakePython = async (body: string) => {
+      const path = join(uploadDir, 'python');
+      await writeFile(path, `#!/bin/sh\n${body}\n`);
+      await chmod(path, 0o755);
+      return path;
+    };
+
+    it('converts a file the WebAssembly converter cannot read', async () => {
+      const glb = Buffer.from(occtResultToGlb(ASSEMBLY, 'as1'));
+      await writeFile(join(uploadDir, 'fallback.glb'), glb);
+      const python = await fakePython(`[ "$2" = step ] && [ "$5" = 0.5 ] && cp "${join(uploadDir, 'fallback.glb')}" "$4"`);
+      const asset = await createService(relativeDir(), python).upload(projectId, file('big.stp', Buffer.from(STEP_HEADER)), 'medium', 'u');
+      expect(asset).toMatchObject({ converted: true, mimeType: 'model/gltf-binary', size: glb.length });
+    });
+
+    it('keeps the original error when the fallback is not installed', async () => {
+      const python = await fakePython('echo "cascadio is not installed" >&2; exit 2');
+      for (const converter of [python, join(uploadDir, 'missing-python')]) {
+        await expect(createService(relativeDir(), converter).upload(projectId, file('a.step', Buffer.from(STEP_HEADER)), 'low', 'u')).rejects.toMatchObject({
+          response: { message: 'The CAD file could not be converted: The CAD file contains no readable geometry' },
+        });
+      }
+    });
+
+    it('reports the native error when that conversion fails too', async () => {
+      const python = await fakePython('echo "Traceback..." >&2; echo "RuntimeError: bad shell" >&2; exit 1');
+      await expect(createService(relativeDir(), python).upload(projectId, file('a.step', Buffer.from(STEP_HEADER)), 'low', 'u')).rejects.toMatchObject({
+        response: { message: 'The CAD file could not be converted: RuntimeError: bad shell', code: 'MODEL_CONVERSION_FAILED' },
+      });
+      // Output that is not a GLB is rejected.
+      const garbage = await fakePython('echo nope > "$4"');
+      await expect(createService(relativeDir(), garbage).upload(projectId, file('a.step', Buffer.from(STEP_HEADER)), 'low', 'u')).rejects.toMatchObject({
+        response: { code: 'MODEL_CONVERSION_FAILED' },
+      });
+      expect(create).not.toHaveBeenCalled();
+    });
   });
 
   describe('chunked upload', () => {

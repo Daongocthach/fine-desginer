@@ -504,7 +504,7 @@ export function DesignerSidebar({
   return (
     <aside
       className={cn(
-        'flex h-full w-72 shrink-0 flex-col border-r border-border/80 bg-card text-xs text-foreground shadow-xs',
+        'flex h-full w-72 shrink-0 flex-col border-r border-border bg-card text-xs text-foreground',
         className,
       )}
     >
@@ -548,12 +548,12 @@ export function DesignerSidebar({
 
       {mode === 'widgets' || mode === 'components' || !jsonValue || !onJsonSave ? (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="shrink-0 border-b border-border bg-muted">
-            <div className="flex h-8.5 items-center gap-2 border-b border-border px-2.5">
+          <div className="shrink-0 border-b border-border">
+            <div className="flex h-12 items-center gap-2 border-b border-border px-4">
               <p className="text-sm font-semibold text-foreground">{t('designer.sidebar.widgetList')}</p>
             </div>
 
-            <div className="relative p-1.5">
+            <div className="relative px-4 py-3">
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -561,7 +561,7 @@ export function DesignerSidebar({
                 aria-label={t('designer.sidebar.findWidgets')}
                 startIcon={<Search size={14} />}
                 disabled={disabled}
-                className="h-8 pl-8 pr-8 text-xs"
+                className="pl-8 pr-8 text-xs"
               />
               {search && (
                 <Button
@@ -570,7 +570,7 @@ export function DesignerSidebar({
                   size="icon-xs"
                   onClick={() => setSearch('')}
                   aria-label={t('designer.sidebar.clearSearch')}
-                  className="absolute right-2.5 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  className="absolute right-5 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   <X size={13} aria-hidden="true" />
                 </Button>

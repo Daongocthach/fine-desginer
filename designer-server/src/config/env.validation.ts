@@ -234,6 +234,11 @@ export function validateEnvironment(config: Record<string, unknown>) {
       10,
       100_000,
     ),
+    // Python interpreter with cascadio: native CAD conversion of models too large
+    // for the WebAssembly converter. Empty disables the fallback.
+    CAD_CONVERTER_PYTHON: String(
+      config.CAD_CONVERTER_PYTHON ?? 'python3',
+    ).trim(),
     AI_BASE_URL: aiUrl.toString().replace(/\/$/, ''),
     AI_TIMEOUT_MS: aiTimeout,
     AI_VISION_MODELS: aiVisionModels,

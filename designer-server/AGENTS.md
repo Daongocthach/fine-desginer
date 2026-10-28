@@ -82,6 +82,12 @@ route/decorator/guard → controller → DTO → service → Prisma → response
 - Đăng ký module/provider/controller mới trong module gần nhất và `AppModule` khi cần.
 - Giữ API dưới global prefix `/api` và cập nhật Swagger metadata khi contract thay đổi.
 
+## Kích thước file
+
+- Mỗi file source tối đa **500 dòng** (không tính dòng trống và comment). ESLint `max-lines` cảnh báo; file `*.spec.ts` không áp dụng nhưng nên tách theo file được test.
+- Service lớn tách theo trách nhiệm thành service/helper nhỏ trong cùng module (ví dụ `x-query.service.ts`, `x.mapper.ts`, `x.utils.ts`). Danh sách định nghĩa dài (tool, command, builtin) tách theo nhóm, mỗi nhóm một file.
+- Khi file đang sửa vượt 500 dòng, tách trước rồi mới thêm tính năng. Các file cũ đang vượt giới hạn sẽ được tách dần.
+
 ## Authentication và authorization
 
 - `JwtAuthGuard`, `RolesGuard`, `PermissionsGuard` và `ProjectAccessGuard` là global guards trong `AppModule`; `ProjectChangesInterceptor` là global interceptor.

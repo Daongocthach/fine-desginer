@@ -29,8 +29,14 @@ RUN npm run build && npm run build:runtime
 FROM ${NODE_IMAGE} AS server-build
 # bcrypt cần trình biên dịch khi không có bản prebuilt; Prisma cần openssl.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends python3 make g++ openssl ca-certificates \
+  && apt-get install -y --no-install-recommends python3 python3-venv make g++ openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
+# Bộ chuyển đổi CAD native (OpenCASCADE qua cascadio) cho file STEP/IGES quá lớn với
+# bộ chuyển đổi WebAssembly (giới hạn 2GB RAM). Cài sẵn wheel lúc build để site chạy offline.
+COPY designer-server/scripts/cad-converter-requirements.txt /tmp/cad-converter-requirements.txt
+RUN python3 -m venv /opt/cad-converter \
+  && /opt/cad-converter/bin/pip install --no-cache-dir -r /tmp/cad-converter-requirements.txt \
+  && /opt/cad-converter/bin/python -c "import cascadio"
 RUN corepack enable && corepack prepare pnpm@11.25.0 --activate
 WORKDIR /src/designer-server
 COPY designer-server/package.json designer-server/pnpm-lock.yaml designer-server/pnpm-workspace.yaml ./
@@ -43,19 +49,23 @@ RUN pnpm prisma:generate && pnpm build
 # ---------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS server
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl ca-certificates tini curl \
+  && apt-get install -y --no-install-recommends openssl ca-certificates tini curl python3 \
   && rm -rf /var/lib/apt/lists/*
 # CHECKPOINT_DISABLE: Prisma CLI không gọi ra Internet kiểm tra phiên bản (site offline).
 ENV NODE_ENV=production \
     PORT=3000 \
     CHECKPOINT_DISABLE=1 \
-    PRISMA_HIDE_UPDATE_MESSAGE=1
+    PRISMA_HIDE_UPDATE_MESSAGE=1 \
+    CAD_CONVERTER_PYTHON=/opt/cad-converter/bin/python
 WORKDIR /app/designer-server
 # Giữ node_modules đầy đủ: Prisma CLI (devDependency) cần cho `migrate deploy` lúc khởi động.
 COPY --from=server-build --chown=node:node /src/designer-server/node_modules ./node_modules
 COPY --from=server-build --chown=node:node /src/designer-server/dist ./dist
 COPY --from=server-build --chown=node:node /src/designer-server/prisma ./prisma
 COPY --from=server-build --chown=node:node /src/designer-server/package.json ./package.json
+# Venv dùng python3 của image (cùng bản Debian với stage build).
+COPY --from=server-build /opt/cad-converter /opt/cad-converter
+COPY --from=server-build --chown=node:node /src/designer-server/scripts/cad-to-glb.py ./scripts/cad-to-glb.py
 COPY --chown=node:node deploy/site/server/ ./site/
 # Mặc định RUNTIME_TEMPLATE_DIR=../designer-web/dist-runtime → /app/designer-web/dist-runtime
 COPY --from=web-build --chown=node:node /src/designer-web/dist-runtime /app/designer-web/dist-runtime

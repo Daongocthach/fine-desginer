@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -66,11 +66,14 @@ import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../st
 import { toDesignerScreen, toSavedDesignWidgets } from '../utils/design-payload.utils'
 import { BulkBindingDialog } from './BulkBindingDialog'
 import { DesignerAgentPanel } from './DesignerAgentPanel'
+import { DesignerBottomSheet } from './DesignerBottomSheet'
 import { DesignerCanvas } from './DesignerCanvas'
 import { McpDraftNotice } from './McpDraftNotice'
 import { DesignerInspector } from './DesignerInspector'
+import { DesignerMobileTabBar, type DesignerMobileTab } from './DesignerMobileTabBar'
 import { DesignerHeader } from './DesignerHeader'
 import { DesignerProjectSidebar, type ProjectDialogRequest, type ProjectSidebarTab } from './DesignerProjectSidebar'
+import type { RightSidebarTab } from '../types'
 import { ProjectNavBar } from './sidebar/ProjectNavBar'
 import { extractImageFiles, uploadAndCreateImageWidgets } from '../utils/designer-image.utils'
 import { DesignerRightSidebar } from './DesignerRightSidebar'
@@ -88,16 +91,65 @@ import { pipeInsertDefaults } from '@/features/widgets/utils/flex-pipe.utils'
 import { dialInsertDefaults } from '@/features/widgets/utils/scada-dial.utils'
 import { scadaInsertDefaults } from '@/features/widgets/utils/scada-defaults.utils'
 
-/** Below Tailwind's `md`: matches the `max-md:` classes on the sidebars. */
+/**
+ * Below Tailwind's `md` (matches the `max-md:` classes on the sidebars): the
+ * sidebars open as a bottom sheet, picked from a tab bar under the canvas.
+ */
 const PHONE_LAYOUT_QUERY = '(max-width: 767px)'
 
-/** On phones a sidebar floats over the canvas instead of taking width from it. */
-const PHONE_SIDEBAR_CLASS_NAME =
-  'max-md:absolute max-md:inset-y-0 max-md:z-50 max-md:max-w-[calc(100vw-3rem)] max-md:shadow-xl'
+/** Project sidebar tabs reached from the phone "Insert" tab. */
+const INSERT_SIDEBAR_TABS: readonly ProjectSidebarTab[] = ['widgets', 'components', 'templates']
 
 /** Tab on the screen edge that reopens a collapsed sidebar. */
 const EDGE_TOGGLE_CLASS_NAME =
   'absolute top-1 z-40 h-9 w-7 rounded-none border border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground'
+
+/**
+ * Holds a sidebar: a resizable column beside the canvas, or on phones the
+ * bottom sheet. Closed sidebars stay mounted so they keep their state.
+ */
+function SidebarFrame({
+  phone,
+  open,
+  width,
+  className,
+  sheetLabel,
+  sheetToolbar,
+  sheetExpanded,
+  onSheetExpandedChange,
+  onClose,
+  children,
+}: {
+  phone: boolean
+  open: boolean
+  width: number
+  className?: string
+  sheetLabel: string
+  sheetToolbar?: ReactNode
+  sheetExpanded: boolean
+  onSheetExpandedChange: (expanded: boolean) => void
+  onClose: () => void
+  children: ReactNode
+}) {
+  if (phone)
+    return (
+      <DesignerBottomSheet
+        open={open}
+        expanded={sheetExpanded}
+        onExpandedChange={onSheetExpandedChange}
+        onClose={onClose}
+        label={sheetLabel}
+        toolbar={sheetToolbar}
+      >
+        {children}
+      </DesignerBottomSheet>
+    )
+  return (
+    <div className={cn('relative h-full shrink-0', className, !open && 'hidden')} style={{ width }}>
+      {children}
+    </div>
+  )
+}
 
 /**
  * The editor of one screen: header, project sidebar, canvas and property
@@ -142,7 +194,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const setPreference = useDesignerPreferences((prefs) => prefs.setPreference)
   const setShowGrid = useCallback((value: boolean) => setPreference('showGrid', value), [setPreference])
   const setGridColor = useCallback((value: string) => setPreference('gridColor', value), [setPreference])
-  // Phone widths: sidebars float over the canvas and only one is open at a time.
+  // Phone widths: the sidebars share one bottom sheet, so only one is open at a time.
   const phoneLayout = useMediaQuery(PHONE_LAYOUT_QUERY)
   const setLeftSidebarOpen = useCallback(
     (value: boolean | ((open: boolean) => boolean)) => {
@@ -176,6 +228,8 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   }, [setRightSidebarOpen])
   const sidebarMode = useDesignerPreferences((prefs) => prefs.leftSidebarTab)
   const setSidebarMode = useCallback((tab: ProjectSidebarTab) => setPreference('leftSidebarTab', tab), [setPreference])
+  const [rightSidebarTab, setRightSidebarTab] = useState<RightSidebarTab>('design')
+  const [sheetExpanded, setSheetExpanded] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [bulkBindingOpen, setBulkBindingOpen] = useState(false)
   const [saveSymbolOpen, setSaveSymbolOpen] = useState(false)
@@ -195,6 +249,13 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const [projectName, setProjectName] = useState<string>()
   const [palettePointerDrop, setPalettePointerDrop] = useState<PalettePointerDrop | null>(null)
   const palettePointerDropIdRef = useRef(0)
+  const handledPaletteDropRef = useRef(0)
+  // Phones: a widget inserted from the sheet lands under it, so the sheet gets out of the way.
+  useEffect(() => {
+    if (!palettePointerDrop || handledPaletteDropRef.current === palettePointerDrop.id) return
+    handledPaletteDropRef.current = palettePointerDrop.id
+    if (phoneLayout) setPreference('leftSidebarOpen', false)
+  }, [palettePointerDrop, phoneLayout, setPreference])
   const [zoomTarget, setZoomTarget] = useState<{ id: number; widgetId: string } | null>(null)
   const zoomTargetIdRef = useRef(0)
 
@@ -549,6 +610,35 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     setLeftSidebarOpen(true)
   }
 
+  const activeMobileTab: DesignerMobileTab | null = leftSidebarOpen
+    ? sidebarMode === 'screens'
+      ? 'screens'
+      : INSERT_SIDEBAR_TABS.includes(sidebarMode)
+        ? 'insert'
+        : 'more'
+    : rightSidebarOpen
+      ? rightSidebarTab === 'layers'
+        ? 'layers'
+        : 'properties'
+      : null
+
+  const selectMobileTab = (tab: Exclude<DesignerMobileTab, 'more'>) => {
+    if (tab === activeMobileTab) {
+      if (tab === 'properties' || tab === 'layers') setRightSidebarOpen(false)
+      else setLeftSidebarOpen(false)
+      return
+    }
+    if (tab === 'screens' || tab === 'insert') {
+      if (tab === 'screens') setSidebarMode('screens')
+      else if (!INSERT_SIDEBAR_TABS.includes(sidebarMode)) setSidebarMode('widgets')
+      setLeftSidebarOpen(true)
+      return
+    }
+    if (tab === 'layers') setRightSidebarTab('layers')
+    else if (rightSidebarTab === 'layers') setRightSidebarTab('design')
+    setRightSidebarOpen(true)
+  }
+
   const openProjectSettings = useCallback(() => {
     setSidebarMode('settings')
     setLeftSidebarOpen(true)
@@ -582,7 +672,8 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             onToggleSimulator={simulator.toggle}
             onBeforePreview={flush}
             navigation={
-              screen?.projectId && (
+              screen?.projectId &&
+              !phoneLayout && (
                 <ProjectNavBar
                   isItemActive={(id) =>
                     leftSidebarOpen && (sidebarMode === id || (id === 'widgets' && sidebarMode === 'components'))
@@ -593,16 +684,51 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             }
           />
         }
+        footer={
+          phoneLayout &&
+          screen?.projectId && (
+            <DesignerMobileTabBar
+              active={activeMobileTab}
+              hasSelection={Boolean(primarySelectedId)}
+              onSelect={selectMobileTab}
+              onSelectMore={selectProjectNav}
+            />
+          )
+        }
       >
-        <div
+        <SidebarFrame
+          phone={phoneLayout}
+          open={leftSidebarOpen}
+          width={leftPanelWidth}
           // Above the canvas rulers (z-30, later in the DOM), which would otherwise cover the collapse tab.
-          className={cn(
-            'relative z-40 h-full shrink-0',
-            PHONE_SIDEBAR_CLASS_NAME,
-            'max-md:left-0',
-            !leftSidebarOpen && 'hidden',
+          className="z-40"
+          sheetLabel={t(
+            `designer.mobile.tabs.${activeMobileTab === 'screens' || activeMobileTab === 'insert' ? activeMobileTab : 'more'}`,
           )}
-          style={{ width: leftPanelWidth }}
+          sheetExpanded={sheetExpanded}
+          onSheetExpandedChange={setSheetExpanded}
+          onClose={() => setLeftSidebarOpen(false)}
+          sheetToolbar={
+            activeMobileTab === 'insert' && (
+              <>
+                {(['widgets', 'templates'] as const).map((id) => {
+                  const active = id === 'templates' ? sidebarMode === 'templates' : sidebarMode !== 'templates'
+                  return (
+                    <Button
+                      key={id}
+                      type="button"
+                      size="sm"
+                      variant={active ? 'secondary' : 'ghost'}
+                      aria-pressed={active}
+                      onClick={() => setSidebarMode(id)}
+                    >
+                      {t(`designer.sidebar.menu.${id}`)}
+                    </Button>
+                  )
+                })}
+              </>
+            )
+          }
         >
           {screen?.projectId && (
             <DesignerProjectSidebar
@@ -657,7 +783,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
               }
             />
           )}
-        </div>
+        </SidebarFrame>
 
         {leftSidebarOpen && !phoneLayout && (
           <SidebarResizer
@@ -669,7 +795,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             onResize={(width) => setPreference('leftPanelWidth', width)}
           />
         )}
-        {!leftSidebarOpen && (
+        {!leftSidebarOpen && !phoneLayout && (
           <Button
             type="button"
             variant="ghost"
@@ -702,7 +828,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
           onSymbolInsert={insertSymbol}
         />
 
-        {!rightSidebarOpen && (
+        {!rightSidebarOpen && !phoneLayout && (
           <Button
             type="button"
             variant="ghost"
@@ -726,16 +852,19 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             onResize={(width) => setPreference('rightSidebarWidth', width)}
           />
         )}
-        <div
-          className={cn(
-            'relative z-30 h-full shrink-0',
-            PHONE_SIDEBAR_CLASS_NAME,
-            'max-md:right-0',
-            !rightSidebarOpen && 'hidden',
-          )}
-          style={{ width: rightSidebarWidth }}
+        <SidebarFrame
+          phone={phoneLayout}
+          open={rightSidebarOpen}
+          width={rightSidebarWidth}
+          className="z-30"
+          sheetLabel={t('designer.mobile.tabs.properties')}
+          sheetExpanded={sheetExpanded}
+          onSheetExpandedChange={setSheetExpanded}
+          onClose={() => setRightSidebarOpen(false)}
         >
           <DesignerRightSidebar
+            tab={rightSidebarTab}
+            onTabChange={setRightSidebarTab}
             onClose={() => setRightSidebarOpen(false)}
             onZoomToWidget={handleZoomToWidget}
             renderInspector={(tab) => (
@@ -754,7 +883,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
               />
             )}
           />
-        </div>
+        </SidebarFrame>
       </DesignerLayout>
       <McpDraftNotice screenId={screenId} onApplied={handleAgentApplied} />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />

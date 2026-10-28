@@ -17,6 +17,7 @@ import type {
 } from '@/features/widgets/types'
 import { boundPartKeys, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
 import { Model3DPartBindings } from './Model3DPartBindings'
+import { Model3DPlacementControls } from './Model3DPlacementControls'
 import { cn } from '@/utils/cn'
 
 const Model3DViewport = lazy(() =>
@@ -140,6 +141,14 @@ function Model3DViewerBody({
           </div>
           <ScrollArea className="min-h-0 flex-1">
             <div className="p-1.5">
+              <details className="mb-2 rounded-lg border border-border p-2">
+                <summary className="cursor-pointer text-xs font-semibold">
+                  {t('designer.model3d.scenePlacement')}
+                </summary>
+                <div className="pt-3">
+                  <Model3DPlacementControls settings={settings} onConfigChange={onConfigChange} />
+                </div>
+              </details>
               {tree.length === 0 ? (
                 <p className="px-2 py-3 text-xs text-muted-foreground">{t('designer.model3d.viewer.partsEmpty')}</p>
               ) : (

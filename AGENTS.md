@@ -43,6 +43,7 @@ Ngoại lệ: tài khoản runtime nằm trong schema riêng `proj_<id>` của t
 5. Không đọc ra câu trả lời, commit hoặc ghi log secret từ `.env`. Khi thêm cấu hình, cập nhật `.env.example` bằng giá trị mẫu an toàn.
 6. Không tự ý commit, push, deploy, publish hoặc thay đổi hệ thống production.
 7. Không xóa dữ liệu, reset database, chạy seed hoặc thao tác phá hủy trên môi trường chưa xác định.
+10. **Không file source nào quá 500 dòng** (không tính dòng trống/comment), ESLint `max-lines` cảnh báo ở cả web và server. Tách logic khỏi giao diện: component chỉ render, logic vào hook/utils/service. Chi tiết trong `AGENTS.md` của từng package.
 8. Đối với Frontend (`designer-web/`), khi dựng mới hoặc chỉnh sửa giao diện, luôn ưu tiên sử dụng hệ thống component **shadcn/ui** và **Tailwind CSS** (chi tiết tại `designer-web/AGENTS.md`).
 
 ## Thay đổi xuyên package

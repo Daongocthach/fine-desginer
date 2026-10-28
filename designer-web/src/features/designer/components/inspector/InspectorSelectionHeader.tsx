@@ -67,7 +67,7 @@ export function InspectorSelectionHeader({
   if (count === 0) {
     return (
       <HeaderFrame>
-        <h2 className="min-w-0 flex-1 truncate text-2xs font-bold text-foreground" title={screenName}>
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground" title={screenName}>
           {screenName || t('designer.properties.screen')}
         </h2>
       </HeaderFrame>
@@ -77,7 +77,7 @@ export function InspectorSelectionHeader({
   if (!widget) {
     return (
       <HeaderFrame>
-        <h2 className="min-w-0 flex-1 truncate text-2xs font-bold text-foreground">
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
           {t('designer.tools.selectedCount', { count })}
         </h2>
         <SelectionMenu />
@@ -97,9 +97,9 @@ export function InspectorSelectionHeader({
         <span
           aria-hidden="true"
           title={typeLabel}
-          className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
         >
-          <WidgetTypeIcon type={type} size={13} />
+          <WidgetTypeIcon type={type} size={16} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col justify-center leading-none">
           <NameField
@@ -239,7 +239,7 @@ function PasteStyleMenuItem({ onPaste }: { onPaste: (style: WidgetConfig) => voi
 
 function HeaderFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-background pl-3 pr-2">
+    <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card pl-4 pr-2">
       {children}
     </div>
   )
@@ -291,7 +291,7 @@ function NameField({
           requestAnimationFrame(() => (event.target as HTMLInputElement).blur())
         }
       }}
-      className="h-6 min-w-0 truncate rounded-md border border-transparent bg-transparent px-1 -ml-1 text-xs! font-bold! text-foreground outline-none transition-colors placeholder:text-foreground placeholder:font-bold! hover:border-border focus:border-primary focus:bg-field"
+      className="h-7 min-w-0 truncate rounded-md border border-transparent bg-transparent px-1 -ml-1 text-sm! font-semibold! text-foreground outline-none transition-colors placeholder:text-foreground placeholder:font-semibold! hover:border-border focus:border-primary focus:bg-field"
     />
   )
 }

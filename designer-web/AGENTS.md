@@ -141,6 +141,14 @@ route → page → feature component → hook → service → @/services/api →
 - Không tạo type trùng lặp nếu type phù hợp đã có trong feature hoặc `src/types/`.
 - ESLint `react-refresh/only-export-components`: file component chỉ export component; đặt hằng/hàm dùng chung vào file `*.constants.ts`/`*.utils.ts` riêng. Biến lazy trong router đặt tên camelCase.
 
+## Kích thước file và tách logic/giao diện
+
+- Mỗi file source tối đa **500 dòng** (không tính dòng trống và comment). ESLint `max-lines` cảnh báo; vì `npm run lint` chạy `--max-warnings=0` nên vượt giới hạn là lint fail. Không áp dụng cho test, `src/i18n/locales/**` và `src/features/*/content/**`.
+- Component chỉ lo render và nối event. State phức tạp, effect, gọi API, xử lý gesture/kéo thả đưa vào custom hook `useX.ts` trong `hooks/` của feature; hàm thuần (tính toán, mapping, validate) đưa vào `*.utils.ts`.
+- Component nhiều section/tab/widget: mỗi phần một file con, file cha chỉ ghép lại. Không gom nhiều widget hoặc nhiều section inspector vào một file.
+- Khi file đang sửa tiến gần 500 dòng, tách trước rồi mới thêm tính năng.
+- `LEGACY_LONG_FILES` trong `eslint.config.js` là danh sách file cũ đang vượt giới hạn, chờ tách. Tách xong file nào thì xóa khỏi danh sách; **không thêm file mới vào danh sách**.
+
 ## State và data flow
 
 - Server state: TanStack Query là source of truth. Không sao chép server state sang local state trừ khi cần draft chỉnh sửa riêng.

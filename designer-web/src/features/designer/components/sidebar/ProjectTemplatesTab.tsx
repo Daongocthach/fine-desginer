@@ -1,6 +1,6 @@
 import { useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Maximize2, Moon, Plus, Search, Sun, X } from 'lucide-react'
+import { Maximize2, Moon, MoreVertical, Plus, Search, Sun, X } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import {
@@ -11,6 +11,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/common/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/common/components/ui/dropdown-menu'
 import { Input } from '@/common/components/ui/input'
 import {
   LAYOUT_TEMPLATE_GROUPS,
@@ -119,22 +129,22 @@ export function ProjectTemplatesTab({
 
   return (
     <div className="flex h-full flex-col bg-card">
-      <div className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border/80 bg-muted/50 px-3">
-        <h2 className="text-sm font-semibold text-foreground">{t('designer.templatesTab.title')}</h2>
-        <span className="rounded-full bg-secondary/80 px-2 py-0.5 text-3xs font-medium text-foreground/80">
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
+        <h2 className="text-base font-semibold text-foreground">{t('designer.templatesTab.title')}</h2>
+        <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium tabular-nums text-muted-foreground">
           {LAYOUT_TEMPLATES.length}
         </span>
       </div>
 
-      <div className="shrink-0 border-b border-border/80 p-2.5">
+      <div className="shrink-0 border-b border-border px-4 py-3">
         <div className="relative">
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t('designer.templatesTab.searchPlaceholder')}
             aria-label={t('designer.templatesTab.searchPlaceholder')}
-            startIcon={<Search size={13} />}
-            className="h-8 pl-8 pr-8 text-xs"
+            startIcon={<Search size={15} />}
+            className="pr-8 text-xs"
           />
           {search && (
             <Button
@@ -149,10 +159,10 @@ export function ProjectTemplatesTab({
             </Button>
           )}
         </div>
-        <p className="mt-2 px-0.5 text-2xs text-muted-foreground">{t('designer.templatesTab.hint')}</p>
+        <p className="mt-2 px-0.5 text-2xs leading-snug text-muted-foreground">{t('designer.templatesTab.hint')}</p>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-3 pb-8">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 pb-8">
         {groups.length === 0 ? (
           <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-2xs text-muted-foreground">
             {t('designer.templatesTab.noMatch')}
@@ -160,37 +170,77 @@ export function ProjectTemplatesTab({
         ) : (
           groups.map((group) => (
             <section key={group.id} aria-label={group.title} className="space-y-2">
-              <div className="sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-card/90 px-4 py-1 text-xs font-semibold text-foreground backdrop-blur">
+              <div
+                hidden={groups.length < 2}
+                className="sticky top-0 z-10 -mx-4 flex items-center gap-2 bg-card/90 px-4 py-1 text-xs font-semibold text-foreground backdrop-blur"
+              >
                 <span>{group.title}</span>
                 <span className="ml-auto font-mono font-medium text-muted-foreground">{group.items.length}</span>
               </div>
               <div className="grid grid-cols-1 gap-2.5">
                 {group.items.map((template) => {
                   const name = t(`designer.templates.items.${template.key}.name`)
-                  const Icon = template.icon
                   const size = sizeOf(template)
                   return (
                     <div
                       key={template.key}
-                      className="group/card min-w-0 overflow-hidden rounded-lg border border-border bg-card shadow-xs transition hover:border-primary hover:shadow-md"
+                      className="group/card min-w-0 rounded-lg border border-border bg-card p-3 transition-colors duration-150 hover:border-primary/40"
                     >
+                      <div className="mb-2.5 flex items-center gap-2">
+                        <p className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{name}</p>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              className="shrink-0 text-muted-foreground"
+                              aria-label={t('common.actions')}
+                              title={t('common.actions')}
+                            >
+                              <MoreVertical size={15} aria-hidden="true" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuItem onSelect={() => setPreviewKey(template.key)}>
+                              <Maximize2 size={14} aria-hidden="true" />
+                              {t('designer.templatesTab.previewNamed', { name: '' }).trim()}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem disabled={disabled} onSelect={() => insert(template.key)}>
+                              <Plus size={14} aria-hidden="true" />
+                              {t('designer.templatesTab.insert')}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel className="text-2xs text-muted-foreground">
+                              {t('designer.templates.theme')}
+                            </DropdownMenuLabel>
+                            <DropdownMenuRadioGroup
+                              value={themeOf(template.key)}
+                              onValueChange={(value) =>
+                                setThemes((current) => ({ ...current, [template.key]: value as LayoutTemplateTheme }))
+                              }
+                            >
+                              <DropdownMenuRadioItem value="light">
+                                {t('designer.templates.light')}
+                              </DropdownMenuRadioItem>
+                              <DropdownMenuRadioItem value="dark">{t('designer.templates.dark')}</DropdownMenuRadioItem>
+                            </DropdownMenuRadioGroup>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                       {/* The live thumbnail contains widget buttons, so the card button is an overlay, not its parent. */}
-                      <div className="relative">
-                        <div
-                          className={cn(
-                            'w-full p-2',
-                            themeOf(template.key) === 'dark'
-                              ? 'bg-black/90'
-                              : 'bg-gradient-to-br from-muted to-border/70',
-                          )}
-                        >
-                          <LayoutTemplatePreview
-                            templateKey={template.key}
-                            theme={themeOf(template.key)}
-                            size={size}
-                            maxHeight={150}
-                          />
-                        </div>
+                      <div
+                        className={cn(
+                          'relative flex h-24 items-center overflow-hidden rounded-md px-2',
+                          themeOf(template.key) === 'dark' ? 'bg-black/90' : 'bg-muted',
+                        )}
+                      >
+                        <LayoutTemplatePreview
+                          templateKey={template.key}
+                          theme={themeOf(template.key)}
+                          size={size}
+                          maxHeight={84}
+                        />
                         <Button
                           type="button"
                           variant="ghost"
@@ -208,21 +258,12 @@ export function ProjectTemplatesTab({
                           </span>
                         </Button>
                       </div>
-                      <div className="flex items-start gap-2 border-t border-border/70 px-2.5 py-2">
-                        <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                          <Icon size={13} aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-semibold text-foreground">{name}</p>
-                          <p className="line-clamp-2 text-2xs leading-snug text-muted-foreground">
-                            {t(`designer.templates.items.${template.key}.description`)}
-                          </p>
-                          <p className="mt-1 font-mono text-3xs text-muted-foreground">
-                            {t('designer.templatesTab.sizeLabel', size)}
-                          </p>
-                        </div>
-                        {themeControl(template.key, true)}
-                      </div>
+                      <p className="mt-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground">
+                        {t(`designer.templates.items.${template.key}.description`)}
+                      </p>
+                      <p className="mt-1 text-2xs tabular-nums text-muted-foreground">
+                        {t('designer.templatesTab.sizeLabel', size)}
+                      </p>
                     </div>
                   )
                 })}

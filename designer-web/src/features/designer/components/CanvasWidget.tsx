@@ -197,6 +197,8 @@ function CanvasWidgetComponent({
         zIndex,
         cursor: handActive ? 'inherit' : widget.locked ? 'not-allowed' : isFocused || selected ? 'move' : 'default',
         contentVisibility: cull && !selected ? 'auto' : undefined,
+        // The selection outline stays 1 screen pixel at every zoom (the widget is scaled with the stage).
+        outlineWidth: selected && !isFocused ? 1 / zoom : undefined,
       }}
       className={
         isFocused
@@ -461,10 +463,10 @@ function CanvasWidgetComponent({
             className={`absolute z-10 min-h-0 touch-none rounded-sm border border-background bg-primary p-0 hover:bg-primary ${handle.className}`}
             style={{
               cursor: handle.cursor,
-              width: 10 / zoom,
-              height: 10 / zoom,
+              width: 8 / zoom,
+              height: 8 / zoom,
               borderWidth: 1 / zoom,
-              borderRadius: 2 / zoom,
+              borderRadius: 1 / zoom,
             }}
           />
         ))}

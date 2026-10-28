@@ -8,6 +8,7 @@
 **/.env.*
 !**/.env.example
 **/.local
+**/.cad-venv
 **/uploads
 **/storage
 .git

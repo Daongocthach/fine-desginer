@@ -74,6 +74,94 @@ Component chỉ dùng ở một feature nằm trong feature đó. Primitive tái
 
 Khi thêm widget, đồng bộ type, palette, registry, property panel, binding/action, locale và contract backend. Khi sửa UI, chạy các kiểm tra trong [AGENTS.md](AGENTS.md) và kiểm tra trạng thái tương tác liên quan.
 
+## Trình thiết kế (editor chrome)
+
+Hướng Material Design 3 cho khung trình thiết kế (`src/features/designer/`, `src/layouts/DesignerLayout.tsx`): giao diện sạch, gọn, canvas là trọng tâm. Dùng viền mảnh và bề mặt tông nhạt thay cho bóng đổ; màu primary chỉ dành cho trạng thái chọn/active. Không thêm gradient, icon trang trí lớn, bóng đổ trên mọi khối hay khoảng trống thừa trong panel thuộc tính. Phần này ánh xạ đặc tả vào token/class sẵn có; không viết hex hay `rounded-[...]` trong component.
+
+### Màu (theme sáng, `globals.css`)
+
+| Vai trò M3 | Token | Giá trị |
+| --- | --- | --- |
+| Primary / On primary | `primary` / `primary-foreground` | `#2563eb` / `#ffffff` |
+| Primary container (nền mục chọn) | `bg-primary/8` – `bg-primary/10` | ≈ `#eff6ff` |
+| Background (vùng làm việc) | `background` | `#f5f7fa` |
+| Surface (header, menu, sidebar, card) | `card` | `#ffffff` |
+| Surface container (canvas workspace, chip, thumbnail) | `muted`, `secondary` | `#f1f4f9` |
+| Surface container high (hover) | `accent` | `#e8edf5` |
+| On surface / On surface variant | `foreground` / `muted-foreground` | `#182230` / `#64748b` |
+| Outline (viền input) | `input` | `#d8e0ea` |
+| Outline variant (viền panel, card, divider) | `border` | `#e2e8f0` |
+| Ruler, status bar | `field-hover` | `#f8fafc` |
+| Error | `destructive` | `#dc2626` |
+| Success / Warning | `success` / `warning` | `#15803d` / `#b45309` |
+
+Success và warning đậm hơn bảng M3 gốc (`#16a34a`, `#d97706`) một bậc để chữ `text-success`/`text-warning` trên nền trắng đạt tương phản AA. Theme tối giữ bộ token `.dark` hiện có; nội dung canvas dùng `hmi-*`, không theo theme app.
+
+### Chữ
+
+Font Inter (đã đóng gói). Trong trình thiết kế `<html>` có class `designer-type-scale`: `text-3xs` 12px, `text-2xs` 13px, `text-xs` 14px, `text-sm` 15px; canvas trả về thang runtime. Vì vậy:
+
+| Thành phần | Class |
+| --- | --- |
+| Tên dự án | `text-base font-semibold` |
+| Tiêu đề panel | `text-sm`–`text-base font-semibold` |
+| Nhãn menu điều hướng | `text-xs font-medium` |
+| Tiêu đề group inspector, tên widget, tab inspector | `text-sm font-semibold` |
+| Nhãn thuộc tính | `INSPECTOR_LABEL_CLASS` (`text-2xs font-medium`) |
+| Chữ trong input | `text-xs` |
+| Status bar | `text-xs` |
+| Hint, kích thước template | `text-2xs` |
+
+### Bố cục
+
+```text
+Header 56px (h-14)            ← back · logo · dự án > màn hình | Simulator · lưu · avatar · menu
+Menu điều hướng 48px (h-12)   ← cuộn ngang khi thiếu chỗ, mũi tên chỉ hiện khi tràn
+Panel trái 320px | Canvas (co giãn) | Inspector phải 340px   ← kéo đổi rộng, cuộn độc lập, thu gọn được
+Status bar 56px (h-14)
+```
+
+- Header và menu nền `bg-card`, ngăn bằng `border-b border-border`, không bóng đổ. Icon button 36px (`size="icon"`), icon 16–18px; nút ghost chỉ có nền khi hover.
+- Mục menu: `Button variant="ghost"` cao 36px, icon 16px. Mục active: chữ/icon `text-primary`, nền `bg-primary/8`, gạch dưới 2px `bg-primary` sát đáy menu, bo `rounded-b-none` (8px trên). Mục khác `text-muted-foreground`, nền trong suốt.
+- Panel trái và phải nền `bg-card`, ngăn canvas bằng viền 1px, không bóng đổ. Không thêm khoảng hở giữa các vùng.
+
+### Panel trái (màn hình, layout template, widget)
+
+- Header panel `h-12 px-4 border-b` (tab Layout templates `h-14`, tiêu đề `text-base`): tiêu đề `text-sm font-semibold` + badge đếm `rounded-full bg-muted text-2xs text-muted-foreground`.
+- Ô tìm kiếm: `Input` mặc định (36px, `rounded-lg`, `startIcon`), vùng chứa `px-4 py-3 border-b`.
+- Card template: hàng tên `text-sm font-semibold` + nút ⋮ (xem trước, chèn, chọn theme sáng/tối) → thumbnail `h-24` → mô tả `text-xs` → kích thước `text-2xs`. Khung `rounded-lg border border-border bg-card p-3`, không bóng; hover `border-primary/40`; đang chọn `border-primary` (có thể thêm `bg-primary/5`). Thumbnail `rounded-md bg-muted`, giữ tỉ lệ, không kéo giãn. Khoảng cách card `gap-2.5`.
+- Chip lọc (nếu có): `Chip`/`Button size="xs"`, nền `bg-muted`, active `variant="default"`.
+
+### Canvas
+
+- Vùng làm việc `bg-muted`; bề mặt màn hình nền theo cấu hình màn hình, `border border-border shadow-md`, căn giữa khi vừa, cuộn/zoom khi lớn hơn viewport.
+- Lưới nhạt, ẩn khi một ô lưới < 4px trên màn hình; bật/tắt bằng thiết lập lưới. Lưới không được lấn át widget.
+- Thước `bg-background text-muted-foreground`, chữ `text-3xs`, vạch mảnh, tô nhẹ vùng toạ độ của vùng chọn.
+- Vùng chọn: viền 1px `outline-primary` (bù zoom bằng `outlineWidth: 1 / zoom`), tay nắm resize vuông 8px nền `bg-primary` viền `border-background`, tay nắm xoay tròn phía trên. Container đang focus dùng viền 2px (nét đứt cho container). Không dùng viền dày hay tay nắm lớn.
+- Kích thước tay nắm, độ dày viền và mọi giá trị hình học tính theo zoom bằng inline style; không đổi toạ độ/geometry widget để làm đẹp.
+
+### Toolbar nổi và status bar
+
+- Toolbar nổi đáy canvas: `h-14 rounded-xl border border-border bg-card px-2 shadow-md`, nút `size="icon-lg"` (40px), icon 18px, công cụ đang dùng `variant="default"`. Thứ tự: chọn · kéo · vừa màn hình | hoàn tác · làm lại | nhân bản · xoá | phím tắt · ngôn ngữ thiết kế. Nhóm công cụ ngăn bằng `h-6 w-px bg-border`. Thao tác ít dùng để trong menu.
+- Status bar: `h-14 border-t border-border bg-field-hover px-5 text-xs` (điện thoại `h-9`). Thứ tự: kích thước · lưới · số widget (ngăn bằng vạch dọc) → công tắc Smart Guides, Thước (`Switch size="sm"` kèm nhãn) → nhóm zoom (`− 52% +` trong khung `h-9 rounded-lg border bg-card`, phần trăm `text-sm font-semibold tabular-nums`) → nút vừa màn hình (`variant="outline" size="icon"`).
+
+### Inspector phải
+
+- Tab Thiết kế/Dữ liệu/Lớp: cao 48px (`h-12`), chữ `text-sm`, chia đều, chữ giữa; active `text-primary` + gạch dưới 2px; còn lại `text-muted-foreground`.
+- Header đối tượng chọn `h-14 pl-4 border-b bg-card`: icon loại widget trong ô `size-8 bg-primary/10`, tên `text-sm font-semibold` (sửa tại chỗ), hiện/ẩn, khoá, menu thêm.
+- Group là card trên nền `bg-muted` (`InspectorCardList`): `rounded-lg border border-border bg-card`, không bóng, header 44px `text-sm font-semibold`, nội dung `px-3.5 pt-3 pb-4`, khoảng cách group 8px (`space-y-2`).
+- Control: field 34px (`INSPECTOR_FIELD_CLASS`), select cùng chiều cao/viền, `Switch size="sm"` (tắt: xám, bật: primary), `SegmentedControl` cho lựa chọn loại trừ (X/Y/Z), nhóm nút căn chỉnh gọn có tooltip. Cặp thuộc tính (X/Y, W/H) dùng `INSPECTOR_PAIR_CLASS`; đơn vị là hậu tố trong field.
+- Tab Lớp: ô tìm kiếm, mở/thu gọn, icon + tên + hiện/ẩn + khoá; dòng chọn nền `bg-primary/12`, tên `font-semibold`; không kẻ viền giữa các dòng.
+- Tab Dữ liệu: nguồn dữ liệu, gắn tag, định dạng giá trị, ngôn ngữ, sự kiện, quyền truy cập; cùng kiểu section và control với tab Thiết kế; lỗi hiện ngay cạnh field.
+
+### Bo góc, bóng, trạng thái
+
+- Bo góc: control nhỏ `rounded-md`, input/nút/card `rounded-lg`, toolbar nổi `rounded-xl`, dialog `rounded-2xl`. Không dùng nút dạng pill trừ badge/chip trạng thái.
+- Bóng: header, sidebar, card template không bóng; canvas và toolbar nổi `shadow-md`; dialog bóng đậm hơn.
+- Mọi control cần đủ trạng thái default, hover (đổi bề mặt nhẹ: `hover:bg-accent`), focus (vòng `ring-ring`), active/selected, disabled, loading, error. Transition 120–180ms (`duration-150`) cho màu, nền, viền, opacity; không animation gây phân tâm khi thao tác chính xác.
+- Responsive: desktop trước. Dưới `md` panel trái/phải thành bottom sheet có tab bar, menu cuộn ngang không tràn trang, canvas vẫn là vùng chính, không thu nhỏ cả giao diện desktop.
+- Accessibility: nút chỉ có icon có `aria-label` + `title`, trạng thái không chỉ truyền bằng màu (kèm chữ/icon), tay nắm và control nhỏ vẫn đủ vùng bấm.
+
 ## Inspector (tab Thiết kế)
 
 Áp dụng cho panel bên phải của designer (`src/features/designer/components/inspector/`). Hằng class dùng chung nằm trong `inspector/inspector-styles.ts`; không viết lại class nhãn hay field trong từng file.

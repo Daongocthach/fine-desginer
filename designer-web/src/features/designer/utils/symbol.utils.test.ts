@@ -170,8 +170,10 @@ describe('designer preferences and shortcuts', () => {
   })
 
   it('moves a never-resized left panel to the current default width', () => {
-    expect(parseDesignerPreferences(JSON.stringify({ leftPanelWidth: 300 })).leftPanelWidth).toBe(260)
-    expect(parseDesignerPreferences(JSON.stringify({ leftPanelWidth: 320 })).leftPanelWidth).toBe(320)
+    expect(parseDesignerPreferences(JSON.stringify({ leftPanelWidth: 300 })).leftPanelWidth).toBe(320)
+    expect(parseDesignerPreferences(JSON.stringify({ leftPanelWidth: 260 })).leftPanelWidth).toBe(320)
+    expect(parseDesignerPreferences(JSON.stringify({ leftPanelWidth: 330 })).leftPanelWidth).toBe(330)
+    expect(parseDesignerPreferences(JSON.stringify({ rightSidebarWidth: 300 })).rightSidebarWidth).toBe(340)
   })
 
   it('formats shortcuts per platform', () => {

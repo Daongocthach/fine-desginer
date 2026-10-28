@@ -49,7 +49,10 @@ export function TagWatchPanel({ projectId }: { projectId: string }) {
   return (
     <section
       aria-label={t('tagWatch.title')}
-      className={cn('flex min-h-0 shrink-0 flex-col border-t border-border bg-background', collapsed ? 'h-10' : 'h-56')}
+      className={cn(
+        'flex min-h-0 shrink-0 flex-col border-t border-border bg-background',
+        collapsed ? 'h-10' : tags.length > 0 && 'h-56',
+      )}
     >
       <header className="flex h-9 shrink-0 items-center gap-2 border-b border-border/60 px-3">
         <h3 className="min-w-0 flex-1 truncate text-2xs font-semibold">

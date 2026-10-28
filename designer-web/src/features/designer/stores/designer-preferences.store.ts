@@ -24,12 +24,13 @@ export interface DesignerPreferences {
 export type ScreensView = 'grid' | 'list'
 
 export const SIDEBAR_WIDTH_LIMITS = {
-  left: { min: 220, max: 560, default: 260 },
-  right: { min: 260, max: 560, default: 300 },
+  left: { min: 220, max: 560, default: 320 },
+  right: { min: 260, max: 560, default: 340 },
 } as const
 
-/** Earlier default left width: a stored value equal to it was never resized, so the current default applies. */
-const PREVIOUS_LEFT_DEFAULT = 300
+/** Earlier default widths: a stored value equal to one was never resized, so the current default applies. */
+const PREVIOUS_LEFT_DEFAULTS: readonly unknown[] = [300, 260]
+const PREVIOUS_RIGHT_DEFAULTS: readonly unknown[] = [300]
 
 const RECENT_LIMIT = 6
 
@@ -92,13 +93,13 @@ export function parseDesignerPreferences(raw: string | null): DesignerPreference
     leftSidebarTab: parseSidebarTab(parsed.leftSidebarTab),
     rightSidebarOpen: bool('rightSidebarOpen'),
     leftPanelWidth: clamp(
-      parsed.leftPanelWidth === PREVIOUS_LEFT_DEFAULT ? undefined : parsed.leftPanelWidth,
+      PREVIOUS_LEFT_DEFAULTS.includes(parsed.leftPanelWidth) ? undefined : parsed.leftPanelWidth,
       SIDEBAR_WIDTH_LIMITS.left.min,
       SIDEBAR_WIDTH_LIMITS.left.max,
       SIDEBAR_WIDTH_LIMITS.left.default,
     ),
     rightSidebarWidth: clamp(
-      parsed.rightSidebarWidth,
+      PREVIOUS_RIGHT_DEFAULTS.includes(parsed.rightSidebarWidth) ? undefined : parsed.rightSidebarWidth,
       SIDEBAR_WIDTH_LIMITS.right.min,
       SIDEBAR_WIDTH_LIMITS.right.max,
       SIDEBAR_WIDTH_LIMITS.right.default,

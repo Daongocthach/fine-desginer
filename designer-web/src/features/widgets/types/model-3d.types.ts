@@ -2,7 +2,7 @@
 export type Model3DFormat = 'glb' | 'stl' | 'obj'
 
 /** Axis that points up in the model file: glTF is Y-up, most STL/OBJ exports from CAD are Z-up. */
-export type Model3DUpAxis = 'Y' | 'Z'
+export type Model3DUpAxis = 'X' | 'Y' | 'Z'
 
 /** Triangulation detail of a STEP/IGES/BREP upload. */
 export type Model3DQuality = 'low' | 'medium' | 'high'
@@ -55,6 +55,10 @@ export interface Model3DSettings {
   modelName: string
   modelFormat: Model3DFormat
   upAxis: Model3DUpAxis
+  /** Additional model rotation in degrees, after correcting its up axis. */
+  modelRotation: [number, number, number]
+  /** Ground translation, as percentages of the model's largest dimension. */
+  gridOffset: [number, number, number]
   showGrid: boolean
   /** Runtime: the operator can rotate/zoom/pan. */
   allowOrbit: boolean

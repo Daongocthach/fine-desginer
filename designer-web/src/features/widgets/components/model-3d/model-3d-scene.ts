@@ -33,8 +33,10 @@ import type {
   Model3DPartStyle,
   Model3DPartValues,
   Model3DUpAxis,
+  Model3DSettings,
   Model3DView,
 } from '../../types'
+import { groundPosition, modelOrientation } from './model-3d-placement'
 
 const VIEW_DIRECTIONS: Record<Model3DView, [number, number, number]> = {
   front: [0, 0, 1],
@@ -125,6 +127,8 @@ export class Model3DScene {
   private lastFrameTime = 0
   private highlight?: BoxHelper
   private radius = EMPTY_SIZE / 2
+  private modelSize = EMPTY_SIZE
+  private gridOffset: Model3DSettings['gridOffset'] = [0, 0, 0]
   private wireframe = false
   private autoRotate = false
   private frame = 0
@@ -221,11 +225,17 @@ export class Model3DScene {
     this.layout()
   }
 
-  setUpAxis(axis: Model3DUpAxis) {
-    const x = axis === 'Z' ? -Math.PI / 2 : 0
-    if (this.pivot.rotation.x === x) return
-    this.pivot.rotation.x = x
+  setOrientation(axis: Model3DUpAxis, rotation: Model3DSettings['modelRotation']) {
+    const orientation = modelOrientation(axis, rotation)
+    if (this.pivot.quaternion.angleTo(orientation) < 1e-10) return
+    this.pivot.quaternion.copy(orientation)
     this.layout()
+  }
+
+  setGroundOffset(offset: Model3DSettings['gridOffset']) {
+    this.gridOffset = offset
+    this.grid.position.copy(groundPosition(offset, this.modelSize))
+    this.requestRender()
   }
 
   setGridVisible(visible: boolean) {
@@ -457,7 +467,9 @@ export class Model3DScene {
       this.radius = EMPTY_SIZE / 2
       this.target.set(0, 0, 0)
     }
+    this.modelSize = size
     this.buildGrid(niceSize(size * 1.5))
+    this.setGroundOffset(this.gridOffset)
     this.camera.near = this.radius / 100
     this.camera.far = this.radius * 200
     this.camera.updateProjectionMatrix()

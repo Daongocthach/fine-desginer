@@ -13,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import {
   Check,
+  CopyPlus,
   Hand,
   Keyboard,
   Languages,
@@ -23,10 +24,13 @@ import {
   Plus,
   Redo2,
   Ruler,
+  Scan,
+  Trash2,
   Undo2,
 } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/common/components/ui/button'
+import { Switch } from '@/common/components/ui/switch'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -2394,87 +2398,125 @@ export function DesignerCanvas({
   return (
     <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-muted">
       <div
-        className="absolute bottom-12 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-border bg-background/95 p-1.5 shadow-lg"
+        className="absolute bottom-19 left-1/2 z-40 flex h-14 -translate-x-1/2 items-center gap-1.5 rounded-xl border border-border bg-card px-2 shadow-md"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <Button
           type="button"
-          size="icon"
+          size="icon-lg"
           variant={tool === 'pointer' ? 'default' : 'ghost'}
-          className="h-8 w-8"
+
           aria-label={t('designer.canvas.pointerTool')}
           title={t('designer.canvas.pointerToolTitle')}
           onClick={() => setTool('pointer')}
         >
-          <MousePointer2 size={15} />
+          <MousePointer2 size={18} />
         </Button>
         <Button
           type="button"
-          size="icon"
+          size="icon-lg"
           variant={tool === 'hand' ? 'default' : 'ghost'}
-          className="h-8 w-8"
+
           aria-label={t('designer.canvas.handTool')}
           title={t('designer.canvas.handToolTitle')}
           onClick={() => setTool('hand')}
         >
-          <Hand size={15} />
+          <Hand size={18} />
         </Button>
-        <div className="mx-0.5 w-px self-stretch bg-border" aria-hidden="true" />
         <Button
           type="button"
-          size="icon"
+          size="icon-lg"
           variant="ghost"
-          className="h-8 w-8"
+          onClick={handleFitToWindow}
+          disabled={!screen}
+          aria-label={t('designer.canvas.fitToWindow')}
+          title={`${t('designer.canvas.fitToWindow')} (${formatShortcut(['shift', '1'])})`}
+        >
+          <Scan size={18} />
+        </Button>
+        <div className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
+        <Button
+          type="button"
+          size="icon-lg"
+          variant="ghost"
+
           onClick={actions.undo}
           disabled={!state.canUndo}
           aria-label={t('designerHeader.undo')}
           title={`${t('designerHeader.undo')} (${formatShortcut(['mod', 'Z'])})`}
         >
-          <Undo2 size={15} />
+          <Undo2 size={18} />
         </Button>
         <Button
           type="button"
-          size="icon"
+          size="icon-lg"
           variant="ghost"
-          className="h-8 w-8"
+
           onClick={actions.redo}
           disabled={!state.canRedo}
           aria-label={t('designerHeader.redo')}
           title={`${t('designerHeader.redo')} (${formatShortcut(['mod', 'shift', 'Z'])})`}
         >
-          <Redo2 size={15} />
+          <Redo2 size={18} />
         </Button>
+        {commands && (
+          <>
+            <div className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
+            <Button
+              type="button"
+              size="icon-lg"
+              variant="ghost"
+              onClick={commands.duplicate}
+              disabled={state.selectedIds.length === 0}
+              aria-label={t('designer.canvas.duplicate')}
+              title={`${t('designer.canvas.duplicate')} (${formatShortcut(['mod', 'D'])})`}
+            >
+              <CopyPlus size={18} />
+            </Button>
+            <Button
+              type="button"
+              size="icon-lg"
+              variant="ghost"
+              onClick={commands.deleteSelection}
+              disabled={state.selectedIds.length === 0}
+              aria-label={t('designer.canvas.delete')}
+              title={`${t('designer.canvas.delete')} (⌫)`}
+            >
+              <Trash2 size={18} />
+            </Button>
+          </>
+        )}
         {onShowShortcuts && (
           <Button
             type="button"
-            size="icon"
+            size="icon-lg"
             variant="ghost"
-            className="h-8 w-8"
+
             onClick={onShowShortcuts}
             aria-label={t('designer.shortcuts.title')}
             title={`${t('designer.shortcuts.title')} (?)`}
           >
-            <Keyboard size={15} />
+            <Keyboard size={18} />
           </Button>
         )}
 
         {locale && projectLanguages && projectLanguages.length > 0 && (
           <>
-            <div className="mx-0.5 w-px self-stretch bg-border" aria-hidden="true" />
+            <div className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
-                  size="icon"
+                  size="icon-lg"
                   variant="ghost"
-                  className="h-8 w-8"
+
                   disabled={localeSwitchPending}
                   title={t('designer.canvas.designLanguageTitle', {
                     language: projectLanguages.find((l) => l.locale === locale)?.displayName ?? locale,
                   })}
                   aria-label={t('designer.canvas.changeDesignLanguage')}
                 >
-                  <Languages size={15} />
+                  <Languages size={18} />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="center" side="top" className="min-w-[170px] p-1 shadow-lg">
@@ -2583,7 +2625,7 @@ export function DesignerCanvas({
                         : 'none',
                     backgroundSize: `${state.gridSize}px ${state.gridSize}px`,
                   }}
-                  className="absolute left-0 top-0 overflow-hidden border border-border shadow-2xl"
+                  className="absolute left-0 top-0 overflow-hidden border border-border shadow-md"
                 >
                   {!runtime && (
                     <MasterScreenUnderlay
@@ -2632,10 +2674,10 @@ export function DesignerCanvas({
                           className={`pointer-events-auto absolute z-10 min-h-0 touch-none rounded-sm border border-background bg-primary p-0 hover:bg-primary ${handle.className}`}
                           style={{
                             cursor: handle.cursor,
-                            width: 10 / state.zoom,
-                            height: 10 / state.zoom,
+                            width: 8 / state.zoom,
+                            height: 8 / state.zoom,
                             borderWidth: 1 / state.zoom,
-                            borderRadius: 2 / state.zoom,
+                            borderRadius: 1 / state.zoom,
                           }}
                         />
                       ))}
@@ -2672,97 +2714,106 @@ export function DesignerCanvas({
         </div>
       </div>
 
-      <footer className="flex h-[calc(2.25rem+env(safe-area-inset-bottom,0px))] shrink-0 items-center justify-between gap-2 border-t border-border bg-background px-4 pb-[env(safe-area-inset-bottom,0px)] text-2xs text-muted-foreground">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate">
-            {screen ? `${screen.width} × ${screen.height}` : '—'} ·{' '}
-            {t('designer.canvas.gridSize', { size: state.gridSize })}
-            {state.widgets.length > 0 && ` · ${t('designer.tools.widgetCount', { count: state.widgets.length })}`}
+      {/* Phones: the tab bar under the canvas pads the bottom safe area instead. */}
+      <footer className="flex h-[calc(3.5rem+env(safe-area-inset-bottom,0px))] shrink-0 items-center justify-between gap-3 border-t border-border bg-field-hover px-5 pb-[env(safe-area-inset-bottom,0px)] text-xs text-muted-foreground max-md:h-9 max-md:px-2 max-md:pb-0 max-md:text-2xs">
+        <div className="flex min-w-0 items-center gap-5">
+          <span className="flex min-w-0 items-center gap-3 truncate">
+            <span>{screen ? `${screen.width} × ${screen.height}` : '—'}</span>
+            <span className="h-4 w-px bg-border" aria-hidden="true" />
+            <span>{t('designer.canvas.gridSize', { size: state.gridSize })}</span>
+            {state.widgets.length > 0 && (
+              <>
+                <span className="h-4 w-px bg-border" aria-hidden="true" />
+                <span>{t('designer.tools.widgetCount', { count: state.widgets.length })}</span>
+              </>
+            )}
           </span>
-          <Button
-            type="button"
-            variant={smartGuidesEnabled ? 'secondary' : 'ghost'}
-            size="sm"
-            aria-pressed={smartGuidesEnabled}
-            onClick={() => setPreference('smartGuides', !smartGuidesEnabled)}
-            className="h-6 gap-1 px-2 text-2xs font-medium"
+          <label
+            className="flex shrink-0 items-center gap-2 text-foreground/80 max-md:hidden"
             title={t('designer.canvas.smartGuidesToggle')}
           >
-            <Magnet size={12} />
-            <span>{smartGuidesEnabled ? t('designer.canvas.smartGuidesOn') : t('designer.canvas.smartGuidesOff')}</span>
-          </Button>
+            <Magnet size={15} className="text-muted-foreground" aria-hidden="true" />
+            {t('designer.canvas.smartGuides')}
+            <Switch
+              size="sm"
+              checked={smartGuidesEnabled}
+              onCheckedChange={(checked) => setPreference('smartGuides', checked)}
+            />
+          </label>
+          <label
+            className="flex shrink-0 items-center gap-2 text-foreground/80 max-md:hidden"
+            title={t('designer.tools.rulersToggle')}
+          >
+            <Ruler size={15} className="text-muted-foreground" aria-hidden="true" />
+            {t('designer.tools.rulers')}
+            <Switch
+              size="sm"
+              checked={showRulers}
+              onCheckedChange={(checked) => setPreference('showRulers', checked)}
+            />
+          </label>
           {runtime && forcedCount > 0 && (
             <Button
               type="button"
               variant="secondary"
-              size="sm"
+              size="xs"
               onClick={simulatorOverrides.clear}
-              className="h-6 gap-1 px-2 text-2xs font-medium text-warning"
+              className="text-2xs text-warning"
               title={t('designer.binding.releaseAllForced')}
             >
               {t('designer.binding.forcedCount', { count: forcedCount })}
             </Button>
           )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="flex h-9 items-center rounded-lg border border-border bg-card max-md:h-7">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="rounded-r-none max-md:size-7"
+              aria-label={t('designer.zoomOut')}
+              title={`${t('designer.zoomOut')} (${formatShortcut(['mod', '−'])})`}
+              disabled={state.zoom <= MIN_ZOOM}
+              onClick={() => (commands ? commands.zoomOut() : actions.setZoom(state.zoom - 0.25))}
+            >
+              <Minus size={16} />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-full w-16 rounded-none px-1 text-sm font-semibold tabular-nums text-foreground"
+              aria-label={t('designer.shortcuts.zoomReset')}
+              title={`${t('designer.shortcuts.zoomReset')} (${formatShortcut(['mod', '0'])})`}
+              onClick={() => actions.setZoom(1)}
+            >
+              {Math.round(state.zoom * 100)}%
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="rounded-l-none max-md:size-7"
+              aria-label={t('designer.zoomIn')}
+              title={`${t('designer.zoomIn')} (${formatShortcut(['mod', '+'])})`}
+              disabled={state.zoom >= MAX_ZOOM}
+              onClick={() => (commands ? commands.zoomIn() : actions.setZoom(state.zoom + 0.25))}
+            >
+              <Plus size={16} />
+            </Button>
+          </div>
           <Button
             type="button"
-            variant={showRulers ? 'secondary' : 'ghost'}
-            size="sm"
-            aria-pressed={showRulers}
-            onClick={() => setPreference('showRulers', !showRulers)}
-            className="h-6 gap-1 px-2 text-2xs font-medium"
-            title={t('designer.tools.rulersToggle')}
-          >
-            <Ruler size={12} />
-            <span>{t('designer.tools.rulers')}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
+            variant="outline"
+            size="icon"
+            className="max-md:size-7"
             onClick={handleFitToWindow}
             disabled={!screen}
-            className="h-6 gap-1 px-2 text-2xs font-medium"
+            aria-label={t('designer.canvas.fitToWindow')}
             title={`${t('designer.canvas.fitToWindow')} (${formatShortcut(['shift', '1'])})`}
           >
-            <Maximize2 size={12} />
-            <span>{t('designer.canvas.fitToWindow')}</span>
-          </Button>
-        </div>
-        <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6"
-            aria-label={t('designer.zoomOut')}
-            title={`${t('designer.zoomOut')} (${formatShortcut(['mod', '−'])})`}
-            disabled={state.zoom <= MIN_ZOOM}
-            onClick={() => (commands ? commands.zoomOut() : actions.setZoom(state.zoom - 0.25))}
-          >
-            <Minus size={13} />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-6 w-12 px-1 font-mono text-2xs font-medium text-foreground"
-            aria-label={t('designer.shortcuts.zoomReset')}
-            title={`${t('designer.shortcuts.zoomReset')} (${formatShortcut(['mod', '0'])})`}
-            onClick={() => actions.setZoom(1)}
-          >
-            {Math.round(state.zoom * 100)}%
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6"
-            aria-label={t('designer.zoomIn')}
-            title={`${t('designer.zoomIn')} (${formatShortcut(['mod', '+'])})`}
-            disabled={state.zoom >= MAX_ZOOM}
-            onClick={() => (commands ? commands.zoomIn() : actions.setZoom(state.zoom + 0.25))}
-          >
-            <Plus size={13} />
+            <Maximize2 size={16} />
           </Button>
         </div>
       </footer>

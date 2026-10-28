@@ -20,20 +20,27 @@ const TAB_ORDER: RightSidebarTab[] = ['design', 'operation', 'layers']
  * open/closed state of the inspector groups. Both live as long as the
  * `DesignerProvider` of the screen (the sidebar is only hidden when closed),
  * so changing the selection, switching tabs or reopening the sidebar keeps
- * them; another screen starts over.
+ * them; another screen starts over. Pass `tab`/`onTabChange` to control the
+ * tab from outside (the phone tab bar opens Layers directly).
  */
 export function DesignerRightSidebar({
   renderInspector,
   onClose,
   onZoomToWidget,
+  tab: tabProp,
+  onTabChange,
 }: {
   /** Content of the Design and Operation tabs for the current selection. */
   renderInspector: (tab: InspectorTab) => ReactNode
   onClose: () => void
   onZoomToWidget?: (widgetId: string) => void
+  tab?: RightSidebarTab
+  onTabChange?: (tab: RightSidebarTab) => void
 }) {
   const { t } = useTranslation()
-  const [tab, setTab] = useState<RightSidebarTab>('design')
+  const [ownTab, setOwnTab] = useState<RightSidebarTab>('design')
+  const tab = tabProp ?? ownTab
+  const setTab = onTabChange ?? setOwnTab
   const selectedWidget = useDesignerStore(selectSelectedWidget)
   const isTableWidget = selectedWidget?.type.toUpperCase() === 'TAG_TABLE'
   const tabOrder = isTableWidget ? TAB_ORDER.filter((id) => id !== 'operation') : TAB_ORDER
@@ -49,7 +56,7 @@ export function DesignerRightSidebar({
       window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
       window.removeEventListener(FOCUS_CHART_SERIES_EVENT, handleFocusTemplate)
     }
-  }, [])
+  }, [setTab])
   const sections = useInspectorSectionsState()
   const labels: Record<RightSidebarTab, string> = {
     design: t('designer.rightSidebar.design'),
@@ -63,7 +70,7 @@ export function DesignerRightSidebar({
         variant="ghost"
         size="icon"
         onClick={onClose}
-        className="absolute right-full top-1 z-30 h-9 w-7 rounded-none rounded-l-md border border-r-0 border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground"
+        className="absolute right-full top-1 z-30 h-9 w-7 max-md:hidden rounded-none rounded-l-md border border-r-0 border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground"
         aria-label={t('designer.rightSidebar.close')}
         title={t('designer.rightSidebar.close')}
       >
@@ -75,7 +82,7 @@ export function DesignerRightSidebar({
           onValueChange={(value) => setTab(value as RightSidebarTab)}
           className="min-h-0 flex-1 overflow-hidden flex flex-col"
         >
-          <div className="flex h-11 shrink-0 items-center border-b border-border bg-background">
+          <div className="flex h-12 shrink-0 items-center border-b border-border bg-card px-2">
             <TabsList
               aria-label={t('designer.rightSidebar.tabsLabel')}
               className={cn(
@@ -88,7 +95,7 @@ export function DesignerRightSidebar({
                   key={id}
                   value={id}
                   title={labels[id]}
-                  className="relative h-full w-full rounded-none border-b-2 border-transparent px-2 py-0 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-none bg-transparent"
+                  className="relative h-full w-full rounded-none border-b-2 border-transparent px-2 py-0 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-none bg-transparent"
                 >
                   {labels[id]}
                 </TabsTrigger>

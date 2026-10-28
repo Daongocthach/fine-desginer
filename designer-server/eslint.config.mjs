@@ -19,4 +19,15 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // File size guard (AGENTS.md): split files past 500 lines. Specs are exempt.
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.spec.ts'],
+    rules: {
+      'max-lines': [
+        'warn',
+        { max: 500, skipBlankLines: true, skipComments: true },
+      ],
+    },
+  },
 );
