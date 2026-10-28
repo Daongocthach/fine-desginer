@@ -345,4 +345,24 @@ describe('ScreenCollaborationGateway', () => {
       a.client.messages.some((message) => message.type === 'project-changed'),
     ).toBe(false);
   });
+
+  it('pushes a personal project change to that user only', async () => {
+    const a = await join('valid-editor');
+    const b = await join('valid-editor2');
+    projectChanges.emit({
+      projectId,
+      scope: 'agent-drafts',
+      screenId,
+      userId: 'u-editor2',
+    });
+    expect(await b.client.next('project-changed')).toEqual({
+      type: 'project-changed',
+      scope: 'agent-drafts',
+      screenId,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(
+      a.client.messages.some((message) => message.type === 'project-changed'),
+    ).toBe(false);
+  });
 });

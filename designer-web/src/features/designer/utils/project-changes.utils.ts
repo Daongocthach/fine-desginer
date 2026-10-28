@@ -83,6 +83,12 @@ export function projectChangeInvalidations(
       return [{ queryKey: projectKeys.releases(projectId) }, projectDetail]
     case 'widgets':
       return [openScreen, ...(change.screenId ? [] : [{ queryKey: widgetKeys.all }])]
+    case 'agent-drafts':
+      return [
+        {
+          queryKey: change.screenId ? designerAgentKeys.mcpDraft(change.screenId) : designerAgentKeys.mcpDrafts(),
+        },
+      ]
     default:
       return []
   }

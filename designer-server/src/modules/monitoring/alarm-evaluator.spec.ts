@@ -1,6 +1,6 @@
 import {
   conditionHolds,
-  downsample,
+  historyBucketMs,
   evaluateAlarm,
   sampleParts,
   shouldStoreSample,
@@ -105,13 +105,9 @@ describe('alarm evaluator', () => {
     expect(sampleParts('Run')).toEqual({ valueNum: null, valueText: 'Run' });
   });
 
-  it('downsamples keeping peaks', () => {
-    const points = Array.from({ length: 1000 }, (_, ts) => ({
-      ts,
-      value: ts === 500 ? 999 : 1,
-    }));
-    const result = downsample(points, 100);
-    expect(result.length).toBeLessThanOrEqual(100);
-    expect(result.some((point) => point.value === 999)).toBe(true);
+  it('sizes history buckets to the point budget', () => {
+    expect(historyBucketMs(0, 999, 100)).toBe(20);
+    expect(historyBucketMs(0, 86_400_000 - 1, 1000)).toBe(172_800);
+    expect(historyBucketMs(0, 0, 3)).toBe(1);
   });
 });

@@ -4,6 +4,12 @@ import { mergeInvalidations, projectChangeInvalidations } from './project-change
 const keys = (list: ReturnType<typeof projectChangeInvalidations>) => list.map((item) => item.queryKey)
 
 describe('projectChangeInvalidations', () => {
+  it('refetches the pending MCP draft of the changed screen', () => {
+    expect(keys(projectChangeInvalidations({ scope: 'agent-drafts', screenId: 's2' }, 'p1', 's1'))).toEqual([
+      ['designer-agent', 'mcp-draft', 's2'],
+    ])
+  })
+
   it('leaves design changes of the open screen to collaboration', () => {
     expect(keys(projectChangeInvalidations({ scope: 'design', screenId: 's1' }, 'p1', 's1'))).toEqual([
       ['screens', 'project', 'p1'],

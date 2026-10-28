@@ -22,6 +22,7 @@ import { getErrorMessage } from '@/services/api'
 import type { SavedScreenDesign } from '@/features/screens/types'
 import { DesignerLayout } from '@/layouts/DesignerLayout'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
+import { useMediaQuery } from '@/hooks'
 import { cn } from '@/utils/cn'
 import {
   LAYOUT_TEMPLATES,
@@ -66,6 +67,7 @@ import { toDesignerScreen, toSavedDesignWidgets } from '../utils/design-payload.
 import { BulkBindingDialog } from './BulkBindingDialog'
 import { DesignerAgentPanel } from './DesignerAgentPanel'
 import { DesignerCanvas } from './DesignerCanvas'
+import { McpDraftNotice } from './McpDraftNotice'
 import { DesignerInspector } from './DesignerInspector'
 import { DesignerHeader } from './DesignerHeader'
 import { DesignerProjectSidebar, type ProjectDialogRequest, type ProjectSidebarTab } from './DesignerProjectSidebar'
@@ -86,9 +88,16 @@ import { pipeInsertDefaults } from '@/features/widgets/utils/flex-pipe.utils'
 import { dialInsertDefaults } from '@/features/widgets/utils/scada-dial.utils'
 import { scadaInsertDefaults } from '@/features/widgets/utils/scada-defaults.utils'
 
+/** Below Tailwind's `md`: matches the `max-md:` classes on the sidebars. */
+const PHONE_LAYOUT_QUERY = '(max-width: 767px)'
+
+/** On phones a sidebar floats over the canvas instead of taking width from it. */
+const PHONE_SIDEBAR_CLASS_NAME =
+  'max-md:absolute max-md:inset-y-0 max-md:z-50 max-md:max-w-[calc(100vw-3rem)] max-md:shadow-xl'
+
 /** Tab on the screen edge that reopens a collapsed sidebar. */
 const EDGE_TOGGLE_CLASS_NAME =
-  'absolute top-1 z-30 h-9 w-7 rounded-none border border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground'
+  'absolute top-1 z-40 h-9 w-7 rounded-none border border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground'
 
 /**
  * The editor of one screen: header, project sidebar, canvas and property
@@ -128,27 +137,32 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const gridColor = useDesignerPreferences((prefs) => prefs.gridColor)
   const leftSidebarOpen = useDesignerPreferences((prefs) => prefs.leftSidebarOpen)
   const rightSidebarOpen = useDesignerPreferences((prefs) => prefs.rightSidebarOpen)
-  const leftSidebarWidth = useDesignerPreferences((prefs) => prefs.leftSidebarWidth)
+  const leftPanelWidth = useDesignerPreferences((prefs) => prefs.leftPanelWidth)
   const rightSidebarWidth = useDesignerPreferences((prefs) => prefs.rightSidebarWidth)
   const setPreference = useDesignerPreferences((prefs) => prefs.setPreference)
   const setShowGrid = useCallback((value: boolean) => setPreference('showGrid', value), [setPreference])
   const setGridColor = useCallback((value: string) => setPreference('gridColor', value), [setPreference])
+  // Phone widths: sidebars float over the canvas and only one is open at a time.
+  const phoneLayout = useMediaQuery(PHONE_LAYOUT_QUERY)
   const setLeftSidebarOpen = useCallback(
-    (value: boolean | ((open: boolean) => boolean)) =>
-      setPreference(
-        'leftSidebarOpen',
-        typeof value === 'function' ? value(useDesignerPreferences.getState().leftSidebarOpen) : value,
-      ),
-    [setPreference],
+    (value: boolean | ((open: boolean) => boolean)) => {
+      const open = typeof value === 'function' ? value(useDesignerPreferences.getState().leftSidebarOpen) : value
+      setPreference('leftSidebarOpen', open)
+      if (open && phoneLayout) setPreference('rightSidebarOpen', false)
+    },
+    [phoneLayout, setPreference],
   )
   const setRightSidebarOpen = useCallback(
-    (value: boolean | ((open: boolean) => boolean)) =>
-      setPreference(
-        'rightSidebarOpen',
-        typeof value === 'function' ? value(useDesignerPreferences.getState().rightSidebarOpen) : value,
-      ),
-    [setPreference],
+    (value: boolean | ((open: boolean) => boolean)) => {
+      const open = typeof value === 'function' ? value(useDesignerPreferences.getState().rightSidebarOpen) : value
+      setPreference('rightSidebarOpen', open)
+      if (open && phoneLayout) setPreference('leftSidebarOpen', false)
+    },
+    [phoneLayout, setPreference],
   )
+  useEffect(() => {
+    if (phoneLayout && useDesignerPreferences.getState().leftSidebarOpen) setPreference('rightSidebarOpen', false)
+  }, [phoneLayout, setPreference])
   useEffect(() => {
     const handleFocusTemplate = () => {
       setRightSidebarOpen(true)
@@ -581,8 +595,14 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
         }
       >
         <div
-          className={cn('relative z-30 h-full shrink-0', !leftSidebarOpen && 'hidden')}
-          style={{ width: sidebarMode === 'agent' ? Math.max(leftSidebarWidth, 480) : leftSidebarWidth }}
+          // Above the canvas rulers (z-30, later in the DOM), which would otherwise cover the collapse tab.
+          className={cn(
+            'relative z-40 h-full shrink-0',
+            PHONE_SIDEBAR_CLASS_NAME,
+            'max-md:left-0',
+            !leftSidebarOpen && 'hidden',
+          )}
+          style={{ width: leftPanelWidth }}
         >
           {screen?.projectId && (
             <DesignerProjectSidebar
@@ -639,14 +659,14 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
           )}
         </div>
 
-        {leftSidebarOpen && (
+        {leftSidebarOpen && !phoneLayout && (
           <SidebarResizer
             side="left"
-            width={leftSidebarWidth}
+            width={leftPanelWidth}
             min={SIDEBAR_WIDTH_LIMITS.left.min}
             max={SIDEBAR_WIDTH_LIMITS.left.max}
             label={t('designer.tools.resizeLeftSidebar')}
-            onResize={(width) => setPreference('leftSidebarWidth', width)}
+            onResize={(width) => setPreference('leftPanelWidth', width)}
           />
         )}
         {!leftSidebarOpen && (
@@ -696,7 +716,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
           </Button>
         )}
 
-        {rightSidebarOpen && (
+        {rightSidebarOpen && !phoneLayout && (
           <SidebarResizer
             side="right"
             width={rightSidebarWidth}
@@ -707,7 +727,12 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
           />
         )}
         <div
-          className={cn('relative z-30 h-full shrink-0', !rightSidebarOpen && 'hidden')}
+          className={cn(
+            'relative z-30 h-full shrink-0',
+            PHONE_SIDEBAR_CLASS_NAME,
+            'max-md:right-0',
+            !rightSidebarOpen && 'hidden',
+          )}
           style={{ width: rightSidebarWidth }}
         >
           <DesignerRightSidebar
@@ -731,6 +756,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
           />
         </div>
       </DesignerLayout>
+      <McpDraftNotice screenId={screenId} onApplied={handleAgentApplied} />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <BulkBindingDialog open={bulkBindingOpen} onOpenChange={setBulkBindingOpen} projectId={projectId} />
       <TagArrayDialog

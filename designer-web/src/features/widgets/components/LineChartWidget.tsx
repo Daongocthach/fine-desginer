@@ -1,17 +1,31 @@
-import { useState, useMemo } from 'react'
-import { useTagHistory } from '@/features/monitoring/hooks/useMonitoring'
+import { useCallback, useState, useMemo, type MouseEvent as ReactMouseEvent } from 'react'
+import { useMonitoringSource, useTagHistory } from '@/features/monitoring/hooks/useMonitoring'
 import { useTranslation } from 'react-i18next'
+import { downloadTextFile, toCsv } from '@/utils/download.utils'
 import type { WidgetComponentProps } from '../types'
 import { widgetText as text, formatDisplayValue } from '../utils/widget-values.utils'
 import { ChartNoData, SampleDataBadge } from './SampleData'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { chartLegendSettings, normalizeChartSeries, seriesLabel } from '../utils/chart-series.utils'
 import { ChartLegend, ChartWithLegend } from './ChartLegend'
+import {
+  TREND_HISTORY_POINTS,
+  TREND_RANGE_PRESETS,
+  historyCsvRows,
+  historyFileName,
+  mergeHistorySeries,
+  presetWindow,
+  selectionWindow,
+  shiftWindow,
+  trendTimeFormat,
+  zoomWindow,
+  type TrendPoint as SeriesPoint,
+  type TrendWindow,
+} from '../utils/trend-history.utils'
+import { TrendHistoryToolbar, type TrendPresetKey } from './TrendHistoryToolbar'
 
-interface SeriesPoint {
-  t: number
-  values: Record<string, number | undefined>
-}
+/** A drag on the plot narrower than this (viewBox units) is a click, not a range selection. */
+const MIN_SELECTION_WIDTH = 4
 
 const SAMPLE_TIMESTAMPS = Array.from({ length: 12 }, (_, i) => i * 3000)
 const SAMPLE_SERIES_VALUES: number[][] = [
@@ -67,9 +81,6 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
       : valueAxis
         ? 5
         : 0
-  const timeFormat: Intl.DateTimeFormatOptions =
-    config.timeFormat === 'HH:mm' ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}
-  const formatTime = (ms: number) => new Date(ms).toLocaleTimeString(undefined, timeFormat)
   const axisTitle = typeof config.axisTitle === 'string' ? config.axisTitle : ''
   const plotTop = valueAxis ? 6 : 30
   const plotBottom = valueAxis ? 124 : 120
@@ -121,41 +132,40 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
       }),
     [seriesConfig, widget.bindings],
   )
+  const tagIds = useMemo(() => [...new Set(seriesTags.map(([, tagId]) => tagId))], [seriesTags])
+  // History browser: on by default for trends that load history; a browsed range replaces the live view.
+  const navigator =
+    Boolean(runtime && projectId) &&
+    tagIds.length > 0 &&
+    (typeof config.historyNavigator === 'boolean' ? config.historyNavigator : historyMinutes > 0)
+  const [view, setView] = useState<{ window: TrendWindow; preset: TrendPresetKey | null } | null>(null)
+  const browsed = navigator ? (view?.window ?? null) : null
   const [openedAt] = useState(() => Date.now())
   const historyQuery = useMemo(
     () =>
-      runtime && historyMinutes && seriesTags.length
+      browsed
         ? {
-            tagIds: [...new Set(seriesTags.map(([, tagId]) => tagId))],
-            from: new Date(openedAt - historyMinutes * 60_000).toISOString(),
-            to: new Date(openedAt).toISOString(),
-            maxPoints,
+            tagIds,
+            from: new Date(browsed.from).toISOString(),
+            to: new Date(browsed.to).toISOString(),
+            maxPoints: TREND_HISTORY_POINTS,
           }
-        : null,
-    [historyMinutes, maxPoints, openedAt, runtime, seriesTags],
+        : runtime && historyMinutes && tagIds.length
+          ? {
+              tagIds,
+              from: new Date(openedAt - historyMinutes * 60_000).toISOString(),
+              to: new Date(openedAt).toISOString(),
+              maxPoints,
+            }
+          : null,
+    [browsed, historyMinutes, maxPoints, openedAt, runtime, tagIds],
   )
   const historyResult = useTagHistory(projectId, historyQuery)
-  const storedPoints = useMemo<SeriesPoint[]>(() => {
-    const series = historyResult.data?.series ?? []
-    if (!series.length) return []
-    const byTag = new Map(series.map((item) => [item.tagId, item.points]))
-    const times = [...new Set(series.flatMap((item) => item.points.map((point) => point.ts)))].sort((a, b) => a - b)
-    const last: Record<string, number | undefined> = {}
-    const cursor: Record<string, number> = {}
-    return times.map((time) => {
-      for (const [seriesId, tagId] of seriesTags) {
-        const points = byTag.get(tagId) ?? []
-        let index = cursor[seriesId] ?? 0
-        while (index < points.length && points[index].ts <= time) {
-          const point = points[index]
-          last[seriesId] = typeof point.value === 'number' ? point.value : undefined
-          index++
-        }
-        cursor[seriesId] = index
-      }
-      return { t: time, values: { ...last } }
-    })
-  }, [historyResult.data, seriesTags])
+  const historyLoading = Boolean(historyQuery) && !historyResult.data && !historyResult.error
+  const storedPoints = useMemo<SeriesPoint[]>(
+    () => mergeHistorySeries(historyResult.data, seriesTags),
+    [historyResult.data, seriesTags],
+  )
 
   const [prevReadings, setPrevReadings] = useState<Record<string, number | undefined>>({})
   const [history, setHistory] = useState<SeriesPoint[]>([])
@@ -187,11 +197,13 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
   }
 
   const isLive = Object.values(currentReadings).some((v) => v !== undefined && Number.isFinite(v))
-  const sample = !isLive && history.length === 0 && storedPoints.length === 0
-  const noData = seriesConfig.length === 0 || (!sampleAllowed && sample)
+  const sample = !browsed && !isLive && history.length === 0 && storedPoints.length === 0
+  const browsedEmpty = Boolean(browsed) && storedPoints.length === 0
+  const noData = seriesConfig.length === 0 || (!sampleAllowed && sample) || browsedEmpty
 
   // Build points for rendering
   const renderedPoints: SeriesPoint[] = useMemo(() => {
+    if (browsed) return storedPoints
     if (sample && sampleAllowed) {
       // A template can bring its own illustration (`sampleSeries`, one array per series).
       const custom = Array.isArray(config.sampleSeries)
@@ -219,6 +231,7 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
     const firstLive = history[0]?.t ?? Infinity
     return [...storedPoints.filter((point) => point.t < firstLive), ...history].slice(-maxPoints)
   }, [
+    browsed,
     sample,
     sampleAllowed,
     history,
@@ -281,10 +294,27 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
     }
   })
 
-  const getX = (idx: number, total: number) => {
-    if (total <= 1) return 200
-    return (idx / (total - 1)) * 400
+  // Live points are evenly spaced; a browsed range places them at their time.
+  const timeStart = browsed ? browsed.from : (renderedPoints[0]?.t ?? 0)
+  const timeEnd = browsed ? browsed.to : (renderedPoints[renderedPoints.length - 1]?.t ?? 0)
+  const getX = useCallback(
+    (idx: number, total: number) => {
+      if (browsed) return ((renderedPoints[idx].t - browsed.from) / Math.max(1, browsed.to - browsed.from)) * 400
+      if (total <= 1) return 200
+      return (idx / (total - 1)) * 400
+    },
+    [browsed, renderedPoints],
+  )
+  const timeAtX = (x: number) => {
+    const ratio = Math.min(1, Math.max(0, x / 400))
+    if (browsed || renderedPoints.length < 2) return timeStart + (timeEnd - timeStart) * ratio
+    return renderedPoints[Math.round(ratio * (renderedPoints.length - 1))].t
   }
+  const timeOptions = trendTimeFormat(timeEnd - timeStart, config.timeFormat === 'HH:mm')
+  const formatTime = (ms: number) =>
+    'day' in timeOptions
+      ? new Date(ms).toLocaleString(undefined, timeOptions)
+      : new Date(ms).toLocaleTimeString(undefined, timeOptions)
 
   // Generate paths for each active series
   const seriesPaths = useMemo(() => {
@@ -354,10 +384,71 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
         areaPaths,
       }
     })
-  }, [activeSeries, renderedPoints, defaultLineWidth, isArea, isStackedArea, min, max, range, plotTop, plotBottom])
+  }, [
+    activeSeries,
+    renderedPoints,
+    getX,
+    defaultLineWidth,
+    isArea,
+    isStackedArea,
+    min,
+    max,
+    range,
+    plotTop,
+    plotBottom,
+  ])
 
   const toggleSeries = (id: string) => {
     setHiddenSeries((prev) => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  const source = useMonitoringSource()
+  const [drag, setDrag] = useState<{ start: number; current: number } | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportMessage, setExportMessage] = useState<string>()
+
+  /** Range on screen: the browsed one, or what the live view shows. */
+  const shownWindow = (): TrendWindow => {
+    if (browsed) return browsed
+    const now = Date.now()
+    if (renderedPoints.length >= 2 && !sample) return { from: renderedPoints[0].t, to: now }
+    return presetWindow((historyMinutes || 60) * 60_000, now)
+  }
+  const browse = (window: TrendWindow, preset: TrendPresetKey | null = null) => {
+    setExportMessage(undefined)
+    setView({ window, preset })
+  }
+
+  /** Pointer position in viewBox units (0–400). */
+  const plotX = (event: ReactMouseEvent<SVGSVGElement>) => {
+    const svg = event.currentTarget
+    const matrix = svg.getScreenCTM?.()
+    if (matrix) return new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()).x
+    const box = svg.getBoundingClientRect()
+    return box.width ? ((event.clientX - box.left) / box.width) * 400 : 0
+  }
+
+  const exportCsv = async () => {
+    if (!source.history || !projectId) return
+    const window = shownWindow()
+    setExporting(true)
+    setExportMessage(undefined)
+    try {
+      const data = await source.history(projectId, {
+        tagIds,
+        from: new Date(window.from).toISOString(),
+        to: new Date(window.to).toISOString(),
+        raw: true,
+      })
+      const headers = ['time', 'tag', 'value', 'unit', 'quality'].map((key) => t(`widgets.trendHistory.csv.${key}`))
+      const title = typeof config.title === 'string' && config.title ? config.title : widget.name || 'trend'
+      downloadTextFile(toCsv(headers, historyCsvRows(data)), historyFileName(title, window), 'text/csv')
+      if (data.series.some((item) => item.truncated)) setExportMessage(t('widgets.trendHistory.exportTruncated'))
+    } catch {
+      setExportMessage(t('widgets.trendHistory.exportFailed'))
+    } finally {
+      setExporting(false)
+    }
   }
 
   // Hovered data point for tooltip
@@ -371,6 +462,27 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
       }}
     >
+      {navigator && (
+        <TrendHistoryToolbar
+          window={browsed}
+          preset={view?.preset ?? null}
+          loading={Boolean(browsed) && historyLoading}
+          exporting={exporting}
+          message={exportMessage}
+          onLive={() => {
+            setExportMessage(undefined)
+            setView(null)
+          }}
+          onPreset={(key) => {
+            const preset = TREND_RANGE_PRESETS.find((item) => item.key === key)!
+            browse(presetWindow(preset.ms, Date.now()), key)
+          }}
+          onShift={(direction) => browse(shiftWindow(shownWindow(), direction, Date.now()))}
+          onZoomOut={() => browse(zoomWindow(shownWindow(), 2, Date.now()))}
+          onRange={(window) => browse(window)}
+          onExport={() => void exportCsv()}
+        />
+      )}
       <ChartWithLegend
         settings={legend}
         legend={
@@ -389,7 +501,15 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
         }
       >
         {noData ? (
-          <ChartNoData message={t('widgets.noData', 'Chưa có dữ liệu')} />
+          <ChartNoData
+            message={
+              browsedEmpty
+                ? historyLoading
+                  ? t('widgets.trendHistory.loading')
+                  : t('widgets.trendHistory.empty')
+                : t('widgets.noData', 'Chưa có dữ liệu')
+            }
+          />
         ) : (
           <div className="relative min-h-0 flex-1 flex flex-col">
             {sample && sampleAllowed && config.sampleSeries !== undefined && <SampleDataBadge />}
@@ -438,7 +558,29 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                 viewBox="0 0 400 130"
                 preserveAspectRatio={valueAxis ? 'none' : undefined}
                 className="min-h-0 flex-1 w-full overflow-visible"
-                onMouseLeave={() => setHoveredIndex(null)}
+                onMouseLeave={() => {
+                  setHoveredIndex(null)
+                  setDrag(null)
+                }}
+                onMouseDown={
+                  navigator
+                    ? (event) => {
+                        if (event.button !== 0) return
+                        const x = plotX(event)
+                        setDrag({ start: x, current: x })
+                      }
+                    : undefined
+                }
+                onMouseMove={drag ? (event) => setDrag({ ...drag, current: plotX(event) }) : undefined}
+                onMouseUp={
+                  drag
+                    ? () => {
+                        if (Math.abs(drag.current - drag.start) >= MIN_SELECTION_WIDTH)
+                          browse(selectionWindow(timeAtX(drag.start), timeAtX(drag.current)))
+                        setDrag(null)
+                      }
+                    : undefined
+                }
               >
                 {valueAxis && hoveredPoint && hoveredIndex !== null && (
                   <line
@@ -517,16 +659,18 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                   ),
                 )}
 
-                {/* Interactive hover columns for tooltip */}
+                {/* Interactive hover columns for tooltip: each reaches halfway to its neighbours */}
                 {renderedPoints.map((_, idx) => {
-                  const x = getX(idx, renderedPoints.length)
-                  const width = 400 / Math.max(1, renderedPoints.length)
+                  const total = renderedPoints.length
+                  const x = getX(idx, total)
+                  const left = idx > 0 ? (getX(idx - 1, total) + x) / 2 : x - 200 / Math.max(1, total)
+                  const right = idx < total - 1 ? (x + getX(idx + 1, total)) / 2 : x + 200 / Math.max(1, total)
                   return (
                     <rect
                       key={idx}
-                      x={x - width / 2}
+                      x={left}
                       y={0}
-                      width={width}
+                      width={Math.max(0, right - left)}
                       height={130}
                       fill="transparent"
                       className="cursor-crosshair"
@@ -534,6 +678,17 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                     />
                   )
                 })}
+                {drag && Math.abs(drag.current - drag.start) >= MIN_SELECTION_WIDTH && (
+                  <rect
+                    x={Math.min(drag.start, drag.current)}
+                    y={0}
+                    width={Math.abs(drag.current - drag.start)}
+                    height={130}
+                    className="pointer-events-none fill-hmi-accent/15 stroke-hmi-accent"
+                    vectorEffect="non-scaling-stroke"
+                    data-trend-selection
+                  />
+                )}
               </svg>
             </div>
 
@@ -544,8 +699,8 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
               >
                 {Array.from({ length: timeTicks }, (_, i) => {
                   const ratio = i / (timeTicks - 1)
-                  const first = renderedPoints[0].t
-                  const last = renderedPoints[renderedPoints.length - 1].t
+                  const first = timeStart
+                  const last = timeEnd
                   return (
                     <span
                       key={i}

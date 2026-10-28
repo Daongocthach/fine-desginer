@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '@/services/api'
+import { useModelUploadStore } from '../stores/model-upload.store'
 import { uploadModelAsset } from './model-asset.service'
 
 vi.mock('@/services/api', async (importOriginal) => {
@@ -27,9 +28,12 @@ describe('uploadModelAsset', () => {
     vi.mocked(api.put).mockReset()
   })
 
-  it('sends a small file in one request', async () => {
+  it('sends a small file in one request, counted as a running upload until it ends', async () => {
     vi.mocked(api.post).mockResolvedValue(asset)
-    await expect(uploadModelAsset('p1', fileOf(MB))).resolves.toBe(asset)
+    const upload = uploadModelAsset('p1', fileOf(MB))
+    expect(useModelUploadStore.getState().activeUploads).toBe(1)
+    await expect(upload).resolves.toBe(asset)
+    expect(useModelUploadStore.getState().activeUploads).toBe(0)
     expect(api.post).toHaveBeenCalledWith(base, expect.any(FormData))
     expect(api.put).not.toHaveBeenCalled()
   })
@@ -82,6 +86,7 @@ describe('uploadModelAsset', () => {
       await vi.runAllTimersAsync()
       await assertion
       expect(api.get).toHaveBeenCalledTimes(1)
+      expect(useModelUploadStore.getState().activeUploads).toBe(0)
     } finally {
       vi.useRealTimers()
     }

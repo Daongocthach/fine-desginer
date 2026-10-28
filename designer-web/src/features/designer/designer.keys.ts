@@ -8,6 +8,8 @@ export const designerAgentKeys = {
     [...designerAgentKeys.all, 'progress', screenId, requestId] as const,
   messages: (screenId: string, conversationId: string) =>
     [...designerAgentKeys.conversations(screenId), conversationId, 'messages'] as const,
+  mcpDrafts: () => [...designerAgentKeys.all, 'mcp-draft'] as const,
+  mcpDraft: (screenId: string) => [...designerAgentKeys.mcpDrafts(), screenId] as const,
 }
 
 export const symbolKeys = {

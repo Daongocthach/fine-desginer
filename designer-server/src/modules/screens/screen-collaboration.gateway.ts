@@ -648,8 +648,13 @@ export class ScreenCollaborationGateway
       scope: event.scope,
       screenId: event.screenId ?? null,
     };
-    for (const room of this.rooms.values())
-      if (room.projectId === event.projectId) this.broadcast(room, message);
+    for (const room of this.rooms.values()) {
+      if (room.projectId !== event.projectId) continue;
+      if (!event.userId) this.broadcast(room, message);
+      else
+        for (const connection of room.connections)
+          if (connection.user?.id === event.userId) connection.send(message);
+    }
   }
 
   private broadcast(

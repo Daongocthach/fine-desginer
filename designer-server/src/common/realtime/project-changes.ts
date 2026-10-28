@@ -27,13 +27,17 @@ export type ProjectChangeScope =
   | 'runtime'
   | 'database-connections'
   | 'library'
-  | 'widgets';
+  | 'widgets'
+  /** A user's pending MCP draft of a screen (sent to that user only). */
+  | 'agent-drafts';
 
 export interface ProjectChangeEvent {
   projectId: string;
   scope: ProjectChangeScope;
   /** Screen addressed by the route, when there is one. */
   screenId?: string;
+  /** Only this user's editors are told (personal data such as drafts). */
+  userId?: string;
 }
 
 const UUID_PATTERN =

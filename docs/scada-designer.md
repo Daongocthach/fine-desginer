@@ -66,8 +66,9 @@ Các tính năng dưới đây dùng chung cho Designer, Preview và Runtime. Ph
   - Widget `ALARM_LIST` với `source: 'server'`: danh sách, nhấp nháy khi chưa xác nhận, xác nhận từng dòng hoặc tất cả. Tab Cảnh báo của Designer dùng cùng API.
 - **Lịch sử** (`tag_samples`):
   - Bật **Lưu lịch sử** theo biến, có ngưỡng thay đổi; giá trị lưu khi thay đổi, tối đa 1 lần/giây, tối thiểu 1 lần/phút.
-  - API: `GET /api/projects/:id/tag-history` và `/api/runtime/:id/tag-history` (chỉ biến người xem được đọc); dữ liệu giảm điểm theo min/max.
+  - API: `GET /api/projects/:id/tag-history` và `/api/runtime/:id/tag-history` (chỉ biến người xem được đọc). Khoảng có nhiều mẫu hơn `maxPoints` được database gộp theo khung thời gian, mỗi khung giữ giá trị thấp nhất và cao nhất nên đỉnh không mất; chuỗi bắt đầu bằng giá trị đang giữ tại `from`. `raw=true` trả mọi mẫu (tối đa 200 000 mỗi lần) để xuất file.
   - Trend (`REALTIME_TREND`/`AREA_CHART`) có `historyMinutes` để tải lịch sử khi mở.
+  - Thanh xem lịch sử (`historyNavigator`, mặc định bật khi có `historyMinutes`): khi chạy, chọn Trực tiếp / 1h / 8h / 24h / 7 ngày hoặc khoảng ngày giờ tùy ý, lùi/tới, thu nhỏ, kéo trên biểu đồ để phóng to một đoạn, xuất CSV dữ liệu gốc của khoảng đang xem.
 - **Nhật ký kiểm toán** (`audit_logs`):
   - Ghi lại: ghi biến (designer/runtime/script), đăng nhập (thành công/sai), đăng ký, xuất bản/kích hoạt, chạy/dừng dự án, xác nhận báo động, cấu hình báo động, thay biến toàn dự án.
   - Trang `/audit-logs` dành cho quyền `users.manage`; API `GET /api/audit-logs`, `GET /api/projects/:id/audit-logs`.

@@ -176,38 +176,12 @@ export function sampleParts(value: unknown): {
 }
 
 /** At most `maxPoints` points: min and max of each time bucket (keeps peaks). */
-export function downsample<
-  T extends { ts: number; value: number | string | null },
->(points: T[], maxPoints: number): T[] {
-  if (points.length <= maxPoints || maxPoints < 4) return points;
-  const buckets = Math.floor(maxPoints / 2);
-  const first = points[0].ts;
-  const span = Math.max(1, points[points.length - 1].ts - first + 1);
-  const result: T[] = [];
-  let bucket = -1;
-  let low: T | undefined;
-  let high: T | undefined;
-  const flush = () => {
-    if (!low || !high) return;
-    if (low === high) result.push(low);
-    else result.push(...(low.ts <= high.ts ? [low, high] : [high, low]));
-  };
-  for (const point of points) {
-    const index = Math.min(
-      buckets - 1,
-      Math.floor(((point.ts - first) / span) * buckets),
-    );
-    if (index !== bucket) {
-      flush();
-      bucket = index;
-      low = high = point;
-      continue;
-    }
-    if (typeof point.value !== 'number') continue;
-    if (typeof low!.value !== 'number' || point.value < low!.value) low = point;
-    if (typeof high!.value !== 'number' || point.value > high!.value)
-      high = point;
-  }
-  flush();
-  return result;
+/** Width of the time buckets that reduce a range to at most `maxPoints` points (a low and a high per bucket). */
+export function historyBucketMs(
+  from: number,
+  to: number,
+  maxPoints: number,
+): number {
+  const buckets = Math.max(1, Math.floor(maxPoints / 2));
+  return Math.max(1, Math.ceil((to - from + 1) / buckets));
 }

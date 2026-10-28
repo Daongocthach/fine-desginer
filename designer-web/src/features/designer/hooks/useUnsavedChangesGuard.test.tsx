@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom'
 import { ConfirmDialogHost } from '@/common/components/feedback'
+import { useModelUploadStore } from '@/features/widgets/stores/model-upload.store'
 import { selectHasUnsavedChanges } from '../stores/designer.selectors'
 import { DesignerProvider, useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../stores/designer.store'
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard'
@@ -60,6 +61,7 @@ describe('useUnsavedChangesGuard', () => {
 
   afterEach(() => {
     nativeConfirm.mockClear()
+    useModelUploadStore.setState({ activeUploads: 0 })
   })
 
   it('saves pending edits, then leaves without asking', async () => {
@@ -98,5 +100,30 @@ describe('useUnsavedChangesGuard', () => {
     await userEvent.click(screen.getByRole('link', { name: 'same page' }))
     expect(router.state.location.search).toBe('?tab=data')
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('asks before leaving while a 3D model is uploading, and stays on "Stay"', async () => {
+    const router = renderEditor(true)
+    act(() => useModelUploadStore.getState().begin())
+    await userEvent.click(screen.getByRole('link', { name: 'leave' }))
+    expect(await screen.findByText('Đang tải lên mô hình 3D')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ở lại' }))
+    await act(async () => {})
+    expect(router.state.location.pathname).toBe('/editor')
+
+    await userEvent.click(screen.getByRole('link', { name: 'leave' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Vẫn rời trang' }))
+    expect(await screen.findByText('other page')).toBeInTheDocument()
+  })
+
+  it('warns the browser before unloading while a 3D model is uploading', () => {
+    renderEditor(true)
+    const idle = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(idle)
+    expect(idle.defaultPrevented).toBe(false)
+    act(() => useModelUploadStore.getState().begin())
+    const uploading = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(uploading)
+    expect(uploading.defaultPrevented).toBe(true)
   })
 })

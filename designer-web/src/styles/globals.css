@@ -5,10 +5,10 @@
 @theme inline {
   --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  /* Dense UI text below text-xs (12px): sidebar, inspector, badges. */
-  --text-2xs: 0.6875rem;
+  /* Dense UI text below text-xs (12px): sidebar, inspector, badges. Sizes come from :root so the designer can scale them. */
+  --text-2xs: var(--ui-text-2xs);
   --text-2xs--line-height: 1rem;
-  --text-3xs: 0.625rem;
+  --text-3xs: var(--ui-text-3xs);
   --text-3xs--line-height: 0.875rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -57,6 +57,8 @@
 }
 
 :root {
+  --ui-text-2xs: 0.6875rem;
+  --ui-text-3xs: 0.625rem;
   --background: #f8fafc;
   --foreground: #0f172a;
   --card: #ffffff;
@@ -432,4 +434,23 @@ input[type='number'] {
   .hmi-anim-vibrate {
     animation: none;
   }
+}
+
+/*
+ * Designer page type scale (set on <html> while the designer is open, so dialogs and menus follow):
+ * one step larger than the rest of the app. The canvas stage resets it, so widgets render at their
+ * runtime size.
+ */
+.designer-type-scale {
+  --text-xs: 0.875rem;
+  --text-sm: 0.9375rem;
+  --ui-text-2xs: 0.8125rem;
+  --ui-text-3xs: 0.75rem;
+}
+
+.designer-type-scale .designer-canvas-stage {
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --ui-text-2xs: 0.6875rem;
+  --ui-text-3xs: 0.625rem;
 }

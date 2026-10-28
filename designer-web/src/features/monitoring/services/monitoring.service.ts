@@ -13,7 +13,7 @@ import type {
 const project = (projectId: string) => `/projects/${encodeURIComponent(projectId)}`
 
 function historyParams(query: TagHistoryQuery) {
-  return { tagIds: query.tagIds.join(','), from: query.from, to: query.to, maxPoints: query.maxPoints }
+  return { tagIds: query.tagIds.join(','), from: query.from, to: query.to, maxPoints: query.maxPoints, raw: query.raw }
 }
 
 export function getProjectMonitoring(projectId: string, signal?: AbortSignal) {

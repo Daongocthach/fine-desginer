@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { screenKeys } from '@/features/screens/screens.keys'
 import { widgetKeys } from '@/features/widgets/widgets.keys'
 import { tagKeys } from '@/features/tags/tags.keys'
@@ -6,18 +6,29 @@ import { projectKeys } from '@/features/projects/projects.keys'
 import { designerAgentKeys } from '../designer.keys'
 import {
   applyDesignerAgentProposal,
+  applyMcpDraft,
   cancelDesignerAgentChat,
   createAgentConversation,
   deleteAgentConversation,
+  discardMcpDraft,
   getDesignerAgentContext,
   getDesignerAgentProgress,
   getDesignerAgentSettings,
   getDesignerAgentUsage,
+  getMcpDraft,
   listAgentConversations,
   listAgentMessages,
   sendDesignerAgentChat,
 } from '../services'
-import type { AgentChatInput, AgentConversation, AgentStoredMessage, ApplyAgentProposalInput } from '../types'
+import type {
+  AgentChatInput,
+  AgentConversation,
+  AgentProposal,
+  AgentStoredMessage,
+  AppliedAgentDesign,
+  ApplyAgentProposalInput,
+  McpDraft,
+} from '../types'
 
 export function useAgentSettings(screenId: string) {
   return useQuery({
@@ -155,18 +166,67 @@ export function useApplyAgentProposal(screenId: string) {
     mutationFn: (input: ApplyAgentProposalInput) => applyDesignerAgentProposal(screenId, input),
     retry: false,
     onSuccess: (screen, input) => {
-      queryClient.setQueryData(screenKeys.detail(screen.id), screen)
-      queryClient.setQueryData(widgetKeys.screen(screen.id), screen.widgets)
-      void queryClient.invalidateQueries({ queryKey: designerAgentKeys.context(screenId) })
+      cacheAppliedProposal(queryClient, screenId, screen, input)
       // The proposal message is now marked applied on the server.
       if (input.messageId) void queryClient.invalidateQueries({ queryKey: designerAgentKeys.conversations(screenId) })
-      // Created, renamed or deleted tags show up in the tag lists and pickers.
-      if (input.tagOperations?.length) void queryClient.invalidateQueries({ queryKey: tagKeys.all })
-      // New screens show up in the screen list and the navigation pickers.
-      if (input.screenOperations?.length) void queryClient.invalidateQueries({ queryKey: screenKeys.all })
-      // New `{t.key}` terms resolve on the canvas once the glossary is refetched.
-      if (input.glossaryOperations?.length)
-        void queryClient.invalidateQueries({ queryKey: projectKeys.glossary(screen.projectId) })
     },
+  })
+}
+
+/** Caches the design saved by an applied proposal and refetches what it changed. */
+function cacheAppliedProposal(
+  queryClient: QueryClient,
+  screenId: string,
+  screen: AppliedAgentDesign,
+  proposal: Pick<ApplyAgentProposalInput, 'tagOperations' | 'screenOperations' | 'glossaryOperations'>,
+) {
+  queryClient.setQueryData(screenKeys.detail(screen.id), screen)
+  queryClient.setQueryData(widgetKeys.screen(screen.id), screen.widgets)
+  void queryClient.invalidateQueries({ queryKey: designerAgentKeys.context(screenId) })
+  // Created, renamed or deleted tags show up in the tag lists and pickers.
+  if (proposal.tagOperations?.length) void queryClient.invalidateQueries({ queryKey: tagKeys.all })
+  // New screens show up in the screen list and the navigation pickers.
+  if (proposal.screenOperations?.length) void queryClient.invalidateQueries({ queryKey: screenKeys.all })
+  // New `{t.key}` terms resolve on the canvas once the glossary is refetched.
+  if (proposal.glossaryOperations?.length)
+    void queryClient.invalidateQueries({ queryKey: projectKeys.glossary(screen.projectId) })
+}
+
+/**
+ * The current user's pending MCP draft of the screen. Refetched when the
+ * collaboration socket reports an `agent-drafts` change.
+ */
+export function useMcpDraft(screenId: string, enabled = true) {
+  return useQuery({
+    queryKey: designerAgentKeys.mcpDraft(screenId),
+    queryFn: ({ signal }) => getMcpDraft(screenId, signal),
+    enabled,
+    retry: false,
+  })
+}
+
+const NO_MCP_DRAFT: McpDraft = { proposal: null, draftRevision: null }
+
+export function useApplyMcpDraft(screenId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ draftRevision }: { draftRevision: number; proposal: AgentProposal }) =>
+      applyMcpDraft(screenId, draftRevision),
+    retry: false,
+    onSuccess: (screen, { proposal }) => {
+      queryClient.setQueryData(designerAgentKeys.mcpDraft(screenId), NO_MCP_DRAFT)
+      cacheAppliedProposal(queryClient, screenId, screen, proposal)
+    },
+    // A draft changed since the review (409) is shown again.
+    onError: () => void queryClient.invalidateQueries({ queryKey: designerAgentKeys.mcpDraft(screenId) }),
+  })
+}
+
+export function useDiscardMcpDraft(screenId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => discardMcpDraft(screenId),
+    retry: false,
+    onSuccess: () => queryClient.setQueryData(designerAgentKeys.mcpDraft(screenId), NO_MCP_DRAFT),
   })
 }

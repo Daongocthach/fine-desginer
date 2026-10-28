@@ -1,4 +1,5 @@
 import { ApiError, api } from '@/services/api'
+import { useModelUploadStore } from '../stores/model-upload.store'
 import type { Model3DQuality, ModelAsset } from '../types'
 
 /** Files up to this size go in one request; larger ones in chunks (proxies such as Cloudflare cap bodies at 100 MB). */
@@ -27,7 +28,17 @@ export async function uploadModelAsset(
   file: File,
   quality: Model3DQuality = 'medium',
   onProgress?: (sent: number) => void,
-) {
+): Promise<ModelAsset> {
+  const { begin, end } = useModelUploadStore.getState()
+  begin()
+  try {
+    return await sendModel(projectId, file, quality, onProgress)
+  } finally {
+    end()
+  }
+}
+
+async function sendModel(projectId: string, file: File, quality: Model3DQuality, onProgress?: (sent: number) => void) {
   const base = `/projects/${encodeURIComponent(projectId)}/assets/models`
   if (file.size <= SINGLE_UPLOAD_MAX_SIZE) {
     const body = new FormData()

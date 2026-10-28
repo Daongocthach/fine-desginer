@@ -3,12 +3,13 @@ import { paths, ROUTES } from '@/constants/routes'
 import { useTranslation } from 'react-i18next'
 import {
   ArrowLeft,
+  Box,
   Check,
   Cloud,
   CloudOff,
   Eye,
   Globe,
-  GripVertical,
+  Grip,
   LoaderCircle,
   MonitorPlay,
   Moon,
@@ -145,29 +146,31 @@ export function DesignerHeader({
   const onlineCount = collaborators.length + 1
 
   return (
-    <header className="z-30 flex h-[calc(3.5rem+env(safe-area-inset-top,0px))] shrink-0 select-none items-center justify-between gap-4 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] text-foreground shadow-xs">
-      <div className="flex min-w-0 flex-1 items-center gap-1">
-        <Button asChild variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
+    // Grid: back button, project/screen name and controls on top; the menu below, under the name from lg
+    // (wrapping beside the controls column), across the full width on narrower screens.
+    <header className="z-30 grid shrink-0 select-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-b border-border bg-card px-4 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pb-1 text-foreground shadow-xs">
+      <div className="flex items-center gap-2">
+        <Button asChild variant="ghost" size="icon" className="h-9 w-9 text-foreground/80 hover:text-foreground">
           <Link to={ROUTES.projects} aria-label={t('designerHeader.backToProjects')}>
-            <ArrowLeft size={16} />
+            <ArrowLeft size={20} />
           </Link>
         </Button>
         <div className="h-8 w-px shrink-0 bg-border" aria-hidden="true" />
-        <div className="flex min-w-0 flex-col pl-1">
-          <p className="truncate px-2 text-xs text-muted-foreground">
-            <span className="font-semibold text-foreground" title={projectName}>
-              {projectName}
-            </span>
-            <span className="mx-1.5" aria-hidden="true">
-              /
-            </span>
-            <span>{screenName ?? t('designerHeader.untitledScreen')}</span>
-          </p>
-          {navigation}
-        </div>
       </div>
+      <p className="flex min-w-0 items-center gap-2.5 text-base sm:text-lg">
+        <Box size={24} className="shrink-0 text-primary" aria-hidden="true" />
+        <span className="truncate font-semibold text-foreground" title={projectName}>
+          {projectName}
+        </span>
+        <span className="shrink-0 text-muted-foreground" aria-hidden="true">
+          /
+        </span>
+        <span className="min-w-[3rem] truncate text-muted-foreground">
+          {screenName ?? t('designerHeader.untitledScreen')}
+        </span>
+      </p>
 
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         {/* Simulation */}
         {onToggleSimulator && (
           <div className="flex items-center">
@@ -177,7 +180,7 @@ export function DesignerHeader({
               size="sm"
               onClick={onToggleSimulator}
               className={cn(
-                'h-7 gap-1.5 px-2 text-2xs font-medium transition-all shadow-none',
+                'h-9 gap-2 px-3 font-medium transition-all shadow-none',
                 simulatorEnabled
                   ? 'border-success bg-success text-success-foreground hover:bg-success/90 hover:border-success/90'
                   : 'border-border bg-card text-foreground/80 hover:border-muted-foreground/30 hover:bg-muted hover:text-foreground',
@@ -187,13 +190,13 @@ export function DesignerHeader({
               aria-pressed={simulatorEnabled}
             >
               <Radio
-                size={12}
+                size={15}
                 className={cn(
                   simulatorEnabled && simulatorStatus === 'loading' && 'animate-pulse',
                   simulatorEnabled ? 'text-success-foreground' : 'text-muted-foreground',
                 )}
               />
-              <span className="text-sm leading-none">{t('designerHeader.simulator')}</span>
+              <span className="hidden text-sm leading-none sm:inline">{t('designerHeader.simulator')}</span>
               <span
                 className={cn(
                   'h-1.5 w-1.5 rounded-full',
@@ -216,7 +219,7 @@ export function DesignerHeader({
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               className={cn(
                 'relative shrink-0 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-0',
                 saveFailed
@@ -233,7 +236,7 @@ export function DesignerHeader({
               ) : saveFailed ? (
                 <CloudOff size={16} />
               ) : (
-                <Cloud size={16} strokeWidth={2} />
+                <Cloud size={18} strokeWidth={2} />
               )}
             </Button>
           </DropdownMenuTrigger>
@@ -394,18 +397,18 @@ export function DesignerHeader({
         {/* Divider */}
         <div className="h-4 w-px bg-border" aria-hidden="true" />
 
-        {/* 3. GripVertical Menu */}
+        {/* 3. Options menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="h-8 w-8 bg-muted/90 text-foreground/80 hover:bg-secondary/80 hover:text-foreground transition-colors"
+              className="h-9 w-9 text-foreground/80 hover:bg-muted hover:text-foreground transition-colors"
               title={t('designerHeader.optionsMenu')}
               aria-label={t('designerHeader.optionsMenu')}
             >
-              <GripVertical size={16} />
+              <Grip size={18} />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 p-1.5">
@@ -540,6 +543,8 @@ export function DesignerHeader({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {navigation && <div className="col-span-3 min-w-0 lg:col-span-1 lg:col-start-2">{navigation}</div>}
 
       <AlertDialog open={projectStatusDialogOpen} onOpenChange={setProjectStatusDialogOpen}>
         <AlertDialogContent>

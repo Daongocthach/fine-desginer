@@ -220,6 +220,69 @@ describe('McpToolsService', () => {
     ).resolves.toMatchObject({ isError: true });
   });
 
+  it('lets the web editor review, apply and discard the draft', async () => {
+    const { service, agent, events, audit, ws } = setup('EDIT');
+    const user = caller('WRITE').user;
+    await expect(service.pendingProposal(user.id, screenId)).resolves.toEqual({
+      proposal: null,
+      draftRevision: null,
+    });
+    jest.spyOn(AGENT_TOOLS.get('bind_tags')!, 'run').mockImplementation(() => {
+      ws.draft.hasChanges.mockReturnValue(true);
+      return Promise.resolve({ bound: 1 });
+    });
+    const bind = () =>
+      service.call(caller('WRITE'), 'bind_tags', { screenId, bindings: [] });
+    await bind();
+    expect(events.emit).toHaveBeenCalledWith({
+      projectId,
+      scope: 'agent-drafts',
+      screenId,
+      userId: 'user-id',
+    });
+    const pending = await service.pendingProposal(user.id, screenId);
+    expect(pending.proposal).toMatchObject({ baseVersion: 3 });
+    expect(agent.reviewWorkspace).toHaveBeenCalledWith(ws, 'Đề xuất từ MCP.');
+    // Another user sees no draft.
+    await expect(
+      service.pendingProposal('other-user', screenId),
+    ).resolves.toMatchObject({ proposal: null });
+
+    // The client changed the draft after the review: refused.
+    await bind();
+    await expect(
+      service.applyPending(user, screenId, pending.draftRevision!),
+    ).rejects.toThrow(/vừa thay đổi/);
+    expect(agent.apply).not.toHaveBeenCalled();
+
+    const { draftRevision } = await service.pendingProposal(user.id, screenId);
+    await expect(
+      service.applyPending(user, screenId, draftRevision!),
+    ).resolves.toEqual({ designVersion: 4 });
+    expect(audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'mcp.apply',
+        detail: expect.objectContaining({ source: 'web' }),
+      }),
+    );
+    await expect(service.pendingProposal(user.id, screenId)).resolves.toEqual({
+      proposal: null,
+      draftRevision: null,
+    });
+
+    await bind();
+    events.emit.mockClear();
+    await expect(service.discardPending(user.id, screenId)).resolves.toEqual({
+      discarded: true,
+    });
+    expect(events.emit).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'agent-drafts', userId: 'user-id' }),
+    );
+    await expect(service.discardPending(user.id, screenId)).resolves.toEqual({
+      discarded: false,
+    });
+  });
+
   it('rebuilds an unchanged draft when the stored design moved on', async () => {
     const { service, agent, prisma } = setup('EDIT');
     jest.spyOn(AGENT_TOOLS.get('lint_screen')!, 'run').mockResolvedValue({});

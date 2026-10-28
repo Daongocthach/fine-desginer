@@ -1,3 +1,4 @@
+import { Link2, Settings, type LucideIcon } from 'lucide-react'
 import type { ProjectSidebarTab } from '../types/designer.types'
 
 export type ProjectNavItemId = ProjectSidebarTab
@@ -8,6 +9,8 @@ export interface ProjectNavItemDef {
   labelKey: string
   /** Full name shown in the header menu. */
   menuLabelKey: string
+  /** Shown as an icon pill after the text menu items instead of as a text item. */
+  pillIcon?: LucideIcon
 }
 
 export const PROJECT_NAV_ITEMS: readonly ProjectNavItemDef[] = [
@@ -70,39 +73,13 @@ export const PROJECT_NAV_ITEMS: readonly ProjectNavItemDef[] = [
     kind: 'dialog',
     labelKey: 'runtime.access.sidebarLabel',
     menuLabelKey: 'designer.sidebar.menu.access',
+    pillIcon: Link2,
   },
   {
     id: 'settings',
     kind: 'tab',
     labelKey: 'designer.sidebar.settingsLabel',
     menuLabelKey: 'designer.sidebar.menu.settings',
+    pillIcon: Settings,
   },
 ] as const
-
-/** Header menu: a group opens a dropdown of its items, a single item acts directly. */
-export type ProjectNavMenuEntry =
-  | { kind: 'group'; id: 'design' | 'data' | 'project'; labelKey: string; items: readonly ProjectNavItemId[] }
-  | { kind: 'item'; id: ProjectNavItemId }
-
-export const PROJECT_NAV_MENU: readonly ProjectNavMenuEntry[] = [
-  {
-    kind: 'group',
-    id: 'design',
-    labelKey: 'designer.sidebar.menuGroups.design',
-    items: ['screens', 'templates', 'widgets'],
-  },
-  {
-    kind: 'group',
-    id: 'data',
-    labelKey: 'designer.sidebar.menuGroups.data',
-    items: ['communication', 'tags', 'database'],
-  },
-  { kind: 'item', id: 'code' },
-  { kind: 'item', id: 'agent' },
-  {
-    kind: 'group',
-    id: 'project',
-    labelKey: 'designer.sidebar.menuGroups.project',
-    items: ['languages', 'access', 'settings'],
-  },
-]

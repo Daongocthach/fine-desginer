@@ -2558,7 +2558,8 @@ export function DesignerCanvas({
                 ref={stageRef}
                 style={{ width: screen.width * state.zoom, height: screen.height * state.zoom }}
                 // `isolate` keeps collaborator cursors inside the stage, below portal popups.
-                className="relative isolate shrink-0"
+                // `designer-canvas-stage` keeps widget text at runtime size (see globals.css).
+                className="designer-canvas-stage relative isolate shrink-0"
               >
                 <div
                   ref={canvasRef}

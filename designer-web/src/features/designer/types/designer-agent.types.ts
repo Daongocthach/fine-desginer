@@ -247,3 +247,11 @@ export interface DesignerAgentContext {
 
 /** The design stored after applying a proposal. */
 export type AppliedAgentDesign = SavedScreenDesign
+
+/** The current user's pending draft of a screen from an MCP client (Claude Code, VSCode). */
+export interface McpDraft {
+  /** Null when the draft has no changes. */
+  proposal: AgentProposal | null
+  /** Sent back when applying; the server refuses a draft changed since. */
+  draftRevision: number | null
+}

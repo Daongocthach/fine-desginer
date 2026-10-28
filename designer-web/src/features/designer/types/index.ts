@@ -26,6 +26,7 @@ export type {
   AppliedAgentDesign,
   ApplyAgentProposalInput,
   DesignerAgentContext,
+  McpDraft,
 } from './designer-agent.types'
 export type {
   AutoLayoutAlign,

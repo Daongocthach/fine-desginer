@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   HttpException,
   Injectable,
@@ -39,6 +40,11 @@ export interface McpCaller {
   tokenId: string;
 }
 
+/** Who applies a draft: an MCP client (its token) or the web editor. */
+type DraftApplier = { user: AuthUser; tokenId?: string };
+
+const MCP_PROPOSAL_MESSAGE = 'Đề xuất từ MCP.';
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -66,7 +72,8 @@ function text(value: unknown): McpToolResult {
     content: [
       {
         type: 'text',
-        text: typeof value === 'string' ? value : JSON.stringify(value, null, 2),
+        text:
+          typeof value === 'string' ? value : JSON.stringify(value, null, 2),
       },
     ],
   };
@@ -106,6 +113,9 @@ const screenIdSchema = {
 export class McpToolsService {
   private readonly logger = new Logger(McpToolsService.name);
   private readonly drafts = new McpDraftStore<AgentWorkspace>();
+  /** Changes a draft went through, so the web applies only what it reviewed. */
+  private readonly revisions = new WeakMap<AgentWorkspace, number>();
+  private lastRevision = 0;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -269,19 +279,90 @@ export class McpToolsService {
 
     if (name === 'discard_changes')
       return {
-        discarded: this.drafts.delete(caller.user.id, screenId),
+        discarded: this.discardDraft(caller.user.id, screenId, projectId),
       };
-    if (name === 'preview_changes')
-      return this.preview(caller.user, screenId);
+    if (name === 'preview_changes') return this.preview(caller.user, screenId);
     if (name === 'apply_changes')
-      return this.applyDraft(caller, screenId, projectId);
-    return this.runAgentTool(caller.user, screenId, agentTool!, args);
+      return (await this.applyDraft(caller, screenId, projectId)).summary;
+    return this.runAgentTool(
+      caller.user,
+      screenId,
+      projectId,
+      agentTool!,
+      args,
+    );
+  }
+
+  /**
+   * The user's pending MCP draft of the screen as a proposal (the shape the
+   * web's proposal dialog shows), or null when it has no changes.
+   * `draftRevision` is passed back to `applyPending`.
+   */
+  async pendingProposal(userId: string, screenId: string) {
+    const workspace = this.drafts.get(userId, screenId);
+    if (!workspace?.draft.hasChanges())
+      return { proposal: null, draftRevision: null };
+    return {
+      proposal: await this.agent.reviewWorkspace(
+        workspace,
+        MCP_PROPOSAL_MESSAGE,
+      ),
+      draftRevision: this.revisions.get(workspace) ?? 0,
+    };
+  }
+
+  /**
+   * Applies the user's pending draft from the web editor and returns the
+   * saved screen (like the agent's apply route). With a revision, a draft
+   * the MCP client changed since it was reviewed is refused.
+   */
+  async applyPending(user: AuthUser, screenId: string, draftRevision?: number) {
+    const workspace = this.drafts.get(user.id, screenId);
+    if (
+      workspace &&
+      draftRevision !== undefined &&
+      (this.revisions.get(workspace) ?? 0) !== draftRevision
+    )
+      throw new ConflictException(
+        'Bản nháp vừa thay đổi; hãy xem lại đề xuất trước khi áp dụng.',
+      );
+    const { saved } = await this.applyDraft(
+      { user },
+      screenId,
+      await this.screenProject(screenId),
+    );
+    return saved;
+  }
+
+  /** Drops the user's draft of the screen from the web editor. */
+  async discardPending(userId: string, screenId: string) {
+    return {
+      discarded: this.discardDraft(
+        userId,
+        screenId,
+        await this.screenProject(screenId),
+      ),
+    };
+  }
+
+  /** Drops the user's draft of the screen; false when there was none. */
+  private discardDraft(userId: string, screenId: string, projectId: string) {
+    const discarded = this.drafts.delete(userId, screenId);
+    if (discarded) this.draftChanged(userId, screenId, projectId);
+    return discarded;
+  }
+
+  /** Tells the user's open editors of the project that a draft changed. */
+  private draftChanged(userId: string, screenId: string, projectId: string) {
+    this.events?.emit({ projectId, scope: 'agent-drafts', screenId, userId });
   }
 
   private async listProjects(user: AuthUser) {
     const projects = await this.prisma.project.findMany({
       where:
-        user.role === Role.ADMIN ? {} : { members: { some: { userId: user.id } } },
+        user.role === Role.ADMIN
+          ? {}
+          : { members: { some: { userId: user.id } } },
       select: {
         id: true,
         code: true,
@@ -314,6 +395,7 @@ export class McpToolsService {
   private async runAgentTool(
     user: AuthUser,
     screenId: string,
+    projectId: string,
     tool: AgentTool,
     args: Record<string, unknown>,
   ) {
@@ -323,6 +405,8 @@ export class McpToolsService {
     const { screenId: _screenId, ...toolArgs } = args;
     const result = await tool.run(toolArgs, workspace.tools);
     if (tool.kind === 'read') return result;
+    this.revisions.set(workspace, ++this.lastRevision);
+    this.draftChanged(user.id, screenId, projectId);
     return { result, draft: this.draftSummary(workspace) };
   }
 
@@ -348,7 +432,10 @@ export class McpToolsService {
 
   private draftSummary(workspace: AgentWorkspace) {
     const base = new Map(
-      workspace.base.widgets.map((widget) => [widget.id, JSON.stringify(widget)]),
+      workspace.base.widgets.map((widget) => [
+        widget.id,
+        JSON.stringify(widget),
+      ]),
     );
     const current = new Set(workspace.draft.widgets.map((widget) => widget.id));
     let added = 0;
@@ -363,7 +450,11 @@ export class McpToolsService {
       widgets: { added, updated, removed },
       tagOperations: workspace.draft.tagOperations.length,
       ...(workspace.draft.screenOperations.length
-        ? { newScreens: workspace.draft.screenOperations.map((item) => item.name) }
+        ? {
+            newScreens: workspace.draft.screenOperations.map(
+              (item) => item.name,
+            ),
+          }
         : {}),
       hint: 'Chưa lưu. Gọi preview_changes rồi apply_changes khi người dùng đồng ý.',
     };
@@ -375,7 +466,7 @@ export class McpToolsService {
       return { changes: false, message: 'Bản nháp chưa có thay đổi.' };
     const proposal = await this.agent.reviewWorkspace(
       workspace,
-      'Đề xuất từ MCP.',
+      MCP_PROPOSAL_MESSAGE,
     );
     const screen = await this.prisma.screen.findUnique({
       where: { id: screenId },
@@ -437,7 +528,7 @@ export class McpToolsService {
   }
 
   private async applyDraft(
-    caller: McpCaller,
+    caller: DraftApplier,
     screenId: string,
     projectId: string,
   ) {
@@ -446,7 +537,7 @@ export class McpToolsService {
       throw new BadRequestException('Bản nháp chưa có thay đổi để áp dụng.');
     const proposal = await this.agent.reviewWorkspace(
       workspace,
-      'Đề xuất từ MCP.',
+      MCP_PROPOSAL_MESSAGE,
     );
     const tagOperations = proposal.tagOperations ?? [];
     const screenOperations = proposal.screenOperations ?? [];
@@ -459,8 +550,8 @@ export class McpToolsService {
       glossaryOperations,
     } as ApplyAgentProposalDto);
     this.drafts.delete(caller.user.id, screenId);
-    if (tagOperations.length)
-      this.events?.emit({ projectId, scope: 'tags' });
+    this.draftChanged(caller.user.id, screenId, projectId);
+    if (tagOperations.length) this.events?.emit({ projectId, scope: 'tags' });
     if (screenOperations.length)
       this.events?.emit({ projectId, scope: 'screens' });
     if (glossaryOperations.length)
@@ -475,15 +566,18 @@ export class McpToolsService {
       detail: {
         operations: proposal.operations.length,
         tagOperations: tagOperations.length,
-        tokenId: caller.tokenId,
+        ...(caller.tokenId ? { tokenId: caller.tokenId } : { source: 'web' }),
       },
     });
     const tagChanges = (saved as { tagChanges?: unknown }).tagChanges;
     return {
-      applied: true,
-      operations: proposal.operations.length,
-      ...(tagChanges ? { tagChanges } : {}),
-      warnings: proposal.warnings,
+      saved,
+      summary: {
+        applied: true,
+        operations: proposal.operations.length,
+        ...(tagChanges ? { tagChanges } : {}),
+        warnings: proposal.warnings,
+      },
     };
   }
 

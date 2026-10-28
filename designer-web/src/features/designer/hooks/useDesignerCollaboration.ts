@@ -29,6 +29,7 @@ const ALL_PROJECT_SCOPES: ProjectChangeScope[] = [
   'runtime',
   'database-connections',
   'library',
+  'agent-drafts',
 ]
 /** Project changes arriving together (e.g. a bulk tag import) refetch once. */
 export const PROJECT_CHANGES_FLUSH_MS = 150

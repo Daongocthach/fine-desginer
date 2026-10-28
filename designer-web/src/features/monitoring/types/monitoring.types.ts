@@ -61,6 +61,9 @@ export interface TagHistorySeries {
   name: string
   unit: string | null
   historyEnabled: boolean
+  /** More samples than requested: each time bucket gives its lowest and highest value. */
+  aggregated: boolean
+  /** Raw export cut at the server limit. */
   truncated: boolean
   points: TagHistoryPoint[]
 }
@@ -76,6 +79,8 @@ export interface TagHistoryQuery {
   from: string
   to?: string
   maxPoints?: number
+  /** Every stored sample (export), instead of at most `maxPoints`. */
+  raw?: boolean
 }
 
 export interface AuditLogEntry {

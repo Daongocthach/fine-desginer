@@ -143,6 +143,17 @@ export class TagHistoryQueryDto {
   @Min(10)
   @Max(5000)
   maxPoints?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'true: every stored sample (for export), up to 200 000 per request; maxPoints is ignored',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  raw?: boolean;
 }
 
 export class AckAlarmsDto {

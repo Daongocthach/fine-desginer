@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { toCsv } from '@/utils/download.utils'
 import type { AuditActionCategory, AuditLogEntry, AuditSeverity } from '../types'
 
 export type AuditCategoryFilter = 'ALL' | AuditActionCategory
@@ -59,10 +60,6 @@ export function auditLogStats(logs: readonly AuditLogEntry[]) {
   }
 }
 
-function csvCell(value: unknown) {
-  return `"${String(value ?? '').replace(/"/g, '""')}"`
-}
-
 /** CSV with a BOM so spreadsheet apps detect UTF-8; column titles follow the UI language. */
 export function auditLogsToCsv(logs: readonly AuditLogEntry[], t: TFunction): string {
   const headers = [
@@ -80,34 +77,20 @@ export function auditLogsToCsv(logs: readonly AuditLogEntry[], t: TFunction): st
     t('auditLogs.export.severity'),
     t('auditLogs.export.ip'),
   ]
-  const rows = logs.map((entry) =>
-    [
-      entry.id,
-      entry.timestamp,
-      entry.user.displayName,
-      entry.user.username,
-      entry.user.role,
-      entry.category,
-      auditActionLabel(t, entry.action),
-      entry.targetResource,
-      entry.details.description,
-      entry.details.oldValue,
-      entry.details.newValue,
-      entry.severity,
-      entry.ipAddress,
-    ].map(csvCell),
-  )
-  return '\uFEFF' + [headers.map(csvCell), ...rows].map((row) => row.join(',')).join('\n')
-}
-
-/** Starts a browser download of `content`. */
-export function downloadTextFile(content: string, fileName: string, mimeType: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: `${mimeType};charset=utf-8` }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = fileName
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  URL.revokeObjectURL(url)
+  const rows = logs.map((entry) => [
+    entry.id,
+    entry.timestamp,
+    entry.user.displayName,
+    entry.user.username,
+    entry.user.role,
+    entry.category,
+    auditActionLabel(t, entry.action),
+    entry.targetResource,
+    entry.details.description,
+    entry.details.oldValue,
+    entry.details.newValue,
+    entry.severity,
+    entry.ipAddress,
+  ])
+  return toCsv(headers, rows)
 }

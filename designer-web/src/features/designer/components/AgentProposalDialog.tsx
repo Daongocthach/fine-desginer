@@ -13,7 +13,10 @@ export function AgentProposalDialog({
   screen,
   applying,
   applied = false,
+  title,
+  discarding = false,
   onApply,
+  onDiscard,
   onClose,
 }: {
   proposal: AgentProposal
@@ -21,8 +24,13 @@ export function AgentProposalDialog({
   applying: boolean
   /** Already applied from the history: shown for review only. */
   applied?: boolean
-  onApply: () => void
+  /** Replaces the default title (e.g. a proposal of an MCP client). */
+  title?: string
+  discarding?: boolean
+  /** Shows a button that drops the proposal. */
+  onDiscard?: () => void
   onClose: () => void
+  onApply: () => void
 }) {
   const { t } = useTranslation()
   const design = proposal.normalizedProposal.design
@@ -69,7 +77,7 @@ export function AgentProposalDialog({
     >
       <DialogContent className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-5xl flex-col rounded-md">
         <DialogHeader>
-          <DialogTitle>{t('designer.agent.proposal.title')}</DialogTitle>
+          <DialogTitle>{title ?? t('designer.agent.proposal.title')}</DialogTitle>
           <DialogDescription>{proposal.normalizedProposal.assistantMessage}</DialogDescription>
         </DialogHeader>
         <p className="text-sm">
@@ -145,10 +153,20 @@ export function AgentProposalDialog({
         )}
         <p className="text-xs text-muted-foreground">{t('designer.agent.proposal.note')}</p>
         <div className="flex justify-end gap-2">
+          {onDiscard && (
+            <Button
+              variant="outline"
+              className="mr-auto text-destructive"
+              disabled={applying || discarding}
+              onClick={onDiscard}
+            >
+              {discarding ? t('designer.agent.proposal.discarding') : t('designer.agent.proposal.discard')}
+            </Button>
+          )}
           <Button variant="outline" onClick={onClose}>
             {t('common.close')}
           </Button>
-          <Button disabled={applied || applying || changeCount === 0} onClick={onApply}>
+          <Button disabled={applied || applying || discarding || changeCount === 0} onClick={onApply}>
             {applied
               ? t('designer.agent.proposal.applied')
               : applying

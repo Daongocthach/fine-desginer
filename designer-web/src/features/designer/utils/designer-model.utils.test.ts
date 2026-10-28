@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { DesignerWidget, ModelAsset } from '@/features/widgets/types'
-import { modelFileProblem, modelWidgetAt, placeModelFiles } from './designer-model.utils'
+import { useModelUploadStore } from '@/features/widgets/stores/model-upload.store'
+import { modelFileProblem, modelWidgetAt, placeModelFiles, uploadWidgetModel } from './designer-model.utils'
 
 vi.mock('@/common/components/ui/sonner', () => ({
   toast: { loading: vi.fn(() => 'toast'), success: vi.fn(), error: vi.fn() },
@@ -124,5 +125,49 @@ describe('placeModelFiles', () => {
       height: 360,
       config: { showGrid: true, allowOrbit: true, modelUrl: '/uploads/projects/p/assets/line.glb', modelFormat: 'glb' },
     })
+  })
+})
+
+describe('uploadWidgetModel', () => {
+  it('keeps the upload state by widget, then places the model', async () => {
+    let finish: (asset: ModelAsset) => void = () => undefined
+    const upload = vi.fn(
+      (_projectId: string, _file: File, _quality?: string, onProgress?: (sent: number) => void) =>
+        new Promise<ModelAsset>((resolve) => {
+          onProgress?.(0.5)
+          finish = resolve
+        }),
+    )
+    const onUploaded = vi.fn()
+    const done = uploadWidgetModel({
+      projectId: 'p',
+      widgetId: 'w1',
+      file: new File(['x'], 'part.step'),
+      quality: 'low',
+      t,
+      onUploaded,
+      upload,
+    })
+    // Readable without the inspector that started it.
+    expect(useModelUploadStore.getState().widgetUploads.w1).toEqual({ cad: true, progress: 0.5 })
+    finish(asset('part.step'))
+    await done
+    expect(onUploaded).toHaveBeenCalledWith(asset('part.step'))
+    expect(useModelUploadStore.getState().widgetUploads.w1).toBeUndefined()
+  })
+
+  it('keeps the error of a failed upload for the widget', async () => {
+    const onUploaded = vi.fn()
+    await uploadWidgetModel({
+      projectId: 'p',
+      widgetId: 'w2',
+      file: new File(['x'], 'big.glb'),
+      quality: 'medium',
+      t,
+      onUploaded,
+      upload: vi.fn(() => Promise.reject(new Error('offline'))),
+    })
+    expect(onUploaded).not.toHaveBeenCalled()
+    expect(useModelUploadStore.getState().widgetUploads.w2).toEqual({ cad: false, error: 'offline' })
   })
 })

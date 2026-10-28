@@ -11,10 +11,13 @@ export {
   useAgentSettings,
   useAgentUsage,
   useApplyAgentProposal,
+  useApplyMcpDraft,
   useCancelAgentChat,
   useCreateAgentConversation,
   useDeleteAgentConversation,
   useDesignerAgentContext,
+  useDiscardMcpDraft,
+  useMcpDraft,
 } from './useDesignerAgent'
 export { useEditingLocale } from './useEditingLocale'
 export { useKeyboardShortcuts } from './useKeyboardShortcuts'

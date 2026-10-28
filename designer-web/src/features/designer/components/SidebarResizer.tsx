@@ -66,7 +66,8 @@ export function SidebarResizer({ side, width, min, max, label, onResize }: Sideb
       onPointerCancel={onPointerUp}
       onKeyDown={onKeyDown}
       className={cn(
-        'relative z-20 w-1 shrink-0 cursor-col-resize touch-none bg-border/60 outline-none transition-colors hover:bg-primary/50 focus-visible:bg-primary',
+        // The visible line stays thin; the ::before strip widens the area that catches the pointer.
+        "relative z-30 w-1 shrink-0 cursor-col-resize touch-none bg-border outline-none transition-colors hover:bg-primary/60 active:bg-primary focus-visible:bg-primary before:absolute before:inset-y-0 before:-inset-x-1.5 before:content-['']",
         side === 'left' ? '-ml-px' : '-mr-px',
       )}
     />

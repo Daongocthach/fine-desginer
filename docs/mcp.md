@@ -27,7 +27,7 @@ Quyền thực tế không vượt quyền của tài khoản: công cụ đọc
 ```text
 list_projects → list_screens(projectId) → công cụ đọc (screenId)
 → công cụ bản nháp (add_widgets, copy_from_screen, bind_tags, auto_bind, add_equipment, create_tags, create_screen, translate_screen...)
-→ preview_changes → người dùng đồng ý → apply_changes
+→ preview_changes → người dùng đồng ý → apply_changes (hoặc duyệt trong web, xem dưới)
 ```
 
 - Công cụ đề xuất của Trợ lý chỉ sửa **bản nháp** theo (người dùng, màn hình), giữ trong bộ nhớ server: hết hạn sau 2 giờ không dùng, tối đa 10 bản nháp mỗi người, **mất khi server khởi động lại** và không chia sẻ giữa nhiều instance server.
@@ -35,6 +35,19 @@ list_projects → list_screens(projectId) → công cụ đọc (screenId)
 - `preview_changes` chạy kiểm tra như khi Trợ lý trả đề xuất (`validate` + `lint`): danh sách thao tác widget, thay đổi tag, cảnh báo, điểm lint.
 - `apply_changes` đi qua `DesignerAgentService.apply` như nút Áp dụng trong web: tạo màn hình mới → tạo/sửa tag → gộp Từ điển → lưu màn hình (rebase khi người khác vừa lưu) → xóa tag; lỗi thì hoàn tác. Editor đang mở nhận sự kiện `design`/`saved`; thay đổi tag, màn hình, Từ điển phát thêm `tags`, `screens`, `localization`. Mỗi lần áp dụng ghi audit `mcp.apply` (kèm id token).
 - Không có công cụ ghi giá trị PLC, publish hay xóa màn hình.
+
+## Duyệt bản nháp trong web
+
+Bản nháp MCP của chính người dùng cũng duyệt được trong trình thiết kế: khi màn hình đang mở có bản nháp có thay đổi, góc dưới hiện thông báo "Claude có đề xuất chờ duyệt…"; nút **Xem** mở hộp thoại đề xuất của Trợ lý (`AgentProposalDialog`) với **Áp dụng** và **Bỏ đề xuất**.
+
+| Route (JWT, `EDIT` trên màn hình) | Việc |
+| --- | --- |
+| `GET /api/mcp-drafts/screens/:id` | `{ proposal, draftRevision }`: đề xuất cùng dạng `reviewWorkspace`; `proposal: null` khi không có thay đổi |
+| `POST /api/mcp-drafts/screens/:id/apply` | `{ draftRevision? }` → màn hình đã lưu (như `POST /api/designer-agent/screens/:id/apply`). Bản nháp đã đổi sau lần xem → 409; không có bản nháp → 400 |
+| `DELETE /api/mcp-drafts/screens/:id` | Bỏ bản nháp → `{ discarded }` |
+
+- Mỗi lần công cụ bản nháp chạy, áp dụng hoặc bỏ bản nháp, server phát sự kiện dự án `agent-drafts` (kèm `screenId`) chỉ tới editor của chính người dùng đó qua socket cộng tác; editor tải lại bản nháp.
+- Áp dụng từ web đi cùng đường với `apply_changes` (sự kiện `design`/`tags`/`screens`/`localization`, audit `mcp.apply` với `source: web`). Editor còn thay đổi chưa lưu thì chờ lưu xong mới áp dụng.
 
 ## Giao thức
 
@@ -63,5 +76,4 @@ Bảng `personal_access_tokens` (migration `040_personal_access_tokens.sql` / `2
 ## Giới hạn còn lại
 
 - Bản nháp trong bộ nhớ: không chạy được nhiều instance server sau load balancer cho MCP.
-- Chưa có duyệt đề xuất MCP trong web; người dùng duyệt qua `preview_changes` trong Claude/VSCode.
 - Chưa có kéo/đẩy thư mục code (script, component) của dự án.

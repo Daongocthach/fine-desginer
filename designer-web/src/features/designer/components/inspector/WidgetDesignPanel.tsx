@@ -1503,6 +1503,15 @@ function ChartDesign({ widget, onConfigChange, onChange, projectId, layout, effe
                 onConfigChange({ historyMinutes: historyMinutes > 0 ? historyMinutes : undefined })
               }
             />
+            <ToggleControl
+              label={t('designer.inspector.fields.historyNavigator')}
+              value={
+                typeof config.historyNavigator === 'boolean'
+                  ? config.historyNavigator
+                  : configNumber(config, 'historyMinutes', 0) > 0
+              }
+              onChange={(historyNavigator) => onConfigChange({ historyNavigator })}
+            />
           </Section>
         )}
         <Section

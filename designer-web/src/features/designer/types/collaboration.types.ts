@@ -56,5 +56,7 @@ export type ProjectChangeScope =
   | 'database-connections'
   | 'library'
   | 'widgets'
+  /** The current user's pending MCP draft of a screen. */
+  | 'agent-drafts'
 
 export type CollaborationStatus = 'idle' | 'connecting' | 'open' | 'unavailable'

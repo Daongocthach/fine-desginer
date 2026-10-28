@@ -15,4 +15,3 @@ export {
   useNavigationSelection,
   type NavigationSelectionContextValue,
 } from './useNavigationSelection'
-export { useUploadModelAsset } from './useUploadModelAsset'

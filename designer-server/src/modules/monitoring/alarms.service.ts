@@ -7,7 +7,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { downsample } from './alarm-evaluator';
+import { historyBucketMs } from './alarm-evaluator';
 import type {
   AlarmEventsQueryDto,
   TagHistoryQueryDto,
@@ -16,7 +16,15 @@ import type {
 import { MonitoringService } from './monitoring.service';
 
 const NUMERIC_KINDS = new Set(['HIHI', 'HI', 'LO', 'LOLO']);
-const MAX_RAW_SAMPLES = 50_000;
+/** Samples returned by one raw (export) request, shared by its tags. */
+const MAX_EXPORT_SAMPLES = 200_000;
+
+interface SampleRow {
+  ts: Date;
+  valueNum: number | null;
+  valueText: string | null;
+  quality: string;
+}
 
 export interface AlarmEventView {
   id: string;
@@ -234,39 +242,104 @@ export class AlarmsService {
     return { acknowledged: result.count };
   }
 
-  /** History of tags between `from` and `to`, at most `maxPoints` points per tag. */
+  /**
+   * History of tags between `from` and `to`. Up to `maxPoints` samples are
+   * returned as stored; more are reduced in the database to the lowest and
+   * highest value of each time bucket, so peaks stay visible over any range.
+   * The value held at `from` (the last sample before it) starts each series.
+   * `raw` returns every sample instead, for export.
+   */
   async history(projectId: string, query: TagHistoryQueryDto) {
+    const from = query.from;
     const to = query.to ?? new Date();
-    if (query.from >= to)
-      throw new BadRequestException('from must be before to');
+    if (from >= to) throw new BadRequestException('from must be before to');
     const tags = await this.prisma.tag.findMany({
       where: { id: { in: query.tagIds }, projectId },
       select: { id: true, name: true, unit: true, historyEnabled: true },
     });
     const maxPoints = query.maxPoints ?? 1000;
+    const exportLimit = Math.floor(
+      MAX_EXPORT_SAMPLES / Math.max(1, tags.length),
+    );
     const series = await Promise.all(
       tags.map(async (tag) => {
-        const rows = await this.prisma.tagSample.findMany({
-          where: { tagId: tag.id, ts: { gte: query.from, lte: to } },
-          orderBy: { ts: 'asc' },
-          take: MAX_RAW_SAMPLES,
-          select: { ts: true, valueNum: true, valueText: true, quality: true },
-        });
-        const points = rows.map((row) => ({
-          ts: row.ts.getTime(),
-          value: row.valueNum ?? row.valueText,
-          quality: row.quality,
-        }));
+        const range = { tagId: tag.id, ts: { gte: from, lte: to } };
+        const select = {
+          ts: true,
+          valueNum: true,
+          valueText: true,
+          quality: true,
+        };
+        let rows: SampleRow[];
+        let aggregated = false;
+        let truncated = false;
+        if (query.raw) {
+          rows = await this.prisma.tagSample.findMany({
+            where: range,
+            orderBy: { ts: 'asc' },
+            take: exportLimit + 1,
+            select,
+          });
+          truncated = rows.length > exportLimit;
+          if (truncated) rows = rows.slice(0, exportLimit);
+        } else {
+          const count = await this.prisma.tagSample.count({ where: range });
+          aggregated = count > maxPoints;
+          rows = aggregated
+            ? await this.bucketedSamples(tag.id, from, to, maxPoints)
+            : await this.prisma.tagSample.findMany({
+                where: range,
+                orderBy: { ts: 'asc' },
+                select,
+              });
+          const held = await this.prisma.tagSample.findFirst({
+            where: { tagId: tag.id, ts: { lt: from } },
+            orderBy: { ts: 'desc' },
+            select,
+          });
+          if (held && rows[0]?.ts.getTime() !== from.getTime())
+            rows.unshift({ ...held, ts: from });
+        }
         return {
           tagId: tag.id,
           name: tag.name,
           unit: tag.unit,
           historyEnabled: tag.historyEnabled,
-          truncated: rows.length === MAX_RAW_SAMPLES,
-          points: downsample(points, maxPoints),
+          aggregated,
+          truncated,
+          points: rows.map((row) => ({
+            ts: row.ts.getTime(),
+            value: row.valueNum ?? row.valueText,
+            quality: row.quality,
+          })),
         };
       }),
     );
-    return { from: query.from.toISOString(), to: to.toISOString(), series };
+    return { from: from.toISOString(), to: to.toISOString(), series };
+  }
+
+  /** Lowest and highest sample of each of `maxPoints / 2` time buckets (one row when they are the same). */
+  private bucketedSamples(
+    tagId: string,
+    from: Date,
+    to: Date,
+    maxPoints: number,
+  ): Promise<SampleRow[]> {
+    const bucketMs = historyBucketMs(from.getTime(), to.getTime(), maxPoints);
+    return this.prisma.$queryRaw<SampleRow[]>`
+      SELECT ts, value_num AS "valueNum", value_text AS "valueText", quality
+      FROM (
+        SELECT ts, value_num, value_text, quality,
+          row_number() OVER (PARTITION BY b ORDER BY value_num ASC NULLS LAST, ts) AS lo,
+          row_number() OVER (PARTITION BY b ORDER BY value_num DESC NULLS LAST, ts) AS hi
+        FROM (
+          SELECT ts, value_num, value_text, quality,
+            floor(extract(epoch FROM ts - ${from}::timestamptz) * 1000 / ${bucketMs}) AS b
+          FROM tag_samples
+          WHERE tag_id = ${tagId}::uuid AND ts >= ${from} AND ts <= ${to}
+        ) bucketed
+      ) ranked
+      WHERE lo = 1 OR hi = 1
+      ORDER BY ts`;
   }
 }

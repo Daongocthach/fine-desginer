@@ -14,6 +14,7 @@ import {
   modelConfigPatch,
   withoutPartBindings,
 } from '@/features/widgets/utils/model-3d.utils'
+import { useModelUploadStore } from '@/features/widgets/stores/model-upload.store'
 import { getErrorMessage } from '@/services/api'
 import { findDropContainer } from './designer-image.utils'
 import { topZIndex } from './widget-arrange.utils'
@@ -62,6 +63,44 @@ export async function uploadModelWithToast(
   } catch (error) {
     toast.error(getErrorMessage(error, t('designer.model3d.uploadFailed')), { id: toastId })
     return undefined
+  }
+}
+
+/**
+ * Uploads the model of one widget from its inspector. The upload state lives
+ * in `useModelUploadStore`, not in the inspector: deselecting the widget does
+ * not lose it, and `onUploaded` (bound to the widget id) still places the
+ * model. Failures are shown inline when the widget is selected, and as a toast.
+ */
+export async function uploadWidgetModel({
+  projectId,
+  widgetId,
+  file,
+  quality,
+  t,
+  onUploaded,
+  upload = uploadModelAsset,
+}: {
+  projectId: string
+  widgetId: string
+  file: File
+  quality: Model3DQuality
+  t: Translate
+  onUploaded: (asset: ModelAsset) => void
+  upload?: typeof uploadModelAsset
+}): Promise<void> {
+  const { setWidgetUpload } = useModelUploadStore.getState()
+  const cad = isCadFileName(file.name)
+  setWidgetUpload(widgetId, { cad })
+  try {
+    const asset = await upload(projectId, file, quality, (progress) => setWidgetUpload(widgetId, { cad, progress }))
+    setWidgetUpload(widgetId, undefined)
+    onUploaded(asset)
+    toast.success(t(asset.converted ? 'designer.model3d.converted' : 'designer.model3d.uploaded', { name: file.name }))
+  } catch (error) {
+    const message = getErrorMessage(error, t('designer.model3d.uploadFailed'))
+    setWidgetUpload(widgetId, { cad, error: message })
+    toast.error(message)
   }
 }
 

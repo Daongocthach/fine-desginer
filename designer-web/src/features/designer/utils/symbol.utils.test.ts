@@ -161,12 +161,17 @@ describe('designer preferences and shortcuts', () => {
     expect(parseDesignerPreferences('not json').showGrid).toBe(true)
     expect(parseDesignerPreferences('not json').leftSidebarTab).toBe('widgets')
     const parsed = parseDesignerPreferences(
-      JSON.stringify({ leftSidebarWidth: 5000, showRulers: false, gridColor: 'red', leftSidebarTab: 'screens' }),
+      JSON.stringify({ leftPanelWidth: 5000, showRulers: false, gridColor: 'red', leftSidebarTab: 'screens' }),
     )
-    expect(parsed.leftSidebarWidth).toBe(640)
+    expect(parsed.leftPanelWidth).toBe(560)
     expect(parsed.showRulers).toBe(false)
     expect(parsed.gridColor).toBe('#94a3b8')
     expect(parsed.leftSidebarTab).toBe('screens')
+  })
+
+  it('moves a never-resized left panel to the current default width', () => {
+    expect(parseDesignerPreferences(JSON.stringify({ leftPanelWidth: 300 })).leftPanelWidth).toBe(260)
+    expect(parseDesignerPreferences(JSON.stringify({ leftPanelWidth: 320 })).leftPanelWidth).toBe(320)
   })
 
   it('formats shortcuts per platform', () => {

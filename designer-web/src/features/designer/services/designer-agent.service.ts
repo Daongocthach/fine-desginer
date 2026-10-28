@@ -10,6 +10,7 @@ import type {
   AppliedAgentDesign,
   ApplyAgentProposalInput,
   DesignerAgentContext,
+  McpDraft,
 } from '../types'
 
 const base = (screenId: string) => `/designer-agent/screens/${screenId}`
@@ -88,4 +89,20 @@ export function listAgentMessages(screenId: string, conversationId: string, sign
 
 export function applyDesignerAgentProposal(screenId: string, input: ApplyAgentProposalInput) {
   return api.post<AppliedAgentDesign>(`${base(screenId)}/apply`, input)
+}
+
+const mcpDraftBase = (screenId: string) => `/mcp-drafts/screens/${screenId}`
+
+/** The current user's pending MCP draft of the screen, as a proposal. */
+export function getMcpDraft(screenId: string, signal?: AbortSignal) {
+  return api.get<McpDraft>(mcpDraftBase(screenId), { signal })
+}
+
+/** Saves the reviewed MCP draft; 409 when the client changed it since. */
+export function applyMcpDraft(screenId: string, draftRevision: number) {
+  return api.post<AppliedAgentDesign>(`${mcpDraftBase(screenId)}/apply`, { draftRevision })
+}
+
+export function discardMcpDraft(screenId: string) {
+  return api.delete<{ discarded: boolean }>(mcpDraftBase(screenId))
 }

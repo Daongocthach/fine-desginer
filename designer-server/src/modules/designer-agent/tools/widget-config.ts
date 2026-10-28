@@ -108,6 +108,7 @@ export const WIDGET_CONFIG_KEYS: Record<string, string[]> = {
   IMAGE: ['src', 'alt', 'objectFit'],
   REALTIME_TREND: [
     'historyMinutes',
+    'historyNavigator',
     'unit',
     'min',
     'max',
@@ -146,6 +147,7 @@ export const WIDGET_CONFIG_KEYS: Record<string, string[]> = {
   AREA_CHART: [
     'areaMode',
     'historyMinutes',
+    'historyNavigator',
     'unit',
     'min',
     'max',
