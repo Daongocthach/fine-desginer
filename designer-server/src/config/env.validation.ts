@@ -107,6 +107,12 @@ export function validateEnvironment(config: Record<string, unknown>) {
         `MODBUS_ALLOWED_HOSTS entry "${entry}" must be an IPv4 address, an IPv4 CIDR range or *`,
       );
   }
+  // MQTT brokers the backend may connect to: hostnames or IPs, or "*". Outside
+  // production loopback is allowed; in production none until it is set.
+  const mqttAllowedHosts = String(
+    config.MQTT_ALLOWED_HOSTS ??
+      (config.NODE_ENV === 'production' ? '' : 'localhost,127.0.0.1,::1'),
+  );
   const opcUaSimulatorEnabled = String(
     config.OPC_UA_SIMULATOR_ENABLED ??
       (config.NODE_ENV === 'production' ? 'false' : 'true'),
@@ -253,6 +259,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
     CORS_ORIGINS: corsOrigins,
     OPC_UA_ALLOWED_HOSTS: opcUaAllowedHosts,
     MODBUS_ALLOWED_HOSTS: modbusAllowedHosts,
+    MQTT_ALLOWED_HOSTS: mqttAllowedHosts,
     TRUST_PROXY: trustProxy,
     OPC_UA_SIMULATOR_ENABLED: opcUaSimulatorEnabled === 'true',
     OPC_UA_SUBSCRIPTIONS_ENABLED: opcUaSubscriptionsEnabled === 'true',

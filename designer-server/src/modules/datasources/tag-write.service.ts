@@ -30,6 +30,14 @@ import {
 import { encodeModbusWrite, ModbusValueError } from './modbus/modbus-encoder';
 import { modbusErrorMessage, toModbusError } from './modbus/modbus-errors';
 import { MODBUS_TCP_TYPE } from './modbus/modbus.constants';
+import {
+  MqttClientService,
+  MqttHostNotAllowedError,
+} from './mqtt/mqtt-client.service';
+import { MqttConfigError, normalizeMqttConfig } from './mqtt/mqtt-config';
+import { encodeMqttWrite, MqttValueError } from './mqtt/mqtt-payload';
+import { mqttPointOf, MqttTagError } from './mqtt/mqtt-tag';
+import { MQTT_TYPE } from './mqtt/mqtt.constants';
 import { OpcUaClientService } from './opc-ua-client.service';
 import { TagValueStore } from './tag-value-store.service';
 import { connectionBlocked } from './tag-values.service';
@@ -69,6 +77,7 @@ export class TagWriteService {
     @Optional() private readonly variables?: InternalVariableStore,
     @Optional() private readonly modbus?: ModbusClientService,
     @Optional() private readonly audit?: AuditService,
+    @Optional() private readonly mqtt?: MqttClientService,
   ) {}
 
   /** ID of the project's internal variable called `name`, or 404. */
@@ -139,9 +148,9 @@ export class TagWriteService {
       throw new BadRequestException('value is too long');
 
     const type = tag.datasource.type.trim().toUpperCase();
-    if (type !== 'OPC_UA' && type !== MODBUS_TCP_TYPE)
+    if (type !== 'OPC_UA' && type !== MODBUS_TCP_TYPE && type !== MQTT_TYPE)
       throw new BadRequestException(
-        'Only OPC UA and Modbus TCP tags can be written',
+        'Only OPC UA, Modbus TCP and MQTT tags can be written',
       );
     const blocked = connectionBlocked(consumer, tag.project.status);
     if (blocked) throw new ConflictException(blocked);
@@ -158,11 +167,13 @@ export class TagWriteService {
     const status =
       type === MODBUS_TCP_TYPE
         ? await this.writeModbus(tag, value)
-        : await this.opcUaClient.write(
-            this.opcUaClient.parseConfig(tag.datasource.config),
-            tag.address,
-            value,
-          );
+        : type === MQTT_TYPE
+          ? await this.writeMqtt(tag, value)
+          : await this.opcUaClient.write(
+              this.opcUaClient.parseConfig(tag.datasource.config),
+              tag.address,
+              value,
+            );
     // Audit trail of PLC writes.
     this.logger.log(
       `Tag write project=${projectId} tag=${tag.id} user=${userId ?? 'unknown'} status=${status}`,
@@ -230,6 +241,61 @@ export class TagWriteService {
       throw new BadGatewayException({
         message: modbusErrorMessage(failure),
         code: failure.code,
+      });
+    }
+  }
+
+  /**
+   * Publishes the value to the tag's write topic (its topic when none is
+   * set). Returns "Good" once the broker accepted it; an unreachable broker
+   * is a 502.
+   */
+  private async writeMqtt(
+    tag: {
+      address: string;
+      dataType: string;
+      config: unknown;
+      datasource: { config: unknown };
+    },
+    value: string | number | boolean,
+  ): Promise<string> {
+    if (!this.mqtt)
+      throw new BadRequestException('MQTT writes are not available');
+    let config: ReturnType<typeof normalizeMqttConfig>;
+    let point: ReturnType<typeof mqttPointOf>;
+    let payload: string;
+    try {
+      config = normalizeMqttConfig(tag.datasource.config);
+      point = mqttPointOf(tag);
+      payload = encodeMqttWrite(value, point.dataType, point.jsonPath);
+    } catch (error) {
+      if (
+        error instanceof MqttConfigError ||
+        error instanceof MqttTagError ||
+        error instanceof MqttValueError
+      )
+        throw new BadRequestException(error.message);
+      throw error;
+    }
+    try {
+      await this.mqtt.publish(
+        config,
+        point.writeTopic ?? point.topic,
+        payload,
+        {
+          retain: point.retain,
+        },
+      );
+      return 'Good';
+    } catch (error) {
+      if (error instanceof MqttHostNotAllowedError)
+        throw new ForbiddenException({
+          message: error.message,
+          code: 'HOST_NOT_ALLOWED',
+        });
+      throw new BadGatewayException({
+        message: (error as Error).message,
+        code: 'MQTT_PUBLISH_FAILED',
       });
     }
   }

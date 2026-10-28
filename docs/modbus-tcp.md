@@ -1,6 +1,6 @@
 # Modbus TCP
 
-Tài liệu cấu hình và thử nghiệm Modbus TCP trong FINE Designer. Hỗ trợ đọc mọi vùng và **ghi** coil (CO) / holding register (HR); không có Modbus RTU/UDP, MQTT, import CSV hoặc tự quét bộ nhớ.
+Tài liệu cấu hình và thử nghiệm Modbus TCP trong FINE Designer. Hỗ trợ đọc mọi vùng và **ghi** coil (CO) / holding register (HR); không có Modbus RTU/UDP, import CSV hoặc tự quét bộ nhớ.
 
 ## Luồng sử dụng
 

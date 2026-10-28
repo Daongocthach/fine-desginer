@@ -99,7 +99,7 @@ Nhiều nhà máy chặn ICMP, nên ping không trả lời không có nghĩa l�
 /opt/fine-designer/scripts/check-plc.sh 192.168.1.10 502 4840
 ```
 
-Script thử kết nối từ máy chủ và từ trong container server. IP PLC còn phải nằm trong `MODBUS_ALLOWED_HOSTS` / `OPC_UA_ALLOWED_HOSTS` của `.env`. Sau khi sửa `.env`, chạy `docker compose up -d server` trong `/opt/fine-designer`.
+Script thử kết nối từ máy chủ và từ trong container server. IP PLC còn phải nằm trong `MODBUS_ALLOWED_HOSTS` / `OPC_UA_ALLOWED_HOSTS` của `.env`; broker MQTT phải nằm trong `MQTT_ALLOWED_HOSTS` (để trống thì không kết nối MQTT nào). Sau khi sửa `.env`, chạy `docker compose up -d server` trong `/opt/fine-designer`.
 
 ## Vận hành
 

@@ -80,6 +80,7 @@ Nguồn: [.env.example](.env.example), [env.validation.ts](src/config/env.valida
 | `OPC_UA_ALLOWED_HOSTS`                                   | Fallback local `localhost,127.0.0.1,::1`; production bắt buộc không rỗng. File mẫu đang đặt `*` |
 | `OPC_UA_SUBSCRIPTIONS_ENABLED`                           | `true`; false dùng polling                                                                      |
 | `MODBUS_ALLOWED_HOSTS`                                   | Fallback local `127.0.0.1`; production bắt buộc. IPv4, CIDR hoặc `*`. File mẫu đặt `*`          |
+| `MQTT_ALLOWED_HOSTS`                                     | Fallback local `localhost,127.0.0.1,::1`; production rỗng = không broker nào. Hostname/IP hoặc `*` |
 | `OPC_UA_SIMULATOR_ENABLED`                               | true ngoài production, false ở production                                                       |
 | `OPC_UA_SIMULATOR_HOST`, `OPC_UA_SIMULATOR_PORT`         | `127.0.0.1`, `4840`                                                                             |
 | `OPC_UA_SIMULATOR_RESOURCE_PATH`                         | `/UA/FineSimulator`                                                                             |

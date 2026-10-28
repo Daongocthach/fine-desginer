@@ -161,7 +161,7 @@ export const HELP_CONTENT: LocalizedContent<HelpCenterContent> = {
             id: 'protocols',
             question: 'FINE Designer hỗ trợ những giao thức nào?',
             answer:
-              'OPC UA được hỗ trợ: kiểm tra kết nối, duyệt node và đọc giá trị thời gian thực. Kết nối Modbus TCP, TCP/IP và MQTT lưu được cấu hình nhưng chưa truyền dữ liệu.',
+              'OPC UA, Modbus TCP và MQTT truyền dữ liệu thời gian thực: kiểm tra kết nối, khai báo tag, đọc và ghi giá trị. MQTT đọc từng topic (lấy được một trường trong payload JSON) và ghi bằng cách publish. Kết nối TCP/IP lưu được cấu hình nhưng chưa truyền dữ liệu.',
           },
           {
             id: 'connectionsVsTags',
@@ -378,7 +378,7 @@ export const HELP_CONTENT: LocalizedContent<HelpCenterContent> = {
             id: 'protocols',
             question: 'Which protocols does FINE Designer support?',
             answer:
-              'OPC UA is supported: testing the connection, browsing nodes and reading real-time values. Modbus TCP, TCP/IP and MQTT connections can be saved but do not deliver data yet.',
+              'OPC UA, Modbus TCP and MQTT deliver real-time data: test the connection, declare tags, read and write values. MQTT reads one topic per tag (optionally one field of a JSON payload) and writes by publishing. TCP/IP connections can be saved but do not deliver data yet.',
           },
           {
             id: 'connectionsVsTags',
@@ -594,7 +594,7 @@ export const HELP_CONTENT: LocalizedContent<HelpCenterContent> = {
             id: 'protocols',
             question: 'FINE Designer 支持哪些协议？',
             answer:
-              '支持 OPC UA：可以测试连接、浏览节点并读取实时数值。Modbus TCP、TCP/IP 和 MQTT 连接可以保存配置，但暂时不会传输数据。',
+              'OPC UA、Modbus TCP 和 MQTT 可传输实时数据：测试连接、声明标签、读取和写入数值。MQTT 每个标签读取一个主题（可读取 JSON 负载中的一个字段），写入时发布消息。TCP/IP 连接可以保存配置，但暂时不会传输数据。',
           },
           {
             id: 'connectionsVsTags',

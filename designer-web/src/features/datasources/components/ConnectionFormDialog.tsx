@@ -182,10 +182,45 @@ function ConnectionForm({
                 ? undefined
                 : protocol === 'OPC_UA'
                   ? t('connections.form.opcUaHint')
-                  : t('connections.form.endpointHint')
+                  : protocol === 'MQTT'
+                    ? t('mqtt.connection.endpointHint')
+                    : t('connections.form.endpointHint')
             }
             {...register('endpoint')}
           />
+          {protocol === 'MQTT' && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  id="connection-username"
+                  label={t('mqtt.connection.username')}
+                  autoComplete="off"
+                  error={fieldError(errors.username)}
+                  {...register('username')}
+                />
+                <Input
+                  id="connection-password"
+                  type="password"
+                  label={t('mqtt.connection.password')}
+                  autoComplete="new-password"
+                  placeholder={editing ? t('mqtt.connection.passwordKeep') : undefined}
+                  error={fieldError(errors.password)}
+                  {...register('password')}
+                />
+              </div>
+              <FormSelect
+                control={control}
+                name="qos"
+                id="connection-qos"
+                label={t('mqtt.connection.qos')}
+                hint={t('mqtt.connection.qosHint')}
+                options={[
+                  { value: '0', label: t('mqtt.connection.qos0') },
+                  { value: '1', label: t('mqtt.connection.qos1') },
+                ]}
+              />
+            </>
+          )}
           <FormErrorAlert message={errors.root?.server?.message} />
         </div>
 

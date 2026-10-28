@@ -28,6 +28,9 @@ import { INTERNAL_TYPE } from './internal/internal-variable';
 import { InternalVariableStore } from './internal/internal-variable-store.service';
 import { MODBUS_TCP_TYPE } from './modbus/modbus.constants';
 import { ModbusService } from './modbus/modbus.service';
+import { MqttClientService } from './mqtt/mqtt-client.service';
+import { MqttConfigError, normalizeMqttConfig } from './mqtt/mqtt-config';
+import { MQTT_TYPE } from './mqtt/mqtt.constants';
 import { OpcUaClientService } from './opc-ua-client.service';
 import { TagValueCollector } from './tag-value-collector.service';
 import { TagMetadataCache } from './tag-metadata-cache.service';
@@ -54,6 +57,7 @@ export class DatasourcesService {
     @Optional() private readonly collector?: TagValueCollector,
     @Optional() private readonly variables?: InternalVariableStore,
     @Optional() private readonly audit?: AuditService,
+    @Optional() private readonly mqttClient?: MqttClientService,
   ) {}
   /** Connections of one project, with how many tags use each. */
   async findAll(projectId: string) {
@@ -95,7 +99,7 @@ export class DatasourcesService {
     // ones and the result is validated and normalized as a whole. For other
     // protocols, stored secrets are only kept while the endpoint stays the
     // same, so a changed endpoint can never receive credentials it was not given.
-    const config =
+    let config =
       type === MODBUS_TCP_TYPE
         ? dto.config || type !== this.normalizeType(current.type)
           ? this.protocolConfig(type, {
@@ -108,6 +112,9 @@ export class DatasourcesService {
             ? dto.config
             : mergeDatasourceConfig(current.config, dto.config)
           : current.config;
+    // MQTT settings are validated once stored secrets are merged back in.
+    if (type === MQTT_TYPE && dto.config)
+      config = this.protocolConfig(type, this.jsonObject(config));
     // Other protocols keep their previous behaviour: any given config is written.
     const configChanged =
       type === MODBUS_TCP_TYPE
@@ -287,6 +294,38 @@ export class DatasourcesService {
         tagCount: datasource._count.tags,
         checkedAt,
         message: 'Simulator is ready; no network connection was attempted.',
+      };
+    }
+
+    if (this.normalizeType(datasource.type) === MQTT_TYPE && this.mqttClient) {
+      const base = {
+        datasourceId: datasource.id,
+        name: datasource.name,
+        type: MQTT_TYPE,
+        supported: true,
+        tagCount: datasource._count.tags,
+        checkedAt,
+      };
+      let config;
+      try {
+        config = normalizeMqttConfig(datasource.config);
+      } catch (error) {
+        return {
+          ...base,
+          connected: false,
+          status: 'ERROR',
+          message: (error as Error).message,
+        };
+      }
+      const result = await this.mqttClient.test(config);
+      return {
+        ...base,
+        connected: result.connected,
+        status: result.connected ? 'CONNECTED' : 'ERROR',
+        latencyMs: result.latencyMs,
+        message: result.connected
+          ? `Connected to ${config.endpoint}`
+          : (result.error ?? 'MQTT connection failed'),
       };
     }
 
@@ -540,12 +579,26 @@ export class DatasourcesService {
   /**
    * Config to store for a protocol. Modbus TCP settings are validated and
    * normalized (host/port/unitId/timeout/poll interval; a legacy `endpoint`
-   * is converted); other protocols are stored as given.
+   * is converted), MQTT settings likewise (broker URL, QoS, credentials);
+   * other protocols are stored as given.
    */
   private protocolConfig(
     type: string,
     config: Record<string, unknown>,
   ): Record<string, unknown> {
+    if (type === MQTT_TYPE) {
+      try {
+        return { ...normalizeMqttConfig(config) };
+      } catch (error) {
+        if (error instanceof MqttConfigError)
+          throw new BadRequestException({
+            message: error.message,
+            code: 'MQTT_CONFIG_INVALID',
+            field: error.field,
+          });
+        throw error;
+      }
+    }
     if (type !== MODBUS_TCP_TYPE) return config;
     try {
       return { ...normalizeModbusConfig(config) };

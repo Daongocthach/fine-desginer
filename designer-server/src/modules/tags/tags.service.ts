@@ -18,6 +18,8 @@ import {
 import { InternalVariableStore } from '../datasources/internal/internal-variable-store.service';
 import { MODBUS_TCP_TYPE } from '../datasources/modbus/modbus.constants';
 import { normalizeModbusTag } from '../datasources/modbus/modbus-tag';
+import { MqttTagError, normalizeMqttTag } from '../datasources/mqtt/mqtt-tag';
+import { MQTT_TYPE } from '../datasources/mqtt/mqtt.constants';
 import { TagMetadataCache } from '../datasources/tag-metadata-cache.service';
 import { CreateTagDto } from './dto/create-tag.dto';
 import { CreateTagItemDto, CreateTagsDto } from './dto/create-tags.dto';
@@ -141,6 +143,20 @@ export class TagsService {
           id,
         );
     }
+    if (type === MQTT_TYPE) {
+      const mqtt = this.mqttTag({
+        address: data.address ?? current.address,
+        dataType: data.dataType ?? current.dataType,
+        access: data.access ?? current.access,
+        metadata:
+          metadata ?? (isRecord(current.config) ? current.config : undefined),
+      });
+      data.address = mqtt.address;
+      data.dataType = mqtt.dataType;
+      data.access = mqtt.access;
+      data.externalId = mqtt.externalId;
+      config = mqtt.config as Prisma.InputJsonValue;
+    }
     if (type === INTERNAL_TYPE) {
       // A variable is identified by its name; it has no address.
       const variable = this.variableTag(
@@ -202,6 +218,20 @@ export class TagsService {
         config: modbus.config as Prisma.InputJsonValue,
       };
     }
+    if (type === MQTT_TYPE) {
+      const mqtt = this.mqttTag(tag, index);
+      return {
+        projectId,
+        datasourceId,
+        externalId: mqtt.externalId,
+        name: this.tagName(tag.name, metadata, mqtt.address),
+        address: mqtt.address,
+        dataType: mqtt.dataType,
+        access: mqtt.access,
+        unit: tag.unit,
+        config: mqtt.config as Prisma.InputJsonValue,
+      };
+    }
     if (type === INTERNAL_TYPE) {
       const name = tag.name?.trim() || tag.externalId.trim();
       return {
@@ -248,6 +278,32 @@ export class TagsService {
       dataType: type,
     };
   }
+  private mqttTag(
+    tag: {
+      address: string;
+      dataType: string;
+      access?: string | null;
+      metadata?: Record<string, unknown> | null;
+    },
+    index?: number,
+  ) {
+    try {
+      return normalizeMqttTag(tag);
+    } catch (error) {
+      if (error instanceof MqttTagError)
+        throw new BadRequestException({
+          message:
+            index === undefined
+              ? error.message
+              : `Tag ${index + 1}: ${error.message}`,
+          code: 'MQTT_TAG_INVALID',
+          field: error.field,
+          index,
+        });
+      throw error;
+    }
+  }
+
   private modbusTag(
     tag: {
       address: string;

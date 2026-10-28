@@ -8,6 +8,7 @@ import { DatasourcesService } from './datasources.service';
 import { InternalVariableStore } from './internal/internal-variable-store.service';
 import { ModbusClientService } from './modbus/modbus-client.service';
 import { ModbusService } from './modbus/modbus.service';
+import { MqttClientService } from './mqtt/mqtt-client.service';
 import { NodeValuesGateway } from './node-values.gateway';
 import { OpcUaClientService } from './opc-ua-client.service';
 import { OpcUaSimulatorService } from './opc-ua-simulator.service';
@@ -31,6 +32,7 @@ import { TagWriteService } from './tag-write.service';
     DatasourcesService,
     ModbusClientService,
     ModbusService,
+    MqttClientService,
     OpcUaClientService,
     OpcUaSimulatorService,
     TagMetadataCache,

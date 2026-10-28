@@ -28,6 +28,7 @@ import { ConnectionFormDialog } from '@/features/datasources/components/Connecti
 import type { ConnectionProtocol } from '@/features/datasources/constants'
 import { DeleteConnectionDialog } from '@/features/datasources/components/DeleteConnectionDialog'
 import { ModbusConnectionDialog } from '@/features/datasources/components/modbus/ModbusConnectionDialog'
+import { MqttManagerDialog } from '@/features/datasources/components/mqtt/MqttManagerDialog'
 import {
   ModbusManagerDialog,
   type ModbusManagerTab,
@@ -106,6 +107,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
   )
   const [modbusManager, setModbusManager] = useState<{ datasourceId: string; tab: ModbusManagerTab } | null>(null)
   const modbusTest = useModbusTest(projectId)
+  const [mqttManagerId, setMqttManagerId] = useState<string | null>(null)
   const designerStore = useDesignerStoreApi()
   const [deletingDatasource, setDeletingDatasource] = useState<Datasource | null>(null)
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
@@ -285,6 +287,18 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
         onTagDeleted={dropTagBindings}
       />
 
+      <MqttManagerDialog
+        datasource={projectDatasources.find((candidate) => candidate.id === mqttManagerId) ?? null}
+        projectId={projectId}
+        canEdit={canManageConnections}
+        onClose={() => setMqttManagerId(null)}
+        onConfigure={(datasource) => {
+          setMqttManagerId(null)
+          openEditConnection(datasource)
+        }}
+        onTagDeleted={dropTagBindings}
+      />
+
       <ConnectionFormDialog
         open={Boolean(formState) && formState?.protocol !== 'MODBUS_TCP'}
         projectId={projectId}
@@ -423,6 +437,10 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                                     openModbusManager(item.datasourceId)
                                     return
                                   }
+                                  if (group.protocol === 'MQTT' && item.datasourceId) {
+                                    setMqttManagerId(item.datasourceId)
+                                    return
+                                  }
                                   if (group.protocol !== 'OPC_UA') {
                                     toast.info(
                                       t('designer.communicationTab.browseUnsupported', { protocol: group.name }),
@@ -507,6 +525,15 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                                           {t('modbus.sidebar.test')}
                                         </DropdownMenuItem>
                                         <DropdownMenuItem onSelect={() => openModbusManager(datasource.id)}>
+                                          <ListChecks />
+                                          {t('modbus.sidebar.manageTags')}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                      </>
+                                    )}
+                                    {group.protocol === 'MQTT' && (
+                                      <>
+                                        <DropdownMenuItem onSelect={() => setMqttManagerId(datasource.id)}>
                                           <ListChecks />
                                           {t('modbus.sidebar.manageTags')}
                                         </DropdownMenuItem>

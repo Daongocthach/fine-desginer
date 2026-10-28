@@ -16,6 +16,15 @@ import {
 import { modbusErrorMessage } from './modbus/modbus-errors';
 import { pollModbus, type ModbusPollState } from './modbus/modbus-poll';
 import { MODBUS_TCP_TYPE } from './modbus/modbus.constants';
+import {
+  MqttClientService,
+  MqttHostNotAllowedError,
+  type MqttSession,
+} from './mqtt/mqtt-client.service';
+import { tryNormalizeMqttConfig } from './mqtt/mqtt-config';
+import { decodeMqttValue } from './mqtt/mqtt-payload';
+import { parseMqttValueKey } from './mqtt/mqtt-tag';
+import { MQTT_QUALITY, MQTT_TYPE } from './mqtt/mqtt.constants';
 import { INTERNAL_TYPE } from './internal/internal-variable';
 import { InternalVariableStore } from './internal/internal-variable-store.service';
 import {
@@ -53,6 +62,17 @@ interface Reader {
     lastPollAt: number;
     state: ModbusPollState;
   };
+  /** MQTT only: the subscription session and the last message per topic. */
+  mqtt?: MqttReaderState;
+}
+
+interface MqttReaderState {
+  session?: MqttSession;
+  connected: boolean;
+  error?: string;
+  /** Watched value keys per subscribed topic. */
+  keysByTopic: Map<string, string[]>;
+  last: Map<string, { payload: Buffer; timestamp: string }>;
 }
 
 /**
@@ -90,6 +110,7 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     @Optional() config?: ConfigService,
     @Optional() private readonly modbusClient?: ModbusClientService,
     @Optional() private readonly variables?: InternalVariableStore,
+    @Optional() private readonly mqttClient?: MqttClientService,
   ) {
     this.subscriptionsEnabled =
       config?.get<boolean>('OPC_UA_SUBSCRIPTIONS_ENABLED') ?? true;
@@ -136,9 +157,11 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     const read = (
       kind === INTERNAL_TYPE
         ? this.readVariablesAndStore(datasourceId, nodeIds)
-        : kind === MODBUS_TCP_TYPE
-          ? this.readModbusAndStore(datasourceId, rawConfig, nodeIds)
-          : this.readAndStore(datasourceId, rawConfig, nodeIds)
+        : kind === MQTT_TYPE
+          ? this.readMqttAndStore(datasourceId, nodeIds)
+          : kind === MODBUS_TCP_TYPE
+            ? this.readModbusAndStore(datasourceId, rawConfig, nodeIds)
+            : this.readAndStore(datasourceId, rawConfig, nodeIds)
     ).finally(() => this.reads.delete(key));
     this.reads.set(key, read);
     return read;
@@ -174,7 +197,10 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     const type = datasource?.type.trim().toUpperCase();
     if (
       !datasource ||
-      (type !== 'OPC_UA' && type !== MODBUS_TCP_TYPE && type !== INTERNAL_TYPE)
+      (type !== 'OPC_UA' &&
+        type !== MODBUS_TCP_TYPE &&
+        type !== MQTT_TYPE &&
+        type !== INTERNAL_TYPE)
     ) {
       await this.stopReader(datasourceId);
       await this.store.clear(datasourceId);
@@ -188,6 +214,10 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     }
     if (type === MODBUS_TCP_TYPE) {
       await this.modbusCycle(datasourceId, reader, nodeIds, now);
+      return;
+    }
+    if (type === MQTT_TYPE) {
+      await this.mqttCycle(datasourceId, reader, nodeIds);
       return;
     }
     // Nodes nobody watches any more must be written again when they return.
@@ -272,6 +302,132 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
       Math.max(TAG_LIVE_TTL_MS, interval * 2 + (modbus.config?.timeoutMs ?? 0)),
     );
     this.recovered(datasourceId);
+  }
+
+  /**
+   * Keeps the watched topics subscribed. Messages are pushed by the broker and
+   * written as they arrive; a tag that starts being watched gets the last
+   * message of its topic at once (retained messages arrive on subscribe).
+   */
+  private async mqttCycle(
+    datasourceId: string,
+    reader: Reader,
+    keys: string[],
+  ): Promise<void> {
+    if (!this.mqttClient) return;
+    if (!reader.mqtt) {
+      const state: MqttReaderState = {
+        connected: false,
+        keysByTopic: new Map(),
+        last: new Map(),
+      };
+      reader.mqtt = state;
+      const config = tryNormalizeMqttConfig(reader.rawConfig);
+      if (!config) state.error = 'MQTT connection settings are invalid';
+      else
+        try {
+          state.session = this.mqttClient.open(config, {
+            onMessage: (topic, payload) => {
+              if (reader.stopped) return;
+              const timestamp = new Date().toISOString();
+              state.last.set(topic, { payload, timestamp });
+              const watching = state.keysByTopic.get(topic);
+              if (watching)
+                this.queueStored(
+                  reader,
+                  datasourceId,
+                  this.decodeMqtt(watching, state),
+                );
+            },
+            onStatus: (connected, error) => {
+              state.connected = connected;
+              state.error = connected ? undefined : (error ?? state.error);
+            },
+          });
+        } catch (error) {
+          if (!(error instanceof MqttHostNotAllowedError)) throw error;
+          state.error = error.message;
+        }
+    }
+    const state = reader.mqtt;
+
+    const keysByTopic = new Map<string, string[]>();
+    const invalid: string[] = [];
+    for (const key of keys) {
+      const point = parseMqttValueKey(key);
+      if (!point) {
+        invalid.push(key);
+        continue;
+      }
+      keysByTopic.set(point.topic, [
+        ...(keysByTopic.get(point.topic) ?? []),
+        key,
+      ]);
+    }
+    const watched = new Set(keys);
+    for (const key of reader.written.keys())
+      if (!watched.has(key)) reader.written.delete(key);
+    for (const topic of state.last.keys())
+      if (!keysByTopic.has(topic)) state.last.delete(topic);
+    // Keys watched since the last cycle get the topic's last message.
+    const added = keys.filter((key) => !reader.written.has(key));
+    state.keysByTopic = keysByTopic;
+    state.session?.sync(keysByTopic.keys());
+
+    const now = Date.now();
+    const initial = this.decodeMqtt(added, state);
+    for (const key of invalid)
+      if (!reader.written.has(key))
+        initial.set(key, {
+          value: null,
+          quality: MQTT_QUALITY.configError,
+          timestamp: new Date(now).toISOString(),
+          readAt: now,
+        });
+    this.queueStored(reader, datasourceId, initial);
+
+    if (state.connected) {
+      await this.store.markLive(datasourceId, TAG_LIVE_TTL_MS);
+      this.recovered(datasourceId);
+      return;
+    }
+    const message = state.error ?? 'Connecting to the MQTT broker';
+    await this.store.setError(datasourceId, message, TAG_ERROR_TTL_MS);
+    if (state.error && !this.failing.has(datasourceId)) {
+      this.failing.add(datasourceId);
+      this.logger.warn(`Datasource ${datasourceId} read failed: ${message}`);
+    }
+  }
+
+  /** Values of the keys whose topic has a message; others are left out. */
+  private decodeMqtt(
+    keys: string[],
+    state: MqttReaderState,
+  ): Map<string, StoredTagValue> {
+    const values = new Map<string, StoredTagValue>();
+    const readAt = Date.now();
+    for (const key of keys) {
+      const point = parseMqttValueKey(key);
+      const message = point && state.last.get(point.topic);
+      if (!point || !message) continue;
+      values.set(key, {
+        ...decodeMqttValue(message.payload, point.dataType, point.jsonPath),
+        timestamp: message.timestamp,
+        readAt,
+      });
+    }
+    return values;
+  }
+
+  /** Last received values of a screen that was just opened. */
+  private async readMqttAndStore(
+    datasourceId: string,
+    keys: string[],
+  ): Promise<Map<string, StoredTagValue>> {
+    const state = this.readers.get(datasourceId)?.mqtt;
+    const values = state ? this.decodeMqtt(keys, state) : new Map();
+    await this.store.write(datasourceId, values);
+    return values;
   }
 
   /**
@@ -435,9 +591,17 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     readings: OpcUaReadResult[],
   ): void {
     if (reader.stopped) return;
-    const readAt = Date.now();
-    for (const { nodeId, value, quality, timestamp } of readings)
-      reader.pending.set(nodeId, { value, quality, timestamp, readAt });
+    this.queueStored(reader, datasourceId, this.stored(readings));
+  }
+
+  /** Queues changes; they are written together after a short delay. */
+  private queueStored(
+    reader: Reader,
+    datasourceId: string,
+    values: Map<string, StoredTagValue>,
+  ): void {
+    if (reader.stopped || !values.size) return;
+    for (const [key, value] of values) reader.pending.set(key, value);
     reader.flushTimer ??= setTimeout(() => {
       reader.flushTimer = undefined;
       void this.flush(reader, datasourceId);
@@ -528,7 +692,7 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
     clearTimeout(reader.flushTimer);
     const subscription = reader.subscription;
     reader.subscription = undefined;
-    await subscription?.close();
+    await Promise.all([subscription?.close(), reader.mqtt?.session?.close()]);
   }
 }
 
