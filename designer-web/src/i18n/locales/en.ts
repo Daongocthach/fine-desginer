@@ -923,6 +923,7 @@ export const en: TranslationResource = {
       upload: 'Upload 3D file',
       replace: 'Replace 3D file',
       uploading: 'Uploading…',
+      uploadingProgress: 'Uploading… {{percent}}%',
       converting: 'Uploading and converting the CAD file…',
       uploaded: 'Uploaded model {{name}}',
       converted: 'Converted {{name}} to GLB',

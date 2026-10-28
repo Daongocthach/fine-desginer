@@ -910,6 +910,7 @@ export const zh: TranslationResource = {
       upload: '上传 3D 文件',
       replace: '更换 3D 文件',
       uploading: '正在上传…',
+      uploadingProgress: '正在上传… {{percent}}%',
       converting: '正在上传并转换 CAD 文件…',
       uploaded: '已上传模型 {{name}}',
       converted: '已将 {{name}} 转换为 GLB',

@@ -921,6 +921,7 @@ export const vi = {
       upload: 'Tải file 3D lên',
       replace: 'Đổi file 3D',
       uploading: 'Đang tải lên…',
+      uploadingProgress: 'Đang tải lên… {{percent}}%',
       converting: 'Đang tải lên và chuyển đổi file CAD…',
       uploaded: 'Đã tải lên mô hình {{name}}',
       converted: 'Đã chuyển {{name}} sang GLB',

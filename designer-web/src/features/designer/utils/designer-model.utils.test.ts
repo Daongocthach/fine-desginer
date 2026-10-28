@@ -85,7 +85,7 @@ describe('placeModelFiles', () => {
       actions,
       upload,
     })
-    expect(upload).toHaveBeenCalledWith('p', expect.any(File), 'medium')
+    expect(upload).toHaveBeenCalledWith('p', expect.any(File), 'medium', expect.any(Function))
     expect(actions.updateWidgetConfig).toHaveBeenCalledWith(
       'target',
       expect.objectContaining({

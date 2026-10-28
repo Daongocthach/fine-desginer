@@ -123,7 +123,9 @@ export function Model3DDesign({
           >
             {upload.isPending ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
             {upload.isPending
-              ? t(pendingCad ? 'designer.model3d.converting' : 'designer.model3d.uploading')
+              ? upload.progress !== undefined && upload.progress < 1
+                ? t('designer.model3d.uploadingProgress', { percent: Math.round(upload.progress * 100) })
+                : t(pendingCad ? 'designer.model3d.converting' : 'designer.model3d.uploading')
               : t(settings.modelUrl ? 'designer.model3d.replace' : 'designer.model3d.upload')}
           </Button>
           <Button

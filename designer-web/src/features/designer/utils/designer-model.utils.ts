@@ -48,7 +48,13 @@ export async function uploadModelWithToast(
   const cad = isCadFileName(file.name)
   const toastId = toast.loading(t(cad ? 'designer.model3d.converting' : 'designer.model3d.uploading'))
   try {
-    const asset = await upload(projectId, file, quality)
+    const asset = await upload(projectId, file, quality, (sent) => {
+      const message =
+        sent < 1
+          ? t('designer.model3d.uploadingProgress', { percent: Math.round(sent * 100) })
+          : t(cad ? 'designer.model3d.converting' : 'designer.model3d.uploading')
+      toast.loading(message, { id: toastId })
+    })
     toast.success(t(cad ? 'designer.model3d.converted' : 'designer.model3d.uploaded', { name: file.name }), {
       id: toastId,
     })
