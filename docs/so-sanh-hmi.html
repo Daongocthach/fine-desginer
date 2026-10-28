@@ -25,6 +25,15 @@
   p { margin: 0 0 12px; }
   .muted { color: var(--muted); font-size: 14px; }
 
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .card.is-fine { background: var(--fine); border-color: var(--accent); }
+  .card h3 { margin: 0 0 8px; }
+  .card p { font-size: 14px; }
+  .card p:last-child { margin: 0; }
+  .card b { display: block; font-size: 13px; color: var(--muted); }
+
+  .common { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; font-size: 14px; }
 
   .wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
   table { border-collapse: collapse; width: 100%; min-width: 640px; }
@@ -32,72 +41,74 @@
   thead th { background: var(--head); font-size: 14px; }
   tr:last-child td { border-bottom: 0; }
   td.n { width: 36px; color: var(--muted); }
-  td.name { font-weight: 700; width: 22%; }
+  td.name { font-weight: 700; width: 18%; }
   td.fine { background: var(--fine); }
   td.fine::before { content: "✓ "; color: var(--good); font-weight: 700; }
   td.other { color: var(--muted); }
+  td.same { color: var(--muted); text-align: center; }
   tr.group td { background: var(--head); font-weight: 700; color: var(--accent); }
   table.matrix td.feat { font-weight: 500; }
   .st { text-align: center; white-space: nowrap; width: 17%; }
   .yes { color: var(--good); font-weight: 700; }
   .part { color: var(--part); font-weight: 700; }
   .no { color: var(--no); font-weight: 700; }
+  td.now { color: var(--muted); }
 </style>
 </head>
 <body>
 <main>
 <h1>FINE Designer so với InduSoft (AVEVA Edge) và WebIQ</h1>
-<p class="muted">Ba phần mềm dùng để thiết kế và chạy màn hình giám sát, điều khiển nhà máy (HMI/SCADA). Cập nhật 27/10/2026.</p>
+<p class="muted">Ba phần mềm dùng để thiết kế và chạy màn hình giám sát, điều khiển nhà máy (HMI/SCADA). Cập nhật 28/10/2026.</p>
 
-<h2>Phần 1. Tính năng chung của cả ba phần mềm</h2>
+<h2>1. Tóm tắt</h2>
+<div class="cards">
+  <section class="card is-fine">
+    <h3>FINE Designer</h3>
+    <p><b>Mạnh nhất ở</b>Thiết kế ngay trên trình duyệt, nhiều người sửa cùng lúc, có phiên bản để quay lại, trợ lý AI, mô hình 3D, chạy bằng Docker trên Linux hoặc Windows.</p>
+    <p><b>Nên chọn khi</b>Đội thiết kế nhiều người, cần xem trên web và điện thoại, thiết bị nói OPC UA, Modbus TCP hoặc MQTT.</p>
+  </section>
+  <section class="card">
+    <h3>InduSoft (AVEVA Edge)</h3>
+    <p><b>Mạnh nhất ở</b>Nhiều driver PLC và OPC DA, báo cáo PDF/Excel, gửi email/SMS khi báo động, thống kê SPC, máy chủ dự phòng, chạy trên panel HMI.</p>
+    <p><b>Nên chọn khi</b>Nhà máy có nhiều PLC đời cũ, cần sẵn báo cáo và máy chủ dự phòng, chấp nhận chạy trên Windows.</p>
+  </section>
+  <section class="card">
+    <h3>WebIQ</h3>
+    <p><b>Mạnh nhất ở</b>Bố cục web tự co giãn theo màn hình, recipe, đăng nhập Active Directory, chuẩn FDA 21 CFR Part 11, chạy trên panel nhúng.</p>
+    <p><b>Nên chọn khi</b>Làm màn hình web gắn trên máy, thiết bị đã có OPC UA, ngành cần chuẩn Part 11.</p>
+  </section>
+</div>
+
+<h2>2. Khác nhau ở đâu</h2>
+<p class="common"><b>Cả ba đều có:</b> kéo thả thiết kế màn hình, mẫu dùng lại, màn hình khung chung, popup, đa ngôn ngữ, nút, công tắc, ô nhập, thanh trượt, đồng hồ, đèn trạng thái, trend, bảng dữ liệu, hiệu ứng theo giá trị, tự tạo đối tượng riêng, OPC UA, báo động và xác nhận, script, tài khoản và phân quyền, nhật ký thao tác, xem trên trình duyệt, điện thoại, tablet, cài offline tại nhà máy.</p>
 <p class="legend muted"><b class="yes">Có</b>: dùng được ngay · <b class="part">Một phần</b>: có nhưng hạn chế hoặc phải cài thêm · <b class="no">Không</b>: không có</p>
 <div class="wrap"><table class="matrix">
 <thead><tr><th>Tính năng</th><th class="st">FINE Designer</th><th class="st">InduSoft (AVEVA Edge)</th><th class="st">WebIQ</th></tr></thead>
 <tbody>
 <tr class="group"><td colspan="4">Thiết kế</td></tr>
-<tr><td class="feat">Kéo thả thiết kế màn hình</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
 <tr><td class="feat">Thiết kế ngay trên trình duyệt</td><td class="st yes">Có</td><td class="st no">Không</td><td class="st no">Không</td></tr>
 <tr><td class="feat">Nhiều người cùng sửa theo thời gian thực</td><td class="st yes">Có</td><td class="st no">Không</td><td class="st no">Không</td></tr>
-<tr><td class="feat">Mẫu dùng lại (symbol, component)</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">Màn hình khung chung (header, menu)</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">Popup, cửa sổ chi tiết thiết bị</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">Đa ngôn ngữ</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">Bố cục tự co giãn theo màn hình</td><td class="st part">Một phần</td><td class="st part">Một phần</td><td class="st yes">Có</td></tr>
 <tr><td class="feat">Quản lý phiên bản, quay lại bản cũ</td><td class="st yes">Có</td><td class="st part">Một phần</td><td class="st no">Không</td></tr>
-<tr class="group"><td colspan="4">Đối tượng</td></tr>
-<tr><td class="feat">Nút, công tắc, ô nhập, thanh trượt</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">Đồng hồ, đèn trạng thái</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">Trend và biểu đồ</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">Bảng dữ liệu</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">Hiệu ứng theo giá trị (màu, xoay, di chuyển, nhấp nháy)</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
+<tr><td class="feat">Bố cục tự co giãn theo màn hình</td><td class="st part">Một phần</td><td class="st part">Một phần</td><td class="st yes">Có</td></tr>
 <tr><td class="feat">Mô hình 3D</td><td class="st yes">Có</td><td class="st no">Không</td><td class="st no">Không</td></tr>
-<tr><td class="feat">Tự tạo đối tượng riêng</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
 <tr class="group"><td colspan="4">Kết nối</td></tr>
-<tr><td class="feat">OPC UA</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">OPC DA (OPC cổ điển)</td><td class="st no">Không</td><td class="st yes">Có</td><td class="st no">Không</td></tr>
 <tr><td class="feat">Modbus TCP</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st part">Một phần</td></tr>
-<tr><td class="feat">Kết nối PLC trực tiếp</td><td class="st part">Một phần</td><td class="st yes">Có</td><td class="st no">Không</td></tr>
 <tr><td class="feat">MQTT</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st part">Một phần</td></tr>
 <tr><td class="feat">Database ngoài (SQL Server, MySQL…)</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st part">Một phần</td></tr>
+<tr><td class="feat">Kết nối PLC trực tiếp</td><td class="st part">Một phần</td><td class="st yes">Có</td><td class="st no">Không</td></tr>
+<tr><td class="feat">OPC DA (OPC cổ điển)</td><td class="st no">Không</td><td class="st yes">Có</td><td class="st no">Không</td></tr>
 <tr><td class="feat">ERP / MES (SAP…)</td><td class="st no">Không</td><td class="st yes">Có</td><td class="st no">Không</td></tr>
 <tr class="group"><td colspan="4">Vận hành</td></tr>
-<tr><td class="feat">Báo động và xác nhận</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
 <tr><td class="feat">Lưu lịch sử, xem trend lịch sử</td><td class="st part">Một phần</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">Script</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">Lập lịch tự động</td><td class="st no">Không</td><td class="st yes">Có</td><td class="st part">Một phần</td></tr>
 <tr><td class="feat">Recipe (công thức sản xuất)</td><td class="st no">Không</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
+<tr><td class="feat">Lập lịch tự động</td><td class="st no">Không</td><td class="st yes">Có</td><td class="st part">Một phần</td></tr>
 <tr><td class="feat">Báo cáo (PDF, Excel)</td><td class="st no">Không</td><td class="st yes">Có</td><td class="st no">Không</td></tr>
 <tr><td class="feat">Gửi email, SMS khi báo động</td><td class="st no">Không</td><td class="st yes">Có</td><td class="st no">Không</td></tr>
 <tr><td class="feat">Thống kê chất lượng (SPC)</td><td class="st no">Không</td><td class="st yes">Có</td><td class="st no">Không</td></tr>
 <tr class="group"><td colspan="4">Bảo mật</td></tr>
-<tr><td class="feat">Tài khoản và phân quyền</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">Nhật ký thao tác</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
 <tr><td class="feat">Đăng nhập bằng Active Directory</td><td class="st no">Không</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
 <tr><td class="feat">Chữ ký điện tử, chuẩn FDA 21 CFR Part 11</td><td class="st no">Không</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
 <tr class="group"><td colspan="4">Triển khai</td></tr>
-<tr><td class="feat">Xem trên trình duyệt</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">Xem trên điện thoại, tablet</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
-<tr><td class="feat">Cài offline tại nhà máy</td><td class="st yes">Có</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
 <tr><td class="feat">Chạy trên Linux, Docker</td><td class="st yes">Có</td><td class="st no">Không</td><td class="st yes">Có</td></tr>
 <tr><td class="feat">Chạy trên thiết bị nhúng, panel HMI</td><td class="st no">Không</td><td class="st yes">Có</td><td class="st yes">Có</td></tr>
 <tr><td class="feat">Máy chủ dự phòng</td><td class="st no">Không</td><td class="st yes">Có</td><td class="st no">Không</td></tr>
@@ -106,44 +117,54 @@
 <tr><td class="feat">Kết nối công cụ AI (MCP)</td><td class="st yes">Có</td><td class="st no">Không</td><td class="st no">Không</td></tr>
 </tbody></table></div>
 
-<h2>Phần 2. Điểm vượt trội của FINE Designer</h2>
-
-<h3>So với InduSoft (AVEVA Edge)</h3>
+<h2>3. Điểm vượt trội của FINE Designer</h2>
+<p class="muted">Ô “—”: điểm này không khác biệt so với sản phẩm đó.</p>
 <div class="wrap"><table>
-<thead><tr><th></th><th>Điểm vượt trội</th><th>FINE Designer</th><th>InduSoft (AVEVA Edge)</th></tr></thead>
+<thead><tr><th></th><th>Điểm vượt trội</th><th>FINE Designer</th><th>InduSoft (AVEVA Edge)</th><th>WebIQ</th></tr></thead>
 <tbody>
-<tr><td class="n">1</td><td class="name">Thiết kế trên trình duyệt</td><td class="fine">Mở web là thiết kế được, trên Windows, Mac hay Linux</td><td class="other">Phải cài phần mềm, chỉ chạy trên Windows</td></tr>
-<tr><td class="n">2</td><td class="name">Cộng tác thời gian thực</td><td class="fine">Nhiều kỹ sư cùng sửa một màn hình, thấy thay đổi của nhau ngay</td><td class="other">Mỗi người làm trên bản dự án của mình, gộp lại qua file hoặc Team Foundation Server</td></tr>
-<tr><td class="n">3</td><td class="name">Xuất bản và quay lại bản cũ</td><td class="fine">Mỗi lần xuất bản là một phiên bản; lỗi thì quay lại bản trước bằng một thao tác</td><td class="other">Tải dự án xuống runtime; quản lý phiên bản phải mua thêm Team Foundation Server</td></tr>
-<tr><td class="n">4</td><td class="name">Trợ lý AI thiết kế</td><td class="fine">Dựng màn hình từ mô tả hoặc ảnh, gắn biến, chấm điểm bố cục, rà soát biến</td><td class="other">Không có</td></tr>
-<tr><td class="n">5</td><td class="name">Kết nối công cụ AI (MCP)</td><td class="fine">Claude Code, VSCode thiết kế trực tiếp trong dự án</td><td class="other">Không có</td></tr>
-<tr><td class="n">6</td><td class="name">Mô hình 3D</td><td class="fine">Hiển thị GLB, STL, OBJ; tự chuyển STEP, IGES; đổi màu, xoay từng chi tiết theo biến</td><td class="other">Không có sẵn, phải nhúng điều khiển ActiveX bên ngoài</td></tr>
-<tr><td class="n">7</td><td class="name">Ngôn ngữ script</td><td class="fine">JavaScript / TypeScript, ngôn ngữ web phổ biến nhất hiện nay</td><td class="other">VBScript, Microsoft đã thông báo ngừng hỗ trợ</td></tr>
-<tr><td class="n">8</td><td class="name">Xem trên trình duyệt</td><td class="fine">HTML5 thuần, mọi màn hình đều xem được trên mọi trình duyệt</td><td class="other">Thin client đầy đủ dựa trên Internet Explorer hoặc Secure Viewer; điện thoại dùng Mobile Access riêng</td></tr>
-<tr><td class="n">9</td><td class="name">Nền tảng máy chủ</td><td class="fine">Docker trên Linux hoặc Windows, cài offline bằng một bộ cài</td><td class="other">Runtime chạy trên Windows</td></tr>
-<tr><td class="n">10</td><td class="name">Chi phí bản quyền</td><td class="fine">Tự phát triển, không tính phí theo số biến hay số máy xem</td><td class="other">Tính phí theo số tag và số runtime, thin client</td></tr>
+<tr><td class="n">1</td><td class="name">Thiết kế trên trình duyệt</td><td class="fine">Mở web là thiết kế được, trên Windows, Mac hay Linux</td><td class="other">Phải cài phần mềm, chỉ chạy trên Windows</td><td class="other">WebIQ Designer là phần mềm cài, chỉ chạy trên Windows</td></tr>
+<tr><td class="n">2</td><td class="name">Cộng tác thời gian thực</td><td class="fine">Nhiều kỹ sư cùng sửa một màn hình, thấy thay đổi của nhau ngay</td><td class="other">Mỗi người làm trên bản dự án của mình, gộp lại qua file hoặc Team Foundation Server</td><td class="other">Không có; license Designer không dùng đồng thời được</td></tr>
+<tr><td class="n">3</td><td class="name">Xuất bản và quay lại bản cũ</td><td class="fine">Mỗi lần xuất bản là một phiên bản; lỗi thì quay lại bản trước bằng một thao tác</td><td class="other">Tải dự án xuống runtime; quản lý phiên bản phải mua thêm Team Foundation Server</td><td class="other">Không quản lý phiên bản dự án, chỉ xuất / nhập</td></tr>
+<tr><td class="n">4</td><td class="name">Trợ lý AI thiết kế</td><td class="fine">Dựng màn hình từ mô tả hoặc ảnh, gắn biến, chấm điểm bố cục, rà soát biến</td><td class="other">Không có</td><td class="other">Không có</td></tr>
+<tr><td class="n">5</td><td class="name">Kết nối công cụ AI (MCP)</td><td class="fine">Claude Code, VSCode thiết kế trực tiếp trong dự án</td><td class="other">Không có</td><td class="other">Không có</td></tr>
+<tr><td class="n">6</td><td class="name">Mô hình 3D</td><td class="fine">Hiển thị GLB, STL, OBJ; tự chuyển STEP, IGES; đổi màu, xoay từng chi tiết theo biến</td><td class="other">Không có sẵn, phải nhúng điều khiển ActiveX bên ngoài</td><td class="other">Không có sẵn, phải tự viết widget</td></tr>
+<tr><td class="n">7</td><td class="name">Chi phí và số máy xem</td><td class="fine">Tự phát triển, không tính phí theo số biến; không giới hạn số trình duyệt mở cùng lúc</td><td class="other">Tính phí theo số tag và số runtime, thin client</td><td class="other">Mỗi license runtime gồm 2 máy xem, thêm máy phải mua thêm</td></tr>
+<tr><td class="n">8</td><td class="name">Kết nối thiết bị trực tiếp</td><td class="fine">OPC UA, Modbus TCP, MQTT kết nối thẳng trong phần mềm; MQTT đọc được từng trường trong payload JSON</td><td class="same">—</td><td class="other">Chỉ OPC UA; Modbus, MQTT phải qua bộ chuyển riêng, giao thức khác phải tự lập trình</td></tr>
+<tr><td class="n">9</td><td class="name">Database ngoài</td><td class="fine">Đọc PostgreSQL, MySQL, SQL Server, hiển thị thẳng lên bảng</td><td class="same">—</td><td class="other">Chỉ SQLite tích hợp; database khác phải tự lập trình</td></tr>
+<tr><td class="n">10</td><td class="name">Phân quyền đội thiết kế</td><td class="fine">Mỗi dự án có thành viên, quyền xem, sửa, quản trị riêng</td><td class="same">—</td><td class="other">Không có, dự án là file trên máy người thiết kế</td></tr>
+<tr><td class="n">11</td><td class="name">Báo động theo ngưỡng</td><td class="fine">HIHI / HI / LO / LOLO, ON / OFF, có vùng trễ, độ trễ, 4 mức ưu tiên</td><td class="same">—</td><td class="other">3 loại: thông tin, cảnh báo, báo động</td></tr>
+<tr><td class="n">12</td><td class="name">Ngôn ngữ script</td><td class="fine">JavaScript / TypeScript, ngôn ngữ web phổ biến nhất hiện nay</td><td class="other">VBScript, Microsoft đã thông báo ngừng hỗ trợ</td><td class="same">—</td></tr>
+<tr><td class="n">13</td><td class="name">Xem trên trình duyệt</td><td class="fine">HTML5 thuần, mọi màn hình đều xem được trên mọi trình duyệt</td><td class="other">Thin client đầy đủ dựa trên Internet Explorer hoặc Secure Viewer; điện thoại dùng Mobile Access riêng</td><td class="same">—</td></tr>
+<tr><td class="n">14</td><td class="name">Nền tảng máy chủ</td><td class="fine">Docker trên Linux hoặc Windows, cài offline bằng một bộ cài</td><td class="other">Runtime chạy trên Windows</td><td class="same">—</td></tr>
 </tbody>
 </table></div>
 
-<h3>So với WebIQ</h3>
+<h2>4. FINE Designer chưa có</h2>
+<p class="muted">Những mục FINE Designer còn thiếu hoặc mới làm một phần so với ít nhất một đối thủ.</p>
 <div class="wrap"><table>
-<thead><tr><th></th><th>Điểm vượt trội</th><th>FINE Designer</th><th>WebIQ</th></tr></thead>
+<thead><tr><th>Tính năng</th><th>Hiện trạng FINE Designer</th><th>Đối thủ có</th></tr></thead>
 <tbody>
-<tr><td class="n">1</td><td class="name">Thiết kế trên trình duyệt</td><td class="fine">Mở web là thiết kế được, trên Windows, Mac hay Linux</td><td class="other">WebIQ Designer là phần mềm cài, chỉ chạy trên Windows</td></tr>
-<tr><td class="n">2</td><td class="name">Cộng tác thời gian thực</td><td class="fine">Nhiều kỹ sư cùng sửa một màn hình, thấy thay đổi của nhau ngay</td><td class="other">Không có; license Designer không dùng đồng thời được</td></tr>
-<tr><td class="n">3</td><td class="name">Kết nối thiết bị trực tiếp</td><td class="fine">OPC UA, Modbus TCP, MQTT kết nối thẳng trong phần mềm; MQTT đọc được từng trường trong payload JSON</td><td class="other">Chỉ OPC UA; Modbus, MQTT phải qua bộ chuyển riêng, giao thức khác phải tự lập trình</td></tr>
-<tr><td class="n">4</td><td class="name">Database ngoài</td><td class="fine">Đọc PostgreSQL, MySQL, SQL Server, hiển thị thẳng lên bảng</td><td class="other">Chỉ SQLite tích hợp; database khác phải tự lập trình</td></tr>
-<tr><td class="n">5</td><td class="name">Xuất bản và quay lại bản cũ</td><td class="fine">Mỗi lần xuất bản là một phiên bản; lỗi thì quay lại bản trước</td><td class="other">Không quản lý phiên bản dự án, chỉ xuất / nhập</td></tr>
-<tr><td class="n">6</td><td class="name">Phân quyền đội thiết kế</td><td class="fine">Mỗi dự án có thành viên, quyền xem, sửa, quản trị riêng</td><td class="other">Không có, dự án là file trên máy người thiết kế</td></tr>
-<tr><td class="n">7</td><td class="name">Báo động theo ngưỡng</td><td class="fine">HIHI / HI / LO / LOLO, ON / OFF, có vùng trễ, độ trễ, 4 mức ưu tiên</td><td class="other">3 loại: thông tin, cảnh báo, báo động</td></tr>
-<tr><td class="n">8</td><td class="name">Mô hình 3D</td><td class="fine">Hiển thị GLB, STL, OBJ; tự chuyển STEP, IGES; gắn biến cho từng chi tiết</td><td class="other">Không có sẵn, phải tự viết widget</td></tr>
-<tr><td class="n">9</td><td class="name">Trợ lý AI thiết kế</td><td class="fine">Dựng màn hình từ mô tả hoặc ảnh, gắn biến, chấm điểm bố cục</td><td class="other">Không có</td></tr>
-<tr><td class="n">10</td><td class="name">Kết nối công cụ AI (MCP)</td><td class="fine">Claude Code, VSCode thiết kế trực tiếp trong dự án</td><td class="other">Không có</td></tr>
-<tr><td class="n">11</td><td class="name">Số máy xem</td><td class="fine">Không giới hạn số trình duyệt mở cùng lúc</td><td class="other">Mỗi license runtime gồm 2 máy xem, thêm máy phải mua thêm</td></tr>
+<tr class="group"><td colspan="3">Mới có một phần</td></tr>
+<tr><td class="feat">Kết nối PLC trực tiếp</td><td class="now">Qua Modbus TCP; chưa có driver riêng cho Siemens S7, Mitsubishi MELSEC</td><td>InduSoft</td></tr>
+<tr><td class="feat">Lưu lịch sử, trend lịch sử</td><td class="now">Có trend; lưu và xem lại lịch sử còn hạn chế</td><td>InduSoft, WebIQ</td></tr>
+<tr><td class="feat">Bố cục tự co giãn</td><td class="now">Màn hình co theo tỉ lệ, chưa tự sắp lại bố cục</td><td>WebIQ</td></tr>
+<tr class="group"><td colspan="3">Chưa có</td></tr>
+<tr><td class="feat">Recipe</td><td class="now">Chưa có</td><td>InduSoft, WebIQ</td></tr>
+<tr><td class="feat">Lập lịch tự động</td><td class="now">Chưa có</td><td>InduSoft, WebIQ (một phần)</td></tr>
+<tr><td class="feat">Báo cáo PDF, Excel</td><td class="now">Chưa có</td><td>InduSoft</td></tr>
+<tr><td class="feat">Gửi email, SMS khi báo động</td><td class="now">Chưa có</td><td>InduSoft</td></tr>
+<tr><td class="feat">Thống kê chất lượng (SPC)</td><td class="now">Chưa có</td><td>InduSoft</td></tr>
+<tr><td class="feat">OPC DA</td><td class="now">Chưa có</td><td>InduSoft</td></tr>
+<tr><td class="feat">ERP / MES</td><td class="now">Chưa có</td><td>InduSoft</td></tr>
+<tr><td class="feat">Đăng nhập Active Directory</td><td class="now">Chưa có</td><td>InduSoft, WebIQ</td></tr>
+<tr><td class="feat">Chữ ký điện tử, FDA 21 CFR Part 11</td><td class="now">Chưa có</td><td>InduSoft, WebIQ</td></tr>
+<tr><td class="feat">Chạy trên panel HMI, thiết bị nhúng</td><td class="now">Chưa có</td><td>InduSoft, WebIQ</td></tr>
+<tr><td class="feat">Máy chủ dự phòng</td><td class="now">Chưa có</td><td>InduSoft</td></tr>
 </tbody>
 </table></div>
 
-<p class="muted" style="margin-top:24px">Nguồn InduSoft: trang tính năng InduSoft và AVEVA Edge của nhà phân phối ICP DAS, Maple Systems. Nguồn WebIQ: trang tính năng và FAQ của Smart HMI (smart-hmi.com). Thông tin có thể khác theo phiên bản.</p>
+<h2>5. Nguồn</h2>
+<p class="muted">InduSoft: trang tính năng InduSoft và AVEVA Edge của nhà phân phối ICP DAS, Maple Systems. WebIQ: trang tính năng và FAQ của Smart HMI (smart-hmi.com). FINE Designer: mã nguồn hiện tại. Thông tin có thể khác theo phiên bản.</p>
 </main>
 </body>
 </html>
