@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Post,
   Put,
@@ -23,6 +24,7 @@ import { AssetsService } from './assets.service';
 import { ComponentLibraryService } from './component-library.service';
 import { DocumentsService } from './documents.service';
 import { ModelAssetsService } from './model-assets.service';
+import { MODEL_UPLOAD_CHUNK_SIZE, ModelUploadsService } from './model-uploads.service';
 import {
   ArchiveComponentDto,
   AssetQueryDto,
@@ -33,6 +35,7 @@ import {
   ResolveComponentsDto,
   SaveComponentDraftDto,
   SaveScreenDocumentDto,
+  StartModelUploadDto,
   UploadModelDto,
   ValidateComponentDto,
 } from './dto/hmi.dto';
@@ -68,6 +71,7 @@ export class ProjectLibraryController {
     private readonly components: ComponentLibraryService,
     private readonly assets: AssetsService,
     private readonly modelAssets: ModelAssetsService,
+    private readonly modelUploads: ModelUploadsService,
     private readonly releases: ReleasesService,
     private readonly tags: TagSearchService,
   ) {}
@@ -190,6 +194,52 @@ export class ProjectLibraryController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.modelAssets.upload(projectId, model, dto.quality ?? 'medium', user.id);
+  }
+
+  /** Chunked upload for models larger than one request allows (proxies such as Cloudflare cap bodies at 100 MB). */
+  @Post('assets/models/uploads')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  startModelUpload(@Param('projectId', ParseUUIDPipe) projectId: string, @Body() dto: StartModelUploadDto, @CurrentUser() user: AuthUser) {
+    return this.modelUploads.start(projectId, dto.fileName, dto.size, user.id);
+  }
+
+  @Put('assets/models/uploads/:uploadId/chunks/:index')
+  @HttpCode(204)
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', required: ['chunk'], properties: { chunk: { type: 'string', format: 'binary' } } } })
+  @UseInterceptors(FileInterceptor('chunk', { storage: memoryStorage(), limits: { fileSize: MODEL_UPLOAD_CHUNK_SIZE, files: 1 } }))
+  async putModelChunk(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('uploadId', ParseUUIDPipe) uploadId: string,
+    @Param('index', ParseIntPipe) index: number,
+    @UploadedFile() chunk: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.modelUploads.putChunk(projectId, uploadId, index, chunk?.buffer, user.id);
+  }
+
+  /** Starts storing (and converting) the joined file; poll the upload until it is done. */
+  @Post('assets/models/uploads/:uploadId/complete')
+  @HttpCode(202)
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  completeModelUpload(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('uploadId', ParseUUIDPipe) uploadId: string,
+    @Body() dto: UploadModelDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.modelUploads.complete(projectId, uploadId, dto.quality ?? 'medium', user.id);
+  }
+
+  @Get('assets/models/uploads/:uploadId')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  getModelUpload(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('uploadId', ParseUUIDPipe) uploadId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.modelUploads.status(projectId, uploadId, user.id);
   }
 
   @Get('tags/search')

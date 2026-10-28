@@ -160,6 +160,18 @@ export class UploadModelDto {
   quality?: 'low' | 'medium' | 'high';
 }
 
+export class StartModelUploadDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
+  fileName!: string;
+
+  /** Total size in bytes; the file is then sent in chunks of the returned chunkSize. */
+  @IsInt()
+  @Min(1)
+  size!: number;
+}
+
 export class PublishProjectDto {
   @IsOptional()
   @IsBoolean()

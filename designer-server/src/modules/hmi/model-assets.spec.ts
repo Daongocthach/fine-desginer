@@ -1,12 +1,14 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { ProjectChangeEvents } from '../../common/realtime/project-changes';
 import { ConfigService } from '@nestjs/config';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { PrismaService } from '../../database/prisma.service';
 import { ModelAssetsService } from './model-assets.service';
 import { occtResultToGlb, type OcctResult } from './model-conversion';
 import { cadFormatOf, isValidCadFile, isValidMeshFile, meshFormatOf } from './model-files';
+import { MODEL_UPLOAD_CHUNK_SIZE, ModelUploadsService } from './model-uploads.service';
 
 /** Two-part assembly: a red triangle and a blue one with one green face. */
 const ASSEMBLY: OcctResult = {
@@ -141,5 +143,73 @@ describe('ModelAssetsService', () => {
       response: { code: 'MODEL_CONVERSION_FAILED' },
     });
     expect(create).not.toHaveBeenCalled();
+  });
+
+  describe('chunked upload', () => {
+    let uploads: ModelUploadsService;
+    const emit = jest.fn();
+
+    beforeEach(() => {
+      emit.mockClear();
+      const relativeDir = relative(resolve(__dirname, '../../..'), uploadDir);
+      const config = { get: (key: string, fallback?: string) => (key === 'UPLOAD_DIR' ? relativeDir : fallback) } as unknown as ConfigService;
+      uploads = new ModelUploadsService(service, { emit } as unknown as ProjectChangeEvents, config);
+    });
+
+    /** Polls the upload like the web client until it is stored or fails. */
+    const finish = async (uploadId: string, userId: string) => {
+      let state = uploads.complete(projectId, uploadId, 'medium', userId);
+      while (state.status === 'processing') {
+        await new Promise((resolveWait) => setTimeout(resolveWait, 5));
+        state = uploads.status(projectId, uploadId, userId);
+      }
+      return state.asset;
+    };
+
+    /** Binary STL a little larger than one chunk. */
+    const bigStl = () => {
+      const triangles = Math.ceil(MODEL_UPLOAD_CHUNK_SIZE / 50) + 10;
+      const stl = Buffer.alloc(84 + triangles * 50);
+      stl.writeUInt32LE(triangles, 80);
+      return stl;
+    };
+
+    it('joins the chunks and stores the model', async () => {
+      const stl = bigStl();
+      const { uploadId, chunkSize, chunkCount } = await uploads.start(projectId, 'big.stl', stl.length, 'user-1');
+      expect(chunkCount).toBe(2);
+      // Chunks may arrive in any order.
+      await uploads.putChunk(projectId, uploadId, 1, stl.subarray(chunkSize), 'user-1');
+      await uploads.putChunk(projectId, uploadId, 0, stl.subarray(0, chunkSize), 'user-1');
+      const asset = await finish(uploadId, 'user-1');
+      expect(asset).toMatchObject({ kind: 'MODEL3D', mimeType: 'model/stl', name: 'big.stl', size: stl.length });
+      const stored = await readFile(join(uploadDir, asset.url.slice('/uploads/'.length)));
+      expect(stored.equals(stl)).toBe(true);
+      expect(emit).toHaveBeenCalledWith({ projectId, scope: 'library' });
+      // Completing again reports the same asset; the chunks are gone and no more are taken.
+      expect(uploads.complete(projectId, uploadId, 'medium', 'user-1')).toEqual({ status: 'done', asset });
+      expect(create).toHaveBeenCalledTimes(1);
+      await expect(uploads.putChunk(projectId, uploadId, 0, stl.subarray(0, chunkSize), 'user-1')).rejects.toBeInstanceOf(ConflictException);
+      await expect(readdir(join(uploadDir, 'tmp', 'model-uploads'))).resolves.toEqual([]);
+    });
+
+    it('rejects bad files, chunks and sessions', async () => {
+      await expect(uploads.start(projectId, 'a.fbx', 10, 'u')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(uploads.start(projectId, 'a.glb', 2 * 1024 * 1024 * 1024, 'u')).rejects.toBeInstanceOf(BadRequestException);
+      const { uploadId } = await uploads.start(projectId, 'a.glb', 100, 'u');
+      await expect(uploads.putChunk(projectId, uploadId, 1, Buffer.alloc(100), 'u')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(uploads.putChunk(projectId, uploadId, 0, Buffer.alloc(99), 'u')).rejects.toBeInstanceOf(BadRequestException);
+      expect(() => uploads.complete(projectId, uploadId, 'medium', 'u')).toThrow(BadRequestException);
+      expect(() => uploads.status(projectId, uploadId, 'u')).toThrow(ConflictException);
+      // Another user or project cannot use the session.
+      await expect(uploads.putChunk(projectId, uploadId, 0, Buffer.alloc(100), 'other')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(uploads.putChunk('22222222-2222-4222-8222-222222222222', uploadId, 0, Buffer.alloc(100), 'u')).rejects.toBeInstanceOf(NotFoundException);
+      // The joined file is still checked: 100 zero bytes are not a GLB.
+      await uploads.putChunk(projectId, uploadId, 0, Buffer.alloc(100), 'u');
+      await expect(finish(uploadId, 'u')).rejects.toBeInstanceOf(BadRequestException);
+      expect(() => uploads.status(projectId, uploadId, 'u')).toThrow(BadRequestException);
+      expect(emit).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+    });
   });
 });

@@ -65,7 +65,8 @@ const ROUTE_SCOPES: Array<[RegExp, ProjectChangeScope]> = [
     'database-connections',
   ],
   [
-    /^\/projects\/:projectId\/(components|assets|releases)(?!\/?(resolve|validate)$)/,
+    // A chunked model upload stores the model after /complete returns; the service emits that change.
+    /^\/projects\/:projectId\/(components|assets|releases)(?!\/?(resolve|validate)$)(?!\/models\/uploads(\/:uploadId(\/chunks\/:index|\/complete)?)?$)/,
     'library',
   ],
   [/^\/projects\/:id(\/publish|\/thumbnail)?$/, 'project'],

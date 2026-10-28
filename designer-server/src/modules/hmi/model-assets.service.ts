@@ -31,10 +31,13 @@ export class ModelAssetsService {
     this.uploadRoot = resolve(__dirname, '../../..', config.get<string>('UPLOAD_DIR', 'uploads'));
   }
 
-  async upload(projectId: string, file: Express.Multer.File | undefined, quality: CadQuality, userId: string) {
-    const input = file?.buffer;
+  upload(projectId: string, file: Express.Multer.File | undefined, quality: CadQuality, userId: string) {
+    return this.store(projectId, file?.originalname ?? 'model', file?.buffer, quality, userId);
+  }
+
+  /** Checks, converts when needed and stores a model file (whole upload or joined chunks). */
+  async store(projectId: string, originalName: string, input: Uint8Array | undefined, quality: CadQuality, userId: string) {
     if (!input?.length) throw new BadRequestException('Model file is required');
-    const originalName = file?.originalname ?? 'model';
     const cad = cadFormatOf(originalName);
     const mesh = meshFormatOf(originalName);
     if (!cad && !mesh) throw new BadRequestException('Supported 3D formats: GLB, STL, OBJ, STEP/STP, IGES/IGS, BREP');
