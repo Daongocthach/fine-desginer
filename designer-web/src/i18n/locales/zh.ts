@@ -966,7 +966,7 @@ export const zh: TranslationResource = {
         testAngle: '试旋转角度',
         testMove: '试平移',
         resetTest: '回到原位',
-        hint: '零件绕关节中心（红点）沿运动轴（蓝色箭头）旋转，并沿该轴平移。连接到父关节后，零件跟随父关节运动（手臂 → 夹爪）。',
+        hint: '零件绕关节中心沿运动轴旋转，并沿该轴平移。连接到父关节后，零件跟随父关节运动（手臂 → 夹爪）。',
       },
       sectionModel: '3D 模型',
       sectionDisplay: '3D 显示',

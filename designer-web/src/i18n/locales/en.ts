@@ -980,7 +980,7 @@ export const en: TranslationResource = {
         testAngle: 'Test angle',
         testMove: 'Test travel',
         resetTest: 'Back to rest',
-        hint: 'The part turns around the joint origin (red dot) on the motion axis (blue arrow) and travels along that axis. Attach it to a parent joint so it follows the motion of that joint (arm → gripper).',
+        hint: 'The part turns around the joint origin on the motion axis and travels along that axis. Attach it to a parent joint so it follows the motion of that joint (arm → gripper).',
       },
       sectionModel: '3D model',
       sectionDisplay: '3D display',

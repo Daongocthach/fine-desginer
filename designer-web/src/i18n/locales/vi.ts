@@ -978,7 +978,7 @@ export const vi = {
         testAngle: 'Thử góc xoay',
         testMove: 'Thử tịnh tiến',
         resetTest: 'Về vị trí gốc',
-        hint: 'Chi tiết xoay quanh tâm khớp (chấm đỏ) theo trục chuyển động (mũi tên xanh) và tịnh tiến dọc trục đó. Gắn vào khớp cha để chi tiết đi theo chuyển động của khớp cha (cánh tay → kẹp).',
+        hint: 'Chi tiết xoay quanh tâm khớp theo trục chuyển động và tịnh tiến dọc trục đó. Gắn vào khớp cha để chi tiết đi theo chuyển động của khớp cha (cánh tay → kẹp).',
       },
       sectionModel: 'Mô hình 3D',
       sectionDisplay: 'Hiển thị 3D',

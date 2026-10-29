@@ -101,7 +101,6 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
           partValues={partValues}
           interactive={runtime ? settings.allowOrbit : editing}
           highlightPart={selectedKey}
-          jointPart={editing ? selectedKey : null}
           fitCylinder={selection?.picking === 'cylinder'}
           onPick={editing ? onPick : undefined}
           onPartsChange={onPartsChange}
