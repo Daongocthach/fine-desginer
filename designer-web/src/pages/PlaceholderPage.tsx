@@ -60,15 +60,15 @@ export default function PlaceholderPage({ pageKey }: PlaceholderPageProps) {
         </Button>
       }
     >
-      <div className="flex flex-col items-center justify-center min-h-[460px] p-8 text-center bg-card border border-border rounded-xl shadow-xs">
-        <div className="w-16 h-16 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center mb-5 shadow-sm">
+      <div className="flex flex-col items-center justify-center min-h-[460px] p-8 text-center bg-card border border-border rounded-lg">
+        <div className="w-16 h-16 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center mb-5">
           <PageIcon size={32} aria-hidden="true" />
         </div>
         <Badge variant="info" className="gap-1.5 py-1 px-3 mb-3">
           <Construction size={13} aria-hidden="true" />
           <span>{t('common.underConstruction')}</span>
         </Badge>
-        <h2 className="text-2xl font-bold text-foreground mb-2">{title}</h2>
+        <h2 className="text-xl font-semibold text-foreground mb-2">{title}</h2>
         <p className="max-w-md text-sm text-muted-foreground leading-relaxed mb-6">{description}</p>
         <Button asChild size="default">
           <Link to={ROUTES.projects}>{t('placeholder.viewProjects')}</Link>

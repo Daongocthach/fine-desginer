@@ -53,43 +53,45 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 4px);
 }
 
 :root {
   --ui-text-2xs: 0.6875rem;
   --ui-text-3xs: 0.625rem;
-  --background: #f5f7fa;
-  --foreground: #182230;
+  /* Industrial minimal (ISA-101 leaning): neutral steel greys, colour reserved for state and selection. */
+  --background: #eceff2;
+  --foreground: #161a1f;
   --card: #ffffff;
-  --card-foreground: #182230;
+  --card-foreground: #161a1f;
   --popover: #ffffff;
-  --popover-foreground: #182230;
-  --primary: #2563eb;
+  --popover-foreground: #161a1f;
+  --primary: #1b62d1;
   --primary-foreground: #ffffff;
-  --secondary: #f1f4f9;
-  --secondary-foreground: #182230;
-  --muted: #f1f4f9;
-  --muted-foreground: #64748b;
-  --accent: #e8edf5;
-  --accent-foreground: #182230;
-  --destructive: #dc2626;
+  --secondary: #f1f3f5;
+  --secondary-foreground: #161a1f;
+  --muted: #f1f3f5;
+  --muted-foreground: #5a6470;
+  --accent: #e3e7eb;
+  --accent-foreground: #161a1f;
+  --destructive: #c62828;
   --destructive-foreground: #ffffff;
   /* Status colours (badges, alerts, connection state). Tinted surfaces use the /10 opacity modifier.
-     Success/warning stay one shade darker than STYLE_GUIDE's M3 palette so text-success/text-warning keep AA contrast on white. */
-  --success: #15803d;
+     Success/warning stay dark enough for text-success/text-warning to keep AA contrast on white. */
+  --success: #1b7f3b;
   --success-foreground: #ffffff;
-  --warning: #b45309;
+  --warning: #a85a00;
   --warning-foreground: #ffffff;
-  --info: #0369a1;
+  --info: #0b6a9e;
   --info-foreground: #ffffff;
-  --border: #e2e8f0;
-  /* Form controls (Input, Select, Textarea, NumberInput): nền trắng + viền rõ ở theme sáng */
-  --input: #d8e0ea;
+  --border: #d6dce2;
+  /* Form controls (Input, Select, Textarea, NumberInput) */
+  --input: #c4ccd4;
   --field: #ffffff;
-  --field-hover: #f8fafc;
-  --ring: #2563eb;
-  --radius: 0.5rem;
+  --field-hover: #f6f7f9;
+  --ring: #1b62d1;
+  --radius: 0.375rem;
 
   font-family: var(--font-sans);
   color: var(--foreground);
@@ -99,34 +101,34 @@
 }
 
 .dark {
-  --background: #070d18;
-  --foreground: #f8fafc;
-  --card: #0b1324;
-  --card-foreground: #f8fafc;
-  --popover: #0d1627;
-  --popover-foreground: #f8fafc;
-  --primary: #2563eb;
+  /* Graphite control-room palette: neutral (not navy) surfaces stepped by elevation. */
+  --background: #0e1013;
+  --foreground: #e5e8eb;
+  --card: #15181c;
+  --card-foreground: #e5e8eb;
+  --popover: #1a1e23;
+  --popover-foreground: #e5e8eb;
+  --primary: #3b87f5;
   --primary-foreground: #ffffff;
-  --secondary: #1e293b;
-  --secondary-foreground: #f8fafc;
-  --muted: #0f172a;
-  --muted-foreground: #94a3b8;
-  --accent: #1e293b;
-  --accent-foreground: #f8fafc;
+  --secondary: #1f242a;
+  --secondary-foreground: #e5e8eb;
+  --muted: #191d21;
+  --muted-foreground: #8b949e;
+  --accent: #242a31;
+  --accent-foreground: #e5e8eb;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --success: #4ade80;
+  --success: #3fcf6e;
   --success-foreground: #052e16;
-  --warning: #fbbf24;
+  --warning: #f5b23d;
   --warning-foreground: #451a03;
   --info: #38bdf8;
   --info-foreground: #082f49;
-  --border: #1e293b;
-  /* Theme tối: nền navy nổi nhẹ hơn card/dialog, viền slate dịu */
-  --input: #243047;
-  --field: #111b2f;
-  --field-hover: #15213a;
-  --ring: #3b82f6;
+  --border: #272c33;
+  --input: #353c45;
+  --field: #111417;
+  --field-hover: #171b1f;
+  --ring: #3b87f5;
 }
 
 /*
@@ -154,6 +156,8 @@
 
 .hmi-theme {
   color: var(--hmi-text);
+  /* Widgets keep their own corner scale, independent of the app chrome's tighter radius. */
+  --radius: 0.5rem;
 }
 
 /* ==========================================================================

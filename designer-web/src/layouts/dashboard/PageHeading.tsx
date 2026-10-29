@@ -16,23 +16,21 @@ export function PageHeading({ title, subtitle, breadcrumb, action }: PageHeading
     .filter(Boolean)
 
   return (
-    <div className="mb-6">
+    <div className="mb-5">
       {trail.length > 0 && (
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1.5 font-medium">
+        <div className="mb-1 flex items-center gap-1.5 font-mono text-2xs uppercase tracking-wider text-muted-foreground">
           {trail.map((part, index) => (
             <Fragment key={`${part}-${index}`}>
-              <span className={index === trail.length - 1 ? 'text-foreground font-semibold' : 'text-muted-foreground'}>
-                {part}
-              </span>
+              <span className={index === trail.length - 1 ? 'text-foreground' : 'text-muted-foreground'}>{part}</span>
               {index < trail.length - 1 && <ChevronRight size={12} className="text-muted-foreground" />}
             </Fragment>
           ))}
         </div>
       )}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">{title}</h1>
-          {subtitle && <p className="mt-1 text-sm text-muted-foreground font-normal">{subtitle}</p>}
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">{title}</h1>
+          {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
         </div>
         {action && <div>{action}</div>}
       </div>

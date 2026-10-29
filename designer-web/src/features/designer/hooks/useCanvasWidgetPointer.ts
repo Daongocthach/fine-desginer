@@ -128,6 +128,13 @@ export function useCanvasWidgetPointer({
       return
     }
 
+    // 3D model: the mouse orbits it and a click selects a part (Escape or a click outside ends it).
+    if (type === 'MODEL_3D') {
+      focusWidget(event, widget, false)
+      setEditingWidgetId(widget.id)
+      return
+    }
+
     // Inline-editable Text/Button widget
     if (isTextOrButton) {
       focusWidget(event, widget, false)

@@ -62,7 +62,7 @@ export function VariableFormDialog({ projectId, variable, onOpenChange }: Variab
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md rounded-2xl border border-border/80 bg-card p-6 shadow-2xl">
+      <DialogContent className="sm:max-w-md rounded-xl border border-border bg-card p-6 shadow-xl">
         <form onSubmit={(event) => void submit(event)} className="space-y-4" noValidate>
           <DialogHeader>
             <DialogTitle className="text-base font-semibold tracking-tight text-foreground">

@@ -203,7 +203,7 @@ export function DesignerProjectSidebar({
   return (
     <aside
       className={cn(
-        'relative flex h-full w-full shrink-0 border-r border-border bg-background text-xs text-foreground shadow-xs',
+        'relative flex h-full w-full shrink-0 border-r border-border bg-background text-xs text-foreground',
       )}
     >
       <Button
@@ -287,7 +287,7 @@ export function DesignerProjectSidebar({
       <Dialog open={localizationOpen} onOpenChange={setLocalizationDialogOpen}>
         <DialogContent
           showCloseButton={false}
-          className="flex flex-col h-[min(820px,calc(100dvh-32px))] w-[min(1280px,calc(100vw-32px))] max-w-none gap-0 overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-2xl"
+          className="flex flex-col h-[min(820px,calc(100dvh-32px))] w-[min(1280px,calc(100vw-32px))] max-w-none gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-xl"
         >
           <DialogTitle className="sr-only">{t('designer.sidebar.localizationDialogTitle')}</DialogTitle>
           <DialogDescription className="sr-only">
@@ -307,7 +307,7 @@ export function DesignerProjectSidebar({
       <Dialog open={accessOpen} onOpenChange={setAccessOpen}>
         <DialogContent
           showCloseButton={false}
-          className="flex h-[min(820px,calc(100dvh-32px))] w-[min(880px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-2xl"
+          className="flex h-[min(820px,calc(100dvh-32px))] w-[min(880px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-xl"
         >
           <DialogTitle className="sr-only">{t('runtime.access.title')}</DialogTitle>
           <DialogDescription className="sr-only">{t('runtime.access.dialogDescription')}</DialogDescription>
@@ -321,7 +321,7 @@ export function DesignerProjectSidebar({
       <Dialog open={dataManagerOpen} onOpenChange={setDataManagerOpen}>
         <DialogContent
           showCloseButton={false}
-          className="flex h-[min(820px,calc(100dvh-32px))] w-[min(1240px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-2xl"
+          className="flex h-[min(820px,calc(100dvh-32px))] w-[min(1240px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-xl"
         >
           <DialogTitle className="sr-only">{t('designer.sidebar.tagManagerDialogTitle')}</DialogTitle>
           <DialogDescription className="sr-only">{t('designer.sidebar.tagManagerDialogDescription')}</DialogDescription>

@@ -13,6 +13,8 @@ export const STORAGE_KEYS = {
   designerClipboard: 'fine-designer:designer-clipboard',
   presenceClientId: 'fine-designer:presence-client-id',
   runtimeLocale: (projectId: string) => `fine-designer:runtime-locale:${projectId}`,
+  /** Time of the last automatic reload after a new build made lazy chunks disappear. */
+  staleChunkReloadAt: 'fine-designer:stale-chunk-reload-at',
 } as const
 
 export const storage = {

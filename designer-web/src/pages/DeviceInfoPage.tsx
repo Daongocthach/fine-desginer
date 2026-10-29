@@ -38,7 +38,7 @@ export default function DeviceInfoPage() {
           <UserAgentCard userAgent={info.userAgent} />
         </div>
 
-        <div className="flex gap-3 rounded-2xl border border-border bg-muted/40 p-4 text-xs leading-5 text-muted-foreground">
+        <div className="flex gap-3 rounded-lg border border-border bg-muted/40 p-4 text-xs leading-5 text-muted-foreground">
           <ShieldCheck size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-success" />
           <p>
             {t('settings.deviceInfo.privacyNote')} {t('settings.deviceInfo.limitsNote')}

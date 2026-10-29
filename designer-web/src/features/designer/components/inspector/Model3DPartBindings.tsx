@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import type {
   DesignerWidget,
-  Model3DAxis,
   Model3DPart,
   Model3DPartProperty,
   Model3DSettings,
@@ -12,14 +11,14 @@ import type {
   WidgetConfig,
 } from '@/features/widgets/types'
 import {
+  MAX_MOTION_TIME,
   MODEL_3D_PART_PROPERTIES,
-  partAxisOf,
   partBindingProperty,
   withPartStyle,
 } from '@/features/widgets/utils/model-3d.utils'
 import { BindingTransformEditor } from '../BindingTransformEditor'
 import { InlineTagBinding } from './InlineTagBinding'
-import { InspectorHint, SegmentedControl } from './InspectorControls'
+import { InspectorHint, NumberControl } from './InspectorControls'
 
 interface Model3DPartBindingsProps {
   widget: DesignerWidget
@@ -31,8 +30,8 @@ interface Model3DPartBindingsProps {
 }
 
 /**
- * Tags of one part of a MODEL_3D widget: colour, visibility, angle and spin
- * speed, each an ordinary widget binding (`part_<path>_<property>`) with the
+ * Tags of one part of a MODEL_3D widget: colour, visibility, angle, spin
+ * speed and travel (around and along its joint, see `Model3DJointControls`), each an ordinary widget binding (`part_<path>_<property>`) with the
  * usual transform (scale, invert, value rules such as "1 → #16a34a").
  */
 export function Model3DPartBindings({
@@ -44,7 +43,6 @@ export function Model3DPartBindings({
   onBindingsChange,
 }: Model3DPartBindingsProps) {
   const { t } = useTranslation()
-  const axisOptions = (['x', 'y', 'z'] as const).map((axis) => ({ value: axis, label: axis.toUpperCase() }))
   const supported = Boolean(partBindingProperty(part.key, 'color'))
   return (
     <div className="space-y-2 border-t border-border p-3">
@@ -63,11 +61,16 @@ export function Model3DPartBindings({
               onBindingsChange={onBindingsChange}
             />
           ))}
-          <SegmentedControl<Model3DAxis>
-            label={t('designer.model3d.binding.axis')}
-            value={partAxisOf(settings.parts[part.key])}
-            options={axisOptions}
-            onChange={(axis) => onConfigChange({ parts: withPartStyle(settings.parts, part.key, { axis }) })}
+          <NumberControl
+            label={t('designer.model3d.binding.motionTime')}
+            value={settings.parts[part.key]?.motionTime ?? 0}
+            min={0}
+            max={MAX_MOTION_TIME}
+            step={0.1}
+            unit="s"
+            onChange={(motionTime) =>
+              onConfigChange({ parts: withPartStyle(settings.parts, part.key, { motionTime }) })
+            }
           />
           <InspectorHint>{t('designer.model3d.binding.hint')}</InspectorHint>
         </>

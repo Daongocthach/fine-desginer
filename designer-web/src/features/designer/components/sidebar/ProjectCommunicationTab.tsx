@@ -364,7 +364,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
               const addLabel = t('designer.communicationTab.addConnection', { protocol: group.name })
 
               return (
-                <section key={group.id} className="rounded-lg border border-border bg-card p-1.5 shadow-xs select-none">
+                <section key={group.id} className="rounded-lg border border-border bg-card p-1.5 select-none">
                   {/* Protocol header */}
                   <div className="flex h-8 items-center gap-1 rounded-lg pr-1 hover:bg-muted/50">
                     <Button

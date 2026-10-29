@@ -23,13 +23,12 @@ interface DashboardLayoutProps {
   contentClassName?: string
 }
 
-const themeButtonClassName =
-  'rounded-full bg-muted/90 text-foreground/80 hover:bg-secondary/80 hover:text-foreground transition-colors'
+const themeButtonClassName = 'text-muted-foreground hover:text-foreground'
 
 function BrandName() {
   return (
     <>
-      Fine <span className="text-primary">Designer</span>
+      FINE <span className="font-medium text-muted-foreground">Designer</span>
     </>
   )
 }
@@ -50,16 +49,16 @@ export function DashboardLayout({
   return (
     <div className="h-screen h-[100dvh] max-h-[100dvh] bg-background text-foreground flex flex-col md:flex-row antialiased transition-colors overflow-hidden">
       {/* Mobile header bar */}
-      <div className="md:hidden flex items-center justify-between px-4 py-3 bg-card border-b border-border sticky top-0 z-40 shrink-0">
+      <div className="md:hidden flex h-12 items-center justify-between px-4 bg-card border-b border-border sticky top-0 z-40 shrink-0">
         <Link to={ROUTES.projects} className="flex items-center gap-2">
-          <FineLogo size={24} />
-          <span className="text-base font-bold text-foreground tracking-tight">
+          <FineLogo size={22} />
+          <span className="text-sm font-semibold tracking-tight text-foreground">
             <BrandName />
           </span>
         </Link>
         <div className="flex items-center gap-1.5">
           <LanguageSwitcher />
-          <ThemeToggleButton size="icon-sm" iconSize={16} className={cn('h-8 w-8', themeButtonClassName)} />
+          <ThemeToggleButton size="icon-sm" iconSize={16} className={themeButtonClassName} />
           <Button
             type="button"
             variant="ghost"
@@ -76,18 +75,16 @@ export function DashboardLayout({
       {/* Sidebar */}
       <aside
         className={cn(
-          'fixed md:sticky top-0 left-0 h-screen h-[100dvh] max-h-[100dvh] md:h-full w-64 bg-card border-r border-border flex flex-col justify-between z-30 transition-transform duration-200 md:translate-x-0',
+          'fixed md:sticky top-0 left-0 h-screen h-[100dvh] max-h-[100dvh] md:h-full w-60 bg-card border-r border-border flex flex-col justify-between z-30 transition-transform duration-200 md:translate-x-0',
           isMobileNavOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
         <div className="flex flex-col flex-1 overflow-y-auto">
-          <div className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-5">
-            <FineLogo size={30} />
-            <div className="flex flex-col">
-              <span className="text-lg font-bold text-foreground tracking-tight leading-none">
-                <BrandName />
-              </span>
-            </div>
+          <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
+            <FineLogo size={24} />
+            <span className="text-sm font-semibold leading-none tracking-tight text-foreground">
+              <BrandName />
+            </span>
           </div>
           <DashboardNav onNavigate={closeMobileNav} />
         </div>
@@ -96,14 +93,14 @@ export function DashboardLayout({
 
       {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-        <header className="hidden md:flex h-16 px-6 md:px-8 border-b border-border bg-card/80 backdrop-blur sticky top-0 z-20 items-center justify-end gap-3.5 shrink-0">
+        <header className="hidden md:flex h-12 px-6 border-b border-border bg-card sticky top-0 z-20 items-center justify-end gap-1 shrink-0">
           <LanguageSwitcher />
-          <ThemeToggleButton className={cn('h-9 w-9', themeButtonClassName)} />
+          <ThemeToggleButton size="icon-sm" iconSize={16} className={themeButtonClassName} />
         </header>
 
         <main
           className={cn(
-            'flex-1 p-4 sm:p-6 md:p-8 pb-8 sm:pb-10 [padding-bottom:max(2.5rem,calc(1.5rem+env(safe-area-inset-bottom,0px)))] overflow-y-auto flex flex-col min-h-0',
+            'flex-1 p-4 sm:p-5 md:p-6 [padding-bottom:max(1.5rem,calc(1rem+env(safe-area-inset-bottom,0px)))] overflow-y-auto flex flex-col min-h-0',
             contentClassName,
           )}
         >

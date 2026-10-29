@@ -1,9 +1,11 @@
-import { Box, Loader2 } from 'lucide-react'
-import { lazy, Suspense } from 'react'
+import { Box, Crosshair, Loader2, Rotate3D } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveApiAssetUrl } from '@/services/api'
-import type { WidgetComponentProps } from '../types'
-import { model3DSettings, partBoundValues } from '../utils/model-3d.utils'
+import { selectionOf, useModel3DEditorStore } from '../stores/model-3d-editor.store'
+import type { Model3DPart, Model3DPick, WidgetComponentProps } from '../types'
+import type { Model3DViewportHandle } from './model-3d/Model3DViewport'
+import { FOCUS_MODEL_PART_EVENT, model3DSettings, partBoundValues, pickedPartKey } from '../utils/model-3d.utils'
 
 // three.js is large: only screens with a 3D widget download it.
 const Model3DViewport = lazy(() =>
@@ -12,16 +14,74 @@ const Model3DViewport = lazy(() =>
 
 /**
  * MODEL_3D: a 3D model on a grid. In the designer it shows the saved camera and
- * leaves the mouse to the canvas (the viewer dialog of the inspector orbits);
- * in preview/runtime the operator can orbit, zoom and pan when allowed. Tags
- * bound to `part_<path>_<color|visible|angle|spin>` drive single parts.
+ * leaves the mouse to the canvas until the widget is double-clicked: then the
+ * mouse orbits the model and a click selects a part, whose joint and tags the
+ * Data tab shows. In preview/runtime the operator can orbit, zoom and pan when
+ * allowed. Tags bound to `part_<path>_<color|visible|angle|spin|move>` drive single parts.
  */
 export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps) {
   const { t } = useTranslation()
   const settings = model3DSettings(widget.config)
   const url = settings.modelUrl ? resolveApiAssetUrl(settings.modelUrl) : undefined
+  const widgetId = widget.id
+  const selection = useModel3DEditorStore((state) => (runtime ? null : selectionOf(state, widgetId)))
+  // Double-clicked on the canvas, or placing a joint origin picked from the Data tab.
+  const editing = useModel3DEditorStore(
+    (state) => !runtime && (state.interactiveWidgetId === widgetId || Boolean(selectionOf(state, widgetId)?.picking)),
+  )
+  const bound = partBoundValues(values)
+  const selectedKey = selection?.key ?? null
+  const test = selection?.test
+  // The viewport compares part values by content, so a new object per render is fine.
+  const partValues = selectedKey && test && (test.angle || test.move) ? { ...bound, [selectedKey]: test } : bound
+
+  const onPartsChange = useCallback(
+    (tree: Model3DPart[]) => {
+      if (!runtime) useModel3DEditorStore.getState().setTree(widgetId, tree)
+    },
+    [runtime, widgetId],
+  )
+  const onReady = useCallback(
+    (handle: Model3DViewportHandle | null) => {
+      if (!runtime) useModel3DEditorStore.getState().setHandle(widgetId, handle)
+    },
+    [runtime, widgetId],
+  )
+  const onPick = useCallback(
+    (pick: Model3DPick | null) => {
+      const store = useModel3DEditorStore.getState()
+      const current = selectionOf(store, widgetId)
+      if (current?.picking) {
+        if (pick) store.pickPivot(widgetId, pick.point)
+        return
+      }
+      store.select(widgetId, pick ? pickedPartKey(pick.key, current?.key ?? null) : null)
+      if (pick) window.dispatchEvent(new CustomEvent(FOCUS_MODEL_PART_EVENT, { detail: { widgetId } }))
+    },
+    [widgetId],
+  )
+  useEffect(() => () => useModel3DEditorStore.getState().setHandle(widgetId, null), [widgetId])
+
+  // While orbiting on the canvas, presses must not drag the widget or start a marquee.
+  const stop = editing ? (event: SyntheticEvent) => event.stopPropagation() : undefined
+  const wheelRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element || !editing) return
+      const stopWheel = (event: WheelEvent) => event.stopPropagation()
+      element.addEventListener('wheel', stopWheel, { passive: true })
+      return () => element.removeEventListener('wheel', stopWheel)
+    },
+    [editing],
+  )
+
   return (
-    <div className="relative h-full w-full overflow-hidden">
+    <div
+      ref={wheelRef}
+      className="relative h-full w-full overflow-hidden"
+      style={{ cursor: selection?.picking ? 'crosshair' : editing ? 'grab' : undefined }}
+      onPointerDown={stop}
+      onDoubleClick={stop}
+    >
       <Suspense
         fallback={
           <div className="flex h-full w-full items-center justify-center text-muted-foreground">
@@ -31,9 +91,14 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
       >
         <Model3DViewport
           url={url}
-          settings={settings}
-          partValues={partBoundValues(values)}
-          interactive={Boolean(runtime) && settings.allowOrbit}
+          settings={editing ? { ...settings, autoRotate: false } : settings}
+          partValues={partValues}
+          interactive={runtime ? settings.allowOrbit : editing}
+          highlightPart={selectedKey}
+          jointPart={editing ? selectedKey : null}
+          onPick={editing ? onPick : undefined}
+          onPartsChange={onPartsChange}
+          onReady={onReady}
         />
       </Suspense>
       {!url && !runtime && (
@@ -41,6 +106,18 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
           <Box size={22} aria-hidden="true" />
           <span className="font-medium text-foreground/80">{t('widgets.model3d.emptyTitle')}</span>
           <span>{t('widgets.model3d.emptyHint')}</span>
+        </div>
+      )}
+      {editing && url && (
+        <div className="pointer-events-none absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-md bg-background/85 px-2 py-1 text-3xs text-muted-foreground shadow-sm">
+          {selection?.picking ? (
+            <Crosshair size={12} className="shrink-0 text-primary" aria-hidden="true" />
+          ) : (
+            <Rotate3D size={12} className="shrink-0 text-primary" aria-hidden="true" />
+          )}
+          <span className="truncate">
+            {t(selection?.picking ? 'designer.model3d.joint.picking' : 'designer.model3d.canvas.editing')}
+          </span>
         </div>
       )}
     </div>

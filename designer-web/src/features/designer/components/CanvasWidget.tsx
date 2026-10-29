@@ -221,7 +221,8 @@ function CanvasWidgetComponent({
       {selectedCellKey && (
         <style>{`[data-widget-id="${widget.id}"] [data-table-cell="${selectedCellKey}"]{outline:2px solid var(--primary);outline-offset:-2px;background-color:color-mix(in srgb, var(--primary) 8%, transparent)}`}</style>
       )}
-      {editing ? (
+      {/* A 3D widget being edited orbits and picks parts in its own viewer (see Model3DWidget). */}
+      {editing && widget.type.toUpperCase() !== 'MODEL_3D' ? (
         <input
           data-inline-text-edit="true"
           autoFocus

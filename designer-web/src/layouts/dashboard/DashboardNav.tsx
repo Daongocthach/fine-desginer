@@ -10,17 +10,20 @@ import { cn } from '@/utils/cn'
 
 const navItemClasses = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors outline-none',
+    'relative flex h-9 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    "before:absolute before:inset-y-1.5 before:-left-3 before:w-0.5 before:rounded-full before:content-['']",
     isActive
-      ? 'bg-primary !text-primary-foreground shadow-sm font-semibold hover:bg-primary/95 hover:!text-primary-foreground focus:!text-primary-foreground focus-visible:!text-primary-foreground [&>*]:!text-primary-foreground'
-      : 'text-muted-foreground hover:text-primary hover:bg-primary/10 focus-visible:text-primary focus-visible:bg-primary/10 focus-visible:ring-2 focus-visible:ring-primary/20',
+      ? 'bg-accent text-foreground before:bg-primary [&>svg]:text-primary'
+      : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground before:bg-transparent',
   )
 
 function NavSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <div className="px-3 mb-2 text-2xs font-bold uppercase tracking-wider text-muted-foreground">{title}</div>
-      <div className="space-y-1">{children}</div>
+      <div className="mb-1.5 px-3 font-mono text-3xs font-medium uppercase tracking-widest text-muted-foreground/80">
+        {title}
+      </div>
+      <div className="space-y-0.5">{children}</div>
     </div>
   )
 }
@@ -35,7 +38,7 @@ interface NavItemProps {
 function NavItem({ to, icon: Icon, label, onNavigate }: NavItemProps) {
   return (
     <NavLink to={to} onClick={onNavigate} className={navItemClasses}>
-      <Icon size={18} />
+      <Icon size={16} />
       <span>{label}</span>
     </NavLink>
   )
@@ -49,7 +52,7 @@ export function DashboardNav({ onNavigate }: { onNavigate: () => void }) {
   const canManageRoles = hasGrantedPermission(user, PERMISSIONS.rolesManage)
 
   return (
-    <nav className="p-4 space-y-6 flex-1" aria-label={t('nav.main')}>
+    <nav className="flex-1 space-y-5 px-3 py-4" aria-label={t('nav.main')}>
       <NavSection title={t('nav.overview')}>
         <NavItem to={ROUTES.projects} icon={Folder} label={t('nav.projects')} onNavigate={onNavigate} />
       </NavSection>

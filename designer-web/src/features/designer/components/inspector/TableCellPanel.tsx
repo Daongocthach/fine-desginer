@@ -127,14 +127,14 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
         <InspectorCardList>
           {ref && (ref.kind === 'body' || ref.kind === 'header') && (
-            <div className="rounded-lg border border-border/70 bg-card p-2 shadow-xs">
+            <div className="rounded-lg border border-border/70 bg-card p-2">
               <Button type="button" className="w-full" size="sm" onClick={() => setGridOpen(true)}>
                 {t('designer.tableGrid.open')}
               </Button>
             </div>
           )}
           {!valid || !ref || !columnRef ? (
-            <div className="space-y-2 rounded-lg border border-border/70 bg-card p-4 shadow-xs">
+            <div className="space-y-2 rounded-lg border border-border/70 bg-card p-4">
               <InspectorHint>{t('designer.tableCell.missing')}</InspectorHint>
               <Button type="button" variant="outline" size="sm" onClick={onBack}>
                 {t('designer.tableCell.backToTable')}

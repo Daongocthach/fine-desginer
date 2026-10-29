@@ -104,7 +104,7 @@ export function DatabaseConnectionCard({
     !testing && connection.lastTestStatus === 'FAILED' ? t(databaseTestErrorKey(connection.lastTestErrorCode)) : null
 
   return (
-    <Card className="group overflow-hidden shadow-xs transition-all hover:border-primary/40 hover:shadow-md">
+    <Card className="group overflow-hidden transition-colors hover:border-primary/40">
       <div className="space-y-3 p-3">
         {/* Identity + status */}
         <div className="flex items-start gap-2.5">

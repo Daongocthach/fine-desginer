@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useModel3DEditorStore } from '@/features/widgets/stores/model-3d-editor.store'
 import type { DesignerWidget } from '@/features/widgets/types'
 import type { DesignerSelectedCell } from '../stores/designer.reducer'
 import type { DesignerActions } from '../stores/designer.store'
@@ -50,6 +51,17 @@ export function useCanvasEditState(
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
   }, [editingWidgetId, focusedContainerId, onInlineEditEnd])
+
+  // A 3D widget being edited lets the mouse orbit its model and pick parts.
+  const editedModelId =
+    editingWidgetId &&
+    widgets.some((widget) => widget.id === editingWidgetId && widget.type.toUpperCase() === 'MODEL_3D')
+      ? editingWidgetId
+      : null
+  useEffect(() => {
+    useModel3DEditorStore.getState().setInteractive(editedModelId)
+    return () => useModel3DEditorStore.getState().setInteractive(null)
+  }, [editedModelId])
 
   useEffect(() => {
     if (!contextMenu) return

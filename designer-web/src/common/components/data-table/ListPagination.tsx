@@ -13,9 +13,9 @@ import { cn } from '@/utils/cn'
 
 const containerVariants = {
   /** Pinned under a table inside the same card. */
-  footer: 'shrink-0 border-t border-border bg-background/90 backdrop-blur px-4 py-3',
+  footer: 'shrink-0 border-t border-border bg-card px-4 py-3',
   /** Standalone card below a grid. */
-  card: 'rounded-2xl border border-border bg-card px-4 py-3 shadow-xs shrink-0',
+  card: 'rounded-lg border border-border bg-card px-4 py-3 shrink-0',
 } as const
 
 type PaginationControls = Pick<

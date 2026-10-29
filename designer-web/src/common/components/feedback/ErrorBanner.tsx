@@ -17,7 +17,7 @@ export function ErrorBanner({ message, onDismiss, className }: ErrorBannerProps)
     <div
       role="alert"
       className={cn(
-        'flex items-center justify-between rounded-xl border border-destructive/25 bg-destructive/10 p-3.5 text-sm text-destructive shrink-0',
+        'flex items-center justify-between rounded-lg border border-destructive/25 bg-destructive/10 p-3.5 text-sm text-destructive shrink-0',
         className,
       )}
     >

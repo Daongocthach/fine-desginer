@@ -1,0 +1,290 @@
+import { BadRequestException } from '@nestjs/common';
+import { AgentDraft } from './agent-draft';
+import {
+  CHART_TYPES,
+  SERIES_COLORS,
+  bindableOf,
+  definitions,
+  findScreen,
+  isClickNavigation,
+  isSeriesProperty,
+  projectScreens,
+  restrictsBindings,
+  upper,
+} from './agent-tool-data';
+import type { AgentTool } from './agent-tool.types';
+import {
+  applyPartMotionStyle,
+  bindingTransform,
+  modelPartBinding,
+  partMotionStyle,
+} from './model-part-tools';
+import { findTag, projectTags } from './project-tags';
+import {
+  objectList,
+  oneOf,
+  optBoolean,
+  optString,
+  reqString,
+} from './tool-args';
+
+/** Tools that bind tags, chart series and navigation. */
+export const BINDING_TOOLS: AgentTool[] = [
+  {
+    name: 'bind_tags',
+    kind: 'propose',
+    description:
+      'Bind tags to widget properties (TEXT text, NUMERIC_VALUE/PROGRESS_BAR value, ...); property must be bindable for the widget type; tag = tag id or exact tag name. Charts use set_chart_series. MODEL_3D parts (incl. motion): part=key|name from inspect_model_parts, property color|visible|angle|spin|move (move = travel in % of model size), axis? x|y|z, motionTime? s. rules map values (e.g. [{op:"==",value:true,result:"#16a34a"}]). mode READ by default; WRITE/TWO_WAY only when asked.',
+    args: '{bindings:[{widgetId,property,tag,part?,axis?,motionTime?,mode?,rules?,defaultResult?}]}',
+    async run(args, context) {
+      const items = objectList(args, 'bindings', 200);
+      const tags = await projectTags(context);
+      const catalog = new Map(
+        (await definitions(context)).map((item) => [item.type, item]),
+      );
+      // Check every item first so one reply can fix all mistakes and nothing is half applied.
+      const valid: Required<Parameters<AgentDraft['bind']>>[] = [];
+      const motions: Parameters<typeof applyPartMotionStyle>[] = [];
+      const errors: string[] = [];
+      for (const [index, item] of items.entries()) {
+        try {
+          const widget = context.draft.widget(reqString(item, 'widgetId', 200));
+          const tagId = findTag(
+            tags,
+            optString(item, 'tag', 200) ?? reqString(item, 'tagId', 200),
+            'tag',
+          ).id;
+          if (CHART_TYPES.has(widget.type.toUpperCase()))
+            throw new BadRequestException(
+              `${widget.name} là biểu đồ: dùng set_chart_series.`,
+            );
+          const definition = catalog.get(widget.type.toUpperCase());
+          const bindable = bindableOf(definition);
+          const requested = reqString(item, 'property', 100);
+          const partProperty =
+            widget.type.toUpperCase() === 'MODEL_3D' &&
+            (item.part !== undefined || requested.toLowerCase() !== 'visible')
+              ? await modelPartBinding(context, widget, item)
+              : undefined;
+          const property =
+            partProperty ??
+            bindable.find(
+              (name) => name.toLowerCase() === requested.toLowerCase(),
+            ) ??
+            requested;
+          if (
+            !partProperty &&
+            restrictsBindings(definition) &&
+            !bindable.includes(property)
+          )
+            throw new BadRequestException(
+              bindable.length
+                ? `${widget.type} không gắn được "${requested}"; chỉ gắn được ${bindable.join(', ')}.`
+                : `${widget.type} không có thuộc tính gắn tag; cấu hình qua config (xem inspect_widget_type).`,
+            );
+          const mode = oneOf(
+            item,
+            'mode',
+            ['READ', 'WRITE', 'TWO_WAY'] as const,
+            'READ',
+          );
+          valid.push([
+            widget.id!,
+            property,
+            tagId,
+            mode,
+            bindingTransform(item),
+          ]);
+          if (partProperty)
+            motions.push([widget, partProperty, partMotionStyle(item)]);
+        } catch (error) {
+          if (!(error instanceof BadRequestException)) throw error;
+          errors.push(`bindings[${index}]: ${error.message}`);
+        }
+      }
+      if (errors.length)
+        throw new BadRequestException(
+          `${errors.join(' ')} Không gắn mục nào; sửa rồi gửi lại cả danh sách.`,
+        );
+      for (const binding of valid) context.draft.bind(...binding);
+      for (const motion of motions) applyPartMotionStyle(...motion);
+      return { bound: items.length };
+    },
+  },
+  {
+    name: 'unbind_tags',
+    kind: 'propose',
+    description: 'Remove one binding, or all of a widget without property.',
+    args: '{bindings:[{widgetId,property?}]}',
+    async run(args, context) {
+      const items = objectList(args, 'bindings', 200);
+      for (const item of items)
+        context.draft.unbind(
+          reqString(item, 'widgetId', 100),
+          optString(item, 'property', 100),
+        );
+      return { unbound: items.length };
+    },
+  },
+  {
+    name: 'set_chart_series',
+    kind: 'propose',
+    description:
+      'Set the data of a chart (REALTIME_TREND line, CHART bar, AREA_CHART, PIE_CHART/DONUT_CHART slices, SCATTER_CHART): one series per tag in order, replacing its series. The legend shows each series name (default: the tag name). tag = tag id or exact name; SCATTER_CHART series take xTag and yTag instead.',
+    args: '{widgetId,series:[{tag?,xTag?,yTag?,name?,color?}],showLegend?}',
+    async run(args, context) {
+      const widget = context.draft.widget(reqString(args, 'widgetId', 200));
+      const type = widget.type.toUpperCase();
+      if (!CHART_TYPES.has(type))
+        throw new BadRequestException(
+          `${widget.name} (${type}) không phải biểu đồ; dùng bind_tags.`,
+        );
+      const items = objectList(args, 'series', 20);
+      if (!items.length) throw new BadRequestException('"series" trống.');
+      const tags = await projectTags(context);
+      const scatter = type === 'SCATTER_CHART';
+      const series: Record<string, unknown>[] = [];
+      const bindings: { property: string; tagId: string }[] = [];
+      const errors: string[] = [];
+      items.forEach((item, index) => {
+        const label = `series[${index}]`;
+        try {
+          const id = `series_${index + 1}`;
+          const color =
+            optString(item, 'color', 50) ??
+            SERIES_COLORS[index % SERIES_COLORS.length];
+          if (scatter) {
+            const x = findTag(tags, reqString(item, 'xTag', 200), label);
+            const y = findTag(tags, reqString(item, 'yTag', 200), label);
+            series.push({
+              id,
+              name: optString(item, 'name', 100) ?? y.name,
+              color,
+              xTagId: x.id,
+              yTagId: y.id,
+              visible: true,
+            });
+            bindings.push(
+              { property: `${id}_x`, tagId: x.id },
+              { property: `${id}_y`, tagId: y.id },
+            );
+            return;
+          }
+          const tag = findTag(
+            tags,
+            optString(item, 'tag', 200) ?? reqString(item, 'tagId', 200),
+            label,
+          );
+          series.push({
+            id,
+            name: optString(item, 'name', 100) ?? tag.name,
+            color,
+            tagId: tag.id,
+            visible: true,
+            lineStyle: 'solid',
+          });
+          bindings.push({ property: id, tagId: tag.id });
+          // The first series is mirrored to "value" as the editor does (syncSeriesBindings).
+          if (index === 0) bindings.push({ property: 'value', tagId: tag.id });
+        } catch (error) {
+          if (!(error instanceof BadRequestException)) throw error;
+          errors.push(error.message);
+        }
+      });
+      if (errors.length)
+        throw new BadRequestException(
+          `${errors.join(' ')} Chưa đổi series nào.`,
+        );
+      widget.bindings = [
+        ...(widget.bindings ?? []).filter(
+          (binding) => !isSeriesProperty(binding.property),
+        ),
+        ...bindings.map((binding) => ({
+          ...binding,
+          bindingType: 'READ' as const,
+          config: {},
+        })),
+      ];
+      const showLegend = optBoolean(args, 'showLegend');
+      widget.config = {
+        ...(widget.config ?? {}),
+        series,
+        ...(showLegend !== undefined ? { showLegend } : {}),
+      };
+      return {
+        widget: widget.name,
+        series: series.map((item) => item.name),
+      };
+    },
+  },
+  {
+    name: 'set_navigation',
+    kind: 'propose',
+    description:
+      'Clicking the widget opens a screen. screen = id or name from list_screens/create_screen; null removes the link. NAVIGATION_BUTTON gets targetScreenId; other widgets (BUTTON, TEXT, ICON, ...) get a CLICK "NAVIGATE_SCREEN" action replacing an earlier one.',
+    args: '{links:[{widgetId,screen}]}',
+    async run(args, context) {
+      const items = objectList(args, 'links', 100);
+      const screens = await projectScreens(context);
+      const catalog = new Map(
+        (await definitions(context)).map((item) => [item.type, item]),
+      );
+      // Checked first so nothing is half applied.
+      const planned = items.map((item, index) => {
+        const label = `links[${index}]`;
+        const widget = context.draft.widget(reqString(item, 'widgetId', 200));
+        const type = widget.type.toUpperCase();
+        if (type === 'POPUP_BUTTON')
+          throw new BadRequestException(
+            `${label}: POPUP_BUTTON mở popup, không mở màn hình; dùng NAVIGATION_BUTTON hoặc BUTTON.`,
+          );
+        const target =
+          item.screen === null
+            ? null
+            : findScreen(screens, reqString(item, 'screen', 200), label);
+        if (target && type !== 'NAVIGATION_BUTTON') {
+          const schema = catalog.get(type)?.propertySchema as
+            { actions?: unknown } | undefined;
+          if (
+            Array.isArray(schema?.actions) &&
+            !schema.actions.some(
+              (action) => upper(action) === 'NAVIGATE_SCREEN',
+            )
+          )
+            throw new BadRequestException(
+              `${label}: ${type} không có hành động mở màn hình.`,
+            );
+        }
+        return { widget, type, target };
+      });
+      for (const { widget, type, target } of planned) {
+        if (type === 'NAVIGATION_BUTTON') {
+          widget.config = {
+            ...(widget.config ?? {}),
+            targetScreenId: target?.id ?? '',
+          };
+          continue;
+        }
+        const actions = (widget.actions ?? []).filter(
+          (action) => !isClickNavigation(action),
+        );
+        if (target)
+          actions.push({
+            event: 'CLICK',
+            action: 'NAVIGATE_SCREEN',
+            target: target.id,
+            config: {},
+            sortOrder: actions.filter(
+              (action) => upper(action.event) === 'CLICK',
+            ).length,
+          });
+        widget.actions = actions;
+      }
+      return {
+        linked: planned.map(
+          ({ widget, target }) => `${widget.name} → ${target?.name ?? '∅'}`,
+        ),
+      };
+    },
+  },
+];

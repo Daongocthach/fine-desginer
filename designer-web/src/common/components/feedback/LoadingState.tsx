@@ -12,7 +12,7 @@ export function LoadingState({ message, className }: LoadingStateProps) {
       role="status"
       aria-live="polite"
       className={cn(
-        'flex-1 min-h-[300px] rounded-2xl border border-border bg-card p-16 flex flex-col items-center justify-center text-muted-foreground',
+        'flex-1 min-h-[300px] rounded-lg border border-border bg-card p-12 flex flex-col items-center justify-center text-muted-foreground',
         className,
       )}
     >

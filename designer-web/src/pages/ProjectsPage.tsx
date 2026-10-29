@@ -89,8 +89,8 @@ export default function ProjectsPage() {
           </div>
         )}
 
-        <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-border bg-card overflow-hidden shadow-2xs">
-          <div className="p-4 sm:p-5 bg-card border-b border-border">
+        <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-border bg-card overflow-hidden">
+          <div className="px-4 py-3 bg-card border-b border-border">
             <ProjectsToolbar
               search={list.search}
               onSearchChange={list.setSearch}

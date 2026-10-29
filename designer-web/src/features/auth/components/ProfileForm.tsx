@@ -13,7 +13,7 @@ import { getRoleLabel } from '@/utils/role-label'
 import { useUpdateProfile } from '../hooks/useUpdateProfile'
 import { DISPLAY_NAME_MAX_LENGTH, profileSchema, type ProfileFormValues } from '../schemas'
 
-const cardClassName = 'space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm'
+const cardClassName = 'space-y-5 rounded-lg border border-border bg-card p-6'
 
 /** Display name of the signed-in user; the username and role are read-only. */
 export function ProfileForm({ user }: { user: User }) {

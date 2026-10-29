@@ -39,6 +39,7 @@ interface Occt {
 
 const DEFAULT_COLOR: Rgb = [0.72, 0.75, 0.8];
 const GL_FLOAT = 5126;
+const GL_UNSIGNED_SHORT = 5123;
 const GL_UNSIGNED_INT = 5125;
 const GL_ARRAY_BUFFER = 34962;
 const GL_ELEMENT_ARRAY_BUFFER = 34963;
@@ -62,14 +63,14 @@ function colorKey(color: Rgb) {
   return color.map((value) => Math.round(value * 1000)).join(',');
 }
 
-interface GltfNode {
+export interface GltfNode {
   name: string;
   mesh?: number;
   children?: number[];
 }
 
-/** Minimal glTF 2.0 writer: one binary buffer, float positions/normals, uint32 indices. */
-class GlbBuilder {
+/** Minimal glTF 2.0 writer: one binary buffer, float positions/normals, uint16 or uint32 indices. */
+export class GlbBuilder {
   private readonly nodes: GltfNode[] = [];
   private readonly meshes: Array<{ name: string; primitives: Array<{ attributes: Record<string, number>; indices: number; material: number }> }> = [];
   private readonly materials: Array<Record<string, unknown>> = [];
@@ -79,11 +80,13 @@ class GlbBuilder {
   private readonly chunks: Buffer[] = [];
   private byteLength = 0;
 
-  private addView(data: Float32Array | Uint32Array, target: number) {
+  private addView(data: Float32Array | Uint32Array | Uint16Array, target: number) {
     const bytes = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
     this.bufferViews.push({ buffer: 0, byteOffset: this.byteLength, byteLength: bytes.length, target });
-    this.chunks.push(bytes);
-    this.byteLength += bytes.length; // 4-byte types keep every view aligned
+    // Padded so the next view starts 4-byte aligned (uint16 indices can end mid-word).
+    const padding = (4 - (bytes.length % 4)) % 4;
+    this.chunks.push(padding ? Buffer.concat([bytes, Buffer.alloc(padding)]) : bytes);
+    this.byteLength += bytes.length + padding;
     return this.bufferViews.length - 1;
   }
 
@@ -99,12 +102,17 @@ class GlbBuilder {
     return this.accessors.length - 1;
   }
 
+  /** Indices as uint16 when every vertex fits (half the size), uint32 otherwise. */
   indices(values: Uint32Array) {
-    this.accessors.push({ bufferView: this.addView(values, GL_ELEMENT_ARRAY_BUFFER), componentType: GL_UNSIGNED_INT, count: values.length, type: 'SCALAR' });
+    let max = 0;
+    for (const value of values) if (value > max) max = value;
+    const short = max < 0xffff;
+    const data = short ? Uint16Array.from(values) : values;
+    this.accessors.push({ bufferView: this.addView(data, GL_ELEMENT_ARRAY_BUFFER), componentType: short ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT, count: values.length, type: 'SCALAR' });
     return this.accessors.length - 1;
   }
 
-  material(color: Rgb) {
+  material(color: Rgb = DEFAULT_COLOR) {
     const key = colorKey(color);
     let index = this.materialIndex.get(key);
     if (index === undefined) {
@@ -129,11 +137,12 @@ class GlbBuilder {
     return this.nodes.length - 1;
   }
 
-  write(sceneName: string, rootNode: number): Uint8Array {
+  /** `sceneName` undefined leaves the scene unnamed, so it does not take a part's name. */
+  write(sceneName: string | undefined, rootNodes: number | number[]): Uint8Array {
     const json = {
       asset: { version: '2.0', generator: 'FINE Designer' },
       scene: 0,
-      scenes: [{ name: sceneName, nodes: [rootNode] }],
+      scenes: [{ ...(sceneName ? { name: sceneName } : {}), nodes: Array.isArray(rootNodes) ? rootNodes : [rootNodes] }],
       nodes: this.nodes,
       meshes: this.meshes,
       materials: this.materials,
@@ -143,7 +152,7 @@ class GlbBuilder {
     };
     const jsonBytes = Buffer.from(JSON.stringify(json), 'utf8');
     const jsonPadded = Buffer.concat([jsonBytes, Buffer.alloc((4 - (jsonBytes.length % 4)) % 4, 0x20)]);
-    const binPadded = Buffer.concat([...this.chunks, Buffer.alloc((4 - (this.byteLength % 4)) % 4)]);
+    const binPadded = Buffer.concat(this.chunks);
     const header = Buffer.alloc(12);
     const total = 12 + 8 + jsonPadded.length + 8 + binPadded.length;
     header.writeUInt32LE(0x46546c67, 0); // glTF

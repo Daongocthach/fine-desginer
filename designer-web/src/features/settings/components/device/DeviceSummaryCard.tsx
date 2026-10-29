@@ -21,7 +21,7 @@ export function DeviceSummaryCard({ info }: { info: DeviceInfo }) {
     <Card className="flex min-w-0 flex-col gap-4 p-5 sm:flex-row sm:items-center">
       <span
         aria-hidden="true"
-        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"
+        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
       >
         <Icon size={28} />
       </span>

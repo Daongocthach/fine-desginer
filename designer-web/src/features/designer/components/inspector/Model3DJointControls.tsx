@@ -1,0 +1,150 @@
+import { Crosshair, RotateCcw } from 'lucide-react'
+import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/common/components/ui/button'
+import type {
+  Model3DAxis,
+  Model3DJointTest,
+  Model3DPart,
+  Model3DSettings,
+  WidgetConfig,
+} from '@/features/widgets/types'
+import { jointParentOptions, partAxisOf, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
+import { ColorControl, InspectorHint, NumberControl, SegmentedControl, SelectControl } from './InspectorControls'
+
+interface Model3DJointControlsProps {
+  part: Model3DPart
+  tree: readonly Model3DPart[]
+  settings: Model3DSettings
+  /** The next click on the model places the joint origin. */
+  picking: boolean
+  onPickingChange: (picking: boolean) => void
+  test: Model3DJointTest
+  onTestChange: (test: Model3DJointTest) => void
+  onConfigChange: (patch: WidgetConfig) => void
+}
+
+/**
+ * Joint of one part of a MODEL_3D widget: the part it hangs from (skeleton
+ * link), the origin it turns around (picked on the model or typed), the
+ * motion axis and a preview of the motion.
+ */
+export function Model3DJointControls({
+  part,
+  tree,
+  settings,
+  picking,
+  onPickingChange,
+  test,
+  onTestChange,
+  onConfigChange,
+}: Model3DJointControlsProps) {
+  const { t } = useTranslation()
+  const style = settings.parts[part.key]
+  const pivot = style?.pivot
+  const setStyle = (patch: Parameters<typeof withPartStyle>[2]) =>
+    onConfigChange({ parts: withPartStyle(settings.parts, part.key, patch) })
+  const parentOptions = useMemo(
+    () => [
+      { value: '', label: t('designer.model3d.joint.parentTree') },
+      ...jointParentOptions(tree, part.key, settings.parts).map((option) => ({
+        value: option.key,
+        label: `${option.name} · ${option.key}`,
+      })),
+    ],
+    [part.key, settings.parts, t, tree],
+  )
+  const changePivot = (index: number, value: number) => {
+    const next = [...(pivot ?? [0, 0, 0])] as [number, number, number]
+    next[index] = value
+    setStyle({ pivot: next })
+  }
+  return (
+    <div className="space-y-2 border-t border-border p-3">
+      <p className="truncate text-xs font-semibold text-foreground" title={part.name}>
+        {t('designer.model3d.joint.title', { name: part.name })}
+      </p>
+      <ColorControl
+        label={t('designer.model3d.joint.color')}
+        value={style?.color}
+        fallback="#b8bfcc"
+        onChange={(color) => setStyle({ color })}
+        onClear={style?.color ? () => setStyle({ color: undefined }) : undefined}
+      />
+      <SelectControl
+        label={t('designer.model3d.joint.parent')}
+        value={style?.parent ?? ''}
+        options={parentOptions}
+        onChange={(parent) => setStyle({ parent: parent || undefined })}
+      />
+      <SegmentedControl<Model3DAxis>
+        label={t('designer.model3d.binding.axis')}
+        value={partAxisOf(style)}
+        options={(['x', 'y', 'z'] as const).map((axis) => ({ value: axis, label: axis.toUpperCase() }))}
+        onChange={(axis) => setStyle({ axis })}
+      />
+      <div className="space-y-1.5">
+        <p className="text-xs text-muted-foreground">{t('designer.model3d.joint.pivot')}</p>
+        {pivot ? (
+          (['X', 'Y', 'Z'] as const).map((axis, index) => (
+            <NumberControl
+              key={axis}
+              label={t('designer.model3d.joint.pivotAxis', { axis })}
+              value={pivot[index]}
+              step={0.001}
+              onChange={(value) => changePivot(index, value)}
+            />
+          ))
+        ) : (
+          <InspectorHint>{t('designer.model3d.joint.pivotCenter')}</InspectorHint>
+        )}
+        <div className="flex flex-wrap gap-1">
+          <Button
+            type="button"
+            size="xs"
+            variant={picking ? 'default' : 'outline'}
+            aria-pressed={picking}
+            onClick={() => onPickingChange(!picking)}
+          >
+            <Crosshair size={12} aria-hidden="true" />
+            {t('designer.model3d.joint.pickPivot')}
+          </Button>
+          {pivot && (
+            <Button type="button" size="xs" variant="ghost" onClick={() => setStyle({ pivot: undefined })}>
+              <RotateCcw size={12} aria-hidden="true" />
+              {t('designer.model3d.joint.resetPivot')}
+            </Button>
+          )}
+        </div>
+      </div>
+      <div className="space-y-1.5 rounded-md bg-muted/40 p-2">
+        <p className="text-xs text-muted-foreground">{t('designer.model3d.joint.test')}</p>
+        <NumberControl
+          label={t('designer.model3d.joint.testAngle')}
+          value={test.angle}
+          min={-360}
+          max={360}
+          step={5}
+          unit="°"
+          onChange={(angle) => onTestChange({ ...test, angle })}
+        />
+        <NumberControl
+          label={t('designer.model3d.joint.testMove')}
+          value={test.move}
+          min={-100}
+          max={100}
+          step={1}
+          unit="%"
+          onChange={(move) => onTestChange({ ...test, move })}
+        />
+        {(test.angle !== 0 || test.move !== 0) && (
+          <Button type="button" size="xs" variant="ghost" onClick={() => onTestChange({ angle: 0, move: 0 })}>
+            <RotateCcw size={12} aria-hidden="true" />
+            {t('designer.model3d.joint.resetTest')}
+          </Button>
+        )}
+      </div>
+      <InspectorHint>{t('designer.model3d.joint.hint')}</InspectorHint>
+    </div>
+  )
+}

@@ -33,10 +33,7 @@ export function SearchField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className={cn(
-          'pr-9 h-9 bg-field border-input placeholder:text-muted-foreground text-sm shadow-2xs',
-          inputClassName,
-        )}
+        className={cn('pr-9 h-9 bg-field border-input placeholder:text-muted-foreground text-sm', inputClassName)}
       />
       {value && (
         <Button

@@ -1,4 +1,4 @@
-import { Box, Expand, Loader2, Trash2, Upload } from 'lucide-react'
+import { Box, Loader2, Trash2, Upload } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FormErrorAlert } from '@/common/components/form/FormErrorAlert'
@@ -12,13 +12,11 @@ import {
   withoutPartBindings,
   MODEL_FILE_ACCEPT,
 } from '@/features/widgets/utils/model-3d.utils'
-import { resolveApiAssetUrl } from '@/services/api'
 import { hasShadowEffect } from '../../utils/inspector.utils'
 import { modelFileProblem, uploadWidgetModel } from '../../utils/designer-model.utils'
 import { InspectorSection } from '../InspectorSection'
 import { DesignGroup } from './DesignGroup'
 import { InspectorHint, SelectControl, ToggleControl } from './InspectorControls'
-import { Model3DViewerDialog } from './Model3DViewerDialog'
 import { Model3DPlacementControls } from './Model3DPlacementControls'
 
 interface Model3DDesignProps {
@@ -32,8 +30,9 @@ interface Model3DDesignProps {
 }
 
 /**
- * Inspector of a MODEL_3D widget: upload (CAD files are converted by the
- * server), the 3D viewer dialog and display options.
+ * Design tab of a MODEL_3D widget: upload (CAD files are converted by the
+ * server), model orientation, ground and display options. Parts, joints and
+ * their tags are on the Data tab (`Model3DPartsPanel`).
  */
 export function Model3DDesign({
   widget,
@@ -52,9 +51,7 @@ export function Model3DDesign({
   const uploading = Boolean(upload && !upload.error)
   const [quality, setQuality] = useState<Model3DQuality>('medium')
   const [fileError, setFileError] = useState('')
-  const [viewerOpen, setViewerOpen] = useState(false)
   const error = fileError || upload?.error || ''
-  const url = settings.modelUrl ? resolveApiAssetUrl(settings.modelUrl) : undefined
   // Part bindings name parts of the current model; another model has other parts.
   const dropPartBindings = () => {
     const kept = withoutPartBindings(widget.bindings)
@@ -127,16 +124,6 @@ export function Model3DDesign({
                 : t(upload.cad ? 'designer.model3d.converting' : 'designer.model3d.uploading')
               : t(settings.modelUrl ? 'designer.model3d.replace' : 'designer.model3d.upload')}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            className="w-full gap-1.5"
-            onClick={() => setViewerOpen(true)}
-          >
-            <Expand size={13} />
-            {t('designer.model3d.openViewer')}
-          </Button>
           {settings.modelUrl && (
             <Button
               type="button"
@@ -160,6 +147,7 @@ export function Model3DDesign({
           )}
           <FormErrorAlert message={error} />
           <InspectorHint>{t('designer.model3d.formats')}</InspectorHint>
+          {settings.modelUrl && <InspectorHint>{t('designer.model3d.canvas.hint')}</InspectorHint>}
         </InspectorSection>
         <InspectorSection id="design.model3dDisplay" title={t('designer.model3d.sectionDisplay')}>
           <Model3DPlacementControls settings={settings} onConfigChange={onConfigChange} />
@@ -198,16 +186,6 @@ export function Model3DDesign({
       <DesignGroup kind="effects" configured={hasShadowEffect(widget.config)}>
         {effects}
       </DesignGroup>
-      <Model3DViewerDialog
-        open={viewerOpen}
-        onOpenChange={setViewerOpen}
-        url={url}
-        settings={settings}
-        widget={widget}
-        projectId={projectId}
-        onConfigChange={onConfigChange}
-        onBindingsChange={(bindings) => onChange({ bindings })}
-      />
     </>
   )
 }

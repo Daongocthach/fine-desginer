@@ -72,7 +72,7 @@ export function ProjectThumbnail({
     const { style, bordered, className: fallbackClassName = '', Icon } = getFallback()
     return (
       <div
-        className={`flex shrink-0 items-center justify-center ${fallbackClassName} ${bordered ? 'border' : ''} ${className} shadow-2xs overflow-hidden select-none`}
+        className={`flex shrink-0 items-center justify-center ${fallbackClassName} ${bordered ? 'border' : ''} ${className} overflow-hidden select-none`}
         style={style && { backgroundColor: style.bg, color: style.text, borderColor: style.border }}
         title={alt}
       >

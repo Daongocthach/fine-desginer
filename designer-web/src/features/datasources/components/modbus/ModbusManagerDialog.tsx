@@ -145,7 +145,7 @@ export function ModbusManagerDialog({ datasource, onClose, ...props }: ModbusMan
     >
       <DialogContent
         showCloseButton={false}
-        className="flex h-[760px] max-h-[92dvh] w-[1180px] max-w-[96vw] flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-background p-0 shadow-2xl sm:max-w-[96vw]"
+        className="flex h-[760px] max-h-[92dvh] w-[1180px] max-w-[96vw] flex-col gap-0 overflow-hidden rounded-xl border border-border bg-background p-0 shadow-xl sm:max-w-[96vw]"
       >
         {datasource && (
           <ManagerBody

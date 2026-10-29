@@ -46,7 +46,7 @@ const PaginationLink = ({ className, isActive, size = 'icon', disabled, ...props
         size,
       }),
       'h-8 w-8 text-xs font-semibold cursor-pointer disabled:opacity-30 disabled:pointer-events-none',
-      isActive && 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm border-transparent',
+      isActive && 'bg-primary text-primary-foreground hover:bg-primary/90 border-transparent',
       !isActive && 'border-border bg-card text-muted-foreground hover:text-foreground hover:bg-accent',
       className,
     )}

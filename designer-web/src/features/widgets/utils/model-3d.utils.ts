@@ -2,6 +2,7 @@ import type {
   Model3DAxis,
   Model3DCamera,
   Model3DFormat,
+  Model3DPart,
   Model3DPartProperty,
   Model3DPartStyle,
   Model3DPartValues,
@@ -15,6 +16,9 @@ const MESH_EXTENSIONS: Record<string, Model3DFormat> = { glb: 'glb', stl: 'stl',
 
 /** CAD formats the server converts to GLB. */
 const CAD_EXTENSIONS = new Set(['stp', 'step', 'igs', 'iges', 'brep'])
+
+/** Longest motion time of a part (seconds). */
+export const MAX_MOTION_TIME = 60
 
 /** `accept` of the file inputs. */
 export const MODEL_FILE_ACCEPT = '.glb,.stl,.obj,.stp,.step,.igs,.iges,.brep'
@@ -61,6 +65,10 @@ function isVector(value: unknown): value is [number, number, number] {
   )
 }
 
+function isPartKey(value: unknown): value is string {
+  return typeof value === 'string' && /^\d+(\/\d+)*$/.test(value)
+}
+
 function readCamera(value: unknown): Model3DCamera | undefined {
   if (!value || typeof value !== 'object') return undefined
   const { position, target } = value as Record<string, unknown>
@@ -72,11 +80,14 @@ function readParts(value: unknown): Record<string, Model3DPartStyle> {
   const parts: Record<string, Model3DPartStyle> = {}
   for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
     if (!raw || typeof raw !== 'object') continue
-    const { visible, color, axis } = raw as Record<string, unknown>
+    const { visible, color, axis, motionTime, pivot, parent } = raw as Record<string, unknown>
     const style: Model3DPartStyle = {}
     if (typeof visible === 'boolean') style.visible = visible
     if (typeof color === 'string' && color) style.color = color
     if (axis === 'x' || axis === 'z') style.axis = axis
+    if (typeof motionTime === 'number' && motionTime > 0 && motionTime <= MAX_MOTION_TIME) style.motionTime = motionTime
+    if (isVector(pivot)) style.pivot = [...pivot]
+    if (isPartKey(parent) && parent !== key && !parent.startsWith(`${key}/`)) style.parent = parent
     if (Object.keys(style).length) parts[key] = style
   }
   return parts
@@ -135,14 +146,18 @@ export function withPartStyle(
   if (style.visible !== false) delete style.visible
   if (!style.color) delete style.color
   if (style.axis !== 'x' && style.axis !== 'z') delete style.axis
+  if (!style.motionTime || style.motionTime <= 0) delete style.motionTime
+  else style.motionTime = Math.min(style.motionTime, MAX_MOTION_TIME)
+  if (!isVector(style.pivot)) delete style.pivot
+  if (!isPartKey(style.parent) || style.parent === key || style.parent.startsWith(`${key}/`)) delete style.parent
   if (Object.keys(style).length) next[key] = style
   else delete next[key]
   return next
 }
 
-export const MODEL_3D_PART_PROPERTIES: readonly Model3DPartProperty[] = ['color', 'visible', 'angle', 'spin']
+export const MODEL_3D_PART_PROPERTIES: readonly Model3DPartProperty[] = ['color', 'visible', 'angle', 'spin', 'move']
 
-const PART_BINDING_RE = /^part_(\d+(?:_\d+)*)_(color|visible|angle|spin)$/
+const PART_BINDING_RE = /^part_(\d+(?:_\d+)*)_(color|visible|angle|spin|move)$/
 
 /** Server limit of binding property names (`PROP_NAME_RE`). */
 const MAX_BINDING_PROPERTY_LENGTH = 60
@@ -187,7 +202,7 @@ function finiteNumber(value: unknown): number | undefined {
 
 /**
  * Part values from the widget's resolved binding values (after transforms and
- * rules): colour as text, visible as truthy, angle/spin as numbers.
+ * rules): colour as text, visible as truthy, angle/spin/move as numbers.
  */
 export function partBoundValues(values: WidgetConfig | undefined): Record<string, Model3DPartValues> {
   const parts: Record<string, Model3DPartValues> = {}
@@ -225,3 +240,53 @@ export function boundPartKeys(bindings: readonly { property?: string; tagId?: st
 export function partAxisOf(style: Model3DPartStyle | undefined): Model3DAxis {
   return style?.axis ?? 'y'
 }
+
+/** Part keys a part can be jointed to: every part except itself, its descendants and parts jointed below it. */
+export function jointParentOptions(
+  tree: readonly Model3DPart[],
+  key: string,
+  parts: Record<string, Model3DPartStyle>,
+): Model3DPart[] {
+  const options: Model3DPart[] = []
+  const walk = (list: readonly Model3DPart[]) => {
+    for (const part of list) {
+      if (part.key === key || part.key.startsWith(`${key}/`)) continue
+      if (!jointChainReaches(part.key, key, parts)) options.push(part)
+      walk(part.children)
+    }
+  }
+  walk(tree)
+  return options
+}
+
+/** Whether `from` hangs below `target` through joint links or the file tree (a link would loop). */
+function jointChainReaches(from: string, target: string, parts: Record<string, Model3DPartStyle>): boolean {
+  const seen = new Set<string>()
+  let current: string | undefined = from
+  while (current && !seen.has(current)) {
+    if (current === target || current.startsWith(`${target}/`)) return true
+    seen.add(current)
+    const linked: string | undefined = parts[current]?.parent
+    current = linked ?? (current.includes('/') ? current.slice(0, current.lastIndexOf('/')) : undefined)
+  }
+  return false
+}
+
+/** Rounds a picked point to 6 significant digits (keeps the config readable). */
+export function roundPoint(point: readonly number[]): [number, number, number] {
+  const round = (value: number) => (value === 0 ? 0 : Number(value.toPrecision(6)))
+  return [round(point[0] ?? 0), round(point[1] ?? 0), round(point[2] ?? 0)]
+}
+
+/**
+ * Part a click on the 3D view selects: the clicked part, or its parent when
+ * the clicked part (or a part below the selection) is already selected, so
+ * repeated clicks climb from a screw to its assembly.
+ */
+export function pickedPartKey(clicked: string, selected: string | null): string {
+  if (!selected || !(clicked === selected || clicked.startsWith(`${selected}/`))) return clicked
+  return selected.includes('/') ? selected.slice(0, selected.lastIndexOf('/')) : clicked
+}
+
+/** Dispatched on `window` when a part is clicked on the canvas: the sidebar opens the Data tab. */
+export const FOCUS_MODEL_PART_EVENT = 'fine-designer:focus-model-part'

@@ -15,10 +15,10 @@ interface StatCardProps {
 
 function StatCard({ label, value, hint, icon: Icon, valueClassName, iconClassName }: StatCardProps) {
   return (
-    <div className="bg-card border border-border rounded-xl p-4 flex items-center justify-between shadow-xs">
+    <div className="bg-card border border-border rounded-lg p-4 flex items-center justify-between">
       <div>
         <div className="text-xs text-muted-foreground font-medium">{label}</div>
-        <div className={`text-2xl font-bold mt-1 ${valueClassName}`}>{value}</div>
+        <div className={`font-mono text-2xl font-semibold tabular-nums mt-1 ${valueClassName}`}>{value}</div>
         <div className="text-2xs text-muted-foreground mt-0.5">{hint}</div>
       </div>
       <div className={`p-3 rounded-lg border ${iconClassName}`}>

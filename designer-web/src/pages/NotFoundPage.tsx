@@ -19,7 +19,7 @@ export default function NotFoundPage() {
       />
       <Card className="relative w-full max-w-md overflow-hidden border-border/80 p-6 text-center shadow-xl shadow-black/5 dark:shadow-black/20">
         <CardContent className="p-0">
-          <div className="mx-auto mb-5 grid size-16 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-xs">
+          <div className="mx-auto mb-5 grid size-16 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
             <FileQuestion aria-hidden="true" className="size-8" strokeWidth={1.8} />
           </div>
           <div className="mb-2 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
@@ -27,7 +27,7 @@ export default function NotFoundPage() {
             {t('notFound.code')}
             <span className="h-px w-6 bg-primary/40" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">{t('notFound.title')}</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{t('notFound.title')}</h1>
           <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground leading-relaxed">
             {t('notFound.description')}
           </p>
