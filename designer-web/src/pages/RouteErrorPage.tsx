@@ -1,10 +1,12 @@
 import { AlertTriangle, FolderKanban, RefreshCw } from 'lucide-react'
 import type { TFunction } from 'i18next'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router-dom'
 import { Button } from '@/common/components/ui/button'
 import { Card, CardContent, CardFooter } from '@/common/components/ui/card'
 import { ROUTES } from '@/constants/routes'
+import { isChunkLoadError, reloadForStaleChunk } from '@/utils/stale-chunk.utils'
 
 function getErrorDetails(error: unknown, t: TFunction) {
   if (isRouteErrorResponse(error)) {
@@ -18,6 +20,10 @@ export default function RouteErrorPage() {
   const { t } = useTranslation()
   const error = useRouteError()
   const errorDetails = getErrorDetails(error, t)
+
+  useEffect(() => {
+    if (isChunkLoadError(error)) reloadForStaleChunk()
+  }, [error])
 
   return (
     <main className="relative grid min-h-screen min-h-dvh place-items-center overflow-hidden bg-background px-4 py-12 text-foreground sm:px-6 pt-[max(3rem,calc(3rem+env(safe-area-inset-top,0px)))] pb-[max(3rem,calc(3rem+env(safe-area-inset-bottom,0px)))]">

@@ -17,13 +17,7 @@ import {
   scadaLevelDuration,
   supportsScadaLevel,
 } from '@/features/widgets/utils/scada-tank-level.utils'
-import {
-  ColorControl,
-  NumberControl,
-  SegmentedControl,
-  TextControl,
-  ToggleControl,
-} from './InspectorControls'
+import { ColorControl, NumberControl, SegmentedControl, TextControl, ToggleControl } from './InspectorControls'
 import { tankTitle } from '@/features/widgets/utils/scada-tank-body.utils'
 import { TankLiquidControls } from './TankLiquidControls'
 import { SCADA_TANK_KEYS } from '@/features/widgets/constants/scada-tank-body.constants'
