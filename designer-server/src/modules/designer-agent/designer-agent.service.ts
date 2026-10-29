@@ -710,6 +710,7 @@ export class DesignerAgentService {
       database: this.database(context.screen.projectId),
       translate: this.translator(context.screen.projectId),
       explicitTags,
+      modelParts: this.modelParts(context.screen.projectId),
     });
     return { context, base, draft, tools };
   }
@@ -781,6 +782,18 @@ export class DesignerAgentService {
    * OPC UA browsing through the datasource service, resolved lazily so this
    * module does not load the OPC UA client unless a tool browses.
    */
+  private modelParts(projectId: string): AgentToolContext['modelParts'] {
+    const moduleRef = this.moduleRef;
+    if (!moduleRef) return undefined;
+    return async (ref) => {
+      const { ModelAssetsService } =
+        await import('../hmi/model-assets.service');
+      return moduleRef
+        .get(ModelAssetsService, { strict: false })
+        .parts(projectId, ref);
+    };
+  }
+
   private browser(projectId: string): AgentToolContext['browse'] {
     const moduleRef = this.moduleRef;
     if (!moduleRef) return undefined;

@@ -85,6 +85,16 @@ import {
   stringList,
   type ToolArgs,
 } from './tool-args';
+import { findTag, projectTags } from './project-tags';
+import {
+  MODEL_PART_TOOLS,
+  bindingTransform,
+  modelPartBinding,
+  simulationConfig,
+  type ModelPartsLookup,
+} from './model-part-tools';
+
+export { projectTags };
 
 export type AgentToolKind = 'read' | 'propose';
 
@@ -119,6 +129,8 @@ export interface AgentToolContext {
    * set_chart_series); guessed bindings and tag management are off.
    */
   explicitTags?: boolean;
+  /** Part trees of project 3D models; absent when the model module is unavailable. */
+  modelParts?: ModelPartsLookup;
 }
 
 export interface AgentTool {
@@ -197,79 +209,6 @@ function bindableOf(
 /** What a catalog type is for: the built-in purpose, else the catalog description. */
 function purposeOf(item: CatalogEntry): string | undefined {
   return WIDGET_PURPOSES[item.type] ?? (item.description || undefined);
-}
-
-/** Project tags as the draft sees them: stored ones, minus deleted, plus pending. */
-export async function projectTags(
-  context: AgentToolContext,
-): Promise<DraftTag[]> {
-  const key = 'tags';
-  if (!context.cache.has(key))
-    context.cache.set(
-      key,
-      await context.prisma.tag.findMany({
-        where: { projectId: context.draft.screen.projectId },
-        orderBy: { name: 'asc' },
-        select: {
-          id: true,
-          name: true,
-          address: true,
-          dataType: true,
-          access: true,
-          unit: true,
-          config: true,
-          datasourceId: true,
-        },
-      }),
-    );
-  const stored = context.cache.get(key) as DraftTag[];
-  const deleted = context.draft.deletedTagIds();
-  const updates = new Map(
-    context.draft.tagOperations
-      .filter((item) => item.type === 'UPDATE_TAG')
-      .map((item) => [
-        item.tagId,
-        item.type === 'UPDATE_TAG' ? item.patch : {},
-      ]),
-  );
-  return [
-    ...stored
-      .filter((tag) => !deleted.has(tag.id))
-      .map((tag) =>
-        updates.has(tag.id) ? { ...tag, ...updates.get(tag.id) } : tag,
-      ),
-    ...context.draft.pendingTags.values(),
-  ];
-}
-
-/**
- * A tag by id or by the name the user gave (case, accents and separators
- * ignored). Never a guess: no match or several matches is an error.
- */
-function findTag(tags: DraftTag[], ref: string, label: string): DraftTag {
-  const byId = tags.find((tag) => tag.id === ref);
-  if (byId) return byId;
-  const exact = tags.filter((tag) => tag.name === ref.trim());
-  if (exact.length === 1) return exact[0];
-  const key = compactText(ref);
-  const named = key ? tags.filter((tag) => compactText(tag.name) === key) : [];
-  if (named.length === 1) return named[0];
-  if (named.length > 1)
-    throw new BadRequestException(
-      `${label}: có ${named.length} tag khớp "${ref}": ${named
-        .slice(0, 10)
-        .map((tag) => tag.name)
-        .join(', ')}. Hỏi người dùng tag nào.`,
-    );
-  const close = key
-    ? tags
-        .filter((tag) => compactText(tag.name).includes(key))
-        .slice(0, 5)
-        .map((tag) => tag.name)
-    : [];
-  throw new BadRequestException(
-    `${label}: không có tag "${ref}".${close.length ? ` Tên gần giống: ${close.join(', ')}.` : ''} Hỏi người dùng; không tự chọn tag khác.`,
-  );
 }
 
 interface ProjectScreen {
@@ -1503,8 +1442,8 @@ const tools: AgentTool[] = [
     name: 'bind_tags',
     kind: 'propose',
     description:
-      'Bind tags to widget properties (TEXT text, NUMERIC_VALUE/PROGRESS_BAR value, ...); property must be bindable for the widget type; tag = tag id or exact tag name. Charts use set_chart_series. mode READ by default; WRITE/TWO_WAY only when asked.',
-    args: '{bindings:[{widgetId,property,tag,mode?}]}',
+      'Bind tags to widget properties (TEXT text, NUMERIC_VALUE/PROGRESS_BAR value, ...); property must be bindable for the widget type; tag = tag id or exact tag name. Charts use set_chart_series. MODEL_3D parts: part=key|name from inspect_model_parts, property color|visible|angle|spin. rules map values (e.g. [{op:"==",value:true,result:"#16a34a"}]). mode READ by default; WRITE/TWO_WAY only when asked.',
+    args: '{bindings:[{widgetId,property,tag,part?,mode?,rules?,defaultResult?}]}',
     async run(args, context) {
       const items = objectList(args, 'bindings', 200);
       const tags = await projectTags(context);
@@ -1512,7 +1451,7 @@ const tools: AgentTool[] = [
         (await definitions(context)).map((item) => [item.type, item]),
       );
       // Check every item first so one reply can fix all mistakes and nothing is half applied.
-      const valid: Parameters<AgentDraft['bind']>[] = [];
+      const valid: Required<Parameters<AgentDraft['bind']>>[] = [];
       const errors: string[] = [];
       for (const [index, item] of items.entries()) {
         try {
@@ -1529,11 +1468,18 @@ const tools: AgentTool[] = [
           const definition = catalog.get(widget.type.toUpperCase());
           const bindable = bindableOf(definition);
           const requested = reqString(item, 'property', 100);
+          const partProperty =
+            widget.type.toUpperCase() === 'MODEL_3D' &&
+            (item.part !== undefined || requested.toLowerCase() !== 'visible')
+              ? await modelPartBinding(context, widget, item)
+              : undefined;
           const property =
+            partProperty ??
             bindable.find(
               (name) => name.toLowerCase() === requested.toLowerCase(),
-            ) ?? requested;
-          if (restrictsBindings(definition) && !bindable.includes(property))
+            ) ??
+            requested;
+          if (!partProperty && restrictsBindings(definition) && !bindable.includes(property))
             throw new BadRequestException(
               bindable.length
                 ? `${widget.type} không gắn được "${requested}"; chỉ gắn được ${bindable.join(', ')}.`
@@ -1545,7 +1491,7 @@ const tools: AgentTool[] = [
             ['READ', 'WRITE', 'TWO_WAY'] as const,
             'READ',
           );
-          valid.push([widget.id!, property, tagId, mode]);
+          valid.push([widget.id!, property, tagId, mode, bindingTransform(item)]);
         } catch (error) {
           if (!(error instanceof BadRequestException)) throw error;
           errors.push(`bindings[${index}]: ${error.message}`);
@@ -2368,17 +2314,18 @@ const tools: AgentTool[] = [
   {
     name: 'create_tags',
     kind: 'propose',
-    description: 'Propose new tags (temporary ids can be bound at once).',
-    args: '{tags:[{datasourceId,name,address,dataType,access?,unit?}]}',
+    description:
+      'Propose new tags (temporary ids can be bound at once). simulation only for SIMULATOR datasources: {mode:constant|sine|sawtooth|toggle,min?,max?,periodMs?,value?}.',
+    args: '{tags:[{datasourceId,name,address,dataType,access?,unit?,simulation?}]}',
     async run(args, context) {
       const items = objectList(args, 'tags', 200);
-      const sources = new Set(
+      const sources = new Map(
         (
           await context.prisma.datasource.findMany({
             where: { projectId: context.draft.screen.projectId },
-            select: { id: true },
+            select: { id: true, type: true },
           })
-        ).map((item) => item.id),
+        ).map((item) => [item.id, item.type.toUpperCase()]),
       );
       const existing = new Set(
         (await projectTags(context)).map(
@@ -2399,6 +2346,14 @@ const tools: AgentTool[] = [
             `tags[${index}]: đã có tag "${name}" trong kết nối này.`,
           );
         existing.add(key);
+        if (item.simulation !== undefined && sources.get(datasourceId) !== 'SIMULATOR')
+          throw new BadRequestException(
+            `tags[${index}]: simulation chỉ dùng cho kết nối SIMULATOR.`,
+          );
+        const simulation =
+          item.simulation === undefined
+            ? undefined
+            : simulationConfig(item.simulation, `tags[${index}]`);
         const tagId = randomUUID();
         context.draft.addTagOperation({
           type: 'CREATE_TAG',
@@ -2406,6 +2361,7 @@ const tools: AgentTool[] = [
           tag: {
             datasourceId,
             name,
+            ...(simulation ? { metadata: { simulation } } : {}),
             address: reqString(item, 'address', 512).trim(),
             dataType: reqString(item, 'dataType', 50).trim(),
             access: oneOf(
@@ -2613,6 +2569,8 @@ const tools: AgentTool[] = [
   },
 ];
 
+tools.push(...MODEL_PART_TOOLS);
+
 export const AGENT_TOOLS: ReadonlyMap<string, AgentTool> = new Map(
   tools.map((tool) => [tool.name, tool]),
 );
@@ -2710,6 +2668,7 @@ export function createToolContext(
     database?: AgentDatabase;
     translate?: AgentTranslator;
     explicitTags?: boolean;
+    modelParts?: ModelPartsLookup;
   } = {},
 ): AgentToolContext {
   const cache = new Map<string, unknown>();
@@ -2723,5 +2682,6 @@ export function createToolContext(
     translate: options.translate,
     cache,
     explicitTags: options.explicitTags,
+    modelParts: options.modelParts,
   };
 }

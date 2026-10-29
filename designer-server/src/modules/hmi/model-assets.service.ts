@@ -2,13 +2,14 @@ import { BadRequestException, Injectable, Logger, UnprocessableEntityException }
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { PrismaService } from '../../database/prisma.service';
 import { convertCadToGlb, type CadFormat, type CadQuality } from './model-conversion';
 import { convertCadNatively, NativeConverterUnavailableError } from './model-native-conversion';
-import { cadFormatOf, isValidCadFile, isValidMeshFile, meshFormatOf, MESH_FORMATS } from './model-files';
+import { cadFormatOf, isValidCadFile, isValidMeshFile, meshFormatOf, MESH_FORMATS, type MeshFormat } from './model-files';
+import { modelPartTree, readModelParts, type ModelPart } from './model-parts';
 
 /** One CAD conversion at a time: it is CPU heavy and must not starve tag polling. */
 const CONVERSION_TIMEOUT_MS = 5 * 60_000;
@@ -54,7 +55,8 @@ export class ModelAssetsService {
     if (!cad && !mesh) throw new BadRequestException('Supported 3D formats: GLB, STL, OBJ, STEP/STP, IGES/IGS, BREP');
 
     let output: Uint8Array = input;
-    let format = mesh ? MESH_FORMATS[mesh] : MESH_FORMATS.glb;
+    const meshFormat: MeshFormat = mesh ?? 'glb';
+    let format = MESH_FORMATS[meshFormat];
     if (mesh) {
       if (!isValidMeshFile(mesh, input)) throw new BadRequestException(`The file is not a valid ${mesh.toUpperCase()} model`);
     } else if (cad) {
@@ -76,10 +78,48 @@ export class ModelAssetsService {
       const asset = await this.prisma.projectAsset.create({
         data: { id, projectId, name, kind: 'MODEL3D', url, mimeType: format.mimeType, size: output.byteLength, createdById: userId },
       });
+      await this.storeParts(join(directory, fileName), () => modelPartTree(meshFormat, output, name));
       return { ...asset, ref: `asset:${asset.id}`, converted: Boolean(cad) };
     } catch (error) {
       await unlink(join(directory, fileName)).catch(() => undefined);
       throw error;
+    }
+  }
+
+  /**
+   * Part tree of a project model, by its `/uploads/...` URL or asset id. It is
+   * saved next to the file on upload (`<id>.parts.json`); models stored before
+   * that, or imported with a project package, get it on first use.
+   */
+  async parts(projectId: string, ref: string): Promise<{ id: string; name: string; url: string; parts: ModelPart[] } | undefined> {
+    const id = ref.replace(/^asset:/, '');
+    const asset = await this.prisma.projectAsset.findFirst({
+      where: { projectId, kind: 'MODEL3D', OR: [{ url: ref }, ...(/^[0-9a-f-]{36}$/i.test(id) ? [{ id }] : [])] },
+      select: { id: true, name: true, url: true },
+    });
+    const prefix = `/uploads/projects/${projectId}/assets/`;
+    if (!asset?.url.startsWith(prefix)) return undefined;
+    const fileName = asset.url.slice(prefix.length);
+    const format = meshFormatOf(fileName);
+    if (!format || fileName.includes('/')) return undefined;
+    const file = join(this.uploadRoot, 'projects', projectId, 'assets', fileName);
+    const saved = await readFile(partsFile(file), 'utf8').then(
+      (text) => JSON.parse(text) as ModelPart[],
+      () => undefined,
+    );
+    const parts = saved ?? (await this.storeParts(file, () => readModelParts(file, format, asset.name)));
+    return parts && { ...asset, parts };
+  }
+
+  /** A broken tree must not fail the upload: the viewer still loads the model. */
+  private async storeParts(file: string, build: () => ModelPart[] | Promise<ModelPart[]>) {
+    try {
+      const parts = await build();
+      await writeFile(partsFile(file), JSON.stringify(parts));
+      return parts;
+    } catch (error) {
+      this.logger.warn(`Part tree of ${file} could not be read: ${error instanceof Error ? error.message : String(error)}`);
+      return undefined;
     }
   }
 
@@ -145,6 +185,10 @@ export class ModelAssetsService {
       });
     });
   }
+}
+
+function partsFile(modelFile: string) {
+  return modelFile.replace(/\.[^.]+$/, '.parts.json');
 }
 
 function baseName(fileName: string) {

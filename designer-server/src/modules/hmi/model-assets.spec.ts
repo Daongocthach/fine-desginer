@@ -107,6 +107,15 @@ describe('ModelAssetsService', () => {
   let uploadDir: string;
   let service: ModelAssetsService;
   const create = jest.fn((args: { data: Record<string, unknown> }) => Promise.resolve({ ...args.data, createdAt: new Date() }));
+  /** Assets created so far, found by url or id like Prisma would. */
+  const findFirst = jest.fn(async (args: { where: { projectId: string; OR: Record<string, string>[] } }) => {
+    const rows = (await Promise.all(create.mock.results.map((result) => result.value))) as Record<string, unknown>[];
+    return rows.find(
+      (row) =>
+        row.projectId === args.where.projectId &&
+        args.where.OR.some((match) => Object.entries(match).every(([key, value]) => row[key] === value)),
+    );
+  });
 
   beforeEach(async () => {
     create.mockClear();
@@ -120,7 +129,7 @@ describe('ModelAssetsService', () => {
   const createService = (relativeDir: string, converterPython: string) => {
     const settings: Record<string, string> = { UPLOAD_DIR: relativeDir, CAD_CONVERTER_PYTHON: converterPython };
     const config = { get: (key: string, fallback?: string) => settings[key] ?? fallback } as unknown as ConfigService;
-    return new ModelAssetsService({ projectAsset: { create } } as unknown as PrismaService, config);
+    return new ModelAssetsService({ projectAsset: { create, findFirst } } as unknown as PrismaService, config);
   };
 
   afterEach(() => rm(uploadDir, { recursive: true, force: true }));
@@ -135,6 +144,22 @@ describe('ModelAssetsService', () => {
     expect(asset.url).toMatch(new RegExp(`^/uploads/projects/${projectId}/assets/[0-9a-f-]+\\.glb$`));
     const stored = await readFile(join(uploadDir, asset.url.slice('/uploads/'.length)));
     expect(stored.equals(glb)).toBe(true);
+  });
+
+  it('saves the part tree of a stored model and reads it back', async () => {
+    const asset = await service.upload(projectId, file('line.glb', Buffer.from(occtResultToGlb(ASSEMBLY, 'as1'))), 'medium', 'user-1');
+    const sidecar = join(uploadDir, asset.url.slice('/uploads/'.length).replace(/\.glb$/, '.parts.json'));
+    const saved = JSON.parse(await readFile(sidecar, 'utf8')) as { key: string; name: string }[];
+    expect(saved[0]).toMatchObject({ key: '0', name: 'ASM' });
+
+    // Models stored before the tree was saved (or imported) get it on first use.
+    await rm(sidecar);
+    for (const ref of [asset.url, `asset:${asset.id}`]) {
+      const result = await service.parts(projectId, ref);
+      expect(result?.parts.map((part) => part.children.map((child) => child.name))).toEqual([['PLATE', 'BRACKET']]);
+    }
+    await expect(readFile(sidecar, 'utf8')).resolves.toContain('BRACKET');
+    await expect(service.parts('22222222-2222-4222-8222-222222222222', asset.url)).resolves.toBeUndefined();
   });
 
   it('rejects unsupported and mislabelled files', async () => {

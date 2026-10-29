@@ -207,12 +207,13 @@ export class AgentDraft {
     property: string,
     tagId: string,
     bindingType: 'READ' | 'WRITE' | 'TWO_WAY' = 'READ',
+    config: Record<string, unknown> = {},
   ) {
     const target = this.widget(widgetId);
     const bindings = (target.bindings ?? []).filter(
       (item) => item.property !== property,
     );
-    bindings.push({ tagId, property, bindingType, config: {} });
+    bindings.push({ tagId, property, bindingType, config });
     target.bindings = bindings;
   }
 
