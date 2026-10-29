@@ -1,0 +1,25 @@
+# Thư mục/file công cụ tìm kiếm (ripgrep, AI agents) bỏ qua để giảm nhiễu.
+# Không ảnh hưởng git. File vẫn đọc trực tiếp được theo đường dẫn.
+
+# Bản sao repo của worktree và output của AI
+.claude/worktrees/
+Claude outputs/
+.kiro/
+semantic-review/
+
+# Dependency và build output
+node_modules/
+dist/
+dist-runtime/
+coverage/
+*.tsbuildinfo
+
+# Lockfile
+package-lock.json
+pnpm-lock.yaml
+
+# File sinh/dữ liệu lớn ít khi cần tìm
+designer-web/public/docs.html
+designer-web/src/features/designer/constants/lucide-categories.json
+docs/so-sanh-hmi.*
+.DS_Store

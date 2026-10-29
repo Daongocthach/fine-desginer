@@ -9,6 +9,8 @@ Các thư mục chính có hướng dẫn riêng:
 - Database SQL và tài liệu schema: `database/AGENTS.md`.
 - OPC UA simulator: `opcua-simulator/AGENTS.md`.
 
+Bản đồ "tính năng → file": `CODEMAP.md`. Đọc nó trước khi tìm kiếm rộng.
+
 Khi làm trong một thư mục con, áp dụng cả file này và `AGENTS.md` gần source nhất. Hướng dẫn ở file con được ưu tiên cho các chi tiết thuộc package đó.
 
 ## Tổng quan kiến trúc
@@ -39,12 +41,12 @@ Ngoại lệ: tài khoản runtime nằm trong schema riêng `proj_<id>` của t
 2. Giữ thay đổi đúng phạm vi yêu cầu; không refactor phần không liên quan.
 3. Giữ nguyên thay đổi đang làm dở của người dùng. Không revert, ghi đè, stage hoặc commit nếu chưa được yêu cầu.
 4. Không sửa file sinh tự động như `dist/`, `node_modules/`, `*.tsbuildinfo` hoặc Prisma Client generated code. Không sửa tay `dist/`; `dist/` chỉ được cập nhật qua `npm run build`.
-9. **Build lại sau mỗi lần sửa Frontend.** `designer-web/dist/` đang được host ra link ngoài qua Cloudflare, nên sau **mọi** thay đổi trong `designer-web/` phải chạy `npm run build` ngay trong `designer-web/` của repo này (không build ở bản sao) để bản host được cập nhật. Build lỗi thì sửa cho tới khi build pass, hoặc báo rõ cho người dùng. Chi tiết tại `designer-web/AGENTS.md` mục Verification.
-5. Không đọc ra câu trả lời, commit hoặc ghi log secret từ `.env`. Khi thêm cấu hình, cập nhật `.env.example` bằng giá trị mẫu an toàn.
-6. Không tự ý commit, push, deploy, publish hoặc thay đổi hệ thống production.
-7. Không xóa dữ liệu, reset database, chạy seed hoặc thao tác phá hủy trên môi trường chưa xác định.
-10. **Không file source nào quá 500 dòng** (không tính dòng trống/comment), ESLint `max-lines` cảnh báo ở cả web và server. Tách logic khỏi giao diện: component chỉ render, logic vào hook/utils/service. Chi tiết trong `AGENTS.md` của từng package.
-8. Đối với Frontend (`designer-web/`), khi dựng mới hoặc chỉnh sửa giao diện, luôn ưu tiên sử dụng hệ thống component **shadcn/ui** và **Tailwind CSS** (chi tiết tại `designer-web/AGENTS.md`).
+5. **Build lại sau mỗi lần sửa Frontend.** `designer-web/dist/` đang được host ra link ngoài qua Cloudflare, nên sau **mọi** thay đổi trong `designer-web/` phải chạy `npm run build` ngay trong `designer-web/` của repo này (không build ở bản sao) để bản host được cập nhật. Build lỗi thì sửa cho tới khi build pass, hoặc báo rõ cho người dùng. Chi tiết tại `designer-web/AGENTS.md` mục Verification.
+6. Không đọc ra câu trả lời, commit hoặc ghi log secret từ `.env`. Khi thêm cấu hình, cập nhật `.env.example` bằng giá trị mẫu an toàn.
+7. Không tự ý commit, push, deploy, publish hoặc thay đổi hệ thống production.
+8. Không xóa dữ liệu, reset database, chạy seed hoặc thao tác phá hủy trên môi trường chưa xác định.
+9. **Không file source nào quá 500 dòng** (không tính dòng trống/comment), ESLint `max-lines` cảnh báo ở cả web và server. Tách logic khỏi giao diện: component chỉ render, logic vào hook/utils/service. Chi tiết trong `AGENTS.md` của từng package.
+10. Đối với Frontend (`designer-web/`), khi dựng mới hoặc chỉnh sửa giao diện, luôn ưu tiên sử dụng hệ thống component **shadcn/ui** và **Tailwind CSS** (chi tiết tại `designer-web/AGENTS.md`).
 
 ## Thay đổi xuyên package
 
