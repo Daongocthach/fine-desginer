@@ -4,6 +4,7 @@ import path from 'path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { lucideIconChunks } from './vite.lucide-chunks'
 
 /**
  * Runtime build target: the operator view only (src/runtime/main.tsx), without
@@ -51,6 +52,7 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: path.resolve(__dirname, 'runtime.html'),
+      output: { manualChunks: lucideIconChunks(__dirname) },
     },
   },
 })
