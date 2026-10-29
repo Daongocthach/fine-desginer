@@ -18,7 +18,7 @@ export function PageHeading({ title, subtitle, breadcrumb, action }: PageHeading
   return (
     <div className="mb-5">
       {trail.length > 0 && (
-        <div className="mb-1 flex items-center gap-1.5 font-mono text-2xs uppercase tracking-wider text-muted-foreground">
+        <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
           {trail.map((part, index) => (
             <Fragment key={`${part}-${index}`}>
               <span className={index === trail.length - 1 ? 'text-foreground' : 'text-muted-foreground'}>{part}</span>

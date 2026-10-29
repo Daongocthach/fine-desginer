@@ -62,6 +62,24 @@ export const en: TranslationResource = {
     settings: 'Settings',
     main: 'Main navigation',
     toggleNavigation: 'Toggle navigation',
+    collapseSidebar: 'Collapse sidebar',
+    expandSidebar: 'Expand sidebar',
+  },
+  commandPalette: {
+    open: 'Search…',
+    title: 'Command palette',
+    description: 'Find a page, project or action',
+    placeholder: 'Type to find a page, project or action…',
+    empty: 'No results found.',
+    groups: {
+      navigate: 'Go to',
+      projects: 'Projects',
+      actions: 'Actions',
+    },
+    actions: {
+      newProject: 'Create new project',
+      toggleTheme: 'Switch light/dark theme',
+    },
   },
   auth: {
     login: 'Login',

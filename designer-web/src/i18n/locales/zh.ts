@@ -62,6 +62,24 @@ export const zh: TranslationResource = {
     settings: '设置',
     main: '主导航',
     toggleNavigation: '展开/收起导航',
+    collapseSidebar: '收起侧边栏',
+    expandSidebar: '展开侧边栏',
+  },
+  commandPalette: {
+    open: '搜索…',
+    title: '命令面板',
+    description: '查找页面、项目或操作',
+    placeholder: '输入以查找页面、项目或操作…',
+    empty: '未找到结果。',
+    groups: {
+      navigate: '前往',
+      projects: '项目',
+      actions: '操作',
+    },
+    actions: {
+      newProject: '新建项目',
+      toggleTheme: '切换浅色/深色主题',
+    },
   },
   auth: {
     login: '登录',

@@ -60,6 +60,24 @@ export const vi = {
     settings: 'Cài đặt',
     main: 'Điều hướng chính',
     toggleNavigation: 'Mở/đóng menu điều hướng',
+    collapseSidebar: 'Thu gọn thanh bên',
+    expandSidebar: 'Mở rộng thanh bên',
+  },
+  commandPalette: {
+    open: 'Tìm kiếm…',
+    title: 'Bảng lệnh',
+    description: 'Tìm trang, dự án hoặc thao tác',
+    placeholder: 'Nhập để tìm trang, dự án hoặc thao tác…',
+    empty: 'Không tìm thấy kết quả.',
+    groups: {
+      navigate: 'Đi tới',
+      projects: 'Dự án',
+      actions: 'Thao tác',
+    },
+    actions: {
+      newProject: 'Tạo dự án mới',
+      toggleTheme: 'Đổi giao diện sáng/tối',
+    },
   },
   auth: {
     login: 'Đăng nhập',

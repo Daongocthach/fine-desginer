@@ -16,13 +16,13 @@ Chữ: font sans là Inter, mono là JetBrains Mono (`font-mono`, `var(--font-mo
 
 ESLint (`no-restricted-syntax` trong `eslint.config.js`) chặn màu palette/hex/white, cỡ chữ và bo góc tuỳ ý, các font trên và thẻ `<button>` trần ngoài `common/components/ui`.
 
-Bo góc dùng class Tailwind (`rounded-*`), không dùng giá trị tùy ý như `rounded-[8px]`. Phong cách app là **công nghiệp tối giản** (gần ISA-101): bề mặt xám trung tính (theme tối là graphite, không phải navy), góc gọn, không bóng đổ trên control, màu chỉ dùng cho trạng thái và mục đang chọn. Token `--radius` trong `src/styles/globals.css` là `0.375rem`, thang bo góc: `rounded-sm` 2px, `rounded-md` 4px, `rounded-lg` 6px, `rounded-xl` 8px, `rounded-2xl` 10px.
+Bo góc dùng class Tailwind (`rounded-*`), không dùng giá trị tùy ý như `rounded-[8px]`. Phong cách app là **hiện đại tối giản** (kiểu Linear/Vercel): nền trang, card, popover và ô nhập dùng chung một màu (trắng ở theme sáng, đen `#0a0a0b` ở theme tối), các khối chỉ tách nhau bằng viền mảnh; không tô xám panel, card, hàng tiêu đề bảng hay ô nhập (xám `muted`/`accent`/`secondary` chỉ cho hover, mục đang chọn, chip nhỏ). Không bóng đổ trên control; một màu nhấn chàm (`primary`) cho thao tác và lựa chọn. Token `--radius` trong `src/styles/globals.css` là `0.5rem`, thang bo góc: `rounded-sm` 4px, `rounded-md` 6px, `rounded-lg` 8px, `rounded-xl` 10px, `rounded-2xl` 12px. Widget HMI trong `.hmi-theme` ghim `--radius: 0.5rem` riêng.
 
 | Thành phần                                         | Bo góc                       |
 | -------------------------------------------------- | ---------------------------- |
-| Button, Input, Select, Textarea, NumberInput, Card | rounded-lg (6px)             |
-| Badge (`Badge`, `DetailBadge`)                     | rounded-lg (6px) hoặc pill   |
-| Ảnh UI (thumbnail, preview, ô ảnh đính kèm)        | rounded-lg (6px)             |
+| Button, Input, Select, Textarea, NumberInput, Card | rounded-lg (8px)             |
+| Badge (`Badge`, `DetailBadge`)                     | rounded-lg (8px) hoặc pill   |
+| Ảnh UI (thumbnail, preview, ô ảnh đính kèm)        | rounded-lg (8px)             |
 | Dialog, AlertDialog                                | rounded-2xl                  |
 | Dropdown/select content                            | rounded-xl; item rounded-lg  |
 | Chip                                               | rounded-lg (size `lg`: rounded-xl) hoặc pill |
@@ -60,7 +60,9 @@ Prop error cung cấp trạng thái invalid và thông báo field. Lỗi server 
 
 ## Bố cục, trạng thái và theme
 
-Form/toolbar/dialog mặc định h-9; sidebar và inspector dày đặc có thể dùng h-8, text-xs. Mọi kích thước Button, Input, Select, Textarea, Card và Badge đều bo rounded-lg (6px): không ghi đè bằng rounded-md/xl/2xl, `rounded-[...]` hay màu riêng (bg-blue-*, text-white) trên Button; chọn variant/size thay vì className. Ngoại lệ: rounded-none/-l/-r cho nhóm nút liền nhau, rounded-full cho avatar và tay nắm trên canvas. Tránh thay toàn bộ kích thước mặc định chỉ để giải quyết một layout cục bộ.
+Khung dashboard (`DashboardLayout`): header và sidebar cao 48px, sidebar 240px thu gọn được thành thanh icon 56px (nhớ theo trình duyệt), ô tìm kiếm trên header mở bảng lệnh Ctrl/Cmd+K (`CommandPalette`). Mục điều hướng mới thêm vào `useDashboardNavSections` để sidebar và bảng lệnh luôn khớp.
+
+Form/toolbar/dialog mặc định h-9; sidebar và inspector dày đặc có thể dùng h-8, text-xs. Mọi kích thước Button, Input, Select, Textarea, Card và Badge đều bo rounded-lg (8px): không ghi đè bằng rounded-md/xl/2xl, `rounded-[...]` hay màu riêng (bg-blue-*, text-white) trên Button; chọn variant/size thay vì className. Ngoại lệ: rounded-none/-l/-r cho nhóm nút liền nhau, rounded-full cho avatar và tay nắm trên canvas. Tránh thay toàn bộ kích thước mặc định chỉ để giải quyết một layout cục bộ.
 
 Dùng LoadingState, EmptyState, ErrorBanner, RouteFallback và data-table primitives có sẵn. Kiểm tra loading, empty, error, disabled, focus và selected; không chỉ kiểm tra dữ liệu thành công. Giữ focus ring và keyboard behavior của Radix.
 
@@ -82,20 +84,20 @@ Hướng Material Design 3 cho khung trình thiết kế (`src/features/designer
 
 | Vai trò M3 | Token | Giá trị |
 | --- | --- | --- |
-| Primary / On primary | `primary` / `primary-foreground` | `#1b62d1` / `#ffffff` |
-| Primary container (nền mục chọn) | `bg-primary/8` – `bg-primary/10` | ≈ `#eff6ff` |
-| Background (vùng làm việc) | `background` | `#eceff2` |
-| Surface (header, menu, sidebar, card) | `card` | `#ffffff` |
-| Surface container (canvas workspace, chip, thumbnail) | `muted`, `secondary` | `#f1f3f5` |
-| Surface container high (hover) | `accent` | `#e3e7eb` |
-| On surface / On surface variant | `foreground` / `muted-foreground` | `#161a1f` / `#5a6470` |
-| Outline (viền input) | `input` | `#c4ccd4` |
-| Outline variant (viền panel, card, divider) | `border` | `#d6dce2` |
-| Ruler, status bar | `field-hover` | `#f6f7f9` |
+| Primary / On primary | `primary` / `primary-foreground` | `#5b5fd6` / `#ffffff` |
+| Primary container (nền mục chọn) | `bg-primary/8` – `bg-primary/10` | ≈ `#f0f0fc` |
+| Background (vùng làm việc) | `background` | `#ffffff` |
+| Surface (header, menu, sidebar, card, popover, ô nhập) | `card`, `popover`, `field` | `#ffffff` (trùng `background`) |
+| Surface container (canvas workspace, chip, thumbnail) | `muted`, `secondary` | `#f3f4f6`, `#f1f2f4` |
+| Surface container high (hover, mục sidebar active) | `accent` | `#eceef1` |
+| On surface / On surface variant | `foreground` / `muted-foreground` | `#111214` / `#62666d` |
+| Outline (viền input) | `input` | `#d6d9de` |
+| Outline variant (viền panel, card, divider) | `border` | `#e4e6ea` |
+| Ruler, status bar | `field-hover` | `#fafafa` |
 | Error | `destructive` | `#c62828` |
 | Success / Warning | `success` / `warning` | `#1b7f3b` / `#a85a00` |
 
-Success và warning đậm hơn bảng M3 gốc (`#16a34a`, `#d97706`) một bậc để chữ `text-success`/`text-warning` trên nền trắng đạt tương phản AA. Theme tối giữ bộ token `.dark` hiện có; nội dung canvas dùng `hmi-*`, không theo theme app.
+Success và warning đậm hơn bảng M3 gốc (`#16a34a`, `#d97706`) một bậc để chữ `text-success`/`text-warning` trên nền trắng đạt tương phản AA. Theme tối: `background`/`card`/`popover`/`field` cùng `#0a0a0b`, `border` là trắng 10%, `primary` `#5e6ad2`; nội dung canvas dùng `hmi-*`, không theo theme app.
 
 ### Chữ
 

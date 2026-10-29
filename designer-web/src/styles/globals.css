@@ -60,21 +60,22 @@
 :root {
   --ui-text-2xs: 0.6875rem;
   --ui-text-3xs: 0.625rem;
-  /* Industrial minimal (ISA-101 leaning): neutral steel greys, colour reserved for state and selection. */
-  --background: #eceff2;
-  --foreground: #161a1f;
+  /* Modern minimal (Linear/Vercel lineage): page, card, popover and field share one ground (white / black)
+     and are told apart by hairline borders only; one indigo accent for actions and selection. */
+  --background: #ffffff;
+  --foreground: #111214;
   --card: #ffffff;
-  --card-foreground: #161a1f;
+  --card-foreground: #111214;
   --popover: #ffffff;
-  --popover-foreground: #161a1f;
-  --primary: #1b62d1;
+  --popover-foreground: #111214;
+  --primary: #5b5fd6;
   --primary-foreground: #ffffff;
-  --secondary: #f1f3f5;
-  --secondary-foreground: #161a1f;
-  --muted: #f1f3f5;
-  --muted-foreground: #5a6470;
-  --accent: #e3e7eb;
-  --accent-foreground: #161a1f;
+  --secondary: #f1f2f4;
+  --secondary-foreground: #111214;
+  --muted: #f3f4f6;
+  --muted-foreground: #62666d;
+  --accent: #eceef1;
+  --accent-foreground: #111214;
   --destructive: #c62828;
   --destructive-foreground: #ffffff;
   /* Status colours (badges, alerts, connection state). Tinted surfaces use the /10 opacity modifier.
@@ -85,13 +86,13 @@
   --warning-foreground: #ffffff;
   --info: #0b6a9e;
   --info-foreground: #ffffff;
-  --border: #d6dce2;
+  --border: #e4e6ea;
   /* Form controls (Input, Select, Textarea, NumberInput) */
-  --input: #c4ccd4;
+  --input: #d6d9de;
   --field: #ffffff;
-  --field-hover: #f6f7f9;
-  --ring: #1b62d1;
-  --radius: 0.375rem;
+  --field-hover: #fafafa;
+  --ring: #5b5fd6;
+  --radius: 0.5rem;
 
   font-family: var(--font-sans);
   color: var(--foreground);
@@ -101,21 +102,21 @@
 }
 
 .dark {
-  /* Graphite control-room palette: neutral (not navy) surfaces stepped by elevation. */
-  --background: #0e1013;
-  --foreground: #e5e8eb;
-  --card: #15181c;
-  --card-foreground: #e5e8eb;
-  --popover: #1a1e23;
-  --popover-foreground: #e5e8eb;
-  --primary: #3b87f5;
+  /* One black ground for page, card, popover and field; translucent white borders separate them. */
+  --background: #0a0a0b;
+  --foreground: #e8e9eb;
+  --card: #0a0a0b;
+  --card-foreground: #e8e9eb;
+  --popover: #0a0a0b;
+  --popover-foreground: #e8e9eb;
+  --primary: #5e6ad2;
   --primary-foreground: #ffffff;
-  --secondary: #1f242a;
-  --secondary-foreground: #e5e8eb;
-  --muted: #191d21;
-  --muted-foreground: #8b949e;
-  --accent: #242a31;
-  --accent-foreground: #e5e8eb;
+  --secondary: #18191c;
+  --secondary-foreground: #e8e9eb;
+  --muted: #141518;
+  --muted-foreground: #8a8f98;
+  --accent: #1c1d21;
+  --accent-foreground: #e8e9eb;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
   --success: #3fcf6e;
@@ -124,11 +125,11 @@
   --warning-foreground: #451a03;
   --info: #38bdf8;
   --info-foreground: #082f49;
-  --border: #272c33;
-  --input: #353c45;
-  --field: #111417;
-  --field-hover: #171b1f;
-  --ring: #3b87f5;
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.12);
+  --field: #0a0a0b;
+  --field-hover: #111113;
+  --ring: #7c85e8;
 }
 
 /*

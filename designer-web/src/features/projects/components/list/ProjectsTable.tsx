@@ -46,7 +46,7 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
 
   return (
     <Table wrapperClassName="flex-1 overflow-auto min-h-[220px]" className="w-full min-w-[960px] text-left">
-      <TableHeader className="sticky top-0 z-10 bg-muted border-b border-border">
+      <TableHeader className="sticky top-0 z-10 bg-card border-b border-border">
         <TableRow className="border-b border-border hover:bg-transparent">
           <TableHead className={cn(headClassName, 'min-w-[220px]')}>
             {sortable('name', t('projects.columns.name'))}

@@ -28,7 +28,7 @@ TableBody.displayName = 'TableBody'
 
 const TableFooter = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <tfoot ref={ref} className={cn('border-t border-border bg-muted/50 font-medium', className)} {...props} />
+    <tfoot ref={ref} className={cn('border-t border-border bg-card font-medium', className)} {...props} />
   ),
 )
 TableFooter.displayName = 'TableFooter'
