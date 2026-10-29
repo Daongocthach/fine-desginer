@@ -16,6 +16,10 @@ import {
   partBoundValues,
   withoutPartBindings,
   withPartStyle,
+  limitAngle,
+  partAxisOf,
+  siblingPartKeys,
+  withDetectedJoints,
 } from './model-3d.utils'
 
 describe('model file names', () => {
@@ -160,6 +164,38 @@ describe('part bindings', () => {
     expect(withPartStyle({}, '0', { axis: 'z' })).toEqual({ '0': { axis: 'z' } })
     expect(withPartStyle({ '0': { axis: 'z' } }, '0', { axis: 'y' })).toEqual({})
     expect(model3DSettings({ parts: { '0': { axis: 'x' }, '1': { axis: 'w' } } }).parts).toEqual({ '0': { axis: 'x' } })
+  })
+
+  it('stores a vector axis as a unit vector and keeps valid angle limits', () => {
+    expect(withPartStyle({}, '0', { axis: [0, 3, 4] })).toEqual({ '0': { axis: [0, 0.6, 0.8] } })
+    expect(withPartStyle({}, '0', { axis: [0, 0, 0] })).toEqual({})
+    expect(withPartStyle({}, '0', { limits: [-90, 45] })).toEqual({ '0': { limits: [-90, 45] } })
+    expect(withPartStyle({}, '0', { limits: [10, -10] })).toEqual({})
+    expect(
+      model3DSettings({ parts: { '0': { axis: [1, 0, 0], limits: [0, 90] }, '1': { axis: [1, 'a', 0] } } }).parts,
+    ).toEqual({ '0': { axis: [1, 0, 0], limits: [0, 90] } })
+    expect(partAxisOf({ axis: [1, 0, 0] })).toBe('custom')
+    expect(limitAngle(120, [-45, 45])).toBe(45)
+    expect(limitAngle(-120, undefined)).toBe(-120)
+  })
+
+  it('applies detected joints over the existing part styles', () => {
+    const parts = withDetectedJoints(
+      { '0/1': { color: '#f00' } },
+      {
+        bases: ['0/0'],
+        joints: [{ part: '0/1', parent: '0/0', pivot: [0, 0, 1], axis: [0, 0, 2], radius: 0.1, score: 1 }],
+        unlinked: [],
+      },
+    )
+    expect(parts).toEqual({ '0/1': { color: '#f00', parent: '0/0', pivot: [0, 0, 1], axis: [0, 0, 1] } })
+  })
+
+  it('lists the parts beside a part', () => {
+    const leaf = (key: string) => ({ key, name: key, isMesh: true, children: [] })
+    const tree = [{ key: '0', name: 'Robot', isMesh: false, children: [leaf('0/0'), leaf('0/1')] }, leaf('1')]
+    expect(siblingPartKeys(tree, '0/1')).toEqual(['0/0', '0/1'])
+    expect(siblingPartKeys(tree, '1')).toEqual(['0', '1'])
   })
 
   it('reads travel bindings and keeps a positive motion time', () => {

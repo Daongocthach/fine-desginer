@@ -118,6 +118,8 @@ export class Model3DScene {
   /** Part whose joint marker is shown. */
   private jointKey: string | null = null
   private pressed?: { x: number; y: number }
+  /** Clicks also fit the round face under them (joint axis picking). */
+  private fitCylinder = false
   private staticParts: Record<string, Model3DPartStyle> = {}
   private boundParts: Record<string, Model3DPartValues> = {}
   /** Parts turned or moved by bound values. */
@@ -279,6 +281,11 @@ export class Model3DScene {
     this.requestRender()
   }
 
+  /** Whether the next clicks fit the round face under them (`Model3DPick.cylinder`). */
+  setFitCylinder(fitCylinder: boolean) {
+    this.fitCylinder = fitCylinder
+  }
+
   /** Tag-driven part values; they win over the designer overrides. */
   setPartValues(values: Record<string, Model3DPartValues>) {
     this.boundParts = values
@@ -406,7 +413,9 @@ export class Model3DScene {
     this.pressed = undefined
     if (!pressed || Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > CLICK_SLOP) return
     this.scene.updateMatrixWorld(true)
-    this.options.onPick?.(this.rig.pick(event.clientX, event.clientY, this.renderer.domElement, this.camera))
+    this.options.onPick?.(
+      this.rig.pick(event.clientX, event.clientY, this.renderer.domElement, this.camera, this.fitCylinder),
+    )
   }
 
   private restoreMaterials() {
@@ -510,7 +519,7 @@ export class Model3DScene {
     if (animating) this.applyMotion(this.lastFrameTime ? Math.min((now - this.lastFrameTime) / 1000, 0.1) : 0)
     this.lastFrameTime = animating ? now : 0
     this.highlight?.update()
-    this.rig.updateMarker(this.modelSize, (key) => this.motion.pivotOf(key))
+    this.rig.updateMarker(this.modelSize, (key) => this.motion.jointOf(key))
     this.renderer.render(this.scene, this.camera)
     if (moving || this.moving || (this.autoRotate && this.controls)) this.requestRender()
   }

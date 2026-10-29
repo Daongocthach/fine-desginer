@@ -1,6 +1,7 @@
 import { Box, Crosshair, Loader2, Rotate3D } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from '@/common/components/ui/sonner'
 import { resolveApiAssetUrl } from '@/services/api'
 import { selectionOf, useModel3DEditorStore } from '../stores/model-3d-editor.store'
 import type { Model3DPart, Model3DPick, WidgetComponentProps } from '../types'
@@ -51,6 +52,11 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
     (pick: Model3DPick | null) => {
       const store = useModel3DEditorStore.getState()
       const current = selectionOf(store, widgetId)
+      if (current?.picking === 'cylinder') {
+        if (pick?.cylinder) store.pickPivot(widgetId, pick.cylinder.pivot, pick.cylinder.axis)
+        else if (pick) toast.error(t('designer.model3d.joint.notRound'))
+        return
+      }
       if (current?.picking) {
         if (pick) store.pickPivot(widgetId, pick.point)
         return
@@ -58,7 +64,7 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
       store.select(widgetId, pick ? pickedPartKey(pick.key, current?.key ?? null) : null)
       if (pick) window.dispatchEvent(new CustomEvent(FOCUS_MODEL_PART_EVENT, { detail: { widgetId } }))
     },
-    [widgetId],
+    [t, widgetId],
   )
   useEffect(() => () => useModel3DEditorStore.getState().setHandle(widgetId, null), [widgetId])
 
@@ -96,6 +102,7 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
           interactive={runtime ? settings.allowOrbit : editing}
           highlightPart={selectedKey}
           jointPart={editing ? selectedKey : null}
+          fitCylinder={selection?.picking === 'cylinder'}
           onPick={editing ? onPick : undefined}
           onPartsChange={onPartsChange}
           onReady={onReady}
@@ -116,7 +123,13 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
             <Rotate3D size={12} className="shrink-0 text-primary" aria-hidden="true" />
           )}
           <span className="truncate">
-            {t(selection?.picking ? 'designer.model3d.joint.picking' : 'designer.model3d.canvas.editing')}
+            {t(
+              selection?.picking === 'cylinder'
+                ? 'designer.model3d.joint.pickingAxis'
+                : selection?.picking
+                  ? 'designer.model3d.joint.picking'
+                  : 'designer.model3d.canvas.editing',
+            )}
           </span>
         </div>
       )}

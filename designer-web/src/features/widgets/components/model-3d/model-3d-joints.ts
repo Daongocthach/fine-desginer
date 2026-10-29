@@ -13,7 +13,8 @@ import {
   type Object3D,
 } from 'three'
 import type { Model3DPart, Model3DPartStyle, Model3DPick } from '../../types'
-import { AXES, jointPivot } from './model-3d-motion'
+import { fitCylinderAt } from './model-3d-cylinder-fit'
+import { jointAxis, jointPivot } from './model-3d-motion'
 import { roundPoint } from '../../utils/model-3d.utils'
 
 const JOINT_COLOR = 0xef4444
@@ -128,8 +129,11 @@ export class ModelRig {
     return true
   }
 
-  /** Visible part under a canvas point (client coordinates), with the hit in model coordinates. */
-  pick(clientX: number, clientY: number, canvas: HTMLElement, camera: Camera): Model3DPick | null {
+  /**
+   * Visible part under a canvas point (client coordinates), with the hit in
+   * model coordinates and, with `fitCylinder`, the round face under it.
+   */
+  pick(clientX: number, clientY: number, canvas: HTMLElement, camera: Camera, fitCylinder = false): Model3DPick | null {
     if (!this.model) return null
     const rect = canvas.getBoundingClientRect()
     if (!rect.width || !rect.height) return null
@@ -143,7 +147,14 @@ export class ModelRig {
       let object: Object3D | null = hit.object
       while (object && !this.keys.has(object)) object = object.parent
       const key = object ? this.keys.get(object) : undefined
-      if (key) return { key, point: roundPoint(this.model.worldToLocal(hit.point.clone()).toArray()) }
+      if (!key) continue
+      const point = this.model.worldToLocal(hit.point.clone())
+      const pick: Model3DPick = { key, point: roundPoint(point.toArray()) }
+      if (fitCylinder) {
+        const toModel = this.model.matrixWorld.clone().invert().multiply(hit.object.matrixWorld)
+        pick.cylinder = hit.faceIndex == null ? null : fitCylinderAt(hit.object.geometry, hit.faceIndex, toModel, point)
+      }
+      return pick
     }
     return null
   }
@@ -154,20 +165,22 @@ export class ModelRig {
   }
 
   /**
-   * Places the marker on the shown joint; `driven` is the joint origin the
-   * motion uses (parent frame) when the part is moving. Returns whether shown.
+   * Places the marker on the shown joint; `driven` is the joint origin and
+   * axis the motion uses (parent frame) when the part is moving, read at rest.
+   * Returns whether shown.
    */
-  updateMarker(size: number, driven: (key: string) => Vector3 | undefined): boolean {
+  updateMarker(size: number, driven: (key: string) => { pivot: Vector3; axis: Vector3 } | undefined): boolean {
     const object = this.joint && this.objects.get(this.joint.key)
     const parent = object?.parent
-    const pivot = object && (driven(this.joint!.key) ?? jointPivot(object, this.joint!.style?.pivot, this.model))
-    if (!object || !parent || !pivot) {
+    const style = this.joint?.style
+    const joint = object && (driven(this.joint!.key) ?? restJoint(object, style?.pivot, style?.axis, this.model))
+    if (!object || !parent || !joint) {
       this.marker.visible = false
       return false
     }
     parent.updateWorldMatrix(true, false)
-    const origin = parent.localToWorld(pivot.clone())
-    const direction = AXES[this.joint!.style?.axis ?? 'y'].clone().transformDirection(parent.matrixWorld)
+    const origin = parent.localToWorld(joint.pivot.clone())
+    const direction = joint.axis.clone().transformDirection(parent.matrixWorld)
     this.marker.visible = true
     this.dot.position.copy(origin)
     this.dot.scale.setScalar(size * 0.012)
@@ -182,6 +195,17 @@ export class ModelRig {
     ;(this.dot.material as Material).dispose()
     this.arrow.dispose()
   }
+}
+
+/** Joint of a part that is not driven (so it is at rest). */
+function restJoint(
+  object: Object3D,
+  pivot: Model3DPartStyle['pivot'],
+  axis: Model3DPartStyle['axis'],
+  model: Object3D | undefined,
+) {
+  const point = jointPivot(object, pivot, model)
+  return point && { pivot: point, axis: jointAxis(object, axis, model) }
 }
 
 function isInside(object: Object3D, ancestor: Object3D) {

@@ -2,12 +2,14 @@ import type {
   Model3DAxis,
   Model3DCamera,
   Model3DFormat,
+  Model3DJointDetection,
   Model3DPart,
   Model3DPartProperty,
   Model3DPartStyle,
   Model3DPartValues,
   Model3DSettings,
   Model3DUpAxis,
+  Model3DVector,
   WidgetConfig,
 } from '../types'
 
@@ -65,6 +67,29 @@ function isVector(value: unknown): value is [number, number, number] {
   )
 }
 
+/** Unit direction of a vector axis (rounded like picked points); `undefined` for a zero or invalid vector. */
+export function unitVector(value: unknown): Model3DVector | undefined {
+  if (!isVector(value)) return undefined
+  const length = Math.hypot(...value)
+  if (length < 1e-9) return undefined
+  return roundPoint(value.map((item) => item / length))
+}
+
+/** Joint axis of a style value: `x`/`z` (`y` is the default), or a unit vector. */
+function readAxis(value: unknown): Model3DPartStyle['axis'] {
+  if (value === 'x' || value === 'z') return value
+  return unitVector(value)
+}
+
+/** Angle limits as `[min, max]` degrees, or `undefined` when invalid. */
+function readLimits(value: unknown): [number, number] | undefined {
+  if (!Array.isArray(value) || value.length !== 2) return undefined
+  const [min, max] = value as unknown[]
+  if (typeof min !== 'number' || typeof max !== 'number' || !Number.isFinite(min) || !Number.isFinite(max))
+    return undefined
+  return min <= max ? [min, max] : undefined
+}
+
 function isPartKey(value: unknown): value is string {
   return typeof value === 'string' && /^\d+(\/\d+)*$/.test(value)
 }
@@ -80,11 +105,14 @@ function readParts(value: unknown): Record<string, Model3DPartStyle> {
   const parts: Record<string, Model3DPartStyle> = {}
   for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
     if (!raw || typeof raw !== 'object') continue
-    const { visible, color, axis, motionTime, pivot, parent } = raw as Record<string, unknown>
+    const { visible, color, axis, limits, motionTime, pivot, parent } = raw as Record<string, unknown>
     const style: Model3DPartStyle = {}
     if (typeof visible === 'boolean') style.visible = visible
     if (typeof color === 'string' && color) style.color = color
-    if (axis === 'x' || axis === 'z') style.axis = axis
+    const jointAxis = readAxis(axis)
+    if (jointAxis) style.axis = jointAxis
+    const angleLimits = readLimits(limits)
+    if (angleLimits) style.limits = angleLimits
     if (typeof motionTime === 'number' && motionTime > 0 && motionTime <= MAX_MOTION_TIME) style.motionTime = motionTime
     if (isVector(pivot)) style.pivot = [...pivot]
     if (isPartKey(parent) && parent !== key && !parent.startsWith(`${key}/`)) style.parent = parent
@@ -145,7 +173,12 @@ export function withPartStyle(
   const style = { ...parts[key], ...patch }
   if (style.visible !== false) delete style.visible
   if (!style.color) delete style.color
-  if (style.axis !== 'x' && style.axis !== 'z') delete style.axis
+  const axis = readAxis(style.axis)
+  if (axis) style.axis = axis
+  else delete style.axis
+  const limits = readLimits(style.limits)
+  if (limits) style.limits = limits
+  else delete style.limits
   if (!style.motionTime || style.motionTime <= 0) delete style.motionTime
   else style.motionTime = Math.min(style.motionTime, MAX_MOTION_TIME)
   if (!isVector(style.pivot)) delete style.pivot
@@ -237,8 +270,15 @@ export function boundPartKeys(bindings: readonly { property?: string; tagId?: st
   return keys
 }
 
-export function partAxisOf(style: Model3DPartStyle | undefined): Model3DAxis {
-  return style?.axis ?? 'y'
+/** Axis choice of a part's joint: `custom` for a vector axis. */
+export function partAxisOf(style: Model3DPartStyle | undefined): Model3DAxis | 'custom' {
+  const axis = style?.axis ?? 'y'
+  return typeof axis === 'string' ? axis : 'custom'
+}
+
+/** Bound angle clamped to the part's angle limits. */
+export function limitAngle(angle: number, limits: Model3DPartStyle['limits']): number {
+  return limits ? Math.min(Math.max(angle, limits[0]), limits[1]) : angle
 }
 
 /** Part keys a part can be jointed to: every part except itself, its descendants and parts jointed below it. */
@@ -270,6 +310,34 @@ function jointChainReaches(from: string, target: string, parts: Record<string, M
     current = linked ?? (current.includes('/') ? current.slice(0, current.lastIndexOf('/')) : undefined)
   }
   return false
+}
+
+/** Part overrides with the detected joints applied: each part hangs from its parent and turns around the found axis. */
+export function withDetectedJoints(
+  parts: Record<string, Model3DPartStyle>,
+  detection: Model3DJointDetection,
+): Record<string, Model3DPartStyle> {
+  return detection.joints.reduce(
+    (next, joint) => withPartStyle(next, joint.part, { parent: joint.parent, pivot: joint.pivot, axis: joint.axis }),
+    parts,
+  )
+}
+
+/** Keys of the parts beside `key` (same parent), itself included. */
+export function siblingPartKeys(tree: readonly Model3DPart[], key: string): string[] {
+  const parentKey = key.includes('/') ? key.slice(0, key.lastIndexOf('/')) : undefined
+  let list: readonly Model3DPart[] = tree
+  if (parentKey) {
+    const find = (parts: readonly Model3DPart[]): Model3DPart | undefined => {
+      for (const part of parts) {
+        if (part.key === parentKey) return part
+        if (parentKey.startsWith(`${part.key}/`)) return find(part.children)
+      }
+      return undefined
+    }
+    list = find(tree)?.children ?? []
+  }
+  return list.map((part) => part.key)
 }
 
 /** Rounds a picked point to 6 significant digits (keeps the config readable). */

@@ -1,4 +1,4 @@
-import { Crosshair, RotateCcw } from 'lucide-react'
+import { ArrowLeftRight, Crosshair, Cylinder, RotateCcw } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
@@ -6,28 +6,38 @@ import type {
   Model3DAxis,
   Model3DJointTest,
   Model3DPart,
+  Model3DPickMode,
   Model3DSettings,
+  Model3DVector,
   WidgetConfig,
 } from '@/features/widgets/types'
-import { jointParentOptions, partAxisOf, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
+import { jointParentOptions, partAxisOf, unitVector, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
 import { ColorControl, InspectorHint, NumberControl, SegmentedControl, SelectControl } from './InspectorControls'
 
 interface Model3DJointControlsProps {
   part: Model3DPart
   tree: readonly Model3DPart[]
   settings: Model3DSettings
-  /** The next click on the model places the joint origin. */
-  picking: boolean
-  onPickingChange: (picking: boolean) => void
+  /** What the next click on the model sets: the joint origin, or origin and axis from a round face. */
+  picking: Model3DPickMode | false
+  onPickingChange: (picking: Model3DPickMode | false) => void
   test: Model3DJointTest
   onTestChange: (test: Model3DJointTest) => void
   onConfigChange: (patch: WidgetConfig) => void
 }
 
+type AxisChoice = Model3DAxis | 'custom'
+
+/** Vector axis a part starts with when `custom` is chosen. */
+const DEFAULT_CUSTOM_AXIS: Model3DVector = [0, 1, 0]
+/** Angle limits a part starts with when limits are turned on. */
+const DEFAULT_LIMITS: [number, number] = [-180, 180]
+
 /**
  * Joint of one part of a MODEL_3D widget: the part it hangs from (skeleton
  * link), the origin it turns around (picked on the model or typed), the
- * motion axis and a preview of the motion.
+ * motion axis (an axis of the parent, a direction, or fitted on a round
+ * face), the angle limits and a preview of the motion.
  */
 export function Model3DJointControls({
   part,
@@ -42,6 +52,8 @@ export function Model3DJointControls({
   const { t } = useTranslation()
   const style = settings.parts[part.key]
   const pivot = style?.pivot
+  const vectorAxis = typeof style?.axis === 'object' ? style.axis : undefined
+  const limits = style?.limits
   const setStyle = (patch: Parameters<typeof withPartStyle>[2]) =>
     onConfigChange({ parts: withPartStyle(settings.parts, part.key, patch) })
   const parentOptions = useMemo(
@@ -59,6 +71,20 @@ export function Model3DJointControls({
     next[index] = value
     setStyle({ pivot: next })
   }
+  const changeAxis = (index: number, value: number) => {
+    const next = [...(vectorAxis ?? DEFAULT_CUSTOM_AXIS)] as Model3DVector
+    next[index] = value
+    const axis = unitVector(next)
+    if (axis) setStyle({ axis })
+  }
+  const changeLimit = (index: 0 | 1, value: number) => {
+    const next = [...(limits ?? DEFAULT_LIMITS)] as [number, number]
+    next[index] = value
+    if (index === 0) next[1] = Math.max(next[1], value)
+    else next[0] = Math.min(next[0], value)
+    setStyle({ limits: next })
+  }
+  const togglePicking = (mode: Model3DPickMode) => onPickingChange(picking === mode ? false : mode)
   return (
     <div className="space-y-2 border-t border-border p-3">
       <p className="truncate text-xs font-semibold text-foreground" title={part.name}>
@@ -77,12 +103,39 @@ export function Model3DJointControls({
         options={parentOptions}
         onChange={(parent) => setStyle({ parent: parent || undefined })}
       />
-      <SegmentedControl<Model3DAxis>
+      <SegmentedControl<AxisChoice>
         label={t('designer.model3d.binding.axis')}
         value={partAxisOf(style)}
-        options={(['x', 'y', 'z'] as const).map((axis) => ({ value: axis, label: axis.toUpperCase() }))}
-        onChange={(axis) => setStyle({ axis })}
+        options={[
+          ...(['x', 'y', 'z'] as const).map((axis) => ({ value: axis, label: axis.toUpperCase() })),
+          { value: 'custom' as const, label: t('designer.model3d.joint.axisCustom') },
+        ]}
+        onChange={(axis) => setStyle({ axis: axis === 'custom' ? (vectorAxis ?? DEFAULT_CUSTOM_AXIS) : axis })}
       />
+      {vectorAxis && (
+        <div className="space-y-1.5">
+          {(['X', 'Y', 'Z'] as const).map((axis, index) => (
+            <NumberControl
+              key={axis}
+              label={t('designer.model3d.joint.axisComponent', { axis })}
+              value={vectorAxis[index]}
+              min={-1}
+              max={1}
+              step={0.01}
+              onChange={(value) => changeAxis(index, value)}
+            />
+          ))}
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            onClick={() => setStyle({ axis: vectorAxis.map((value) => -value) as Model3DVector })}
+          >
+            <ArrowLeftRight size={12} aria-hidden="true" />
+            {t('designer.model3d.joint.flipAxis')}
+          </Button>
+        </div>
+      )}
       <div className="space-y-1.5">
         <p className="text-xs text-muted-foreground">{t('designer.model3d.joint.pivot')}</p>
         {pivot ? (
@@ -102,9 +155,20 @@ export function Model3DJointControls({
           <Button
             type="button"
             size="xs"
-            variant={picking ? 'default' : 'outline'}
-            aria-pressed={picking}
-            onClick={() => onPickingChange(!picking)}
+            variant={picking === 'cylinder' ? 'default' : 'outline'}
+            aria-pressed={picking === 'cylinder'}
+            title={t('designer.model3d.joint.pickAxisHint')}
+            onClick={() => togglePicking('cylinder')}
+          >
+            <Cylinder size={12} aria-hidden="true" />
+            {t('designer.model3d.joint.pickAxis')}
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant={picking === 'pivot' ? 'default' : 'outline'}
+            aria-pressed={picking === 'pivot'}
+            onClick={() => togglePicking('pivot')}
           >
             <Crosshair size={12} aria-hidden="true" />
             {t('designer.model3d.joint.pickPivot')}
@@ -116,6 +180,39 @@ export function Model3DJointControls({
             </Button>
           )}
         </div>
+      </div>
+      <div className="space-y-1.5">
+        <p className="text-xs text-muted-foreground">{t('designer.model3d.joint.limits')}</p>
+        {limits ? (
+          <>
+            <NumberControl
+              label={t('designer.model3d.joint.limitMin')}
+              value={limits[0]}
+              min={-3600}
+              max={3600}
+              step={5}
+              unit="°"
+              onChange={(value) => changeLimit(0, value)}
+            />
+            <NumberControl
+              label={t('designer.model3d.joint.limitMax')}
+              value={limits[1]}
+              min={-3600}
+              max={3600}
+              step={5}
+              unit="°"
+              onChange={(value) => changeLimit(1, value)}
+            />
+            <Button type="button" size="xs" variant="ghost" onClick={() => setStyle({ limits: undefined })}>
+              <RotateCcw size={12} aria-hidden="true" />
+              {t('designer.model3d.joint.clearLimits')}
+            </Button>
+          </>
+        ) : (
+          <Button type="button" size="xs" variant="outline" onClick={() => setStyle({ limits: DEFAULT_LIMITS })}>
+            {t('designer.model3d.joint.addLimits')}
+          </Button>
+        )}
       </div>
       <div className="space-y-1.5 rounded-md bg-muted/40 p-2">
         <p className="text-xs text-muted-foreground">{t('designer.model3d.joint.test')}</p>

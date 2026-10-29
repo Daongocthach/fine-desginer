@@ -2,6 +2,7 @@ import type { PrismaService } from '../../../database/prisma.service';
 import type { AgentDraft } from './agent-draft';
 import type { AgentDatabase } from './data-table';
 import type { AgentTranslator } from './glossary';
+import type { ModelJointsLookup } from './model-joint-tools';
 import type { ModelPartsLookup } from './model-part-tools';
 import type { ToolArgs } from './tool-args';
 
@@ -40,6 +41,8 @@ export interface AgentToolContext {
   explicitTags?: boolean;
   /** Part trees of project 3D models; absent when the model module is unavailable. */
   modelParts?: ModelPartsLookup;
+  /** Joints between parts of project 3D models; absent when the model module is unavailable. */
+  modelJoints?: ModelJointsLookup;
 }
 
 export interface AgentTool {

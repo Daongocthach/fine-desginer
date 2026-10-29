@@ -18,12 +18,21 @@ export interface Model3DCamera {
 /** Axis a part turns around (through the part's centre) and travels along, in its parent's frame. */
 export type Model3DAxis = 'x' | 'y' | 'z'
 
+/** Direction in model coordinates (the loaded file's frame), stored as a unit vector. */
+export type Model3DVector = [number, number, number]
+
 /** Per-part override, keyed by the part path (`Model3DPart.key`). */
 export interface Model3DPartStyle {
   visible?: boolean
   color?: string
-  /** Axis of the bound angle/spin/move (default `y`). */
-  axis?: Model3DAxis
+  /**
+   * Axis of the bound angle/spin/move (default `y`): an axis of the parent's
+   * frame, or a direction in model coordinates (a joint axis fitted on a
+   * cylindrical face, at any angle).
+   */
+  axis?: Model3DAxis | Model3DVector
+  /** Range the bound angle is clamped to, in degrees (`[min, max]`); spin is not limited. */
+  limits?: [number, number]
   /** Seconds a bound angle or travel takes to reach a new value; 0 or unset jumps to it. */
   motionTime?: number
   /**
@@ -53,11 +62,28 @@ export interface Model3DPartValues {
   move?: number
 }
 
-/** Part clicked in the 3D view; `point` is the hit in model coordinates (see `Model3DPartStyle.pivot`). */
+/** Joint axis fitted on a cylindrical face, in model coordinates. */
+export interface Model3DCylinder {
+  /** Point of the axis nearest to the click. */
+  pivot: Model3DVector
+  /** Unit direction of the axis. */
+  axis: Model3DVector
+  radius: number
+}
+
+/**
+ * Part clicked in the 3D view; `point` is the hit in model coordinates (see
+ * `Model3DPartStyle.pivot`). `cylinder` is the round face under the click
+ * when the scene fits cylinders (`null`: the face is not round).
+ */
 export interface Model3DPick {
   key: string
   point: [number, number, number]
+  cylinder?: Model3DCylinder | null
 }
+
+/** What the next click on the model sets on the selected part's joint. */
+export type Model3DPickMode = 'pivot' | 'cylinder'
 
 /** Angle and travel the designer previews on the selected joint (not saved). */
 export interface Model3DJointTest {
@@ -108,4 +134,22 @@ export interface ModelAsset {
   /** The upload was a CAD file converted to GLB. */
   converted: boolean
   createdAt: string
+}
+
+/** Joint found by the server between two parts (`POST .../assets/models/joints`). */
+export interface Model3DDetectedJoint {
+  part: string
+  parent: string
+  pivot: Model3DVector
+  axis: Model3DVector
+  radius: number
+  score: number
+}
+
+export interface Model3DJointDetection {
+  /** Root of each jointed group (the base of a robot). */
+  bases: string[]
+  joints: Model3DDetectedJoint[]
+  /** Parts no joint was found for. */
+  unlinked: string[]
 }

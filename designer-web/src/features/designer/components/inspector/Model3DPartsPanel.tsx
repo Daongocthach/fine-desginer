@@ -15,6 +15,7 @@ import type {
 import { boundPartKeys, model3DSettings, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
 import { InspectorHint } from './InspectorControls'
 import { Model3DJointControls } from './Model3DJointControls'
+import { Model3DJointDetect } from './Model3DJointDetect'
 import { Model3DPartBindings } from './Model3DPartBindings'
 import { PartList } from './Model3DPartTree'
 
@@ -63,7 +64,10 @@ export function Model3DPartsPanel({ widget, projectId, onConfigChange, onBinding
     if (!pendingPivot || pendingPivot.widgetId !== widgetId) return
     clearPendingPivot()
     const parts = JSON.parse(partsKey) as Model3DSettings['parts']
-    onConfigChange({ parts: withPartStyle(parts, pendingPivot.key, { pivot: pendingPivot.point }) })
+    const patch = pendingPivot.axis
+      ? { pivot: pendingPivot.point, axis: pendingPivot.axis }
+      : { pivot: pendingPivot.point }
+    onConfigChange({ parts: withPartStyle(parts, pendingPivot.key, patch) })
   }, [clearPendingPivot, onConfigChange, partsKey, pendingPivot, widgetId])
 
   const saveView = () => {
@@ -146,10 +150,17 @@ export function Model3DPartsPanel({ widget, projectId, onConfigChange, onBinding
             part={selectedPart}
             tree={tree}
             settings={settings}
-            picking={Boolean(selection?.picking)}
+            picking={selection?.picking ?? false}
             onPickingChange={(picking) => setPicking(widgetId, picking)}
             test={selection?.test ?? { angle: 0, move: 0 }}
             onTestChange={(test) => setTest(widgetId, test)}
+            onConfigChange={onConfigChange}
+          />
+          <Model3DJointDetect
+            projectId={projectId}
+            part={selectedPart}
+            tree={tree}
+            settings={settings}
             onConfigChange={onConfigChange}
           />
           <Model3DPartBindings

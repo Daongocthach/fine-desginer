@@ -29,6 +29,7 @@ import {
   ArchiveComponentDto,
   AssetQueryDto,
   CreateComponentDto,
+  DetectModelJointsDto,
   ListComponentsQueryDto,
   PageQueryDto,
   PublishComponentDto,
@@ -194,6 +195,14 @@ export class ProjectLibraryController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.modelAssets.upload(projectId, model, dto.quality ?? 'medium', user.id);
+  }
+
+  /** Joints (parent, origin, axis) between parts of a GLB model, from the round faces they share. */
+  @Post('assets/models/joints')
+  @HttpCode(200)
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  detectModelJoints(@Param('projectId', ParseUUIDPipe) projectId: string, @Body() dto: DetectModelJointsDto) {
+    return this.modelAssets.joints(projectId, dto.model, dto.parts, dto.base);
   }
 
   /** Chunked upload for models larger than one request allows (proxies such as Cloudflare cap bodies at 100 MB). */

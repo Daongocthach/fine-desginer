@@ -17,10 +17,14 @@ export interface ModelPart {
   children: ModelPart[];
 }
 
-interface PartNode {
+export interface PartNode {
   name: string;
   isMesh: boolean;
   children: PartNode[];
+  /** glTF node whose transform this object carries (GLB only). */
+  node?: number;
+  /** Mesh primitive this object draws (GLB only). */
+  draw?: { mesh: number; primitive: number };
 }
 
 /** Part tree of a stored model file; `name` is the asset name (STL has none of its own). */
@@ -52,7 +56,7 @@ function stlPartTree(name: string): ModelPart[] {
 const GLB_MAGIC = 0x46546c67;
 const GLB_JSON_CHUNK = 0x4e4f534a;
 
-function glbJson(content: Uint8Array): unknown {
+export function glbJson(content: Uint8Array): unknown {
   const view = new DataView(content.buffer, content.byteOffset, content.byteLength);
   if (content.byteLength < 20 || view.getUint32(0, true) !== GLB_MAGIC || view.getUint32(16, true) !== GLB_JSON_CHUNK) {
     throw new Error('Not a GLB file');
@@ -105,6 +109,11 @@ const TRIANGLE_MODES = new Set([4, 5, 6]);
  * cloned for each, named `<name>_instance_<n>` (`_getNodeRef`).
  */
 function glbPartTree(raw: unknown): ModelPart[] {
+  return withKeys(glbObjectTree(raw));
+}
+
+/** Objects GLTFLoader builds for a GLB (see `glbPartTree`), with their node and primitive. */
+export function glbObjectTree(raw: unknown): PartNode[] {
   const json = raw as GltfJson;
   const nodes = json.nodes ?? [];
   const scene = json.scenes?.[json.scene ?? 0];
@@ -151,11 +160,10 @@ function glbPartTree(raw: unknown): ModelPart[] {
     const primitives = definition?.primitives ?? [];
     if (!meshNames.has(index)) meshNames.set(index, primitives.map(() => unique(definition?.name || `mesh_${index}`)));
     const names = meshNames.get(index)!;
-    const meshes = primitives.map((primitive, i) => ({
-      name: names[i],
-      isMesh: TRIANGLE_MODES.has(primitive.mode ?? 4),
-      children: [],
-    }));
+    const meshes = primitives.map((primitive, i): PartNode => {
+      const isMesh = TRIANGLE_MODES.has(primitive.mode ?? 4);
+      return { name: names[i], isMesh, children: [], ...(isMesh ? { draw: { mesh: index, primitive: i } } : {}) };
+    });
     return meshes.length === 1 ? meshes[0] : { name: '', isMesh: false, children: meshes };
   };
   const nodeObject = (index: number, path: Set<number>): PartNode => {
@@ -174,11 +182,12 @@ function glbPartTree(raw: unknown): ModelPart[] {
     const node: PartNode =
       !bones.has(index) && objects.length === 1 ? objects[0] : { name: '', isMesh: false, children: objects };
     if (definition.name) node.name = nodeNames.get(index) ?? definition.name;
+    node.node = index;
     const inside = new Set(path).add(index);
     for (const child of definition.children ?? []) if (!inside.has(child)) node.children.push(nodeObject(child, inside));
     return node;
   };
-  return withKeys((scene.nodes ?? []).map((index) => nodeObject(index, new Set())));
+  return (scene.nodes ?? []).map((index) => nodeObject(index, new Set()));
 }
 
 /* ------------------------------------------------------------------ OBJ */

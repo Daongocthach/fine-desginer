@@ -17,10 +17,10 @@ describe('useModel3DEditorStore', () => {
 
   it('hands a picked joint origin to the Data tab and ends picking', () => {
     const store = useModel3DEditorStore.getState()
-    store.setPicking('w1', true) // nothing selected: no picking
+    store.setPicking('w1', 'pivot') // nothing selected: no picking
     expect(useModel3DEditorStore.getState().selection).toBeNull()
     store.select('w1', '0')
-    store.setPicking('w1', true)
+    store.setPicking('w1', 'pivot')
     store.pickPivot('w1', [1, 2, 3])
     const state = useModel3DEditorStore.getState()
     expect(state.selection?.picking).toBe(false)

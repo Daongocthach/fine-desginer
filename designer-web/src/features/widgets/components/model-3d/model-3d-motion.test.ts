@@ -89,4 +89,46 @@ describe('PartMotion', () => {
     expect(world(gripper).x).toBeCloseTo(2)
     expect(world(gripper).z).toBeCloseTo(0)
   })
+
+  it('turns a part around a vector axis given in model coordinates', () => {
+    const { root, arm, gripper, world } = setup()
+    // The model is rotated: a model-frame axis must not be read in the parent's frame.
+    root.rotation.x = Math.PI / 2
+    const jointed = new PartMotion(
+      (key) => ({ '0': arm, '0/0': gripper })[key],
+      () => root.updateMatrixWorld(true),
+      () => root,
+    )
+    // Hinge on the model's z axis through x = 1.5.
+    jointed.update({ '0/0': { angle: 90 } }, { '0/0': { pivot: [1.5, 0, 0], axis: [0, 0, 1] } }, 1, 0)
+    const position = root.worldToLocal(world(gripper))
+    expect(position.x).toBeCloseTo(1.5)
+    expect(position.y).toBeCloseTo(0.5)
+    expect(position.z).toBeCloseTo(0)
+    expect(
+      jointed
+        .jointOf('0/0')
+        ?.axis.toArray()
+        .map((value) => Math.round(value)),
+    ).toEqual([0, 0, 1])
+  })
+
+  it('moves along a vector axis', () => {
+    const { root, arm } = setup()
+    const jointed = new PartMotion(
+      (key) => ({ '0': arm })[key],
+      () => root.updateMatrixWorld(true),
+      () => root,
+    )
+    jointed.update({ '0': { move: 50 } }, { '0': { axis: [0.6, 0.8, 0] } }, 2, 0)
+    expect(arm.position.x).toBeCloseTo(0.6)
+    expect(arm.position.y).toBeCloseTo(0.8)
+  })
+
+  it('clamps the bound angle to the angle limits', () => {
+    const { arm, motion } = setup()
+    motion.update({ '0': { angle: 120 } }, { '0': { limits: [-45, 45] } }, 1, 0)
+    // A quarter turn would make w = cos(45°); 45° makes w = cos(22.5°).
+    expect(arm.quaternion.w).toBeCloseTo(Math.cos(Math.PI / 8))
+  })
 })

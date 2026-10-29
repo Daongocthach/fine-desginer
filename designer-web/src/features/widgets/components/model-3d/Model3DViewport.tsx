@@ -31,6 +31,8 @@ export interface Model3DViewportProps {
   highlightPart?: string | null
   /** Part whose joint (origin and axis) is marked in the scene. */
   jointPart?: string | null
+  /** Clicks also fit the round face under them (`Model3DPick.cylinder`). */
+  fitCylinder?: boolean
   /** A click on the model (interactive viewports); `null` for empty space. */
   onPick?: (pick: Model3DPick | null) => void
   onPartsChange?: (parts: Model3DPart[]) => void
@@ -52,6 +54,7 @@ export function Model3DViewport({
   partValues,
   highlightPart = null,
   jointPart = null,
+  fitCylinder = false,
   onPick,
   onPartsChange,
   onCameraChange,
@@ -160,6 +163,9 @@ export function Model3DViewport({
   useEffect(() => {
     scene?.setJoint(jointPart)
   }, [scene, jointPart, loadedUrl])
+  useEffect(() => {
+    scene?.setFitCylinder(fitCylinder)
+  }, [scene, fitCylinder])
 
   return (
     <div className="relative h-full w-full">

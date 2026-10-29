@@ -1,5 +1,6 @@
 import { Box3, Quaternion, Vector3, type Object3D } from 'three'
 import type { Model3DAxis, Model3DPartStyle, Model3DPartValues } from '../../types'
+import { limitAngle } from '../../utils/model-3d.utils'
 
 export const AXES: Record<Model3DAxis, Vector3> = {
   x: new Vector3(1, 0, 0),
@@ -16,10 +17,12 @@ interface PartBase {
   position: Vector3
   quaternion: Quaternion
   center: Vector3
-  /** Pivot setting the centre was read from (`Model3DPartStyle.pivot`), to notice changes. */
-  pivotKey: string
-  /** World length of one parent unit along each axis (parents of CAD files are often scaled). */
-  scale: Record<Model3DAxis, number>
+  /** Pivot and axis settings the joint was read from, to notice changes. */
+  jointKey: string
+  /** Unit joint axis in the parent's frame. */
+  axis: Vector3
+  /** World length of one parent unit along the axis (parents of CAD files are often scaled). */
+  scale: number
 }
 
 /** Angle and travel a part shows now, easing towards its bound values. */
@@ -41,6 +44,19 @@ export function jointPivot(object: Object3D, pivot: Model3DPartStyle['pivot'], m
   if (pivot && model) return parent.worldToLocal(model.localToWorld(new Vector3(...pivot)))
   const box = new Box3().setFromObject(object)
   return box.isEmpty() ? undefined : parent.worldToLocal(box.getCenter(new Vector3()))
+}
+
+/**
+ * Unit joint axis of a part in its parent's frame: an axis of that frame, or
+ * a model-coordinate direction converted through `model`. Read at rest.
+ */
+export function jointAxis(object: Object3D, axis: Model3DPartStyle['axis'], model: Object3D | undefined): Vector3 {
+  const parent = object.parent
+  if (typeof axis !== 'object' || !parent || !model) return AXES[typeof axis === 'string' ? axis : 'y'].clone()
+  const world = new Vector3(...axis).transformDirection(model.matrixWorld)
+  const inverse = parent.matrixWorld.clone().invert()
+  const local = world.transformDirection(inverse)
+  return local.lengthSq() > 0 ? local : AXES.y.clone()
 }
 
 /**
@@ -79,18 +95,18 @@ export class PartMotion {
     let worldFresh = false
     for (const [key, value] of Object.entries(values)) {
       if (value.angle === undefined && value.move === undefined && !value.spin) continue
-      const pivotKey = JSON.stringify(styles[key]?.pivot ?? null)
-      if (this.bases.get(key)?.pivotKey !== pivotKey) {
+      const jointKey = JSON.stringify([styles[key]?.pivot ?? null, styles[key]?.axis ?? null])
+      if (this.bases.get(key)?.jointKey !== jointKey) {
         if (!worldFresh) this.updateWorld()
         worldFresh = true
         this.bases.delete(key)
-        this.base(key, styles[key]?.pivot, pivotKey)
+        this.base(key, styles[key], jointKey)
       }
       const base = this.bases.get(key)
       if (!base) continue
       active.add(key)
       const style = styles[key]
-      const targetAngle = value.angle ?? 0
+      const targetAngle = limitAngle(value.angle ?? 0, style?.limits)
       const targetMove = value.move ?? 0
       const pose = this.poses.get(key) ?? { angle: targetAngle, move: targetMove, spun: 0 }
       // Exponential easing: about 95 % of the way after the motion time.
@@ -101,15 +117,14 @@ export class PartMotion {
       this.poses.set(key, pose)
       if (value.spin || pose.angle !== targetAngle || pose.move !== targetMove) moving = true
 
-      const axis = style?.axis ?? 'y'
-      const turn = new Quaternion().setFromAxisAngle(AXES[axis], ((pose.angle + pose.spun) * Math.PI) / 180)
-      const travel = ((pose.move / 100) * modelSize) / base.scale[axis]
+      const turn = new Quaternion().setFromAxisAngle(base.axis, ((pose.angle + pose.spun) * Math.PI) / 180)
+      const travel = ((pose.move / 100) * modelSize) / base.scale
       base.object.position
         .copy(base.position)
         .sub(base.center)
         .applyQuaternion(turn)
         .add(base.center)
-        .addScaledVector(AXES[axis], travel)
+        .addScaledVector(base.axis, travel)
       base.object.quaternion.copy(turn).multiply(base.quaternion)
     }
     // Parts no longer driven stay at rest.
@@ -121,9 +136,10 @@ export class PartMotion {
     return moving
   }
 
-  /** Joint origin of a driven part in its parent's frame (joint marker); `undefined` when it is not driven. */
-  pivotOf(key: string): Vector3 | undefined {
-    return this.bases.get(key)?.center
+  /** Joint origin and axis of a driven part in its parent's frame (joint marker); `undefined` when it is not driven. */
+  jointOf(key: string): { pivot: Vector3; axis: Vector3 } | undefined {
+    const base = this.bases.get(key)
+    return base && { pivot: base.center, axis: base.axis }
   }
 
   /** Puts every driven part back in its file pose (before the hierarchy changes). */
@@ -140,22 +156,24 @@ export class PartMotion {
     this.poses.clear()
   }
 
-  /** File pose, joint origin and scale of a part, read at rest. */
-  private base(key: string, pivot: Model3DPartStyle['pivot'], pivotKey: string): PartBase | undefined {
+  /** File pose, joint origin, axis and scale of a part, read at rest. */
+  private base(key: string, style: Model3DPartStyle | undefined, jointKey: string): PartBase | undefined {
     const object = this.partObject(key)
     const parent = object?.parent
     if (!object || !parent) return undefined
-    const center = jointPivot(object, pivot, this.model())
+    const model = this.model()
+    const center = jointPivot(object, style?.pivot, model)
     if (!center) return undefined
+    const axis = jointAxis(object, style?.axis, model)
     const origin = parent.localToWorld(new Vector3())
-    const length = (axis: Model3DAxis) => parent.localToWorld(AXES[axis].clone()).distanceTo(origin) || 1
     const base = {
       object,
       position: object.position.clone(),
       quaternion: object.quaternion.clone(),
       center,
-      pivotKey,
-      scale: { x: length('x'), y: length('y'), z: length('z') },
+      jointKey,
+      axis,
+      scale: parent.localToWorld(axis.clone()).distanceTo(origin) || 1,
     }
     this.bases.set(key, base)
     return base
