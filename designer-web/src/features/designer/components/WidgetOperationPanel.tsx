@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { Code2, Database, MousePointerClick, ShieldCheck } from 'lucide-react'
+import { Box, Code2, Database, MousePointerClick, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
@@ -10,6 +10,7 @@ import { clearWidgetRoles, toggleWidgetRole, widgetAllowedRoleIds } from '@/feat
 import { getErrorMessage } from '@/services/api'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import { DataBindingPanel } from './DataBindingPanel'
+import { Model3DPartsPanel } from './inspector/Model3DPartsPanel'
 import { InspectorDot, InspectorSection, InspectorSubsection, InspectorToggle } from './InspectorSection'
 import { Input } from '@/common/components/ui/input'
 import { STRICT_DATA_TYPES } from '../constants/inspector.constants'
@@ -78,6 +79,16 @@ export function WidgetOperationPanel({
             widget={widget}
             onChange={onConfigChange}
             onOpenCode={onOpenCode}
+          />
+        </OperationSection>
+      )}
+      {type === 'MODEL_3D' && (
+        <OperationSection icon={<Box size={14} />} title={t('designer.model3d.canvas.section')}>
+          <Model3DPartsPanel
+            widget={widget}
+            projectId={projectId}
+            onConfigChange={onConfigChange}
+            onBindingsChange={(bindings) => onChange({ bindings })}
           />
         </OperationSection>
       )}

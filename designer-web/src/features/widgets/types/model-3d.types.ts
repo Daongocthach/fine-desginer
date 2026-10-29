@@ -59,6 +59,12 @@ export interface Model3DPick {
   point: [number, number, number]
 }
 
+/** Angle and travel the designer previews on the selected joint (not saved). */
+export interface Model3DJointTest {
+  angle: number
+  move: number
+}
+
 /** Node of the model tree. `key` is the child index path from the model root ("0/2/1"). */
 export interface Model3DPart {
   key: string

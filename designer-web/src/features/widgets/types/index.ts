@@ -45,6 +45,7 @@ export type {
   Model3DAxis,
   Model3DCamera,
   Model3DFormat,
+  Model3DJointTest,
   Model3DPart,
   Model3DPick,
   Model3DPartProperty,

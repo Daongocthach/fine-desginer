@@ -287,3 +287,6 @@ export function pickedPartKey(clicked: string, selected: string | null): string 
   if (!selected || !(clicked === selected || clicked.startsWith(`${selected}/`))) return clicked
   return selected.includes('/') ? selected.slice(0, selected.lastIndexOf('/')) : clicked
 }
+
+/** Dispatched on `window` when a part is clicked on the canvas: the sidebar opens the Data tab. */
+export const FOCUS_MODEL_PART_EVENT = 'fine-designer:focus-model-part'

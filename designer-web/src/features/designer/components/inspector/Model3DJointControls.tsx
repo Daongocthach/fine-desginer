@@ -2,15 +2,15 @@ import { Crosshair, RotateCcw } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
-import type { Model3DAxis, Model3DPart, Model3DSettings, WidgetConfig } from '@/features/widgets/types'
+import type {
+  Model3DAxis,
+  Model3DJointTest,
+  Model3DPart,
+  Model3DSettings,
+  WidgetConfig,
+} from '@/features/widgets/types'
 import { jointParentOptions, partAxisOf, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
-import { InspectorHint, NumberControl, SegmentedControl, SelectControl } from './InspectorControls'
-
-/** Angle and travel the viewer previews on the selected joint (not saved). */
-export interface JointTest {
-  angle: number
-  move: number
-}
+import { ColorControl, InspectorHint, NumberControl, SegmentedControl, SelectControl } from './InspectorControls'
 
 interface Model3DJointControlsProps {
   part: Model3DPart
@@ -19,8 +19,8 @@ interface Model3DJointControlsProps {
   /** The next click on the model places the joint origin. */
   picking: boolean
   onPickingChange: (picking: boolean) => void
-  test: JointTest
-  onTestChange: (test: JointTest) => void
+  test: Model3DJointTest
+  onTestChange: (test: Model3DJointTest) => void
   onConfigChange: (patch: WidgetConfig) => void
 }
 
@@ -64,6 +64,13 @@ export function Model3DJointControls({
       <p className="truncate text-xs font-semibold text-foreground" title={part.name}>
         {t('designer.model3d.joint.title', { name: part.name })}
       </p>
+      <ColorControl
+        label={t('designer.model3d.joint.color')}
+        value={style?.color}
+        fallback="#b8bfcc"
+        onChange={(color) => setStyle({ color })}
+        onClear={style?.color ? () => setStyle({ color: undefined }) : undefined}
+      />
       <SelectControl
         label={t('designer.model3d.joint.parent')}
         value={style?.parent ?? ''}
