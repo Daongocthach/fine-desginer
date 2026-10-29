@@ -2,7 +2,14 @@ import { AlertTriangle, Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStableCallback } from '@/hooks/useStableCallback'
-import type { Model3DCamera, Model3DPart, Model3DPartValues, Model3DSettings, Model3DView } from '../../types'
+import type {
+  Model3DCamera,
+  Model3DPart,
+  Model3DPartValues,
+  Model3DPick,
+  Model3DSettings,
+  Model3DView,
+} from '../../types'
 import { Model3DScene, supportsWebGL } from './model-3d-scene'
 
 /** Camera commands of an interactive viewport (viewer dialog toolbar). */
@@ -22,6 +29,10 @@ export interface Model3DViewportProps {
   partValues?: Record<string, Model3DPartValues>
   /** Part outlined in the scene (key path). */
   highlightPart?: string | null
+  /** Part whose joint (origin and axis) is marked in the scene. */
+  jointPart?: string | null
+  /** A click on the model (interactive viewports); `null` for empty space. */
+  onPick?: (pick: Model3DPick | null) => void
   onPartsChange?: (parts: Model3DPart[]) => void
   onCameraChange?: (camera: Model3DCamera) => void
   onReady?: (handle: Model3DViewportHandle | null) => void
@@ -40,6 +51,8 @@ export function Model3DViewport({
   interactive,
   partValues,
   highlightPart = null,
+  jointPart = null,
+  onPick,
   onPartsChange,
   onCameraChange,
   onReady,
@@ -51,6 +64,7 @@ export function Model3DViewport({
   const cameraChanged = useStableCallback((camera: Model3DCamera) => onCameraChange?.(camera))
   const partsChanged = useStableCallback((parts: Model3DPart[]) => onPartsChange?.(parts))
   const ready = useStableCallback((handle: Model3DViewportHandle | null) => onReady?.(handle))
+  const picked = useStableCallback((pick: Model3DPick | null) => onPick?.(pick))
 
   // One scene per mounted container; `interactive` is fixed for its lifetime.
   const containerRef = useCallback(
@@ -58,7 +72,7 @@ export function Model3DViewport({
       if (!container || webglError) return
       let created: Model3DScene
       try {
-        created = new Model3DScene(container, { interactive, onCameraChange: cameraChanged })
+        created = new Model3DScene(container, { interactive, onCameraChange: cameraChanged, onPick: picked })
       } catch {
         setWebglError(true)
         return
@@ -75,7 +89,7 @@ export function Model3DViewport({
         setScene(null)
       }
     },
-    [cameraChanged, interactive, ready, webglError],
+    [cameraChanged, interactive, picked, ready, webglError],
   )
 
   const { modelFormat, modelName, upAxis, camera, parts, showGrid, wireframe, autoRotate } = settings
@@ -143,6 +157,9 @@ export function Model3DViewport({
   useEffect(() => {
     scene?.setHighlight(highlightPart)
   }, [scene, highlightPart, loadedUrl])
+  useEffect(() => {
+    scene?.setJoint(jointPart)
+  }, [scene, jointPart, loadedUrl])
 
   return (
     <div className="relative h-full w-full">

@@ -15,19 +15,31 @@ export interface Model3DCamera {
   target: [number, number, number]
 }
 
-/** Axis a part turns around (in its parent's frame, through the part's centre). */
+/** Axis a part turns around (through the part's centre) and travels along, in its parent's frame. */
 export type Model3DAxis = 'x' | 'y' | 'z'
 
 /** Per-part override, keyed by the part path (`Model3DPart.key`). */
 export interface Model3DPartStyle {
   visible?: boolean
   color?: string
-  /** Rotation axis of the bound angle/spin (default `y`). */
+  /** Axis of the bound angle/spin/move (default `y`). */
   axis?: Model3DAxis
+  /** Seconds a bound angle or travel takes to reach a new value; 0 or unset jumps to it. */
+  motionTime?: number
+  /**
+   * Joint origin the part turns around, in model coordinates (the loaded
+   * file's frame and units); unset turns it around the centre of its bounds.
+   */
+  pivot?: [number, number, number]
+  /**
+   * Key of the part this one is jointed to (skeleton link): it follows that
+   * part's motion. Unset keeps the file hierarchy (children follow parents).
+   */
+  parent?: string
 }
 
 /** Part properties a tag can drive (binding property `part_<path>_<name>`). */
-export type Model3DPartProperty = 'color' | 'visible' | 'angle' | 'spin'
+export type Model3DPartProperty = 'color' | 'visible' | 'angle' | 'spin' | 'move'
 
 /** Tag-driven values of one part; bound values win over the static style. */
 export interface Model3DPartValues {
@@ -37,6 +49,14 @@ export interface Model3DPartValues {
   angle?: number
   /** Continuous rotation in degrees per second (motors, fans). */
   spin?: number
+  /** Travel along the axis, in % of the model's largest dimension (cylinders, lifts, doors). */
+  move?: number
+}
+
+/** Part clicked in the 3D view; `point` is the hit in model coordinates (see `Model3DPartStyle.pivot`). */
+export interface Model3DPick {
+  key: string
+  point: [number, number, number]
 }
 
 /** Node of the model tree. `key` is the child index path from the model root ("0/2/1"). */

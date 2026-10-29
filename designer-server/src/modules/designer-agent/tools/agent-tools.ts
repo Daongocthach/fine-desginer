@@ -89,7 +89,9 @@ import { findTag, projectTags } from './project-tags';
 import {
   MODEL_PART_TOOLS,
   bindingTransform,
+  applyPartMotionStyle,
   modelPartBinding,
+  partMotionStyle,
   simulationConfig,
   type ModelPartsLookup,
 } from './model-part-tools';
@@ -1442,8 +1444,8 @@ const tools: AgentTool[] = [
     name: 'bind_tags',
     kind: 'propose',
     description:
-      'Bind tags to widget properties (TEXT text, NUMERIC_VALUE/PROGRESS_BAR value, ...); property must be bindable for the widget type; tag = tag id or exact tag name. Charts use set_chart_series. MODEL_3D parts: part=key|name from inspect_model_parts, property color|visible|angle|spin. rules map values (e.g. [{op:"==",value:true,result:"#16a34a"}]). mode READ by default; WRITE/TWO_WAY only when asked.',
-    args: '{bindings:[{widgetId,property,tag,part?,mode?,rules?,defaultResult?}]}',
+      'Bind tags to widget properties (TEXT text, NUMERIC_VALUE/PROGRESS_BAR value, ...); property must be bindable for the widget type; tag = tag id or exact tag name. Charts use set_chart_series. MODEL_3D parts (incl. motion): part=key|name from inspect_model_parts, property color|visible|angle|spin|move (move = travel in % of model size), axis? x|y|z, motionTime? s. rules map values (e.g. [{op:"==",value:true,result:"#16a34a"}]). mode READ by default; WRITE/TWO_WAY only when asked.',
+    args: '{bindings:[{widgetId,property,tag,part?,axis?,motionTime?,mode?,rules?,defaultResult?}]}',
     async run(args, context) {
       const items = objectList(args, 'bindings', 200);
       const tags = await projectTags(context);
@@ -1452,6 +1454,7 @@ const tools: AgentTool[] = [
       );
       // Check every item first so one reply can fix all mistakes and nothing is half applied.
       const valid: Required<Parameters<AgentDraft['bind']>>[] = [];
+      const motions: Parameters<typeof applyPartMotionStyle>[] = [];
       const errors: string[] = [];
       for (const [index, item] of items.entries()) {
         try {
@@ -1492,6 +1495,7 @@ const tools: AgentTool[] = [
             'READ',
           );
           valid.push([widget.id!, property, tagId, mode, bindingTransform(item)]);
+          if (partProperty) motions.push([widget, partProperty, partMotionStyle(item)]);
         } catch (error) {
           if (!(error instanceof BadRequestException)) throw error;
           errors.push(`bindings[${index}]: ${error.message}`);
@@ -1502,6 +1506,7 @@ const tools: AgentTool[] = [
           `${errors.join(' ')} Không gắn mục nào; sửa rồi gửi lại cả danh sách.`,
         );
       for (const binding of valid) context.draft.bind(...binding);
+      for (const motion of motions) applyPartMotionStyle(...motion);
       return { bound: items.length };
     },
   },

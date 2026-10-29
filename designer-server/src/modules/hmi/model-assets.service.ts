@@ -6,7 +6,9 @@ import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { PrismaService } from '../../database/prisma.service';
-import { convertCadToGlb, type CadFormat, type CadQuality } from './model-conversion';
+import type { CadFormat, CadQuality } from './model-conversion';
+import { runConversionJob, type ConversionJob } from './model-conversion.worker';
+import type { ConvertibleMeshFormat } from './model-mesh-conversion';
 import { convertCadNatively, NativeConverterUnavailableError } from './model-native-conversion';
 import { cadFormatOf, isValidCadFile, isValidMeshFile, meshFormatOf, MESH_FORMATS, type MeshFormat } from './model-files';
 import { modelPartTree, readModelParts, type ModelPart } from './model-parts';
@@ -18,9 +20,10 @@ const NATIVE_CONVERSION_TIMEOUT_MS = 15 * 60_000;
 const WORKER_FILE = join(__dirname, 'model-conversion.worker.js');
 
 /**
- * 3D model assets (`kind: MODEL3D`) of a project. GLB, STL and OBJ files are
- * checked and stored as they are; STEP, IGES and BREP files are triangulated
- * to GLB in a worker thread. The original CAD file is not kept.
+ * 3D model assets (`kind: MODEL3D`) of a project. Everything is stored as
+ * GLB, the viewer's native format: GLB files as they are, STL and OBJ files
+ * re-encoded (welded, binary; several times smaller) and STEP, IGES and BREP
+ * files triangulated, both in a worker thread. The original file is not kept.
  *
  * The worker's converter (occt-import-js, WebAssembly) is capped at 2 GB of
  * memory, so large STEP/IGES assemblies come back without geometry. Those are
@@ -55,10 +58,20 @@ export class ModelAssetsService {
     if (!cad && !mesh) throw new BadRequestException('Supported 3D formats: GLB, STL, OBJ, STEP/STP, IGES/IGS, BREP');
 
     let output: Uint8Array = input;
-    const meshFormat: MeshFormat = mesh ?? 'glb';
+    let meshFormat: MeshFormat = mesh ?? 'glb';
     let format = MESH_FORMATS[meshFormat];
+    let converted = Boolean(cad);
     if (mesh) {
       if (!isValidMeshFile(mesh, input)) throw new BadRequestException(`The file is not a valid ${mesh.toUpperCase()} model`);
+      if (mesh !== 'glb') {
+        const glb = await this.convertMesh(input, mesh, baseName(originalName));
+        if (glb) {
+          output = glb;
+          meshFormat = 'glb';
+          format = MESH_FORMATS.glb;
+          converted = true;
+        }
+      }
     } else if (cad) {
       if (!isValidCadFile(cad, input)) throw new BadRequestException(`The file is not a valid ${cad.toUpperCase()} file`);
       const started = Date.now();
@@ -79,7 +92,7 @@ export class ModelAssetsService {
         data: { id, projectId, name, kind: 'MODEL3D', url, mimeType: format.mimeType, size: output.byteLength, createdById: userId },
       });
       await this.storeParts(join(directory, fileName), () => modelPartTree(meshFormat, output, name));
-      return { ...asset, ref: `asset:${asset.id}`, converted: Boolean(cad) };
+      return { ...asset, ref: `asset:${asset.id}`, converted };
     } catch (error) {
       await unlink(join(directory, fileName)).catch(() => undefined);
       throw error;
@@ -125,9 +138,30 @@ export class ModelAssetsService {
 
   /** Queued so only one conversion runs at a time. */
   private convert(content: Uint8Array, format: CadFormat, quality: CadQuality, name: string): Promise<Uint8Array> {
-    const run = this.queue.then(() => this.runConversion(content, format, quality, name));
+    return this.enqueue(() => this.runConversion(content, format, quality, name));
+  }
+
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(task);
     this.queue = run.catch(() => undefined);
     return run;
+  }
+
+  /**
+   * STL/OBJ to GLB. A file the converter cannot read is kept as it was
+   * uploaded (the viewer still shows STL/OBJ), so this never fails the upload.
+   */
+  private async convertMesh(content: Uint8Array, format: ConvertibleMeshFormat, name: string): Promise<Uint8Array | undefined> {
+    const started = Date.now();
+    try {
+      const glb = await this.enqueue(() => this.runJob({ kind: 'mesh', content, format, name }, (detail) => new Error(detail)));
+      if (!isValidMeshFile('glb', glb)) throw new Error('The converter did not produce a GLB file');
+      this.logger.log(`Converted ${format.toUpperCase()} (${content.byteLength} B) to GLB (${glb.byteLength} B) in ${Date.now() - started} ms`);
+      return glb;
+    } catch (error) {
+      this.logger.warn(`${format.toUpperCase()} kept as uploaded, GLB conversion failed: ${error instanceof Error ? error.message : String(error)}`);
+      return undefined;
+    }
   }
 
   private async runConversion(content: Uint8Array, format: CadFormat, quality: CadQuality, name: string): Promise<Uint8Array> {
@@ -151,20 +185,24 @@ export class ModelAssetsService {
     }
   }
 
-  private async runWasmConversion(content: Uint8Array, format: CadFormat, quality: CadQuality, name: string): Promise<Uint8Array> {
-    // Compiled builds run the worker; ts-jest (no .js worker file) converts inline.
+  private runWasmConversion(content: Uint8Array, format: CadFormat, quality: CadQuality, name: string): Promise<Uint8Array> {
+    return this.runJob({ kind: 'cad', content, format, quality, name }, conversionError);
+  }
+
+  /** Runs a conversion in a worker thread; ts-jest (no .js worker file) converts inline. */
+  private async runJob(job: ConversionJob, failure: (detail: string) => Error): Promise<Uint8Array> {
     if (!existsSync(WORKER_FILE)) {
       try {
-        return await convertCadToGlb(content, format, quality, name);
+        return await runConversionJob(job);
       } catch (error) {
-        throw conversionError(error instanceof Error ? error.message : String(error));
+        throw failure(error instanceof Error ? error.message : String(error));
       }
     }
     return new Promise<Uint8Array>((resolvePromise, reject) => {
-      const worker = new Worker(WORKER_FILE, { workerData: { content, format, quality, name }, resourceLimits: { maxOldGenerationSizeMb: 2048 } });
+      const worker = new Worker(WORKER_FILE, { workerData: job, resourceLimits: { maxOldGenerationSizeMb: 2048 } });
       const timer = setTimeout(() => {
         void worker.terminate();
-        reject(conversionError('The conversion took too long; try a lower quality or a smaller file'));
+        reject(failure('The conversion took too long; try a lower quality or a smaller file'));
       }, CONVERSION_TIMEOUT_MS);
       const finish = () => {
         clearTimeout(timer);
@@ -173,15 +211,15 @@ export class ModelAssetsService {
       worker.once('message', (message: { ok: true; glb: Uint8Array } | { ok: false; message: string }) => {
         finish();
         if (message.ok) resolvePromise(message.glb);
-        else reject(conversionError(message.message));
+        else reject(failure(message.message));
       });
       worker.once('error', (error) => {
         finish();
-        reject(conversionError(error.message));
+        reject(failure(error.message));
       });
       worker.once('exit', (code) => {
         clearTimeout(timer);
-        if (code !== 0) reject(conversionError('The converter stopped unexpectedly (the model may be too large)'));
+        if (code !== 0) reject(failure('The converter stopped unexpectedly (the model may be too large)'));
       });
     });
   }

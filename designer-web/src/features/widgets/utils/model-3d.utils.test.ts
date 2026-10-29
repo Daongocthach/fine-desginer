@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  jointParentOptions,
+  pickedPartKey,
+  roundPoint,
   boundPartKeys,
   defaultUpAxis,
   extractModelFiles,
@@ -157,5 +160,51 @@ describe('part bindings', () => {
     expect(withPartStyle({}, '0', { axis: 'z' })).toEqual({ '0': { axis: 'z' } })
     expect(withPartStyle({ '0': { axis: 'z' } }, '0', { axis: 'y' })).toEqual({})
     expect(model3DSettings({ parts: { '0': { axis: 'x' }, '1': { axis: 'w' } } }).parts).toEqual({ '0': { axis: 'x' } })
+  })
+
+  it('reads travel bindings and keeps a positive motion time', () => {
+    expect(parsePartBindingProperty('part_0_1_move')).toEqual({ key: '0/1', property: 'move' })
+    expect(partBoundValues({ part_0_1_move: '25' })).toEqual({ '0/1': { move: 25 } })
+    expect(withPartStyle({}, '0', { motionTime: 1.5 })).toEqual({ '0': { motionTime: 1.5 } })
+    expect(withPartStyle({ '0': { motionTime: 2 } }, '0', { motionTime: 0 })).toEqual({})
+    expect(withPartStyle({}, '0', { motionTime: 500 })).toEqual({ '0': { motionTime: 60 } })
+    expect(model3DSettings({ parts: { '0': { motionTime: 0.5 }, '1': { motionTime: -1 } } }).parts).toEqual({
+      '0': { motionTime: 0.5 },
+    })
+  })
+
+  it('keeps a joint origin and a parent joint that does not loop', () => {
+    expect(withPartStyle({}, '1', { pivot: [0.1, 0, 2], parent: '0/2' })).toEqual({
+      '1': { pivot: [0.1, 0, 2], parent: '0/2' },
+    })
+    // A part cannot hang from itself or from a part inside it.
+    expect(withPartStyle({}, '1', { parent: '1/0' })).toEqual({})
+    expect(
+      model3DSettings({ parts: { '0': { pivot: [1, 2] }, '1': { parent: '1' }, '2': { parent: '0' } } }).parts,
+    ).toEqual({
+      '2': { parent: '0' },
+    })
+  })
+
+  it('lists joint parents without the part, its children and parts hanging below it', () => {
+    const leaf = (key: string) => ({ key, name: key, isMesh: true, children: [] })
+    const tree = [
+      { key: '0', name: 'base', isMesh: false, children: [leaf('0/0')] },
+      { key: '1', name: 'arm', isMesh: false, children: [leaf('1/0')] },
+      leaf('2'),
+    ]
+    // "2" is jointed to the arm, so the arm cannot be jointed to "2".
+    const options = jointParentOptions(tree, '1', { '2': { parent: '1/0' } }).map((part) => part.key)
+    expect(options).toEqual(['0', '0/0'])
+  })
+
+  it('climbs to the assembly when the selected part is clicked again', () => {
+    expect(pickedPartKey('0/1/2', null)).toBe('0/1/2')
+    expect(pickedPartKey('0/1/2', '0/1/2')).toBe('0/1')
+    expect(pickedPartKey('0/1/2', '0/1')).toBe('0')
+    // From the top assembly a click starts again at the clicked part.
+    expect(pickedPartKey('0/1/2', '0')).toBe('0/1/2')
+    expect(pickedPartKey('3', '0/1')).toBe('3')
+    expect(roundPoint([0.123456789, -0, 1e-9])).toEqual([0.123457, 0, 1e-9])
   })
 })

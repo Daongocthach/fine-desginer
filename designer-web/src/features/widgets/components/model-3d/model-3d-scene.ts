@@ -10,7 +10,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
-  Quaternion,
   PMREMGenerator,
   Scene,
   Sphere,
@@ -26,16 +25,18 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
 import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import type {
-  Model3DAxis,
   Model3DCamera,
   Model3DFormat,
   Model3DPart,
   Model3DPartStyle,
   Model3DPartValues,
+  Model3DPick,
   Model3DUpAxis,
   Model3DSettings,
   Model3DView,
 } from '../../types'
+import { ModelRig } from './model-3d-joints'
+import { PartMotion } from './model-3d-motion'
 import { groundPosition, modelOrientation } from './model-3d-placement'
 
 const VIEW_DIRECTIONS: Record<Model3DView, [number, number, number]> = {
@@ -47,20 +48,12 @@ const VIEW_DIRECTIONS: Record<Model3DView, [number, number, number]> = {
   iso: [1, 0.8, 1],
 }
 
-const AXES: Record<Model3DAxis, Vector3> = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) }
-
-/** Pose of a part before any bound rotation, and its centre in the parent's frame. */
-interface PartBase {
-  object: Object3D
-  position: Vector3
-  quaternion: Quaternion
-  center: Vector3
-}
-
 const DEFAULT_MESH_COLOR = 0x8f9bb0
 const HIGHLIGHT_COLOR = 0xf59e0b
 /** Grid and empty-scene size in model units (metres for converted CAD files). */
 const EMPTY_SIZE = 2
+/** A press that moves further than this (pixels) is an orbit, not a click. */
+const CLICK_SLOP = 4
 
 /** Whether the browser can draw WebGL 2 (old HMI panels and test DOMs cannot). */
 export function supportsWebGL(): boolean {
@@ -95,6 +88,8 @@ export interface Model3DSceneOptions {
   interactive: boolean
   /** Called when the user stops moving the camera. */
   onCameraChange?: (camera: Model3DCamera) => void
+  /** Called when the user clicks the model (`null`: empty space). Interactive scenes only. */
+  onPick?: (pick: Model3DPick | null) => void
 }
 
 /**
@@ -118,12 +113,21 @@ export class Model3DScene {
   private readonly overrideMaterials: Material[] = []
   private readonly environment: Texture
   private model?: Object3D
+  /** Part keys, joint links, picking and the joint marker. */
+  private readonly rig = new ModelRig()
+  /** Part whose joint marker is shown. */
+  private jointKey: string | null = null
+  private pressed?: { x: number; y: number }
   private staticParts: Record<string, Model3DPartStyle> = {}
   private boundParts: Record<string, Model3DPartValues> = {}
-  /** Parts turned by a bound angle/spin, by key. */
-  private readonly partBases = new Map<string, PartBase>()
-  /** Angle each spinning part has turned so far (degrees). */
-  private readonly spinAngles = new Map<string, number>()
+  /** Parts turned or moved by bound values. */
+  private readonly motion = new PartMotion(
+    (key) => this.rig.object(key),
+    () => this.scene.updateMatrixWorld(true),
+    () => this.model,
+  )
+  /** A part spins or eases towards a new bound value. */
+  private moving = false
   private lastFrameTime = 0
   private highlight?: BoxHelper
   private radius = EMPTY_SIZE / 2
@@ -159,7 +163,7 @@ export class Model3DScene {
     this.scene.add(key)
 
     this.modelRoot.add(this.pivot)
-    this.scene.add(this.modelRoot, this.grid)
+    this.scene.add(this.modelRoot, this.grid, this.rig.marker)
     this.buildGrid(EMPTY_SIZE)
 
     if (options.interactive) {
@@ -170,6 +174,8 @@ export class Model3DScene {
       controls.addEventListener('change', () => this.requestRender())
       controls.addEventListener('end', () => options.onCameraChange?.(this.getCamera()))
       this.controls = controls
+      canvas.addEventListener('pointerdown', this.handlePointerDown)
+      canvas.addEventListener('pointerup', this.handlePointerUp)
     }
     this.setView('iso')
 
@@ -206,9 +212,10 @@ export class Model3DScene {
       if (child instanceof Mesh) this.originalMaterials.set(child, child.material)
     })
     this.pivot.add(object)
+    const tree = this.rig.load(object)
     this.applyWireframe()
     this.layout()
-    return this.partTree(object)
+    return tree
   }
 
   clearModel() {
@@ -220,8 +227,9 @@ export class Model3DScene {
       this.model = undefined
     }
     this.originalMaterials.clear()
-    this.partBases.clear()
-    this.spinAngles.clear()
+    this.motion.clear()
+    this.rig.clear()
+    this.moving = false
     this.layout()
   }
 
@@ -260,7 +268,15 @@ export class Model3DScene {
   /** Designer overrides (visibility, colour, rotation axis) of the parts. */
   setParts(parts: Record<string, Model3DPartStyle>) {
     this.staticParts = parts
+    this.rig.showJoint(this.jointKey, parts[this.jointKey ?? ''])
     this.applyParts()
+  }
+
+  /** Shows the joint (origin and axis) of one part; `null` hides it. */
+  setJoint(key: string | null) {
+    this.jointKey = key
+    this.rig.showJoint(key, key ? this.staticParts[key] : undefined)
+    this.requestRender()
   }
 
   /** Tag-driven part values; they win over the designer overrides. */
@@ -269,10 +285,15 @@ export class Model3DScene {
     this.applyParts()
   }
 
-  /** Visibility and colour (parents apply before children, so a child's colour wins), then rotations. */
+  /** Visibility and colour (parents apply before children, so a child's colour wins), then motion. */
   private applyParts() {
     this.restoreMaterials()
     if (!this.model) return
+    // Joint links first: the motion reads joints at rest in the linked hierarchy.
+    this.rig.link(this.staticParts, () => {
+      this.motion.rest()
+      this.motion.clear()
+    })
     this.model.traverse((object) => {
       object.visible = true
     })
@@ -280,7 +301,7 @@ export class Model3DScene {
       (a, b) => a.split('/').length - b.split('/').length,
     )
     for (const key of keys) {
-      const object = this.partObject(key)
+      const object = this.rig.object(key)
       if (!object) continue
       const bound = this.boundParts[key] ?? {}
       const visible = bound.visible ?? this.staticParts[key]?.visible
@@ -300,57 +321,14 @@ export class Model3DScene {
         child.material = Array.isArray(child.material) ? replaced : replaced[0]
       })
     }
-    this.applyRotations(0)
+    this.applyMotion(0)
     this.applyWireframe()
   }
 
-  /** Whether a bound spin speed keeps the scene animating. */
-  private isSpinning() {
-    return Object.values(this.boundParts).some((part) => part.spin !== undefined && part.spin !== 0)
-  }
-
-  /**
-   * Turns parts by their bound angle plus the spin accumulated over `delta`
-   * seconds, around the chosen axis through the part's centre. Parts no longer
-   * driven go back to their file pose.
-   */
-  private applyRotations(delta: number) {
-    const active = new Set<string>()
-    for (const [key, values] of Object.entries(this.boundParts)) {
-      if (values.angle === undefined && !values.spin) continue
-      const base = this.partBase(key)
-      if (!base) continue
-      active.add(key)
-      const spun = ((this.spinAngles.get(key) ?? 0) + (values.spin ?? 0) * delta) % 360
-      this.spinAngles.set(key, spun)
-      const radians = (((values.angle ?? 0) + spun) * Math.PI) / 180
-      const turn = new Quaternion().setFromAxisAngle(AXES[this.staticParts[key]?.axis ?? 'y'], radians)
-      base.object.position.copy(base.position).sub(base.center).applyQuaternion(turn).add(base.center)
-      base.object.quaternion.copy(turn).multiply(base.quaternion)
-    }
-    for (const [key, base] of this.partBases) {
-      if (active.has(key)) continue
-      base.object.position.copy(base.position)
-      base.object.quaternion.copy(base.quaternion)
-      this.partBases.delete(key)
-      this.spinAngles.delete(key)
-    }
+  /** Poses the driven parts after `delta` seconds (see `PartMotion`). */
+  private applyMotion(delta: number) {
+    this.moving = this.motion.update(this.boundParts, this.staticParts, this.modelSize, delta)
     this.requestRender()
-  }
-
-  /** File pose and centre of a part, read before it is first turned. */
-  private partBase(key: string): PartBase | undefined {
-    const known = this.partBases.get(key)
-    if (known) return known
-    const object = this.partObject(key)
-    if (!object?.parent) return undefined
-    this.scene.updateMatrixWorld(true)
-    const box = new Box3().setFromObject(object)
-    if (box.isEmpty()) return undefined
-    const center = object.parent.worldToLocal(box.getCenter(new Vector3()))
-    const base = { object, position: object.position.clone(), quaternion: object.quaternion.clone(), center }
-    this.partBases.set(key, base)
-    return base
   }
 
   /** Outlines one part (designer part list); `null` clears it. */
@@ -360,7 +338,7 @@ export class Model3DScene {
       this.highlight.dispose()
       this.highlight = undefined
     }
-    const object = key ? this.partObject(key) : undefined
+    const object = key ? this.rig.object(key) : undefined
     if (object) {
       this.highlight = new BoxHelper(object, HIGHLIGHT_COLOR)
       this.scene.add(this.highlight)
@@ -407,7 +385,10 @@ export class Model3DScene {
     cancelAnimationFrame(this.frame)
     this.resizeObserver.disconnect()
     this.controls?.dispose()
+    this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown)
+    this.renderer.domElement.removeEventListener('pointerup', this.handlePointerUp)
     this.clearModel()
+    this.rig.dispose()
     this.grid.children.forEach((child) => disposeObject(child))
     this.environment.dispose()
     this.renderer.dispose()
@@ -415,23 +396,17 @@ export class Model3DScene {
     this.renderer.domElement.remove()
   }
 
-  private partTree(root: Object3D): Model3DPart[] {
-    const walk = (object: Object3D, key: string): Model3DPart => ({
-      key,
-      name: object.name || (object instanceof Mesh ? 'Mesh' : 'Group'),
-      isMesh: object instanceof Mesh,
-      children: object.children.map((child, index) => walk(child, `${key}/${index}`)),
-    })
-    // The loader's own root is not a part; its children are.
-    return root instanceof Mesh ? [walk(root, '0')] : root.children.map((child, index) => walk(child, String(index)))
+  private readonly handlePointerDown = (event: PointerEvent) => {
+    this.pressed = event.button === 0 ? { x: event.clientX, y: event.clientY } : undefined
   }
 
-  private partObject(key: string): Object3D | undefined {
-    if (!this.model) return undefined
-    if (this.model instanceof Mesh) return key === '0' ? this.model : undefined
-    let object: Object3D | undefined = this.model
-    for (const index of key.split('/')) object = object?.children[Number(index)]
-    return object
+  /** A click (press and release in place) picks a part; a drag orbits. */
+  private readonly handlePointerUp = (event: PointerEvent) => {
+    const pressed = this.pressed
+    this.pressed = undefined
+    if (!pressed || Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > CLICK_SLOP) return
+    this.scene.updateMatrixWorld(true)
+    this.options.onPick?.(this.rig.pick(event.clientX, event.clientY, this.renderer.domElement, this.camera))
   }
 
   private restoreMaterials() {
@@ -530,12 +505,13 @@ export class Model3DScene {
     const moving = this.controls?.update() ?? false
     if (this.controls) this.target.copy(this.controls.target)
     const now = performance.now()
-    const spinning = this.isSpinning()
+    const animating = this.moving
     // Frame gaps (hidden tab) are capped so a part does not jump.
-    if (spinning) this.applyRotations(this.lastFrameTime ? Math.min((now - this.lastFrameTime) / 1000, 0.1) : 0)
-    this.lastFrameTime = spinning ? now : 0
+    if (animating) this.applyMotion(this.lastFrameTime ? Math.min((now - this.lastFrameTime) / 1000, 0.1) : 0)
+    this.lastFrameTime = animating ? now : 0
     this.highlight?.update()
+    this.rig.updateMarker(this.modelSize, (key) => this.motion.pivotOf(key))
     this.renderer.render(this.scene, this.camera)
-    if (moving || spinning || (this.autoRotate && this.controls)) this.requestRender()
+    if (moving || this.moving || (this.autoRotate && this.controls)) this.requestRender()
   }
 }

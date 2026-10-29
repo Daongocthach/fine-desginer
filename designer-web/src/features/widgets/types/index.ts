@@ -46,6 +46,7 @@ export type {
   Model3DCamera,
   Model3DFormat,
   Model3DPart,
+  Model3DPick,
   Model3DPartProperty,
   Model3DPartStyle,
   Model3DPartValues,

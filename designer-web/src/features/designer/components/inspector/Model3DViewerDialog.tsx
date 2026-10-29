@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Eye, EyeOff, Link2, Loader2, Maximize, RotateCcw, Save } from 'lucide-react'
+import { Loader2, Maximize, RotateCcw, Save, X } from 'lucide-react'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
@@ -10,13 +10,16 @@ import type { Model3DViewportHandle } from '@/features/widgets/components/model-
 import type {
   DesignerWidget,
   Model3DPart,
+  Model3DPick,
   Model3DSettings,
   Model3DView,
   WidgetBinding,
   WidgetConfig,
 } from '@/features/widgets/types'
-import { boundPartKeys, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
+import { boundPartKeys, pickedPartKey, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
+import { Model3DJointControls, type JointTest } from './Model3DJointControls'
 import { Model3DPartBindings } from './Model3DPartBindings'
+import { PartList } from './Model3DPartTree'
 import { Model3DPlacementControls } from './Model3DPlacementControls'
 import { cn } from '@/utils/cn'
 
@@ -25,6 +28,9 @@ const Model3DViewport = lazy(() =>
     default: module.Model3DViewport,
   })),
 )
+
+/** Joint preview at rest (no test motion). */
+const JOINT_AT_REST: JointTest = { angle: 0, move: 0 }
 
 const VIEWS: readonly Model3DView[] = ['iso', 'front', 'back', 'left', 'right', 'top']
 
@@ -51,8 +57,9 @@ function findPart(parts: readonly Model3DPart[], key: string): Model3DPart | und
 
 /**
  * Designer 3D viewer of a MODEL_3D widget: orbit freely, pick standard views,
- * save the camera the widget starts with, hide or recolour parts and bind a
- * selected part's colour, visibility, angle and spin to tags.
+ * save the camera the widget starts with, hide or recolour parts, select a
+ * part by clicking it on the model, set up its joint (origin, axis, parent
+ * joint) and bind its colour, visibility, angle, spin and travel to tags.
  */
 export function Model3DViewerDialog({ open, onOpenChange, ...props }: Model3DViewerDialogProps) {
   return (
@@ -74,11 +81,34 @@ function Model3DViewerBody({
   const [handle, setHandle] = useState<Model3DViewportHandle | null>(null)
   const [tree, setTree] = useState<Model3DPart[]>([])
   const [highlight, setHighlight] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
+  const [test, setTest] = useState<JointTest>(JOINT_AT_REST)
   // The dialog orbits from the saved camera but never moves it until "Save view".
   const viewerSettings: Model3DSettings = { ...settings, autoRotate: false }
   const hasOverrides = Object.keys(settings.parts).length > 0
   const boundKeys = useMemo(() => boundPartKeys(widget.bindings), [widget.bindings])
   const selectedPart = highlight ? findPart(tree, highlight) : undefined
+  const testValues =
+    selectedPart && (test.angle !== 0 || test.move !== 0)
+      ? { [selectedPart.key]: { angle: test.angle, move: test.move } }
+      : undefined
+
+  const select = (key: string | null) => {
+    setHighlight(key)
+    setPicking(false)
+    setTest(JOINT_AT_REST)
+  }
+
+  /** A click on the model selects the part (again: its assembly), or places the joint origin while picking. */
+  const handlePick = (pick: Model3DPick | null) => {
+    if (!picking) {
+      select(pick ? pickedPartKey(pick.key, highlight) : null)
+      return
+    }
+    if (!pick || !highlight) return
+    onConfigChange({ parts: withPartStyle(settings.parts, highlight, { pivot: pick.point }) })
+    setPicking(false)
+  }
 
   const saveView = () => {
     if (!handle) return
@@ -93,7 +123,7 @@ function Model3DViewerBody({
         <DialogDescription>{t('designer.model3d.viewer.description')}</DialogDescription>
       </DialogHeader>
       <div className="flex min-h-0 flex-1 max-[600px]:flex-col">
-        <div className="relative min-h-64 min-w-0 flex-1 bg-muted/30">
+        <div className={cn('relative min-h-64 min-w-0 flex-1 bg-muted/30', picking && 'cursor-crosshair')}>
           <Suspense
             fallback={
               <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -106,6 +136,9 @@ function Model3DViewerBody({
               settings={viewerSettings}
               interactive
               highlightPart={highlight}
+              jointPart={highlight}
+              partValues={testValues}
+              onPick={handlePick}
               onPartsChange={setTree}
               onReady={setHandle}
             />
@@ -128,6 +161,24 @@ function Model3DViewerBody({
               {t('designer.model3d.viewer.fit')}
             </Button>
           </div>
+          {picking ? (
+            <div
+              role="status"
+              className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-primary bg-background/95 py-1 pl-3 pr-1 text-xs text-foreground shadow-sm"
+            >
+              {t('designer.model3d.joint.picking')}
+              <Button type="button" size="xs" variant="ghost" onClick={() => setPicking(false)}>
+                <X size={12} aria-hidden="true" />
+                {t('designer.model3d.joint.cancelPick')}
+              </Button>
+            </div>
+          ) : (
+            tree.length > 0 && (
+              <p className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-background/80 px-2 py-1 text-3xs text-muted-foreground">
+                {t('designer.model3d.viewer.pickHint')}
+              </p>
+            )
+          )}
         </div>
         <aside className="flex w-80 shrink-0 flex-col border-l border-border max-[600px]:h-64 max-[600px]:w-full max-[600px]:border-l-0 max-[600px]:border-t">
           <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
@@ -158,14 +209,25 @@ function Model3DViewerBody({
                   settings={settings}
                   boundKeys={boundKeys}
                   highlight={highlight}
-                  onHighlight={setHighlight}
+                  onHighlight={select}
                   onConfigChange={onConfigChange}
                 />
               )}
             </div>
           </ScrollArea>
           {selectedPart ? (
-            <ScrollArea className="max-h-[45%] shrink-0">
+            <ScrollArea className="max-h-[55%] shrink-0">
+              <Model3DJointControls
+                key={`joint-${selectedPart.key}`}
+                part={selectedPart}
+                tree={tree}
+                settings={settings}
+                picking={picking}
+                onPickingChange={setPicking}
+                test={test}
+                onTestChange={setTest}
+                onConfigChange={onConfigChange}
+              />
               <Model3DPartBindings
                 key={selectedPart.key}
                 widget={widget}
@@ -208,130 +270,5 @@ function Model3DViewerBody({
         </aside>
       </div>
     </DialogContent>
-  )
-}
-
-interface PartListProps {
-  parts: Model3DPart[]
-  depth: number
-  settings: Model3DSettings
-  boundKeys: ReadonlySet<string>
-  highlight: string | null
-  onHighlight: (key: string | null) => void
-  onConfigChange: (patch: WidgetConfig) => void
-}
-
-function PartList({ parts, ...rest }: PartListProps) {
-  return (
-    <ul role={rest.depth === 0 ? 'tree' : 'group'} className="space-y-px">
-      {parts.map((part) => (
-        <PartRow key={part.key} part={part} {...rest} />
-      ))}
-    </ul>
-  )
-}
-
-function PartRow({
-  part,
-  depth,
-  settings,
-  boundKeys,
-  highlight,
-  onHighlight,
-  onConfigChange,
-}: { part: Model3DPart } & Omit<PartListProps, 'parts'>) {
-  const { t } = useTranslation()
-  // Assemblies start open two levels deep.
-  const [expanded, setExpanded] = useState(depth < 2)
-  const style = settings.parts[part.key] ?? {}
-  const hidden = style.visible === false
-  const selected = highlight === part.key
-  const name = part.name
-  const setStyle = (patch: { visible?: boolean; color?: string }) =>
-    onConfigChange({ parts: withPartStyle(settings.parts, part.key, patch) })
-  return (
-    <li role="treeitem" aria-expanded={part.children.length ? expanded : undefined} aria-selected={selected}>
-      <div
-        className={cn(
-          'flex h-7 items-center gap-0.5 rounded-md pr-1 text-xs',
-          selected ? 'bg-primary/10 text-primary' : 'hover:bg-muted',
-          hidden && 'text-muted-foreground',
-        )}
-        style={{ paddingLeft: depth * 12 }}
-      >
-        {part.children.length ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="h-6 w-6"
-            aria-label={t(expanded ? 'designer.model3d.viewer.collapse' : 'designer.model3d.viewer.expand', { name })}
-            onClick={() => setExpanded((value) => !value)}
-          >
-            {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-          </Button>
-        ) : (
-          <span className="w-6 shrink-0" />
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          className={cn(
-            'h-6 min-w-0 flex-1 justify-start px-1 text-xs font-normal shadow-none',
-            hidden && 'line-through',
-          )}
-          title={name}
-          onClick={() => onHighlight(selected ? null : part.key)}
-        >
-          <span className="truncate">{name}</span>
-          {boundKeys.has(part.key) && (
-            <Link2 size={11} className="shrink-0 text-primary" aria-label={t('designer.model3d.binding.bound')} />
-          )}
-        </Button>
-        <input
-          type="color"
-          aria-label={t('designer.model3d.viewer.partColor', { name })}
-          value={style.color ?? '#b8bfcc'}
-          onChange={(event) => setStyle({ color: event.target.value })}
-          className={cn(
-            'h-5 w-5 shrink-0 cursor-pointer rounded border border-border bg-transparent p-0',
-            !style.color && 'opacity-40',
-          )}
-        />
-        {style.color && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="h-6 w-6"
-            aria-label={t('designer.model3d.viewer.resetPart', { name })}
-            onClick={() => setStyle({ color: undefined })}
-          >
-            <RotateCcw size={11} />
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          className="h-6 w-6"
-          aria-label={t(hidden ? 'designer.model3d.viewer.showPart' : 'designer.model3d.viewer.hidePart', { name })}
-          onClick={() => setStyle({ visible: hidden })}
-        >
-          {hidden ? <EyeOff size={12} /> : <Eye size={12} />}
-        </Button>
-      </div>
-      {expanded && part.children.length > 0 && (
-        <PartList
-          parts={part.children}
-          depth={depth + 1}
-          settings={settings}
-          boundKeys={boundKeys}
-          highlight={highlight}
-          onHighlight={onHighlight}
-          onConfigChange={onConfigChange}
-        />
-      )}
-    </li>
   )
 }

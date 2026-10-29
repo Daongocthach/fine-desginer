@@ -153,6 +153,34 @@ describe('model part tools', () => {
     expect(draft.pendingTags.get(open.tagId)).toMatchObject({ name: 'V1_Open' });
   });
 
+  it('simulates travel along an axis with a motion time', async () => {
+    const { draft, tools } = setup();
+    await runTool(
+      'simulate_model_parts',
+      {
+        widgetId: 'm3d',
+        parts: [
+          { part: 'Fan', property: 'move', axis: 'x', motionTime: 0.8, tagName: 'Cyl_Stroke', simulation: { mode: 'sine', min: 0, max: 30, periodMs: 6000 } },
+        ],
+      },
+      tools,
+    );
+    const operation = draft.tagOperations[0];
+    expect(operation.type === 'CREATE_TAG' && operation.tag).toMatchObject({ dataType: 'FLOAT', unit: '%' });
+    const widget = draft.widget('m3d');
+    const [binding] = widget.bindings ?? [];
+    expect(binding.property).toMatch(/^part_[\d_]+_move$/);
+    const key = binding.property.slice(5, -5).replaceAll('_', '/');
+    expect(widget.config?.parts).toEqual({ [key]: { axis: 'x', motionTime: 0.8 } });
+    await expect(
+      runTool(
+        'simulate_model_parts',
+        { widgetId: 'm3d', parts: [{ part: 'Fan', property: 'angle', axis: 'w', tagName: 'Fan_Tilt', simulation: { mode: 'constant', value: 10 } }] },
+        tools,
+      ),
+    ).rejects.toThrow('"axis"');
+  });
+
   it('needs exactly one simulator connection unless one is named', async () => {
     const item = { widgetId: 'm3d', parts: [{ part: 'Fan', property: 'spin', tagName: 'Fan_Speed', simulation: { mode: 'constant', value: 90 } }] };
     await expect(runTool('simulate_model_parts', item, setup({ simulators: 0 }).tools)).rejects.toThrow('chưa có kết nối SIMULATOR');

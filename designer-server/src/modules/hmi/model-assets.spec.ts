@@ -254,9 +254,11 @@ describe('ModelAssetsService', () => {
       await uploads.putChunk(projectId, uploadId, 1, stl.subarray(chunkSize), 'user-1');
       await uploads.putChunk(projectId, uploadId, 0, stl.subarray(0, chunkSize), 'user-1');
       const asset = await finish(uploadId, 'user-1');
-      expect(asset).toMatchObject({ kind: 'MODEL3D', mimeType: 'model/stl', name: 'big.stl', size: stl.length });
+      // Stored as GLB: every corner of the blank STL welds to one vertex.
+      expect(asset).toMatchObject({ kind: 'MODEL3D', mimeType: 'model/gltf-binary', name: 'big.stl', converted: true });
       const stored = await readFile(join(uploadDir, asset.url.slice('/uploads/'.length)));
-      expect(stored.equals(stl)).toBe(true);
+      expect(isValidMeshFile('glb', stored)).toBe(true);
+      expect(stored.length).toBeLessThan(stl.length / 5);
       expect(emit).toHaveBeenCalledWith({ projectId, scope: 'library' });
       // Completing again reports the same asset; the chunks are gone and no more are taken.
       expect(uploads.complete(projectId, uploadId, 'medium', 'user-1')).toEqual({ status: 'done', asset });

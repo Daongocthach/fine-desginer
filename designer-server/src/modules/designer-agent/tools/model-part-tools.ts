@@ -36,6 +36,9 @@ interface FlatPart {
 }
 
 const SIMULATION_MODES = ['constant', 'sine', 'sawtooth', 'toggle'] as const;
+const PART_AXES = ['x', 'y', 'z'] as const;
+/** Longest part motion time (seconds), as in the designer. */
+const MAX_MOTION_TIME = 60;
 const RULE_OPERATORS = ['==', '!=', '>', '>=', '<', '<='] as const;
 
 function flatten(parts: ModelPart[], parent = ''): FlatPart[] {
@@ -81,7 +84,7 @@ function findPart(parts: FlatPart[], ref: string): FlatPart {
 
 /**
  * Binding property of a MODEL_3D part: `property` is either a full
- * `part_<key>_<value>` name or one of color/visible/angle/spin with `part`.
+ * `part_<key>_<value>` name or one of color/visible/angle/spin/move with `part`.
  */
 export async function modelPartBinding(
   context: AgentToolContext,
@@ -134,7 +137,35 @@ function defaultRules(property: ModelPartProperty, dataType: string): Record<str
   if (property === 'color') return { rules: [{ op: '==', value: true, result: '#16a34a' }], defaultResult: '#9ca3af' };
   if (property === 'spin') return { rules: [{ op: '==', value: true, result: 180 }], defaultResult: 0 };
   if (property === 'angle') return { rules: [{ op: '==', value: true, result: 90 }], defaultResult: 0 };
+  if (property === 'move') return { rules: [{ op: '==', value: true, result: 20 }], defaultResult: 0 };
   return {};
+}
+
+const PART_UNITS: Partial<Record<ModelPartProperty, string>> = { spin: 'deg/s', angle: 'deg', move: '%' };
+
+/** `{axis?, motionTime?}` of a part binding item: the motion axis and easing time of angle/spin/move. */
+export function partMotionStyle(item: ToolArgs): { axis?: (typeof PART_AXES)[number]; motionTime?: number } {
+  const axis = item.axis === undefined ? undefined : oneOf(item, 'axis', PART_AXES, 'y');
+  const motionTime = optNumber(item, 'motionTime', { min: 0, max: MAX_MOTION_TIME });
+  return { ...(axis ? { axis } : {}), ...(motionTime !== undefined ? { motionTime } : {}) };
+}
+
+/** Writes a part's motion axis/time into `config.parts`, as the designer's part inspector does. */
+export function applyPartMotionStyle(
+  widget: ScreenDesignWidgetDto,
+  property: string,
+  style: ReturnType<typeof partMotionStyle>,
+) {
+  const parsed = parsePartBindingProperty(property);
+  if (!parsed || !Object.keys(style).length) return;
+  const config = (widget.config ??= {}) as Record<string, unknown>;
+  const parts = { ...((config.parts as Record<string, Record<string, unknown>> | undefined) ?? {}) };
+  const next: Record<string, unknown> = { ...parts[parsed.key], ...style };
+  if (next.axis === 'y') delete next.axis;
+  if (!next.motionTime) delete next.motionTime;
+  if (Object.keys(next).length) parts[parsed.key] = next;
+  else delete parts[parsed.key];
+  config.parts = parts;
 }
 
 /** `config.simulation` of a SIMULATOR tag (see datasources/tag-simulation.ts). */
@@ -219,8 +250,8 @@ export const MODEL_PART_TOOLS: AgentTool[] = [
     name: 'simulate_model_parts',
     kind: 'propose',
     description:
-      'Simulate parts of a MODEL_3D widget: creates one SIMULATOR tag per item and binds it to the part (spin deg/s for motors/fans, angle deg, color, visible). Only parts the user asked to simulate. simulation.mode constant|sine|sawtooth|toggle; BOOL tags get default rules (color running green/grey, spin 180 deg/s) unless rules are given.',
-    args: '{widgetId,datasourceId?,parts:[{part,property,tagName,dataType?,unit?,simulation:{mode,min?,max?,periodMs?,value?},rules?:[{op,value,result}],defaultResult?}]}',
+      'Simulate parts of a MODEL_3D widget, including motion: creates one SIMULATOR tag per item and binds it to the part (spin deg/s for motors/fans/rollers, angle deg for arms/valves/doors, move = travel in % of the model\'s largest dimension for cylinders/lifts/sliding doors/carriages, color, visible). axis x|y|z (part frame, default y) is the turn/travel axis; motionTime (s) eases angle/move to new values. Children follow their parent part, so a robot arm is one item per joint. Only parts the user asked to simulate. simulation.mode constant|sine|sawtooth|toggle (sine/sawtooth for back-and-forth strokes); BOOL tags get default rules (color running green/grey, spin 180 deg/s, angle 90, move 20 %) unless rules are given.',
+    args: '{widgetId,datasourceId?,parts:[{part,property,tagName,axis?,motionTime?,dataType?,unit?,simulation:{mode,min?,max?,periodMs?,value?},rules?:[{op,value,result}],defaultResult?}]}',
     async run(args, context) {
       const widget = context.draft.widget(reqString(args, 'widgetId', 200));
       const items = objectList(args, 'parts', 100);
@@ -238,6 +269,7 @@ export const MODEL_PART_TOOLS: AgentTool[] = [
         unit?: string;
         simulation: Record<string, unknown>;
         transform: Record<string, unknown>;
+        style: ReturnType<typeof partMotionStyle>;
       }[] = [];
       const errors: string[] = [];
       for (const [index, item] of items.entries()) {
@@ -254,9 +286,10 @@ export const MODEL_PART_TOOLS: AgentTool[] = [
             property,
             name,
             dataType,
-            unit: optString(item, 'unit', 50) ?? (value === 'spin' ? 'deg/s' : value === 'angle' ? 'deg' : undefined),
+            unit: optString(item, 'unit', 50) ?? PART_UNITS[value],
             simulation: simulationConfig(item.simulation, `parts[${index}]`),
             transform: item.rules !== undefined ? bindingTransform(item) : defaultRules(value, dataType),
+            style: partMotionStyle(item),
           });
         } catch (error) {
           if (!(error instanceof BadRequestException)) throw error;
@@ -282,6 +315,7 @@ export const MODEL_PART_TOOLS: AgentTool[] = [
           },
         });
         context.draft.bind(widget.id!, item.property, tagId, 'READ', item.transform);
+        applyPartMotionStyle(widget, item.property, item.style);
         created.push({ tag: item.name, property: item.property });
       }
       return { datasource: source.name, created };
