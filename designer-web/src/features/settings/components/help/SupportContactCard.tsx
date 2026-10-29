@@ -13,7 +13,7 @@ export function SupportContactCard() {
     <Card className="flex min-w-0 flex-col gap-4 p-5 sm:flex-row sm:items-center">
       <span
         aria-hidden="true"
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-warning/10 text-warning"
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning"
       >
         <MessageCircleMore size={24} />
       </span>

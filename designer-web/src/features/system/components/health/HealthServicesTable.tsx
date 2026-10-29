@@ -34,7 +34,7 @@ export function HealthServicesTable({ rows }: { rows: HealthServiceRow[] }) {
   const headClassName = 'py-3.5 px-4 font-semibold text-foreground/80 whitespace-nowrap bg-muted/50'
 
   return (
-    <div className="bg-card border border-border rounded-xl shadow-xs overflow-hidden">
+    <div className="bg-card border border-border rounded-lg overflow-hidden">
       <Table className="min-w-[760px]">
         <TableHeader>
           <TableRow className="hover:bg-transparent">

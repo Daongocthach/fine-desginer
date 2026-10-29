@@ -9,11 +9,9 @@ const chipVariants = cva(
   {
     variants: {
       variant: {
-        default:
-          'border-border/80 bg-secondary/80 text-secondary-foreground hover:bg-secondary hover:border-border shadow-xs',
+        default: 'border-border/80 bg-secondary/80 text-secondary-foreground hover:bg-secondary hover:border-border',
         primary: 'border-primary/20 bg-primary/10 text-primary hover:bg-primary/20 hover:border-primary/40',
-        outline:
-          'border-border/80 bg-background/80 text-foreground hover:bg-accent hover:text-accent-foreground shadow-xs',
+        outline: 'border-border/80 bg-background/80 text-foreground hover:bg-accent hover:text-accent-foreground',
         secondary: 'border-transparent bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground',
         success: 'border-success/25 bg-success/10 text-success hover:bg-success/20',
         warning: 'border-warning/25 bg-warning/10 text-warning hover:bg-warning/20',
@@ -26,7 +24,7 @@ const chipVariants = cva(
         lg: 'h-8 rounded-xl px-3 text-sm',
       },
       selected: {
-        true: 'ring-1 ring-primary border-primary bg-primary/15 text-primary shadow-xs font-semibold',
+        true: 'ring-1 ring-primary border-primary bg-primary/15 text-primary font-semibold',
       },
       pill: {
         true: 'rounded-full',

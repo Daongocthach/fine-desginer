@@ -34,7 +34,7 @@ export function ProjectsGrid({ projects, canOpenDesigner, onAction }: ProjectsGr
           <Card
             key={project.id}
             className={cn(
-              'overflow-hidden hover:border-primary/40 transition-all flex flex-col group shadow-sm bg-card border border-border',
+              'overflow-hidden hover:border-primary/40 transition-colors flex flex-col group bg-card border border-border',
               canOpenDesigner && 'cursor-pointer',
             )}
             onClick={(event) => open.onClick(event, project)}
@@ -83,14 +83,14 @@ export function ProjectsGrid({ projects, canOpenDesigner, onAction }: ProjectsGr
               </div>
 
               <div className="mt-4 pt-3 border-t border-border grid grid-cols-2 gap-2 text-center text-xs">
-                <div className="bg-muted/50 border border-border dark:border-transparent rounded-xl p-2">
+                <div className="bg-muted/50 border border-border dark:border-transparent rounded-lg p-2">
                   <div className="flex items-center justify-center gap-1.5 text-muted-foreground text-2xs mb-0.5">
                     <Layers size={13} aria-hidden="true" />
                     <span>{t('projects.columns.screens')}</span>
                   </div>
                   <strong className="text-sm text-foreground">{project._count?.screens ?? 0}</strong>
                 </div>
-                <div className="bg-muted/50 border border-border dark:border-transparent rounded-xl p-2">
+                <div className="bg-muted/50 border border-border dark:border-transparent rounded-lg p-2">
                   <div className="flex items-center justify-center gap-1.5 text-muted-foreground text-2xs mb-0.5">
                     <Tag size={13} aria-hidden="true" />
                     <span>{t('projects.columns.tags')}</span>

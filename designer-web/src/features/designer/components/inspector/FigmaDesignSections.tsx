@@ -495,7 +495,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
               className={cn(
                 'h-7 flex-1 transition-all active:scale-100',
                 mode === 'flex' && direction === 'row' && !wrap
-                  ? 'bg-primary/10 text-primary border border-primary/25 font-semibold shadow-2xs hover:bg-primary/10 hover:text-primary'
+                  ? 'bg-primary/10 text-primary border border-primary/25 font-semibold hover:bg-primary/10 hover:text-primary'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
               )}
             >
@@ -510,7 +510,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
               className={cn(
                 'h-7 flex-1 transition-all active:scale-100',
                 mode === 'flex' && direction === 'column'
-                  ? 'bg-primary/10 text-primary border border-primary/25 font-semibold shadow-2xs hover:bg-primary/10 hover:text-primary'
+                  ? 'bg-primary/10 text-primary border border-primary/25 font-semibold hover:bg-primary/10 hover:text-primary'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
               )}
             >
@@ -525,7 +525,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
               className={cn(
                 'h-7 flex-1 transition-all active:scale-100',
                 mode === 'flex' && wrap
-                  ? 'bg-primary/10 text-primary border border-primary/25 font-semibold shadow-2xs hover:bg-primary/10 hover:text-primary'
+                  ? 'bg-primary/10 text-primary border border-primary/25 font-semibold hover:bg-primary/10 hover:text-primary'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
               )}
             >
@@ -540,7 +540,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
               className={cn(
                 'h-7 flex-1 transition-all active:scale-100',
                 mode === 'grid'
-                  ? 'bg-primary/10 text-primary border border-primary/25 font-semibold shadow-2xs hover:bg-primary/10 hover:text-primary'
+                  ? 'bg-primary/10 text-primary border border-primary/25 font-semibold hover:bg-primary/10 hover:text-primary'
                   : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
               )}
             >
@@ -700,7 +700,7 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
                     className={cn(
                       'h-auto rounded p-0 transition-all active:scale-100',
                       active
-                        ? 'bg-primary/15 text-primary border border-primary/40 shadow-2xs hover:bg-primary/15 hover:text-primary'
+                        ? 'bg-primary/15 text-primary border border-primary/40 hover:bg-primary/15 hover:text-primary'
                         : 'text-muted-foreground/60 hover:bg-muted/60 hover:text-foreground',
                     )}
                   >

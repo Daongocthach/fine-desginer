@@ -32,7 +32,7 @@ export function AuditLogFilters({
   const filtered = Boolean(query) || category !== 'ALL' || severity !== 'ALL'
 
   return (
-    <div className="bg-card border border-border rounded-xl p-4 space-y-3 shadow-xs">
+    <div className="bg-card border border-border rounded-lg p-4 space-y-3">
       <div className="flex flex-col md:flex-row gap-3 md:items-end justify-between">
         <SearchField
           value={query}

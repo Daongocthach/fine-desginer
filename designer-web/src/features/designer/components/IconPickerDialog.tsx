@@ -294,7 +294,7 @@ function IconPickerBody({
   }
 
   return (
-    <DialogContent className="flex h-[88vh] max-h-[820px] w-[min(1140px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:rounded-2xl">
+    <DialogContent className="flex h-[88vh] max-h-[820px] w-[min(1140px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:rounded-xl">
       <DialogHeader className="border-b border-border/80 bg-muted/20 px-6 py-4">
         <DialogTitle className="text-base font-semibold text-foreground">
           {scada ? t('designer.palette.iconDialog.scadaTitle') : t('designer.palette.iconDialog.title')}

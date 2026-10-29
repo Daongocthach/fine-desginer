@@ -33,10 +33,10 @@ export function UserMenu({ onLogout }: { onLogout: () => void }) {
         onClick={() => setOpen((current) => !current)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="h-auto w-full justify-between p-2 font-normal text-left hover:bg-muted active:scale-100"
+        className="h-auto w-full justify-between p-2 text-left font-normal"
       >
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-primary border border-primary/50 text-primary-foreground flex items-center justify-center font-semibold text-xs tracking-wider shadow-sm">
+          <div className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-secondary font-mono text-xs font-semibold text-foreground">
             {getInitials(displayName)}
           </div>
           <div className="flex flex-col">
@@ -52,7 +52,7 @@ export function UserMenu({ onLogout }: { onLogout: () => void }) {
       {open && (
         <div
           role="menu"
-          className="absolute bottom-16 left-3 right-3 bg-popover border border-border rounded-md shadow-xl py-1 z-50 text-sm"
+          className="absolute bottom-16 left-3 right-3 z-50 rounded-lg border border-border bg-popover py-1 text-sm shadow-lg"
         >
           <Link
             to={ROUTES.profile}
@@ -71,7 +71,7 @@ export function UserMenu({ onLogout }: { onLogout: () => void }) {
               setOpen(false)
               onLogout()
             }}
-            className="h-auto w-full justify-start gap-2.5 rounded-none px-3.5 py-2 font-normal text-destructive hover:bg-destructive/10 hover:text-destructive active:scale-100"
+            className="h-auto w-full justify-start gap-2.5 rounded-none px-3.5 py-2 font-normal text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
             <LogOut size={16} />
             <span>{t('common.logout')}</span>

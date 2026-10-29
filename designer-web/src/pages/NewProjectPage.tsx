@@ -49,7 +49,7 @@ export default function NewProjectPage() {
       <form
         onSubmit={(event) => void onSubmit(event)}
         noValidate
-        className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm"
+        className="mx-auto max-w-2xl space-y-5 rounded-lg border border-border bg-card p-6"
       >
         <FormErrorAlert message={errors.root?.server?.message} />
         <Input

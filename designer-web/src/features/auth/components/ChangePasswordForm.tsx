@@ -61,7 +61,7 @@ export function ChangePasswordForm() {
   return (
     <form
       onSubmit={(event) => void onSubmit(event)}
-      className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm"
+      className="space-y-5 rounded-lg border border-border bg-card p-6"
       noValidate
     >
       <div>

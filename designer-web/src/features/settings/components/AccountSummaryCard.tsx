@@ -25,7 +25,7 @@ export function AccountSummaryCard({ className }: { className?: string }) {
         <Link to={ROUTES.profile}>
           <span
             aria-hidden="true"
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-bold tracking-wide text-primary-foreground shadow-sm"
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary font-mono text-lg font-semibold text-foreground"
           >
             {initials || <UserIcon size={24} />}
           </span>

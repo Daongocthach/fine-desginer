@@ -397,7 +397,7 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
   if (!publication || !snapshot) {
     return (
       <main className="grid h-screen place-items-center bg-background p-6">
-        <section className="max-w-md rounded-md border bg-card p-6 text-center shadow-sm">
+        <section className="max-w-md rounded-lg border bg-card p-6 text-center">
           <h1 className="text-lg font-semibold">{t('runtime.notPublishedTitle')}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{t('runtime.notPublishedDescription')}</p>
         </section>

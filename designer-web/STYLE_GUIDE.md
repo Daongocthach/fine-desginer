@@ -16,13 +16,13 @@ Chữ: font sans là Inter, mono là JetBrains Mono (`font-mono`, `var(--font-mo
 
 ESLint (`no-restricted-syntax` trong `eslint.config.js`) chặn màu palette/hex/white, cỡ chữ và bo góc tuỳ ý, các font trên và thẻ `<button>` trần ngoài `common/components/ui`.
 
-Bo góc dùng class Tailwind (`rounded-*`), không dùng giá trị tùy ý như `rounded-[8px]`. Token `--radius` trong `src/styles/globals.css` là `0.5rem`, nên thang bo góc trùng mặc định Tailwind: `rounded-sm` 4px, `rounded-md` 6px, `rounded-lg` 8px, `rounded-xl` 12px, `rounded-2xl` 16px.
+Bo góc dùng class Tailwind (`rounded-*`), không dùng giá trị tùy ý như `rounded-[8px]`. Phong cách app là **công nghiệp tối giản** (gần ISA-101): bề mặt xám trung tính (theme tối là graphite, không phải navy), góc gọn, không bóng đổ trên control, màu chỉ dùng cho trạng thái và mục đang chọn. Token `--radius` trong `src/styles/globals.css` là `0.375rem`, thang bo góc: `rounded-sm` 2px, `rounded-md` 4px, `rounded-lg` 6px, `rounded-xl` 8px, `rounded-2xl` 10px.
 
 | Thành phần                                         | Bo góc                       |
 | -------------------------------------------------- | ---------------------------- |
-| Button, Input, Select, Textarea, NumberInput, Card | rounded-lg (8px)             |
-| Badge (`Badge`, `DetailBadge`)                     | rounded-lg (8px) hoặc pill   |
-| Ảnh UI (thumbnail, preview, ô ảnh đính kèm)        | rounded-lg (8px)             |
+| Button, Input, Select, Textarea, NumberInput, Card | rounded-lg (6px)             |
+| Badge (`Badge`, `DetailBadge`)                     | rounded-lg (6px) hoặc pill   |
+| Ảnh UI (thumbnail, preview, ô ảnh đính kèm)        | rounded-lg (6px)             |
 | Dialog, AlertDialog                                | rounded-2xl                  |
 | Dropdown/select content                            | rounded-xl; item rounded-lg  |
 | Chip                                               | rounded-lg (size `lg`: rounded-xl) hoặc pill |
@@ -60,7 +60,7 @@ Prop error cung cấp trạng thái invalid và thông báo field. Lỗi server 
 
 ## Bố cục, trạng thái và theme
 
-Form/toolbar/dialog mặc định h-9; sidebar và inspector dày đặc có thể dùng h-8, text-xs. Mọi kích thước Button, Input, Select, Textarea, Card và Badge đều bo rounded-lg (8px): không ghi đè bằng rounded-md/xl/2xl, `rounded-[...]` hay màu riêng (bg-blue-*, text-white) trên Button; chọn variant/size thay vì className. Ngoại lệ: rounded-none/-l/-r cho nhóm nút liền nhau, rounded-full cho avatar và tay nắm trên canvas. Tránh thay toàn bộ kích thước mặc định chỉ để giải quyết một layout cục bộ.
+Form/toolbar/dialog mặc định h-9; sidebar và inspector dày đặc có thể dùng h-8, text-xs. Mọi kích thước Button, Input, Select, Textarea, Card và Badge đều bo rounded-lg (6px): không ghi đè bằng rounded-md/xl/2xl, `rounded-[...]` hay màu riêng (bg-blue-*, text-white) trên Button; chọn variant/size thay vì className. Ngoại lệ: rounded-none/-l/-r cho nhóm nút liền nhau, rounded-full cho avatar và tay nắm trên canvas. Tránh thay toàn bộ kích thước mặc định chỉ để giải quyết một layout cục bộ.
 
 Dùng LoadingState, EmptyState, ErrorBanner, RouteFallback và data-table primitives có sẵn. Kiểm tra loading, empty, error, disabled, focus và selected; không chỉ kiểm tra dữ liệu thành công. Giữ focus ring và keyboard behavior của Radix.
 
@@ -82,18 +82,18 @@ Hướng Material Design 3 cho khung trình thiết kế (`src/features/designer
 
 | Vai trò M3 | Token | Giá trị |
 | --- | --- | --- |
-| Primary / On primary | `primary` / `primary-foreground` | `#2563eb` / `#ffffff` |
+| Primary / On primary | `primary` / `primary-foreground` | `#1b62d1` / `#ffffff` |
 | Primary container (nền mục chọn) | `bg-primary/8` – `bg-primary/10` | ≈ `#eff6ff` |
-| Background (vùng làm việc) | `background` | `#f5f7fa` |
+| Background (vùng làm việc) | `background` | `#eceff2` |
 | Surface (header, menu, sidebar, card) | `card` | `#ffffff` |
-| Surface container (canvas workspace, chip, thumbnail) | `muted`, `secondary` | `#f1f4f9` |
-| Surface container high (hover) | `accent` | `#e8edf5` |
-| On surface / On surface variant | `foreground` / `muted-foreground` | `#182230` / `#64748b` |
-| Outline (viền input) | `input` | `#d8e0ea` |
-| Outline variant (viền panel, card, divider) | `border` | `#e2e8f0` |
-| Ruler, status bar | `field-hover` | `#f8fafc` |
-| Error | `destructive` | `#dc2626` |
-| Success / Warning | `success` / `warning` | `#15803d` / `#b45309` |
+| Surface container (canvas workspace, chip, thumbnail) | `muted`, `secondary` | `#f1f3f5` |
+| Surface container high (hover) | `accent` | `#e3e7eb` |
+| On surface / On surface variant | `foreground` / `muted-foreground` | `#161a1f` / `#5a6470` |
+| Outline (viền input) | `input` | `#c4ccd4` |
+| Outline variant (viền panel, card, divider) | `border` | `#d6dce2` |
+| Ruler, status bar | `field-hover` | `#f6f7f9` |
+| Error | `destructive` | `#c62828` |
+| Success / Warning | `success` / `warning` | `#1b7f3b` / `#a85a00` |
 
 Success và warning đậm hơn bảng M3 gốc (`#16a34a`, `#d97706`) một bậc để chữ `text-success`/`text-warning` trên nền trắng đạt tương phản AA. Theme tối giữ bộ token `.dark` hiện có; nội dung canvas dùng `hmi-*`, không theo theme app.
 

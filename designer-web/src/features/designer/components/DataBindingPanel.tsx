@@ -454,7 +454,7 @@ const BindingCard = memo(function BindingCard({
   ]
 
   return (
-    <li className="group space-y-1.5 rounded-lg border border-border/80 bg-card p-2 shadow-xs transition-colors hover:border-border">
+    <li className="group space-y-1.5 rounded-lg border border-border/80 bg-card p-2 transition-colors hover:border-border">
       <ForceValueDialog
         open={forceDialogOpen}
         tagName={tagName}
