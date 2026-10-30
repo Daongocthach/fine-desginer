@@ -4,7 +4,16 @@ import type { Datasource } from '../types'
 import { toConnectionFormValues, toCreateDatasourcePayload, toUpdateDatasourcePayload } from './connection.mapper'
 
 /** Fields only MQTT uses, left empty. */
-const noBroker = { username: '', password: '', qos: '0' } as const
+const noBroker = {
+  username: '',
+  password: '',
+  qos: '0',
+  clientId: '',
+  persistentSession: false,
+  willTopic: '',
+  willPayload: 'offline',
+  willRetain: false,
+} as const
 
 const existing: Datasource[] = [
   {
@@ -29,12 +38,11 @@ describe('connection form schema', () => {
       username: ' plant ',
     })
     expect(result).toEqual({
+      ...noBroker,
       protocol: 'MQTT',
       name: 'Broker',
       endpoint: 'mqtt://broker:1883',
       username: 'plant',
-      password: '',
-      qos: '0',
     })
   })
 
@@ -95,13 +103,32 @@ describe('connection payload mapping', () => {
   it('sends the broker login and QoS of MQTT connections, the password only when typed', () => {
     expect(
       toCreateDatasourcePayload(
-        { protocol: 'MQTT', name: 'Broker', endpoint: 'mqtt://b:1883', username: ' plant ', password: 's3', qos: '1' },
+        {
+          ...noBroker,
+          protocol: 'MQTT',
+          name: 'Broker',
+          endpoint: 'mqtt://b:1883',
+          username: ' plant ',
+          password: 's3',
+          qos: '1',
+        },
         5,
       ).config,
-    ).toEqual({ endpoint: 'mqtt://b:1883', username: 'plant', password: 's3', qos: 1 })
+    ).toEqual({
+      endpoint: 'mqtt://b:1883',
+      username: 'plant',
+      password: 's3',
+      qos: 1,
+      clientId: '',
+      cleanSession: true,
+      will: null,
+    })
     expect(
       toUpdateDatasourcePayload({ protocol: 'MQTT', name: 'Broker', endpoint: 'mqtt://b:1883', ...noBroker }),
-    ).toEqual({ name: 'Broker', config: { endpoint: 'mqtt://b:1883', username: '', qos: 0 } })
+    ).toEqual({
+      name: 'Broker',
+      config: { endpoint: 'mqtt://b:1883', username: '', qos: 0, clientId: '', cleanSession: true, will: null },
+    })
   })
 
   it('never sends the protocol when editing', () => {
@@ -132,6 +159,50 @@ describe('connection payload mapping', () => {
         { ...existing[0], type: 'MQTT', config: { endpoint: 'mqtt://b', username: 'plant', qos: 1 } },
         'MQTT',
       ),
-    ).toEqual({ protocol: 'MQTT', name: 'Line 1', endpoint: 'mqtt://b', username: 'plant', password: '', qos: '1' })
+    ).toEqual({ ...noBroker, protocol: 'MQTT', name: 'Line 1', endpoint: 'mqtt://b', username: 'plant', qos: '1' })
+  })
+
+  it('sends the client ID, persistent session and Last Will of MQTT connections', () => {
+    const config = toUpdateDatasourcePayload({
+      ...noBroker,
+      protocol: 'MQTT',
+      name: 'Broker',
+      endpoint: 'mqtt://b',
+      clientId: ' fine-1 ',
+      persistentSession: true,
+      willTopic: 'fine/status',
+      willRetain: true,
+    }).config
+    expect(config).toMatchObject({
+      clientId: 'fine-1',
+      cleanSession: false,
+      will: { topic: 'fine/status', payload: 'offline', retain: true },
+    })
+    expect(
+      toConnectionFormValues(
+        {
+          ...existing[0],
+          type: 'MQTT',
+          config: {
+            endpoint: 'mqtt://b',
+            clientId: 'fine-1',
+            cleanSession: false,
+            will: { topic: 'x', payload: 'down' },
+          },
+        },
+        'MQTT',
+      ),
+    ).toMatchObject({ clientId: 'fine-1', persistentSession: true, willTopic: 'x', willPayload: 'down' })
+  })
+
+  it('needs a client ID for a persistent session', () => {
+    const result = createConnectionSchema([]).safeParse({
+      ...noBroker,
+      protocol: 'MQTT',
+      name: 'Broker',
+      endpoint: 'mqtt://b',
+      persistentSession: true,
+    })
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['clientId'])
   })
 })

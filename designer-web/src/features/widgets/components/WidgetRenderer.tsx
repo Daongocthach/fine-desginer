@@ -26,6 +26,7 @@ import { findWriteBinding, isBindingWritable, isWritableControl, toTagWriteValue
 import { isActiveState, widgetShadow } from '../utils/widget-values.utils'
 import { withoutInvalidScadaBindings } from '../utils/scada-symbol-render.utils'
 import { widgetBlinkPeriod, widgetMotionTransform } from '../utils/widget-motion.utils'
+import { hmiThemeVars } from '../utils/hmi-theme.utils'
 import { getWidgetComponent } from './widget-registry'
 import { AUTH_ACTION_TYPES } from '../constants/runtime-auth.constants'
 import { useRuntimeAuth } from '../hooks/useRuntimeAuth'
@@ -172,6 +173,8 @@ function WidgetRendererComponent({
   const componentOnNavigate =
     actionEnabled && legacyNavigationWidget ? () => undefined : popupButton ? onOpenPopup : onNavigate
   const executeClickAction = () => events.dispatch('CLICK')
+  const partClickEnabled = Boolean(runtime && events.chains.PART_CLICK.length && effectiveConfig.disabled !== true)
+  const dispatchPartClick = (partKey: string) => events.dispatch('PART_CLICK', { targetId: partKey })
   const shownValue = write.pending ? write.pendingValue : resolvedValue
   // `fine.writeTag` of an HTML widget: only tags its code names for writing, with the widget's confirmation.
   const htmlWriteTag: HtmlTagWriter | undefined =
@@ -211,6 +214,7 @@ function WidgetRendererComponent({
           onClosePopup,
           onValueChange,
           writePending: onValueChange ? write.writing : undefined,
+          onPartClick: partClickEnabled ? dispatchPartClick : undefined,
         })
       : null
   const content = linked ? (
@@ -280,6 +284,7 @@ function WidgetRendererComponent({
         transform: [motion, flip].filter(Boolean).join(' ') || undefined,
         transition: motion ? 'transform 0.3s ease' : undefined,
         ['--hmi-blink-period' as string]: blinkPeriod !== undefined ? `${blinkPeriod}ms` : undefined,
+        ...hmiThemeVars(config.hmiTheme),
       },
     },
     createElement(WidgetLocaleContext.Provider, { value: locale }, content),

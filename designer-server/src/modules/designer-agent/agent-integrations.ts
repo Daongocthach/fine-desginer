@@ -66,6 +66,19 @@ export class AgentIntegrations {
     };
   }
 
+  /** Joint detection of project models through the model asset service, resolved lazily. */
+  modelJoints(projectId: string): AgentToolContext['modelJoints'] {
+    const moduleRef = this.moduleRef;
+    if (!moduleRef) return undefined;
+    return async (ref, parts, base) => {
+      const { ModelAssetsService } =
+        await import('../hmi/model-assets.service');
+      return moduleRef
+        .get(ModelAssetsService, { strict: false })
+        .joints(projectId, ref, parts, base);
+    };
+  }
+
   browser(projectId: string): AgentToolContext['browse'] {
     const moduleRef = this.moduleRef;
     if (!moduleRef) return undefined;

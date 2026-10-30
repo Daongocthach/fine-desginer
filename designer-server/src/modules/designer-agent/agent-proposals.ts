@@ -212,6 +212,7 @@ export class AgentProposals {
       translate: this.integrations.translator(context.screen.projectId),
       explicitTags,
       modelParts: this.integrations.modelParts(context.screen.projectId),
+      modelJoints: this.integrations.modelJoints(context.screen.projectId),
     });
     return { context, base, draft, tools };
   }

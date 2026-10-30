@@ -9,6 +9,49 @@ import { WIDGET_PURPOSES } from './widget-config';
 
 export const WIDGET_LIMIT = 1000;
 
+/**
+ * Widget types of the designer palette (`designer-web` DEFAULT_PALETTE). The
+ * agent adds only these; other catalog rows (KPI card, slider, alarm list, ...)
+ * stay known so widgets of old screens can still be bound and edited.
+ */
+export const PALETTE_WIDGET_TYPES: ReadonlySet<string> = new Set([
+  'POPUP',
+  'PANEL',
+  'TEXT',
+  'IMAGE',
+  'MODEL_3D',
+  'RECTANGLE',
+  'ELLIPSE',
+  'TRIANGLE',
+  'LINE',
+  'ICON',
+  'BUTTON',
+  'SWITCH',
+  'INPUT',
+  'SELECT',
+  'CHECKBOX',
+  'RADIO',
+  'PROGRESS_BAR',
+  'CHART',
+  'REALTIME_TREND',
+  'AREA_CHART',
+  'PIE_CHART',
+  'DONUT_CHART',
+  'SCATTER_CHART',
+  'TAG_TABLE',
+  'DATA_TABLE',
+  'HTML',
+  'GROUP',
+  'POPUP_BUTTON',
+  'PUSH_BUTTON',
+  'TOGGLE_BUTTON',
+  'ROCKER_BUTTON',
+  'NAVIGATION_BUTTON',
+  'LANGUAGE_SELECTOR',
+  'DATETIME',
+  'ALARM_INFO',
+]);
+
 /* ------------------------------------------------------------------ data */
 
 export interface CatalogEntry {
@@ -48,6 +91,15 @@ export async function definitions(
       }),
     );
   return context.cache.get(key) as CatalogEntry[];
+}
+
+/** Catalog types the agent may add: the designer palette ones. */
+export async function paletteDefinitions(
+  context: AgentToolContext,
+): Promise<CatalogEntry[]> {
+  return (await definitions(context)).filter((item) =>
+    PALETTE_WIDGET_TYPES.has(item.type),
+  );
 }
 
 /** Whether the type declares its bindable properties; save validation then rejects any other one, even with an empty list. */

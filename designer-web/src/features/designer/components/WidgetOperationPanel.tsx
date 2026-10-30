@@ -86,9 +86,12 @@ export function WidgetOperationPanel({
         <OperationSection icon={<Box size={14} />} title={t('designer.model3d.canvas.section')}>
           <Model3DPartsPanel
             widget={widget}
+            widgets={widgets}
             projectId={projectId}
             onConfigChange={onConfigChange}
             onBindingsChange={(bindings) => onChange({ bindings })}
+            onActionsChange={(actions) => onChange({ actions })}
+            onOpenCode={onOpenCode}
           />
         </OperationSection>
       )}

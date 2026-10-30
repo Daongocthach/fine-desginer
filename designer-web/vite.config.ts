@@ -2,6 +2,7 @@ import path from 'path'
 import { defineConfig, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { lucideIconChunks } from './vite.lucide-chunks'
 
 /** Hosts allowed through Cloudflare tunnel or ngrok. */
 const allowedHosts = ['.trycloudflare.com', 'staple-film-clinic.ngrok-free.dev', '.ngrok-free.dev']
@@ -32,6 +33,13 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: lucideIconChunks(__dirname),
+      },
     },
   },
   server: {

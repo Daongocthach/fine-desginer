@@ -41,7 +41,7 @@ export type { ProjectSidebarTab }
 /** Project dialogs the header navigation can open; `id` makes each click a new request. */
 export interface ProjectDialogRequest {
   id: number
-  dialog: 'tags' | 'languages' | 'access'
+  dialog: 'languages' | 'access'
 }
 
 export interface DesignerProjectSidebarProps {
@@ -51,6 +51,8 @@ export interface DesignerProjectSidebarProps {
   screenId: string
   tab: ProjectSidebarTab
   dialogRequest?: ProjectDialogRequest | null
+  /** Opens a sidebar tab, e.g. the tag manager asked for by a link. */
+  onShowTab?: (tab: ProjectSidebarTab) => void
   onClose: () => void
   designerPanel: ReactNode
   /** Layout template gallery (see `ProjectTemplatesTab`). */
@@ -70,6 +72,7 @@ export function DesignerProjectSidebar({
   screenId,
   tab,
   dialogRequest,
+  onShowTab,
   onClose,
   designerPanel,
   templatesPanel,
@@ -91,7 +94,6 @@ export function DesignerProjectSidebar({
   const [editing, setEditing] = useState<Screen | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [localizationOpen, setLocalizationOpen] = useState(false)
-  const [dataManagerOpen, setDataManagerOpen] = useState(false)
   const [accessOpen, setAccessOpen] = useState(false)
   const localizationCloseGuardRef = useRef(true)
   const [glossaryFocus, setGlossaryFocus] = useState<GlossaryFocusRequest | null>(null)
@@ -105,8 +107,7 @@ export function DesignerProjectSidebar({
   const [handledIntentKey, setHandledIntentKey] = useState<string | null>(null)
   if (panelIntent && handledIntentKey !== location.key) {
     setHandledIntentKey(location.key)
-    if (panelIntent === 'tags') setDataManagerOpen(true)
-    else if (panelIntent === 'languages') setLocalizationOpen(true)
+    if (panelIntent === 'languages') setLocalizationOpen(true)
     else if (panelIntent === 'access') setAccessOpen(true)
   }
 
@@ -114,18 +115,20 @@ export function DesignerProjectSidebar({
   const [handledDialogRequestId, setHandledDialogRequestId] = useState<number | null>(null)
   if (dialogRequest && handledDialogRequestId !== dialogRequest.id) {
     setHandledDialogRequestId(dialogRequest.id)
-    if (dialogRequest.dialog === 'tags') setDataManagerOpen(true)
-    else if (dialogRequest.dialog === 'languages') setLocalizationOpen(true)
+    if (dialogRequest.dialog === 'languages') setLocalizationOpen(true)
     else setAccessOpen(true)
   }
 
   useEffect(() => {
-    if (!readProjectPanelIntent(location.state)) return
+    const intent = readProjectPanelIntent(location.state)
+    if (!intent) return
+    // The tag manager is a sidebar tab, not a dialog.
+    if (intent === 'tags') onShowTab?.('tags')
     navigate(location.pathname + location.search, {
       replace: true,
       state: null,
     })
-  }, [location, navigate])
+  }, [location, navigate, onShowTab])
 
   const setLocalizationDialogOpen = (open: boolean) => {
     if (!open && !localizationCloseGuardRef.current) {
@@ -315,20 +318,6 @@ export function DesignerProjectSidebar({
             projectId={projectId}
             canManage={project?.accessPermission === 'ADMIN'}
             onClose={() => setAccessOpen(false)}
-          />
-        </DialogContent>
-      </Dialog>
-      <Dialog open={dataManagerOpen} onOpenChange={setDataManagerOpen}>
-        <DialogContent
-          showCloseButton={false}
-          className="flex h-[min(820px,calc(100dvh-32px))] w-[min(1240px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-xl"
-        >
-          <DialogTitle className="sr-only">{t('designer.sidebar.tagManagerDialogTitle')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('designer.sidebar.tagManagerDialogDescription')}</DialogDescription>
-          <ProjectDataTab
-            projectId={projectId}
-            canEdit={Boolean(project && project.accessPermission !== 'VIEW')}
-            onClose={() => setDataManagerOpen(false)}
           />
         </DialogContent>
       </Dialog>

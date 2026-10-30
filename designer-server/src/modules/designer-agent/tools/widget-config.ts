@@ -221,7 +221,6 @@ export const WIDGET_PURPOSES: Record<string, string> = {
   GROUP: 'untitled container for regions and layout',
   POPUP: 'hidden modal container opened by POPUP_BUTTON',
   TEXT: 'titles, labels, status pills',
-  NUMERIC_VALUE: 'live number with label/unit; KPI tile',
   ICON: `SCADA drawing or status icon. ${SCADA_CATALOG_HINT}`,
   IMAGE: 'static picture or logo',
   PROGRESS_BAR: 'level or percentage (tank level, load); vertical for tanks',
@@ -231,7 +230,6 @@ export const WIDGET_PURPOSES: Record<string, string> = {
   TOGGLE_BUTTON: 'on/off command button with two labels',
   SWITCH: 'on/off switch for a boolean',
   ROCKER_BUTTON: 'step a value up/down (setpoint)',
-  SLIDER: 'set a value in a range (setpoint)',
   INPUT: 'type a value or text (setpoint, parameter)',
   SELECT: 'choose one option (mode, recipe)',
   CHECKBOX: 'tick boxes for boolean options',
@@ -245,26 +243,23 @@ export const WIDGET_PURPOSES: Record<string, string> = {
   PIE_CHART: 'share of a total (energy by area)',
   DONUT_CHART: 'share of a total with a center hole',
   SCATTER_CHART: 'correlation of two values (x/y points)',
-  ALARM_LIST: 'list of active/history alarms',
   ALARM_INFO: 'one alarm or event banner with severity',
   TAG_TABLE: 'table of tag names and live values',
   DATA_TABLE:
     'rows of a database table or SELECT query; fill it with set_data_table',
   MODEL_3D:
-    '3D model of a machine/line (GLB/STL/OBJ/STEP) the user uploads; only when asked. Parts (color, visible, motion: angle/spin/move along axis, eased by motionTime): inspect_model_parts, then bind_tags with part or simulate_model_parts',
+    '3D model of a machine/line (GLB/STL/OBJ/STEP) the user uploads; only when asked. Parts (color, visible, motion: angle/spin/move along axis, eased by motionTime): inspect_model_parts, detect_model_joints/set_part_joints for robot joints, then bind_tags with part or simulate_model_parts',
   RECTANGLE: 'background block or frame',
   ELLIPSE: 'round shape or indicator lamp',
   TRIANGLE: 'arrow or direction mark',
   LINE: 'divider line',
   HTML: 'custom HTML/CSS composition; config.htmlSource and htmlFileName',
-  OPC_UA_DASHBOARD:
-    'full 1920x1080 generated OPC UA dashboard; only when asked',
 };
 
 /** Prompt lines mapping what the user needs to the widget to use. */
 export const WIDGET_CHOICE_GUIDE = [
-  '- Pick widgets by need, from the catalog only: live number/KPI → NUMERIC_VALUE; trend over time → REALTIME_TREND (never CHART) (AREA_CHART for stacked totals); compare values → CHART with config {"chartType":"bar"} (barMode "grouped"|"stacked"); share of total → PIE_CHART or DONUT_CHART; x/y correlation → SCATTER_CHART; tank level or % → PROGRESS_BAR (orientation "vertical"); pump/motor/valve/tank/basin → add_equipment when that tool exists, else ICON scada symbol; pipe → ICON iconSet "pipe"; meter/gauge → ICON iconSet "gauge"; running/fault state → ICON color or TEXT status pill; alarm list → ALARM_LIST; event log → ALARM_LIST with config {"listKind":"events"}; single alarm banner → ALARM_INFO; tag values table → TAG_TABLE; database table rows → DATA_TABLE filled with set_data_table, one DATA_TABLE per table (only when asked); date/time → DATETIME; titles and labels → TEXT; cards → PANEL; regions → GROUP or PANEL; screen menu/tabs → NAVIGATION_BUTTON; dialog → POPUP + POPUP_BUTTON; logo → IMAGE; dividers → LINE.',
-  '- Operator input (BUTTON, PUSH_BUTTON, TOGGLE_BUTTON, SWITCH, SLIDER, INPUT, ROCKER_BUTTON, SELECT, CHECKBOX) only when the user asks for control; display widgets otherwise. Never draw a chart, table or gauge from TEXT/RECTANGLE pieces.',
+  '- Pick widgets by need, from the catalog only: live number/KPI → TEXT bound on text (inside a PANEL card); trend over time → REALTIME_TREND (never CHART) (AREA_CHART for stacked totals); compare values → CHART with config {"chartType":"bar"} (barMode "grouped"|"stacked"); share of total → PIE_CHART or DONUT_CHART; x/y correlation → SCATTER_CHART; tank level or % → PROGRESS_BAR (orientation "vertical"); pump/motor/valve/tank/basin → add_equipment when that tool exists, else ICON scada symbol; pipe → ICON iconSet "pipe"; meter/gauge → ICON iconSet "gauge"; running/fault state → ICON color or TEXT status pill; alarm or event → ALARM_INFO; tag values table → TAG_TABLE; database table rows → DATA_TABLE filled with set_data_table, one DATA_TABLE per table (only when asked); date/time → DATETIME; titles and labels → TEXT; cards → PANEL; regions → GROUP or PANEL; screen menu/tabs → NAVIGATION_BUTTON; dialog → POPUP + POPUP_BUTTON; logo → IMAGE; dividers → LINE.',
+  '- Operator input (BUTTON, PUSH_BUTTON, TOGGLE_BUTTON, SWITCH, INPUT, ROCKER_BUTTON, SELECT, CHECKBOX) only when the user asks for control; display widgets otherwise. Never draw a chart, table or gauge from TEXT/RECTANGLE pieces.',
 ].join('\n');
 
 /** Known config keys of a type (frame keys included), or undefined when not documented. */
@@ -277,8 +272,8 @@ export function widgetConfigKeys(type: string): string[] | undefined {
 export const WIDGET_CONFIG_GUIDE = [
   '- Widget config uses these keys only (no CSS names): every widget frame takes background, borderColor, borderWidth (number), radius (number), shadowSize ("none"|"sm"|"md"|"lg"), opacity. fontWeight is a number (400, 600, 700).',
   '- Cards: PANEL with title, titleIcon, badge (status chip, e.g. "Running"), badgeColor, headerExtra (right header text), viewAll {"label":"View All (2)"}; its content widgets are its children (parentWidgetId), not loose widgets drawn on top of it.',
-  '- KPI tiles: one NUMERIC_VALUE (default layout "card" = icon + label + value + trend chip) with label, unit, decimals, icon ("activity"|"chart"|"bell"|"box"|"clock"|"factory"|"gauge"|"settings"|"alert"|"energy"), iconBackground, iconColor, trend ("+12%"), trendColor, trendBackground. Do not rebuild it from TEXT widgets.',
-  '- TEXT: text, color, fontSize, fontWeight, align. Status pills: TEXT with background, radius, color. BUTTON: text, icon, background, textColor, variant. Screen navigation and tabs: NAVIGATION_BUTTON with text, icon, targetScreenId, active, activeBackground. BUTTON/NAVIGATION_BUTTON icons are lucide names ("play", "square", "rotate-ccw", "triangle-alert", "layout-grid", "chart-line", "settings", "zap", "bell", "file-text"), not the NUMERIC_VALUE icon keys. PROGRESS_BAR: value, max, color, trackColor. DATETIME: layout "stacked", textColor.',
+  '- KPI tiles: a small PANEL card holding a TEXT label (fontSize 13, color #64748b) and a TEXT value bound on text (fontSize 28, fontWeight 700), unit in the label or a TEXT next to the value. Optional ICON (iconSet "lucide") for the tile icon.',
+  '- TEXT: text, color, fontSize, fontWeight, align. Status pills: TEXT with background, radius, color. BUTTON: text, icon, background, textColor, variant. Screen navigation and tabs: NAVIGATION_BUTTON with text, icon, targetScreenId, active, activeBackground. BUTTON/NAVIGATION_BUTTON icons are lucide names ("play", "square", "rotate-ccw", "triangle-alert", "layout-grid", "chart-line", "settings", "zap", "bell", "file-text"). PROGRESS_BAR: value, max, color, trackColor. DATETIME: layout "stacked", textColor.',
   '- Light dashboard look: screen background #f1f5f9, cards background #ffffff, borderColor #e2e8f0, radius 12, shadowSize "sm"; text #0f172a, secondary text #64748b.',
 ].join('\n');
 

@@ -1,20 +1,29 @@
 import {
   MODBUS_16BIT_BYTE_ORDERS,
   MODBUS_AREAS,
+  MODBUS_BAUD_RATE_DEFAULT,
+  MODBUS_BAUD_RATES,
   MODBUS_BYTE_ORDERS,
+  MODBUS_DATA_BITS,
   MODBUS_DATA_TYPES,
+  MODBUS_PARITIES,
   MODBUS_POLL_INTERVAL_MS,
   MODBUS_PORT,
   MODBUS_REGISTER_TYPES,
-  MODBUS_TCP,
+  MODBUS_RTU_UNIT_ID,
+  MODBUS_STOP_BITS,
   MODBUS_TEST_RESULT_TTL_MS,
   MODBUS_TIMEOUT_MS,
   MODBUS_UNIT_ID,
+  MODBUS_TRANSPORTS,
+  MODBUS_TYPES,
   MODBUS_WRITABLE_AREAS,
   type ModbusArea,
   type ModbusByteOrder,
   type ModbusDataType,
+  type ModbusParity,
   type ModbusRegisterType,
+  type ModbusTransport,
 } from '../constants/modbus.constants'
 import type { Datasource } from '../types/datasource.types'
 import type { ModbusConnectionConfig, ModbusTagDecoding, ModbusTestResult } from '../types/modbus.types'
@@ -27,7 +36,12 @@ export function isIpv4(value: string): boolean {
 }
 
 export function isModbusDatasource(datasource: Pick<Datasource, 'type'>): boolean {
-  return datasource.type.trim().toUpperCase() === MODBUS_TCP
+  return MODBUS_TYPES.includes(datasource.type.trim().toUpperCase())
+}
+
+/** Serial transports address the device by port path, not host. */
+export function isSerialTransport(transport: ModbusTransport): boolean {
+  return transport === 'RTU' || transport === 'ASCII'
 }
 
 export function isModbusArea(value: unknown): value is ModbusArea {
@@ -84,33 +98,75 @@ function parseLegacyEndpoint(value: unknown): { host?: string; port?: number } {
   }
 }
 
+function oneOf<T extends string | number>(value: unknown, allowed: readonly T[], fallback: T): T {
+  const candidate = typeof fallback === 'number' && typeof value === 'string' ? Number(value) : value
+  return (allowed as readonly unknown[]).includes(candidate) ? (candidate as T) : fallback
+}
+
 /**
  * Settings of a Modbus connection as the form shows them. Reads the current
- * config and the legacy `endpoint` form; missing values use the defaults.
+ * config and the legacy `endpoint` form; missing values use the defaults. A
+ * config without `transport` is Modbus TCP.
  */
 export function modbusConfigOf(datasource: Pick<Datasource, 'config'> | null | undefined): ModbusConnectionConfig {
   const config = datasource?.config ?? {}
   const legacy = parseLegacyEndpoint(config.endpoint ?? config.url)
   const host = typeof config.host === 'string' ? config.host.trim() : (legacy.host ?? '')
+  const transport = oneOf<ModbusTransport>(
+    typeof config.transport === 'string' ? config.transport.toUpperCase() : undefined,
+    MODBUS_TRANSPORTS,
+    'TCP',
+  )
+  const unitRange = transport === 'TCP' ? MODBUS_UNIT_ID : MODBUS_RTU_UNIT_ID
   return {
     configVersion: integerOr(config.configVersion, 1),
+    transport,
     host,
     port: integerOr(config.port ?? legacy.port, MODBUS_PORT.default),
-    unitId: integerOr(config.unitId, MODBUS_UNIT_ID.default),
+    path: typeof config.path === 'string' ? config.path.trim() : '',
+    baudRate: oneOf(config.baudRate, MODBUS_BAUD_RATES, MODBUS_BAUD_RATE_DEFAULT),
+    dataBits: oneOf(config.dataBits, MODBUS_DATA_BITS, transport === 'ASCII' ? 7 : 8),
+    parity: oneOf<ModbusParity>(config.parity, MODBUS_PARITIES, 'none'),
+    stopBits: oneOf(config.stopBits, MODBUS_STOP_BITS, 1),
+    unitId: integerOr(config.unitId, unitRange.default),
     timeoutMs: integerOr(config.timeoutMs, MODBUS_TIMEOUT_MS.default),
     pollIntervalMs: integerOr(config.pollIntervalMs, MODBUS_POLL_INTERVAL_MS.default),
   }
 }
 
-/** `host:port` shown for a connection, or empty when it has no host yet. */
+/** Whether the settings name a device: a valid host, or a serial port. */
+export function hasModbusAddress(config: Pick<ModbusConnectionConfig, 'transport' | 'host' | 'path'>): boolean {
+  return isSerialTransport(config.transport) ? config.path !== '' : isIpv4(config.host)
+}
+
+/** `host:port` or the serial port shown for a connection, or empty when it has none yet. */
 export function modbusEndpointLabel(datasource: Pick<Datasource, 'config'>): string {
-  const { host, port } = modbusConfigOf(datasource)
+  const { transport, host, port, path } = modbusConfigOf(datasource)
+  if (isSerialTransport(transport)) return path
   return host ? `${host}:${port}` : ''
 }
 
-/** Identity used by test results (`modbus.endpointKey`): host, port and unit. */
-export function modbusEndpointKey(config: Pick<ModbusConnectionConfig, 'host' | 'port' | 'unitId'>): string {
-  return `${config.host}:${config.port}/${config.unitId}`
+/**
+ * Identity used by test results (`modbus.endpointKey`), as the server writes
+ * it: host:port/unit, or path/unit for a serial port.
+ */
+export function modbusEndpointKey(
+  config: Pick<ModbusConnectionConfig, 'transport' | 'host' | 'port' | 'path' | 'unitId'>,
+): string {
+  return isSerialTransport(config.transport)
+    ? `${config.path}/${config.unitId}`
+    : `${config.host}:${config.port}/${config.unitId}`
+}
+
+/**
+ * Identity of the device across connections, for duplicate checks: devices
+ * on one serial port or gateway differ by unit.
+ */
+export function modbusDeviceKey(
+  config: Pick<ModbusConnectionConfig, 'transport' | 'host' | 'port' | 'path' | 'unitId'>,
+): string {
+  const scope = isSerialTransport(config.transport) ? 'serial' : config.transport
+  return `${scope}:${modbusEndpointKey(config)}`
 }
 
 export function formatModbusAddress(area: ModbusArea, offset: number): string {
@@ -226,6 +282,7 @@ export function modbusStatusKind(
       return 'refused'
     case 'CONFIG_ERROR':
     case 'HOST_NOT_ALLOWED':
+    case 'PORT_NOT_ALLOWED':
       return 'config'
     default:
       return 'error'
@@ -244,9 +301,9 @@ export function currentModbusTest(
 ): { result: ModbusTestResult; fresh: boolean } | null {
   if (!result) return null
   const config = modbusConfigOf(datasource)
-  // A config error has no endpoint key; it is obsolete once the host is valid.
+  // A config error has no endpoint key; it is obsolete once the address is valid.
   const key = result.modbus.endpointKey
-  if (key === null ? isIpv4(config.host) : key !== modbusEndpointKey(config)) return null
+  if (key === null ? hasModbusAddress(config) : key !== modbusEndpointKey(config)) return null
   return { result, fresh: now - Date.parse(result.checkedAt) <= MODBUS_TEST_RESULT_TTL_MS }
 }
 

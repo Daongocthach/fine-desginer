@@ -3,7 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useScriptHost } from '@/features/project-code/script-host/script-host.context'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { createEventQueue, runActionChain } from '../utils/action-chain.utils'
-import { actionsForEvent, DEFAULT_VALUE_CHANGE_DEBOUNCE_MS, eventOptionsOf } from '../utils/event-actions.utils'
+import {
+  actionPartKey,
+  actionsForEvent,
+  DEFAULT_VALUE_CHANGE_DEBOUNCE_MS,
+  eventOptionsOf,
+} from '../utils/event-actions.utils'
 import { executeEventAction } from '../utils/execute-action.utils'
 import { useRuntimeAuth } from './useRuntimeAuth'
 import type { DesignerWidget, TagWriter, WidgetAction } from '../types'
@@ -69,6 +74,7 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
       LOAD: actionsForEvent(actions, 'LOAD'),
       VALUE_CHANGE: actionsForEvent(actions, 'VALUE_CHANGE'),
       INPUT_CHANGE: actionsForEvent(actions, 'INPUT_CHANGE'),
+      PART_CLICK: actionsForEvent(actions, 'PART_CLICK'),
     }
   }, [widget.actions])
 
@@ -100,9 +106,12 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
   const dispatch = useCallback(
     (event: keyof typeof chains, data: WidgetEventData = {}) => {
       if (!latest.current.runtime || latest.current.disabled) return
-      const chain = chains[event]
+      // PART_CLICK runs the chain of the clicked part only, each part with its own queue.
+      const part = event === 'PART_CLICK' ? data.targetId : undefined
+      const chain = part ? chains[event].filter((action) => actionPartKey(action) === part) : chains[event]
       if (!chain.length) return
-      queue.enqueue(event, () => runActionChain(chain, (action) => execute(action, event, data)))
+      const queueKey = part ? `${event}:${part}` : event
+      queue.enqueue(queueKey, () => runActionChain(chain, (action) => execute(action, event, data)))
     },
     [chains, execute, queue],
   )

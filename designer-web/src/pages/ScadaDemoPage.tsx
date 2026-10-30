@@ -1,15 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import {
-  Activity,
-  AlertTriangle,
-  Cpu,
-  Database,
-  Layers,
-  Play,
-  RotateCcw,
-  Sliders,
-  Square,
-} from 'lucide-react'
+import { Activity, AlertTriangle, Cpu, Database, Layers, Play, RotateCcw, Sliders, Square } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/common/components/ui/card'
 import { Label } from '@/common/components/ui/label'
@@ -264,11 +254,7 @@ export default function ScadaDemoPage() {
 
             {/* CỘT 4: ĐỒNG HỒ ÁP SUẤT & LƯU LƯỢNG RA SẢN XUẤT (1 col) */}
             <div className="lg:col-span-1 flex flex-col items-center justify-around gap-4 p-2 rounded-lg bg-(--scada-panel)/60 border border-(--scada-raised)/60">
-              <PressureGauge
-                value={gaugePressure}
-                tagCode="PT-201"
-                className="w-full max-w-[110px]"
-              />
+              <PressureGauge value={gaugePressure} tagCode="PT-201" className="w-full max-w-[110px]" />
               <FlowMeter
                 value={motor01Status === 'running' ? 38.7 : 0}
                 tagCode="FT-201"
@@ -381,11 +367,7 @@ export default function ScadaDemoPage() {
                 <Label htmlFor="motor-anim-toggle" className="text-(--scada-dim) cursor-pointer">
                   Bật hiệu ứng quay (animationEnabled)
                 </Label>
-                <Switch
-                  id="motor-anim-toggle"
-                  checked={motor01Animation}
-                  onCheckedChange={setMotor01Animation}
-                />
+                <Switch id="motor-anim-toggle" checked={motor01Animation} onCheckedChange={setMotor01Animation} />
               </div>
 
               {/* Công tắc blink cảnh báo & Chu kỳ blink */}
@@ -393,11 +375,7 @@ export default function ScadaDemoPage() {
                 <Label htmlFor="motor-blink-toggle" className="text-(--scada-dim) cursor-pointer">
                   Nhấp nháy khi lỗi (blinkEnabled)
                 </Label>
-                <Switch
-                  id="motor-blink-toggle"
-                  checked={motor01Blink}
-                  onCheckedChange={setMotor01Blink}
-                />
+                <Switch id="motor-blink-toggle" checked={motor01Blink} onCheckedChange={setMotor01Blink} />
               </div>
 
               {motor01Blink && (
@@ -498,11 +476,7 @@ export default function ScadaDemoPage() {
                 <Label htmlFor="wave-toggle" className="text-(--scada-dim) cursor-pointer">
                   Hiệu ứng sóng nước nhẹ (waveEnabled)
                 </Label>
-                <Switch
-                  id="wave-toggle"
-                  checked={tankWave}
-                  onCheckedChange={setTankWave}
-                />
+                <Switch id="wave-toggle" checked={tankWave} onCheckedChange={setTankWave} />
               </div>
 
               {/* Cảnh báo mức cao alarmActive */}
@@ -510,11 +484,7 @@ export default function ScadaDemoPage() {
                 <Label htmlFor="alarm-toggle" className="text-(--scada-dim) cursor-pointer">
                   Kích hoạt cảnh báo (alarmActive)
                 </Label>
-                <Switch
-                  id="alarm-toggle"
-                  checked={tankAlarm}
-                  onCheckedChange={setTankAlarm}
-                />
+                <Switch id="alarm-toggle" checked={tankAlarm} onCheckedChange={setTankAlarm} />
               </div>
 
               {/* Mức nước bể nước thô (basinLevel) */}

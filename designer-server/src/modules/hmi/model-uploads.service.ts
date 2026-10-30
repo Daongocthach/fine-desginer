@@ -22,6 +22,13 @@ import { ModelAssetsService } from './model-assets.service';
 export const MODEL_UPLOAD_CHUNK_SIZE = 32 * 1024 * 1024;
 /** Largest model accepted by a chunked upload. */
 export const MODEL_UPLOAD_MAX_SIZE = 1024 * 1024 * 1024;
+/** Uploads a user may have open (not yet stored) at once. */
+const MODEL_UPLOADS_PER_USER = 3;
+/**
+ * Bytes of all open uploads together: bounds the disk used by chunks and the
+ * memory used while joined files are stored.
+ */
+const MODEL_UPLOADS_TOTAL_SIZE = 4 * MODEL_UPLOAD_MAX_SIZE;
 /** Unfinished uploads are dropped (with their chunks), and results forgotten, after this time. */
 const UPLOAD_TTL_MS = 60 * 60_000;
 
@@ -81,6 +88,13 @@ export class ModelUploadsService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException('Supported 3D formats: GLB, STL, OBJ, STEP/STP, IGES/IGS, BREP');
     }
     if (size > MODEL_UPLOAD_MAX_SIZE) throw new BadRequestException(`The model must not exceed ${MODEL_UPLOAD_MAX_SIZE / 1024 / 1024} MB`);
+    const open = [...this.sessions.values()].filter((session) => !session.result && !session.error);
+    if (open.filter((session) => session.userId === userId).length >= MODEL_UPLOADS_PER_USER) {
+      throw new ConflictException(`At most ${MODEL_UPLOADS_PER_USER} model uploads at a time; wait for the others to finish`);
+    }
+    if (open.reduce((total, session) => total + session.size, 0) + size > MODEL_UPLOADS_TOTAL_SIZE) {
+      throw new ConflictException('Too many model uploads are in progress; try again later');
+    }
     const uploadId = randomUUID();
     const directory = join(this.tempRoot, uploadId);
     await mkdir(directory, { recursive: true });

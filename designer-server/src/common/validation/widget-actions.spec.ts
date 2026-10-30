@@ -11,6 +11,15 @@ const OTHER_ASSET = 'd0000000-0000-4000-8000-000000000002';
 const TAG = 'e0000000-0000-4000-8000-000000000001';
 
 describe('normalizeAction', () => {
+  it('accepts a 3D part click and keeps its part key', () => {
+    expect(
+      normalizeAction(
+        { event: 'PART_CLICK', action: 'WRITE_TAG', target: TAG, config: { partKey: '0/2', mode: 'set', value: 1 } },
+        'widget',
+      ),
+    ).toMatchObject({ event: 'PART_CLICK', action: 'WRITE_TAG', target: TAG, config: { partKey: '0/2' } });
+  });
+
   it('normalizes names and accepts the event model', () => {
     expect(
       normalizeAction(

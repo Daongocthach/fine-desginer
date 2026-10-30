@@ -1,15 +1,19 @@
 import { AlertTriangle, Loader2 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import type {
   Model3DCamera,
+  Model3DLabelValues,
+  Model3DObjectValues,
   Model3DPart,
   Model3DPartValues,
   Model3DPick,
   Model3DSettings,
   Model3DView,
 } from '../../types'
+import type { ObjectChange } from '../../stores/model-3d-editor.store'
+import type { GizmoMode } from './model-3d-gizmo'
 import { Model3DScene, supportsWebGL } from './model-3d-scene'
 
 /** Camera commands of an interactive viewport (viewer dialog toolbar). */
@@ -27,12 +31,29 @@ export interface Model3DViewportProps {
   interactive: boolean
   /** Tag-driven part values (colour, visibility, angle, spin) by part key. */
   partValues?: Record<string, Model3DPartValues>
+  /** Tag-driven label values (value, colour) by label id. */
+  labelValues?: Record<string, Model3DLabelValues>
   /** Part outlined in the scene (key path). */
   highlightPart?: string | null
   /** Part whose joint (origin and axis) is marked in the scene. */
   jointPart?: string | null
-  /** A click on the model (interactive viewports); `null` for empty space. */
+  /** Clicks also fit the round face under them (`Model3DPick.cylinder`). */
+  fitCylinder?: boolean
+  /** A click on the model; `null` for empty space. */
   onPick?: (pick: Model3DPick | null) => void
+  /**
+   * Runtime: parts addressed one by one; the meshes of all other parts are
+   * merged after loading (fewer draw calls). Unset keeps every mesh.
+   */
+  mergeStatic?: readonly string[]
+  /** Tag-driven scene object values by object id. */
+  objectValues?: Record<string, Model3DObjectValues>
+  /** Object with move/rotate/scale handles (interactive viewports). */
+  gizmo?: { id: string | null; mode: GizmoMode }
+  /** An object was moved, turned or resized with the gizmo. */
+  onObjectChange?: (id: string, change: ObjectChange) => void
+  /** Part under the pointer (client position); hovering is on while this is set. */
+  onHover?: (pick: Model3DPick | null, clientX: number, clientY: number) => void
   onPartsChange?: (parts: Model3DPart[]) => void
   onCameraChange?: (camera: Model3DCamera) => void
   onReady?: (handle: Model3DViewportHandle | null) => void
@@ -50,9 +71,16 @@ export function Model3DViewport({
   settings,
   interactive,
   partValues,
+  labelValues,
   highlightPart = null,
   jointPart = null,
+  fitCylinder = false,
   onPick,
+  onHover,
+  objectValues,
+  mergeStatic,
+  gizmo,
+  onObjectChange,
   onPartsChange,
   onCameraChange,
   onReady,
@@ -65,6 +93,9 @@ export function Model3DViewport({
   const partsChanged = useStableCallback((parts: Model3DPart[]) => onPartsChange?.(parts))
   const ready = useStableCallback((handle: Model3DViewportHandle | null) => onReady?.(handle))
   const picked = useStableCallback((pick: Model3DPick | null) => onPick?.(pick))
+  const hovered = useStableCallback((pick: Model3DPick | null, x: number, y: number) => onHover?.(pick, x, y))
+  const hoverEnabled = Boolean(onHover)
+  const objectChanged = useStableCallback((id: string, change: ObjectChange) => onObjectChange?.(id, change))
 
   // One scene per mounted container; `interactive` is fixed for its lifetime.
   const containerRef = useCallback(
@@ -72,7 +103,13 @@ export function Model3DViewport({
       if (!container || webglError) return
       let created: Model3DScene
       try {
-        created = new Model3DScene(container, { interactive, onCameraChange: cameraChanged, onPick: picked })
+        created = new Model3DScene(container, {
+          interactive,
+          onCameraChange: cameraChanged,
+          onPick: picked,
+          onHover: hovered,
+          onObjectChange: objectChanged,
+        })
       } catch {
         setWebglError(true)
         return
@@ -89,10 +126,15 @@ export function Model3DViewport({
         setScene(null)
       }
     },
-    [cameraChanged, interactive, picked, ready, webglError],
+    [cameraChanged, hovered, interactive, objectChanged, picked, ready, webglError],
   )
 
   const { modelFormat, modelName, upAxis, camera, parts, showGrid, wireframe, autoRotate } = settings
+  // Read when a load finishes: the active parts do not change while a runtime screen shows.
+  const mergeKeys = useRef(mergeStatic)
+  useEffect(() => {
+    mergeKeys.current = mergeStatic
+  }, [mergeStatic])
   const loadedUrl = result?.status === 'ready' && result.url === url ? url : undefined
   const loading = Boolean(scene && url && result?.url !== url)
   const failed = result?.status === 'error' && result.url === url
@@ -109,6 +151,7 @@ export function Model3DViewport({
       .load(url, modelFormat, modelName)
       .then((tree) => {
         if (!active) return
+        if (mergeKeys.current) scene.mergeStatic(mergeKeys.current)
         setResult({ url, status: 'ready' })
         partsChanged(tree)
       })
@@ -136,6 +179,8 @@ export function Model3DViewport({
   const cameraKey = camera ? JSON.stringify(camera) : ''
   const partsKey = JSON.stringify(parts)
   const partValuesKey = JSON.stringify(partValues ?? {})
+  const labelsKey = JSON.stringify(settings.labels)
+  const labelValuesKey = JSON.stringify(labelValues ?? {})
   useEffect(() => {
     scene?.setCamera(cameraKey ? (JSON.parse(cameraKey) as Model3DCamera) : undefined)
   }, [scene, cameraKey, upAxis, rotationKey, loadedUrl])
@@ -145,6 +190,12 @@ export function Model3DViewport({
   useEffect(() => {
     scene?.setPartValues(JSON.parse(partValuesKey) as Record<string, Model3DPartValues>)
   }, [scene, partValuesKey, loadedUrl])
+  useEffect(() => {
+    scene?.setLabels(JSON.parse(labelsKey) as Model3DSettings['labels'])
+  }, [scene, labelsKey, loadedUrl])
+  useEffect(() => {
+    scene?.setLabelValues(JSON.parse(labelValuesKey) as Record<string, Model3DLabelValues>)
+  }, [scene, labelValuesKey])
   useEffect(() => {
     scene?.setWireframe(wireframe)
   }, [scene, wireframe, loadedUrl])
@@ -160,6 +211,25 @@ export function Model3DViewport({
   useEffect(() => {
     scene?.setJoint(jointPart)
   }, [scene, jointPart, loadedUrl])
+  useEffect(() => {
+    scene?.setFitCylinder(fitCylinder)
+  }, [scene, fitCylinder])
+  useEffect(() => {
+    scene?.setHoverEnabled(hoverEnabled)
+  }, [scene, hoverEnabled])
+  const objectsKey = JSON.stringify(settings.objects)
+  const objectValuesKey = JSON.stringify(objectValues ?? {})
+  useEffect(() => {
+    scene?.setObjects(JSON.parse(objectsKey) as Model3DSettings['objects'])
+  }, [scene, objectsKey])
+  useEffect(() => {
+    scene?.setObjectValues(JSON.parse(objectValuesKey) as Record<string, Model3DObjectValues>)
+  }, [scene, objectValuesKey])
+  const gizmoId = gizmo?.id ?? null
+  const gizmoMode = gizmo?.mode ?? 'translate'
+  useEffect(() => {
+    scene?.setGizmo(gizmoId, gizmoMode)
+  }, [scene, gizmoId, gizmoMode])
 
   return (
     <div className="relative h-full w-full">

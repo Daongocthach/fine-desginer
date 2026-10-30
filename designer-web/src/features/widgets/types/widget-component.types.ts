@@ -38,6 +38,11 @@ export interface WidgetComponentProps {
   onValueChange?: (value: unknown) => Promise<boolean>
   /** True while a write started through `onValueChange` is in progress. */
   writePending?: boolean
+  /**
+   * Runtime only, set when the widget has PART_CLICK actions: runs the chain
+   * of the clicked part (a MODEL_3D part key).
+   */
+  onPartClick?: (partKey: string) => void
 }
 
 export type WidgetComponent = ComponentType<WidgetComponentProps>

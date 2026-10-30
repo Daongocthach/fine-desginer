@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useForm, type FieldErrors } from 'react-hook-form'
+import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, ChevronDown, ChevronRight, ListPlus } from 'lucide-react'
@@ -18,9 +18,10 @@ import { toast } from '@/common/components/ui/sonner'
 import { CONNECTION_NAME_MAX_LENGTH } from '../../constants/connection-protocols.constants'
 import {
   MODBUS_POLL_INTERVAL_MS,
-  MODBUS_PORT,
+  MODBUS_RTU_UNIT_ID,
   MODBUS_TIMEOUT_MS,
   MODBUS_UNIT_ID,
+  type ModbusTransport,
 } from '../../constants/modbus.constants'
 import { useCreateModbusDatasource, useUpdateModbusDatasource } from '../../hooks/useModbus'
 import { createModbusConnectionSchema, type ModbusConnectionFormValues } from '../../schemas/modbus.schema'
@@ -29,6 +30,7 @@ import { modbusApiErrorMessage } from '../../utils/modbus-messages.utils'
 import { toCreateModbusPayload, toModbusConnectionFormValues, toUpdateModbusPayload } from '../../utils/modbus.mapper'
 import { modbusConfigOf, modbusEndpointLabel } from '../../utils/modbus.utils'
 import { ModbusTestSection } from './ModbusTestSection'
+import { ModbusAddressFields, ModbusSerialLineFields } from './ModbusTransportFields'
 
 interface ModbusConnectionDialogProps {
   open: boolean
@@ -43,7 +45,8 @@ interface ModbusConnectionDialogProps {
 }
 
 /**
- * Creates or edits a Modbus TCP connection. After creating, the dialog stays
+ * Creates or edits a Modbus connection: Modbus TCP, or Modbus RTU/ASCII on a
+ * serial port or through a TCP gateway. After creating, the dialog stays
  * open on a separate step: the connection is saved (and listed) whether or not
  * the PLC answers, and testing is an explicit action.
  */
@@ -55,8 +58,8 @@ export function ModbusConnectionDialog({ open, onClose, ...props }: ModbusConnec
   )
 }
 
-const ADVANCED_FIELDS = ['unitId', 'timeoutMs', 'pollIntervalMs'] as const
-const FIELD_ORDER = ['name', 'host', 'port', ...ADVANCED_FIELDS] as const
+const ADVANCED_FIELDS = ['unitId', 'timeoutMs', 'pollIntervalMs', 'dataBits', 'stopBits'] as const
+const FIELD_ORDER = ['name', 'transport', 'host', 'port', 'path', 'baudRate', 'parity', ...ADVANCED_FIELDS] as const
 
 function ModbusConnectionFlow({
   projectId,
@@ -105,14 +108,19 @@ function ConnectionForm({
     () =>
       editing &&
       (defaultValues.unitId !== MODBUS_UNIT_ID.default ||
+        defaultValues.dataBits !== (defaultValues.transport === 'ASCII' ? 7 : 8) ||
+        defaultValues.stopBits !== 1 ||
         defaultValues.timeoutMs !== MODBUS_TIMEOUT_MS.default ||
         defaultValues.pollIntervalMs !== MODBUS_POLL_INTERVAL_MS.default),
   )
   const {
+    control,
     register,
     handleSubmit,
     setError,
     setFocus,
+    setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<ModbusConnectionFormValues>({
     resolver: zodResolver(schema),
@@ -120,6 +128,14 @@ function ConnectionForm({
     shouldFocusError: false,
   })
   const pending = isSubmitting || createDatasource.isPending || updateDatasource.isPending
+  const transport = useWatch({ control, name: 'transport' })
+  const unitRange = transport === 'TCP' ? MODBUS_UNIT_ID : MODBUS_RTU_UNIT_ID
+
+  /** Serial devices start at unit 1 and ASCII lines usually use 7 data bits. */
+  const changeTransport = (next: ModbusTransport) => {
+    if (next !== 'TCP' && getValues('unitId') < MODBUS_RTU_UNIT_ID.min) setValue('unitId', MODBUS_RTU_UNIT_ID.default)
+    setValue('dataBits', next === 'ASCII' ? 7 : 8)
+  }
 
   /** Focuses the first invalid field, opening the advanced section if needed. */
   const focusFirstError = (fieldErrors: FieldErrors<ModbusConnectionFormValues>) => {
@@ -179,34 +195,13 @@ function ConnectionForm({
             error={fieldError(errors.name)}
             {...register('name')}
           />
-          <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-[minmax(0,1fr)_7.5rem]">
-            <Input
-              id="modbus-connection-host"
-              label={t('modbus.form.fields.host')}
-              placeholder="192.168.1.10"
-              required
-              inputMode="decimal"
-              autoComplete="off"
-              spellCheck={false}
-              className="font-mono"
-              hint={errors.host ? undefined : t('modbus.form.hostHint')}
-              error={fieldError(errors.host)}
-              {...register('host')}
-            />
-            <Input
-              id="modbus-connection-port"
-              label={t('modbus.form.fields.port')}
-              type="number"
-              inputMode="numeric"
-              required
-              min={MODBUS_PORT.min}
-              max={MODBUS_PORT.max}
-              className="font-mono"
-              hint={errors.port ? undefined : t('modbus.form.portHint', MODBUS_PORT)}
-              error={fieldError(errors.port)}
-              {...register('port', numberField)}
-            />
-          </div>
+          <ModbusAddressFields
+            control={control}
+            register={register}
+            errors={errors}
+            transport={transport}
+            onTransportChange={changeTransport}
+          />
 
           <div className="rounded-lg border border-border">
             <Button
@@ -227,10 +222,10 @@ function ConnectionForm({
                   label={t('modbus.form.fields.unitId')}
                   type="number"
                   inputMode="numeric"
-                  min={MODBUS_UNIT_ID.min}
-                  max={MODBUS_UNIT_ID.max}
+                  min={unitRange.min}
+                  max={unitRange.max}
                   className="font-mono"
-                  hint={errors.unitId ? undefined : t('modbus.form.unitIdHint', MODBUS_UNIT_ID)}
+                  hint={errors.unitId ? undefined : t('modbus.form.unitIdHint', unitRange)}
                   error={fieldError(errors.unitId)}
                   {...register('unitId', numberField)}
                 />
@@ -262,6 +257,7 @@ function ConnectionForm({
                     {...register('pollIntervalMs', numberField)}
                   />
                 </div>
+                <ModbusSerialLineFields control={control} transport={transport} />
               </div>
             )}
           </div>

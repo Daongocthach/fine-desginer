@@ -26,7 +26,7 @@ export type ModelPartsLookup = (
   ref: string,
 ) => Promise<{ id: string; name: string; url: string; parts: ModelPart[] } | undefined>;
 
-interface FlatPart {
+export interface FlatPart {
   key: string;
   name: string;
   /** Names from the root, " / " separated. */
@@ -37,6 +37,19 @@ interface FlatPart {
 
 const SIMULATION_MODES = ['constant', 'sine', 'sawtooth', 'toggle'] as const;
 const PART_AXES = ['x', 'y', 'z'] as const;
+/** Axis of the parent's frame, or a unit direction in model coordinates (a tilted joint). */
+export type PartAxis = (typeof PART_AXES)[number] | [number, number, number];
+
+/** Joint axis of a tool item: x|y|z, or a non-zero [x,y,z] vector (stored as a unit vector). */
+export function partAxis(raw: unknown, label: string): PartAxis {
+  if (typeof raw === 'string' && (PART_AXES as readonly string[]).includes(raw.toLowerCase()))
+    return raw.toLowerCase() as PartAxis;
+  if (Array.isArray(raw) && raw.length === 3 && raw.every((value) => typeof value === 'number' && Number.isFinite(value))) {
+    const length = Math.hypot(...(raw as number[]));
+    if (length > 1e-9) return (raw as number[]).map((value) => Number((value / length).toPrecision(6))) as PartAxis;
+  }
+  throw new BadRequestException(`"${label}" phải là "x", "y", "z" hoặc vector [x,y,z] khác 0.`);
+}
 /** Longest part motion time (seconds), as in the designer. */
 const MAX_MOTION_TIME = 60;
 const RULE_OPERATORS = ['==', '!=', '>', '>=', '<', '<='] as const;
@@ -52,7 +65,7 @@ function flatten(parts: ModelPart[], parent = ''): FlatPart[] {
 }
 
 /** Parts of a MODEL_3D widget's model, cached for the request. */
-async function widgetParts(context: AgentToolContext, widget: ScreenDesignWidgetDto): Promise<FlatPart[]> {
+export async function widgetParts(context: AgentToolContext, widget: ScreenDesignWidgetDto): Promise<FlatPart[]> {
   if (widget.type.toUpperCase() !== 'MODEL_3D')
     throw new BadRequestException(`${widget.name} là ${widget.type}, không phải MODEL_3D.`);
   const url = typeof widget.config?.modelUrl === 'string' ? widget.config.modelUrl.trim() : '';
@@ -66,7 +79,7 @@ async function widgetParts(context: AgentToolContext, widget: ScreenDesignWidget
 }
 
 /** A part by key ("0/2") or by its exact name; several parts with that name is an error. */
-function findPart(parts: FlatPart[], ref: string): FlatPart {
+export function findPart(parts: FlatPart[], ref: string): FlatPart {
   const byKey = parts.find((part) => part.key === ref.trim());
   if (byKey) return byKey;
   const wanted = normalizeText(ref);
@@ -141,11 +154,11 @@ function defaultRules(property: ModelPartProperty, dataType: string): Record<str
   return {};
 }
 
-const PART_UNITS: Partial<Record<ModelPartProperty, string>> = { spin: 'deg/s', angle: 'deg', move: '%' };
+const PART_UNITS: Partial<Record<ModelPartProperty, string>> = { spin: 'deg/s', angle: 'deg', move: '%', opacity: '%' };
 
 /** `{axis?, motionTime?}` of a part binding item: the motion axis and easing time of angle/spin/move. */
-export function partMotionStyle(item: ToolArgs): { axis?: (typeof PART_AXES)[number]; motionTime?: number } {
-  const axis = item.axis === undefined ? undefined : oneOf(item, 'axis', PART_AXES, 'y');
+export function partMotionStyle(item: ToolArgs): { axis?: PartAxis; motionTime?: number } {
+  const axis = item.axis === undefined ? undefined : partAxis(item.axis, 'axis');
   const motionTime = optNumber(item, 'motionTime', { min: 0, max: MAX_MOTION_TIME });
   return { ...(axis ? { axis } : {}), ...(motionTime !== undefined ? { motionTime } : {}) };
 }
@@ -250,7 +263,7 @@ export const MODEL_PART_TOOLS: AgentTool[] = [
     name: 'simulate_model_parts',
     kind: 'propose',
     description:
-      'Simulate parts of a MODEL_3D widget, including motion: creates one SIMULATOR tag per item and binds it to the part (spin deg/s for motors/fans/rollers, angle deg for arms/valves/doors, move = travel in % of the model\'s largest dimension for cylinders/lifts/sliding doors/carriages, color, visible). axis x|y|z (part frame, default y) is the turn/travel axis; motionTime (s) eases angle/move to new values. Children follow their parent part, so a robot arm is one item per joint. Only parts the user asked to simulate. simulation.mode constant|sine|sawtooth|toggle (sine/sawtooth for back-and-forth strokes); BOOL tags get default rules (color running green/grey, spin 180 deg/s, angle 90, move 20 %) unless rules are given.',
+      'Simulate parts of a MODEL_3D widget, including motion: creates one SIMULATOR tag per item and binds it to the part (spin deg/s for motors/fans/rollers, angle deg for arms/valves/doors, move = travel in % of the model\'s largest dimension for cylinders/lifts/sliding doors/carriages, color, visible, opacity 0-100 % to see through housings, blink = glow on/off for alarms). axis x|y|z (parent frame, default y) or a [x,y,z] model-frame vector is the turn/travel axis (omit it after detect_model_joints, which sets the axis); motionTime (s) eases angle/move to new values. Children follow their parent part (or the parent set by detect_model_joints/set_part_joints), so a robot arm is one item per joint. Only parts the user asked to simulate. simulation.mode constant|sine|sawtooth|toggle (sine/sawtooth for back-and-forth strokes); BOOL tags get default rules (color running green/grey, spin 180 deg/s, angle 90, move 20 %) unless rules are given.',
     args: '{widgetId,datasourceId?,parts:[{part,property,tagName,axis?,motionTime?,dataType?,unit?,simulation:{mode,min?,max?,periodMs?,value?},rules?:[{op,value,result}],defaultResult?}]}',
     async run(args, context) {
       const widget = context.draft.widget(reqString(args, 'widgetId', 200));
@@ -280,7 +293,7 @@ export const MODEL_PART_TOOLS: AgentTool[] = [
           if (taken.has(normalizeText(name)))
             throw new BadRequestException(`đã có tag "${name}" trong ${source.name}; đặt tên khác hoặc dùng bind_tags.`);
           taken.add(normalizeText(name));
-          const fallbackType = value === 'visible' || value === 'color' ? 'BOOL' : 'FLOAT';
+          const fallbackType = value === 'visible' || value === 'color' || value === 'blink' ? 'BOOL' : 'FLOAT';
           const dataType = (optString(item, 'dataType', 50) ?? fallbackType).trim().toUpperCase();
           planned.push({
             property,

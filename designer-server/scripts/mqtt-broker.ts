@@ -32,6 +32,8 @@ export interface MqttBroker {
   publish(topic: string, payload: string, retain?: boolean): Promise<void>;
   /** Messages clients published, oldest first. */
   received: { topic: string; payload: string; retain: boolean }[];
+  /** Clients connected right now. */
+  connectedClients(): number;
   close(): Promise<void>;
 }
 
@@ -112,6 +114,7 @@ export async function startMqttBroker(
     url: `mqtt://${host}:${port}`,
     publish,
     received,
+    connectedClients: () => aedes.connectedClients,
     close: () =>
       new Promise<void>((resolve) => {
         clearInterval(tick);

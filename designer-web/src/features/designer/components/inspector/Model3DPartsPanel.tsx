@@ -9,13 +9,22 @@ import type {
   Model3DPart,
   Model3DSettings,
   Model3DView,
+  WidgetAction,
   WidgetBinding,
   WidgetConfig,
 } from '@/features/widgets/types'
+import { selectedObjectId } from '@/features/widgets/utils/model-3d-objects.utils'
 import { boundPartKeys, model3DSettings, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
 import { InspectorHint } from './InspectorControls'
 import { Model3DJointControls } from './Model3DJointControls'
+import { Model3DJointDetect } from './Model3DJointDetect'
+import { useModel3DObjects } from '../../hooks/useModel3DObjects'
+import { Model3DObjectEditor } from './Model3DObjectEditor'
+import { Model3DObjectsPanel } from './Model3DObjectsPanel'
 import { Model3DPartBindings } from './Model3DPartBindings'
+import { Model3DPartInteraction } from './Model3DPartInteraction'
+import { Model3DPartLabels } from './Model3DPartLabels'
+import { Model3DPartLook } from './Model3DPartLook'
 import { PartList } from './Model3DPartTree'
 
 const VIEWS: readonly Model3DView[] = ['iso', 'front', 'back', 'left', 'right', 'top']
@@ -32,9 +41,13 @@ function findPart(parts: readonly Model3DPart[], key: string): Model3DPart | und
 
 interface Model3DPartsPanelProps {
   widget: DesignerWidget
+  /** Widgets of the screen (popup targets of part actions). */
+  widgets: DesignerWidget[]
   projectId?: string
   onConfigChange: (patch: WidgetConfig) => void
   onBindingsChange: (bindings: WidgetBinding[]) => void
+  onActionsChange: (actions: WidgetAction[]) => void
+  onOpenCode?: (assetId?: string) => void
 }
 
 /**
@@ -43,7 +56,15 @@ interface Model3DPartsPanelProps {
  * on the canvas once the widget is double-clicked (shared through
  * `useModel3DEditorStore`).
  */
-export function Model3DPartsPanel({ widget, projectId, onConfigChange, onBindingsChange }: Model3DPartsPanelProps) {
+export function Model3DPartsPanel({
+  widget,
+  widgets,
+  projectId,
+  onConfigChange,
+  onBindingsChange,
+  onActionsChange,
+  onOpenCode,
+}: Model3DPartsPanelProps) {
   const { t } = useTranslation()
   const settings = model3DSettings(widget.config)
   const widgetId = widget.id
@@ -56,6 +77,42 @@ export function Model3DPartsPanel({ widget, projectId, onConfigChange, onBinding
   const highlight = selection?.key ?? null
   const selectedPart = highlight ? findPart(tree, highlight) : undefined
   const hasOverrides = Object.keys(settings.parts).length > 0
+  const sceneObjects = useModel3DObjects(widget, projectId, onConfigChange, onBindingsChange)
+  const selectedObject = settings.objects.find((object) => object.id === selectedObjectId(highlight))
+  const pendingObjectChange = useModel3DEditorStore((state) => state.pendingObjectChange)
+
+  // An object moved with the gizmo on the canvas lands in this widget's config.
+  useEffect(() => {
+    if (!pendingObjectChange || pendingObjectChange.widgetId !== widgetId) return
+    useModel3DEditorStore.getState().clearPendingObjectChange()
+    sceneObjects.update(pendingObjectChange.id, pendingObjectChange.change)
+  }, [pendingObjectChange, sceneObjects, widgetId])
+
+  const objectsSection = (
+    <>
+      <Model3DObjectsPanel
+        widgetId={widgetId}
+        objects={settings.objects}
+        selectedKey={highlight}
+        full={sceneObjects.full}
+        onAdd={(kind) => sceneObjects.add(kind)}
+        onAddModel={(file) => void sceneObjects.addModel(file)}
+      />
+      {selectedObject && (
+        <div className="overflow-hidden rounded-lg border border-border [&>div:first-child]:border-t-0">
+          <Model3DObjectEditor
+            key={selectedObject.id}
+            widget={widget}
+            object={selectedObject}
+            projectId={projectId}
+            onUpdate={(patch) => sceneObjects.update(selectedObject.id, patch)}
+            onRemove={() => sceneObjects.remove(selectedObject.id)}
+            onBindingsChange={onBindingsChange}
+          />
+        </div>
+      )}
+    </>
+  )
 
   // A joint origin picked on the canvas lands in this widget's config.
   const partsKey = JSON.stringify(settings.parts)
@@ -63,7 +120,10 @@ export function Model3DPartsPanel({ widget, projectId, onConfigChange, onBinding
     if (!pendingPivot || pendingPivot.widgetId !== widgetId) return
     clearPendingPivot()
     const parts = JSON.parse(partsKey) as Model3DSettings['parts']
-    onConfigChange({ parts: withPartStyle(parts, pendingPivot.key, { pivot: pendingPivot.point }) })
+    const patch = pendingPivot.axis
+      ? { pivot: pendingPivot.point, axis: pendingPivot.axis }
+      : { pivot: pendingPivot.point }
+    onConfigChange({ parts: withPartStyle(parts, pendingPivot.key, patch) })
   }, [clearPendingPivot, onConfigChange, partsKey, pendingPivot, widgetId])
 
   const saveView = () => {
@@ -72,7 +132,13 @@ export function Model3DPartsPanel({ widget, projectId, onConfigChange, onBinding
     toast.success(t('designer.model3d.viewer.viewSaved'))
   }
 
-  if (!settings.modelUrl) return <InspectorHint>{t('designer.model3d.noModel')}</InspectorHint>
+  if (!settings.modelUrl)
+    return (
+      <div className="space-y-3">
+        <InspectorHint>{t('designer.model3d.noModel')}</InspectorHint>
+        {objectsSection}
+      </div>
+    )
 
   return (
     <div className="space-y-3">
@@ -139,18 +205,45 @@ export function Model3DPartsPanel({ widget, projectId, onConfigChange, onBinding
           )}
         </div>
       </div>
-      {selectedPart ? (
+      {objectsSection}
+      {selectedObject ? null : selectedPart ? (
         <div className="overflow-hidden rounded-lg border border-border [&>div:first-child]:border-t-0">
+          <Model3DPartLook part={selectedPart} settings={settings} onConfigChange={onConfigChange} />
           <Model3DJointControls
             key={`joint-${selectedPart.key}`}
             part={selectedPart}
             tree={tree}
             settings={settings}
-            picking={Boolean(selection?.picking)}
+            picking={selection?.picking ?? false}
             onPickingChange={(picking) => setPicking(widgetId, picking)}
             test={selection?.test ?? { angle: 0, move: 0 }}
             onTestChange={(test) => setTest(widgetId, test)}
             onConfigChange={onConfigChange}
+          />
+          <Model3DJointDetect
+            projectId={projectId}
+            part={selectedPart}
+            tree={tree}
+            settings={settings}
+            onConfigChange={onConfigChange}
+          />
+          <Model3DPartInteraction
+            widget={widget}
+            widgets={widgets}
+            part={selectedPart}
+            settings={settings}
+            projectId={projectId}
+            onConfigChange={onConfigChange}
+            onActionsChange={onActionsChange}
+            onOpenCode={onOpenCode}
+          />
+          <Model3DPartLabels
+            widget={widget}
+            part={selectedPart}
+            settings={settings}
+            projectId={projectId}
+            onConfigChange={onConfigChange}
+            onBindingsChange={onBindingsChange}
           />
           <Model3DPartBindings
             key={selectedPart.key}

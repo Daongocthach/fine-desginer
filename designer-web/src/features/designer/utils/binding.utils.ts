@@ -1,11 +1,5 @@
 import type { TFunction } from 'i18next'
-import type {
-  DesignerTag,
-  DesignerWidget,
-  WidgetBinding,
-  WidgetConfig,
-  WidgetCreateInput,
-} from '@/features/widgets/types'
+import type { DesignerTag, DesignerWidget, WidgetBinding, WidgetCreateInput } from '@/features/widgets/types'
 import { SCADA_ZONE_CONFIG_KEYS } from '@/features/widgets/utils/scada-svg.utils'
 import { scadaSymbolZones } from '@/features/widgets/utils/scada-symbols.utils'
 import {
@@ -15,6 +9,7 @@ import {
 } from '@/features/widgets/utils/scada-tank-level.utils'
 import { parsePartBindingProperty } from '@/features/widgets/utils/model-3d.utils'
 import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
+import { aliasForTag, createTextTemplate, escapeTemplateText } from '@/features/widgets/utils/text-template'
 
 /** Readable name of a bound property (falls back to the config key). */
 export function bindingPropertyLabel(t: TFunction, property: string): string {
@@ -320,13 +315,13 @@ export function filterTagsByPattern<T extends { name: string; address?: string }
   }
 }
 
-/**
- * A value display bound to `tag`, for a tag dropped on empty canvas: a KPI
- * card for numbers, a status dot icon for booleans, a text otherwise.
- */
 /** Fields of a tag needed to build a widget for it. */
 export type TagSummary = Pick<DesignerTag, 'id' | 'name'> & { dataType?: string | null; unit?: string | null }
 
+/**
+ * A value display bound to `tag`, for a tag dropped on empty canvas: a status
+ * dot icon for booleans, a text otherwise (numbers as `{{value}} unit`).
+ */
 export function createWidgetFromTag(
   tag: TagSummary,
   screenId: string,
@@ -336,11 +331,23 @@ export function createWidgetFromTag(
   const dataType = (tag.dataType ?? '').toUpperCase()
   const isBoolean = dataType.includes('BOOL')
   const isText = dataType.includes('STRING') || dataType.includes('TEXT')
-  const type = isBoolean ? 'ICON' : isText ? 'TEXT' : 'NUMERIC_VALUE'
-  const size = isBoolean ? { width: 48, height: 48 } : isText ? { width: 200, height: 40 } : { width: 220, height: 84 }
-  const property = isText ? 'text' : 'value'
-  const config: WidgetConfig = isBoolean
-    ? {
+  const size = isBoolean ? { width: 48, height: 48 } : { width: 200, height: 40 }
+  const frame = {
+    id: createWidgetId(),
+    screenId,
+    name: tag.name,
+    x: Math.round(at.x - size.width / 2),
+    y: Math.round(at.y - size.height / 2),
+    ...size,
+    zIndex,
+    rotation: 0,
+    visible: true,
+  }
+  if (isBoolean) {
+    return {
+      ...frame,
+      type: 'ICON',
+      config: {
         label: tag.name,
         iconSet: 'lucide',
         icon: 'circle-dot',
@@ -350,22 +357,28 @@ export function createWidgetFromTag(
         runningColor: '#22c55e',
         stoppedColor: '#475569',
         noDataColor: '#94a3b8',
-      }
-    : isText
-      ? { text: tag.name, fontSize: 16 }
-      : { label: tag.name, title: tag.name, unit: tag.unit ?? '', value: 0 }
+      },
+      bindings: [{ property: 'value', tagId: tag.id, bindingType: 'READ', transform: {} }],
+    }
+  }
+  if (isText) {
+    return {
+      ...frame,
+      type: 'TEXT',
+      config: { text: tag.name, fontSize: 16 },
+      bindings: [{ property: 'text', tagId: tag.id, bindingType: 'READ', transform: {} }],
+    }
+  }
+  const alias = aliasForTag(createTextTemplate(''), tag)
+  const unit = tag.unit?.trim() ? ` ${escapeTemplateText(tag.unit.trim())}` : ''
   return {
-    id: createWidgetId(),
-    screenId,
-    type,
-    name: tag.name,
-    x: Math.round(at.x - size.width / 2),
-    y: Math.round(at.y - size.height / 2),
-    ...size,
-    zIndex,
-    rotation: 0,
-    visible: true,
-    config,
-    bindings: [{ property, tagId: tag.id, bindingType: 'READ', transform: {} }],
+    ...frame,
+    type: 'TEXT',
+    config: {
+      text: tag.name,
+      fontSize: 16,
+      textTemplate: createTextTemplate(`{{${alias}}}${unit}`, [{ alias, tagId: tag.id }]),
+    },
+    bindings: [],
   }
 }

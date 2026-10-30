@@ -1,6 +1,8 @@
 import {
   MQTT_CONFIG_VERSION,
   MQTT_CONNECT_TIMEOUT_MS,
+  MQTT_MAX_TOPIC_LENGTH,
+  MQTT_MAX_WILL_PAYLOAD_LENGTH,
   MQTT_PROTOCOLS,
   MQTT_QOS,
   type MqttQos,
@@ -19,6 +21,13 @@ export interface MqttConnectionConfig {
   clientId?: string;
   qos: MqttQos;
   connectTimeoutMs: number;
+  /**
+   * false keeps the broker session (subscriptions, QoS 1 messages) while
+   * disconnected; needs a fixed clientId.
+   */
+  cleanSession?: false;
+  /** Last Will: published by the broker when the session drops unexpectedly. */
+  will?: { topic: string; payload: string; retain: boolean };
 }
 
 /** A field of the connection config that is missing or out of range. */
@@ -82,6 +91,32 @@ function endpointOf(raw: Record<string, unknown>): string {
   return url.toString().replace(/\/$/, '');
 }
 
+/** Last Will of the connection; undefined when no topic is set. */
+function willOf(value: unknown): MqttConnectionConfig['will'] {
+  const will = record(value);
+  const topic = typeof will.topic === 'string' ? will.topic.trim() : '';
+  if (!topic) return undefined;
+  if (
+    topic.length > MQTT_MAX_TOPIC_LENGTH ||
+    /[+#]/.test(topic) ||
+    topic.includes(String.fromCharCode(0))
+  )
+    throw new MqttConfigError(
+      'will',
+      'Last Will topic must be a topic without wildcards (+, #)',
+    );
+  const payload =
+    will.payload === undefined || will.payload === null
+      ? 'offline'
+      : String(will.payload);
+  if (payload.length > MQTT_MAX_WILL_PAYLOAD_LENGTH)
+    throw new MqttConfigError(
+      'will',
+      `Last Will payload is longer than ${MQTT_MAX_WILL_PAYLOAD_LENGTH} characters`,
+    );
+  return { topic, payload, retain: will.retain === true };
+}
+
 /**
  * Validates and normalizes the stored or submitted connection config.
  * Throws MqttConfigError with the invalid field.
@@ -117,6 +152,16 @@ export function normalizeMqttConfig(raw: unknown): MqttConnectionConfig {
   if (username) normalized.username = username;
   if (password) normalized.password = password;
   if (clientId) normalized.clientId = clientId;
+  if (config.cleanSession === false || config.cleanSession === 'false') {
+    if (!clientId)
+      throw new MqttConfigError(
+        'cleanSession',
+        'A persistent session needs a fixed client ID',
+      );
+    normalized.cleanSession = false;
+  }
+  const will = willOf(config.will);
+  if (will) normalized.will = will;
   return normalized;
 }
 

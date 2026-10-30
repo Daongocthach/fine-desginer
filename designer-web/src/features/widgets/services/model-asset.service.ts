@@ -1,6 +1,6 @@
 import { ApiError, api } from '@/services/api'
 import { useModelUploadStore } from '../stores/model-upload.store'
-import type { Model3DQuality, ModelAsset } from '../types'
+import type { Model3DJointDetection, Model3DQuality, ModelAsset } from '../types'
 
 /** Files up to this size go in one request; larger ones in chunks (proxies such as Cloudflare cap bodies at 100 MB). */
 const SINGLE_UPLOAD_MAX_SIZE = 32 * 1024 * 1024
@@ -36,6 +36,24 @@ export async function uploadModelAsset(
   } finally {
     end()
   }
+}
+
+/**
+ * Joints between parts of a project model, found from the round faces they
+ * share: one part key means its children, several keys the parts themselves.
+ * `base` is the part the others hang from.
+ */
+export function detectModelJoints(
+  projectId: string,
+  model: string,
+  parts: string[],
+  base?: string,
+): Promise<Model3DJointDetection> {
+  return api.post<Model3DJointDetection>(`/projects/${encodeURIComponent(projectId)}/assets/models/joints`, {
+    model,
+    parts,
+    ...(base ? { base } : {}),
+  })
 }
 
 async function sendModel(projectId: string, file: File, quality: Model3DQuality, onProgress?: (sent: number) => void) {

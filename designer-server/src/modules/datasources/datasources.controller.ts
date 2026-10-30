@@ -27,6 +27,7 @@ import { Permissions } from '../../common/decorators/permissions.decorator';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { UserThrottlerGuard } from '../../common/guards/user-throttler.guard';
+import { DatasourceDiagnosticsService } from './datasource-diagnostics.service';
 import { DatasourcesService } from './datasources.service';
 import { CreateDatasourceDto } from './dto/create-datasource.dto';
 import { BrowseOpcUaDto } from './dto/browse-opc-ua.dto';
@@ -43,13 +44,27 @@ import { UpdateDatasourceDto } from './dto/update-datasource.dto';
 @ApiBearerAuth()
 @Controller('projects/:projectId/datasources')
 export class DatasourcesController {
-  constructor(private readonly service: DatasourcesService) {}
+  constructor(
+    private readonly service: DatasourcesService,
+    private readonly diagnostics: DatasourceDiagnosticsService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Connections of the project' })
   @ProjectAccess(ProjectPermission.VIEW, 'project')
   findAll(@Param('projectId', ParseUUIDPipe) projectId: string) {
     return this.service.findAll(projectId);
+  }
+
+  @Get('diagnostics')
+  @ApiOperation({
+    summary: 'Health of every connection of the project',
+    description:
+      'What the server already knows (reading, last error, pooled connection, queue); no device is contacted.',
+  })
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  diagnosticsOf(@Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.diagnostics.project(projectId);
   }
 
   @Post()
@@ -78,7 +93,7 @@ export class DatasourcesController {
   @ApiOperation({
     summary: 'Test a connection',
     description:
-      'MODBUS_TCP: checks TCP, then reads `tagId`, the `probe` range or the first tag of the connection (`status` READ_OK, TCP_OK or an error code). Other protocols ignore the body.',
+      'MODBUS_TCP and MODBUS_RTU: checks the connection, then reads `tagId`, the `probe` range or the first tag of the connection (`status` READ_OK, TCP_OK or an error code). Other protocols ignore the body.',
   })
   @ProjectAccess(ProjectPermission.VIEW, 'project')
   @Permissions('designer.access')
@@ -112,7 +127,7 @@ export class DatasourcesController {
   @Post(':id/modbus/read')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Read Modbus registers or bits of a MODBUS_TCP connection',
+    summary: 'Read Modbus registers or bits of a Modbus connection',
     description:
       'Reads `quantity` registers/bits from the zero-based `offset`, or one value decoded as `dataType`. PLC errors are reported in `status` (200); invalid requests answer 400.',
   })

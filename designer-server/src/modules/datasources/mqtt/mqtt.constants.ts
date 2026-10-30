@@ -24,8 +24,14 @@ export const MQTT_CONNECT_TIMEOUT_MS = {
 } as const;
 /** Keep-alive sent to the broker, seconds. */
 export const MQTT_KEEPALIVE_S = 30;
-/** Pause before reconnecting a dropped session, ms. */
+/** Pause before reconnecting a dropped session, ms (first attempt). */
 export const MQTT_RECONNECT_MS = 5_000;
+/** Longest pause between reconnect attempts (the pause doubles), ms. */
+export const MQTT_RECONNECT_MAX_MS = 60_000;
+/** Time a graceful disconnect may take before the socket is closed, ms. */
+export const MQTT_CLOSE_TIMEOUT_MS = 2_000;
+/** Longest Last Will payload, characters. */
+export const MQTT_MAX_WILL_PAYLOAD_LENGTH = 1_024;
 /** Connections used only for writes are closed after this long unused. */
 export const MQTT_PUBLISHER_IDLE_MS = 5 * 60_000;
 

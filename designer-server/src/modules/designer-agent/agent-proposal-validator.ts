@@ -13,6 +13,7 @@ import {
 } from './designer-agent.resource';
 import { AgentDesignOperationDto } from './dto/agent-design-operation.dto';
 import { ValidateAgentDesignDto } from './dto/validate-agent-design.dto';
+import { PALETTE_WIDGET_TYPES } from './tools/agent-tool-data';
 import { applyDesignOperations } from './tools/design-operations';
 
 /** Validates agent proposals against the screen and builds design documents. */
@@ -32,8 +33,9 @@ export class AgentProposalValidator {
     if (!screen) throw new NotFoundException('Screen not found');
 
     const [widgetDefinitions, tags] = await Promise.all([
+      // The model designs with the designer palette types only.
       this.prisma.widgetDefinition.findMany({
-        where: { isActive: true },
+        where: { isActive: true, type: { in: [...PALETTE_WIDGET_TYPES] } },
         orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }, { name: 'asc' }],
         select: {
           type: true,

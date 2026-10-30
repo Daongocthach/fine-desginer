@@ -4,6 +4,27 @@
  * server validates the same rules.
  */
 export const MODBUS_TCP = 'MODBUS_TCP' as const
+/** Modbus RTU/ASCII on a serial port, or RTU frames through a TCP gateway. */
+export const MODBUS_RTU = 'MODBUS_RTU' as const
+export const MODBUS_TYPES: readonly string[] = [MODBUS_TCP, MODBUS_RTU]
+
+/**
+ * How the server reaches the device. TCP is a MODBUS_TCP connection; the
+ * others are MODBUS_RTU connections.
+ */
+export const MODBUS_TRANSPORTS = ['TCP', 'RTU', 'ASCII', 'RTU_OVER_TCP'] as const
+export type ModbusTransport = (typeof MODBUS_TRANSPORTS)[number]
+
+export const MODBUS_BAUD_RATES = [1_200, 2_400, 4_800, 9_600, 19_200, 38_400, 57_600, 115_200] as const
+export const MODBUS_BAUD_RATE_DEFAULT = 9_600
+export const MODBUS_DATA_BITS = [7, 8] as const
+export const MODBUS_PARITIES = ['none', 'even', 'odd'] as const
+export type ModbusParity = (typeof MODBUS_PARITIES)[number]
+export const MODBUS_STOP_BITS = [1, 2] as const
+/** Serial devices are addressed 1..247; 0 is broadcast and never answers. */
+export const MODBUS_RTU_UNIT_ID = { default: 1, min: 1, max: 247 } as const
+/** Serial port paths the server accepts: /dev/ttyUSB0, /dev/serial/by-id/..., COM3. */
+export const MODBUS_SERIAL_PATH_PATTERN = /^(\/dev\/[A-Za-z0-9._\-/:]{1,200}|COM[1-9]\d{0,2})$/
 
 export const MODBUS_CONFIG_VERSION = 1
 export const MODBUS_TAG_CONFIG_VERSION = 1

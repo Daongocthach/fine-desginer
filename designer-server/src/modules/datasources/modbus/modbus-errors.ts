@@ -13,6 +13,9 @@ export type ModbusErrorCode =
   | 'MODBUS_EXCEPTION'
   | 'CONFIG_ERROR'
   | 'HOST_NOT_ALLOWED'
+  | 'PORT_NOT_ALLOWED'
+  | 'PORT_NOT_FOUND'
+  | 'PORT_BUSY'
   | 'BUSY'
   | 'NETWORK_ERROR';
 
@@ -100,6 +103,11 @@ export function toModbusError(error: unknown): ModbusError {
       return new ModbusError('CONNECTION_CLOSED');
   }
   if (/timed out/i.test(message)) return new ModbusError('TIMEOUT');
+  // serialport reports open failures by message only.
+  if (/no such file|cannot open|ENOENT/i.test(message))
+    return new ModbusError('PORT_NOT_FOUND');
+  if (/cannot lock|resource busy|EBUSY|access denied|EACCES/i.test(message))
+    return new ModbusError('PORT_BUSY');
   if (/CRC|length|unexpected|data length/i.test(message))
     return new ModbusError('INVALID_RESPONSE');
   return new ModbusError('NETWORK_ERROR');
@@ -113,22 +121,29 @@ export function qualityForError(error: ModbusError): string {
     return MODBUS_QUALITY.deviceFailure;
   }
   if (error.code === 'TIMEOUT') return MODBUS_QUALITY.timeout;
-  if (error.code === 'CONFIG_ERROR' || error.code === 'HOST_NOT_ALLOWED')
+  if (
+    error.code === 'CONFIG_ERROR' ||
+    error.code === 'HOST_NOT_ALLOWED' ||
+    error.code === 'PORT_NOT_ALLOWED'
+  )
     return MODBUS_QUALITY.configError;
   return MODBUS_QUALITY.noCommunication;
 }
 
 const ERROR_MESSAGES: Record<ModbusErrorCode, string> = {
-  TIMEOUT: 'Modbus TCP: the PLC did not answer in time',
-  CONNECTION_REFUSED: 'Modbus TCP: the PLC refused the connection',
-  HOST_UNREACHABLE: 'Modbus TCP: the PLC host is unreachable',
-  CONNECTION_CLOSED: 'Modbus TCP: the PLC closed the connection',
-  INVALID_RESPONSE: 'Modbus TCP: invalid response from the PLC',
-  MODBUS_EXCEPTION: 'Modbus TCP: the PLC answered with an exception',
-  CONFIG_ERROR: 'Modbus TCP: the connection settings are invalid',
-  HOST_NOT_ALLOWED: 'Modbus TCP: the backend may not connect to this host',
-  BUSY: 'Modbus TCP: too many requests are waiting for the PLC',
-  NETWORK_ERROR: 'Modbus TCP: network error',
+  TIMEOUT: 'Modbus: the device did not answer in time',
+  CONNECTION_REFUSED: 'Modbus: the device refused the connection',
+  HOST_UNREACHABLE: 'Modbus: the device host is unreachable',
+  CONNECTION_CLOSED: 'Modbus: the device closed the connection',
+  INVALID_RESPONSE: 'Modbus: invalid response from the device',
+  MODBUS_EXCEPTION: 'Modbus: the device answered with an exception',
+  CONFIG_ERROR: 'Modbus: the connection settings are invalid',
+  HOST_NOT_ALLOWED: 'Modbus: the backend may not connect to this host',
+  PORT_NOT_ALLOWED: 'Modbus: the backend may not open this serial port',
+  PORT_NOT_FOUND: 'Modbus: the serial port does not exist',
+  PORT_BUSY: 'Modbus: the serial port is in use or not accessible',
+  BUSY: 'Modbus: too many requests are waiting for the device',
+  NETWORK_ERROR: 'Modbus: network error',
 };
 
 /** Stable English message of an error (datasource errors of live values). */

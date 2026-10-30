@@ -534,12 +534,14 @@ describe('agent tools', () => {
       type: string;
     }[];
     expect(catalog).toContainEqual({
-      type: 'NUMERIC_VALUE',
-      use: 'live number with label/unit; KPI tile',
-      size: '160x64',
-      bindable: ['value', 'visible', 'color'],
+      type: 'TEXT',
+      use: 'titles, labels, status pills',
+      size: '180x40',
+      bindable: ['text', 'visible', 'color'],
     });
-    expect(catalog).toHaveLength(10);
+    // Only designer palette types: no KPI card (NUMERIC_VALUE).
+    expect(catalog.map((item) => item.type)).not.toContain('NUMERIC_VALUE');
+    expect(catalog).toHaveLength(9);
   });
 
   it('adds SCADA symbols with their aspect ratio and rejects unknown ones', async () => {
@@ -675,8 +677,8 @@ describe('agent tools', () => {
       'e1',
       't1',
     ]);
-    expect(choices[0].message).toContain('ALARM_LIST');
-    expect(choices[1].message).toContain('"listKind":"events"');
+    expect(choices[0].message).toContain('ALARM_INFO');
+    expect(choices[1].message).toContain('ALARM_INFO');
     expect(choices[2].message).toContain('REALTIME_TREND');
   });
 
@@ -1024,7 +1026,7 @@ describe('layers and auto layout', () => {
             layoutItem: { width: 'fill' },
           },
           {
-            type: 'NUMERIC_VALUE',
+            type: 'TEXT',
             name: 'Tốc độ',
             parentWidgetId: 'card',
             height: 64,
@@ -1073,8 +1075,8 @@ describe('layers and auto layout', () => {
               autoLayout: { mode: 'grid', columns: ['1fr', '1fr'], gap: 16 },
             },
           },
-          { type: 'NUMERIC_VALUE', name: 'A', parentWidgetId: 'kpi' },
-          { type: 'NUMERIC_VALUE', name: 'B', parentWidgetId: 'kpi' },
+          { type: 'TEXT', name: 'A', parentWidgetId: 'kpi' },
+          { type: 'TEXT', name: 'B', parentWidgetId: 'kpi' },
         ],
       },
       tools,

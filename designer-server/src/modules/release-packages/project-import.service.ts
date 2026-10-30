@@ -17,7 +17,7 @@ import { sharp } from '../../common/utils/sharp';
 import { PrismaService } from '../../database/prisma.service';
 import { isUuid } from '../../hmi-core';
 import { ModbusAddressError } from '../datasources/modbus/modbus-address';
-import { MODBUS_TCP_TYPE } from '../datasources/modbus/modbus.constants';
+import { isModbusType } from '../datasources/modbus/modbus.constants';
 import { normalizeModbusTag } from '../datasources/modbus/modbus-tag';
 import { DocumentsService } from '../hmi/documents.service';
 import { checksum } from '../hmi/hmi-errors';
@@ -146,7 +146,7 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
     }
     // Modbus tags carry their whole address in the package: reject tampered ones.
     const modbusSources = new Set(
-      data.datasources.filter((datasource) => datasource.type.trim().toUpperCase() === MODBUS_TCP_TYPE).map((datasource) => datasource.id),
+      data.datasources.filter((datasource) => isModbusType(datasource.type)).map((datasource) => datasource.id),
     );
     for (const tag of data.tags) {
       if (!modbusSources.has(tag.datasourceId) || mapping.get(tag.datasourceId) == null) continue;

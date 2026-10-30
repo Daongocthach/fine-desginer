@@ -3,7 +3,7 @@ import {
   normalizeWidgetConfig,
   widgetConfigKeys,
 } from './widget-config';
-import { LEGACY_NATIVE_TYPES } from '../../../hmi-core/builtins';
+import { PALETTE_WIDGET_TYPES } from './agent-tool-data';
 
 describe('widget config vocabulary', () => {
   it('maps CSS-like keys and values to the keys the renderers read', () => {
@@ -75,9 +75,9 @@ describe('widget config vocabulary', () => {
     expect(widgetConfigKeys('UNKNOWN')).toBeUndefined();
   });
 
-  it('says what every native widget type is for', () => {
-    const missing = LEGACY_NATIVE_TYPES.filter(
-      (type) => type !== 'UNKNOWN' && !WIDGET_PURPOSES[type],
+  it('says what every palette widget type is for', () => {
+    const missing = [...PALETTE_WIDGET_TYPES].filter(
+      (type) => !WIDGET_PURPOSES[type],
     );
     expect(missing).toEqual([]);
   });

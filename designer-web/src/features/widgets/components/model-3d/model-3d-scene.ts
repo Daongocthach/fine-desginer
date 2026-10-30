@@ -2,13 +2,11 @@ import {
   AxesHelper,
   Box3,
   BoxHelper,
-  Color,
   DirectionalLight,
   GridHelper,
   Group,
   HemisphereLight,
   Mesh,
-  MeshStandardMaterial,
   PerspectiveCamera,
   PMREMGenerator,
   Scene,
@@ -21,12 +19,14 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
-import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import type {
   Model3DCamera,
   Model3DFormat,
+  Model3DLabel,
+  Model3DLabelValues,
+  Model3DObject,
+  Model3DObjectValues,
+  Model3DVector,
   Model3DPart,
   Model3DPartStyle,
   Model3DPartValues,
@@ -36,6 +36,15 @@ import type {
   Model3DView,
 } from '../../types'
 import { ModelRig } from './model-3d-joints'
+import { disposeObject, loadModelFile, materialsOf } from './model-3d-loaders'
+import { ObjectGizmo, type GizmoMode } from './model-3d-gizmo'
+import { ModelLabels } from './model-3d-labels'
+import { mergeStaticMeshes } from './model-3d-merge'
+import { objectTransform, SceneObjects } from './model-3d-objects'
+import { ScenePointer } from './model-3d-pointer'
+import { objectSelectionKey, selectedObjectId } from '../../utils/model-3d-objects.utils'
+import { hasActivePartBelow } from '../../utils/model-3d.utils'
+import { applyLook, partLook, updateBlinking, type BlinkingMaterial } from './model-3d-looks'
 import { PartMotion } from './model-3d-motion'
 import { groundPosition, modelOrientation } from './model-3d-placement'
 
@@ -48,32 +57,13 @@ const VIEW_DIRECTIONS: Record<Model3DView, [number, number, number]> = {
   iso: [1, 0.8, 1],
 }
 
-const DEFAULT_MESH_COLOR = 0x8f9bb0
 const HIGHLIGHT_COLOR = 0xf59e0b
 /** Grid and empty-scene size in model units (metres for converted CAD files). */
 const EMPTY_SIZE = 2
-/** A press that moves further than this (pixels) is an orbit, not a click. */
-const CLICK_SLOP = 4
 
 /** Whether the browser can draw WebGL 2 (old HMI panels and test DOMs cannot). */
 export function supportsWebGL(): boolean {
   return typeof window !== 'undefined' && typeof window.WebGL2RenderingContext !== 'undefined'
-}
-
-function materialsOf(mesh: Mesh): Material[] {
-  return Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-}
-
-function disposeObject(root: Object3D) {
-  root.traverse((object) => {
-    if (!(object instanceof Mesh)) return
-    object.geometry?.dispose()
-    for (const material of materialsOf(object)) {
-      for (const value of Object.values(material))
-        if ((value as Texture | null)?.isTexture) (value as Texture).dispose()
-      material.dispose()
-    }
-  })
 }
 
 /** Rounds up to 1, 2 or 5 × 10^n, so the grid has whole-number cells. */
@@ -88,8 +78,12 @@ export interface Model3DSceneOptions {
   interactive: boolean
   /** Called when the user stops moving the camera. */
   onCameraChange?: (camera: Model3DCamera) => void
-  /** Called when the user clicks the model (`null`: empty space). Interactive scenes only. */
+  /** Called when the user clicks the model (`null`: empty space). */
   onPick?: (pick: Model3DPick | null) => void
+  /** Part under the pointer while hovering is on (`setHoverEnabled`), with the pointer's client position. */
+  onHover?: (pick: Model3DPick | null, clientX: number, clientY: number) => void
+  /** A scene object was moved, turned or resized with the gizmo (interactive scenes; enables the gizmo). */
+  onObjectChange?: (id: string, change: Pick<Model3DObject, 'position' | 'rotation' | 'size'>) => void
 }
 
 /**
@@ -111,13 +105,27 @@ export class Model3DScene {
   private readonly resizeObserver: ResizeObserver
   private readonly originalMaterials = new Map<Mesh, Material | Material[]>()
   private readonly overrideMaterials: Material[] = []
+  /** Cloned materials glowing for a bound `blink`; the scene renders every frame while any glows. */
+  private readonly blinking: BlinkingMaterial[] = []
   private readonly environment: Texture
   private model?: Object3D
   /** Part keys, joint links, picking and the joint marker. */
   private readonly rig = new ModelRig()
+  /** Labels pinned above parts. */
+  private readonly labels: ModelLabels
+  private labelConfig: Model3DLabel[] = []
   /** Part whose joint marker is shown. */
   private jointKey: string | null = null
-  private pressed?: { x: number; y: number }
+  /** Clicks also fit the round face under them (joint axis picking). */
+  private fitCylinder = false
+  /** Clicks and hovering on the canvas. */
+  private readonly pointer: ScenePointer
+  /** Objects added next to the model (primitives, other models, conveyors). */
+  private readonly objects = new SceneObjects(() => this.requestRender())
+  private objectConfigs: Model3DObject[] = []
+  /** Move/rotate/scale handles on the selected object (designer only). */
+  private readonly gizmo?: ObjectGizmo
+  private gizmoTarget: { id: string | null; mode: GizmoMode } = { id: null, mode: 'translate' }
   private staticParts: Record<string, Model3DPartStyle> = {}
   private boundParts: Record<string, Model3DPartValues> = {}
   /** Parts turned or moved by bound values. */
@@ -163,7 +171,7 @@ export class Model3DScene {
     this.scene.add(key)
 
     this.modelRoot.add(this.pivot)
-    this.scene.add(this.modelRoot, this.grid, this.rig.marker)
+    this.scene.add(this.modelRoot, this.grid, this.rig.marker, this.objects.root)
     this.buildGrid(EMPTY_SIZE)
 
     if (options.interactive) {
@@ -174,11 +182,25 @@ export class Model3DScene {
       controls.addEventListener('change', () => this.requestRender())
       controls.addEventListener('end', () => options.onCameraChange?.(this.getCamera()))
       this.controls = controls
-      canvas.addEventListener('pointerdown', this.handlePointerDown)
-      canvas.addEventListener('pointerup', this.handlePointerUp)
     }
+    if (options.interactive && options.onObjectChange)
+      this.gizmo = new ObjectGizmo(
+        this.camera,
+        canvas,
+        this.scene,
+        this.controls,
+        () => this.requestRender(),
+        (root) => this.commitObject(root),
+      )
+    this.pointer = new ScenePointer(canvas, {
+      click: (x, y) => options.onPick?.(this.pickAt(x, y, this.fitCylinder)),
+      hover: (x, y) => options.onHover?.(this.pickAt(x, y, false), x, y),
+      leave: () => options.onHover?.(null, 0, 0),
+      busy: () => this.gizmo?.busy ?? false,
+    })
     this.setView('iso')
 
+    this.labels = new ModelLabels(container)
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(container)
     this.resize()
@@ -187,21 +209,7 @@ export class Model3DScene {
   /** Loads a model, replacing the current one. Resolves with its part tree (empty when superseded). */
   async load(url: string, format: Model3DFormat, name: string): Promise<Model3DPart[]> {
     const token = ++this.loadToken
-    let object: Object3D
-    if (format === 'stl') {
-      const geometry = await new STLLoader().loadAsync(url)
-      geometry.computeVertexNormals()
-      const color = geometry.hasAttribute('color') ? undefined : DEFAULT_MESH_COLOR
-      object = new Mesh(
-        geometry,
-        new MeshStandardMaterial({ color, vertexColors: color === undefined, metalness: 0.1, roughness: 0.6 }),
-      )
-      object.name = name
-    } else if (format === 'obj') {
-      object = await new OBJLoader().loadAsync(url)
-    } else {
-      object = (await new GLTFLoader().loadAsync(url)).scene
-    }
+    const object = await loadModelFile(url, format, name)
     if (this.disposed || token !== this.loadToken) {
       disposeObject(object)
       return []
@@ -228,6 +236,7 @@ export class Model3DScene {
     }
     this.originalMaterials.clear()
     this.motion.clear()
+    this.labels.clear()
     this.rig.clear()
     this.moving = false
     this.layout()
@@ -279,6 +288,32 @@ export class Model3DScene {
     this.requestRender()
   }
 
+  /** Whether the next clicks fit the round face under them (`Model3DPick.cylinder`). */
+  setFitCylinder(fitCylinder: boolean) {
+    this.fitCylinder = fitCylinder
+  }
+
+  /** Labels pinned above parts; placed with the parts at rest. */
+  setLabels(labels: Model3DLabel[]) {
+    this.labelConfig = labels
+    if (!this.model) return
+    this.motion.rest()
+    this.scene.updateMatrixWorld(true)
+    this.labels.build(labels, (key) => this.rig.object(key))
+    this.applyMotion(0)
+  }
+
+  /** Tag-driven label values (value text, colour). */
+  setLabelValues(values: Record<string, Model3DLabelValues>) {
+    this.labels.setValues(values)
+    this.requestRender()
+  }
+
+  /** Whether moving the pointer reports the part under it (`onHover`); one pick per frame at most. */
+  setHoverEnabled(enabled: boolean) {
+    this.pointer.setHoverEnabled(enabled)
+  }
+
   /** Tag-driven part values; they win over the designer overrides. */
   setPartValues(values: Record<string, Model3DPartValues>) {
     this.boundParts = values
@@ -305,21 +340,9 @@ export class Model3DScene {
       if (!object) continue
       const bound = this.boundParts[key] ?? {}
       const visible = bound.visible ?? this.staticParts[key]?.visible
-      const colorValue = bound.color ?? this.staticParts[key]?.color
       if (visible === false) object.visible = false
-      if (!colorValue) continue
-      const color = new Color(colorValue)
-      object.traverse((child) => {
-        if (!(child instanceof Mesh)) return
-        const replaced = materialsOf(child).map((material) => {
-          const clone = material.clone() as Material & { color?: Color; wireframe?: boolean }
-          clone.color?.copy(color)
-          if ('vertexColors' in clone) clone.vertexColors = false
-          this.overrideMaterials.push(clone)
-          return clone
-        })
-        child.material = Array.isArray(child.material) ? replaced : replaced[0]
-      })
+      const look = partLook(this.staticParts[key], bound)
+      if (look) applyLook(object, look, this.overrideMaterials, this.blinking)
     }
     this.applyMotion(0)
     this.applyWireframe()
@@ -338,7 +361,8 @@ export class Model3DScene {
       this.highlight.dispose()
       this.highlight = undefined
     }
-    const object = key ? this.rig.object(key) : undefined
+    const objectId = selectedObjectId(key)
+    const object = objectId ? this.objects.object(objectId) : key ? this.rig.object(key) : undefined
     if (object) {
       this.highlight = new BoxHelper(object, HIGHLIGHT_COLOR)
       this.scene.add(this.highlight)
@@ -385,9 +409,11 @@ export class Model3DScene {
     cancelAnimationFrame(this.frame)
     this.resizeObserver.disconnect()
     this.controls?.dispose()
-    this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown)
-    this.renderer.domElement.removeEventListener('pointerup', this.handlePointerUp)
+    this.pointer.dispose()
+    this.gizmo?.dispose()
+    this.objects.dispose()
     this.clearModel()
+    this.labels.dispose()
     this.rig.dispose()
     this.grid.children.forEach((child) => disposeObject(child))
     this.environment.dispose()
@@ -396,22 +422,70 @@ export class Model3DScene {
     this.renderer.domElement.remove()
   }
 
-  private readonly handlePointerDown = (event: PointerEvent) => {
-    this.pressed = event.button === 0 ? { x: event.clientX, y: event.clientY } : undefined
+  /** Part or object under a client position, whichever is nearer the camera. */
+  private pickAt(clientX: number, clientY: number, fitCylinder: boolean): Model3DPick | null {
+    this.scene.updateMatrixWorld(true)
+    const canvas = this.renderer.domElement
+    const part = this.rig.pick(clientX, clientY, canvas, this.camera, fitCylinder)
+    const object = this.objects.pick(clientX, clientY, canvas, this.camera)
+    if (object && (!part || object.distance < (part.distance ?? Infinity)))
+      return { key: objectSelectionKey(object.id), point: [0, 0, 0], distance: object.distance }
+    return part
   }
 
-  /** A click (press and release in place) picks a part; a drag orbits. */
-  private readonly handlePointerUp = (event: PointerEvent) => {
-    const pressed = this.pressed
-    this.pressed = undefined
-    if (!pressed || Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > CLICK_SLOP) return
-    this.scene.updateMatrixWorld(true)
-    this.options.onPick?.(this.rig.pick(event.clientX, event.clientY, this.renderer.domElement, this.camera))
+  /**
+   * Merges the meshes of parts nothing addresses one by one (runtime only,
+   * right after loading): far fewer draw calls for large CAD assemblies.
+   */
+  mergeStatic(activeKeys: readonly string[]) {
+    if (!this.model) return
+    const { removed, added } = mergeStaticMeshes(
+      this.model,
+      (object) => this.rig.keyOf(object),
+      (key) => hasActivePartBelow(activeKeys, key),
+    )
+    for (const mesh of removed) {
+      this.originalMaterials.delete(mesh)
+      mesh.geometry.dispose()
+    }
+    for (const mesh of added) this.originalMaterials.set(mesh, mesh.material)
+    this.applyWireframe()
+  }
+
+  /** Objects added next to the model; the gizmo follows a rebuilt object. */
+  setObjects(objects: Model3DObject[]) {
+    this.objectConfigs = objects
+    this.objects.set(objects)
+    this.setGizmo(this.gizmoTarget.id, this.gizmoTarget.mode)
+  }
+
+  setObjectValues(values: Record<string, Model3DObjectValues>) {
+    this.objects.setValues(values)
+  }
+
+  /** Puts the move/rotate/scale handles on an object (`null`: none). */
+  setGizmo(id: string | null, mode: GizmoMode) {
+    this.gizmoTarget = { id, mode }
+    this.gizmo?.attach(id ? this.objects.object(id) : undefined, mode)
+    this.requestRender()
+  }
+
+  /** A gizmo drag ended: the object's new place (and size, from its scale) goes back to the config. */
+  private commitObject(root: Object3D) {
+    const config = this.objectConfigs.find((object) => object.id === root.userData.objectId)
+    if (!config) return
+    const scale = root.scale.toArray()
+    const round = (value: number) => Number(value.toPrecision(6))
+    const size = (config.kind === 'model' ? scale : config.size.map((value, axis) => value * scale[axis])).map(
+      round,
+    ) as Model3DVector
+    this.options.onObjectChange?.(config.id, { ...objectTransform(root), size })
   }
 
   private restoreMaterials() {
     for (const [mesh, material] of this.originalMaterials) mesh.material = material
     this.overrideMaterials.splice(0).forEach((material) => material.dispose())
+    this.blinking.length = 0
   }
 
   private applyWireframe() {
@@ -486,6 +560,7 @@ export class Model3DScene {
     const width = Math.max(1, this.container.clientWidth)
     const height = Math.max(1, this.container.clientHeight)
     this.renderer.setSize(width, height, false)
+    this.labels.setSize(width, height)
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
     this.requestRender()
@@ -509,9 +584,13 @@ export class Model3DScene {
     // Frame gaps (hidden tab) are capped so a part does not jump.
     if (animating) this.applyMotion(this.lastFrameTime ? Math.min((now - this.lastFrameTime) / 1000, 0.1) : 0)
     this.lastFrameTime = animating ? now : 0
+    if (this.blinking.length) updateBlinking(this.blinking, now)
+    const objectsMoving = this.objects.update(now)
     this.highlight?.update()
-    this.rig.updateMarker(this.modelSize, (key) => this.motion.pivotOf(key))
+    this.rig.updateMarker(this.modelSize, (key) => this.motion.jointOf(key))
     this.renderer.render(this.scene, this.camera)
-    if (moving || this.moving || (this.autoRotate && this.controls)) this.requestRender()
+    this.labels.render(this.scene, this.camera)
+    if (moving || this.moving || objectsMoving || this.blinking.length || (this.autoRotate && this.controls))
+      this.requestRender()
   }
 }

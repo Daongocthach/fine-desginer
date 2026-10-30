@@ -414,18 +414,18 @@ function widgetChoice(widgets: LintWidget[]): LintIssue[] {
     let fix: string | undefined;
     if (type === 'DATA_TABLE' && !(config.dataConnectionId && config.dataQuery))
       fix = EVENT_WORDS.test(text)
-        ? 'ALARM_LIST với config {"listKind":"events"}'
+        ? 'ALARM_INFO'
         : ALARM_WORDS.test(text)
-          ? 'ALARM_LIST'
-          : 'TAG_TABLE (giá trị tag) hoặc ALARM_LIST; DATA_TABLE cần kết nối database và câu SQL do người dùng cấu hình';
+          ? 'ALARM_INFO'
+          : 'TAG_TABLE (giá trị tag); DATA_TABLE cần kết nối database và câu SQL do người dùng cấu hình';
     else if (
       ['TAG_TABLE', 'CHART'].includes(type) &&
       ALARM_WORDS.test(text) &&
       !EVENT_WORDS.test(text)
     )
-      fix = 'ALARM_LIST';
+      fix = 'ALARM_INFO';
     else if (type === 'TAG_TABLE' && EVENT_WORDS.test(text))
-      fix = 'ALARM_LIST với config {"listKind":"events"}';
+      fix = 'ALARM_INFO';
     else if (
       ['CHART', 'SCATTER_CHART', 'TAG_TABLE', 'DATA_TABLE'].includes(type) &&
       TREND_WORDS.test(text)

@@ -34,7 +34,7 @@ export const BINDING_TOOLS: AgentTool[] = [
     name: 'bind_tags',
     kind: 'propose',
     description:
-      'Bind tags to widget properties (TEXT text, NUMERIC_VALUE/PROGRESS_BAR value, ...); property must be bindable for the widget type; tag = tag id or exact tag name. Charts use set_chart_series. MODEL_3D parts (incl. motion): part=key|name from inspect_model_parts, property color|visible|angle|spin|move (move = travel in % of model size), axis? x|y|z, motionTime? s. rules map values (e.g. [{op:"==",value:true,result:"#16a34a"}]). mode READ by default; WRITE/TWO_WAY only when asked.',
+      'Bind tags to widget properties (TEXT text, PROGRESS_BAR value, ...); property must be bindable for the widget type; tag = tag id or exact tag name. Charts use set_chart_series. MODEL_3D parts (incl. motion): part=key|name from inspect_model_parts, property color|visible|angle|spin|move (move = travel in % of model size), axis? x|y|z|[x,y,z], motionTime? s. rules map values (e.g. [{op:"==",value:true,result:"#16a34a"}]). mode READ by default; WRITE/TWO_WAY only when asked.',
     args: '{bindings:[{widgetId,property,tag,part?,axis?,motionTime?,mode?,rules?,defaultResult?}]}',
     async run(args, context) {
       const items = objectList(args, 'bindings', 200);

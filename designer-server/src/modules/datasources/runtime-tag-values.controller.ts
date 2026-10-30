@@ -21,6 +21,7 @@ import { assertWithinWriteLimits } from '../runtime/write-limits';
 import { ReadTagValuesDto } from './dto/read-tag-values.dto';
 import { ReadVariableDto } from './dto/read-variable.dto';
 import { WriteTagValueDto } from './dto/write-tag-value.dto';
+import { WriteTagValuesDto } from './dto/write-tag-values.dto';
 import { WriteVariableDto } from './dto/write-variable.dto';
 import { TagValuesService } from './tag-values.service';
 import { TagWriteService } from './tag-write.service';
@@ -90,6 +91,44 @@ export class RuntimeTagValuesController {
     return this.writer.write(
       viewer.projectId,
       { ...write, consumer: 'runtime' },
+      viewer.userId,
+    );
+  }
+
+  /**
+   * Several tags at once, each under the rules of /write. A tag the viewer
+   * may not write (or a value over its limits) refuses the whole request.
+   */
+  @Post('write-many')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Write several tags from runtime widgets the viewer sees',
+  })
+  async writeMany(
+    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Body() dto: WriteTagValuesDto,
+  ) {
+    if (!viewer.canWrite)
+      throw new ForbiddenException('Your role cannot write tags');
+    await this.access.assertActiveRelease(viewer.projectId, dto.releaseId);
+    const allowed = await this.access.tagAccess(viewer);
+    const limits = await this.access.writeLimits(viewer);
+    for (const write of dto.writes) {
+      if (!allowed.writableTagIds.has(write.tagId))
+        throw new ForbiddenException(
+          'No widget visible to your role writes this tag',
+        );
+      assertWithinWriteLimits(limits, write.tagId, write.value);
+    }
+    return this.writer.writeMany(
+      viewer.projectId,
+      dto.writes.map(({ tagId, value }) => ({
+        tagId,
+        value,
+        consumer: 'runtime',
+      })),
       viewer.userId,
     );
   }

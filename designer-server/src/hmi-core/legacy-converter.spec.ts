@@ -209,6 +209,27 @@ describe('convertLegacyScreen', () => {
   });
 });
 
+describe('MODEL_3D part clicks', () => {
+  it('keep their actions and make the tags they write writable', () => {
+    const widgets: LegacyWidget[] = [
+      {
+        id: 'cccccccc-0000-4000-8000-000000000001',
+        type: 'MODEL_3D',
+        x: 0,
+        y: 0,
+        width: 400,
+        height: 300,
+        config: { modelUrl: '/uploads/line.glb' },
+        actions: [
+          { event: 'PART_CLICK', action: 'WRITE_TAG', target: TAG, config: { partKey: '0/1', mode: 'set', value: 1 } },
+        ],
+      },
+    ];
+    const { document } = convertLegacyScreen({ id: SCREEN, width: 800, height: 600 }, widgets);
+    expect(collectReferences(document.nodes).writableTagIds).toContain(TAG);
+  });
+});
+
 describe('RADIO and CHECKBOX_GROUP widgets', () => {
   it('convert as known legacy input widgets', () => {
     const widgets: LegacyWidget[] = [

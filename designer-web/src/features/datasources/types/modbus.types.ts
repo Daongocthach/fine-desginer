@@ -1,10 +1,26 @@
-import type { ModbusArea, ModbusByteOrder, ModbusDataType } from '../constants/modbus.constants'
+import type {
+  ModbusArea,
+  ModbusByteOrder,
+  ModbusDataType,
+  ModbusParity,
+  ModbusTransport,
+} from '../constants/modbus.constants'
 
-/** `Datasource.config` of a MODBUS_TCP connection (host + port are the address). */
+/**
+ * Settings of a Modbus connection as the UI reads them. TCP and RTU over TCP
+ * use host + port; RTU and ASCII use the serial port and its line settings.
+ * Fields of the other transport hold their defaults.
+ */
 export interface ModbusConnectionConfig {
   configVersion: number
+  transport: ModbusTransport
   host: string
   port: number
+  path: string
+  baudRate: number
+  dataBits: number
+  parity: ModbusParity
+  stopBits: number
   unitId: number
   timeoutMs: number
   pollIntervalMs: number
@@ -28,6 +44,9 @@ export type ModbusErrorCode =
   | 'MODBUS_EXCEPTION'
   | 'CONFIG_ERROR'
   | 'HOST_NOT_ALLOWED'
+  | 'PORT_NOT_ALLOWED'
+  | 'PORT_NOT_FOUND'
+  | 'PORT_BUSY'
   | 'BUSY'
   | 'NETWORK_ERROR'
 
@@ -51,11 +70,11 @@ export interface ModbusTestRequest {
   probe?: ModbusReadRange
 }
 
-/** Response of `POST .../test-connection` for a MODBUS_TCP connection. */
+/** Response of `POST .../test-connection` for a Modbus connection. */
 export interface ModbusTestResult {
   datasourceId: string
   name: string
-  type: 'MODBUS_TCP'
+  type: 'MODBUS_TCP' | 'MODBUS_RTU'
   supported: true
   /** TCP opened; does not mean registers could be read. */
   connected: boolean

@@ -1,3 +1,5 @@
+import { OPTIONAL_DRIVER_IDS } from '../modules/datasources/drivers/driver-ids';
+
 export function validateEnvironment(config: Record<string, unknown>) {
   const aiUrl = new URL(
     String(config.AI_BASE_URL ?? 'http://127.0.0.1:20128/v1'),
@@ -107,6 +109,34 @@ export function validateEnvironment(config: Record<string, unknown>) {
         `MODBUS_ALLOWED_HOSTS entry "${entry}" must be an IPv4 address, an IPv4 CIDR range or *`,
       );
   }
+  // Serial ports Modbus RTU connections may open: exact paths, prefixes
+  // ending in "*" (/dev/ttyUSB*) or "*". None by default.
+  const modbusAllowedSerialPorts = String(
+    config.MODBUS_ALLOWED_SERIAL_PORTS ?? '',
+  );
+  for (const entry of modbusAllowedSerialPorts
+    .split(',')
+    .map((e) => e.trim())) {
+    if (entry && entry !== '*' && !/^(\/dev\/\S+|COM\d*\*?)$/.test(entry))
+      throw new Error(
+        `MODBUS_ALLOWED_SERIAL_PORTS entry "${entry}" must be a serial port path such as /dev/ttyUSB0, a prefix such as /dev/ttyUSB*, or *`,
+      );
+  }
+  // Protocol drivers this site runs (comma-separated ids); all when unset.
+  // Internal variables and the simulator always run.
+  const enabledDrivers =
+    config.ENABLED_DRIVERS === undefined ||
+    String(config.ENABLED_DRIVERS).trim() === ''
+      ? undefined
+      : String(config.ENABLED_DRIVERS)
+          .split(',')
+          .map((entry) => entry.trim().toLowerCase())
+          .filter(Boolean);
+  for (const id of enabledDrivers ?? [])
+    if (!(OPTIONAL_DRIVER_IDS as readonly string[]).includes(id))
+      throw new Error(
+        `ENABLED_DRIVERS entry "${id}" must be one of ${OPTIONAL_DRIVER_IDS.join(', ')}`,
+      );
   // MQTT brokers the backend may connect to: hostnames or IPs, or "*". Outside
   // production loopback is allowed; in production none until it is set.
   const mqttAllowedHosts = String(
@@ -264,6 +294,8 @@ export function validateEnvironment(config: Record<string, unknown>) {
     CORS_ORIGINS: corsOrigins,
     OPC_UA_ALLOWED_HOSTS: opcUaAllowedHosts,
     MODBUS_ALLOWED_HOSTS: modbusAllowedHosts,
+    MODBUS_ALLOWED_SERIAL_PORTS: modbusAllowedSerialPorts,
+    ENABLED_DRIVERS: enabledDrivers,
     MQTT_ALLOWED_HOSTS: mqttAllowedHosts,
     TRUST_PROXY: trustProxy,
     OPC_UA_SIMULATOR_ENABLED: opcUaSimulatorEnabled === 'true',

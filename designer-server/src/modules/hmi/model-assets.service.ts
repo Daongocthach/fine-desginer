@@ -11,6 +11,8 @@ import { runConversionJob, type ConversionJob } from './model-conversion.worker'
 import type { ConvertibleMeshFormat } from './model-mesh-conversion';
 import { convertCadNatively, NativeConverterUnavailableError } from './model-native-conversion';
 import { cadFormatOf, isValidCadFile, isValidMeshFile, meshFormatOf, MESH_FORMATS, type MeshFormat } from './model-files';
+import { GlbGeometry } from './model-geometry';
+import { detectJoints, type JointDetection } from './model-joints';
 import { modelPartTree, readModelParts, type ModelPart } from './model-parts';
 
 /** One CAD conversion at a time: it is CPU heavy and must not starve tag polling. */
@@ -18,6 +20,9 @@ const CONVERSION_TIMEOUT_MS = 5 * 60_000;
 /** The native fallback handles the large files, which take longer. */
 const NATIVE_CONVERSION_TIMEOUT_MS = 15 * 60_000;
 const WORKER_FILE = join(__dirname, 'model-conversion.worker.js');
+/** Joint detection reads every triangle of the parts; larger selections would stall the server. */
+const MAX_JOINT_PARTS = 40;
+const MAX_JOINT_TRIANGLES = 2_000_000;
 
 /**
  * 3D model assets (`kind: MODEL3D`) of a project. Everything is stored as
@@ -105,6 +110,59 @@ export class ModelAssetsService {
    * that, or imported with a project package, get it on first use.
    */
   async parts(projectId: string, ref: string): Promise<{ id: string; name: string; url: string; parts: ModelPart[] } | undefined> {
+    const stored = await this.modelFile(projectId, ref);
+    if (!stored) return undefined;
+    const { asset, file, format } = stored;
+    const saved = await readFile(partsFile(file), 'utf8').then(
+      (text) => JSON.parse(text) as ModelPart[],
+      () => undefined,
+    );
+    const parts = saved ?? (await this.storeParts(file, () => readModelParts(file, format, asset.name)));
+    return parts && { ...asset, parts };
+  }
+
+  /**
+   * Joints of a set of parts of a GLB model (see `detectJoints`): one part key
+   * means its children (a robot assembly), several keys are the parts
+   * themselves. `base` is the part the others hang from; by default the
+   * largest end of the chain.
+   */
+  async joints(projectId: string, ref: string, keys: string[], base?: string): Promise<JointDetection> {
+    const stored = await this.modelFile(projectId, ref);
+    if (!stored) throw new BadRequestException({ message: 'Model not found', code: 'MODEL_NOT_FOUND' });
+    if (stored.format !== 'glb') throw new BadRequestException({ message: 'Joints are detected on GLB models only', code: 'MODEL_JOINTS_UNSUPPORTED' });
+    const tree = (await this.parts(projectId, ref))?.parts ?? [];
+    const find = (key: string, list: ModelPart[] = tree): ModelPart | undefined => {
+      for (const part of list) {
+        if (part.key === key) return part;
+        if (key.startsWith(`${part.key}/`)) return find(key, part.children);
+      }
+      return undefined;
+    };
+    const unknown = keys.filter((key) => !find(key));
+    if (unknown.length) throw new BadRequestException({ message: `Unknown parts: ${unknown.join(', ')}`, code: 'MODEL_PART_NOT_FOUND' });
+    const selected = keys.length === 1 ? find(keys[0])!.children.map((part) => part.key) : [...new Set(keys)];
+    if (selected.length < 2) throw new BadRequestException({ message: 'Pick at least two parts', code: 'MODEL_JOINTS_TOO_FEW' });
+    if (selected.length > MAX_JOINT_PARTS)
+      throw new BadRequestException({ message: `At most ${MAX_JOINT_PARTS} parts at a time`, code: 'MODEL_JOINTS_TOO_MANY' });
+    let geometry: GlbGeometry;
+    try {
+      geometry = await GlbGeometry.read(stored.file);
+    } catch (error) {
+      throw new UnprocessableEntityException({
+        message: `The model geometry could not be read: ${error instanceof Error ? error.message : String(error)}`,
+        code: 'MODEL_GEOMETRY_UNREADABLE',
+      });
+    }
+    const parts = selected.map((key) => ({ key, triangles: geometry.triangles(key) }));
+    const triangles = parts.reduce((sum, part) => sum + part.triangles.indices.length / 3, 0);
+    if (triangles > MAX_JOINT_TRIANGLES)
+      throw new BadRequestException({ message: 'The parts have too many triangles; pick fewer parts', code: 'MODEL_JOINTS_TOO_LARGE' });
+    return detectJoints(parts, base && selected.includes(base) ? base : undefined);
+  }
+
+  /** Stored file of a project model, by its `/uploads/...` URL or asset id. */
+  private async modelFile(projectId: string, ref: string) {
     const id = ref.replace(/^asset:/, '');
     const asset = await this.prisma.projectAsset.findFirst({
       where: { projectId, kind: 'MODEL3D', OR: [{ url: ref }, ...(/^[0-9a-f-]{36}$/i.test(id) ? [{ id }] : [])] },
@@ -115,13 +173,7 @@ export class ModelAssetsService {
     const fileName = asset.url.slice(prefix.length);
     const format = meshFormatOf(fileName);
     if (!format || fileName.includes('/')) return undefined;
-    const file = join(this.uploadRoot, 'projects', projectId, 'assets', fileName);
-    const saved = await readFile(partsFile(file), 'utf8').then(
-      (text) => JSON.parse(text) as ModelPart[],
-      () => undefined,
-    );
-    const parts = saved ?? (await this.storeParts(file, () => readModelParts(file, format, asset.name)));
-    return parts && { ...asset, parts };
+    return { asset, format, file: join(this.uploadRoot, 'projects', projectId, 'assets', fileName) };
   }
 
   /** A broken tree must not fail the upload: the viewer still loads the model. */

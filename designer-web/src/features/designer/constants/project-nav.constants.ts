@@ -57,7 +57,7 @@ export const PROJECT_NAV_ITEMS: readonly ProjectNavItemDef[] = [
   {
     id: 'tags',
     icon: Tags,
-    kind: 'dialog',
+    kind: 'tab',
     labelKey: 'designer.sidebar.tagsLabel',
     menuLabelKey: 'designer.sidebar.menu.tags',
   },

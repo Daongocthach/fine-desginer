@@ -1,11 +1,21 @@
 import { Box, Crosshair, Loader2, Rotate3D } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from '@/common/components/ui/sonner'
 import { resolveApiAssetUrl } from '@/services/api'
+import { useModel3DPartInteraction } from '../hooks/useModel3DPartInteraction'
 import { selectionOf, useModel3DEditorStore } from '../stores/model-3d-editor.store'
 import type { Model3DPart, Model3DPick, WidgetComponentProps } from '../types'
 import type { Model3DViewportHandle } from './model-3d/Model3DViewport'
-import { FOCUS_MODEL_PART_EVENT, model3DSettings, partBoundValues, pickedPartKey } from '../utils/model-3d.utils'
+import { labelBoundValues } from '../utils/model-3d-labels.utils'
+import { objectBoundValues, selectedObjectId } from '../utils/model-3d-objects.utils'
+import {
+  activePartKeys,
+  FOCUS_MODEL_PART_EVENT,
+  model3DSettings,
+  partBoundValues,
+  pickedPartKey,
+} from '../utils/model-3d.utils'
 
 // three.js is large: only screens with a 3D widget download it.
 const Model3DViewport = lazy(() =>
@@ -19,7 +29,7 @@ const Model3DViewport = lazy(() =>
  * Data tab shows. In preview/runtime the operator can orbit, zoom and pan when
  * allowed. Tags bound to `part_<path>_<color|visible|angle|spin|move>` drive single parts.
  */
-export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps) {
+export function Model3DWidget({ widget, runtime, values, onPartClick }: WidgetComponentProps) {
   const { t } = useTranslation()
   const settings = model3DSettings(widget.config)
   const url = settings.modelUrl ? resolveApiAssetUrl(settings.modelUrl) : undefined
@@ -30,7 +40,20 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
     (state) => !runtime && (state.interactiveWidgetId === widgetId || Boolean(selectionOf(state, widgetId)?.picking)),
   )
   const bound = partBoundValues(values)
+  const interaction = useModel3DPartInteraction({
+    runtime,
+    actions: widget.actions,
+    parts: settings.parts,
+    onPartClick,
+  })
   const selectedKey = selection?.key ?? null
+  const gizmoMode = useModel3DEditorStore((state) => state.gizmoMode)
+  // Runtime: parts addressed one by one; the viewport merges the meshes of the others once loaded.
+  const activeKeys = runtime ? activePartKeys(settings, widget.bindings, widget.actions) : undefined
+  // Added objects load their own files (other uploaded models).
+  const objects = settings.objects.map((object) =>
+    object.url ? { ...object, url: resolveApiAssetUrl(object.url) } : object,
+  )
   const test = selection?.test
   // The viewport compares part values by content, so a new object per render is fine.
   const partValues = selectedKey && test && (test.angle || test.move) ? { ...bound, [selectedKey]: test } : bound
@@ -51,6 +74,11 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
     (pick: Model3DPick | null) => {
       const store = useModel3DEditorStore.getState()
       const current = selectionOf(store, widgetId)
+      if (current?.picking === 'cylinder') {
+        if (pick?.cylinder) store.pickPivot(widgetId, pick.cylinder.pivot, pick.cylinder.axis)
+        else if (pick) toast.error(t('designer.model3d.joint.notRound'))
+        return
+      }
       if (current?.picking) {
         if (pick) store.pickPivot(widgetId, pick.point)
         return
@@ -58,27 +86,37 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
       store.select(widgetId, pick ? pickedPartKey(pick.key, current?.key ?? null) : null)
       if (pick) window.dispatchEvent(new CustomEvent(FOCUS_MODEL_PART_EVENT, { detail: { widgetId } }))
     },
-    [widgetId],
+    [t, widgetId],
   )
   useEffect(() => () => useModel3DEditorStore.getState().setHandle(widgetId, null), [widgetId])
 
   // While orbiting on the canvas, presses must not drag the widget or start a marquee.
   const stop = editing ? (event: SyntheticEvent) => event.stopPropagation() : undefined
+  const { containerRef } = interaction
   const wheelRef = useCallback(
     (element: HTMLDivElement | null) => {
+      containerRef.current = element
       if (!element || !editing) return
       const stopWheel = (event: WheelEvent) => event.stopPropagation()
       element.addEventListener('wheel', stopWheel, { passive: true })
       return () => element.removeEventListener('wheel', stopWheel)
     },
-    [editing],
+    [containerRef, editing],
   )
 
   return (
     <div
       ref={wheelRef}
       className="relative h-full w-full overflow-hidden"
-      style={{ cursor: selection?.picking ? 'crosshair' : editing ? 'grab' : undefined }}
+      style={{
+        cursor: selection?.picking
+          ? 'crosshair'
+          : editing
+            ? 'grab'
+            : interaction.hover?.clickable
+              ? 'pointer'
+              : undefined,
+      }}
       onPointerDown={stop}
       onDoubleClick={stop}
     >
@@ -91,16 +129,33 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
       >
         <Model3DViewport
           url={url}
-          settings={editing ? { ...settings, autoRotate: false } : settings}
+          settings={{ ...settings, objects, autoRotate: editing ? false : settings.autoRotate }}
           partValues={partValues}
+          labelValues={labelBoundValues(values)}
           interactive={runtime ? settings.allowOrbit : editing}
           highlightPart={selectedKey}
-          jointPart={editing ? selectedKey : null}
-          onPick={editing ? onPick : undefined}
+          fitCylinder={selection?.picking === 'cylinder'}
+          onPick={editing ? onPick : interaction.onPick}
+          onHover={interaction.onHover}
+          objectValues={objectBoundValues(values)}
+          mergeStatic={activeKeys}
+          gizmo={editing ? { id: selectedObjectId(selectedKey) ?? null, mode: gizmoMode } : undefined}
+          onObjectChange={
+            editing ? (id, change) => useModel3DEditorStore.getState().changeObject(widgetId, id, change) : undefined
+          }
           onPartsChange={onPartsChange}
           onReady={onReady}
         />
       </Suspense>
+      {interaction.hover?.text && (
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute z-10 max-w-[240px] rounded-md border border-border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md"
+          style={{ left: interaction.hover.x + 12, top: interaction.hover.y + 12 }}
+        >
+          {interaction.hover.text}
+        </div>
+      )}
       {!url && !runtime && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-3 text-center text-xs text-muted-foreground">
           <Box size={22} aria-hidden="true" />
@@ -116,7 +171,13 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
             <Rotate3D size={12} className="shrink-0 text-primary" aria-hidden="true" />
           )}
           <span className="truncate">
-            {t(selection?.picking ? 'designer.model3d.joint.picking' : 'designer.model3d.canvas.editing')}
+            {t(
+              selection?.picking === 'cylinder'
+                ? 'designer.model3d.joint.pickingAxis'
+                : selection?.picking
+                  ? 'designer.model3d.joint.picking'
+                  : 'designer.model3d.canvas.editing',
+            )}
           </span>
         </div>
       )}

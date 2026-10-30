@@ -1,6 +1,6 @@
 import {
-  BadGatewayException,
   BadRequestException,
+  HttpException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -21,23 +21,13 @@ import {
   VariableValueError,
 } from './internal/internal-variable';
 import { InternalVariableStore } from './internal/internal-variable-store.service';
-import { ModbusAddressError, modbusPointOf } from './modbus/modbus-address';
+import type {
+  DatasourceDriver,
+  DriverWriteValue,
+} from './drivers/datasource-driver';
+import { DatasourceDrivers } from './drivers/datasource-drivers';
 import { ModbusClientService } from './modbus/modbus-client.service';
-import {
-  ModbusConfigError,
-  normalizeModbusConfig,
-} from './modbus/modbus-config';
-import { encodeModbusWrite, ModbusValueError } from './modbus/modbus-encoder';
-import { modbusErrorMessage, toModbusError } from './modbus/modbus-errors';
-import { MODBUS_TCP_TYPE } from './modbus/modbus.constants';
-import {
-  MqttClientService,
-  MqttHostNotAllowedError,
-} from './mqtt/mqtt-client.service';
-import { MqttConfigError, normalizeMqttConfig } from './mqtt/mqtt-config';
-import { encodeMqttWrite, MqttValueError } from './mqtt/mqtt-payload';
-import { mqttPointOf, MqttTagError } from './mqtt/mqtt-tag';
-import { MQTT_TYPE } from './mqtt/mqtt.constants';
+import { MqttClientService } from './mqtt/mqtt-client.service';
 import { OpcUaClientService } from './opc-ua-client.service';
 import { TagValueStore } from './tag-value-store.service';
 import { connectionBlocked } from './tag-values.service';
@@ -56,29 +46,87 @@ export interface VariableWrite {
   consumer?: TagValueConsumer;
 }
 
+/** Result of one tag of a multi-write; `error` when it was not written. */
+export interface TagWriteManyResult {
+  tagId: string;
+  status: string;
+  timestamp?: string;
+  error?: string;
+}
+
+interface WriteTag {
+  id: string;
+  address: string;
+  access: string;
+  dataType: string;
+  config: unknown;
+  datasourceId: string;
+  datasource: { type: string; config: unknown };
+  project: { status: string };
+}
+
+interface DeviceWrite {
+  internal: false;
+  tag: WriteTag;
+  value: DriverWriteValue;
+  driver: DatasourceDriver;
+  consumer: TagValueConsumer;
+}
+
+type PreparedWrite =
+  | DeviceWrite
+  | { internal: true; tag: WriteTag; consumer: TagValueConsumer }
+  | { error: Error };
+
+/** Error code (or message) of a failed write, for a multi-write result. */
+function failureStatus(error: unknown): string {
+  const response =
+    error instanceof HttpException ? error.getResponse() : undefined;
+  if (response && typeof response === 'object' && 'code' in response)
+    return String((response as { code: unknown }).code);
+  return error instanceof Error ? error.message : 'WRITE_FAILED';
+}
+
+function failure(error: unknown): { status: string; error: string } {
+  const status = failureStatus(error);
+  return { status, error: error instanceof Error ? error.message : status };
+}
+
 /** Tag access values that allow writing from widgets. */
 const WRITABLE_ACCESS = new Set(['WRITE', 'READ_WRITE']);
 
 /**
  * Writes a value to the PLC point of one tag (widget write actions and
- * WRITE/TWO_WAY bindings): an OPC UA node, or a Modbus TCP coil / holding
- * register. Only tags marked writable can be written, and the
+ * WRITE/TWO_WAY bindings) through the driver of its protocol: an OPC UA
+ * node, a Modbus coil / holding register, an MQTT topic. Only tags marked
+ * writable can be written, and the
  * same designer/runtime connection rule as reading applies.
  */
 @Injectable()
 export class TagWriteService {
   private readonly logger = new Logger(TagWriteService.name);
+  private readonly drivers: DatasourceDrivers;
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly opcUaClient: OpcUaClientService,
+    opcUaClient: OpcUaClientService,
     @Optional() private readonly releases?: ReleasesService,
     @Optional() private readonly store?: TagValueStore,
     @Optional() private readonly variables?: InternalVariableStore,
-    @Optional() private readonly modbus?: ModbusClientService,
+    @Optional() modbus?: ModbusClientService,
     @Optional() private readonly audit?: AuditService,
-    @Optional() private readonly mqtt?: MqttClientService,
-  ) {}
+    @Optional() mqtt?: MqttClientService,
+    @Optional() drivers?: DatasourceDrivers,
+  ) {
+    this.drivers =
+      drivers ??
+      new DatasourceDrivers({
+        opcUa: opcUaClient,
+        modbus,
+        mqtt,
+        variables,
+      });
+  }
 
   /** ID of the project's internal variable called `name`, or 404. */
   async variableId(projectId: string, name: string): Promise<string> {
@@ -115,189 +163,195 @@ export class TagWriteService {
     dto: WriteTagValueDto,
     userId?: string,
   ): Promise<TagWriteResult> {
-    const tag = await this.prisma.tag.findFirst({
-      where: { id: dto.tagId, projectId },
-      select: {
-        id: true,
-        address: true,
-        access: true,
-        dataType: true,
-        config: true,
-        datasourceId: true,
-        datasource: { select: { type: true, config: true } },
-        project: { select: { status: true } },
-      },
-    });
-    if (!tag) throw new NotFoundException('Tag not found');
-    if (!WRITABLE_ACCESS.has(tag.access.trim().toUpperCase()))
-      throw new ForbiddenException('Tag is read-only');
-    const consumer = dto.consumer ?? 'runtime';
-    if (tag.datasource.type.trim().toUpperCase() === INTERNAL_TYPE)
-      return this.writeInternal(projectId, tag, dto.value, consumer, userId);
-
-    const value = dto.value;
-    if (
-      typeof value !== 'number' &&
-      typeof value !== 'boolean' &&
-      typeof value !== 'string'
-    )
-      throw new BadRequestException(
-        'value must be a number, boolean or string',
+    const prepared = await this.prepare(projectId, [dto]);
+    const write = prepared[0];
+    if ('error' in write) throw write.error;
+    if (write.internal)
+      return this.writeInternal(
+        projectId,
+        write.tag,
+        dto.value,
+        write.consumer,
+        userId,
       );
-    if (typeof value === 'string' && value.length > 4096)
-      throw new BadRequestException('value is too long');
-
-    const type = tag.datasource.type.trim().toUpperCase();
-    if (type !== 'OPC_UA' && type !== MODBUS_TCP_TYPE && type !== MQTT_TYPE)
-      throw new BadRequestException(
-        'Only OPC UA, Modbus TCP and MQTT tags can be written',
+    const status = await write.driver.write!(write.tag, write.value);
+    this.audited(projectId, userId, write, status);
+    if (status !== 'Good')
+      throw new ConflictException(
+        `OPC UA server rejected the write: ${status}`,
       );
-    const blocked = connectionBlocked(consumer, tag.project.status);
-    if (blocked) throw new ConflictException(blocked);
-    // Runtime writes are limited to tags the active release writes (write
-    // actions and write bindings); a client cannot write arbitrary tags.
-    if (consumer === 'runtime' && this.releases) {
-      const writable = await this.releases.writableTagIds(projectId);
-      if (!writable.has(tag.id))
-        throw new ForbiddenException(
-          'The published screens do not write this tag',
-        );
+    return { tagId: write.tag.id, status, timestamp: new Date().toISOString() };
+  }
+
+  /**
+   * Writes several tags of the project at once (same rules as write()).
+   * Writes to one connection go together, so the driver can merge them
+   * (Modbus: adjacent holding registers in one request). Every tag gets its
+   * own result; one failure does not stop the others.
+   */
+  async writeMany(
+    projectId: string,
+    dtos: WriteTagValueDto[],
+    userId?: string,
+  ): Promise<TagWriteManyResult[]> {
+    const prepared = await this.prepare(projectId, dtos);
+    const results: TagWriteManyResult[] = new Array(dtos.length);
+    const groups = new Map<string, number[]>();
+    for (const [index, write] of prepared.entries()) {
+      const tagId = dtos[index].tagId;
+      if ('error' in write) {
+        results[index] = { tagId, ...failure(write.error) };
+        continue;
+      }
+      if (write.internal) {
+        results[index] = await this.writeInternal(
+          projectId,
+          write.tag,
+          dtos[index].value,
+          write.consumer,
+          userId,
+        ).catch((error: unknown) => ({ tagId, ...failure(error) }));
+        continue;
+      }
+      groups.set(write.tag.datasourceId, [
+        ...(groups.get(write.tag.datasourceId) ?? []),
+        index,
+      ]);
     }
+    for (const indexes of groups.values()) {
+      const writes = indexes.map((index) => prepared[index] as DeviceWrite);
+      const driver = writes[0].driver;
+      const statuses = driver.writeMany
+        ? await driver.writeMany(
+            writes.map(({ tag, value }) => ({ tag, value })),
+          )
+        : await Promise.all(
+            writes.map(({ tag, value }) =>
+              driver.write!(tag, value).catch((error: unknown) =>
+                failureStatus(error),
+              ),
+            ),
+          );
+      const timestamp = new Date().toISOString();
+      indexes.forEach((index, position) => {
+        const status = statuses[position];
+        this.audited(projectId, userId, writes[position], status);
+        results[index] = {
+          tagId: writes[position].tag.id,
+          status,
+          timestamp,
+          ...(status === 'Good' ? {} : { error: status }),
+        };
+      });
+    }
+    return results;
+  }
 
-    const status =
-      type === MODBUS_TCP_TYPE
-        ? await this.writeModbus(tag, value)
-        : type === MQTT_TYPE
-          ? await this.writeMqtt(tag, value)
-          : await this.opcUaClient.write(
-              this.opcUaClient.parseConfig(tag.datasource.config),
-              tag.address,
-              value,
+  /**
+   * Loads and checks the tags of the writes: writable, a scalar value, a
+   * protocol that can be written, the designer/runtime connection rule and,
+   * at runtime, a tag the active release writes. Problems are returned per
+   * write, not thrown.
+   */
+  private async prepare(
+    projectId: string,
+    dtos: WriteTagValueDto[],
+  ): Promise<PreparedWrite[]> {
+    const ids = [...new Set(dtos.map((dto) => dto.tagId))];
+    const select = {
+      id: true,
+      address: true,
+      access: true,
+      dataType: true,
+      config: true,
+      datasourceId: true,
+      datasource: { select: { type: true, config: true } },
+      project: { select: { status: true } },
+    } as const;
+    // A single write (the common case) reads its one tag.
+    const rows =
+      ids.length === 1
+        ? [
+            await this.prisma.tag.findFirst({
+              where: { id: ids[0], projectId },
+              select,
+            }),
+          ].filter((row) => row !== null)
+        : await this.prisma.tag.findMany({
+            where: { id: { in: ids }, projectId },
+            select,
+          });
+    const tags = new Map(rows.map((tag) => [tag.id, tag]));
+    let releaseWritable: Set<string> | undefined;
+    const prepared: PreparedWrite[] = [];
+    for (const dto of dtos) {
+      try {
+        const tag = tags.get(dto.tagId);
+        if (!tag) throw new NotFoundException('Tag not found');
+        if (!WRITABLE_ACCESS.has(tag.access.trim().toUpperCase()))
+          throw new ForbiddenException('Tag is read-only');
+        const consumer = dto.consumer ?? 'runtime';
+        if (tag.datasource.type.trim().toUpperCase() === INTERNAL_TYPE) {
+          prepared.push({ internal: true, tag, consumer });
+          continue;
+        }
+        const value = dto.value;
+        if (
+          typeof value !== 'number' &&
+          typeof value !== 'boolean' &&
+          typeof value !== 'string'
+        )
+          throw new BadRequestException(
+            'value must be a number, boolean or string',
+          );
+        if (typeof value === 'string' && value.length > 4096)
+          throw new BadRequestException('value is too long');
+        const driver = this.drivers.for(tag.datasource.type);
+        if (!driver?.write)
+          throw new BadRequestException(
+            'Only OPC UA, Modbus and MQTT tags can be written',
+          );
+        const blocked = connectionBlocked(consumer, tag.project.status);
+        if (blocked) throw new ConflictException(blocked);
+        // Runtime writes are limited to tags the active release writes (write
+        // actions and write bindings); a client cannot write arbitrary tags.
+        if (consumer === 'runtime' && this.releases) {
+          releaseWritable ??= await this.releases.writableTagIds(projectId);
+          if (!releaseWritable.has(tag.id))
+            throw new ForbiddenException(
+              'The published screens do not write this tag',
             );
-    // Audit trail of PLC writes.
+        }
+        prepared.push({ internal: false, tag, value, driver, consumer });
+      } catch (error) {
+        prepared.push({ error: error as Error });
+      }
+    }
+    return prepared;
+  }
+
+  /** Audit trail of PLC writes. */
+  private audited(
+    projectId: string,
+    userId: string | undefined,
+    write: DeviceWrite,
+    status: string,
+  ): void {
     this.logger.log(
-      `Tag write project=${projectId} tag=${tag.id} user=${userId ?? 'unknown'} status=${status}`,
+      `Tag write project=${projectId} tag=${write.tag.id} user=${userId ?? 'unknown'} status=${status}`,
     );
     this.audit?.log({
       action: 'tag.write',
       projectId,
       userId,
-      target: tag.id,
-      detail: { value, status, consumer, address: tag.address },
+      target: write.tag.id,
+      detail: {
+        value: write.value,
+        status,
+        consumer: write.consumer,
+        address: write.tag.address,
+      },
     });
-    if (status !== 'Good')
-      throw new ConflictException(
-        `OPC UA server rejected the write: ${status}`,
-      );
-    return { tagId: tag.id, status, timestamp: new Date().toISOString() };
-  }
-
-  /**
-   * Encodes the value for a Modbus tag (data type, byte order, scale) and
-   * writes the coil or holding registers. Returns "Good"; a PLC exception is
-   * a 409, a communication failure a 502.
-   */
-  private async writeModbus(
-    tag: {
-      address: string;
-      dataType: string;
-      config: unknown;
-      datasource: { config: unknown };
-    },
-    value: string | number | boolean,
-  ): Promise<string> {
-    if (!this.modbus)
-      throw new BadRequestException('Modbus TCP writes are not available');
-    let config: ReturnType<typeof normalizeModbusConfig>;
-    let payload: ReturnType<typeof encodeModbusWrite>;
-    try {
-      config = normalizeModbusConfig(tag.datasource.config);
-      payload = encodeModbusWrite(modbusPointOf(tag), value);
-    } catch (error) {
-      if (
-        error instanceof ModbusValueError ||
-        error instanceof ModbusAddressError ||
-        error instanceof ModbusConfigError
-      )
-        throw new BadRequestException(error.message);
-      throw error;
-    }
-    try {
-      await this.modbus.write(config, payload);
-      return 'Good';
-    } catch (error) {
-      const failure = toModbusError(error);
-      if (failure.code === 'MODBUS_EXCEPTION')
-        throw new ConflictException({
-          message: `Modbus PLC rejected the write: ${failure.exceptionName}`,
-          code: 'MODBUS_EXCEPTION',
-          exceptionCode: failure.exceptionCode,
-        });
-      if (failure.code === 'HOST_NOT_ALLOWED')
-        throw new ForbiddenException({
-          message: modbusErrorMessage(failure),
-          code: failure.code,
-        });
-      throw new BadGatewayException({
-        message: modbusErrorMessage(failure),
-        code: failure.code,
-      });
-    }
-  }
-
-  /**
-   * Publishes the value to the tag's write topic (its topic when none is
-   * set). Returns "Good" once the broker accepted it; an unreachable broker
-   * is a 502.
-   */
-  private async writeMqtt(
-    tag: {
-      address: string;
-      dataType: string;
-      config: unknown;
-      datasource: { config: unknown };
-    },
-    value: string | number | boolean,
-  ): Promise<string> {
-    if (!this.mqtt)
-      throw new BadRequestException('MQTT writes are not available');
-    let config: ReturnType<typeof normalizeMqttConfig>;
-    let point: ReturnType<typeof mqttPointOf>;
-    let payload: string;
-    try {
-      config = normalizeMqttConfig(tag.datasource.config);
-      point = mqttPointOf(tag);
-      payload = encodeMqttWrite(value, point.dataType, point.jsonPath);
-    } catch (error) {
-      if (
-        error instanceof MqttConfigError ||
-        error instanceof MqttTagError ||
-        error instanceof MqttValueError
-      )
-        throw new BadRequestException(error.message);
-      throw error;
-    }
-    try {
-      await this.mqtt.publish(
-        config,
-        point.writeTopic ?? point.topic,
-        payload,
-        {
-          retain: point.retain,
-        },
-      );
-      return 'Good';
-    } catch (error) {
-      if (error instanceof MqttHostNotAllowedError)
-        throw new ForbiddenException({
-          message: error.message,
-          code: 'HOST_NOT_ALLOWED',
-        });
-      throw new BadGatewayException({
-        message: (error as Error).message,
-        code: 'MQTT_PUBLISH_FAILED',
-      });
-    }
   }
 
   /**

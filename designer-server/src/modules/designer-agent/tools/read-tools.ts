@@ -4,6 +4,7 @@ import {
   bindableOf,
   compactTag,
   definitions,
+  paletteDefinitions,
   projectScreens,
   purposeOf,
   restrictsBindings,
@@ -127,7 +128,7 @@ export const READ_TOOLS: AgentTool[] = [
       'Every widget type with its use, default size and bindable properties (no bindable: any property). Call once before adding types not on the screen.',
     args: '{}',
     async run(_args, context) {
-      return (await definitions(context)).map((item) => ({
+      return (await paletteDefinitions(context)).map((item) => ({
         type: item.type,
         use: purposeOf(item),
         size: `${item.defaultWidth}x${item.defaultHeight}`,
@@ -145,7 +146,7 @@ export const READ_TOOLS: AgentTool[] = [
       const query = optString(args, 'query', 200);
       const category = optString(args, 'category', 50)?.toUpperCase();
       const words = query ? normalizeText(query).split(' ') : [];
-      return (await definitions(context))
+      return (await paletteDefinitions(context))
         .filter(
           (item) =>
             (!category || item.category.toUpperCase() === category) &&
@@ -201,7 +202,7 @@ export const READ_TOOLS: AgentTool[] = [
     args: '{type}',
     async run(args, context) {
       const type = reqString(args, 'type', 100).toUpperCase();
-      const found = (await definitions(context)).find(
+      const found = (await paletteDefinitions(context)).find(
         (item) => item.type === type,
       );
       if (!found)

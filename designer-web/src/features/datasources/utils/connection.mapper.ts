@@ -18,6 +18,7 @@ export function toConnectionFormValues(
       // Secrets are never returned; an empty field keeps the stored one.
       password: '',
       qos: config.qos === 1 || config.qos === '1' ? '1' : '0',
+      ...mqttExtrasOf(config),
     }
   }
   return {
@@ -27,15 +28,44 @@ export function toConnectionFormValues(
     username: '',
     password: '',
     qos: '0',
+    clientId: '',
+    persistentSession: false,
+    willTopic: '',
+    willPayload: 'offline',
+    willRetain: false,
   }
 }
 
-/** Broker settings of an MQTT connection; the password only when one was typed. */
-function mqttConfig({ username, password, qos }: ConnectionFormValues): Record<string, unknown> {
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+}
+
+/** Client ID, session and Last Will of a stored MQTT config. */
+function mqttExtrasOf(config: Record<string, unknown>) {
+  const will = record(config.will)
+  return {
+    clientId: typeof config.clientId === 'string' ? config.clientId : '',
+    persistentSession: config.cleanSession === false,
+    willTopic: typeof will.topic === 'string' ? will.topic : '',
+    willPayload: typeof will.payload === 'string' ? will.payload : 'offline',
+    willRetain: will.retain === true,
+  }
+}
+
+/**
+ * Broker settings of an MQTT connection; the password only when one was
+ * typed. The other fields are always sent, so cleared ones are removed.
+ */
+function mqttConfig(values: ConnectionFormValues): Record<string, unknown> {
+  const { username, password, qos, clientId, persistentSession, willTopic, willPayload, willRetain } = values
+  const topic = willTopic?.trim() ?? ''
   return {
     username: username?.trim() ?? '',
     ...(password ? { password } : {}),
     qos: Number(qos),
+    clientId: clientId?.trim() ?? '',
+    cleanSession: !persistentSession,
+    will: topic ? { topic, payload: willPayload, retain: willRetain } : null,
   }
 }
 

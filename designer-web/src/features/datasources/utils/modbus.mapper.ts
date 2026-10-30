@@ -2,23 +2,21 @@ import type { TagPayload, TagUpdatePayload } from '@/features/tags/types'
 import {
   MODBUS_CONFIG_VERSION,
   MODBUS_DEFAULT_CONNECTION_NAME,
-  MODBUS_POLL_INTERVAL_MS,
-  MODBUS_PORT,
+  MODBUS_RTU,
   MODBUS_TAG_CONFIG_VERSION,
   MODBUS_TCP,
-  MODBUS_TIMEOUT_MS,
-  MODBUS_UNIT_ID,
   type ModbusArea,
   type ModbusByteOrder,
   type ModbusDataType,
 } from '../constants/modbus.constants'
 import type { ModbusConnectionFormValues, ModbusTagFormValues } from '../schemas/modbus.schema'
 import type { Datasource, DatasourcePayload, DatasourceUpdatePayload } from '../types/datasource.types'
-import type { ModbusConnectionConfig, ModbusReadRequest } from '../types/modbus.types'
+import type { ModbusReadRequest } from '../types/modbus.types'
 import {
   dataTypesForArea,
   formatModbusAddress,
   isModbusDataType,
+  isSerialTransport,
   isWritableArea,
   modbusConfigOf,
   modbusTagDecoding,
@@ -27,49 +25,74 @@ import {
 } from './modbus.utils'
 
 export function toModbusConnectionFormValues(datasource: Datasource | null | undefined): ModbusConnectionFormValues {
-  if (!datasource)
-    return {
-      name: MODBUS_DEFAULT_CONNECTION_NAME,
-      host: '',
-      port: MODBUS_PORT.default,
-      unitId: MODBUS_UNIT_ID.default,
-      timeoutMs: MODBUS_TIMEOUT_MS.default,
-      pollIntervalMs: MODBUS_POLL_INTERVAL_MS.default,
-    }
   const config = modbusConfigOf(datasource)
   return {
-    name: datasource.name,
+    name: datasource?.name ?? MODBUS_DEFAULT_CONNECTION_NAME,
+    transport: config.transport,
     host: config.host,
     port: config.port,
+    path: config.path,
+    baudRate: config.baudRate,
+    dataBits: config.dataBits,
+    parity: config.parity,
+    stopBits: config.stopBits,
     unitId: config.unitId,
     timeoutMs: config.timeoutMs,
     pollIntervalMs: config.pollIntervalMs,
   }
 }
 
-function toModbusConfig(values: ModbusConnectionFormValues): ModbusConnectionConfig {
-  return {
+/** Datasource type of the transport: TCP is MODBUS_TCP, the others MODBUS_RTU. */
+export function modbusTypeOf(values: Pick<ModbusConnectionFormValues, 'transport'>): string {
+  return values.transport === 'TCP' ? MODBUS_TCP : MODBUS_RTU
+}
+
+/** Settings of the chosen transport only; the server validates the same fields. */
+function toModbusConfig(values: ModbusConnectionFormValues): Record<string, unknown> {
+  const common = {
     configVersion: MODBUS_CONFIG_VERSION,
-    host: values.host.trim(),
-    port: values.port,
     unitId: values.unitId,
     timeoutMs: values.timeoutMs,
     pollIntervalMs: values.pollIntervalMs,
   }
-}
-
-export function toCreateModbusPayload(values: ModbusConnectionFormValues, now = Date.now()): DatasourcePayload {
+  if (isSerialTransport(values.transport))
+    return {
+      ...common,
+      transport: values.transport,
+      path: values.path.trim(),
+      baudRate: values.baudRate,
+      dataBits: values.dataBits,
+      parity: values.parity,
+      stopBits: values.stopBits,
+    }
   return {
-    name: values.name.trim(),
-    externalId: `modbus-tcp-${now}`,
-    type: MODBUS_TCP,
-    config: { ...toModbusConfig(values) },
+    ...common,
+    ...(values.transport === 'TCP' ? {} : { transport: values.transport }),
+    host: values.host.trim(),
+    port: values.port,
   }
 }
 
-/** The full config is sent; the server normalizes it and drops a legacy endpoint. */
+export function toCreateModbusPayload(values: ModbusConnectionFormValues, now = Date.now()): DatasourcePayload {
+  const type = modbusTypeOf(values)
+  return {
+    name: values.name.trim(),
+    externalId: `${type === MODBUS_TCP ? 'modbus-tcp' : 'modbus-rtu'}-${now}`,
+    type,
+    config: toModbusConfig(values),
+  }
+}
+
+/**
+ * The full config is sent; the server merges it over the stored one and
+ * normalizes it (dropping a legacy endpoint). Fields of another transport are
+ * cleared with null, so a changed transport leaves nothing behind.
+ */
 export function toUpdateModbusPayload(values: ModbusConnectionFormValues): DatasourceUpdatePayload {
-  return { name: values.name.trim(), config: { ...toModbusConfig(values) } }
+  const config = toModbusConfig(values)
+  const cleared = ['transport', 'host', 'port', 'path', 'baudRate', 'dataBits', 'parity', 'stopBits']
+  for (const key of cleared) if (!(key in config)) config[key] = null
+  return { name: values.name.trim(), type: modbusTypeOf(values), config }
 }
 
 export interface ModbusTagSource {

@@ -38,6 +38,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # Modbus RTU qua cổng serial: bỏ comment và map đúng cổng của máy chủ,
+    # rồi khai báo nó trong MODBUS_ALLOWED_SERIAL_PORTS.
+    # devices:
+    #   - /dev/ttyUSB0:/dev/ttyUSB0
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -58,6 +62,8 @@ services:
       OPC_UA_ALLOWED_HOSTS: ${OPC_UA_ALLOWED_HOSTS:?OPC_UA_ALLOWED_HOSTS chưa đặt trong .env}
       MODBUS_ALLOWED_HOSTS: ${MODBUS_ALLOWED_HOSTS:?MODBUS_ALLOWED_HOSTS chưa đặt trong .env}
       MQTT_ALLOWED_HOSTS: ${MQTT_ALLOWED_HOSTS:-}
+      MODBUS_ALLOWED_SERIAL_PORTS: ${MODBUS_ALLOWED_SERIAL_PORTS:-}
+      ENABLED_DRIVERS: ${ENABLED_DRIVERS:-}
       OPC_UA_SUBSCRIPTIONS_ENABLED: ${OPC_UA_SUBSCRIPTIONS_ENABLED:-true}
       OPC_UA_SIMULATOR_ENABLED: "false"
       DATABASE_CONNECTIONS_ENCRYPTION_KEY: ${DATABASE_CONNECTIONS_ENCRYPTION_KEY:-}

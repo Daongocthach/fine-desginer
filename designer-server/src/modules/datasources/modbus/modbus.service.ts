@@ -25,6 +25,7 @@ import {
 } from './modbus-client.service';
 import {
   ModbusConfigError,
+  modbusAddressLabel,
   normalizeModbusConfig,
   type ModbusConnectionConfig,
 } from './modbus-config';
@@ -35,8 +36,8 @@ import {
   MODBUS_QUALITY,
   MODBUS_READ_MAX_BITS,
   MODBUS_READ_MAX_REGISTERS,
-  MODBUS_TCP_TYPE,
   MODBUS_TEST_MIN_INTERVAL_MS,
+  isModbusType,
   type ModbusArea,
 } from './modbus.constants';
 
@@ -63,7 +64,7 @@ export interface ModbusProbeTarget extends ModbusReadRequest {
 export interface ModbusTestResult {
   datasourceId: string;
   name: string;
-  type: typeof MODBUS_TCP_TYPE;
+  type: 'MODBUS_TCP' | 'MODBUS_RTU';
   supported: true;
   /** The TCP connection opened (not proof that Modbus reads work). */
   connected: boolean;
@@ -79,7 +80,7 @@ export interface ModbusTestResult {
   /** English summary for logs and old clients; the UI translates `status`. */
   message: string;
   modbus: {
-    /** host:port/unitId the test used; a different one makes the result obsolete. */
+    /** host:port/unit or path/unit the test used; a different one makes the result obsolete. */
     endpointKey: string | null;
     tcp: { ok: boolean; latencyMs?: number };
     probe: ModbusProbeTarget | null;
@@ -133,11 +134,14 @@ const MESSAGES: Record<ModbusTestStatus, string> = {
   INVALID_RESPONSE: 'The PLC answered with an invalid Modbus response',
   CONFIG_ERROR: 'The connection settings are invalid',
   HOST_NOT_ALLOWED: 'The backend is not allowed to connect to this host',
+  PORT_NOT_ALLOWED: 'The backend is not allowed to open this serial port',
+  PORT_NOT_FOUND: 'The serial port does not exist',
+  PORT_BUSY: 'The serial port is in use or not accessible',
   BUSY: 'Too many requests are waiting for this PLC',
   NETWORK_ERROR: 'Network error',
 };
 
-/** Connection tests and manual reads of MODBUS_TCP datasources. */
+/** Connection tests and manual reads of Modbus (TCP and RTU) datasources. */
 @Injectable()
 export class ModbusService {
   /** Tests in progress per datasource; a second request waits for the same one. */
@@ -195,7 +199,7 @@ export class ModbusService {
     try {
       const payload = encodeModbusWrite(point, dto.value);
       const result = await this.client.write(
-        normalizeModbusConfig(datasource.config),
+        normalizeModbusConfig(datasource.config, datasource.type),
         payload,
       );
       return { datasourceId: datasource.id, status: 'OK' as const, ...result };
@@ -233,7 +237,7 @@ export class ModbusService {
     const start = Date.now();
     let config: ModbusConnectionConfig;
     try {
-      config = normalizeModbusConfig(datasource.config);
+      config = normalizeModbusConfig(datasource.config, datasource.type);
     } catch (error) {
       return {
         ...base,
@@ -285,9 +289,9 @@ export class ModbusService {
   }
 
   private assertModbus(type: string): void {
-    if (type.trim().toUpperCase() !== MODBUS_TCP_TYPE)
+    if (!isModbusType(type))
       throw new BadRequestException(
-        'Modbus reading is available only for MODBUS_TCP datasources',
+        'Modbus reading is available only for Modbus datasources',
       );
   }
 
@@ -426,14 +430,14 @@ export class ModbusService {
     const base = {
       datasourceId: datasource.id,
       name: datasource.name,
-      type: MODBUS_TCP_TYPE as typeof MODBUS_TCP_TYPE,
+      type: datasource.type.trim().toUpperCase() as ModbusTestResult['type'],
       supported: true as const,
       tagCount: datasource._count.tags,
       checkedAt,
     };
     let config: ModbusConnectionConfig;
     try {
-      config = normalizeModbusConfig(datasource.config);
+      config = normalizeModbusConfig(datasource.config, datasource.type);
     } catch (error) {
       return {
         ...base,
@@ -446,7 +450,7 @@ export class ModbusService {
         modbus: { endpointKey: null, tcp: { ok: false }, probe: null },
       };
     }
-    const endpointKey = `${config.host}:${config.port}/${config.unitId}`;
+    const endpointKey = modbusAddressLabel(config);
     const probe = await this.probeTarget(datasource.id, dto);
     const done = (
       fields: Pick<ModbusTestResult, 'connected' | 'status'> &

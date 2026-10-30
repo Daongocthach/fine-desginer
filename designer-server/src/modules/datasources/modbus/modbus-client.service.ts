@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import ModbusRTU from 'modbus-serial';
 import {
   isModbusHostAllowed,
+  isSerialConfig,
+  isSerialPortAllowed,
   tryNormalizeModbusConfig,
   type ModbusConnectionConfig,
 } from './modbus-config';
@@ -50,6 +52,8 @@ export interface ModbusProbeResult {
 interface PooledConnection {
   key: string;
   config: ModbusConnectionConfig;
+  /** Line settings a shared serial port was opened with. */
+  lineKey: string;
   client: ModbusRTU | null;
   /** Requests run one after another on a connection; this is the last one. */
   tail: Promise<unknown>;
@@ -63,10 +67,14 @@ interface PooledConnection {
 }
 
 /**
- * Modbus TCP client on top of modbus-serial. One socket per PLC endpoint
+ * Modbus client on top of modbus-serial. One socket per PLC endpoint
  * (host, port, unit, timeout) is shared by every caller; requests on it are
  * queued and sent one at a time, so a slow PLC is never asked twice at once.
  * A broken socket is closed and reopened with exponential backoff.
+ *
+ * Modbus RTU devices share a bus: every connection to one serial port, or to
+ * one RTU-over-TCP gateway, uses a single port/socket whatever its unit, and
+ * the unit is set per request.
  */
 @Injectable()
 export class ModbusClientService implements OnModuleDestroy {
@@ -86,8 +94,18 @@ export class ModbusClientService implements OnModuleDestroy {
     );
   }
 
-  /** Throws HOST_NOT_ALLOWED unless the backend may connect to the host. */
+  /**
+   * Throws HOST_NOT_ALLOWED (PORT_NOT_ALLOWED for a serial port) unless the
+   * backend may connect to the device.
+   */
   assertHostAllowed(config: ModbusConnectionConfig): void {
+    if (isSerialConfig(config)) {
+      const ports =
+        this.config?.get<string>('MODBUS_ALLOWED_SERIAL_PORTS') ?? '';
+      if (!isSerialPortAllowed(config.path, ports))
+        throw new ModbusError('PORT_NOT_ALLOWED');
+      return;
+    }
     const policy =
       this.config?.get<string>('MODBUS_ALLOWED_HOSTS') ?? '127.0.0.1';
     if (!isModbusHostAllowed(config.host, policy))
@@ -139,12 +157,17 @@ export class ModbusClientService implements OnModuleDestroy {
     } catch (error) {
       return Promise.reject(error);
     }
-    const connection = this.connection(config);
+    let connection: PooledConnection;
+    try {
+      connection = this.connection(config);
+    } catch (error) {
+      return Promise.reject(error);
+    }
     if (connection.queued >= MODBUS_MAX_QUEUED_REQUESTS)
       return Promise.reject(new ModbusError('BUSY'));
     connection.queued += 1;
     const run = connection.tail.then(() =>
-      this.run(connection, operation, ignoreBackoff),
+      this.run(connection, config, operation, ignoreBackoff),
     );
     connection.tail = run.catch(() => undefined);
     return run.finally(() => {
@@ -159,13 +182,18 @@ export class ModbusClientService implements OnModuleDestroy {
    * socket. When the shared connection to the same endpoint is already open
    * it is reused instead: many PLCs accept a single Modbus TCP client, and a
    * second socket would be closed by the PLC right after it connects.
+   * A serial port or RTU gateway is a shared bus and is always probed through
+   * the shared connection.
    */
   async probe(
     config: ModbusConnectionConfig,
     request?: ModbusReadRequest,
   ): Promise<ModbusProbeResult> {
     this.assertHostAllowed(config);
-    if (this.pool.get(this.poolKey(config))?.client?.isOpen)
+    if (
+      this.isSharedBus(config) ||
+      this.pool.get(this.poolKey(config))?.client?.isOpen
+    )
       return this.probeShared(config, request);
     const client = this.createClient();
     const connectStart = Date.now();
@@ -197,13 +225,22 @@ export class ModbusClientService implements OnModuleDestroy {
     }
   }
 
-  /** Probe over the already open shared socket (single-client PLCs). */
+  /** Probe over the shared connection (single-client PLCs, buses). */
   private async probeShared(
     config: ModbusConnectionConfig,
     request?: ModbusReadRequest,
   ): Promise<ModbusProbeResult> {
     const tcp = { ok: true, latencyMs: 0 };
-    if (!request) return { tcp };
+    if (!request) {
+      if (this.isSharedOpen(config)) return { tcp };
+      const start = Date.now();
+      try {
+        await this.enqueue(config, () => Promise.resolve(), true);
+        return { tcp: { ok: true, latencyMs: Date.now() - start } };
+      } catch (error) {
+        return { tcp: { ok: false, error: toModbusError(error) } };
+      }
+    }
     const start = Date.now();
     try {
       const result = await this.read(config, request, { ignoreBackoff: true });
@@ -232,6 +269,25 @@ export class ModbusClientService implements OnModuleDestroy {
     if (connection) await this.dispose(connection);
   }
 
+  /** Health of the shared connection of a config (undefined: none pooled). */
+  stats(config: ModbusConnectionConfig):
+    | {
+        connected: boolean;
+        queued: number;
+        failures: number;
+        lastError?: ModbusError;
+      }
+    | undefined {
+    const connection = this.pool.get(this.poolKey(config));
+    if (!connection || connection.closed) return undefined;
+    return {
+      connected: !!connection.client?.isOpen,
+      queued: connection.queued,
+      failures: connection.failures,
+      lastError: connection.lastError,
+    };
+  }
+
   /** Open shared connections, for tests and diagnostics. */
   get openConnections(): number {
     return [...this.pool.values()].filter((c) => c.client?.isOpen).length;
@@ -241,17 +297,43 @@ export class ModbusClientService implements OnModuleDestroy {
     return new ModbusRTU();
   }
 
+  /** Serial ports and RTU gateways serve every unit on one connection. */
+  private isSharedBus(config: ModbusConnectionConfig): boolean {
+    return config.transport !== undefined;
+  }
+
   private poolKey(config: ModbusConnectionConfig): string {
+    if (isSerialConfig(config)) return `serial:${config.path}`;
+    if (config.transport === 'RTU_OVER_TCP')
+      return `rtu-tcp:${config.host}:${config.port}`;
     return `${config.host}:${config.port}/${config.unitId}/${config.timeoutMs}`;
   }
 
+  private lineKey(config: ModbusConnectionConfig): string {
+    return isSerialConfig(config)
+      ? `${config.transport}/${config.baudRate}/${config.dataBits}/${config.parity}/${config.stopBits}`
+      : '';
+  }
+
+  /**
+   * The pooled connection of the config. A serial port opened with other line
+   * settings (another connection on the same port) is a configuration error.
+   */
   private connection(config: ModbusConnectionConfig): PooledConnection {
     const key = this.poolKey(config);
+    const lineKey = this.lineKey(config);
     let connection = this.pool.get(key);
+    if (connection && !connection.closed && connection.lineKey !== lineKey)
+      throw new ModbusError(
+        'CONFIG_ERROR',
+        undefined,
+        'The serial port is already open with other line settings',
+      );
     if (!connection || connection.closed) {
       connection = {
         key,
         config,
+        lineKey,
         client: null,
         tail: Promise.resolve(),
         queued: 0,
@@ -267,6 +349,7 @@ export class ModbusClientService implements OnModuleDestroy {
 
   private async run<T>(
     connection: PooledConnection,
+    config: ModbusConnectionConfig,
     operation: (client: ModbusRTU) => Promise<T>,
     ignoreBackoff: boolean,
   ): Promise<T> {
@@ -296,6 +379,9 @@ export class ModbusClientService implements OnModuleDestroy {
       connection.client = client;
     }
     try {
+      // On a shared bus the unit (and its timeout) belong to the request.
+      connection.client.setID(config.unitId);
+      connection.client.setTimeout(config.timeoutMs);
       const result = await operation(connection.client);
       connection.failures = 0;
       connection.lastError = undefined;
@@ -323,7 +409,7 @@ export class ModbusClientService implements OnModuleDestroy {
       );
   }
 
-  /** Opens the socket, bounded by the configured timeout. */
+  /** Opens the socket or serial port, bounded by the configured timeout. */
   private async connect(
     client: ModbusRTU,
     config: ModbusConnectionConfig,
@@ -337,10 +423,7 @@ export class ModbusClientService implements OnModuleDestroy {
       );
     });
     try {
-      await Promise.race([
-        client.connectTCP(config.host, { port: config.port }),
-        deadline,
-      ]);
+      await Promise.race([this.open(client, config), deadline]);
       client.setID(config.unitId);
     } catch (error) {
       this.closeClient(client);
@@ -348,6 +431,28 @@ export class ModbusClientService implements OnModuleDestroy {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  private open(
+    client: ModbusRTU,
+    config: ModbusConnectionConfig,
+  ): Promise<void> {
+    if (isSerialConfig(config)) {
+      const options = {
+        baudRate: config.baudRate,
+        dataBits: config.dataBits as 7 | 8,
+        parity: config.parity,
+        stopBits: config.stopBits as 1 | 2,
+      };
+      return config.transport === 'ASCII'
+        ? client.connectAsciiSerial(config.path, options)
+        : client.connectRTUBuffered(config.path, options);
+    }
+    // Raw RTU frames on a TCP socket (serial device servers, "transparent"
+    // gateways). modbus-serial's connectTcpRTUBuffered sends Modbus TCP frames.
+    if (config.transport === 'RTU_OVER_TCP')
+      return client.connectTelnet(config.host, { port: config.port });
+    return client.connectTCP(config.host, { port: config.port });
   }
 
   private async send(

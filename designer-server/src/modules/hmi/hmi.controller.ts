@@ -29,6 +29,7 @@ import {
   ArchiveComponentDto,
   AssetQueryDto,
   CreateComponentDto,
+  DetectModelJointsDto,
   ListComponentsQueryDto,
   PageQueryDto,
   PublishComponentDto,
@@ -186,7 +187,8 @@ export class ProjectLibraryController {
       properties: { model: { type: 'string', format: 'binary' }, quality: { type: 'string', enum: ['low', 'medium', 'high'] } },
     },
   })
-  @UseInterceptors(FileInterceptor('model', { storage: memoryStorage(), limits: { files: 1 } }))
+  // Larger files use the chunked upload below (the client switches at the same size).
+  @UseInterceptors(FileInterceptor('model', { storage: memoryStorage(), limits: { fileSize: MODEL_UPLOAD_CHUNK_SIZE, files: 1 } }))
   uploadModel(
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @UploadedFile() model: Express.Multer.File | undefined,
@@ -194,6 +196,14 @@ export class ProjectLibraryController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.modelAssets.upload(projectId, model, dto.quality ?? 'medium', user.id);
+  }
+
+  /** Joints (parent, origin, axis) between parts of a GLB model, from the round faces they share. */
+  @Post('assets/models/joints')
+  @HttpCode(200)
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  detectModelJoints(@Param('projectId', ParseUUIDPipe) projectId: string, @Body() dto: DetectModelJointsDto) {
+    return this.modelAssets.joints(projectId, dto.model, dto.parts, dto.base);
   }
 
   /** Chunked upload for models larger than one request allows (proxies such as Cloudflare cap bodies at 100 MB). */

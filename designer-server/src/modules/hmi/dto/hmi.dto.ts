@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -158,6 +159,30 @@ export class UploadModelDto {
   @IsOptional()
   @IsIn(['low', 'medium', 'high'])
   quality?: 'low' | 'medium' | 'high';
+}
+
+const PART_KEY_RE = /^\d+(\/\d+)*$/;
+
+export class DetectModelJointsDto {
+  /** `/uploads/...` URL or asset id of the model. */
+  @IsString()
+  @MinLength(1)
+  @MaxLength(500)
+  model!: string;
+
+  /** One part (its children are jointed) or the parts to joint. */
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(40)
+  @IsString({ each: true })
+  @Matches(PART_KEY_RE, { each: true })
+  parts!: string[];
+
+  /** Part the others hang from; by default the largest end of the chain. */
+  @IsOptional()
+  @IsString()
+  @Matches(PART_KEY_RE)
+  base?: string;
 }
 
 export class StartModelUploadDto {

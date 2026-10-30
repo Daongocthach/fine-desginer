@@ -110,7 +110,7 @@ export class MonitoringController {
   }
 }
 
-/** Alarms and history for the runtime page (any viewer reads, roles with `alarms.ack` acknowledge). */
+/** Alarms and history for the runtime page (roles that see an alarm list read, roles with `alarms.ack` acknowledge). */
 @ApiTags('Runtime')
 @ApiBearerAuth()
 @Public()
@@ -126,10 +126,11 @@ export class RuntimeMonitoringController {
   @ApiOperation({
     summary: 'Active alarms or alarm history of the running project',
   })
-  events(
+  async events(
     @CurrentRuntimeViewer() viewer: RuntimeViewer,
     @Query() query: AlarmEventsQueryDto,
   ) {
+    await this.assertShowsAlarms(viewer);
     return this.alarms.events(viewer.projectId, query);
   }
 
@@ -144,6 +145,7 @@ export class RuntimeMonitoringController {
   ) {
     if (!viewer.permissions.includes('alarms.ack'))
       throw new ForbiddenException('Your role cannot acknowledge alarms');
+    await this.assertShowsAlarms(viewer);
     return this.alarms.acknowledge(viewer.projectId, dto.eventIds, {
       id: viewer.userId,
       name: this.viewerName(viewer),
@@ -160,6 +162,12 @@ export class RuntimeMonitoringController {
   ) {
     const tagIds = await this.access.readableTagIds(viewer, query.tagIds);
     return this.alarms.history(viewer.projectId, { ...query, tagIds });
+  }
+
+  /** Alarm events are read only by roles that see an alarm list of the alarm engine. */
+  private async assertShowsAlarms(viewer: RuntimeViewer) {
+    if (!(await this.access.showsAlarms(viewer)))
+      throw new ForbiddenException('Your role cannot view alarms');
   }
 
   private viewerName(viewer: RuntimeViewer): string {
