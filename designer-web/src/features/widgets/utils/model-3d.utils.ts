@@ -418,5 +418,33 @@ export function nearestPartIn(key: string, has: (key: string) => boolean): strin
   return undefined
 }
 
+/**
+ * Parts the runtime addresses one by one (styled, linked, bound, labelled or
+ * clickable): everything else may be merged for speed (`mergeStaticMeshes`).
+ */
+export function activePartKeys(
+  settings: Pick<Model3DSettings, 'parts' | 'labels'>,
+  bindings: readonly { property?: string; tagId?: string }[] | undefined,
+  actions: readonly { event?: string; config?: Record<string, unknown> }[] | undefined,
+): string[] {
+  const keys = new Set<string>(boundPartKeys(bindings))
+  for (const [key, style] of Object.entries(settings.parts)) {
+    keys.add(key)
+    if (style.parent) keys.add(style.parent)
+  }
+  for (const label of settings.labels) keys.add(label.part)
+  for (const action of actions ?? []) {
+    const partKey = action.config?.partKey
+    if (typeof partKey === 'string' && partKey) keys.add(partKey)
+  }
+  return [...keys].sort()
+}
+
+/** Whether an active key lies strictly below `key`. */
+export function hasActivePartBelow(activeKeys: readonly string[], key: string): boolean {
+  const prefix = `${key}/`
+  return activeKeys.some((active) => active.startsWith(prefix))
+}
+
 /** Dispatched on `window` when a part is clicked on the canvas: the sidebar opens the Data tab. */
 export const FOCUS_MODEL_PART_EVENT = 'fine-designer:focus-model-part'

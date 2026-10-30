@@ -16,6 +16,8 @@ import {
   partBoundValues,
   withoutPartBindings,
   withPartStyle,
+  activePartKeys,
+  hasActivePartBelow,
   limitAngle,
   nearestPartIn,
   partAxisOf,
@@ -203,6 +205,18 @@ describe('part bindings', () => {
     expect(nearestPartIn('1/0', (key) => keys.has(key))).toBeUndefined()
     expect(withPartStyle({}, '0', { tooltip: 'Pump P1' })).toEqual({ '0': { tooltip: 'Pump P1' } })
     expect(withPartStyle({ '0': { tooltip: 'x' } }, '0', { tooltip: '  ' })).toEqual({})
+  })
+
+  it('lists the parts the runtime addresses one by one', () => {
+    const keys = activePartKeys(
+      { parts: { '0/1': { color: '#f00', parent: '0/2' } }, labels: [{ id: 'l1', part: '1' }] },
+      [{ property: 'part_0_3_spin', tagId: 't' }, { property: 'part_0_4_spin' }],
+      [{ event: 'PART_CLICK', config: { partKey: '2/1' } }],
+    )
+    expect(keys).toEqual(['0/1', '0/2', '0/3', '1', '2/1'])
+    expect(hasActivePartBelow(keys, '0')).toBe(true)
+    expect(hasActivePartBelow(keys, '0/1')).toBe(false)
+    expect(hasActivePartBelow(keys, '2')).toBe(true)
   })
 
   it('applies detected joints over the existing part styles', () => {

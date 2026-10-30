@@ -39,9 +39,11 @@ import { ModelRig } from './model-3d-joints'
 import { disposeObject, loadModelFile, materialsOf } from './model-3d-loaders'
 import { ObjectGizmo, type GizmoMode } from './model-3d-gizmo'
 import { ModelLabels } from './model-3d-labels'
+import { mergeStaticMeshes } from './model-3d-merge'
 import { objectTransform, SceneObjects } from './model-3d-objects'
 import { ScenePointer } from './model-3d-pointer'
 import { objectSelectionKey, selectedObjectId } from '../../utils/model-3d-objects.utils'
+import { hasActivePartBelow } from '../../utils/model-3d.utils'
 import { applyLook, partLook, updateBlinking, type BlinkingMaterial } from './model-3d-looks'
 import { PartMotion } from './model-3d-motion'
 import { groundPosition, modelOrientation } from './model-3d-placement'
@@ -429,6 +431,25 @@ export class Model3DScene {
     if (object && (!part || object.distance < (part.distance ?? Infinity)))
       return { key: objectSelectionKey(object.id), point: [0, 0, 0], distance: object.distance }
     return part
+  }
+
+  /**
+   * Merges the meshes of parts nothing addresses one by one (runtime only,
+   * right after loading): far fewer draw calls for large CAD assemblies.
+   */
+  mergeStatic(activeKeys: readonly string[]) {
+    if (!this.model) return
+    const { removed, added } = mergeStaticMeshes(
+      this.model,
+      (object) => this.rig.keyOf(object),
+      (key) => hasActivePartBelow(activeKeys, key),
+    )
+    for (const mesh of removed) {
+      this.originalMaterials.delete(mesh)
+      mesh.geometry.dispose()
+    }
+    for (const mesh of added) this.originalMaterials.set(mesh, mesh.material)
+    this.applyWireframe()
   }
 
   /** Objects added next to the model; the gizmo follows a rebuilt object. */

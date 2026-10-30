@@ -9,7 +9,13 @@ import type { Model3DPart, Model3DPick, WidgetComponentProps } from '../types'
 import type { Model3DViewportHandle } from './model-3d/Model3DViewport'
 import { labelBoundValues } from '../utils/model-3d-labels.utils'
 import { objectBoundValues, selectedObjectId } from '../utils/model-3d-objects.utils'
-import { FOCUS_MODEL_PART_EVENT, model3DSettings, partBoundValues, pickedPartKey } from '../utils/model-3d.utils'
+import {
+  activePartKeys,
+  FOCUS_MODEL_PART_EVENT,
+  model3DSettings,
+  partBoundValues,
+  pickedPartKey,
+} from '../utils/model-3d.utils'
 
 // three.js is large: only screens with a 3D widget download it.
 const Model3DViewport = lazy(() =>
@@ -42,6 +48,8 @@ export function Model3DWidget({ widget, runtime, values, onPartClick }: WidgetCo
   })
   const selectedKey = selection?.key ?? null
   const gizmoMode = useModel3DEditorStore((state) => state.gizmoMode)
+  // Runtime: parts addressed one by one; the viewport merges the meshes of the others once loaded.
+  const activeKeys = runtime ? activePartKeys(settings, widget.bindings, widget.actions) : undefined
   // Added objects load their own files (other uploaded models).
   const objects = settings.objects.map((object) =>
     object.url ? { ...object, url: resolveApiAssetUrl(object.url) } : object,
@@ -130,6 +138,7 @@ export function Model3DWidget({ widget, runtime, values, onPartClick }: WidgetCo
           onPick={editing ? onPick : interaction.onPick}
           onHover={interaction.onHover}
           objectValues={objectBoundValues(values)}
+          mergeStatic={activeKeys}
           gizmo={editing ? { id: selectedObjectId(selectedKey) ?? null, mode: gizmoMode } : undefined}
           onObjectChange={
             editing ? (id, change) => useModel3DEditorStore.getState().changeObject(widgetId, id, change) : undefined

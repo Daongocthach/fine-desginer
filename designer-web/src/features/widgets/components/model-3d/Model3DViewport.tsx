@@ -1,5 +1,5 @@
 import { AlertTriangle, Loader2 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import type {
@@ -41,6 +41,11 @@ export interface Model3DViewportProps {
   fitCylinder?: boolean
   /** A click on the model; `null` for empty space. */
   onPick?: (pick: Model3DPick | null) => void
+  /**
+   * Runtime: parts addressed one by one; the meshes of all other parts are
+   * merged after loading (fewer draw calls). Unset keeps every mesh.
+   */
+  mergeStatic?: readonly string[]
   /** Tag-driven scene object values by object id. */
   objectValues?: Record<string, Model3DObjectValues>
   /** Object with move/rotate/scale handles (interactive viewports). */
@@ -73,6 +78,7 @@ export function Model3DViewport({
   onPick,
   onHover,
   objectValues,
+  mergeStatic,
   gizmo,
   onObjectChange,
   onPartsChange,
@@ -124,6 +130,11 @@ export function Model3DViewport({
   )
 
   const { modelFormat, modelName, upAxis, camera, parts, showGrid, wireframe, autoRotate } = settings
+  // Read when a load finishes: the active parts do not change while a runtime screen shows.
+  const mergeKeys = useRef(mergeStatic)
+  useEffect(() => {
+    mergeKeys.current = mergeStatic
+  }, [mergeStatic])
   const loadedUrl = result?.status === 'ready' && result.url === url ? url : undefined
   const loading = Boolean(scene && url && result?.url !== url)
   const failed = result?.status === 'error' && result.url === url
@@ -140,6 +151,7 @@ export function Model3DViewport({
       .load(url, modelFormat, modelName)
       .then((tree) => {
         if (!active) return
+        if (mergeKeys.current) scene.mergeStatic(mergeKeys.current)
         setResult({ url, status: 'ready' })
         partsChanged(tree)
       })

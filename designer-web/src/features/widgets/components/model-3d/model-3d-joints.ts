@@ -92,6 +92,11 @@ export class ModelRig {
     return this.objects.get(key)
   }
 
+  /** Part key of an object of the loaded file tree. */
+  keyOf(object: Object3D): string | undefined {
+    return this.keys.get(object)
+  }
+
   /**
    * Hangs parts under the part they are jointed to (`style.parent`), keeping
    * where they are in the world, and puts unlinked parts back in the file
