@@ -3,3 +3,6 @@
 
 # Dependencies installed at the workspace root
 /node_modules/
+
+# Local screenshots of the app
+/screenshots/
