@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { ScreenDesignWidgetDto } from '../../screens/dto/save-screen-design.dto';
-import { WIDGET_LIMIT, definitions } from './agent-tool-data';
+import { WIDGET_LIMIT, paletteDefinitions } from './agent-tool-data';
 import {
   assertContainer,
   layoutConfig,
@@ -37,7 +37,7 @@ export const WIDGET_EDIT_TOOLS: AgentTool[] = [
     async run(args, context) {
       const items = objectList(args, 'widgets', 100);
       const catalog = new Map(
-        (await definitions(context)).map((item) => [item.type, item]),
+        (await paletteDefinitions(context)).map((item) => [item.type, item]),
       );
       if (context.draft.widgets.length + items.length > WIDGET_LIMIT)
         throw new BadRequestException(`Tối đa ${WIDGET_LIMIT} widget.`);

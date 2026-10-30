@@ -26,6 +26,7 @@ import { findWriteBinding, isBindingWritable, isWritableControl, toTagWriteValue
 import { isActiveState, widgetShadow } from '../utils/widget-values.utils'
 import { withoutInvalidScadaBindings } from '../utils/scada-symbol-render.utils'
 import { widgetBlinkPeriod, widgetMotionTransform } from '../utils/widget-motion.utils'
+import { hmiThemeVars } from '../utils/hmi-theme.utils'
 import { getWidgetComponent } from './widget-registry'
 import { AUTH_ACTION_TYPES } from '../constants/runtime-auth.constants'
 import { useRuntimeAuth } from '../hooks/useRuntimeAuth'
@@ -283,6 +284,7 @@ function WidgetRendererComponent({
         transform: [motion, flip].filter(Boolean).join(' ') || undefined,
         transition: motion ? 'transform 0.3s ease' : undefined,
         ['--hmi-blink-period' as string]: blinkPeriod !== undefined ? `${blinkPeriod}ms` : undefined,
+        ...hmiThemeVars(config.hmiTheme),
       },
     },
     createElement(WidgetLocaleContext.Provider, { value: locale }, content),

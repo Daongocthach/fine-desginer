@@ -209,9 +209,12 @@ export function buildEquipmentCard(
     );
   } else {
     widgets.push(
-      widget('NUMERIC_VALUE', `${label} - giá trị`, inner.x, inner.y, 136, 64, {
-        label,
-        decimals: 1,
+      widget('TEXT', `${label} - giá trị`, inner.x, inner.y, 136, 64, {
+        text: '--',
+        fontSize: 24,
+        fontWeight: 700,
+        align: 'center',
+        verticalAlign: 'middle',
       }),
       light(`${label} - cảnh báo`, inner.x + 144, inner.y, 56, 64, {
         label: 'Lỗi',
@@ -219,7 +222,7 @@ export function buildEquipmentCard(
       }),
     );
     slots.push(
-      { role: 'value', widget: 1, property: 'value' },
+      { role: 'value', widget: 1, property: 'text' },
       { role: 'fault', widget: 2, property: 'value' },
     );
   }

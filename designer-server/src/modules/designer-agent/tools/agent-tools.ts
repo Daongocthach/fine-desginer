@@ -14,6 +14,7 @@ import { projectTags } from './project-tags';
 import { READ_TOOLS } from './read-tools';
 import { SCREEN_DATA_TOOLS } from './screen-data-tools';
 import { TAG_ADMIN_TOOL_LIST } from './tag-admin-tools';
+import { THEME_TOOLS } from './theme-tools';
 import { asArgs } from './tool-args';
 import { WIDGET_EDIT_TOOLS } from './widget-edit-tools';
 
@@ -28,6 +29,7 @@ export { projectTags, screenName, widgetRoles };
 const tools: AgentTool[] = [
   ...READ_TOOLS,
   ...WIDGET_EDIT_TOOLS,
+  ...THEME_TOOLS,
   ...BINDING_TOOLS,
   ...SCREEN_DATA_TOOLS,
   ...COMPOSE_TOOLS,
@@ -88,6 +90,9 @@ const TOOL_ALIASES: Record<string, string> = {
   list_tags: 'search_tags',
   get_tags: 'inspect_tags',
   delete_widgets: 'remove_widgets',
+  change_theme: 'recolor_screen',
+  set_theme: 'recolor_screen',
+  recolor: 'recolor_screen',
 };
 
 /** Tool for a name, accepting known aliases, case and singular/plural slips. */
