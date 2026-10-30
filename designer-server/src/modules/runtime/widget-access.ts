@@ -143,6 +143,19 @@ export function tagListScope(row: {
   };
 }
 
+/** True when one of the rows is an ALARM_LIST of the alarm engine (`config.source: 'server'`). */
+export function showsServerAlarms(
+  rows: readonly { type?: string; config?: unknown }[],
+): boolean {
+  return rows.some(
+    (row) =>
+      row.type === 'ALARM_LIST' &&
+      Boolean(row.config) &&
+      typeof row.config === 'object' &&
+      (row.config as Record<string, unknown>).source === 'server',
+  );
+}
+
 /** Tag list scopes of the given widget rows, by widget id. */
 export function tagListScopes(
   rows: readonly { id: string; type?: string; config?: unknown }[],

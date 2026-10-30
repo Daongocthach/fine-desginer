@@ -21,6 +21,7 @@ import type { RuntimeViewer } from './runtime-viewer.interface';
 import {
   dataTableScopes,
   filterWidgetsForRole,
+  showsServerAlarms,
   widgetAllowed,
   tagListScopes,
   type DataTableScope,
@@ -61,6 +62,8 @@ export interface RoleView {
   dataTables: Map<string, DataTableScope>;
   /** Write limits of the tags the role's widgets write (see `write-limits.ts`). */
   writeLimits: WriteLimits;
+  /** The role sees an alarm list of the alarm engine, so it may read alarm events. */
+  showsAlarms: boolean;
 }
 
 export interface TagListPageQuery {
@@ -159,6 +162,19 @@ export class RuntimeAccessService {
       .catch(() => null);
     if (!publication) return new Map();
     return this.view(publication.id, publication.snapshot, viewer).writeLimits;
+  }
+
+  /**
+   * Whether the viewer's role sees an alarm list of the alarm engine in the
+   * active release. Alarm events name tags and carry values, so viewers
+   * without such a list (e.g. not signed in) do not read them.
+   */
+  async showsAlarms(viewer: RuntimeViewer): Promise<boolean> {
+    const publication = await this.releases
+      .active(viewer.projectId)
+      .catch(() => null);
+    if (!publication) return false;
+    return this.view(publication.id, publication.snapshot, viewer).showsAlarms;
   }
 
   /**
@@ -448,5 +464,6 @@ export function buildRoleView(
     tagScopes,
     dataTables,
     writeLimits: collectWriteLimits(visibleWidgets),
+    showsAlarms: showsServerAlarms(visibleWidgets),
   };
 }

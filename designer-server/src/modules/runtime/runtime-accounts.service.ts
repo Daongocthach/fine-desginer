@@ -40,8 +40,20 @@ export class RuntimeAccountsService {
     if (userId === viewer.userId)
       throw new ForbiddenException('You cannot change your own account here');
     const policy = await this.policies.current(viewer.projectId);
-    if (dto.roleId && !policy.roles.some((role) => role.id === dto.roleId))
+    const role = dto.roleId
+      ? policy.roles.find((item) => item.id === dto.roleId)
+      : undefined;
+    if (dto.roleId && !role)
       throw new BadRequestException('Role does not belong to this project');
+    const target = await this.accounts.findById(viewer.projectId, userId);
+    if (!target) throw new NotFoundException('Runtime user not found');
+    // No escalation: the account's role and the new role may not hold a
+    // permission the manager lacks (else a password reset takes it over).
+    const current = policy.roles.find((item) => item.id === target.roleId);
+    if (!withinPermissions(viewer, current?.permissions ?? []))
+      throw new ForbiddenException('You cannot manage an account with more permissions than yours');
+    if (role && !withinPermissions(viewer, role.permissions))
+      throw new ForbiddenException('You cannot assign a role with more permissions than yours');
     const account = await this.accounts.updateUser(viewer.projectId, userId, {
       roleId: dto.roleId,
       status: dto.status,
@@ -62,6 +74,10 @@ export class RuntimeAccountsService {
     });
     return serializeRuntimeAccount(account, policy);
   }
+}
+
+function withinPermissions(viewer: RuntimeViewer, permissions: readonly string[]) {
+  return permissions.every((code) => (viewer.permissions as readonly string[]).includes(code));
 }
 
 function assertPermission(viewer: RuntimeViewer, permission: 'users.view' | 'users.manage') {

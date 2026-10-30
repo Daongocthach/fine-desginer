@@ -113,6 +113,24 @@ describe('buildRoleView', () => {
     ],
   } as unknown as Prisma.JsonValue;
 
+  it('lets only roles that see an alarm engine list read alarms', () => {
+    const alarms = {
+      screens: [{ id: 'screen' }],
+      widgetsByScreen: {
+        screen: [
+          widget('tag-alarms', { type: 'ALARM_LIST', config: {} }),
+          widget('alarms', {
+            type: 'ALARM_LIST',
+            config: { source: 'server', access: { allowedRoleIds: [OPERATOR] } },
+          }),
+        ],
+      },
+    } as unknown as Prisma.JsonValue;
+    expect(buildRoleView('release', alarms, OPERATOR).showsAlarms).toBe(true);
+    expect(buildRoleView('release', alarms, VIEWER).showsAlarms).toBe(false);
+    expect(buildRoleView('release', alarms, null).showsAlarms).toBe(false);
+  });
+
   it('removes hidden widgets, their tags and translations for a lower role', () => {
     const view = buildRoleView('release', snapshot, VIEWER);
     const result = view.snapshot as unknown as {
