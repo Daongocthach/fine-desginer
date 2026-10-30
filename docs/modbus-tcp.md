@@ -82,6 +82,10 @@ Giá trị live đi qua collector → TagValueStore (bộ nhớ của server) �
 
 Export/import project giữ địa chỉ, kiểu và giải mã của biến; cấu hình kết nối (IP/port) **không** nằm trong gói, nên kết nối được tạo lại cần nhập IP/port trong **Cấu hình**.
 
+## Ghi nhiều biến
+
+`POST /api/projects/:projectId/tag-values/write-many` (và `/runtime/.../tag-values/write-many`) nhận tối đa 100 biến, cùng quy tắc như ghi một biến. Các holding register liền nhau của cùng thiết bị được gộp thành một lệnh FC16 (tối đa 123 thanh ghi); coil ghi từng cái. Mỗi biến có kết quả riêng (`status`, `error`). Giao diện hiện chưa gọi API này.
+
 ## Thử bằng simulator
 
 ```bash

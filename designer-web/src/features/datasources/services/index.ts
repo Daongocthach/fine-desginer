@@ -2,6 +2,7 @@ export {
   browseOpcUa,
   createDatasource,
   deleteDatasource,
+  getDatasourceDiagnostics,
   getDatasourceUsage,
   listProjectDatasources,
   readModbus,

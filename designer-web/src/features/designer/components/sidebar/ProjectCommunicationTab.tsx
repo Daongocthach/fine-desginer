@@ -24,6 +24,7 @@ import {
 } from '@/common/components/ui/dropdown-menu'
 import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
+import { ConnectionDiagnosticsButton } from '@/features/datasources/components/ConnectionDiagnosticsDialog'
 import { ConnectionFormDialog } from '@/features/datasources/components/ConnectionFormDialog'
 import type { ConnectionProtocol } from '@/features/datasources/constants'
 import { DeleteConnectionDialog } from '@/features/datasources/components/DeleteConnectionDialog'
@@ -243,6 +244,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
           >
             <Plus size={14} />
           </Button>
+          <ConnectionDiagnosticsButton projectId={projectId} />
           <Button
             type="button"
             size="icon-xs"

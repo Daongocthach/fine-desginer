@@ -14,6 +14,7 @@ import type {
   ModbusTestResult,
   OpcUaBrowseResult,
   OpcUaReadNodesResult,
+  ProjectDatasourceDiagnostics,
 } from '../types'
 
 /** Connections belong to one project; every route is scoped by it. */
@@ -22,6 +23,10 @@ const base = (projectId: string) => `/projects/${projectId}/datasources`
 /** Connections of the project, with `_count.tags`. */
 export function listProjectDatasources(projectId: string, signal?: AbortSignal) {
   return api.get<Datasource[]>(base(projectId), { signal })
+}
+/** Health of every connection of the project; the server contacts no device. */
+export function getDatasourceDiagnostics(projectId: string, signal?: AbortSignal) {
+  return api.get<ProjectDatasourceDiagnostics>(`${base(projectId)}/diagnostics`, { signal })
 }
 /** Tags and bindings that deleting the connection would remove. */
 export function getDatasourceUsage(projectId: string, id: string, signal?: AbortSignal) {

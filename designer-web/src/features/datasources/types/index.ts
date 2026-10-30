@@ -26,3 +26,10 @@ export type {
   ModbusTestResult,
   ModbusTestStatus,
 } from './modbus.types'
+export type {
+  DatasourceConnectionStats,
+  DatasourceDiagnostics,
+  DatasourceDiagnosticsState,
+  DatasourceReaderStats,
+  ProjectDatasourceDiagnostics,
+} from './diagnostics.types'

@@ -3,6 +3,7 @@ export const datasourceKeys = {
   all: ['datasources'] as const,
   project: (projectId: string) => [...datasourceKeys.all, 'project', projectId] as const,
   list: (projectId: string) => [...datasourceKeys.project(projectId), 'list'] as const,
+  diagnostics: (projectId: string) => [...datasourceKeys.project(projectId), 'diagnostics'] as const,
   usage: (projectId: string, id: string) => [...datasourceKeys.project(projectId), 'usage', id] as const,
   statuses: (projectId: string) => [...datasourceKeys.project(projectId), 'statuses'] as const,
   statusesOf: (projectId: string, sortedIds: readonly string[]) =>

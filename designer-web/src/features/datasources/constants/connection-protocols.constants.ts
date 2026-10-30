@@ -22,5 +22,8 @@ export const CONNECTION_NAME_MAX_LENGTH = 150
 
 export const ENDPOINT_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/.+/
 
+/** Refresh of the diagnostics view while it is open. */
+export const CONNECTION_DIAGNOSTICS_REFETCH_MS = 5_000
+
 /** Background status polling of the connection list. */
 export const CONNECTION_STATUS_REFETCH_MS = 15_000
