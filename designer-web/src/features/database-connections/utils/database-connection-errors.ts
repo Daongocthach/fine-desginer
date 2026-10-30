@@ -8,6 +8,7 @@ export function databaseTestErrorKey(code?: DatabaseTestErrorCode | null): strin
     case 'AUTH_FAILED':
     case 'CONNECTION_REFUSED':
     case 'HOST_NOT_FOUND':
+    case 'HOST_NOT_ALLOWED':
     case 'CONNECT_TIMEOUT':
     case 'DATABASE_NOT_FOUND':
     case 'TLS_ERROR':
@@ -30,6 +31,7 @@ export function getDatabaseConnectionErrorMessage(t: TFunction, error: unknown, 
         'DATABASE_CONNECTION_NAME_TAKEN',
         'DATABASE_CREDENTIALS_UNREADABLE',
         'DATABASE_CREDENTIALS_KEY_MISSING',
+        'DATABASE_PASSWORD_REQUIRED',
         'DATABASE_TEST_BUSY',
       ].includes(code)
     ) {

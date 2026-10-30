@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import {
   DatabaseType,
   DEFAULT_CONNECT_TIMEOUT_MS,
@@ -78,4 +79,34 @@ export function savedBaseOf(row: {
     tlsVerifyCertificate: row.tlsVerifyCertificate,
     connectTimeoutMs: row.connectTimeoutMs,
   };
+}
+
+type ConnectionTarget = Pick<
+  ResolvedDatabaseConfig,
+  'host' | 'port' | 'username' | 'tlsEnabled' | 'tlsVerifyCertificate'
+> & { type: string };
+
+/**
+ * The saved password is only sent to the server it was saved for: another
+ * type, host, port or user, or weaker TLS, needs the password typed again,
+ * else anyone who may edit the connection could send it to a host they own.
+ */
+export function assertSavedPasswordReusable(
+  saved: ConnectionTarget,
+  next: ConnectionTarget,
+): void {
+  const tlsWeakened =
+    (saved.tlsEnabled && !next.tlsEnabled) ||
+    (saved.tlsEnabled && saved.tlsVerifyCertificate && !next.tlsVerifyCertificate);
+  if (
+    next.type !== saved.type ||
+    next.host.trim().toLowerCase() !== saved.host.trim().toLowerCase() ||
+    next.port !== saved.port ||
+    next.username !== saved.username ||
+    tlsWeakened
+  )
+    throw new BadRequestException({
+      message: 'Enter the password again when the server, user or TLS changes',
+      code: 'DATABASE_PASSWORD_REQUIRED',
+    });
 }

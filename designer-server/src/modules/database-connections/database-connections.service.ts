@@ -13,6 +13,7 @@ import {
   PUBLIC_CONNECTION_SELECT,
 } from './database-connections.constants';
 import {
+  assertSavedPasswordReusable,
   normalizeTls,
   resolveConfig,
   savedBaseOf,
@@ -279,6 +280,7 @@ export class DatabaseConnectionsService {
       next.connectTimeoutMs !== current.connectTimeoutMs;
 
     const passwordProvided = dto.password !== undefined;
+    if (!passwordProvided) assertSavedPasswordReusable(current, next);
     const connectionChanged = connectionFieldsChanged || passwordProvided;
 
     const data: Record<string, unknown> = {};
@@ -411,6 +413,10 @@ export class DatabaseConnectionsService {
     const row = await this.prisma.projectDatabaseConnection.findFirst({
       where: { id: connectionId, projectId },
       select: {
+        type: true,
+        host: true,
+        port: true,
+        username: true,
         tlsEnabled: true,
         tlsVerifyCertificate: true,
         connectTimeoutMs: true,
@@ -425,20 +431,21 @@ export class DatabaseConnectionsService {
       });
     }
 
-    const password =
-      dto.password ??
-      this.credentials.decrypt(
+    const config = resolveConfig(
+      { ...dto, databaseName: dto.databaseName ?? '' },
+      dto.password ?? '',
+      savedBaseOf(row),
+    );
+    if (dto.password === undefined) {
+      assertSavedPasswordReusable(row, config);
+      config.password = this.credentials.decrypt(
         {
           encryptedPassword: row.encryptedPassword,
           encryptionVersion: row.encryptionVersion,
         },
         { projectId, connectionId },
       );
-    const config = resolveConfig(
-      { ...dto, databaseName: dto.databaseName ?? '' },
-      password,
-      savedBaseOf(row),
-    );
+    }
     return this.tester.listDatabases({
       projectId,
       connectionId,
@@ -535,25 +542,25 @@ export class DatabaseConnectionsService {
     }
 
     if (dto.override) {
-      const password =
-        dto.override.password ??
-        this.credentials.decrypt(
-          {
-            encryptedPassword: row.encryptedPassword,
-            encryptionVersion: row.encryptionVersion,
-          },
-          { projectId, connectionId },
-        );
-
       const config = resolveConfig(
         dto.override,
-        password,
+        dto.override.password ?? '',
         savedBaseOf({
           tlsEnabled: row.tlsEnabled,
           tlsVerifyCertificate: row.tlsVerifyCertificate,
           connectTimeoutMs: row.connectTimeoutMs,
         }),
       );
+      if (dto.override.password === undefined) {
+        assertSavedPasswordReusable(row, config);
+        config.password = this.credentials.decrypt(
+          {
+            encryptedPassword: row.encryptedPassword,
+            encryptionVersion: row.encryptionVersion,
+          },
+          { projectId, connectionId },
+        );
+      }
 
       return this.tester.run({
         projectId,

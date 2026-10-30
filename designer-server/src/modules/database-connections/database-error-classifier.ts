@@ -3,6 +3,7 @@ import {
   ErrorLike,
 } from './adapters/database-adapter.interface';
 import { DatabaseTestErrorCode } from './database-connections.constants';
+import { DatabaseHostNotAllowedError } from './adapters/database-host-policy';
 
 export class PhaseTimeoutError extends Error {
   constructor(readonly code: 'CONNECT_TIMEOUT' | 'TEST_TIMEOUT') {
@@ -62,6 +63,9 @@ export function classifyTestError(
 ): DatabaseTestErrorCode {
   if (error instanceof PhaseTimeoutError) {
     return error.code;
+  }
+  if (error instanceof DatabaseHostNotAllowedError) {
+    return 'HOST_NOT_ALLOWED';
   }
 
   const chain = collectErrorChain(error);
