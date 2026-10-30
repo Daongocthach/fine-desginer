@@ -187,7 +187,8 @@ export class ProjectLibraryController {
       properties: { model: { type: 'string', format: 'binary' }, quality: { type: 'string', enum: ['low', 'medium', 'high'] } },
     },
   })
-  @UseInterceptors(FileInterceptor('model', { storage: memoryStorage(), limits: { files: 1 } }))
+  // Larger files use the chunked upload below (the client switches at the same size).
+  @UseInterceptors(FileInterceptor('model', { storage: memoryStorage(), limits: { fileSize: MODEL_UPLOAD_CHUNK_SIZE, files: 1 } }))
   uploadModel(
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @UploadedFile() model: Express.Multer.File | undefined,
