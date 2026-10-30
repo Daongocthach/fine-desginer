@@ -17,6 +17,7 @@ import { InspectorHint } from './InspectorControls'
 import { Model3DJointControls } from './Model3DJointControls'
 import { Model3DJointDetect } from './Model3DJointDetect'
 import { Model3DPartBindings } from './Model3DPartBindings'
+import { Model3DPartLook } from './Model3DPartLook'
 import { PartList } from './Model3DPartTree'
 
 const VIEWS: readonly Model3DView[] = ['iso', 'front', 'back', 'left', 'right', 'top']
@@ -145,6 +146,7 @@ export function Model3DPartsPanel({ widget, projectId, onConfigChange, onBinding
       </div>
       {selectedPart ? (
         <div className="overflow-hidden rounded-lg border border-border [&>div:first-child]:border-t-0">
+          <Model3DPartLook part={selectedPart} settings={settings} onConfigChange={onConfigChange} />
           <Model3DJointControls
             key={`joint-${selectedPart.key}`}
             part={selectedPart}

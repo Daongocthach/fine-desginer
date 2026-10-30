@@ -2,7 +2,6 @@ import {
   AxesHelper,
   Box3,
   BoxHelper,
-  Color,
   DirectionalLight,
   GridHelper,
   Group,
@@ -36,6 +35,7 @@ import type {
   Model3DView,
 } from '../../types'
 import { ModelRig } from './model-3d-joints'
+import { applyLook, partLook, updateBlinking, type BlinkingMaterial } from './model-3d-looks'
 import { PartMotion } from './model-3d-motion'
 import { groundPosition, modelOrientation } from './model-3d-placement'
 
@@ -111,6 +111,8 @@ export class Model3DScene {
   private readonly resizeObserver: ResizeObserver
   private readonly originalMaterials = new Map<Mesh, Material | Material[]>()
   private readonly overrideMaterials: Material[] = []
+  /** Cloned materials glowing for a bound `blink`; the scene renders every frame while any glows. */
+  private readonly blinking: BlinkingMaterial[] = []
   private readonly environment: Texture
   private model?: Object3D
   /** Part keys, joint links, picking and the joint marker. */
@@ -312,21 +314,9 @@ export class Model3DScene {
       if (!object) continue
       const bound = this.boundParts[key] ?? {}
       const visible = bound.visible ?? this.staticParts[key]?.visible
-      const colorValue = bound.color ?? this.staticParts[key]?.color
       if (visible === false) object.visible = false
-      if (!colorValue) continue
-      const color = new Color(colorValue)
-      object.traverse((child) => {
-        if (!(child instanceof Mesh)) return
-        const replaced = materialsOf(child).map((material) => {
-          const clone = material.clone() as Material & { color?: Color; wireframe?: boolean }
-          clone.color?.copy(color)
-          if ('vertexColors' in clone) clone.vertexColors = false
-          this.overrideMaterials.push(clone)
-          return clone
-        })
-        child.material = Array.isArray(child.material) ? replaced : replaced[0]
-      })
+      const look = partLook(this.staticParts[key], bound)
+      if (look) applyLook(object, look, this.overrideMaterials, this.blinking)
     }
     this.applyMotion(0)
     this.applyWireframe()
@@ -421,6 +411,7 @@ export class Model3DScene {
   private restoreMaterials() {
     for (const [mesh, material] of this.originalMaterials) mesh.material = material
     this.overrideMaterials.splice(0).forEach((material) => material.dispose())
+    this.blinking.length = 0
   }
 
   private applyWireframe() {
@@ -518,9 +509,10 @@ export class Model3DScene {
     // Frame gaps (hidden tab) are capped so a part does not jump.
     if (animating) this.applyMotion(this.lastFrameTime ? Math.min((now - this.lastFrameTime) / 1000, 0.1) : 0)
     this.lastFrameTime = animating ? now : 0
+    if (this.blinking.length) updateBlinking(this.blinking, now)
     this.highlight?.update()
     this.rig.updateMarker(this.modelSize, (key) => this.motion.jointOf(key))
     this.renderer.render(this.scene, this.camera)
-    if (moving || this.moving || (this.autoRotate && this.controls)) this.requestRender()
+    if (moving || this.moving || this.blinking.length || (this.autoRotate && this.controls)) this.requestRender()
   }
 }

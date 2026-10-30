@@ -926,7 +926,7 @@ export const en: TranslationResource = {
         tooDeep: 'This part is too deep in the model tree to bind; select one of its parent assemblies.',
         axis: 'Motion axis',
         motionTime: 'Motion time',
-        hint: "Colour: a tag returning a colour code, or rules (e.g. 1 → #16a34a). Visible: 0 or false hides the part. Angle in degrees; spin speed in degrees per second, around its joint origin. Travel in % of the model's largest dimension, along the motion axis (cylinders, lifts, sliding doors). A motion time above 0 eases angle and travel to new values instead of jumping; child parts follow their parent.",
+        hint: "Colour: a tag returning a colour code, or rules (e.g. 1 → #16a34a). Visible: 0 or false hides the part. Angle in degrees; spin speed in degrees per second, around its joint origin. Travel in % of the model's largest dimension, along the motion axis (cylinders, lifts, sliding doors). A motion time above 0 eases angle and travel to new values instead of jumping; child parts follow their parent. Opacity: 0–100 %. Blink: any value other than 0/false makes the part glow on and off.",
         rules: 'Rules of {{property}}',
         bound: 'Bound to tags',
         propertyLabel: '3D · {{property}} · part {{key}}',
@@ -936,6 +936,8 @@ export const en: TranslationResource = {
           angle: 'Angle (°)',
           spin: 'Spin speed (°/s)',
           move: 'Travel (%)',
+          opacity: 'Opacity (%)',
+          blink: 'Blink',
         },
       },
       canvas: {
@@ -943,8 +945,15 @@ export const en: TranslationResource = {
         editing: 'Interacting: drag to orbit, click to select a part · Esc to exit',
         hint: 'Double-click the 3D widget on the canvas to orbit the model and click a part to select it; the selected part shows in the Data tab to set its joint, colour and tags.',
       },
-      joint: {
+      look: {
+        title: 'Look: {{name}}',
         color: 'Part colour',
+        opacity: 'Opacity',
+        blinkColor: 'Blink colour',
+        blinkPeriod: 'Blink period',
+        hint: 'Lower the opacity to see through a housing. Bind a tag to "Blink" (an alarm tag, or a rule such as temperature > 80) to make the part glow on and off in the colour and period above.',
+      },
+      joint: {
         title: 'Joint: {{name}}',
         parent: 'Attached to joint',
         parentTree: 'Model tree',

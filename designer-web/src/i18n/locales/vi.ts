@@ -924,7 +924,7 @@ export const vi = {
         tooDeep: 'Chi tiết này nằm quá sâu trong cây mô hình nên không gắn tag được; hãy chọn cụm cha của nó.',
         axis: 'Trục chuyển động',
         motionTime: 'Thời gian chuyển động',
-        hint: 'Màu: tag trả về mã màu, hoặc dùng quy tắc (ví dụ 1 → #16a34a). Hiện: tag bằng 0 hoặc false thì ẩn. Góc xoay tính bằng độ; tốc độ quay tính bằng độ/giây, quanh tâm khớp. Tịnh tiến tính bằng % kích thước lớn nhất của mô hình, dọc trục chuyển động (xi lanh, thang nâng, cửa trượt). Thời gian chuyển động > 0 giúp góc xoay và tịnh tiến đổi mượt thay vì nhảy; chi tiết con đi theo chi tiết cha.',
+        hint: 'Màu: tag trả về mã màu, hoặc dùng quy tắc (ví dụ 1 → #16a34a). Hiện: tag bằng 0 hoặc false thì ẩn. Góc xoay tính bằng độ; tốc độ quay tính bằng độ/giây, quanh tâm khớp. Tịnh tiến tính bằng % kích thước lớn nhất của mô hình, dọc trục chuyển động (xi lanh, thang nâng, cửa trượt). Thời gian chuyển động > 0 giúp góc xoay và tịnh tiến đổi mượt thay vì nhảy; chi tiết con đi theo chi tiết cha. Độ đậm: 0–100 %. Nhấp nháy: giá trị khác 0/false thì chi tiết phát sáng nhấp nháy.',
         rules: 'Quy tắc của {{property}}',
         bound: 'Có gắn tag',
         propertyLabel: '3D · {{property}} · chi tiết {{key}}',
@@ -934,6 +934,8 @@ export const vi = {
           angle: 'Góc xoay (°)',
           spin: 'Tốc độ quay (°/s)',
           move: 'Tịnh tiến (%)',
+          opacity: 'Độ đậm (%)',
+          blink: 'Nhấp nháy',
         },
       },
       canvas: {
@@ -941,8 +943,15 @@ export const vi = {
         editing: 'Đang tương tác: kéo để xoay, click để chọn chi tiết · Esc để thoát',
         hint: 'Double-click vào widget 3D trên canvas để xoay mô hình và click chọn chi tiết; chi tiết được chọn hiện ở tab Dữ liệu để chỉnh khớp, màu và gắn tag.',
       },
-      joint: {
+      look: {
+        title: 'Hiển thị: {{name}}',
         color: 'Màu chi tiết',
+        opacity: 'Độ đậm',
+        blinkColor: 'Màu nhấp nháy',
+        blinkPeriod: 'Chu kỳ nhấp nháy',
+        hint: 'Giảm độ đậm để nhìn xuyên vỏ máy. Gắn tag vào "Nhấp nháy" (ví dụ tag alarm, hoặc quy tắc nhiệt độ > 80) để chi tiết phát sáng nhấp nháy theo màu và chu kỳ trên.',
+      },
+      joint: {
         title: 'Khớp: {{name}}',
         parent: 'Gắn vào khớp cha',
         parentTree: 'Theo cây mô hình',

@@ -256,7 +256,7 @@ function withKeys(roots: PartNode[]): ModelPart[] {
 }
 
 /** Part values a tag can drive; binding property `part_<key with _>_<property>`. */
-export const MODEL_PART_PROPERTIES = ['color', 'visible', 'angle', 'spin', 'move'] as const;
+export const MODEL_PART_PROPERTIES = ['color', 'visible', 'angle', 'spin', 'move', 'opacity', 'blink'] as const;
 export type ModelPartProperty = (typeof MODEL_PART_PROPERTIES)[number];
 
 /** Binding names are limited to 60 characters (`PROP_NAME_RE`), so deep parts cannot be bound. */
@@ -267,6 +267,6 @@ export function partBindingProperty(key: string, property: ModelPartProperty): s
 }
 
 export function parsePartBindingProperty(property: string): { key: string; property: ModelPartProperty } | undefined {
-  const match = /^part_(\d+(?:_\d+)*)_(color|visible|angle|spin|move)$/.exec(property);
+  const match = /^part_(\d+(?:_\d+)*)_(color|visible|angle|spin|move|opacity|blink)$/.exec(property);
   return match ? { key: match[1].replaceAll('_', '/'), property: match[2] as ModelPartProperty } : undefined;
 }

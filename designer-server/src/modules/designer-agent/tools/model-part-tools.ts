@@ -154,7 +154,7 @@ function defaultRules(property: ModelPartProperty, dataType: string): Record<str
   return {};
 }
 
-const PART_UNITS: Partial<Record<ModelPartProperty, string>> = { spin: 'deg/s', angle: 'deg', move: '%' };
+const PART_UNITS: Partial<Record<ModelPartProperty, string>> = { spin: 'deg/s', angle: 'deg', move: '%', opacity: '%' };
 
 /** `{axis?, motionTime?}` of a part binding item: the motion axis and easing time of angle/spin/move. */
 export function partMotionStyle(item: ToolArgs): { axis?: PartAxis; motionTime?: number } {
@@ -263,7 +263,7 @@ export const MODEL_PART_TOOLS: AgentTool[] = [
     name: 'simulate_model_parts',
     kind: 'propose',
     description:
-      'Simulate parts of a MODEL_3D widget, including motion: creates one SIMULATOR tag per item and binds it to the part (spin deg/s for motors/fans/rollers, angle deg for arms/valves/doors, move = travel in % of the model\'s largest dimension for cylinders/lifts/sliding doors/carriages, color, visible). axis x|y|z (parent frame, default y) or a [x,y,z] model-frame vector is the turn/travel axis (omit it after detect_model_joints, which sets the axis); motionTime (s) eases angle/move to new values. Children follow their parent part (or the parent set by detect_model_joints/set_part_joints), so a robot arm is one item per joint. Only parts the user asked to simulate. simulation.mode constant|sine|sawtooth|toggle (sine/sawtooth for back-and-forth strokes); BOOL tags get default rules (color running green/grey, spin 180 deg/s, angle 90, move 20 %) unless rules are given.',
+      'Simulate parts of a MODEL_3D widget, including motion: creates one SIMULATOR tag per item and binds it to the part (spin deg/s for motors/fans/rollers, angle deg for arms/valves/doors, move = travel in % of the model\'s largest dimension for cylinders/lifts/sliding doors/carriages, color, visible, opacity 0-100 % to see through housings, blink = glow on/off for alarms). axis x|y|z (parent frame, default y) or a [x,y,z] model-frame vector is the turn/travel axis (omit it after detect_model_joints, which sets the axis); motionTime (s) eases angle/move to new values. Children follow their parent part (or the parent set by detect_model_joints/set_part_joints), so a robot arm is one item per joint. Only parts the user asked to simulate. simulation.mode constant|sine|sawtooth|toggle (sine/sawtooth for back-and-forth strokes); BOOL tags get default rules (color running green/grey, spin 180 deg/s, angle 90, move 20 %) unless rules are given.',
     args: '{widgetId,datasourceId?,parts:[{part,property,tagName,axis?,motionTime?,dataType?,unit?,simulation:{mode,min?,max?,periodMs?,value?},rules?:[{op,value,result}],defaultResult?}]}',
     async run(args, context) {
       const widget = context.draft.widget(reqString(args, 'widgetId', 200));
@@ -293,7 +293,7 @@ export const MODEL_PART_TOOLS: AgentTool[] = [
           if (taken.has(normalizeText(name)))
             throw new BadRequestException(`đã có tag "${name}" trong ${source.name}; đặt tên khác hoặc dùng bind_tags.`);
           taken.add(normalizeText(name));
-          const fallbackType = value === 'visible' || value === 'color' ? 'BOOL' : 'FLOAT';
+          const fallbackType = value === 'visible' || value === 'color' || value === 'blink' ? 'BOOL' : 'FLOAT';
           const dataType = (optString(item, 'dataType', 50) ?? fallbackType).trim().toUpperCase();
           planned.push({
             property,

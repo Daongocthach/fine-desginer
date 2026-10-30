@@ -179,6 +179,20 @@ describe('part bindings', () => {
     expect(limitAngle(-120, undefined)).toBe(-120)
   })
 
+  it('keeps opacity and blink settings within range, and reads blink and opacity tags', () => {
+    expect(withPartStyle({}, '0', { opacity: 40, blinkColor: '#00ff00', blinkPeriodMs: 50 })).toEqual({
+      '0': { opacity: 40, blinkColor: '#00ff00', blinkPeriodMs: 200 },
+    })
+    expect(withPartStyle({ '0': { opacity: 40 } }, '0', { opacity: 100, blinkPeriodMs: 1000 })).toEqual({})
+    expect(model3DSettings({ parts: { '0': { opacity: -5 }, '1': { opacity: 'x' } } }).parts).toEqual({
+      '0': { opacity: 0 },
+    })
+    expect(partBoundValues({ part_0_blink: 'false', part_0_opacity: '30', part_1_blink: 1 })).toEqual({
+      '0': { blink: false, opacity: 30 },
+      '1': { blink: true },
+    })
+  })
+
   it('applies detected joints over the existing part styles', () => {
     const parts = withDetectedJoints(
       { '0/1': { color: '#f00' } },

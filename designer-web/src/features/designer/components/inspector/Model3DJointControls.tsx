@@ -12,7 +12,7 @@ import type {
   WidgetConfig,
 } from '@/features/widgets/types'
 import { jointParentOptions, partAxisOf, unitVector, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
-import { ColorControl, InspectorHint, NumberControl, SegmentedControl, SelectControl } from './InspectorControls'
+import { InspectorHint, NumberControl, SegmentedControl, SelectControl } from './InspectorControls'
 
 interface Model3DJointControlsProps {
   part: Model3DPart
@@ -90,13 +90,6 @@ export function Model3DJointControls({
       <p className="truncate text-xs font-semibold text-foreground" title={part.name}>
         {t('designer.model3d.joint.title', { name: part.name })}
       </p>
-      <ColorControl
-        label={t('designer.model3d.joint.color')}
-        value={style?.color}
-        fallback="#b8bfcc"
-        onChange={(color) => setStyle({ color })}
-        onClear={style?.color ? () => setStyle({ color: undefined }) : undefined}
-      />
       <SelectControl
         label={t('designer.model3d.joint.parent')}
         value={style?.parent ?? ''}

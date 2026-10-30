@@ -912,7 +912,7 @@ export const zh: TranslationResource = {
         tooDeep: '该零件在模型树中层级太深，无法绑定；请选择其父装配体。',
         axis: '运动轴',
         motionTime: '运动时间',
-        hint: '颜色：变量返回颜色代码，或使用规则（例如 1 → #16a34a）。显示：0 或 false 时隐藏。角度单位为度；转速单位为度/秒，绕关节中心旋转。平移量为模型最大尺寸的百分比，沿运动轴移动（气缸、升降机、滑动门）。运动时间大于 0 时，角度和平移会平滑过渡而不是跳变；子零件跟随父零件运动。',
+        hint: '颜色：变量返回颜色代码，或使用规则（例如 1 → #16a34a）。显示：0 或 false 时隐藏。角度单位为度；转速单位为度/秒，绕关节中心旋转。平移量为模型最大尺寸的百分比，沿运动轴移动（气缸、升降机、滑动门）。运动时间大于 0 时，角度和平移会平滑过渡而不是跳变；子零件跟随父零件运动。 不透明度：0–100 %。闪烁：值不为 0/false 时零件发光闪烁。',
         rules: '{{property}} 的规则',
         bound: '已绑定变量',
         propertyLabel: '3D · {{property}} · 零件 {{key}}',
@@ -922,6 +922,8 @@ export const zh: TranslationResource = {
           angle: '角度（°）',
           spin: '转速（°/s）',
           move: '平移（%）',
+          opacity: '不透明度 (%)',
+          blink: '闪烁',
         },
       },
       canvas: {
@@ -929,8 +931,15 @@ export const zh: TranslationResource = {
         editing: '交互中：拖动旋转，点击选择零件 · Esc 退出',
         hint: '在画布上双击 3D 控件即可旋转模型并点击选择零件；所选零件显示在数据标签页中，可设置关节、颜色和变量绑定。',
       },
-      joint: {
+      look: {
+        title: '外观：{{name}}',
         color: '零件颜色',
+        opacity: '不透明度',
+        blinkColor: '闪烁颜色',
+        blinkPeriod: '闪烁周期',
+        hint: '降低不透明度可透过外壳查看内部。将变量绑定到"闪烁"（报警变量，或规则如温度 > 80），零件会按上述颜色和周期发光闪烁。',
+      },
+      joint: {
         title: '关节：{{name}}',
         parent: '连接到父关节',
         parentTree: '按模型树',

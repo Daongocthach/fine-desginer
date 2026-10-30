@@ -33,6 +33,12 @@ export interface Model3DPartStyle {
   axis?: Model3DAxis | Model3DVector
   /** Range the bound angle is clamped to, in degrees (`[min, max]`); spin is not limited. */
   limits?: [number, number]
+  /** Opacity in % (100 or unset is opaque); a bound `opacity` wins. */
+  opacity?: number
+  /** Glow colour while the bound `blink` is on (default red). */
+  blinkColor?: string
+  /** One glow cycle of the bound `blink`, in milliseconds (default 1000). */
+  blinkPeriodMs?: number
   /** Seconds a bound angle or travel takes to reach a new value; 0 or unset jumps to it. */
   motionTime?: number
   /**
@@ -48,7 +54,7 @@ export interface Model3DPartStyle {
 }
 
 /** Part properties a tag can drive (binding property `part_<path>_<name>`). */
-export type Model3DPartProperty = 'color' | 'visible' | 'angle' | 'spin' | 'move'
+export type Model3DPartProperty = 'color' | 'visible' | 'angle' | 'spin' | 'move' | 'opacity' | 'blink'
 
 /** Tag-driven values of one part; bound values win over the static style. */
 export interface Model3DPartValues {
@@ -60,6 +66,10 @@ export interface Model3DPartValues {
   spin?: number
   /** Travel along the axis, in % of the model's largest dimension (cylinders, lifts, doors). */
   move?: number
+  /** Opacity in % (0 invisible, 100 opaque). */
+  opacity?: number
+  /** Glows on and off (an alarm, a fault). */
+  blink?: boolean
 }
 
 /** Joint axis fitted on a cylindrical face, in model coordinates. */

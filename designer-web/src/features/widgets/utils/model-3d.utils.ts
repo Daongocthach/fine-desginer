@@ -22,6 +22,24 @@ const CAD_EXTENSIONS = new Set(['stp', 'step', 'igs', 'iges', 'brep'])
 /** Longest motion time of a part (seconds). */
 export const MAX_MOTION_TIME = 60
 
+/** Blink cycle bounds and default (milliseconds). */
+export const MIN_BLINK_PERIOD_MS = 200
+export const MAX_BLINK_PERIOD_MS = 10_000
+export const DEFAULT_BLINK_PERIOD_MS = 1000
+export const DEFAULT_BLINK_COLOR = '#ef4444'
+
+/** Opacity in % within 0–100; `undefined` for opaque (100) or invalid values. */
+function readOpacity(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  const opacity = Math.min(Math.max(value, 0), 100)
+  return opacity < 100 ? opacity : undefined
+}
+
+function readBlinkPeriod(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  return Math.min(Math.max(Math.round(value), MIN_BLINK_PERIOD_MS), MAX_BLINK_PERIOD_MS)
+}
+
 /** `accept` of the file inputs. */
 export const MODEL_FILE_ACCEPT = '.glb,.stl,.obj,.stp,.step,.igs,.iges,.brep'
 
@@ -105,7 +123,8 @@ function readParts(value: unknown): Record<string, Model3DPartStyle> {
   const parts: Record<string, Model3DPartStyle> = {}
   for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
     if (!raw || typeof raw !== 'object') continue
-    const { visible, color, axis, limits, motionTime, pivot, parent } = raw as Record<string, unknown>
+    const { visible, color, axis, limits, motionTime, pivot, parent, opacity, blinkColor, blinkPeriodMs } =
+      raw as Record<string, unknown>
     const style: Model3DPartStyle = {}
     if (typeof visible === 'boolean') style.visible = visible
     if (typeof color === 'string' && color) style.color = color
@@ -115,6 +134,11 @@ function readParts(value: unknown): Record<string, Model3DPartStyle> {
     if (angleLimits) style.limits = angleLimits
     if (typeof motionTime === 'number' && motionTime > 0 && motionTime <= MAX_MOTION_TIME) style.motionTime = motionTime
     if (isVector(pivot)) style.pivot = [...pivot]
+    const partOpacity = readOpacity(opacity)
+    if (partOpacity !== undefined) style.opacity = partOpacity
+    if (typeof blinkColor === 'string' && blinkColor) style.blinkColor = blinkColor
+    const period = readBlinkPeriod(blinkPeriodMs)
+    if (period !== undefined && period !== DEFAULT_BLINK_PERIOD_MS) style.blinkPeriodMs = period
     if (isPartKey(parent) && parent !== key && !parent.startsWith(`${key}/`)) style.parent = parent
     if (Object.keys(style).length) parts[key] = style
   }
@@ -182,15 +206,30 @@ export function withPartStyle(
   if (!style.motionTime || style.motionTime <= 0) delete style.motionTime
   else style.motionTime = Math.min(style.motionTime, MAX_MOTION_TIME)
   if (!isVector(style.pivot)) delete style.pivot
+  const opacity = readOpacity(style.opacity)
+  if (opacity !== undefined) style.opacity = opacity
+  else delete style.opacity
+  if (!style.blinkColor) delete style.blinkColor
+  const period = readBlinkPeriod(style.blinkPeriodMs)
+  if (period !== undefined && period !== DEFAULT_BLINK_PERIOD_MS) style.blinkPeriodMs = period
+  else delete style.blinkPeriodMs
   if (!isPartKey(style.parent) || style.parent === key || style.parent.startsWith(`${key}/`)) delete style.parent
   if (Object.keys(style).length) next[key] = style
   else delete next[key]
   return next
 }
 
-export const MODEL_3D_PART_PROPERTIES: readonly Model3DPartProperty[] = ['color', 'visible', 'angle', 'spin', 'move']
+export const MODEL_3D_PART_PROPERTIES: readonly Model3DPartProperty[] = [
+  'color',
+  'visible',
+  'angle',
+  'spin',
+  'move',
+  'opacity',
+  'blink',
+]
 
-const PART_BINDING_RE = /^part_(\d+(?:_\d+)*)_(color|visible|angle|spin|move)$/
+const PART_BINDING_RE = /^part_(\d+(?:_\d+)*)_(color|visible|angle|spin|move|opacity|blink)$/
 
 /** Server limit of binding property names (`PROP_NAME_RE`). */
 const MAX_BINDING_PROPERTY_LENGTH = 60
@@ -247,6 +286,8 @@ export function partBoundValues(values: WidgetConfig | undefined): Record<string
       if (typeof value === 'string' && value.trim()) part.color = value.trim()
     } else if (parsed.property === 'visible') {
       part.visible = truthy(value)
+    } else if (parsed.property === 'blink') {
+      part.blink = truthy(value)
     } else {
       const number = finiteNumber(value)
       if (number !== undefined) part[parsed.property] = number
