@@ -28,7 +28,7 @@ interface ProjectsTableProps {
   onAction: ProjectActionHandler
 }
 
-const headClassName = 'py-3.5 px-4 font-semibold text-xs sm:text-sm text-foreground/80 whitespace-nowrap'
+const headClassName = 'py-3.5 px-4 font-medium text-xs text-muted-foreground whitespace-nowrap'
 
 export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onAction }: ProjectsTableProps) {
   const { t, i18n } = useTranslation()
@@ -45,27 +45,25 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
   )
 
   return (
-    <Table wrapperClassName="flex-1 overflow-auto min-h-[220px]" className="w-full min-w-[960px] text-left">
+    <Table wrapperClassName="flex-1 overflow-auto min-h-56" className="w-full min-w-4xl text-left">
       <TableHeader className="sticky top-0 z-10 bg-card border-b border-border">
         <TableRow className="border-b border-border hover:bg-transparent">
-          <TableHead className={cn(headClassName, 'min-w-[220px]')}>
+          <TableHead className={cn(headClassName, 'min-w-56')}>
             {sortable('name', t('projects.columns.name'))}
           </TableHead>
-          <TableHead className={cn(headClassName, 'min-w-[180px]')}>{t('projects.columns.description')}</TableHead>
-          <TableHead className={cn(headClassName, 'min-w-[110px]')}>{t('projects.columns.status')}</TableHead>
-          <TableHead className={cn(headClassName, 'min-w-[80px]')}>
+          <TableHead className={cn(headClassName, 'min-w-44')}>{t('projects.columns.description')}</TableHead>
+          <TableHead className={cn(headClassName, 'min-w-28')}>{t('projects.columns.status')}</TableHead>
+          <TableHead className={cn(headClassName, 'min-w-20')}>
             {sortable('screens', t('projects.columns.screens'), true)}
           </TableHead>
-          <TableHead className={cn(headClassName, 'min-w-[80px]')}>
+          <TableHead className={cn(headClassName, 'min-w-20')}>
             {sortable('tags', t('projects.columns.devices'), true)}
           </TableHead>
-          <TableHead className={cn(headClassName, 'min-w-[120px]')}>
+          <TableHead className={cn(headClassName, 'min-w-32')}>
             {sortable('updatedAt', t('projects.columns.lastUpdated'))}
           </TableHead>
-          <TableHead className={cn(headClassName, 'min-w-[110px]')}>{t('projects.columns.members')}</TableHead>
-          <TableHead className={cn(headClassName, 'text-right min-w-[64px]')}>
-            {t('projects.columns.actions')}
-          </TableHead>
+          <TableHead className={cn(headClassName, 'min-w-28')}>{t('projects.columns.members')}</TableHead>
+          <TableHead className={cn(headClassName, 'text-right min-w-16')}>{t('projects.columns.actions')}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -86,7 +84,7 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
               tabIndex={canOpenDesigner ? 0 : undefined}
             >
               <TableCell className="py-3.5 px-4">
-                <div className="flex items-center gap-3 min-w-[200px]">
+                <div className="flex items-center gap-3 min-w-48">
                   <ProjectDesignerLink
                     project={project}
                     enabled={canOpenDesigner}
@@ -98,7 +96,7 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
                       alt={project.name}
                       presetName={project.name}
                       className={cn(
-                        'w-11 h-11 rounded-md shrink-0 transition-opacity',
+                        'w-11 h-11 rounded-lg shrink-0 transition-opacity',
                         canOpenDesigner && 'cursor-pointer hover:opacity-90',
                       )}
                     />
@@ -108,7 +106,7 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
                       project={project}
                       enabled={canOpenDesigner}
                       className={cn(
-                        'text-sm font-bold text-foreground transition-colors block truncate max-w-[170px]',
+                        'text-sm font-semibold text-foreground transition-colors block truncate max-w-44',
                         canOpenDesigner && 'hover:text-primary',
                       )}
                     >
@@ -122,7 +120,7 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
               </TableCell>
               <TableCell className="py-3.5 px-4">
                 <div
-                  className="text-xs text-muted-foreground max-w-[240px] line-clamp-2 leading-relaxed"
+                  className="text-xs text-muted-foreground max-w-60 line-clamp-2 leading-relaxed"
                   title={project.description || ''}
                 >
                   {project.description || t('projects.noDescription')}

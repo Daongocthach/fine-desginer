@@ -94,7 +94,7 @@ describe('ProjectDataTab with many tags', () => {
 
     // Scrolling far down requests the page under the new rows, not everything before it.
     const list = header.parentElement!.parentElement!
-    fireEvent.scroll(list, { target: { scrollTop: 40 * 30_000 } })
+    fireEvent.scroll(list, { target: { scrollTop: 32 * 30_000 } })
     await waitFor(() => expect(screen.getByText('Load.Tag30000')).toBeInTheDocument())
     expect(rows().length).toBeLessThan(40)
     const offsets = vi.mocked(listProjectTagPage).mock.calls.map(([, params]) => params.offset)

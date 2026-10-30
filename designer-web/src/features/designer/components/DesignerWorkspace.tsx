@@ -593,11 +593,19 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     [setLeftSidebarOpen, setSidebarMode],
   )
 
+  const showSidebarTab = useCallback(
+    (tab: ProjectSidebarTab) => {
+      setSidebarMode(tab)
+      setLeftSidebarOpen(true)
+    },
+    [setLeftSidebarOpen, setSidebarMode],
+  )
+
   const [projectDialogRequest, setProjectDialogRequest] = useState<ProjectDialogRequest | null>(null)
 
   /** Header navigation: dialogs open on top; a tab opens the sidebar, and its active tab closes it again. */
   const selectProjectNav = (id: ProjectSidebarTab) => {
-    if (id === 'tags' || id === 'languages' || id === 'access') {
+    if (id === 'languages' || id === 'access') {
       setProjectDialogRequest((current) => ({ id: (current?.id ?? 0) + 1, dialog: id }))
       return
     }
@@ -738,6 +746,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
               onCloseCodeAsset={() => setOpenCodeAssetId(undefined)}
               tab={sidebarMode}
               dialogRequest={projectDialogRequest}
+              onShowTab={showSidebarTab}
               onClose={() => setLeftSidebarOpen(false)}
               onProjectLoaded={handleProjectLoaded}
               onProjectSettingsSaved={handleProjectSettingsSaved}
