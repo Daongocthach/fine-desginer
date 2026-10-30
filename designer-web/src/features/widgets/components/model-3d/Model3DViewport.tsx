@@ -36,8 +36,10 @@ export interface Model3DViewportProps {
   jointPart?: string | null
   /** Clicks also fit the round face under them (`Model3DPick.cylinder`). */
   fitCylinder?: boolean
-  /** A click on the model (interactive viewports); `null` for empty space. */
+  /** A click on the model; `null` for empty space. */
   onPick?: (pick: Model3DPick | null) => void
+  /** Part under the pointer (client position); hovering is on while this is set. */
+  onHover?: (pick: Model3DPick | null, clientX: number, clientY: number) => void
   onPartsChange?: (parts: Model3DPart[]) => void
   onCameraChange?: (camera: Model3DCamera) => void
   onReady?: (handle: Model3DViewportHandle | null) => void
@@ -60,6 +62,7 @@ export function Model3DViewport({
   jointPart = null,
   fitCylinder = false,
   onPick,
+  onHover,
   onPartsChange,
   onCameraChange,
   onReady,
@@ -72,6 +75,8 @@ export function Model3DViewport({
   const partsChanged = useStableCallback((parts: Model3DPart[]) => onPartsChange?.(parts))
   const ready = useStableCallback((handle: Model3DViewportHandle | null) => onReady?.(handle))
   const picked = useStableCallback((pick: Model3DPick | null) => onPick?.(pick))
+  const hovered = useStableCallback((pick: Model3DPick | null, x: number, y: number) => onHover?.(pick, x, y))
+  const hoverEnabled = Boolean(onHover)
 
   // One scene per mounted container; `interactive` is fixed for its lifetime.
   const containerRef = useCallback(
@@ -79,7 +84,12 @@ export function Model3DViewport({
       if (!container || webglError) return
       let created: Model3DScene
       try {
-        created = new Model3DScene(container, { interactive, onCameraChange: cameraChanged, onPick: picked })
+        created = new Model3DScene(container, {
+          interactive,
+          onCameraChange: cameraChanged,
+          onPick: picked,
+          onHover: hovered,
+        })
       } catch {
         setWebglError(true)
         return
@@ -96,7 +106,7 @@ export function Model3DViewport({
         setScene(null)
       }
     },
-    [cameraChanged, interactive, picked, ready, webglError],
+    [cameraChanged, hovered, interactive, picked, ready, webglError],
   )
 
   const { modelFormat, modelName, upAxis, camera, parts, showGrid, wireframe, autoRotate } = settings
@@ -178,6 +188,9 @@ export function Model3DViewport({
   useEffect(() => {
     scene?.setFitCylinder(fitCylinder)
   }, [scene, fitCylinder])
+  useEffect(() => {
+    scene?.setHoverEnabled(hoverEnabled)
+  }, [scene, hoverEnabled])
 
   return (
     <div className="relative h-full w-full">

@@ -945,6 +945,12 @@ export const en: TranslationResource = {
         editing: 'Interacting: drag to orbit, click to select a part · Esc to exit',
         hint: 'Double-click the 3D widget on the canvas to orbit the model and click a part to select it; the selected part shows in the Data tab to set its joint, colour and tags.',
       },
+      interaction: {
+        title: 'Interaction: {{name}}',
+        tooltip: 'Hover tooltip',
+        tooltipPlaceholder: 'Empty: none',
+        hint: 'At runtime a click on this part (or a part inside it) runs the actions above: open a popup, go to a screen, write a tag, run a script. Hovering shows the tooltip; clickable parts show a hand cursor.',
+      },
       label: {
         title: 'Labels: {{name}}',
         add: 'Add a label to this part',
@@ -5396,6 +5402,7 @@ export const en: TranslationResource = {
       VALUE_CHANGE: 'On binding value change',
       INPUT_CHANGE: 'On user input (HTML)',
       TIMER: 'Every interval (timer)',
+      PART_CLICK: 'When a 3D part is clicked',
       SCREEN_OPEN: 'On screen open',
       SCREEN_CLOSE: 'On screen close',
       RUNTIME_START: 'On runtime start',

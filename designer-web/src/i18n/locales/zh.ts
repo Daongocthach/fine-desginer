@@ -931,6 +931,12 @@ export const zh: TranslationResource = {
         editing: '交互中：拖动旋转，点击选择零件 · Esc 退出',
         hint: '在画布上双击 3D 控件即可旋转模型并点击选择零件；所选零件显示在数据标签页中，可设置关节、颜色和变量绑定。',
       },
+      interaction: {
+        title: '交互：{{name}}',
+        tooltip: '悬停提示',
+        tooltipPlaceholder: '留空：不显示',
+        hint: '运行时点击此零件（或其子零件）会执行上述动作：打开弹窗、切换画面、写入变量、运行脚本。鼠标悬停显示提示；可点击的零件显示手形光标。',
+      },
       label: {
         title: '标签：{{name}}',
         add: '为此零件添加标签',
@@ -5319,6 +5325,7 @@ export const zh: TranslationResource = {
       VALUE_CHANGE: '绑定值变化时',
       INPUT_CHANGE: '用户输入时 (HTML)',
       TIMER: '定时 (timer)',
+      PART_CLICK: '点击 3D 零件时',
       SCREEN_OPEN: '打开画面时',
       SCREEN_CLOSE: '关闭画面时',
       RUNTIME_START: '运行时启动时',

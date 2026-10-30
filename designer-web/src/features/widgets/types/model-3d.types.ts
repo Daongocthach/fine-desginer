@@ -39,6 +39,8 @@ export interface Model3DPartStyle {
   blinkColor?: string
   /** One glow cycle of the bound `blink`, in milliseconds (default 1000). */
   blinkPeriodMs?: number
+  /** Text shown when the pointer rests on the part at runtime. */
+  tooltip?: string
   /** Seconds a bound angle or travel takes to reach a new value; 0 or unset jumps to it. */
   motionTime?: number
   /**

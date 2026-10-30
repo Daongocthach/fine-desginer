@@ -943,6 +943,12 @@ export const vi = {
         editing: 'Đang tương tác: kéo để xoay, click để chọn chi tiết · Esc để thoát',
         hint: 'Double-click vào widget 3D trên canvas để xoay mô hình và click chọn chi tiết; chi tiết được chọn hiện ở tab Dữ liệu để chỉnh khớp, màu và gắn tag.',
       },
+      interaction: {
+        title: 'Tương tác: {{name}}',
+        tooltip: 'Chú thích khi rê chuột',
+        tooltipPlaceholder: 'Để trống: không hiện',
+        hint: 'Khi chạy, bấm vào chi tiết này (hoặc chi tiết con của nó) sẽ chạy các hành động trên: mở popup, chuyển màn hình, ghi tag, chạy script. Rê chuột lên chi tiết sẽ hiện chú thích; chi tiết bấm được có con trỏ bàn tay.',
+      },
       label: {
         title: 'Nhãn: {{name}}',
         add: 'Thêm nhãn cho chi tiết này',
@@ -5383,6 +5389,7 @@ export const vi = {
       VALUE_CHANGE: 'Khi giá trị binding đổi',
       INPUT_CHANGE: 'Khi người dùng nhập (HTML)',
       TIMER: 'Theo chu kỳ (timer)',
+      PART_CLICK: 'Khi bấm vào chi tiết 3D',
       SCREEN_OPEN: 'Khi mở màn hình',
       SCREEN_CLOSE: 'Khi đóng màn hình',
       RUNTIME_START: 'Khi runtime khởi động',

@@ -17,6 +17,7 @@ import {
   withoutPartBindings,
   withPartStyle,
   limitAngle,
+  nearestPartIn,
   partAxisOf,
   siblingPartKeys,
   withDetectedJoints,
@@ -192,6 +193,15 @@ describe('part bindings', () => {
       '0': { blink: false, opacity: 30 },
       '1': { blink: true },
     })
+  })
+
+  it('finds the part or its nearest ancestor in a set, and keeps a tooltip', () => {
+    const keys = new Set(['0', '0/1/2'])
+    expect(nearestPartIn('0/1/2/3', (key) => keys.has(key))).toBe('0/1/2')
+    expect(nearestPartIn('0/4', (key) => keys.has(key))).toBe('0')
+    expect(nearestPartIn('1/0', (key) => keys.has(key))).toBeUndefined()
+    expect(withPartStyle({}, '0', { tooltip: 'Pump P1' })).toEqual({ '0': { tooltip: 'Pump P1' } })
+    expect(withPartStyle({ '0': { tooltip: 'x' } }, '0', { tooltip: '  ' })).toEqual({})
   })
 
   it('applies detected joints over the existing part styles', () => {

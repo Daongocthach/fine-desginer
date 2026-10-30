@@ -14,6 +14,8 @@ export const WIDGET_EVENTS = [
   'VALUE_CHANGE',
   'INPUT_CHANGE',
   'TIMER',
+  // A part of a widget was clicked (MODEL_3D); the action's config.partKey names the part.
+  'PART_CLICK',
 ] as const;
 export const SCREEN_EVENTS = ['SCREEN_OPEN', 'SCREEN_CLOSE', 'TIMER'] as const;
 export const PROJECT_EVENTS = ['RUNTIME_START', 'TAG_CHANGE'] as const;

@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, type SyntheticEvent } from 'rea
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
 import { resolveApiAssetUrl } from '@/services/api'
+import { useModel3DPartInteraction } from '../hooks/useModel3DPartInteraction'
 import { selectionOf, useModel3DEditorStore } from '../stores/model-3d-editor.store'
 import type { Model3DPart, Model3DPick, WidgetComponentProps } from '../types'
 import type { Model3DViewportHandle } from './model-3d/Model3DViewport'
@@ -21,7 +22,7 @@ const Model3DViewport = lazy(() =>
  * Data tab shows. In preview/runtime the operator can orbit, zoom and pan when
  * allowed. Tags bound to `part_<path>_<color|visible|angle|spin|move>` drive single parts.
  */
-export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps) {
+export function Model3DWidget({ widget, runtime, values, onPartClick }: WidgetComponentProps) {
   const { t } = useTranslation()
   const settings = model3DSettings(widget.config)
   const url = settings.modelUrl ? resolveApiAssetUrl(settings.modelUrl) : undefined
@@ -32,6 +33,12 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
     (state) => !runtime && (state.interactiveWidgetId === widgetId || Boolean(selectionOf(state, widgetId)?.picking)),
   )
   const bound = partBoundValues(values)
+  const interaction = useModel3DPartInteraction({
+    runtime,
+    actions: widget.actions,
+    parts: settings.parts,
+    onPartClick,
+  })
   const selectedKey = selection?.key ?? null
   const test = selection?.test
   // The viewport compares part values by content, so a new object per render is fine.
@@ -71,21 +78,31 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
 
   // While orbiting on the canvas, presses must not drag the widget or start a marquee.
   const stop = editing ? (event: SyntheticEvent) => event.stopPropagation() : undefined
+  const { containerRef } = interaction
   const wheelRef = useCallback(
     (element: HTMLDivElement | null) => {
+      containerRef.current = element
       if (!element || !editing) return
       const stopWheel = (event: WheelEvent) => event.stopPropagation()
       element.addEventListener('wheel', stopWheel, { passive: true })
       return () => element.removeEventListener('wheel', stopWheel)
     },
-    [editing],
+    [containerRef, editing],
   )
 
   return (
     <div
       ref={wheelRef}
       className="relative h-full w-full overflow-hidden"
-      style={{ cursor: selection?.picking ? 'crosshair' : editing ? 'grab' : undefined }}
+      style={{
+        cursor: selection?.picking
+          ? 'crosshair'
+          : editing
+            ? 'grab'
+            : interaction.hover?.clickable
+              ? 'pointer'
+              : undefined,
+      }}
       onPointerDown={stop}
       onDoubleClick={stop}
     >
@@ -104,11 +121,21 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
           interactive={runtime ? settings.allowOrbit : editing}
           highlightPart={selectedKey}
           fitCylinder={selection?.picking === 'cylinder'}
-          onPick={editing ? onPick : undefined}
+          onPick={editing ? onPick : interaction.onPick}
+          onHover={interaction.onHover}
           onPartsChange={onPartsChange}
           onReady={onReady}
         />
       </Suspense>
+      {interaction.hover?.text && (
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute z-10 max-w-[240px] rounded-md border border-border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md"
+          style={{ left: interaction.hover.x + 12, top: interaction.hover.y + 12 }}
+        >
+          {interaction.hover.text}
+        </div>
+      )}
       {!url && !runtime && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-3 text-center text-xs text-muted-foreground">
           <Box size={22} aria-hidden="true" />

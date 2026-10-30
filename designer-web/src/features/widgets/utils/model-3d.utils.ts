@@ -28,6 +28,7 @@ export const MIN_BLINK_PERIOD_MS = 200
 export const MAX_BLINK_PERIOD_MS = 10_000
 export const DEFAULT_BLINK_PERIOD_MS = 1000
 export const DEFAULT_BLINK_COLOR = '#ef4444'
+export const MAX_TOOLTIP_LENGTH = 300
 
 /** Opacity in % within 0–100; `undefined` for opaque (100) or invalid values. */
 function readOpacity(value: unknown): number | undefined {
@@ -124,7 +125,7 @@ function readParts(value: unknown): Record<string, Model3DPartStyle> {
   const parts: Record<string, Model3DPartStyle> = {}
   for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
     if (!raw || typeof raw !== 'object') continue
-    const { visible, color, axis, limits, motionTime, pivot, parent, opacity, blinkColor, blinkPeriodMs } =
+    const { visible, color, axis, limits, motionTime, pivot, parent, opacity, blinkColor, blinkPeriodMs, tooltip } =
       raw as Record<string, unknown>
     const style: Model3DPartStyle = {}
     if (typeof visible === 'boolean') style.visible = visible
@@ -140,6 +141,7 @@ function readParts(value: unknown): Record<string, Model3DPartStyle> {
     if (typeof blinkColor === 'string' && blinkColor) style.blinkColor = blinkColor
     const period = readBlinkPeriod(blinkPeriodMs)
     if (period !== undefined && period !== DEFAULT_BLINK_PERIOD_MS) style.blinkPeriodMs = period
+    if (typeof tooltip === 'string' && tooltip.trim()) style.tooltip = tooltip.slice(0, MAX_TOOLTIP_LENGTH)
     if (isPartKey(parent) && parent !== key && !parent.startsWith(`${key}/`)) style.parent = parent
     if (Object.keys(style).length) parts[key] = style
   }
@@ -216,6 +218,9 @@ export function withPartStyle(
   const period = readBlinkPeriod(style.blinkPeriodMs)
   if (period !== undefined && period !== DEFAULT_BLINK_PERIOD_MS) style.blinkPeriodMs = period
   else delete style.blinkPeriodMs
+  if (typeof style.tooltip === 'string' && style.tooltip.trim())
+    style.tooltip = style.tooltip.slice(0, MAX_TOOLTIP_LENGTH)
+  else delete style.tooltip
   if (!isPartKey(style.parent) || style.parent === key || style.parent.startsWith(`${key}/`)) delete style.parent
   if (Object.keys(style).length) next[key] = style
   else delete next[key]
@@ -400,6 +405,15 @@ export function roundPoint(point: readonly number[]): [number, number, number] {
 export function pickedPartKey(clicked: string, selected: string | null): string {
   if (!selected || !(clicked === selected || clicked.startsWith(`${selected}/`))) return clicked
   return selected.includes('/') ? selected.slice(0, selected.lastIndexOf('/')) : clicked
+}
+
+/** The part itself or its nearest ancestor among `keys` (a click on a screw belongs to its machine). */
+export function nearestPartIn(key: string, has: (key: string) => boolean): string | undefined {
+  for (let current: string | undefined = key; current;) {
+    if (has(current)) return current
+    current = current.includes('/') ? current.slice(0, current.lastIndexOf('/')) : undefined
+  }
+  return undefined
 }
 
 /** Dispatched on `window` when a part is clicked on the canvas: the sidebar opens the Data tab. */

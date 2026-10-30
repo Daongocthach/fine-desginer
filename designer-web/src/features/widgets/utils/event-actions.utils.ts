@@ -7,7 +7,8 @@
  */
 import type { DesignerWidget, WidgetAction } from '../types'
 
-export const WIDGET_EVENTS = ['CLICK', 'LOAD', 'VALUE_CHANGE', 'INPUT_CHANGE', 'TIMER'] as const
+/** PART_CLICK: a part of the widget was clicked (MODEL_3D); the action's `config.partKey` names the part. */
+export const WIDGET_EVENTS = ['CLICK', 'LOAD', 'VALUE_CHANGE', 'INPUT_CHANGE', 'TIMER', 'PART_CLICK'] as const
 export const SCREEN_EVENTS = ['SCREEN_OPEN', 'SCREEN_CLOSE', 'TIMER'] as const
 export const PROJECT_EVENTS = ['RUNTIME_START', 'TAG_CHANGE'] as const
 export const ACTION_TYPES = [
@@ -181,6 +182,17 @@ export function withMigratedScript<T extends DesignerWidget>(widget: T): T {
 /** Chain of `event`, in run order. */
 export function actionsForEvent(actions: readonly WidgetAction[] | undefined, event: string): WidgetAction[] {
   return sortActions((actions ?? []).filter((action) => normalizeEventName(action.event) === event))
+}
+
+/** Part a PART_CLICK action belongs to (`config.partKey`). */
+export function actionPartKey(action: WidgetAction): string | undefined {
+  const key = record(action.config).partKey
+  return typeof key === 'string' && key ? key : undefined
+}
+
+/** PART_CLICK chain of one part, in run order. */
+export function partClickActions(actions: readonly WidgetAction[] | undefined, partKey: string): WidgetAction[] {
+  return actionsForEvent(actions, 'PART_CLICK').filter((action) => actionPartKey(action) === partKey)
 }
 
 /** Event options of a chain (read from its first action). */

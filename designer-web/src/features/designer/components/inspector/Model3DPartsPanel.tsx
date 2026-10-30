@@ -9,6 +9,7 @@ import type {
   Model3DPart,
   Model3DSettings,
   Model3DView,
+  WidgetAction,
   WidgetBinding,
   WidgetConfig,
 } from '@/features/widgets/types'
@@ -17,6 +18,7 @@ import { InspectorHint } from './InspectorControls'
 import { Model3DJointControls } from './Model3DJointControls'
 import { Model3DJointDetect } from './Model3DJointDetect'
 import { Model3DPartBindings } from './Model3DPartBindings'
+import { Model3DPartInteraction } from './Model3DPartInteraction'
 import { Model3DPartLabels } from './Model3DPartLabels'
 import { Model3DPartLook } from './Model3DPartLook'
 import { PartList } from './Model3DPartTree'
@@ -35,9 +37,13 @@ function findPart(parts: readonly Model3DPart[], key: string): Model3DPart | und
 
 interface Model3DPartsPanelProps {
   widget: DesignerWidget
+  /** Widgets of the screen (popup targets of part actions). */
+  widgets: DesignerWidget[]
   projectId?: string
   onConfigChange: (patch: WidgetConfig) => void
   onBindingsChange: (bindings: WidgetBinding[]) => void
+  onActionsChange: (actions: WidgetAction[]) => void
+  onOpenCode?: (assetId?: string) => void
 }
 
 /**
@@ -46,7 +52,15 @@ interface Model3DPartsPanelProps {
  * on the canvas once the widget is double-clicked (shared through
  * `useModel3DEditorStore`).
  */
-export function Model3DPartsPanel({ widget, projectId, onConfigChange, onBindingsChange }: Model3DPartsPanelProps) {
+export function Model3DPartsPanel({
+  widget,
+  widgets,
+  projectId,
+  onConfigChange,
+  onBindingsChange,
+  onActionsChange,
+  onOpenCode,
+}: Model3DPartsPanelProps) {
   const { t } = useTranslation()
   const settings = model3DSettings(widget.config)
   const widgetId = widget.id
@@ -165,6 +179,16 @@ export function Model3DPartsPanel({ widget, projectId, onConfigChange, onBinding
             tree={tree}
             settings={settings}
             onConfigChange={onConfigChange}
+          />
+          <Model3DPartInteraction
+            widget={widget}
+            widgets={widgets}
+            part={selectedPart}
+            settings={settings}
+            projectId={projectId}
+            onConfigChange={onConfigChange}
+            onActionsChange={onActionsChange}
+            onOpenCode={onOpenCode}
           />
           <Model3DPartLabels
             widget={widget}

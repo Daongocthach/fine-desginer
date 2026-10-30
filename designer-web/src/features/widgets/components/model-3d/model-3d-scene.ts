@@ -91,8 +91,10 @@ export interface Model3DSceneOptions {
   interactive: boolean
   /** Called when the user stops moving the camera. */
   onCameraChange?: (camera: Model3DCamera) => void
-  /** Called when the user clicks the model (`null`: empty space). Interactive scenes only. */
+  /** Called when the user clicks the model (`null`: empty space). */
   onPick?: (pick: Model3DPick | null) => void
+  /** Part under the pointer while hovering is on (`setHoverEnabled`), with the pointer's client position. */
+  onHover?: (pick: Model3DPick | null, clientX: number, clientY: number) => void
 }
 
 /**
@@ -128,6 +130,10 @@ export class Model3DScene {
   private pressed?: { x: number; y: number }
   /** Clicks also fit the round face under them (joint axis picking). */
   private fitCylinder = false
+  /** The pointer reports the part under it (runtime tooltips and clickable parts). */
+  private hoverEnabled = false
+  private hoverFrame = 0
+  private hoverAt?: { x: number; y: number }
   private staticParts: Record<string, Model3DPartStyle> = {}
   private boundParts: Record<string, Model3DPartValues> = {}
   /** Parts turned or moved by bound values. */
@@ -184,9 +190,11 @@ export class Model3DScene {
       controls.addEventListener('change', () => this.requestRender())
       controls.addEventListener('end', () => options.onCameraChange?.(this.getCamera()))
       this.controls = controls
-      canvas.addEventListener('pointerdown', this.handlePointerDown)
-      canvas.addEventListener('pointerup', this.handlePointerUp)
     }
+    canvas.addEventListener('pointerdown', this.handlePointerDown)
+    canvas.addEventListener('pointerup', this.handlePointerUp)
+    canvas.addEventListener('pointermove', this.handlePointerMove)
+    canvas.addEventListener('pointerleave', this.handlePointerLeave)
     this.setView('iso')
 
     this.labels = new ModelLabels(container)
@@ -312,6 +320,12 @@ export class Model3DScene {
     this.requestRender()
   }
 
+  /** Whether moving the pointer reports the part under it (`onHover`); one pick per frame at most. */
+  setHoverEnabled(enabled: boolean) {
+    this.hoverEnabled = enabled
+    if (!enabled) this.handlePointerLeave()
+  }
+
   /** Tag-driven part values; they win over the designer overrides. */
   setPartValues(values: Record<string, Model3DPartValues>) {
     this.boundParts = values
@@ -408,6 +422,9 @@ export class Model3DScene {
     this.controls?.dispose()
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown)
     this.renderer.domElement.removeEventListener('pointerup', this.handlePointerUp)
+    this.renderer.domElement.removeEventListener('pointermove', this.handlePointerMove)
+    this.renderer.domElement.removeEventListener('pointerleave', this.handlePointerLeave)
+    cancelAnimationFrame(this.hoverFrame)
     this.clearModel()
     this.labels.dispose()
     this.rig.dispose()
@@ -431,6 +448,24 @@ export class Model3DScene {
     this.options.onPick?.(
       this.rig.pick(event.clientX, event.clientY, this.renderer.domElement, this.camera, this.fitCylinder),
     )
+  }
+
+  private readonly handlePointerMove = (event: PointerEvent) => {
+    if (!this.hoverEnabled || this.pressed) return
+    this.hoverAt = { x: event.clientX, y: event.clientY }
+    if (this.hoverFrame) return
+    this.hoverFrame = requestAnimationFrame(() => {
+      this.hoverFrame = 0
+      const at = this.hoverAt
+      if (!at || this.disposed) return
+      this.scene.updateMatrixWorld(true)
+      this.options.onHover?.(this.rig.pick(at.x, at.y, this.renderer.domElement, this.camera), at.x, at.y)
+    })
+  }
+
+  private readonly handlePointerLeave = () => {
+    this.hoverAt = undefined
+    this.options.onHover?.(null, 0, 0)
   }
 
   private restoreMaterials() {

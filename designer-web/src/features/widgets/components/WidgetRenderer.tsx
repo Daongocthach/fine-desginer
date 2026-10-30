@@ -172,6 +172,8 @@ function WidgetRendererComponent({
   const componentOnNavigate =
     actionEnabled && legacyNavigationWidget ? () => undefined : popupButton ? onOpenPopup : onNavigate
   const executeClickAction = () => events.dispatch('CLICK')
+  const partClickEnabled = Boolean(runtime && events.chains.PART_CLICK.length && effectiveConfig.disabled !== true)
+  const dispatchPartClick = (partKey: string) => events.dispatch('PART_CLICK', { targetId: partKey })
   const shownValue = write.pending ? write.pendingValue : resolvedValue
   // `fine.writeTag` of an HTML widget: only tags its code names for writing, with the widget's confirmation.
   const htmlWriteTag: HtmlTagWriter | undefined =
@@ -211,6 +213,7 @@ function WidgetRendererComponent({
           onClosePopup,
           onValueChange,
           writePending: onValueChange ? write.writing : undefined,
+          onPartClick: partClickEnabled ? dispatchPartClick : undefined,
         })
       : null
   const content = linked ? (

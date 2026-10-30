@@ -4,7 +4,7 @@ import { useProjectCode } from '@/features/project-code/hooks/useProjectCode'
 import { useProjectScreens } from '@/features/screens/hooks'
 import { useProjectTags } from '@/features/tags/hooks'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
-import { DESIGNER_WIDGET_EVENTS } from '@/features/widgets/utils/event-actions.utils'
+import { DESIGNER_WIDGET_EVENTS, normalizeEventName } from '@/features/widgets/utils/event-actions.utils'
 import type { DesignerWidget, WidgetAction } from '@/features/widgets/types'
 import { EventActionsEditor } from './actions/EventActionsEditor'
 import { useScreenWidgets } from '@/features/widgets/hooks'
@@ -21,6 +21,11 @@ interface WidgetActionsPanelProps {
   showTitle?: boolean
   /** Opens the code manager (at a script). */
   onOpenCode?: (assetId?: string) => void
+  /**
+   * Actions and events to edit instead of the widget's own (a MODEL_3D part's
+   * PART_CLICK chain); `onChange` then receives just those actions.
+   */
+  scope?: { actions: WidgetAction[]; events: readonly string[] }
 }
 
 /**
@@ -34,6 +39,7 @@ export function WidgetActionsPanel({
   onChange,
   showTitle = true,
   onOpenCode,
+  scope,
 }: WidgetActionsPanelProps) {
   const { t } = useTranslation()
   const screensQuery = useProjectScreens(projectId)
@@ -85,6 +91,9 @@ export function WidgetActionsPanel({
   const boundTagIds = new Set((widget.bindings ?? []).map((binding) => binding.tagId).filter(Boolean))
   const watchableTags = tags.filter((tag) => boundTagIds.has(tag.id))
   const scripts = useMemo(() => (codeQuery.data ?? []).filter((item) => item.kind === 'SCRIPT'), [codeQuery.data])
+  // PART_CLICK chains are edited per part (MODEL_3D Data tab), not here; they are kept as they are.
+  const partActions = (widget.actions ?? []).filter((action) => normalizeEventName(action.event) === 'PART_CLICK')
+  const ownActions = (widget.actions ?? []).filter((action) => normalizeEventName(action.event) !== 'PART_CLICK')
 
   return (
     <section className="space-y-3">
@@ -94,10 +103,10 @@ export function WidgetActionsPanel({
         </h3>
       )}
       <EventActionsEditor
-        actions={widget.actions}
-        events={DESIGNER_WIDGET_EVENTS}
-        pinnedEvents={['CLICK']}
-        onChange={onChange}
+        actions={scope?.actions ?? ownActions}
+        events={scope?.events ?? DESIGNER_WIDGET_EVENTS}
+        pinnedEvents={scope?.events ?? ['CLICK']}
+        onChange={scope ? onChange : (actions) => onChange([...actions, ...partActions])}
         disabled={!projectId}
         pages={pages}
         popups={popups}
