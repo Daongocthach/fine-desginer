@@ -13,6 +13,7 @@ import type {
   WidgetConfig,
 } from '../types'
 import { parseLabelBindingProperty, readLabels } from './model-3d-labels.utils'
+import { readObjects } from './model-3d-objects.utils'
 
 /** Mesh formats shown as they are. */
 const MESH_EXTENSIONS: Record<string, Model3DFormat> = { glb: 'glb', stl: 'stl', obj: 'obj' }
@@ -173,6 +174,7 @@ export function model3DSettings(config: WidgetConfig): Model3DSettings {
     camera: readCamera(config.camera),
     parts: readParts(config.parts),
     labels: readLabels(config.labels),
+    objects: readObjects(config.objects),
   }
 }
 

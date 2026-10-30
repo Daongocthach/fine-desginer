@@ -5,12 +5,15 @@ import { useStableCallback } from '@/hooks/useStableCallback'
 import type {
   Model3DCamera,
   Model3DLabelValues,
+  Model3DObjectValues,
   Model3DPart,
   Model3DPartValues,
   Model3DPick,
   Model3DSettings,
   Model3DView,
 } from '../../types'
+import type { ObjectChange } from '../../stores/model-3d-editor.store'
+import type { GizmoMode } from './model-3d-gizmo'
 import { Model3DScene, supportsWebGL } from './model-3d-scene'
 
 /** Camera commands of an interactive viewport (viewer dialog toolbar). */
@@ -38,6 +41,12 @@ export interface Model3DViewportProps {
   fitCylinder?: boolean
   /** A click on the model; `null` for empty space. */
   onPick?: (pick: Model3DPick | null) => void
+  /** Tag-driven scene object values by object id. */
+  objectValues?: Record<string, Model3DObjectValues>
+  /** Object with move/rotate/scale handles (interactive viewports). */
+  gizmo?: { id: string | null; mode: GizmoMode }
+  /** An object was moved, turned or resized with the gizmo. */
+  onObjectChange?: (id: string, change: ObjectChange) => void
   /** Part under the pointer (client position); hovering is on while this is set. */
   onHover?: (pick: Model3DPick | null, clientX: number, clientY: number) => void
   onPartsChange?: (parts: Model3DPart[]) => void
@@ -63,6 +72,9 @@ export function Model3DViewport({
   fitCylinder = false,
   onPick,
   onHover,
+  objectValues,
+  gizmo,
+  onObjectChange,
   onPartsChange,
   onCameraChange,
   onReady,
@@ -77,6 +89,7 @@ export function Model3DViewport({
   const picked = useStableCallback((pick: Model3DPick | null) => onPick?.(pick))
   const hovered = useStableCallback((pick: Model3DPick | null, x: number, y: number) => onHover?.(pick, x, y))
   const hoverEnabled = Boolean(onHover)
+  const objectChanged = useStableCallback((id: string, change: ObjectChange) => onObjectChange?.(id, change))
 
   // One scene per mounted container; `interactive` is fixed for its lifetime.
   const containerRef = useCallback(
@@ -89,6 +102,7 @@ export function Model3DViewport({
           onCameraChange: cameraChanged,
           onPick: picked,
           onHover: hovered,
+          onObjectChange: objectChanged,
         })
       } catch {
         setWebglError(true)
@@ -106,7 +120,7 @@ export function Model3DViewport({
         setScene(null)
       }
     },
-    [cameraChanged, hovered, interactive, picked, ready, webglError],
+    [cameraChanged, hovered, interactive, objectChanged, picked, ready, webglError],
   )
 
   const { modelFormat, modelName, upAxis, camera, parts, showGrid, wireframe, autoRotate } = settings
@@ -191,6 +205,19 @@ export function Model3DViewport({
   useEffect(() => {
     scene?.setHoverEnabled(hoverEnabled)
   }, [scene, hoverEnabled])
+  const objectsKey = JSON.stringify(settings.objects)
+  const objectValuesKey = JSON.stringify(objectValues ?? {})
+  useEffect(() => {
+    scene?.setObjects(JSON.parse(objectsKey) as Model3DSettings['objects'])
+  }, [scene, objectsKey])
+  useEffect(() => {
+    scene?.setObjectValues(JSON.parse(objectValuesKey) as Record<string, Model3DObjectValues>)
+  }, [scene, objectValuesKey])
+  const gizmoId = gizmo?.id ?? null
+  const gizmoMode = gizmo?.mode ?? 'translate'
+  useEffect(() => {
+    scene?.setGizmo(gizmoId, gizmoMode)
+  }, [scene, gizmoId, gizmoMode])
 
   return (
     <div className="relative h-full w-full">

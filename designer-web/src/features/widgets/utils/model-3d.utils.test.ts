@@ -76,6 +76,7 @@ describe('model3DSettings', () => {
       camera: undefined,
       parts: {},
       labels: [],
+      objects: [],
     })
   })
 

@@ -92,6 +92,8 @@ export interface Model3DPick {
   key: string
   point: [number, number, number]
   cylinder?: Model3DCylinder | null
+  /** Distance from the camera to the hit (nearer of a part and a scene object wins). */
+  distance?: number
 }
 
 /** What the next click on the model sets on the selected part's joint. */
@@ -142,6 +144,55 @@ export interface Model3DLabelValues {
   color?: string
 }
 
+export type Model3DObjectKind = 'box' | 'cylinder' | 'sphere' | 'model' | 'conveyor'
+
+/**
+ * Object added to the scene next to the model: a primitive, another uploaded
+ * model or a conveyor. Placed in view axes (Y up) from the centre of the model
+ * base, in model units. Tags drive it through `obj_<id>_<property>`.
+ */
+export interface Model3DObject {
+  /** Short identifier used in binding names (`o1`, `o2`, ...). */
+  id: string
+  kind: Model3DObjectKind
+  name?: string
+  position: Model3DVector
+  /** Rotation in degrees around X, Y, Z. */
+  rotation: Model3DVector
+  /** Size of a primitive (box: width, height, depth; cylinder/sphere: diameter, height); scale of a model. */
+  size: Model3DVector
+  color?: string
+  opacity?: number
+  /** `model`: `/uploads/...` URL and format of the uploaded file. */
+  url?: string
+  format?: Model3DFormat
+  /** `conveyor`: items moving along it. */
+  conveyor?: Model3DConveyor
+}
+
+/** Items a conveyor carries along its length (local X), at `speed` model units per second. */
+export interface Model3DConveyor {
+  speed: number
+  /** Distance between items, model units. */
+  spacing: number
+  itemShape: 'box' | 'cylinder'
+  /** Item size (width, height, depth). */
+  itemSize: Model3DVector
+  itemColor?: string
+  beltColor?: string
+}
+
+/** Object properties a tag can drive (binding property `obj_<id>_<name>`). */
+export type Model3DObjectProperty = 'color' | 'visible' | 'blink' | 'speed'
+
+/** Tag-driven values of one object; bound values win over its settings. */
+export interface Model3DObjectValues {
+  color?: string
+  visible?: boolean
+  blink?: boolean
+  speed?: number
+}
+
 /** MODEL_3D widget config, normalised (see `model3DSettings`). */
 export interface Model3DSettings {
   /** `/uploads/...` URL of the model file; empty for an empty viewer. */
@@ -163,6 +214,7 @@ export interface Model3DSettings {
   camera?: Model3DCamera
   parts: Record<string, Model3DPartStyle>
   labels: Model3DLabel[]
+  objects: Model3DObject[]
 }
 
 /** Response of `POST /projects/:id/assets/models`. */

@@ -149,7 +149,7 @@ export class ModelRig {
       const key = object ? this.keys.get(object) : undefined
       if (!key) continue
       const point = this.model.worldToLocal(hit.point.clone())
-      const pick: Model3DPick = { key, point: roundPoint(point.toArray()) }
+      const pick: Model3DPick = { key, point: roundPoint(point.toArray()), distance: hit.distance }
       if (fitCylinder) {
         const toModel = this.model.matrixWorld.clone().invert().multiply(hit.object.matrixWorld)
         pick.cylinder = hit.faceIndex == null ? null : fitCylinderAt(hit.object.geometry, hit.faceIndex, toModel, point)

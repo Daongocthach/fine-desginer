@@ -1,6 +1,14 @@
 import { create } from 'zustand'
 import type { Model3DViewportHandle } from '../components/model-3d/Model3DViewport'
-import type { Model3DJointTest, Model3DPart, Model3DPick, Model3DPickMode, Model3DVector } from '../types'
+import type { GizmoMode } from '../components/model-3d/model-3d-gizmo'
+import type {
+  Model3DJointTest,
+  Model3DObject,
+  Model3DPart,
+  Model3DPick,
+  Model3DPickMode,
+  Model3DVector,
+} from '../types'
 
 /** Part of a MODEL_3D widget selected on the canvas or in the Data tab. */
 export interface Model3DSelection {
@@ -21,6 +29,13 @@ interface Model3DEditorState {
   selection: Model3DSelection | null
   /** Joint origin (and axis) picked on the model, applied by the Data tab (it owns the widget config). */
   pendingPivot: { widgetId: string; key: string; point: Model3DPick['point']; axis?: Model3DVector } | null
+  /** What the gizmo on a selected scene object does. */
+  gizmoMode: GizmoMode
+  /** Object moved with the gizmo on the canvas, applied by the Data tab (it owns the widget config). */
+  pendingObjectChange: { widgetId: string; id: string; change: ObjectChange } | null
+  setGizmoMode: (mode: GizmoMode) => void
+  changeObject: (widgetId: string, id: string, change: ObjectChange) => void
+  clearPendingObjectChange: () => void
   setTree: (widgetId: string, tree: Model3DPart[]) => void
   setHandle: (widgetId: string, handle: Model3DViewportHandle | null) => void
   setInteractive: (widgetId: string | null) => void
@@ -33,6 +48,8 @@ interface Model3DEditorState {
 
 const AT_REST: Model3DJointTest = { angle: 0, move: 0 }
 
+export type ObjectChange = Pick<Model3DObject, 'position' | 'rotation' | 'size'>
+
 /**
  * Designer state shared by a MODEL_3D widget on the canvas and its Data tab:
  * clicking a part on the model selects it in the sidebar (and back), the
@@ -44,6 +61,11 @@ export const useModel3DEditorStore = create<Model3DEditorState>()((set) => ({
   interactiveWidgetId: null,
   selection: null,
   pendingPivot: null,
+  gizmoMode: 'translate',
+  pendingObjectChange: null,
+  setGizmoMode: (gizmoMode) => set({ gizmoMode }),
+  changeObject: (widgetId, id, change) => set({ pendingObjectChange: { widgetId, id, change } }),
+  clearPendingObjectChange: () => set({ pendingObjectChange: null }),
   setTree: (widgetId, tree) => set((state) => ({ trees: { ...state.trees, [widgetId]: tree } })),
   setHandle: (widgetId, handle) =>
     set((state) => {

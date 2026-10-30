@@ -8,6 +8,7 @@ import { selectionOf, useModel3DEditorStore } from '../stores/model-3d-editor.st
 import type { Model3DPart, Model3DPick, WidgetComponentProps } from '../types'
 import type { Model3DViewportHandle } from './model-3d/Model3DViewport'
 import { labelBoundValues } from '../utils/model-3d-labels.utils'
+import { objectBoundValues, selectedObjectId } from '../utils/model-3d-objects.utils'
 import { FOCUS_MODEL_PART_EVENT, model3DSettings, partBoundValues, pickedPartKey } from '../utils/model-3d.utils'
 
 // three.js is large: only screens with a 3D widget download it.
@@ -40,6 +41,11 @@ export function Model3DWidget({ widget, runtime, values, onPartClick }: WidgetCo
     onPartClick,
   })
   const selectedKey = selection?.key ?? null
+  const gizmoMode = useModel3DEditorStore((state) => state.gizmoMode)
+  // Added objects load their own files (other uploaded models).
+  const objects = settings.objects.map((object) =>
+    object.url ? { ...object, url: resolveApiAssetUrl(object.url) } : object,
+  )
   const test = selection?.test
   // The viewport compares part values by content, so a new object per render is fine.
   const partValues = selectedKey && test && (test.angle || test.move) ? { ...bound, [selectedKey]: test } : bound
@@ -115,7 +121,7 @@ export function Model3DWidget({ widget, runtime, values, onPartClick }: WidgetCo
       >
         <Model3DViewport
           url={url}
-          settings={editing ? { ...settings, autoRotate: false } : settings}
+          settings={{ ...settings, objects, autoRotate: editing ? false : settings.autoRotate }}
           partValues={partValues}
           labelValues={labelBoundValues(values)}
           interactive={runtime ? settings.allowOrbit : editing}
@@ -123,6 +129,11 @@ export function Model3DWidget({ widget, runtime, values, onPartClick }: WidgetCo
           fitCylinder={selection?.picking === 'cylinder'}
           onPick={editing ? onPick : interaction.onPick}
           onHover={interaction.onHover}
+          objectValues={objectBoundValues(values)}
+          gizmo={editing ? { id: selectedObjectId(selectedKey) ?? null, mode: gizmoMode } : undefined}
+          onObjectChange={
+            editing ? (id, change) => useModel3DEditorStore.getState().changeObject(widgetId, id, change) : undefined
+          }
           onPartsChange={onPartsChange}
           onReady={onReady}
         />

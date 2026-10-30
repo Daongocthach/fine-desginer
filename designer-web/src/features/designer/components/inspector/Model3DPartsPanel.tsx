@@ -13,10 +13,14 @@ import type {
   WidgetBinding,
   WidgetConfig,
 } from '@/features/widgets/types'
+import { selectedObjectId } from '@/features/widgets/utils/model-3d-objects.utils'
 import { boundPartKeys, model3DSettings, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
 import { InspectorHint } from './InspectorControls'
 import { Model3DJointControls } from './Model3DJointControls'
 import { Model3DJointDetect } from './Model3DJointDetect'
+import { useModel3DObjects } from '../../hooks/useModel3DObjects'
+import { Model3DObjectEditor } from './Model3DObjectEditor'
+import { Model3DObjectsPanel } from './Model3DObjectsPanel'
 import { Model3DPartBindings } from './Model3DPartBindings'
 import { Model3DPartInteraction } from './Model3DPartInteraction'
 import { Model3DPartLabels } from './Model3DPartLabels'
@@ -73,6 +77,42 @@ export function Model3DPartsPanel({
   const highlight = selection?.key ?? null
   const selectedPart = highlight ? findPart(tree, highlight) : undefined
   const hasOverrides = Object.keys(settings.parts).length > 0
+  const sceneObjects = useModel3DObjects(widget, projectId, onConfigChange, onBindingsChange)
+  const selectedObject = settings.objects.find((object) => object.id === selectedObjectId(highlight))
+  const pendingObjectChange = useModel3DEditorStore((state) => state.pendingObjectChange)
+
+  // An object moved with the gizmo on the canvas lands in this widget's config.
+  useEffect(() => {
+    if (!pendingObjectChange || pendingObjectChange.widgetId !== widgetId) return
+    useModel3DEditorStore.getState().clearPendingObjectChange()
+    sceneObjects.update(pendingObjectChange.id, pendingObjectChange.change)
+  }, [pendingObjectChange, sceneObjects, widgetId])
+
+  const objectsSection = (
+    <>
+      <Model3DObjectsPanel
+        widgetId={widgetId}
+        objects={settings.objects}
+        selectedKey={highlight}
+        full={sceneObjects.full}
+        onAdd={(kind) => sceneObjects.add(kind)}
+        onAddModel={(file) => void sceneObjects.addModel(file)}
+      />
+      {selectedObject && (
+        <div className="overflow-hidden rounded-lg border border-border [&>div:first-child]:border-t-0">
+          <Model3DObjectEditor
+            key={selectedObject.id}
+            widget={widget}
+            object={selectedObject}
+            projectId={projectId}
+            onUpdate={(patch) => sceneObjects.update(selectedObject.id, patch)}
+            onRemove={() => sceneObjects.remove(selectedObject.id)}
+            onBindingsChange={onBindingsChange}
+          />
+        </div>
+      )}
+    </>
+  )
 
   // A joint origin picked on the canvas lands in this widget's config.
   const partsKey = JSON.stringify(settings.parts)
@@ -92,7 +132,13 @@ export function Model3DPartsPanel({
     toast.success(t('designer.model3d.viewer.viewSaved'))
   }
 
-  if (!settings.modelUrl) return <InspectorHint>{t('designer.model3d.noModel')}</InspectorHint>
+  if (!settings.modelUrl)
+    return (
+      <div className="space-y-3">
+        <InspectorHint>{t('designer.model3d.noModel')}</InspectorHint>
+        {objectsSection}
+      </div>
+    )
 
   return (
     <div className="space-y-3">
@@ -159,7 +205,8 @@ export function Model3DPartsPanel({
           )}
         </div>
       </div>
-      {selectedPart ? (
+      {objectsSection}
+      {selectedObject ? null : selectedPart ? (
         <div className="overflow-hidden rounded-lg border border-border [&>div:first-child]:border-t-0">
           <Model3DPartLook part={selectedPart} settings={settings} onConfigChange={onConfigChange} />
           <Model3DJointControls
