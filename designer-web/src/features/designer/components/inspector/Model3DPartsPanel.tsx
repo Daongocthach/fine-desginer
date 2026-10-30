@@ -17,6 +17,7 @@ import { InspectorHint } from './InspectorControls'
 import { Model3DJointControls } from './Model3DJointControls'
 import { Model3DJointDetect } from './Model3DJointDetect'
 import { Model3DPartBindings } from './Model3DPartBindings'
+import { Model3DPartLabels } from './Model3DPartLabels'
 import { Model3DPartLook } from './Model3DPartLook'
 import { PartList } from './Model3DPartTree'
 
@@ -164,6 +165,14 @@ export function Model3DPartsPanel({ widget, projectId, onConfigChange, onBinding
             tree={tree}
             settings={settings}
             onConfigChange={onConfigChange}
+          />
+          <Model3DPartLabels
+            widget={widget}
+            part={selectedPart}
+            settings={settings}
+            projectId={projectId}
+            onConfigChange={onConfigChange}
+            onBindingsChange={onBindingsChange}
           />
           <Model3DPartBindings
             key={selectedPart.key}

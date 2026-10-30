@@ -110,6 +110,36 @@ export interface Model3DPart {
   children: Model3DPart[]
 }
 
+/**
+ * Label pinned above a part: a caption and/or a tag value (binding
+ * `label_<id>_value`, text colour `label_<id>_color`), facing the camera.
+ */
+export interface Model3DLabel {
+  /** Short identifier used in the binding names (`l1`, `l2`, ...). */
+  id: string
+  /** Part key the label follows. */
+  part: string
+  /** Caption before the value; the part name when empty and nothing is bound. */
+  text?: string
+  unit?: string
+  /** Decimals of a numeric value. */
+  decimals?: number
+  /** Offset from the top of the part, in model units. */
+  offset?: Model3DVector
+  /** Text colour (a bound colour wins). */
+  color?: string
+  /** Background colour; `transparent` for none. */
+  background?: string
+  /** Font size in pixels. */
+  fontSize?: number
+}
+
+/** Tag-driven values of one label. */
+export interface Model3DLabelValues {
+  value?: unknown
+  color?: string
+}
+
 /** MODEL_3D widget config, normalised (see `model3DSettings`). */
 export interface Model3DSettings {
   /** `/uploads/...` URL of the model file; empty for an empty viewer. */
@@ -130,6 +160,7 @@ export interface Model3DSettings {
   background: string
   camera?: Model3DCamera
   parts: Record<string, Model3DPartStyle>
+  labels: Model3DLabel[]
 }
 
 /** Response of `POST /projects/:id/assets/models`. */

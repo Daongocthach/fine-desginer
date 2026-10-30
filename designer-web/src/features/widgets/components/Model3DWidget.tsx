@@ -6,6 +6,7 @@ import { resolveApiAssetUrl } from '@/services/api'
 import { selectionOf, useModel3DEditorStore } from '../stores/model-3d-editor.store'
 import type { Model3DPart, Model3DPick, WidgetComponentProps } from '../types'
 import type { Model3DViewportHandle } from './model-3d/Model3DViewport'
+import { labelBoundValues } from '../utils/model-3d-labels.utils'
 import { FOCUS_MODEL_PART_EVENT, model3DSettings, partBoundValues, pickedPartKey } from '../utils/model-3d.utils'
 
 // three.js is large: only screens with a 3D widget download it.
@@ -99,6 +100,7 @@ export function Model3DWidget({ widget, runtime, values }: WidgetComponentProps)
           url={url}
           settings={editing ? { ...settings, autoRotate: false } : settings}
           partValues={partValues}
+          labelValues={labelBoundValues(values)}
           interactive={runtime ? settings.allowOrbit : editing}
           highlightPart={selectedKey}
           fitCylinder={selection?.picking === 'cylinder'}

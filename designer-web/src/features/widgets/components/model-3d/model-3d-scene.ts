@@ -26,6 +26,8 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import type {
   Model3DCamera,
   Model3DFormat,
+  Model3DLabel,
+  Model3DLabelValues,
   Model3DPart,
   Model3DPartStyle,
   Model3DPartValues,
@@ -35,6 +37,7 @@ import type {
   Model3DView,
 } from '../../types'
 import { ModelRig } from './model-3d-joints'
+import { ModelLabels } from './model-3d-labels'
 import { applyLook, partLook, updateBlinking, type BlinkingMaterial } from './model-3d-looks'
 import { PartMotion } from './model-3d-motion'
 import { groundPosition, modelOrientation } from './model-3d-placement'
@@ -117,6 +120,9 @@ export class Model3DScene {
   private model?: Object3D
   /** Part keys, joint links, picking and the joint marker. */
   private readonly rig = new ModelRig()
+  /** Labels pinned above parts. */
+  private readonly labels: ModelLabels
+  private labelConfig: Model3DLabel[] = []
   /** Part whose joint marker is shown. */
   private jointKey: string | null = null
   private pressed?: { x: number; y: number }
@@ -183,6 +189,7 @@ export class Model3DScene {
     }
     this.setView('iso')
 
+    this.labels = new ModelLabels(container)
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(container)
     this.resize()
@@ -232,6 +239,7 @@ export class Model3DScene {
     }
     this.originalMaterials.clear()
     this.motion.clear()
+    this.labels.clear()
     this.rig.clear()
     this.moving = false
     this.layout()
@@ -286,6 +294,22 @@ export class Model3DScene {
   /** Whether the next clicks fit the round face under them (`Model3DPick.cylinder`). */
   setFitCylinder(fitCylinder: boolean) {
     this.fitCylinder = fitCylinder
+  }
+
+  /** Labels pinned above parts; placed with the parts at rest. */
+  setLabels(labels: Model3DLabel[]) {
+    this.labelConfig = labels
+    if (!this.model) return
+    this.motion.rest()
+    this.scene.updateMatrixWorld(true)
+    this.labels.build(labels, (key) => this.rig.object(key))
+    this.applyMotion(0)
+  }
+
+  /** Tag-driven label values (value text, colour). */
+  setLabelValues(values: Record<string, Model3DLabelValues>) {
+    this.labels.setValues(values)
+    this.requestRender()
   }
 
   /** Tag-driven part values; they win over the designer overrides. */
@@ -385,6 +409,7 @@ export class Model3DScene {
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown)
     this.renderer.domElement.removeEventListener('pointerup', this.handlePointerUp)
     this.clearModel()
+    this.labels.dispose()
     this.rig.dispose()
     this.grid.children.forEach((child) => disposeObject(child))
     this.environment.dispose()
@@ -486,6 +511,7 @@ export class Model3DScene {
     const width = Math.max(1, this.container.clientWidth)
     const height = Math.max(1, this.container.clientHeight)
     this.renderer.setSize(width, height, false)
+    this.labels.setSize(width, height)
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
     this.requestRender()
@@ -513,6 +539,7 @@ export class Model3DScene {
     this.highlight?.update()
     this.rig.updateMarker(this.modelSize, (key) => this.motion.jointOf(key))
     this.renderer.render(this.scene, this.camera)
+    this.labels.render(this.scene, this.camera)
     if (moving || this.moving || this.blinking.length || (this.autoRotate && this.controls)) this.requestRender()
   }
 }

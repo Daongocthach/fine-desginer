@@ -49,6 +49,8 @@ export type {
   Model3DFormat,
   Model3DJointDetection,
   Model3DJointTest,
+  Model3DLabel,
+  Model3DLabelValues,
   Model3DPart,
   Model3DPick,
   Model3DPickMode,

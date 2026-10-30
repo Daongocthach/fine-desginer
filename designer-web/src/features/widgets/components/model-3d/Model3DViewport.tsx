@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import type {
   Model3DCamera,
+  Model3DLabelValues,
   Model3DPart,
   Model3DPartValues,
   Model3DPick,
@@ -27,6 +28,8 @@ export interface Model3DViewportProps {
   interactive: boolean
   /** Tag-driven part values (colour, visibility, angle, spin) by part key. */
   partValues?: Record<string, Model3DPartValues>
+  /** Tag-driven label values (value, colour) by label id. */
+  labelValues?: Record<string, Model3DLabelValues>
   /** Part outlined in the scene (key path). */
   highlightPart?: string | null
   /** Part whose joint (origin and axis) is marked in the scene. */
@@ -52,6 +55,7 @@ export function Model3DViewport({
   settings,
   interactive,
   partValues,
+  labelValues,
   highlightPart = null,
   jointPart = null,
   fitCylinder = false,
@@ -139,6 +143,8 @@ export function Model3DViewport({
   const cameraKey = camera ? JSON.stringify(camera) : ''
   const partsKey = JSON.stringify(parts)
   const partValuesKey = JSON.stringify(partValues ?? {})
+  const labelsKey = JSON.stringify(settings.labels)
+  const labelValuesKey = JSON.stringify(labelValues ?? {})
   useEffect(() => {
     scene?.setCamera(cameraKey ? (JSON.parse(cameraKey) as Model3DCamera) : undefined)
   }, [scene, cameraKey, upAxis, rotationKey, loadedUrl])
@@ -148,6 +154,12 @@ export function Model3DViewport({
   useEffect(() => {
     scene?.setPartValues(JSON.parse(partValuesKey) as Record<string, Model3DPartValues>)
   }, [scene, partValuesKey, loadedUrl])
+  useEffect(() => {
+    scene?.setLabels(JSON.parse(labelsKey) as Model3DSettings['labels'])
+  }, [scene, labelsKey, loadedUrl])
+  useEffect(() => {
+    scene?.setLabelValues(JSON.parse(labelValuesKey) as Record<string, Model3DLabelValues>)
+  }, [scene, labelValuesKey])
   useEffect(() => {
     scene?.setWireframe(wireframe)
   }, [scene, wireframe, loadedUrl])

@@ -12,6 +12,7 @@ import type {
   Model3DVector,
   WidgetConfig,
 } from '../types'
+import { parseLabelBindingProperty, readLabels } from './model-3d-labels.utils'
 
 /** Mesh formats shown as they are. */
 const MESH_EXTENSIONS: Record<string, Model3DFormat> = { glb: 'glb', stl: 'stl', obj: 'obj' }
@@ -169,6 +170,7 @@ export function model3DSettings(config: WidgetConfig): Model3DSettings {
     background: typeof config.background === 'string' && config.background ? config.background : 'transparent',
     camera: readCamera(config.camera),
     parts: readParts(config.parts),
+    labels: readLabels(config.labels),
   }
 }
 
@@ -184,6 +186,7 @@ export function modelConfigPatch(asset: { url: string; name: string }): WidgetCo
     gridOffset: [0, 0, 0],
     camera: undefined,
     parts: undefined,
+    labels: undefined,
   }
 }
 
@@ -296,9 +299,11 @@ export function partBoundValues(values: WidgetConfig | undefined): Record<string
   return parts
 }
 
-/** Bindings without the part bindings (a new model has other parts). */
+/** Bindings without the part and label bindings (a new model has other parts). */
 export function withoutPartBindings<T extends { property?: string }>(bindings: readonly T[] | undefined): T[] {
-  return (bindings ?? []).filter((binding) => !parsePartBindingProperty(binding.property))
+  return (bindings ?? []).filter(
+    (binding) => !parsePartBindingProperty(binding.property) && !parseLabelBindingProperty(binding.property),
+  )
 }
 
 /** Part keys that have at least one tag binding. */
