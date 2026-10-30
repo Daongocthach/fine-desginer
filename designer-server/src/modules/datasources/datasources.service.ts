@@ -18,19 +18,14 @@ import { CreateDatasourceDto } from './dto/create-datasource.dto';
 import type { ModbusReadDto } from './dto/modbus-read.dto';
 import type { TestConnectionDto } from './dto/test-connection.dto';
 import { UpdateDatasourceDto } from './dto/update-datasource.dto';
+import type { ConnectionTestResult } from './drivers/datasource-driver';
+import { DatasourceDrivers } from './drivers/datasource-drivers';
+import { urlEndpointKey } from './drivers/endpoint-key';
+import { OPC_UA_TYPE } from './drivers/opc-ua.driver';
 import { ModbusClientService } from './modbus/modbus-client.service';
-import {
-  ModbusConfigError,
-  modbusEndpointKey,
-  normalizeModbusConfig,
-} from './modbus/modbus-config';
-import { INTERNAL_TYPE } from './internal/internal-variable';
 import { InternalVariableStore } from './internal/internal-variable-store.service';
-import { MODBUS_TCP_TYPE } from './modbus/modbus.constants';
 import { ModbusService } from './modbus/modbus.service';
 import { MqttClientService } from './mqtt/mqtt-client.service';
-import { MqttConfigError, normalizeMqttConfig } from './mqtt/mqtt-config';
-import { MQTT_TYPE } from './mqtt/mqtt.constants';
 import { OpcUaClientService } from './opc-ua-client.service';
 import { TagValueCollector } from './tag-value-collector.service';
 import { TagMetadataCache } from './tag-metadata-cache.service';
@@ -47,18 +42,30 @@ export interface UsageProject {
 @Injectable()
 export class DatasourcesService {
   private readonly logger = new Logger(DatasourcesService.name);
+  private readonly drivers: DatasourceDrivers;
   constructor(
     private readonly prisma: PrismaService,
     private readonly opcUaClient: OpcUaClientService,
     @Optional() private readonly tagValues?: TagValueStore,
     @Optional() private readonly tagMetadata?: TagMetadataCache,
     @Optional() private readonly modbus?: ModbusService,
-    @Optional() private readonly modbusClient?: ModbusClientService,
+    @Optional() modbusClient?: ModbusClientService,
     @Optional() private readonly collector?: TagValueCollector,
     @Optional() private readonly variables?: InternalVariableStore,
     @Optional() private readonly audit?: AuditService,
-    @Optional() private readonly mqttClient?: MqttClientService,
-  ) {}
+    @Optional() mqttClient?: MqttClientService,
+    @Optional() drivers?: DatasourceDrivers,
+  ) {
+    this.drivers =
+      drivers ??
+      new DatasourceDrivers({
+        opcUa: opcUaClient,
+        modbus: modbusClient,
+        modbusService: modbus,
+        mqtt: mqttClient,
+        variables,
+      });
+  }
   /** Connections of one project, with how many tags use each. */
   async findAll(projectId: string) {
     await this.assertProject(projectId);
@@ -73,8 +80,9 @@ export class DatasourcesService {
     await this.assertProject(projectId);
     const name = dto.name.trim();
     const type = this.normalizeType(dto.type);
+    this.assertDriverEnabled(type);
     const config = this.protocolConfig(type, dto.config ?? {});
-    await this.assertConnectionUnique(projectId, name, config);
+    await this.assertConnectionUnique(projectId, name, type, config);
 
     const created = await this.prisma.datasource.create({
       data: {
@@ -95,32 +103,30 @@ export class DatasourcesService {
 
     const name = dto.name?.trim() ?? current.name;
     const type = this.normalizeType(dto.type ?? current.type);
-    // Modbus settings have no secrets: the given fields replace the stored
-    // ones and the result is validated and normalized as a whole. For other
-    // protocols, stored secrets are only kept while the endpoint stays the
-    // same, so a changed endpoint can never receive credentials it was not given.
-    let config =
-      type === MODBUS_TCP_TYPE
-        ? dto.config || type !== this.normalizeType(current.type)
-          ? this.protocolConfig(type, {
-              ...this.jsonObject(current.config),
-              ...(dto.config ?? {}),
-            })
-          : current.config
-        : dto.config
-          ? this.endpointChanged(current.config, dto.config)
-            ? dto.config
-            : mergeDatasourceConfig(current.config, dto.config)
-          : current.config;
-    // MQTT settings are validated once stored secrets are merged back in.
-    if (type === MQTT_TYPE && dto.config)
-      config = this.protocolConfig(type, this.jsonObject(config));
-    // Other protocols keep their previous behaviour: any given config is written.
-    const configChanged =
-      type === MODBUS_TCP_TYPE
-        ? JSON.stringify(config) !== JSON.stringify(current.config)
-        : dto.config !== undefined;
-    await this.assertConnectionUnique(projectId, name, config, id);
+    this.assertDriverEnabled(type);
+    const driver = this.drivers.for(type);
+    const typeChanged = type !== this.normalizeType(current.type);
+    // Settings without secrets: the given fields replace the stored ones and
+    // the result is validated and normalized as a whole. Settings with
+    // secrets keep the stored ones only while the endpoint stays the same, so
+    // a changed endpoint can never receive credentials it was not given; the
+    // merged result is then validated.
+    let config: unknown = current.config;
+    let configChanged = dto.config !== undefined;
+    if (driver && !driver.configHasSecrets) {
+      if (dto.config || typeChanged)
+        config = this.protocolConfig(type, {
+          ...this.jsonObject(current.config),
+          ...(dto.config ?? {}),
+        });
+      configChanged = JSON.stringify(config) !== JSON.stringify(current.config);
+    } else if (dto.config) {
+      const merged = this.endpointChanged(type, current.config, dto.config)
+        ? dto.config
+        : mergeDatasourceConfig(current.config, dto.config);
+      config = this.protocolConfig(type, this.jsonObject(merged));
+    }
+    await this.assertConnectionUnique(projectId, name, type, config, id);
 
     const updated = await this.prisma.datasource.update({
       where: { id },
@@ -135,8 +141,7 @@ export class DatasourcesService {
       // Readers of the old settings stop before their values are cleared, so
       // a late answer cannot overwrite the new state.
       await this.collector?.forget(id);
-      await this.opcUaClient.release(current.config);
-      await this.modbusClient?.release(current.config);
+      await this.release(current);
     }
     // Stored values may come from the previous endpoint or type.
     await this.tagValues?.clear(id);
@@ -177,8 +182,7 @@ export class DatasourcesService {
 
     const deleted = await this.prisma.datasource.delete({ where: { id } });
     await this.collector?.forget(id);
-    await this.opcUaClient.release(deleted.config);
-    await this.modbusClient?.release(deleted.config);
+    await this.release(deleted);
     await this.tagValues?.clear(id);
     await this.variables?.clear(id);
     this.tagMetadata?.invalidate(projectId);
@@ -190,14 +194,13 @@ export class DatasourcesService {
    * (e.g. by a project delete cascade). Never throws: the delete is committed.
    */
   async releaseConnections(
-    rows: { id: string; config: Prisma.JsonValue }[],
+    rows: { id: string; type?: string; config: Prisma.JsonValue }[],
     projectId: string,
   ): Promise<void> {
     for (const row of rows) {
       try {
         await this.collector?.forget(row.id);
-        await this.opcUaClient.release(row.config);
-        await this.modbusClient?.release(row.config);
+        await this.release(row);
         await this.tagValues?.clear(row.id);
         await this.variables?.clear(row.id);
       } catch (error) {
@@ -256,7 +259,7 @@ export class DatasourcesService {
     projectId: string,
     id: string,
     dto: TestConnectionDto = {},
-  ) {
+  ): Promise<ConnectionTestResult> {
     const datasource = await this.findOwned(projectId, id, {
       id: true,
       name: true,
@@ -265,100 +268,8 @@ export class DatasourcesService {
       config: true,
       _count: { select: { tags: true } },
     });
-
-    if (this.normalizeType(datasource.type) === MODBUS_TCP_TYPE && this.modbus)
-      return this.modbus.test(datasource, dto);
-
-    const checkedAt = new Date().toISOString();
-    if (this.normalizeType(datasource.type) === INTERNAL_TYPE) {
-      return {
-        datasourceId: datasource.id,
-        name: datasource.name,
-        type: INTERNAL_TYPE,
-        connected: true,
-        supported: true,
-        status: 'INTERNAL',
-        tagCount: datasource._count.tags,
-        checkedAt,
-        message: 'Internal variables are kept by the server.',
-      };
-    }
-    if (this.normalizeType(datasource.type) === 'SIMULATOR') {
-      return {
-        datasourceId: datasource.id,
-        name: datasource.name,
-        type: 'SIMULATOR',
-        connected: true,
-        supported: true,
-        status: 'SIMULATED',
-        tagCount: datasource._count.tags,
-        checkedAt,
-        message: 'Simulator is ready; no network connection was attempted.',
-      };
-    }
-
-    if (this.normalizeType(datasource.type) === MQTT_TYPE && this.mqttClient) {
-      const base = {
-        datasourceId: datasource.id,
-        name: datasource.name,
-        type: MQTT_TYPE,
-        supported: true,
-        tagCount: datasource._count.tags,
-        checkedAt,
-      };
-      let config;
-      try {
-        config = normalizeMqttConfig(datasource.config);
-      } catch (error) {
-        return {
-          ...base,
-          connected: false,
-          status: 'ERROR',
-          message: (error as Error).message,
-        };
-      }
-      const result = await this.mqttClient.test(config);
-      return {
-        ...base,
-        connected: result.connected,
-        status: result.connected ? 'CONNECTED' : 'ERROR',
-        latencyMs: result.latencyMs,
-        message: result.connected
-          ? `Connected to ${config.endpoint}`
-          : (result.error ?? 'MQTT connection failed'),
-      };
-    }
-
-    if (this.normalizeType(datasource.type) === 'OPC_UA') {
-      try {
-        const config = this.opcUaClient.parseConfig(datasource.config);
-        await this.opcUaClient.testConnection(config);
-        return {
-          datasourceId: datasource.id,
-          name: datasource.name,
-          type: 'OPC_UA',
-          connected: true,
-          supported: true,
-          status: 'CONNECTED',
-          tagCount: datasource._count.tags,
-          checkedAt,
-          message: `Connected to ${config.endpoint}`,
-        };
-      } catch {
-        return {
-          datasourceId: datasource.id,
-          name: datasource.name,
-          type: 'OPC_UA',
-          connected: false,
-          supported: true,
-          status: 'ERROR',
-          tagCount: datasource._count.tags,
-          checkedAt,
-          message: this.connectionError(),
-        };
-      }
-    }
-
+    const driver = this.drivers.for(datasource.type);
+    if (driver) return driver.test(datasource, dto);
     return {
       datasourceId: datasource.id,
       name: datasource.name,
@@ -367,7 +278,7 @@ export class DatasourcesService {
       supported: false,
       status: 'UNSUPPORTED',
       tagCount: datasource._count.tags,
-      checkedAt,
+      checkedAt: new Date().toISOString(),
       message:
         'PLC connection testing is not available yet. Use datasource type SIMULATOR.',
     };
@@ -385,7 +296,7 @@ export class DatasourcesService {
       type: true,
       config: true,
     });
-    if (this.normalizeType(datasource.type) !== 'OPC_UA') {
+    if (this.normalizeType(datasource.type) !== OPC_UA_TYPE) {
       throw new BadRequestException(
         'Node browsing is available only for OPC_UA datasources',
       );
@@ -445,9 +356,16 @@ export class DatasourcesService {
       id: true,
       type: true,
       config: true,
+      project: { select: { status: true } },
     });
     if (!this.modbus)
       throw new BadRequestException('Modbus writing is not available');
+    // Same rule as tag writes from Designer: no writes to the PLC while the
+    // project runs on the plant.
+    if (datasource.project.status === 'RUNNING')
+      throw new ConflictException(
+        'Stop the project before writing to the PLC from Designer',
+      );
     const result = await this.modbus.write(datasource, dto);
     this.audit?.log({
       action: 'modbus.write',
@@ -464,7 +382,7 @@ export class DatasourcesService {
     return result;
   }
 
-  /** Reads Modbus registers or bits of a MODBUS_TCP connection (no tags involved). */
+  /** Reads Modbus registers or bits of a Modbus connection (no tags involved). */
   async modbusRead(projectId: string, id: string, dto: ModbusReadDto) {
     const datasource = await this.findOwned(projectId, id, {
       id: true,
@@ -483,7 +401,7 @@ export class DatasourcesService {
       type: true,
       config: true,
     });
-    if (this.normalizeType(datasource.type) !== 'OPC_UA') {
+    if (this.normalizeType(datasource.type) !== OPC_UA_TYPE) {
       throw new BadRequestException(
         'Node reading is available only for OPC_UA datasources',
       );
@@ -536,6 +454,7 @@ export class DatasourcesService {
   private async assertConnectionUnique(
     projectId: string,
     name: string,
+    type: string,
     config: unknown,
     excludeId?: string,
   ): Promise<void> {
@@ -557,12 +476,12 @@ export class DatasourcesService {
       });
     }
 
-    const endpointKey = this.normalizeConnectionEndpoint(config);
+    const endpointKey = this.endpointKey(type, config);
     if (!endpointKey) return;
 
     const duplicateEndpoint = existingConnections.some(
       (connection) =>
-        this.normalizeConnectionEndpoint(connection.config) === endpointKey,
+        this.endpointKey(connection.type, connection.config) === endpointKey,
     );
     if (duplicateEndpoint) {
       throw new ConflictException({
@@ -576,73 +495,53 @@ export class DatasourcesService {
     return value.normalize('NFKC').trim().toLowerCase();
   }
 
-  /**
-   * Config to store for a protocol. Modbus TCP settings are validated and
-   * normalized (host/port/unitId/timeout/poll interval; a legacy `endpoint`
-   * is converted), MQTT settings likewise (broker URL, QoS, credentials);
-   * other protocols are stored as given.
-   */
+  /** Refuses a protocol this site switched off (ENABLED_DRIVERS). */
+  private assertDriverEnabled(type: string): void {
+    if (this.drivers.isDisabled(type))
+      throw new BadRequestException({
+        message: `The ${type} driver is switched off on this server (ENABLED_DRIVERS)`,
+        code: 'DRIVER_DISABLED',
+      });
+  }
+
+  /** Config to store for a protocol, validated and normalized by its driver. */
   private protocolConfig(
     type: string,
     config: Record<string, unknown>,
   ): Record<string, unknown> {
-    if (type === MQTT_TYPE) {
-      try {
-        return { ...normalizeMqttConfig(config) };
-      } catch (error) {
-        if (error instanceof MqttConfigError)
-          throw new BadRequestException({
-            message: error.message,
-            code: 'MQTT_CONFIG_INVALID',
-            field: error.field,
-          });
-        throw error;
-      }
-    }
-    if (type !== MODBUS_TCP_TYPE) return config;
-    try {
-      return { ...normalizeModbusConfig(config) };
-    } catch (error) {
-      if (error instanceof ModbusConfigError)
-        throw new BadRequestException({
-          message: error.message,
-          code: 'MODBUS_CONFIG_INVALID',
-          field: error.field,
-        });
-      throw error;
-    }
+    return this.drivers.for(type)?.normalizeConfig(type, config) ?? config;
   }
 
-  private normalizeConnectionEndpoint(configValue: unknown): string | null {
-    const modbusKey = modbusEndpointKey(configValue);
-    if (modbusKey && this.jsonObject(configValue).host !== undefined)
-      return modbusKey;
-    const config = this.jsonObject(configValue);
-    const endpointValue = config.endpoint ?? config.endpointUrl ?? config.url;
-    if (typeof endpointValue !== 'string' || !endpointValue.trim()) return null;
-
-    const endpoint = endpointValue.trim();
-    try {
-      const parsed = new URL(endpoint);
-      const pathname =
-        parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '');
-      return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${pathname}${parsed.search}${parsed.hash}`;
-    } catch {
-      return endpoint.replace(/\/+$/, '').toLowerCase();
-    }
+  /** Identity of the device of a connection, for duplicate checks. */
+  private endpointKey(type: string, config: unknown): string | null {
+    const driver = this.drivers.for(type);
+    return driver
+      ? driver.endpointKey(this.normalizeType(type), config)
+      : urlEndpointKey(config);
   }
 
-  private endpointChanged(current: unknown, incoming: unknown): boolean {
-    const next = this.normalizeConnectionEndpoint(incoming);
-    return next !== null && next !== this.normalizeConnectionEndpoint(current);
+  private endpointChanged(
+    type: string,
+    current: unknown,
+    incoming: unknown,
+  ): boolean {
+    const next = this.endpointKey(type, incoming);
+    return next !== null && next !== this.endpointKey(type, current);
+  }
+
+  /** Closes pooled connections of a connection's (previous) settings. */
+  private async release(row: {
+    type?: string;
+    config: Prisma.JsonValue;
+  }): Promise<void> {
+    const drivers = row.type
+      ? [this.drivers.for(row.type)]
+      : this.drivers.all();
+    for (const driver of drivers) await driver?.release(row.config);
   }
 
   private normalizeType(value: string) {
     return value.trim().toUpperCase();
-  }
-
-  private connectionError(): string {
-    return 'OPC UA connection failed';
   }
 
   private jsonObject(value: unknown): Record<string, unknown> {

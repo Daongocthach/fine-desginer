@@ -62,6 +62,12 @@ export function describeModbusTest(
       })
     case 'HOST_NOT_ALLOWED':
       return t('modbus.test.detail.hostNotAllowed')
+    case 'PORT_NOT_ALLOWED':
+      return t('modbus.test.detail.portNotAllowed')
+    case 'PORT_NOT_FOUND':
+      return t('modbus.test.detail.portNotFound')
+    case 'PORT_BUSY':
+      return t('modbus.test.detail.portBusy')
     case 'INVALID_RESPONSE':
       return t('modbus.test.detail.invalidResponse')
     case 'CONNECTION_CLOSED':

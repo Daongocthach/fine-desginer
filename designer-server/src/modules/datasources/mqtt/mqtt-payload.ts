@@ -83,18 +83,45 @@ export function decodeMqttValue(
   dataType: MqttDataType,
   jsonPath?: string,
 ): DecodedMqttValue {
+  return decodeMqttMessage(payload, [{ dataType, jsonPath }])[0];
+}
+
+/**
+ * Values of one message for several tags of its topic. The payload is read
+ * and parsed as JSON once, whatever the number of tags.
+ */
+export function decodeMqttMessage(
+  payload: Buffer,
+  points: readonly { dataType: MqttDataType; jsonPath?: string }[],
+): DecodedMqttValue[] {
   if (payload.length > MQTT_MAX_PAYLOAD_BYTES)
-    return { value: null, quality: MQTT_QUALITY.invalidValue };
+    return points.map(() => ({
+      value: null,
+      quality: MQTT_QUALITY.invalidValue,
+    }));
   const text = payload.toString('utf8');
+  let parsed: ReturnType<typeof parseJson> | undefined;
+  const json = () => (parsed ??= parseJson(text));
+  return points.map(({ dataType, jsonPath }) =>
+    decodeText(text, json, dataType, jsonPath),
+  );
+}
+
+function decodeText(
+  text: string,
+  json: () => ReturnType<typeof parseJson>,
+  dataType: MqttDataType,
+  jsonPath?: string,
+): DecodedMqttValue {
   let raw: unknown = text;
   if (jsonPath) {
-    const parsed = parseJson(text);
+    const parsed = json();
     if (!parsed.ok) return { value: null, quality: MQTT_QUALITY.invalidValue };
     const found = field(parsed.value, jsonPath);
     if (!found.found) return { value: null, quality: MQTT_QUALITY.notFound };
     raw = found.value;
   } else if (dataType === 'JSON') {
-    const parsed = parseJson(text);
+    const parsed = json();
     raw = parsed.ok ? parsed.value : text;
   }
   const value = coerce(raw, dataType);

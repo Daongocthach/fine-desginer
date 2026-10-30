@@ -20,6 +20,7 @@ import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { ReadTagValuesDto } from './dto/read-tag-values.dto';
 import { ReadVariableDto } from './dto/read-variable.dto';
 import { WriteTagValueDto } from './dto/write-tag-value.dto';
+import { WriteTagValuesDto } from './dto/write-tag-values.dto';
 import { WriteVariableDto } from './dto/write-variable.dto';
 import { TagValuesService } from './tag-values.service';
 import { TagWriteService } from './tag-write.service';
@@ -94,6 +95,29 @@ export class ProjectTagValuesController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.writer.write(projectId, dto, user?.id);
+  }
+
+  @Post('write-many')
+  @HttpCode(HttpStatus.OK)
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  @ApiOperation({
+    summary: 'Write several tags at once',
+    description:
+      'Same rules as /write for every tag. Writes to one connection are sent together (Modbus: adjacent holding registers in one request). Every tag gets its own result; `error` is set when it was not written.',
+  })
+  writeMany(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: WriteTagValuesDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.writer.writeMany(
+      projectId,
+      dto.writes.map((write) => ({
+        ...write,
+        consumer: dto.consumer ?? write.consumer,
+      })),
+      user?.id,
+    );
   }
 
   @Post('variables')

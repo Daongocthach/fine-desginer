@@ -60,7 +60,8 @@ Bản đồ ngắn để tìm đúng chỗ mà không cần quét cả repo. `W`
 | --- | --- | --- |
 | Tag, biến nội bộ | `W/features/{tags,variables}` | `S/modules/tags` (`tags.service.ts`, `variables.service.ts`) |
 | Datasource OPC UA | `W/features/datasources` | `S/modules/datasources` (`opc-ua-*.ts`, `tag-value-collector*`, `node-values.gateway.ts`) |
-| Modbus TCP / MQTT | `W/features/datasources` | `S/modules/datasources/{modbus,mqtt}` |
+| Driver giao thức (interface, registry) | — | `S/modules/datasources/drivers/` (`datasource-driver.ts`, `datasource-drivers.ts`, `*.driver.ts`) |
+| Modbus TCP / RTU / MQTT | `W/features/datasources` | `S/modules/datasources/{modbus,mqtt}` |
 | Giá trị biến nội bộ | — | `S/modules/datasources/internal` (bảng `internal_variable_values`) |
 | Kết nối database ngoài | `W/features/database-connections` | `S/modules/database-connections` (`adapters/` postgres/mysql/sql-server) |
 | Alarm, giám sát | `W/features/monitoring` | `S/modules/monitoring` (`alarm-evaluator.ts`) |

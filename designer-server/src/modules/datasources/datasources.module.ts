@@ -1,10 +1,17 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AuthModule } from '../auth/auth.module';
 import { HmiModule } from '../hmi/hmi.module';
 import { RuntimeModule } from '../runtime/runtime.module';
 import { DatasourcesController } from './datasources.controller';
 import { RuntimeTagValuesController } from './runtime-tag-values.controller';
+import { DatasourceDiagnosticsService } from './datasource-diagnostics.service';
 import { DatasourcesService } from './datasources.service';
+import {
+  DatasourceDrivers,
+  DRIVER_CLIENTS,
+  type DriverClients,
+} from './drivers/datasource-drivers';
 import { InternalVariableStore } from './internal/internal-variable-store.service';
 import { ModbusClientService } from './modbus/modbus-client.service';
 import { ModbusService } from './modbus/modbus.service';
@@ -29,6 +36,36 @@ import { TagWriteService } from './tag-write.service';
     RuntimeTagValuesController,
   ],
   providers: [
+    {
+      provide: DRIVER_CLIENTS,
+      inject: [
+        OpcUaClientService,
+        ModbusClientService,
+        ModbusService,
+        MqttClientService,
+        InternalVariableStore,
+        ConfigService,
+      ],
+      useFactory: (
+        opcUa: OpcUaClientService,
+        modbus: ModbusClientService,
+        modbusService: ModbusService,
+        mqtt: MqttClientService,
+        variables: InternalVariableStore,
+        config: ConfigService,
+      ): DriverClients => ({
+        opcUa,
+        opcUaSubscriptions:
+          config.get<boolean>('OPC_UA_SUBSCRIPTIONS_ENABLED') ?? true,
+        modbus,
+        modbusService,
+        mqtt,
+        variables,
+        enabled: config.get<string[]>('ENABLED_DRIVERS'),
+      }),
+    },
+    DatasourceDrivers,
+    DatasourceDiagnosticsService,
     DatasourcesService,
     ModbusClientService,
     ModbusService,
@@ -46,6 +83,7 @@ import { TagWriteService } from './tag-write.service';
     NodeValuesGateway,
   ],
   exports: [
+    DatasourceDrivers,
     TagMetadataCache,
     TagValuesService,
     DatasourcesService,

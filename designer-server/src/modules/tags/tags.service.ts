@@ -7,7 +7,8 @@ import {
 import { Prisma, Role } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
-import { ModbusAddressError } from '../datasources/modbus/modbus-address';
+import type { DriverTagInput } from '../datasources/drivers/datasource-driver';
+import { STATIC_DRIVERS } from '../datasources/drivers/datasource-drivers';
 import {
   INTERNAL_TYPE,
   isVariableDataType,
@@ -16,10 +17,7 @@ import {
   variableValueKey,
 } from '../datasources/internal/internal-variable';
 import { InternalVariableStore } from '../datasources/internal/internal-variable-store.service';
-import { MODBUS_TCP_TYPE } from '../datasources/modbus/modbus.constants';
-import { normalizeModbusTag } from '../datasources/modbus/modbus-tag';
-import { MqttTagError, normalizeMqttTag } from '../datasources/mqtt/mqtt-tag';
-import { MQTT_TYPE } from '../datasources/mqtt/mqtt.constants';
+import { isModbusType } from '../datasources/modbus/modbus.constants';
 import { TagMetadataCache } from '../datasources/tag-metadata-cache.service';
 import { CreateTagDto } from './dto/create-tag.dto';
 import { CreateTagItemDto, CreateTagsDto } from './dto/create-tags.dto';
@@ -45,8 +43,8 @@ export class TagsService {
   async create(dto: CreateTagDto) {
     const type = await this.validateDatasource(dto.projectId, dto.datasourceId);
     const data = this.tagData(dto.projectId, dto.datasourceId, dto, type);
-    if (type === MODBUS_TCP_TYPE)
-      await this.assertModbusNamesFree(dto.datasourceId, [data.name]);
+    if (uniqueTagNames(type))
+      await this.assertNamesFree(dto.datasourceId, [data.name]);
     try {
       const tag = await this.prisma.tag.create({ data });
       this.tagMetadata.invalidate(tag.projectId);
@@ -61,7 +59,7 @@ export class TagsService {
     const rows = dto.tags.map((tag, index) =>
       this.tagData(dto.projectId, dto.datasourceId, tag, type, index),
     );
-    if (type === MODBUS_TCP_TYPE) {
+    if (uniqueTagNames(type)) {
       const seen = new Map<string, number>();
       rows.forEach((row, index) => {
         const name = nameKey(row.name);
@@ -81,7 +79,7 @@ export class TagsService {
           seen.set(key, index);
         }
       });
-      await this.assertModbusNamesFree(
+      await this.assertNamesFree(
         dto.datasourceId,
         rows.map((row) => row.name),
       );
@@ -119,43 +117,31 @@ export class TagsService {
     const { metadata, ...data } = dto;
     if (data.name !== undefined) data.name = data.name.trim();
     let config = metadata as Prisma.InputJsonValue | undefined;
-    if (type === MODBUS_TCP_TYPE) {
+    const driver = STATIC_DRIVERS.for(type);
+    if (driver?.normalizeTag) {
       // The whole tag is validated: a new type may not fit the old address.
-      const modbus = this.modbusTag({
+      const normalized = driver.normalizeTag({
         address: data.address ?? current.address,
         dataType: data.dataType ?? current.dataType,
         access: data.access ?? current.access,
         metadata:
           metadata ?? (isRecord(current.config) ? current.config : undefined),
       });
-      data.address = modbus.address;
-      data.dataType = modbus.dataType;
-      data.access = modbus.access;
-      data.externalId = modbus.externalId;
-      config = modbus.config as Prisma.InputJsonValue;
+      data.address = normalized.address;
+      data.dataType = normalized.dataType;
+      data.access = normalized.access;
+      data.externalId = normalized.externalId;
+      config = normalized.config as Prisma.InputJsonValue;
       if (
+        driver.uniqueTagNames &&
         data.name !== undefined &&
         nameKey(data.name) !== nameKey(current.name)
       )
-        await this.assertModbusNamesFree(
+        await this.assertNamesFree(
           dto.datasourceId ?? current.datasourceId,
           [data.name],
           id,
         );
-    }
-    if (type === MQTT_TYPE) {
-      const mqtt = this.mqttTag({
-        address: data.address ?? current.address,
-        dataType: data.dataType ?? current.dataType,
-        access: data.access ?? current.access,
-        metadata:
-          metadata ?? (isRecord(current.config) ? current.config : undefined),
-      });
-      data.address = mqtt.address;
-      data.dataType = mqtt.dataType;
-      data.access = mqtt.access;
-      data.externalId = mqtt.externalId;
-      config = mqtt.config as Prisma.InputJsonValue;
     }
     if (type === INTERNAL_TYPE) {
       // A variable is identified by its name; it has no address.
@@ -204,34 +190,19 @@ export class TagsService {
     index?: number,
   ): Prisma.TagUncheckedCreateInput {
     const metadata = tag.metadata ?? {};
-    if (type === MODBUS_TCP_TYPE) {
-      const modbus = this.modbusTag(tag, index);
+    const normalized = this.driverTag(type, tag, index);
+    if (normalized)
       return {
         projectId,
         datasourceId,
-        externalId: modbus.externalId,
-        name: this.tagName(tag.name, metadata, modbus.address),
-        address: modbus.address,
-        dataType: modbus.dataType,
-        access: modbus.access,
+        externalId: normalized.externalId,
+        name: this.tagName(tag.name, metadata, normalized.address),
+        address: normalized.address,
+        dataType: normalized.dataType,
+        access: normalized.access,
         unit: tag.unit,
-        config: modbus.config as Prisma.InputJsonValue,
+        config: normalized.config as Prisma.InputJsonValue,
       };
-    }
-    if (type === MQTT_TYPE) {
-      const mqtt = this.mqttTag(tag, index);
-      return {
-        projectId,
-        datasourceId,
-        externalId: mqtt.externalId,
-        name: this.tagName(tag.name, metadata, mqtt.address),
-        address: mqtt.address,
-        dataType: mqtt.dataType,
-        access: mqtt.access,
-        unit: tag.unit,
-        config: mqtt.config as Prisma.InputJsonValue,
-      };
-    }
     if (type === INTERNAL_TYPE) {
       const name = tag.name?.trim() || tag.externalId.trim();
       return {
@@ -278,59 +249,13 @@ export class TagsService {
       dataType: type,
     };
   }
-  private mqttTag(
-    tag: {
-      address: string;
-      dataType: string;
-      access?: string | null;
-      metadata?: Record<string, unknown> | null;
-    },
-    index?: number,
-  ) {
-    try {
-      return normalizeMqttTag(tag);
-    } catch (error) {
-      if (error instanceof MqttTagError)
-        throw new BadRequestException({
-          message:
-            index === undefined
-              ? error.message
-              : `Tag ${index + 1}: ${error.message}`,
-          code: 'MQTT_TAG_INVALID',
-          field: error.field,
-          index,
-        });
-      throw error;
-    }
+  /** Columns of a tag whose protocol driver validates addresses; null otherwise. */
+  private driverTag(type: string, tag: DriverTagInput, index?: number) {
+    return STATIC_DRIVERS.for(type)?.normalizeTag?.(tag, index) ?? null;
   }
 
-  private modbusTag(
-    tag: {
-      address: string;
-      dataType: string;
-      access?: string | null;
-      metadata?: Record<string, unknown> | null;
-    },
-    index?: number,
-  ) {
-    try {
-      return normalizeModbusTag(tag);
-    } catch (error) {
-      if (error instanceof ModbusAddressError)
-        throw new BadRequestException({
-          message:
-            index === undefined
-              ? error.message
-              : `Tag ${index + 1}: ${error.message}`,
-          code: 'MODBUS_TAG_INVALID',
-          field: error.field,
-          index,
-        });
-      throw error;
-    }
-  }
-  /** Modbus tag names are unique per connection (case-insensitive). */
-  private async assertModbusNamesFree(
+  /** Tag names unique per connection (case-insensitive), for drivers that ask for it. */
+  private async assertNamesFree(
     datasourceId: string,
     names: string[],
     excludeId?: string,
@@ -384,7 +309,7 @@ export class TagsService {
           code: 'VARIABLE_NAME_DUPLICATE',
         });
       throw new ConflictException(
-        type === MODBUS_TCP_TYPE
+        isModbusType(type ?? '')
           ? {
               message:
                 'A tag with this Modbus address and data type already exists on this connection',
@@ -411,6 +336,10 @@ export class TagsService {
     if (!row) throw new BadRequestException('Datasource not found');
     return normalizeType(row.type ?? '');
   }
+}
+
+function uniqueTagNames(type: string): boolean {
+  return STATIC_DRIVERS.for(type)?.uniqueTagNames ?? false;
 }
 
 function normalizeType(value: string): string {

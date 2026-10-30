@@ -1,6 +1,12 @@
 /** How often the server re-reads the tags that clients are watching. */
 export const TAG_POLL_INTERVAL_MS = 1_000;
 
+/**
+ * The collector keeps connection settings this long between database reads;
+ * edits through DatasourcesService take effect at once (forget()).
+ */
+export const DATASOURCE_SETTINGS_TTL_MS = 30_000;
+
 /** Tags nobody has requested for this long are no longer polled. */
 export const TAG_DEMAND_TTL_MS = 5_000;
 

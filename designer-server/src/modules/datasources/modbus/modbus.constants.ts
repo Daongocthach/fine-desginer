@@ -5,6 +5,38 @@
  */
 
 export const MODBUS_TCP_TYPE = 'MODBUS_TCP';
+/** Modbus RTU/ASCII on a serial line (RS-485/RS-232), or RTU frames over TCP. */
+export const MODBUS_RTU_TYPE = 'MODBUS_RTU';
+export const MODBUS_TYPES: readonly string[] = [
+  MODBUS_TCP_TYPE,
+  MODBUS_RTU_TYPE,
+];
+
+/** Whether a datasource type is read and written as Modbus. */
+export function isModbusType(type: string): boolean {
+  return MODBUS_TYPES.includes(type.trim().toUpperCase());
+}
+
+/**
+ * How a MODBUS_RTU connection reaches its devices: RTU or ASCII frames on a
+ * local serial port, or RTU frames through a TCP gateway / serial server.
+ */
+export const MODBUS_RTU_TRANSPORTS = ['RTU', 'ASCII', 'RTU_OVER_TCP'] as const;
+export type ModbusRtuTransport = (typeof MODBUS_RTU_TRANSPORTS)[number];
+
+export const MODBUS_BAUD_RATES = [
+  1_200, 2_400, 4_800, 9_600, 19_200, 38_400, 57_600, 115_200,
+] as const;
+export const MODBUS_BAUD_RATE_DEFAULT = 9_600;
+export const MODBUS_DATA_BITS = [7, 8] as const;
+export const MODBUS_PARITIES = ['none', 'even', 'odd'] as const;
+export type ModbusParity = (typeof MODBUS_PARITIES)[number];
+export const MODBUS_STOP_BITS = [1, 2] as const;
+/** Serial devices are addressed 1..247; 0 is broadcast and never answers. */
+export const MODBUS_RTU_UNIT_ID = { default: 1, min: 1, max: 247 } as const;
+/** Serial port paths: /dev/ttyUSB0, /dev/serial/by-id/..., COM3. */
+export const MODBUS_SERIAL_PATH_PATTERN =
+  /^(\/dev\/[A-Za-z0-9._\-/:]{1,200}|COM[1-9]\d{0,2})$/;
 
 /** Version of the stored connection config (Datasource.config). */
 export const MODBUS_CONFIG_VERSION = 1;

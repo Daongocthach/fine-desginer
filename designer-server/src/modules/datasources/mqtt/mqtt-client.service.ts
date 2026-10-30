@@ -1,10 +1,15 @@
 import { Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { connect, type IClientOptions, type MqttClient } from 'mqtt';
-import type { MqttConnectionConfig } from './mqtt-config';
 import {
+  tryNormalizeMqttConfig,
+  type MqttConnectionConfig,
+} from './mqtt-config';
+import {
+  MQTT_CLOSE_TIMEOUT_MS,
   MQTT_KEEPALIVE_S,
   MQTT_PUBLISHER_IDLE_MS,
+  MQTT_RECONNECT_MAX_MS,
   MQTT_RECONNECT_MS,
 } from './mqtt.constants';
 
@@ -20,6 +25,32 @@ export class MqttHostNotAllowedError extends Error {
     super('MQTT broker host is not allowed (MQTT_ALLOWED_HOSTS)');
     this.name = 'MqttHostNotAllowedError';
   }
+}
+
+/** Health of the connections to one broker config. */
+export interface MqttConnectionStats {
+  connected: boolean;
+  /** Reconnect attempts since the session was last connected. */
+  failures: number;
+  lastError?: string;
+}
+
+/** Pause before reconnect attempt `attempt` (1-based): doubling, capped, jittered. */
+export function mqttReconnectDelay(
+  attempt: number,
+  random = Math.random,
+): number {
+  const delay = Math.min(
+    MQTT_RECONNECT_MAX_MS,
+    MQTT_RECONNECT_MS * 2 ** Math.max(0, attempt - 1),
+  );
+  // Clients that lost the same broker do not all come back at once.
+  return Math.round(delay * (0.5 + random() * 0.5));
+}
+
+/** Identity of a broker config: sessions and publishers are shared by it. */
+function configKey(config: MqttConnectionConfig): string {
+  return JSON.stringify(config);
 }
 
 export interface MqttTestResult {
@@ -53,14 +84,18 @@ function errorMessage(error: unknown): string {
 export class MqttSession {
   private readonly topics = new Set<string>();
   private closed = false;
+  /** Reconnect attempts since the last successful connect. */
+  failures = 0;
+  lastError?: string;
 
   constructor(
-    private readonly client: MqttClient,
+    readonly client: MqttClient,
     private readonly qos: 0 | 1,
+    private readonly onClose: () => void = () => undefined,
   ) {}
 
   get connected(): boolean {
-    return this.client.connected;
+    return !this.closed && this.client.connected;
   }
 
   /** Subscribes topics that are new and unsubscribes the ones no longer given. */
@@ -75,9 +110,23 @@ export class MqttSession {
     if (added.length) this.client.subscribe(added, { qos: this.qos });
   }
 
+  /**
+   * Disconnects gracefully, so the broker does not publish the Last Will;
+   * a broker that does not answer in time is dropped.
+   */
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
+    this.onClose();
+    let timer: NodeJS.Timeout | undefined;
+    const graceful = this.client.connected
+      ? this.client.endAsync(false).catch(() => undefined)
+      : Promise.resolve();
+    const deadline = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, MQTT_CLOSE_TIMEOUT_MS);
+    });
+    await Promise.race([graceful, deadline]);
+    clearTimeout(timer);
     await this.client.endAsync(true).catch(() => undefined);
   }
 }
@@ -93,6 +142,8 @@ export class MqttClientService implements OnModuleDestroy {
     string,
     { client: MqttClient; ready: Promise<void>; lastUsed: number }
   >();
+  /** Open sessions per broker config; writes go through them when connected. */
+  private readonly sessions = new Map<string, Set<MqttSession>>();
   private sweepTimer?: NodeJS.Timeout;
 
   constructor(@Optional() private readonly config?: ConfigService) {}
@@ -116,18 +167,66 @@ export class MqttClientService implements OnModuleDestroy {
     handlers: MqttSessionHandlers,
   ): MqttSession {
     this.assertHostAllowed(config);
-    const client = this.connectClient(config, MQTT_RECONNECT_MS);
-    client.on('connect', () => handlers.onStatus(true));
-    client.on('error', (error) =>
-      handlers.onStatus(false, errorMessage(error)),
-    );
-    client.on('offline', () =>
-      handlers.onStatus(false, 'Broker is unreachable'),
-    );
+    const key = configKey(config);
+    const client = this.connectClient(config, MQTT_RECONNECT_MS, true);
+    const session = new MqttSession(client, config.qos, () => {
+      const open = this.sessions.get(key);
+      open?.delete(session);
+      if (open && !open.size) this.sessions.delete(key);
+    });
+    const sessions = this.sessions.get(key) ?? new Set<MqttSession>();
+    sessions.add(session);
+    this.sessions.set(key, sessions);
+    client.on('connect', () => {
+      session.failures = 0;
+      session.lastError = undefined;
+      client.options.reconnectPeriod = MQTT_RECONNECT_MS;
+      handlers.onStatus(true);
+    });
+    // mqtt.js reads the period when it schedules the next attempt.
+    client.on('reconnect', () => {
+      session.failures += 1;
+      client.options.reconnectPeriod = mqttReconnectDelay(session.failures);
+    });
+    client.on('error', (error) => {
+      session.lastError = errorMessage(error);
+      handlers.onStatus(false, session.lastError);
+    });
+    client.on('offline', () => {
+      session.lastError ??= 'Broker is unreachable';
+      handlers.onStatus(false, 'Broker is unreachable');
+    });
     client.on('message', (topic, payload) =>
       handlers.onMessage(topic, payload),
     );
-    return new MqttSession(client, config.qos);
+    return session;
+  }
+
+  /** Health of the connections of a config; undefined when none is open. */
+  stats(config: MqttConnectionConfig): MqttConnectionStats | undefined {
+    const sessions = [...(this.sessions.get(configKey(config)) ?? [])];
+    const publisher = this.publishers.get(configKey(config));
+    if (!sessions.length && !publisher) return undefined;
+    return {
+      connected:
+        sessions.some((session) => session.connected) ||
+        !!publisher?.client.connected,
+      failures: sessions.length
+        ? Math.min(...sessions.map((session) => session.failures))
+        : 0,
+      lastError: sessions.find((session) => session.lastError)?.lastError,
+    };
+  }
+
+  /** Closes the write connection of (previous) settings; sessions belong to readers. */
+  async release(raw: unknown): Promise<void> {
+    const config = tryNormalizeMqttConfig(raw);
+    if (!config) return;
+    const key = configKey(config);
+    const publisher = this.publishers.get(key);
+    if (!publisher) return;
+    this.publishers.delete(key);
+    await publisher.client.endAsync(true).catch(() => undefined);
   }
 
   /** Publishes one value. Rejects with a readable message when it fails. */
@@ -138,13 +237,20 @@ export class MqttClientService implements OnModuleDestroy {
     options: { retain?: boolean } = {},
   ): Promise<void> {
     this.assertHostAllowed(config);
-    const publisher = this.publisher(config);
+    const publishOptions = { qos: config.qos, retain: options.retain ?? false };
+    // An open session to the same broker carries the write: no second
+    // connection (brokers with client ID rules may refuse one).
+    const session = [...(this.sessions.get(configKey(config)) ?? [])].find(
+      (candidate) => candidate.connected,
+    );
     try {
+      if (session) {
+        await session.client.publishAsync(topic, payload, publishOptions);
+        return;
+      }
+      const publisher = this.publisher(config);
       await publisher.ready;
-      await publisher.client.publishAsync(topic, payload, {
-        qos: config.qos,
-        retain: options.retain ?? false,
-      });
+      await publisher.client.publishAsync(topic, payload, publishOptions);
     } catch (error) {
       throw new Error(errorMessage(error));
     }
@@ -158,7 +264,8 @@ export class MqttClientService implements OnModuleDestroy {
       return { connected: false, error: (error as Error).message };
     }
     const started = Date.now();
-    const client = this.connectClient(config, 0);
+    // A test never takes over the client ID of a live session.
+    const client = this.connectClient({ ...config, clientId: undefined }, 0);
     try {
       await this.whenConnected(client, config.connectTimeoutMs);
       return { connected: true, latencyMs: Date.now() - started };
@@ -190,10 +297,15 @@ export class MqttClientService implements OnModuleDestroy {
       throw new MqttHostNotAllowedError();
   }
 
-  /** Opens a client; protected so tests can replace the network. */
+  /**
+   * Opens a client; protected so tests can replace the network. Only a
+   * session (`session`) uses the persistent session and the Last Will:
+   * publishers and tests are short-lived helpers with their own client IDs.
+   */
   protected connectClient(
     config: MqttConnectionConfig,
     reconnectPeriod: number,
+    session = false,
   ): MqttClient {
     const options: IClientOptions = {
       clientId:
@@ -204,8 +316,18 @@ export class MqttClientService implements OnModuleDestroy {
       connectTimeout: config.connectTimeoutMs,
       keepalive: MQTT_KEEPALIVE_S,
       reconnectPeriod,
-      clean: true,
+      clean: !(session && config.cleanSession === false),
       resubscribe: true,
+      ...(session && config.will
+        ? {
+            will: {
+              topic: config.will.topic,
+              payload: Buffer.from(config.will.payload),
+              qos: config.qos,
+              retain: config.will.retain,
+            },
+          }
+        : {}),
     };
     const client = connect(config.endpoint, options);
     // An unhandled 'error' event would crash the process; callers add their own.

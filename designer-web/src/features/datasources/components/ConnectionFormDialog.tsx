@@ -31,6 +31,7 @@ import {
   toUpdateDatasourcePayload,
 } from '../utils/connection.mapper'
 import { isConnectionProtocol } from '../utils/connection.utils'
+import { MqttAdvancedFields } from './MqttAdvancedFields'
 
 interface ConnectionFormDialogProps {
   open: boolean
@@ -218,6 +219,15 @@ function ConnectionForm({
                   { value: '0', label: t('mqtt.connection.qos0') },
                   { value: '1', label: t('mqtt.connection.qos1') },
                 ]}
+              />
+              <MqttAdvancedFields
+                control={control}
+                register={register}
+                errors={errors}
+                defaultOpen={Boolean(
+                  datasource &&
+                  (datasource.config?.clientId || datasource.config?.will || datasource.config?.cleanSession === false),
+                )}
               />
             </>
           )}

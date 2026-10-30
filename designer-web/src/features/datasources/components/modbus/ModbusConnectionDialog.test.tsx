@@ -156,7 +156,7 @@ describe('ModbusConnectionDialog', () => {
     await fill(user, 'line 02', '192.168.1.20')
     await user.click(screen.getByRole('button', { name: 'Tạo kết nối' }))
     expect(await screen.findByText('Tên kết nối đã tồn tại.')).toBeInTheDocument()
-    expect(await screen.findByText(/Đã có kết nối dùng IP, port và Unit ID này/)).toBeInTheDocument()
+    expect(await screen.findByText(/Đã có kết nối tới thiết bị này/)).toBeInTheDocument()
     expect(services.createDatasource).not.toHaveBeenCalled()
   })
 
@@ -184,5 +184,69 @@ describe('ModbusConnectionDialog', () => {
     resolve(created)
     expect(await screen.findByText('Đã tạo kết nối')).toBeInTheDocument()
     expect(services.createDatasource).toHaveBeenCalledTimes(1)
+  })
+
+  it('edits a Modbus RTU connection on a serial port', async () => {
+    const rtu: Datasource = {
+      id: 'ds-3',
+      projectId: 'p1',
+      externalId: 'modbus-rtu-1',
+      name: 'Energy meters',
+      type: 'MODBUS_RTU',
+      config: { transport: 'RTU', path: '/dev/ttyUSB0', baudRate: 19200, parity: 'even', unitId: 5 },
+    }
+    vi.mocked(services.updateDatasource).mockResolvedValue(rtu)
+    const onClose = vi.fn()
+    renderWithProviders(
+      <ModbusConnectionDialog open projectId="p1" datasource={rtu} existing={[...existing, rtu]} onClose={onClose} />,
+    )
+    const user = userEvent.setup()
+    expect(screen.queryByLabelText(/Địa chỉ IP/)).not.toBeInTheDocument()
+    const path = screen.getByLabelText(/Cổng serial/)
+    expect(path).toHaveValue('/dev/ttyUSB0')
+    await user.clear(path)
+    await user.type(path, '/dev/ttyUSB1')
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(services.updateDatasource).toHaveBeenCalledWith('p1', 'ds-3', {
+      name: 'Energy meters',
+      type: 'MODBUS_RTU',
+      config: {
+        configVersion: 1,
+        transport: 'RTU',
+        path: '/dev/ttyUSB1',
+        baudRate: 19200,
+        dataBits: 8,
+        parity: 'even',
+        stopBits: 1,
+        unitId: 5,
+        timeoutMs: 3000,
+        pollIntervalMs: 1000,
+        host: null,
+        port: null,
+      },
+    })
+  })
+
+  it('rejects a serial path that is not a serial port', async () => {
+    const rtu: Datasource = {
+      id: 'ds-3',
+      projectId: 'p1',
+      externalId: 'modbus-rtu-1',
+      name: 'Energy meters',
+      type: 'MODBUS_RTU',
+      config: { transport: 'RTU', path: '/dev/ttyUSB0', unitId: 5 },
+    }
+    renderWithProviders(
+      <ModbusConnectionDialog open projectId="p1" datasource={rtu} existing={[rtu]} onClose={vi.fn()} />,
+    )
+    const user = userEvent.setup()
+    const path = screen.getByLabelText(/Cổng serial/)
+    await user.clear(path)
+    await user.type(path, '/etc/passwd')
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+    expect(await screen.findByText(/Nhập cổng serial hợp lệ/)).toBeInTheDocument()
+    expect(services.updateDatasource).not.toHaveBeenCalled()
   })
 })
