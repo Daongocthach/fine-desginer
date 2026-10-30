@@ -1,0 +1,5 @@
+# macOS Finder metadata
+.DS_Store
+
+# Dependencies installed at the workspace root
+/node_modules/
