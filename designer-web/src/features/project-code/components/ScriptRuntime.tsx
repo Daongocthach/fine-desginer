@@ -1,5 +1,5 @@
 import type { PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
-import { useMemo, useRef, useEffect, type ReactNode } from 'react'
+import { useMemo, useRef, useEffect, useState, type ReactNode } from 'react'
 import type { EventHandler } from '@/features/event-handlers/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import type { TagWriter } from '@/features/widgets/types'
@@ -57,6 +57,7 @@ export function ScriptRuntime({
   useEffect(() => {
     latest.current = { values, writers, onNavigate, onOpenPopup, onClosePopup }
   })
+  const [tagListeners] = useState(() => new Set<() => void>())
   const bridge = useMemo<ScriptHostBridge>(
     () => ({
       readTags: (tagIds) =>
@@ -69,9 +70,17 @@ export function ScriptRuntime({
       navigate: (screenId) => latest.current.onNavigate?.(screenId),
       openPopup: (id) => latest.current.onOpenPopup?.(id),
       closePopup: () => latest.current.onClosePopup?.(),
+      subscribeTags: (listener) => {
+        tagListeners.add(listener)
+        return () => tagListeners.delete(listener)
+      },
     }),
-    [],
+    [tagListeners],
   )
+  // Long-running scripts (ctx.onTagChange) get new values; runs after `latest` holds them.
+  useEffect(() => {
+    tagListeners.forEach((listener) => listener())
+  }, [tagListeners, values])
   const screenHandlers = useMemo(
     () => handlers.filter((handler) => handler.screenId === screen.id),
     [handlers, screen.id],

@@ -4274,7 +4274,10 @@ export const en: TranslationResource = {
     helpScript: {
       signature:
         '<strong>Function shape:</strong> Declare <code>export function myHandler(ctx)</code> or <code>export async function myHandler(ctx)</code>.',
-      api: '<strong>API available on ctx:</strong> <api>ctx.values</api> (tag &amp; input data), <api>ctx.event</api> (event type), <api>ctx.setText(text)</api> (update the content), <api>ctx.navigate(screenId)</api> (change screen), <api>await ctx.setVar(name, value)</api> (write an internal variable, e.g. the JSON result of fetch).',
+      api: '<strong>API available on ctx:</strong> <api>ctx.values</api> (bound values of the widget), <api>ctx.args</api> (arguments of the action), <api>ctx.event</api> (the event), <api>ctx.readTag(id)</api> / <api>await ctx.writeTag(id, value)</api> (only the tags the action declares; copy the id with the button next to the tag), <api>await ctx.getVar(name)</api> / <api>ctx.setVar(name, value)</api> (internal variables), <api>ctx.navigate(screenId)</api>, <api>ctx.openPopup(id)</api>, <api>ctx.log(...)</api>.',
+      widgets:
+        "<strong>Widget control:</strong> <api>ctx.widget('Pump 1')</api> by name or id (empty = the calling widget) has <api>.show()</api>, <api>.hide()</api>, <api>.enable()</api>, <api>.disable()</api>, <api>.setText(text)</api>, <api>.set({ background: '#e11', blink: true, moveX: 20 })</api> and <api>.reset()</api>. What a script sets wins over bindings until reset or until the screen closes.",
+      live: '<strong>Long-running scripts:</strong> <api>ctx.onTagChange(id, (value) =&gt; …)</api>, <api>ctx.every(ms, fn)</api>, <api>ctx.after(ms, fn)</api> and <api>ctx.onClose(fn)</api> keep the script running until the screen closes (on “When the screen opens”) or until the widget goes away (on “When the widget loads”). Each returns a function that cancels it.',
     },
     loadingEditor: 'Loading the code editor...',
     status: {
@@ -5591,6 +5594,8 @@ export const en: TranslationResource = {
       writeTagsHint: 'The script cannot write any tag outside this list.',
       addTag: 'Add a tag to "{{label}}"',
       removeTag: 'Remove tag {{name}}',
+      copyTagId: 'Copy the id of tag {{name}} for use in the script',
+      tagIdCopied: 'Copied the id of {{name}}',
       runtimeOnlyHint: 'Actions run in Preview and Runtime only, never on the design canvas.',
     },
     codePanel: {
@@ -5685,6 +5690,7 @@ export const en: TranslationResource = {
       logMessage: 'Ran',
       writeTagComment: 'Write a tag (add it to "Tags the script may write" of the action):',
       setVarComment: 'Write an internal variable:',
+      widgetComment: 'Control a widget by name (show/hide, colors, disable...):',
     },
   },
 }

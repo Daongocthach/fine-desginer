@@ -4263,7 +4263,10 @@ export const vi = {
     helpScript: {
       signature:
         '<strong>Cấu trúc hàm:</strong> Khai báo <code>export function tenHam(ctx)</code> hoặc <code>export async function tenHam(ctx)</code>.',
-      api: '<strong>API có sẵn qua ctx:</strong> <api>ctx.values</api> (dữ liệu tag &amp; input), <api>ctx.event</api> (loại sự kiện), <api>ctx.setText(chuỗi)</api> (cập nhật nội dung), <api>ctx.navigate(screenId)</api> (chuyển trang), <api>await ctx.setVar(tên, giá trị)</api> (ghi biến nội bộ, vd. kết quả JSON từ fetch).',
+      api: '<strong>API có sẵn qua ctx:</strong> <api>ctx.values</api> (giá trị binding của widget), <api>ctx.args</api> (tham số của hành động), <api>ctx.event</api> (sự kiện), <api>ctx.readTag(id)</api> / <api>await ctx.writeTag(id, giá trị)</api> (chỉ các tag khai báo trong hành động; id lấy từ nút sao chép bên cạnh tag), <api>await ctx.getVar(tên)</api> / <api>ctx.setVar(tên, giá trị)</api> (biến nội bộ), <api>ctx.navigate(screenId)</api>, <api>ctx.openPopup(id)</api>, <api>ctx.log(...)</api>.',
+      widgets:
+        "<strong>Điều khiển widget:</strong> <api>ctx.widget('Bơm 1')</api> theo tên hoặc id (để trống = widget đang gọi) có <api>.show()</api>, <api>.hide()</api>, <api>.enable()</api>, <api>.disable()</api>, <api>.setText(chữ)</api>, <api>.set({ background: '#e11', blink: true, moveX: 20 })</api> và <api>.reset()</api>. Giá trị script đặt thắng binding cho tới khi reset hoặc đóng màn hình.",
+      live: '<strong>Script chạy liên tục:</strong> <api>ctx.onTagChange(id, (giá trị) =&gt; …)</api>, <api>ctx.every(ms, fn)</api>, <api>ctx.after(ms, fn)</api> và <api>ctx.onClose(fn)</api> giữ script chạy tới khi đóng màn hình (gắn ở “Khi mở màn hình”) hoặc tới khi widget biến mất (gắn ở “Khi tải widget”). Mỗi hàm trả về hàm hủy.',
     },
     loadingEditor: 'Đang tải trình biên soạn mã...',
     status: {
@@ -5576,6 +5579,8 @@ export const vi = {
       writeTagsHint: 'Script không được ghi tag nào khác ngoài danh sách này.',
       addTag: 'Thêm tag vào "{{label}}"',
       removeTag: 'Bỏ tag {{name}}',
+      copyTagId: 'Sao chép id của tag {{name}} để dùng trong script',
+      tagIdCopied: 'Đã sao chép id của {{name}}',
       runtimeOnlyHint: 'Hành động chỉ chạy trong Xem trước và Runtime, không chạy trên canvas thiết kế.',
     },
     codePanel: {
@@ -5669,6 +5674,7 @@ export const vi = {
       logMessage: 'Đã chạy',
       writeTagComment: 'Ghi tag (thêm tag vào "Tag script được ghi" của hành động):',
       setVarComment: 'Ghi biến nội bộ:',
+      widgetComment: 'Điều khiển widget theo tên (ẩn/hiện, màu, khóa...):',
     },
   },
 }

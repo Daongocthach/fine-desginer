@@ -14,11 +14,18 @@ export const SCRIPT_HOST_CHANNEL = 'fine-script'
  * scripts of one screen. Every script module is created and imported once;
  * each run gets a fresh `ctx` whose writes go to the page as messages.
  *
+ * A run that registers listeners (`onTagChange`, `every`, `after`,
+ * `onClose`) stays open as a session until they are all gone or the screen
+ * closes; its `ctx` keeps working and `readTag` sees live values.
+ *
  * Messages in: `load {modules}`, `run {callId, assetId, fn, ctx}`,
- * `reply {replyId, value, error}`. Out: `ready`, `result {callId, error,
- * durationMs}`, `call {callId, replyId, op, args}` (writeTag, getVar,
- * setVar), `notify {callId, op, args}` (navigate, openPopup, closePopup,
- * setText, log) and `log {level, args}` (console of the frame).
+ * `reply {replyId, value, error}`, `tags {callId, tags}` (changed values of
+ * a session), `end {callId}` (its widget is gone), `close` (screen closes),
+ * `ping`. Out: `ready`, `result {callId, error, durationMs, keep}`,
+ * `call {callId, replyId, op, args}` (writeTag, getVar, setVar),
+ * `notify {callId, op, args}` (navigate, openPopup, closePopup, setText,
+ * widget, log), `error {callId, error}` (a listener failed), `ended {callId}`,
+ * `closed`, `pong` and `log {level, args}` (console of the frame).
  */
 export function scriptHostDocument(): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CODE_FRAME_CSP}"></head><body><script>
@@ -63,40 +70,133 @@ export function scriptHostDocument(): string {
     }
     return imports.get(assetId);
   }
+  const sessions = new Map();
+  const MIN_EVERY_MS = 100;
+  const errorText = (error) => String((error && error.message) || error).slice(0, 500);
+  function session(callId, tags) {
+    const state = { callId, tags, listeners: new Set(), timers: new Set(), closers: [], done: false };
+    state.finish = (closing) => {
+      if (state.done) return;
+      state.done = true;
+      sessions.delete(callId);
+      state.timers.forEach((timer) => { clearTimeout(timer); clearInterval(timer); });
+      state.timers.clear();
+      state.listeners.clear();
+      const closers = state.closers.splice(0);
+      return Promise.all(closers.map((fn) => guard(state, fn))).then(() => { if (!closing) post({ type: 'ended', callId }); });
+    };
+    // Nothing left that can call back: the session is over.
+    state.check = () => {
+      if (!state.done && sessions.has(callId) && !state.listeners.size && !state.timers.size && !state.closers.length) state.finish();
+    };
+    return state;
+  }
+  async function guard(state, fn, ...args) {
+    try { await fn(...args); } catch (error) { post({ type: 'error', callId: state.callId, error: errorText(error) }); }
+  }
+  function tagIdOf(state, tag) {
+    const id = String(tag);
+    if (!(id in state.tags)) throw new Error('Tag "' + id + '" is not in the tags this action reads');
+    return id;
+  }
+  function makeCtx(callId, data, state) {
+    const notify = (op, args) => post({ type: 'notify', callId, op, args });
+    const listen = (fn) => { if (typeof fn !== 'function') throw new Error('A callback function is required'); };
+    const widget = (target) => {
+      const name = target === undefined || target === null ? '' : String(target);
+      const set = (props) => notify('widget', [name, clone(props || {})]);
+      return Object.freeze({
+        set,
+        show: () => set({ visible: true }),
+        hide: () => set({ visible: false }),
+        enable: () => set({ disabled: false }),
+        disable: () => set({ disabled: true }),
+        setText: (text) => set({ text: String(text).slice(0, 10000) }),
+        reset: () => notify('widget', [name, null]),
+      });
+    };
+    // \`ctx.widget\` is also the calling widget (\`ctx.widget.id\`, \`ctx.widget.name\`), as before.
+    if (data.widget) {
+      Object.defineProperty(widget, 'id', { value: data.widget.id });
+      Object.defineProperty(widget, 'name', { value: data.widget.name });
+    }
+    return Object.freeze({
+      event: data.event || { type: '' },
+      args: data.args || {},
+      values: data.values || {},
+      widget,
+      screen: data.screen,
+      readTag: (tagId) => state.tags[String(tagId)],
+      writeTag: (tagId, value) => call(callId, 'writeTag', [String(tagId), clone(value)]),
+      getVar: (name) => call(callId, 'getVar', [String(name)]),
+      setVar: (name, value) => call(callId, 'setVar', [String(name), clone(value)]),
+      navigate: (screenId) => notify('navigate', [String(screenId)]),
+      openPopup: (popupId) => notify('openPopup', [String(popupId)]),
+      closePopup: () => notify('closePopup', []),
+      setText: (text) => notify('setText', [String(text).slice(0, 10000)]),
+      log: (...args) => notify('log', args.map((arg) => format(arg).slice(0, 2000))),
+      onTagChange: (tags, fn) => {
+        listen(fn);
+        const ids = (Array.isArray(tags) ? tags : [tags]).map((tag) => tagIdOf(state, tag));
+        const listener = { ids: new Set(ids), fn };
+        state.listeners.add(listener);
+        return () => { state.listeners.delete(listener); state.check(); };
+      },
+      every: (ms, fn) => {
+        listen(fn);
+        const timer = setInterval(() => guard(state, fn), Math.max(MIN_EVERY_MS, Number(ms) || 0));
+        state.timers.add(timer);
+        return () => { clearInterval(timer); state.timers.delete(timer); state.check(); };
+      },
+      after: (ms, fn) => {
+        listen(fn);
+        const timer = setTimeout(() => { state.timers.delete(timer); guard(state, fn).then(state.check); }, Math.max(0, Number(ms) || 0));
+        state.timers.add(timer);
+        return () => { clearTimeout(timer); state.timers.delete(timer); state.check(); };
+      },
+      onClose: (fn) => { listen(fn); state.closers.push(fn); },
+    });
+  }
   async function run(message) {
     const { callId, assetId, fn, ctx: data } = message;
     const started = performance.now();
+    const state = session(callId, { ...(data.tags || {}) });
+    sessions.set(callId, state);
     try {
       const exports = await moduleOf(assetId);
       if (typeof exports[fn] !== 'function') throw new Error('Function "' + fn + '" is not exported');
-      const tags = data.tags || {};
-      const ctx = Object.freeze({
-        event: data.event || { type: '' },
-        args: data.args || {},
-        values: data.values || {},
-        widget: data.widget,
-        screen: data.screen,
-        readTag: (tagId) => tags[String(tagId)],
-        writeTag: (tagId, value) => call(callId, 'writeTag', [String(tagId), clone(value)]),
-        getVar: (name) => call(callId, 'getVar', [String(name)]),
-        setVar: (name, value) => call(callId, 'setVar', [String(name), clone(value)]),
-        navigate: (screenId) => post({ type: 'notify', callId, op: 'navigate', args: [String(screenId)] }),
-        openPopup: (popupId) => post({ type: 'notify', callId, op: 'openPopup', args: [String(popupId)] }),
-        closePopup: () => post({ type: 'notify', callId, op: 'closePopup', args: [] }),
-        setText: (text) => post({ type: 'notify', callId, op: 'setText', args: [String(text).slice(0, 10000)] }),
-        log: (...args) => post({ type: 'notify', callId, op: 'log', args: args.map((arg) => format(arg).slice(0, 2000)) }),
-      });
-      await exports[fn](ctx);
-      post({ type: 'result', callId, durationMs: Math.round(performance.now() - started) });
+      await exports[fn](makeCtx(callId, data, state));
+      const keep = state.listeners.size > 0 || state.timers.size > 0 || state.closers.length > 0;
+      if (!keep) sessions.delete(callId);
+      post({ type: 'result', callId, keep, durationMs: Math.round(performance.now() - started) });
     } catch (error) {
-      post({ type: 'result', callId, error: String((error && error.message) || error).slice(0, 500), durationMs: Math.round(performance.now() - started) });
+      state.finish(true);
+      post({ type: 'result', callId, error: errorText(error), durationMs: Math.round(performance.now() - started) });
     }
+  }
+  function changed(message) {
+    const state = sessions.get(message.callId);
+    if (!state) return;
+    const values = message.tags || {};
+    for (const [id, value] of Object.entries(values)) {
+      const previous = state.tags[id];
+      state.tags[id] = value;
+      for (const listener of [...state.listeners])
+        if (listener.ids.has(id)) guard(state, listener.fn, value, { tag: id, previous });
+    }
+  }
+  function closeAll() {
+    Promise.all([...sessions.values()].map((state) => state.finish(true))).then(() => post({ type: 'closed' }));
   }
   window.addEventListener('message', (event) => {
     const message = event.data;
     if (event.source !== parent || !message || message.channel !== CHANNEL) return;
     if (message.type === 'load') load(message.modules || []);
     if (message.type === 'run') void run(message);
+    if (message.type === 'tags') changed(message);
+    if (message.type === 'end') { const state = sessions.get(message.callId); if (state) void state.finish(); }
+    if (message.type === 'close') closeAll();
+    if (message.type === 'ping') post({ type: 'pong' });
     if (message.type === 'reply') {
       const pending = replies.get(message.replyId);
       if (!pending) return;

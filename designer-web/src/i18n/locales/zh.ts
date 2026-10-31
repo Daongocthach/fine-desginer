@@ -4207,7 +4207,10 @@ export const zh: TranslationResource = {
     helpScript: {
       signature:
         '<strong>函数结构：</strong>声明 <code>export function myHandler(ctx)</code> 或 <code>export async function myHandler(ctx)</code>。',
-      api: '<strong>ctx 提供的 API：</strong><api>ctx.values</api>（变量与输入数据）、<api>ctx.event</api>（事件类型）、<api>ctx.setText(文本)</api>（更新内容）、<api>ctx.navigate(screenId)</api>（切换画面）、<api>await ctx.setVar(名称, 值)</api>（写入内部变量，例如 fetch 返回的 JSON）。',
+      api: '<strong>ctx 提供的 API：</strong><api>ctx.values</api>（控件绑定的值）、<api>ctx.args</api>（动作参数）、<api>ctx.event</api>（事件）、<api>ctx.readTag(id)</api> / <api>await ctx.writeTag(id, 值)</api>（仅限动作中声明的变量；用变量旁的按钮复制 id）、<api>await ctx.getVar(名称)</api> / <api>ctx.setVar(名称, 值)</api>（内部变量）、<api>ctx.navigate(screenId)</api>、<api>ctx.openPopup(id)</api>、<api>ctx.log(...)</api>。',
+      widgets:
+        "<strong>控制控件：</strong><api>ctx.widget('泵 1')</api> 按名称或 id（留空 = 调用的控件），提供 <api>.show()</api>、<api>.hide()</api>、<api>.enable()</api>、<api>.disable()</api>、<api>.setText(文本)</api>、<api>.set({ background: '#e11', blink: true, moveX: 20 })</api> 和 <api>.reset()</api>。脚本设置的值优先于绑定，直到 reset 或画面关闭。",
+      live: '<strong>持续运行的脚本：</strong><api>ctx.onTagChange(id, (值) =&gt; …)</api>、<api>ctx.every(ms, fn)</api>、<api>ctx.after(ms, fn)</api> 和 <api>ctx.onClose(fn)</api> 让脚本一直运行到画面关闭（用于“打开画面时”）或控件消失（用于“控件加载时”）。每个都返回取消函数。',
     },
     loadingEditor: '正在加载代码编辑器...',
     status: {
@@ -5511,6 +5514,8 @@ export const zh: TranslationResource = {
       writeTagsHint: '脚本不能写入此列表以外的标签。',
       addTag: '向“{{label}}”添加标签',
       removeTag: '移除标签 {{name}}',
+      copyTagId: '复制变量 {{name}} 的 id，在脚本中使用',
+      tagIdCopied: '已复制 {{name}} 的 id',
       runtimeOnlyHint: '动作只在预览和运行时执行，不在设计画布上执行。',
     },
     codePanel: {
@@ -5604,6 +5609,7 @@ export const zh: TranslationResource = {
       logMessage: '已运行',
       writeTagComment: '写入标签（将其加入动作的“脚本可写入的标签”）：',
       setVarComment: '写入内部变量：',
+      widgetComment: '按名称控制控件（显示/隐藏、颜色、禁用…）：',
     },
   },
 }

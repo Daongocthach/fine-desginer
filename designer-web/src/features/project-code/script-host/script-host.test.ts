@@ -117,7 +117,7 @@ describe('ScriptHostController', () => {
     fromFrame({ type: 'notify', callId, op: 'setText', args: ['#1'] })
     fromFrame({ type: 'result', callId })
     await run
-    expect(host.texts.get().get('label')).toBe('#1')
+    expect(host.widgets.get().get('label')).toEqual({ text: '#1' })
     host.dispose()
   })
 
@@ -203,6 +203,89 @@ describe('ScriptHostController', () => {
     for (let index = 0; index < 250; index += 1) host.log({ level: 'log', text: String(index) })
     expect(host.console.get()).toHaveLength(200)
     expect(host.console.get()[0].text).toBe('50')
+    host.dispose()
+  })
+
+  it('ctx.widget sets props by name, never code keys, and reset removes them', async () => {
+    const { host, posted, ready, fromFrame } = createHost()
+    const run = host.run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' }, widget: { id: 'btn', name: 'Btn' } })
+    ready()
+    const { callId } = posted.find((message) => message.type === 'run')!
+    fromFrame({
+      type: 'notify',
+      callId,
+      op: 'widget',
+      args: ['Pump 1', { visible: false, htmlSource: '<b>', background: 'red' }],
+    })
+    fromFrame({ type: 'notify', callId, op: 'widget', args: ['', { disabled: true }] })
+    expect(host.widgets.get().get('Pump 1')).toEqual({ visible: false, background: 'red' })
+    expect(host.widgets.get().get('btn')).toEqual({ disabled: true })
+    fromFrame({ type: 'notify', callId, op: 'widget', args: ['Pump 1', null] })
+    expect(host.widgets.get().has('Pump 1')).toBe(false)
+    fromFrame({ type: 'result', callId })
+    await run
+    host.dispose()
+  })
+
+  it('a run that keeps listeners stays open: it gets tag changes and may still write', async () => {
+    const values: Record<string, unknown> = { level: 1 }
+    let notifyTags: (() => void) | undefined
+    const { host, posted, ready, fromFrame, bridge } = createHost({
+      bridge: {
+        readTags: (ids) => Object.fromEntries(ids.map((id) => [id, values[id] ?? null])),
+        subscribeTags: (listener) => {
+          notifyTags = listener
+          return () => (notifyTags = undefined)
+        },
+      },
+    })
+    const run = host.run({
+      assetId: 'main',
+      fn: 'start',
+      event: { type: 'SCREEN_OPEN' },
+      readTagIds: ['level'],
+      writeTagIds: ['pump'],
+    })
+    ready()
+    const { callId } = posted.find((message) => message.type === 'run')!
+    fromFrame({ type: 'result', callId, keep: true })
+    await run
+    values.level = 2
+    notifyTags?.()
+    notifyTags?.()
+    const pushes = posted.filter((message) => message.type === 'tags')
+    expect(pushes).toEqual([expect.objectContaining({ callId, tags: { level: 2 } })])
+    fromFrame({ type: 'call', callId, replyId: 1, op: 'writeTag', args: ['pump', true] })
+    await vi.waitFor(() => expect(bridge.writeTag).toHaveBeenCalledWith('pump', true))
+    fromFrame({ type: 'ended', callId })
+    expect(notifyTags).toBeUndefined()
+    host.dispose()
+  })
+
+  it('a widget leaving the screen ends its sessions; closing the screen closes the rest', async () => {
+    const { host, posted, ready, fromFrame } = createHost()
+    const first = host.run({ assetId: 'main', fn: 'start', event: { type: 'LOAD' }, widget: { id: 'a', name: 'A' } })
+    const second = host.run({ assetId: 'main', fn: 'start', event: { type: 'LOAD' }, widget: { id: 'b', name: 'B' } })
+    ready()
+    const [a, b] = posted.filter((message) => message.type === 'run').map((message) => message.callId)
+    fromFrame({ type: 'result', callId: a, keep: true })
+    fromFrame({ type: 'result', callId: b, keep: true })
+    await Promise.all([first, second])
+    host.endWidget('a')
+    expect(posted.filter((message) => message.type === 'end')).toEqual([expect.objectContaining({ callId: a })])
+    host.dispose()
+    expect(posted.some((message) => message.type === 'close')).toBe(true)
+  })
+
+  it('a listener error is reported where its run came from', async () => {
+    const { host, posted, ready, fromFrame } = createHost()
+    const run = host.run({ assetId: 'main', fn: 'start', event: { type: 'SCREEN_OPEN' }, source: 'Main · SCREEN_OPEN' })
+    ready()
+    const { callId } = posted.find((message) => message.type === 'run')!
+    fromFrame({ type: 'result', callId, keep: true })
+    await run
+    fromFrame({ type: 'error', callId, error: 'boom' })
+    expect(host.console.get().at(-1)).toMatchObject({ level: 'error', text: 'boom', source: 'Main · SCREEN_OPEN' })
     host.dispose()
   })
 })

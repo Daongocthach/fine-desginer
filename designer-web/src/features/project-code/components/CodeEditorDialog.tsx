@@ -106,6 +106,8 @@ function starterSource(kind: CodeAsset['kind'], t: TFunction): string {
     '  // await ctx.writeTag("<tag-id>", true);',
     `  // ${t('scripts.template.setVarComment')}`,
     '  // await ctx.setVar("lastEvent", eventType);',
+    `  // ${t('scripts.template.widgetComment')}`,
+    '  // ctx.widget("Pump 1").set({ background: "#16a34a" });',
     '}',
     '',
   ].join('\n')
@@ -656,7 +658,12 @@ export function CodeEditorDialog({
               <div className="space-y-1">
                 {(kind === 'HTML'
                   ? (['codeEditor.helpHtml.binding', 'codeEditor.helpHtml.style'] as const)
-                  : (['codeEditor.helpScript.signature', 'codeEditor.helpScript.api'] as const)
+                  : ([
+                      'codeEditor.helpScript.signature',
+                      'codeEditor.helpScript.api',
+                      'codeEditor.helpScript.widgets',
+                      'codeEditor.helpScript.live',
+                    ] as const)
                 ).map((key) => (
                   <p key={key}>
                     <Trans

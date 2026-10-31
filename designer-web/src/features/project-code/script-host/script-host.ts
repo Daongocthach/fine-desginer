@@ -1,5 +1,6 @@
 import { bundleScript } from '../utils/script-bundle.utils'
 import { SCRIPT_HOST_CHANNEL, scriptHostDocument } from '../utils/script-host-document.utils'
+import { allowedWidgetProps, withWidgetProps, type ScriptWidgetProps } from './script-widgets'
 
 /** A run of an exported function of a project script. */
 export interface ScriptRunRequest {
@@ -27,6 +28,8 @@ export interface ScriptHostBridge {
   navigate(screenId: string): void
   openPopup(popupId: string): void
   closePopup(): void
+  /** Calls `listener` when tag values change, so open sessions get them; returns the unsubscribe. */
+  subscribeTags?(listener: () => void): () => void
 }
 
 export interface ScriptAsset {
@@ -70,6 +73,8 @@ export const DEFAULT_SCRIPT_HOST_MESSAGES: ScriptHostMessages = {
 export const SCRIPT_TIMEOUT_MS = 10_000
 export const SCRIPT_RESET_MS = 30_000
 export const SCRIPT_CONSOLE_LIMIT = 200
+/** How often a frame with open sessions is checked for an endless loop. */
+export const SCRIPT_WATCHDOG_MS = 5_000
 
 export interface ScriptHostOptions {
   /** `mock`: writes, variables and navigation are only recorded in the console. */
@@ -120,12 +125,18 @@ type FrameMessage = { channel: string; type: string; [key: string]: unknown }
  */
 export class ScriptHostController {
   readonly console = new Store<readonly ScriptConsoleEntry[]>([])
-  readonly texts = new Store<ReadonlyMap<string, string>>(new Map())
+  /** Props scripts set on widgets, by widget id or name (see script-widgets). */
+  readonly widgets = new Store<ReadonlyMap<string, ScriptWidgetProps>>(new Map())
   private frame: HTMLIFrameElement | null = null
   private ready = false
   private queue: FrameMessage[] = []
   private loaded = new Set<string>()
   private runs = new Map<string, PendingRun>()
+  /** Runs that registered listeners: they stay open until the screen closes. */
+  private sessions = new Map<string, { request: ScriptRunRequest; sent: Record<string, string> }>()
+  private unsubscribeTags: (() => void) | undefined
+  private watchdog: ReturnType<typeof setInterval> | undefined
+  private pingSentAt: number | undefined
   private callSeq = 0
   private logSeq = 0
   private disposed = false
@@ -218,12 +229,16 @@ export class ScriptHostController {
     if (this.disposed) return
     this.disposed = true
     const frame = this.frame
+    const open = this.sessions.size > 0
+    // `ctx.onClose` callbacks run (and may write) before the frame goes.
+    if (open) this.post({ channel: SCRIPT_HOST_CHANNEL, type: 'close' })
     const finish = () => {
+      this.stopSessions()
       window.removeEventListener('message', this.receive)
       frame?.remove()
       for (const callId of [...this.runs.keys()]) this.finish(callId, this.messages.unavailable)
     }
-    if (graceMs > 0 && this.runs.size) setTimeout(finish, graceMs)
+    if (graceMs > 0 && (this.runs.size || open)) setTimeout(finish, graceMs)
     else finish()
   }
 
@@ -272,9 +287,67 @@ export class ScriptHostController {
     this.frame.contentWindow.postMessage(message, '*')
   }
 
+  /** Ends the sessions a widget opened (it left the screen): its `ctx.onClose` callbacks run. */
+  endWidget(widgetId: string) {
+    for (const [callId, { request }] of this.sessions)
+      if (request.widget?.id === widgetId) {
+        this.sessions.delete(callId)
+        this.post({ channel: SCRIPT_HOST_CHANNEL, type: 'end', callId })
+      }
+    if (!this.sessions.size) this.stopSessions()
+  }
+
+  /** Sends changed tag values to the sessions that read them. */
+  pushTags() {
+    const bridge = this.options.getBridge()
+    if (!bridge) return
+    for (const [callId, session] of this.sessions) {
+      const ids = session.request.readTagIds ?? []
+      if (!ids.length) continue
+      const changed: Record<string, unknown> = {}
+      for (const [tagId, value] of Object.entries(bridge.readTags(ids))) {
+        const text = JSON.stringify(value ?? null)
+        if (session.sent[tagId] === text) continue
+        session.sent[tagId] = text
+        changed[tagId] = value
+      }
+      if (Object.keys(changed).length) this.post({ channel: SCRIPT_HOST_CHANNEL, type: 'tags', callId, tags: changed })
+    }
+  }
+
+  private openSession(callId: string, request: ScriptRunRequest) {
+    const bridge = this.options.getBridge()
+    const ids = request.readTagIds ?? []
+    const start = bridge && ids.length ? bridge.readTags(ids) : {}
+    const sent = Object.fromEntries(Object.entries(start).map(([id, value]) => [id, JSON.stringify(value ?? null)]))
+    this.sessions.set(callId, { request, sent })
+    if (!this.unsubscribeTags && bridge?.subscribeTags)
+      this.unsubscribeTags = bridge.subscribeTags(() => this.pushTags())
+    // A listener stuck in an endless loop never answers a ping: the frame is replaced.
+    this.watchdog ??= setInterval(() => {
+      const now = Date.now()
+      if (this.pingSentAt === undefined) {
+        this.pingSentAt = now
+        this.post({ channel: SCRIPT_HOST_CHANNEL, type: 'ping' })
+      } else if (now - this.pingSentAt >= (this.options.resetMs ?? SCRIPT_RESET_MS)) this.reset()
+    }, SCRIPT_WATCHDOG_MS)
+    // Values that changed while the run was going are sent now.
+    this.pushTags()
+  }
+
+  private stopSessions() {
+    this.sessions.clear()
+    this.unsubscribeTags?.()
+    this.unsubscribeTags = undefined
+    clearInterval(this.watchdog)
+    this.watchdog = undefined
+    this.pingSentAt = undefined
+  }
+
   /** Drops the frame so the next run loads every script again (an edited test-run source). */
   restart() {
     for (const callId of [...this.runs.keys()]) this.finish(callId, this.messages.reset)
+    this.stopSessions()
     this.frame?.remove()
     this.frame = null
     this.ready = false
@@ -284,6 +357,9 @@ export class ScriptHostController {
 
   private reset() {
     const stuck = [...this.runs.keys()]
+    // Listeners of open sessions died with the frame: say so where they came from.
+    for (const { request } of this.sessions.values()) this.report(request, this.messages.reset)
+    this.stopSessions()
     this.frame?.remove()
     this.frame = null
     this.ready = false
@@ -314,12 +390,13 @@ export class ScriptHostController {
   }
 
   /** The frame answered (or will never answer): forget the run. */
-  private finish(callId: string, error?: string, durationMs?: number) {
+  private finish(callId: string, error?: string, durationMs?: number, keep = false) {
     const pending = this.runs.get(callId)
     if (!pending) return
     clearTimeout(pending.timeout)
     clearTimeout(pending.reset)
     this.runs.delete(callId)
+    if (keep && !error && !this.disposed) this.openSession(callId, pending.request)
     this.settleCaller(pending, error, durationMs)
   }
 
@@ -346,14 +423,28 @@ export class ScriptHostController {
         callId,
         typeof message.error === 'string' ? message.error : undefined,
         Number(message.durationMs) || 0,
+        message.keep === true,
       )
       return
     }
-    const pending = this.runs.get(callId)
-    if (!pending) return
+    if (message.type === 'pong') {
+      this.pingSentAt = undefined
+      return
+    }
+    if (message.type === 'ended') {
+      this.sessions.delete(callId)
+      if (!this.sessions.size) this.stopSessions()
+      return
+    }
+    const request = this.runs.get(callId)?.request ?? this.sessions.get(callId)?.request
+    if (!request) return
+    if (message.type === 'error') {
+      this.report(request, String(message.error ?? ''))
+      return
+    }
     const args = Array.isArray(message.args) ? message.args : []
-    if (message.type === 'notify') this.notify(pending.request, String(message.op), args)
-    if (message.type === 'call') void this.call(pending.request, Number(message.replyId), String(message.op), args)
+    if (message.type === 'notify') this.notify(request, String(message.op), args)
+    if (message.type === 'call') void this.call(request, Number(message.replyId), String(message.op), args)
   }
 
   private notify(request: ScriptRunRequest, op: string, args: unknown[]) {
@@ -364,12 +455,14 @@ export class ScriptHostController {
     }
     const mock = this.options.mode === 'mock'
     const bridge = this.options.getBridge()
-    if (op === 'setText') {
-      if (!request.widget) return
-      const texts = new Map(this.texts.get())
-      texts.set(request.widget.id, String(args[0] ?? ''))
-      this.texts.set(texts)
-      if (mock) this.log({ level: 'command', text: `setText(${JSON.stringify(args[0])})`, ...origin })
+    if (op === 'setText' || op === 'widget') {
+      // `ctx.setText(text)` and `ctx.widget()` name the calling widget.
+      const target = op === 'widget' && typeof args[0] === 'string' && args[0] ? args[0] : request.widget?.id
+      const props =
+        op === 'setText' ? { text: String(args[0] ?? '') } : args[1] === null ? null : allowedWidgetProps(args[1])
+      if (target) this.widgets.set(withWidgetProps(this.widgets.get(), target, props))
+      if (mock)
+        this.log({ level: 'command', text: `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`, ...origin })
       return
     }
     if (mock || !bridge) {

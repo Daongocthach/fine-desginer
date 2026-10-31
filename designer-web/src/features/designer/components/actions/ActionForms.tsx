@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Code2, Plus, Trash2, X } from 'lucide-react'
+import { Code2, Copy, Plus, Trash2, X } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Label } from '@/common/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
+import { toast } from '@/common/components/ui/sonner'
 import type { CodeAsset } from '@/features/project-code/types'
 import { parseScriptExports } from '@/features/project-code/utils/script-exports'
 import type { WidgetAction } from '@/features/widgets/types'
@@ -163,6 +164,17 @@ export function TagListField({
 }) {
   const { t } = useTranslation()
   const names = new Map(tags.map((tag) => [tag.id, tag.name]))
+  // Scripts name tags by id: copy it for `ctx.readTag` / `ctx.writeTag`.
+  const copyId = async (id: string) => {
+    const name = names.get(id) ?? id
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
+      await navigator.clipboard.writeText(id)
+      toast.success(t('scripts.actions.tagIdCopied', { name }))
+    } catch {
+      toast.error(t('variables.copyFailed'))
+    }
+  }
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-2">
@@ -184,6 +196,16 @@ export function TagListField({
             <li key={id}>
               <Badge variant="outline" size="sm" className="gap-1 font-mono text-3xs">
                 {names.get(id) ?? id}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="h-4 w-4"
+                  aria-label={t('scripts.actions.copyTagId', { name: names.get(id) ?? id })}
+                  onClick={() => void copyId(id)}
+                >
+                  <Copy size={10} />
+                </Button>
                 <Button
                   type="button"
                   variant="ghost"

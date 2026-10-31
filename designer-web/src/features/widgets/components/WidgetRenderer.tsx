@@ -7,10 +7,11 @@ import { htmlTagRefsOf } from '@/features/project-code/utils/html-tag-refs.utils
 import { WidgetLocaleContext } from '../hooks/useWidgetLocale'
 import { useWidgetWrite } from '../hooks/useWidgetWrite'
 import { useWidgetWriteGuard } from '../hooks/useWidgetWriteGuard'
-import { createElement, memo, useMemo, type ComponentType, type KeyboardEvent } from 'react'
+import { createElement, memo, useEffect, useMemo, type ComponentType, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ProjectLanguage } from '@/features/projects/types'
-import { useScriptHost, useScriptText } from '@/features/project-code/script-host/script-host.context'
+import { useScriptHost, useScriptWidgetProps } from '@/features/project-code/script-host/script-host.context'
+import { splitWidgetProps } from '@/features/project-code/script-host/script-widgets'
 import { useWidgetEvents } from '../hooks/useWidgetEvents'
 import { actionTypeOf, withMigratedScript } from '../utils/event-actions.utils'
 import { TriangleAlert } from 'lucide-react'
@@ -73,7 +74,15 @@ function WidgetRendererComponent({
   const requestWrite = useWidgetWriteGuard()
   const scriptHost = useScriptHost()
   const auth = useRuntimeAuth()
-  const scriptText = useScriptText(widget.id)
+  // Props a script set (`ctx.widget(...).set`, `ctx.setText`): they win over config and bound values.
+  const {
+    text: scriptText,
+    visible: scriptVisible,
+    config: scriptConfig,
+  } = splitWidgetProps(useScriptWidgetProps(widget))
+  // Sessions the widget's scripts opened (LOAD listeners, timers) end when it leaves the screen.
+  const widgetId = widget.id
+  useEffect(() => () => scriptHost?.endWidget(widgetId), [scriptHost, widgetId])
   const writeBinding = findWriteBinding(widget)
   const writeTagId = writeBinding?.tagId
   const write = useWidgetWrite(writeTagId ? values?.[writeTagId] : undefined)
@@ -87,7 +96,11 @@ function WidgetRendererComponent({
     return refs.length ? Object.fromEntries(refs.map((ref) => [ref.name, values?.[ref.tagId]?.value])) : undefined
   }, [htmlTagRefs, values])
   const boundDisabled =
-    'disabled' in boundValues ? isActiveState(boundValues.disabled) : widget.config.disabled === true
+    'disabled' in scriptConfig
+      ? isActiveState(scriptConfig.disabled)
+      : 'disabled' in boundValues
+        ? isActiveState(boundValues.disabled)
+        : widget.config.disabled === true
   const widgetName = widget.name || widget.type
   const widgetConfirms = widget.config.behavior !== 'momentary' && widget.config.confirm === true
   // The control writes its bound tag itself (WRITE/TWO_WAY binding on `value`).
@@ -109,7 +122,7 @@ function WidgetRendererComponent({
     onClosePopup,
     onWriteTag,
   })
-  if (widget.visible === false) return null
+  if (widget.visible === false && scriptVisible !== true) return null
   const Component = getWidgetComponent(widget.type)
   const linked = widget.type.toUpperCase() === 'HTML' || widget.config.htmlSource || widget.config.htmlAssetId
   if (!Component && !linked) {
@@ -120,7 +133,10 @@ function WidgetRendererComponent({
     )
   }
   // A bound `visible` hides the widget at runtime; the designer keeps it, faded, so it is not lost.
-  const boundHidden = 'visible' in boundValues && !isActiveState(boundValues.visible)
+  const boundHidden =
+    scriptVisible !== undefined
+      ? !isActiveState(scriptVisible)
+      : 'visible' in boundValues && !isActiveState(boundValues.visible)
   if (boundHidden && runtime) return null
   // Bound values override the static config, so every config key a renderer reads can be bound.
   // An unusable bound SCADA color (bad tag value, no rule matched) leaves the static color in place.
@@ -132,6 +148,8 @@ function WidgetRendererComponent({
   if ('disabled' in boundValues) effectiveConfig.disabled = isActiveState(boundValues.disabled)
   if (widget.type.toUpperCase() === 'ICON')
     effectiveConfig = resolveIconConfig(effectiveConfig, mergeableValues, widget, values, sampleAllowed)
+  effectiveConfig = { ...effectiveConfig, ...scriptConfig }
+  if ('disabled' in scriptConfig) effectiveConfig.disabled = isActiveState(scriptConfig.disabled)
   const effectiveWidget: DesignerWidget = { ...widget, config: effectiveConfig }
   // Resolved once; the primary value is picked from the same result.
   const resolvedValue = value ?? primaryBindingValue(boundValues)
