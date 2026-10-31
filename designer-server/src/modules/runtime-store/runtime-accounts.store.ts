@@ -3,7 +3,11 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { runtimeSchema } from './runtime-schema';
 
-export const RUNTIME_ACCOUNT_STATUSES = ['PENDING', 'ACTIVE', 'LOCKED'] as const;
+export const RUNTIME_ACCOUNT_STATUSES = [
+  'PENDING',
+  'ACTIVE',
+  'LOCKED',
+] as const;
 export type RuntimeAccountStatus = (typeof RUNTIME_ACCOUNT_STATUSES)[number];
 
 /** A runtime account, without its password hash. */
@@ -87,14 +91,21 @@ export class RuntimeAccountsStore {
       ORDER BY ("status" = 'PENDING') DESC, "employee_code" ASC`;
   }
 
-  async findById(projectId: string, id: string, db: Db = this.prisma): Promise<RuntimeAccount | undefined> {
+  async findById(
+    projectId: string,
+    id: string,
+    db: Db = this.prisma,
+  ): Promise<RuntimeAccount | undefined> {
     const s = runtimeSchema(projectId);
     const rows = await db.$queryRaw<RuntimeAccount[]>`
       SELECT ${ACCOUNT_COLUMNS} FROM ${s}."users" WHERE "id" = ${id}::uuid`;
     return rows[0];
   }
 
-  async findByCode(projectId: string, employeeCode: string): Promise<RuntimeAccountWithHash | undefined> {
+  async findByCode(
+    projectId: string,
+    employeeCode: string,
+  ): Promise<RuntimeAccountWithHash | undefined> {
     const s = runtimeSchema(projectId);
     const rows = await this.prisma.$queryRaw<RuntimeAccountWithHash[]>`
       SELECT ${ACCOUNT_COLUMNS}, "password_hash" AS "passwordHash"
@@ -103,7 +114,10 @@ export class RuntimeAccountsStore {
   }
 
   /** Employee codes are unique per project (409). */
-  async createUser(projectId: string, data: NewRuntimeAccount): Promise<RuntimeAccount> {
+  async createUser(
+    projectId: string,
+    data: NewRuntimeAccount,
+  ): Promise<RuntimeAccount> {
     const s = runtimeSchema(projectId);
     try {
       const rows = await this.prisma.$queryRaw<RuntimeAccount[]>`
@@ -113,21 +127,33 @@ export class RuntimeAccountsStore {
       return rows[0];
     } catch (error) {
       if (isUniqueViolation(error))
-        throw new ConflictException('This employee code already has an account');
+        throw new ConflictException(
+          'This employee code already has an account',
+        );
       throw error;
     }
   }
 
   /** Undefined when the account does not exist. Revoking also deletes its refresh tokens. */
-  async updateUser(projectId: string, id: string, patch: RuntimeAccountPatch): Promise<RuntimeAccount | undefined> {
+  async updateUser(
+    projectId: string,
+    id: string,
+    patch: RuntimeAccountPatch,
+  ): Promise<RuntimeAccount | undefined> {
     const s = runtimeSchema(projectId);
     const sets: Prisma.Sql[] = [Prisma.sql`"updated_at" = CURRENT_TIMESTAMP`];
-    if (patch.department !== undefined) sets.push(Prisma.sql`"department" = ${patch.department}`);
-    if (patch.workshop !== undefined) sets.push(Prisma.sql`"workshop" = ${patch.workshop}`);
-    if (patch.roleId !== undefined) sets.push(Prisma.sql`"role_id" = ${patch.roleId}::uuid`);
-    if (patch.status !== undefined) sets.push(Prisma.sql`"status" = ${patch.status}`);
-    if (patch.passwordHash !== undefined) sets.push(Prisma.sql`"password_hash" = ${patch.passwordHash}`);
-    if (patch.revokeTokens) sets.push(Prisma.sql`"token_version" = "token_version" + 1`);
+    if (patch.department !== undefined)
+      sets.push(Prisma.sql`"department" = ${patch.department}`);
+    if (patch.workshop !== undefined)
+      sets.push(Prisma.sql`"workshop" = ${patch.workshop}`);
+    if (patch.roleId !== undefined)
+      sets.push(Prisma.sql`"role_id" = ${patch.roleId}::uuid`);
+    if (patch.status !== undefined)
+      sets.push(Prisma.sql`"status" = ${patch.status}`);
+    if (patch.passwordHash !== undefined)
+      sets.push(Prisma.sql`"password_hash" = ${patch.passwordHash}`);
+    if (patch.revokeTokens)
+      sets.push(Prisma.sql`"token_version" = "token_version" + 1`);
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<RuntimeAccount[]>`
         UPDATE ${s}."users" SET ${Prisma.join(sets, ', ')}
@@ -140,29 +166,40 @@ export class RuntimeAccountsStore {
 
   async deleteUser(projectId: string, id: string): Promise<boolean> {
     const s = runtimeSchema(projectId);
-    const count = await this.prisma.$executeRaw`DELETE FROM ${s}."users" WHERE "id" = ${id}::uuid`;
+    const count = await this.prisma
+      .$executeRaw`DELETE FROM ${s}."users" WHERE "id" = ${id}::uuid`;
     return count > 0;
   }
 
   /** Accounts per role id. */
   async countByRole(projectId: string): Promise<Map<string, number>> {
     const s = runtimeSchema(projectId);
-    const rows = await this.prisma.$queryRaw<Array<{ roleId: string; count: bigint }>>`
+    const rows = await this.prisma.$queryRaw<
+      Array<{ roleId: string; count: bigint }>
+    >`
       SELECT "role_id" AS "roleId", count(*) AS "count" FROM ${s}."users" GROUP BY "role_id"`;
     return new Map(rows.map((row) => [row.roleId, Number(row.count)]));
   }
 
   /** Distinct departments and workshops, for suggestions in the forms. */
-  async organization(projectId: string): Promise<{ departments: string[]; workshops: string[] }> {
+  async organization(
+    projectId: string,
+  ): Promise<{ departments: string[]; workshops: string[] }> {
     const s = runtimeSchema(projectId);
-    const rows = await this.prisma.$queryRaw<Array<{ kind: string; value: string }>>`
+    const rows = await this.prisma.$queryRaw<
+      Array<{ kind: string; value: string }>
+    >`
       SELECT DISTINCT 'department' AS "kind", "department" AS "value" FROM ${s}."users" WHERE "department" IS NOT NULL
       UNION
       SELECT DISTINCT 'workshop', "workshop" FROM ${s}."users" WHERE "workshop" IS NOT NULL
       ORDER BY 2`;
     return {
-      departments: rows.filter((row) => row.kind === 'department').map((row) => row.value),
-      workshops: rows.filter((row) => row.kind === 'workshop').map((row) => row.value),
+      departments: rows
+        .filter((row) => row.kind === 'department')
+        .map((row) => row.value),
+      workshops: rows
+        .filter((row) => row.kind === 'workshop')
+        .map((row) => row.value),
     };
   }
 
@@ -170,7 +207,12 @@ export class RuntimeAccountsStore {
 
   async insertRefreshToken(
     projectId: string,
-    token: { userId: string; familyId: string; tokenHash: string; expiresAt: Date },
+    token: {
+      userId: string;
+      familyId: string;
+      tokenHash: string;
+      expiresAt: Date;
+    },
     db: Db = this.prisma,
   ): Promise<void> {
     const s = runtimeSchema(projectId);
@@ -179,7 +221,10 @@ export class RuntimeAccountsStore {
       VALUES (${token.userId}::uuid, ${token.familyId}::uuid, ${token.tokenHash}, ${token.expiresAt})`;
   }
 
-  async findRefreshToken(projectId: string, tokenHash: string): Promise<RuntimeRefreshTokenRow | undefined> {
+  async findRefreshToken(
+    projectId: string,
+    tokenHash: string,
+  ): Promise<RuntimeRefreshTokenRow | undefined> {
     const s = runtimeSchema(projectId);
     const rows = await this.prisma.$queryRaw<RuntimeRefreshTokenRow[]>`
       SELECT "id", "user_id" AS "userId", "family_id" AS "familyId", "expires_at" AS "expiresAt", "used_at" AS "usedAt"
@@ -188,7 +233,11 @@ export class RuntimeAccountsStore {
   }
 
   /** Marks the token used; false when another request used it first (reuse). */
-  async consumeRefreshToken(projectId: string, id: string, db: Db = this.prisma): Promise<boolean> {
+  async consumeRefreshToken(
+    projectId: string,
+    id: string,
+    db: Db = this.prisma,
+  ): Promise<boolean> {
     const s = runtimeSchema(projectId);
     const count = await db.$executeRaw`
       UPDATE ${s}."refresh_tokens" SET "used_at" = CURRENT_TIMESTAMP
@@ -198,7 +247,8 @@ export class RuntimeAccountsStore {
 
   async deleteTokenFamily(projectId: string, familyId: string): Promise<void> {
     const s = runtimeSchema(projectId);
-    await this.prisma.$executeRaw`DELETE FROM ${s}."refresh_tokens" WHERE "family_id" = ${familyId}::uuid`;
+    await this.prisma
+      .$executeRaw`DELETE FROM ${s}."refresh_tokens" WHERE "family_id" = ${familyId}::uuid`;
   }
 
   /** Expired and used tokens of the account are kept only until its next sign-in. */
@@ -214,7 +264,13 @@ export class RuntimeAccountsStore {
 
   async logEvent(
     projectId: string,
-    event: { userId?: string | null; employeeCode?: string | null; action: string; ipAddress?: string | null; detail?: Prisma.InputJsonValue },
+    event: {
+      userId?: string | null;
+      employeeCode?: string | null;
+      action: string;
+      ipAddress?: string | null;
+      detail?: Prisma.InputJsonValue;
+    },
   ): Promise<void> {
     const s = runtimeSchema(projectId);
     await this.prisma.$executeRaw`
@@ -223,7 +279,11 @@ export class RuntimeAccountsStore {
               ${event.ipAddress?.slice(0, 100) ?? null}, ${JSON.stringify(event.detail ?? {})}::jsonb)`;
   }
 
-  async countFailures(projectId: string, employeeCode: string, since: Date): Promise<number> {
+  async countFailures(
+    projectId: string,
+    employeeCode: string,
+    since: Date,
+  ): Promise<number> {
     const s = runtimeSchema(projectId);
     const rows = await this.prisma.$queryRaw<Array<{ count: bigint }>>`
       SELECT count(*) AS "count" FROM ${s}."auth_events"
@@ -231,7 +291,11 @@ export class RuntimeAccountsStore {
     return Number(rows[0]?.count ?? 0);
   }
 
-  async listEvents(projectId: string, userId: string, limit: number): Promise<RuntimeAuthEvent[]> {
+  async listEvents(
+    projectId: string,
+    userId: string,
+    limit: number,
+  ): Promise<RuntimeAuthEvent[]> {
     const s = runtimeSchema(projectId);
     return this.prisma.$queryRaw<RuntimeAuthEvent[]>`
       SELECT "id", "user_id" AS "userId", "employee_code" AS "employeeCode", "action",

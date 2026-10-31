@@ -29,13 +29,19 @@ export class RuntimeAccountsController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Runtime accounts of the project and the roles of the active release' })
+  @ApiOperation({
+    summary:
+      'Runtime accounts of the project and the roles of the active release',
+  })
   list(@CurrentRuntimeViewer() viewer: RuntimeViewer) {
     return this.service.list(viewer);
   }
 
   @Patch(':userId')
-  @ApiOperation({ summary: 'Approve, lock, change the role of or reset the password of an account' })
+  @ApiOperation({
+    summary:
+      'Approve, lock, change the role of or reset the password of an account',
+  })
   update(
     @CurrentRuntimeViewer() viewer: RuntimeViewer,
     @Param('userId', ParseUUIDPipe) userId: string,

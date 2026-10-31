@@ -21,7 +21,10 @@ import {
   normalizeEmployeeCode,
   serializeRuntimeAccount,
 } from './runtime-auth.service';
-import { buildRuntimeAccessPolicy, type RuntimePolicyRole } from './runtime-policy';
+import {
+  buildRuntimeAccessPolicy,
+  type RuntimePolicyRole,
+} from './runtime-policy';
 import {
   DEFAULT_RUNTIME_ROLES,
   RUNTIME_LOGIN_FAILURE_WINDOW_MS,
@@ -111,11 +114,15 @@ export class RuntimeAdminService {
       }),
       this.accounts.countByRole(projectId),
     ]);
-    return roles.map((role) => ({ ...role, userCount: counts.get(role.id) ?? 0 }));
+    return roles.map((role) => ({
+      ...role,
+      userCount: counts.get(role.id) ?? 0,
+    }));
   }
 
   async createRole(projectId: string, dto: CreateRuntimeRoleDto) {
-    if (dto.startupScreenId) await this.findScreen(projectId, dto.startupScreenId);
+    if (dto.startupScreenId)
+      await this.findScreen(projectId, dto.startupScreenId);
     const last = await this.prisma.projectRuntimeRole.findFirst({
       where: { projectId },
       orderBy: { sortOrder: 'desc' },
@@ -142,9 +149,14 @@ export class RuntimeAdminService {
     }
   }
 
-  async updateRole(projectId: string, roleId: string, dto: UpdateRuntimeRoleDto) {
+  async updateRole(
+    projectId: string,
+    roleId: string,
+    dto: UpdateRuntimeRoleDto,
+  ) {
     await this.findRole(projectId, roleId);
-    if (dto.startupScreenId) await this.findScreen(projectId, dto.startupScreenId);
+    if (dto.startupScreenId)
+      await this.findScreen(projectId, dto.startupScreenId);
     const role = await this.prisma.projectRuntimeRole.update({
       where: { id: roleId },
       data: {
@@ -182,7 +194,9 @@ export class RuntimeAdminService {
       this.accounts.listUsers(projectId),
       this.draftRoles(projectId),
     ]);
-    return accounts.map((account) => serializeRuntimeAccount(account, { roles }));
+    return accounts.map((account) =>
+      serializeRuntimeAccount(account, { roles }),
+    );
   }
 
   /** Departments and workshops already used, for suggestions. */
@@ -200,22 +214,38 @@ export class RuntimeAdminService {
       roleId: dto.roleId,
       status: dto.status ?? 'ACTIVE',
     });
-    return serializeRuntimeAccount(account, { roles: await this.draftRoles(projectId) });
+    return serializeRuntimeAccount(account, {
+      roles: await this.draftRoles(projectId),
+    });
   }
 
   /** Locking or a new password signs the account out everywhere. */
-  async updateUser(projectId: string, userId: string, dto: UpdateRuntimeUserDto) {
+  async updateUser(
+    projectId: string,
+    userId: string,
+    dto: UpdateRuntimeUserDto,
+  ) {
     if (dto.roleId) await this.findRole(projectId, dto.roleId);
     const account = await this.accounts.updateUser(projectId, userId, {
-      department: dto.department === undefined ? undefined : dto.department?.trim() || null,
-      workshop: dto.workshop === undefined ? undefined : dto.workshop?.trim() || null,
+      department:
+        dto.department === undefined
+          ? undefined
+          : dto.department?.trim() || null,
+      workshop:
+        dto.workshop === undefined ? undefined : dto.workshop?.trim() || null,
       roleId: dto.roleId,
       status: dto.status,
-      passwordHash: dto.password ? await bcrypt.hash(dto.password, 12) : undefined,
-      revokeTokens: Boolean(dto.password) || (dto.status !== undefined && dto.status !== 'ACTIVE'),
+      passwordHash: dto.password
+        ? await bcrypt.hash(dto.password, 12)
+        : undefined,
+      revokeTokens:
+        Boolean(dto.password) ||
+        (dto.status !== undefined && dto.status !== 'ACTIVE'),
     });
     if (!account) throw new NotFoundException('Runtime user not found');
-    return serializeRuntimeAccount(account, { roles: await this.draftRoles(projectId) });
+    return serializeRuntimeAccount(account, {
+      roles: await this.draftRoles(projectId),
+    });
   }
 
   async deleteUser(projectId: string, userId: string) {
@@ -237,11 +267,23 @@ export class RuntimeAdminService {
   async previewLogin(projectId: string, dto: RuntimeLoginDto) {
     const employeeCode = normalizeEmployeeCode(dto.employeeCode);
     const since = new Date(Date.now() - RUNTIME_LOGIN_FAILURE_WINDOW_MS);
-    if ((await this.accounts.countFailures(projectId, employeeCode, since)) >= RUNTIME_LOGIN_MAX_FAILURES)
-      throw new UnauthorizedException('Too many failed sign-ins; try again in 15 minutes');
+    if (
+      (await this.accounts.countFailures(projectId, employeeCode, since)) >=
+      RUNTIME_LOGIN_MAX_FAILURES
+    )
+      throw new UnauthorizedException(
+        'Too many failed sign-ins; try again in 15 minutes',
+      );
     const account = await this.accounts.findByCode(projectId, employeeCode);
-    if (!account || !(await bcrypt.compare(dto.password, account.passwordHash))) {
-      await this.accounts.logEvent(projectId, { userId: account?.id, employeeCode, action: 'login_failed' });
+    if (
+      !account ||
+      !(await bcrypt.compare(dto.password, account.passwordHash))
+    ) {
+      await this.accounts.logEvent(projectId, {
+        userId: account?.id,
+        employeeCode,
+        action: 'login_failed',
+      });
       throw new UnauthorizedException('Invalid employee code or password');
     }
     if (account.status !== 'ACTIVE')
@@ -252,7 +294,9 @@ export class RuntimeAdminService {
       action: 'preview_login',
     });
     const { passwordHash: _, ...record } = account;
-    return serializeRuntimeAccount(record, { roles: await this.draftRoles(projectId) });
+    return serializeRuntimeAccount(record, {
+      roles: await this.draftRoles(projectId),
+    });
   }
 
   private async draftRoles(projectId: string): Promise<RuntimePolicyRole[]> {
@@ -276,7 +320,10 @@ export class RuntimeAdminService {
     });
   }
 
-  private async findRole(projectId: string, roleId: string): Promise<RoleRecord> {
+  private async findRole(
+    projectId: string,
+    roleId: string,
+  ): Promise<RoleRecord> {
     const role = await this.prisma.projectRuntimeRole.findFirst({
       where: { id: roleId, projectId },
       select: roleSelect,

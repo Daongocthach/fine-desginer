@@ -30,12 +30,18 @@ export class RuntimeAccountsService {
     ]);
     return {
       roles: policy.roles.map(({ id, code, name }) => ({ id, code, name })),
-      users: accounts.map((account) => serializeRuntimeAccount(account, policy)),
+      users: accounts.map((account) =>
+        serializeRuntimeAccount(account, policy),
+      ),
     };
   }
 
   /** Approve, lock, change the role of or reset the password of an account (not one's own). */
-  async update(viewer: RuntimeViewer, userId: string, dto: UpdateRuntimeAccountDto) {
+  async update(
+    viewer: RuntimeViewer,
+    userId: string,
+    dto: UpdateRuntimeAccountDto,
+  ) {
     assertPermission(viewer, 'users.manage');
     if (userId === viewer.userId)
       throw new ForbiddenException('You cannot change your own account here');
@@ -51,14 +57,22 @@ export class RuntimeAccountsService {
     // permission the manager lacks (else a password reset takes it over).
     const current = policy.roles.find((item) => item.id === target.roleId);
     if (!withinPermissions(viewer, current?.permissions ?? []))
-      throw new ForbiddenException('You cannot manage an account with more permissions than yours');
+      throw new ForbiddenException(
+        'You cannot manage an account with more permissions than yours',
+      );
     if (role && !withinPermissions(viewer, role.permissions))
-      throw new ForbiddenException('You cannot assign a role with more permissions than yours');
+      throw new ForbiddenException(
+        'You cannot assign a role with more permissions than yours',
+      );
     const account = await this.accounts.updateUser(viewer.projectId, userId, {
       roleId: dto.roleId,
       status: dto.status,
-      passwordHash: dto.password ? await bcrypt.hash(dto.password, 12) : undefined,
-      revokeTokens: Boolean(dto.password) || (dto.status !== undefined && dto.status !== 'ACTIVE'),
+      passwordHash: dto.password
+        ? await bcrypt.hash(dto.password, 12)
+        : undefined,
+      revokeTokens:
+        Boolean(dto.password) ||
+        (dto.status !== undefined && dto.status !== 'ACTIVE'),
     });
     if (!account) throw new NotFoundException('Runtime user not found');
     await this.accounts.logEvent(viewer.projectId, {
@@ -76,14 +90,24 @@ export class RuntimeAccountsService {
   }
 }
 
-function withinPermissions(viewer: RuntimeViewer, permissions: readonly string[]) {
-  return permissions.every((code) => (viewer.permissions as readonly string[]).includes(code));
+function withinPermissions(
+  viewer: RuntimeViewer,
+  permissions: readonly string[],
+) {
+  return permissions.every((code) =>
+    (viewer.permissions as readonly string[]).includes(code),
+  );
 }
 
-function assertPermission(viewer: RuntimeViewer, permission: 'users.view' | 'users.manage') {
+function assertPermission(
+  viewer: RuntimeViewer,
+  permission: 'users.view' | 'users.manage',
+) {
   // Managing implies seeing the list.
   const allowed =
     viewer.permissions.includes(permission) ||
-    (permission === 'users.view' && viewer.permissions.includes('users.manage'));
-  if (!allowed) throw new ForbiddenException('Your role cannot manage runtime accounts');
+    (permission === 'users.view' &&
+      viewer.permissions.includes('users.manage'));
+  if (!allowed)
+    throw new ForbiddenException('Your role cannot manage runtime accounts');
 }

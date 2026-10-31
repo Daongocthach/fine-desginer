@@ -19,7 +19,13 @@ export type RuntimePermission = (typeof RUNTIME_PERMISSIONS)[number];
 
 /** Roles every project starts with (system roles: renamable, not deletable). */
 export const DEFAULT_RUNTIME_ROLES = [
-  { code: 'VIEWER', name: 'Viewer', permissions: [], sortOrder: 10, isSystem: true },
+  {
+    code: 'VIEWER',
+    name: 'Viewer',
+    permissions: [],
+    sortOrder: 10,
+    isSystem: true,
+  },
   {
     code: 'OPERATOR',
     name: 'Operator',
@@ -43,8 +49,16 @@ export const DEFAULT_RUNTIME_ROLES = [
 }>;
 
 /** Token lifetimes a project may choose. */
-export const RUNTIME_ACCESS_TOKEN_TTL_MINUTES = { min: 1, max: 1440, default: 15 } as const;
-export const RUNTIME_REFRESH_TOKEN_TTL_DAYS = { min: 1, max: 365, default: 7 } as const;
+export const RUNTIME_ACCESS_TOKEN_TTL_MINUTES = {
+  min: 1,
+  max: 1440,
+  default: 15,
+} as const;
+export const RUNTIME_REFRESH_TOKEN_TTL_DAYS = {
+  min: 1,
+  max: 365,
+  default: 7,
+} as const;
 
 /** Failed sign-ins of one employee code within the window before sign-in is refused. */
 export const RUNTIME_LOGIN_MAX_FAILURES = 5;

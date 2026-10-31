@@ -139,7 +139,9 @@ export class RuntimeAccessService {
   /** Readable/writable tags of the viewer's role. */
   async tagAccess(
     viewer: RuntimeViewer,
-  ): Promise<Pick<RoleView, 'readableTagIds' | 'writableTagIds' | 'tagScopes'>> {
+  ): Promise<
+    Pick<RoleView, 'readableTagIds' | 'writableTagIds' | 'tagScopes'>
+  > {
     const publication = await this.releases
       .active(viewer.projectId)
       .catch(() => null);
@@ -385,8 +387,7 @@ export function buildRoleView(
       all.project?.defaultScreenId,
       loginScreenId,
       allowedScreens[0]?.id,
-    ].find((id): id is string => Boolean(id && allowedScreenIds.has(id))) ??
-    '';
+    ].find((id): id is string => Boolean(id && allowedScreenIds.has(id))) ?? '';
   const screens = new Map(
     (source.screens ?? []).map((screen) => [screen.id, screen]),
   );

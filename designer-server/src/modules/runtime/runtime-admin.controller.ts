@@ -100,7 +100,9 @@ export class RuntimeAdminController {
 
   @Get('users/organization')
   @ProjectAccess(ProjectPermission.ADMIN, 'project')
-  @ApiOperation({ summary: 'Departments and workshops already used by accounts' })
+  @ApiOperation({
+    summary: 'Departments and workshops already used by accounts',
+  })
   organization(@Param('projectId', ParseUUIDPipe) projectId: string) {
     return this.service.organization(projectId);
   }

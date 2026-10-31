@@ -106,12 +106,17 @@ export class RuntimeAuthService {
   }
 
   /** Self-registration. With approval required the account waits (PENDING) and no session is issued. */
-  async register(projectId: string, dto: RuntimeRegisterDto, metadata: RuntimeRequestMetadata) {
+  async register(
+    projectId: string,
+    dto: RuntimeRegisterDto,
+    metadata: RuntimeRequestMetadata,
+  ) {
     const policy = await this.policies.current(projectId);
     if (!policy.registration.allowed)
       throw new ForbiddenException('Registration is disabled for this project');
     const roleId = policy.registration.defaultRoleId;
-    if (!roleId) throw new ForbiddenException('The project has no runtime role');
+    if (!roleId)
+      throw new ForbiddenException('The project has no runtime role');
     const account = await this.accounts.createUser(projectId, {
       employeeCode: normalizeEmployeeCode(dto.employeeCode),
       passwordHash: await bcrypt.hash(dto.password, 12),
@@ -132,16 +137,28 @@ export class RuntimeAuthService {
     };
   }
 
-  async login(projectId: string, dto: RuntimeLoginDto, metadata: RuntimeRequestMetadata): Promise<RuntimeSession> {
+  async login(
+    projectId: string,
+    dto: RuntimeLoginDto,
+    metadata: RuntimeRequestMetadata,
+  ): Promise<RuntimeSession> {
     const policy = await this.policies.current(projectId);
     const employeeCode = normalizeEmployeeCode(dto.employeeCode);
     const since = new Date(Date.now() - RUNTIME_LOGIN_FAILURE_WINDOW_MS);
-    if ((await this.accounts.countFailures(projectId, employeeCode, since)) >= RUNTIME_LOGIN_MAX_FAILURES)
-      throw new UnauthorizedException('Too many failed sign-ins; try again in 15 minutes');
+    if (
+      (await this.accounts.countFailures(projectId, employeeCode, since)) >=
+      RUNTIME_LOGIN_MAX_FAILURES
+    )
+      throw new UnauthorizedException(
+        'Too many failed sign-ins; try again in 15 minutes',
+      );
 
     const account = await this.accounts.findByCode(projectId, employeeCode);
     // Always run bcrypt so response time does not reveal whether the account exists.
-    const passwordMatches = await bcrypt.compare(dto.password, account?.passwordHash ?? DUMMY_PASSWORD_HASH);
+    const passwordMatches = await bcrypt.compare(
+      dto.password,
+      account?.passwordHash ?? DUMMY_PASSWORD_HASH,
+    );
     if (!account || !passwordMatches) {
       await this.accounts.logEvent(projectId, {
         userId: account?.id,
@@ -152,8 +169,10 @@ export class RuntimeAuthService {
       throw new UnauthorizedException('Invalid employee code or password');
     }
     // Status is only revealed after the password matched.
-    if (account.status === 'PENDING') throw new ForbiddenException('Account is waiting for approval');
-    if (account.status !== 'ACTIVE') throw new ForbiddenException('Account is locked');
+    if (account.status === 'PENDING')
+      throw new ForbiddenException('Account is waiting for approval');
+    if (account.status !== 'ACTIVE')
+      throw new ForbiddenException('Account is locked');
 
     await this.accounts.pruneTokens(projectId, account.id);
     await this.accounts.logEvent(projectId, {
@@ -167,25 +186,41 @@ export class RuntimeAuthService {
   }
 
   /** Rotates the refresh token. Each refresh extends the session by the refresh lifetime. */
-  async refresh(projectId: string, rawRefreshToken: string): Promise<RuntimeSession> {
-    const stored = await this.accounts.findRefreshToken(projectId, hashToken(rawRefreshToken));
+  async refresh(
+    projectId: string,
+    rawRefreshToken: string,
+  ): Promise<RuntimeSession> {
+    const stored = await this.accounts.findRefreshToken(
+      projectId,
+      hashToken(rawRefreshToken),
+    );
     if (!stored) throw new UnauthorizedException('Invalid refresh token');
     if (stored.usedAt) {
       await this.accounts.deleteTokenFamily(projectId, stored.familyId);
       throw new UnauthorizedException('Refresh token reuse detected');
     }
     const account = await this.accounts.findById(projectId, stored.userId);
-    if (stored.expiresAt <= new Date() || !account || account.status !== 'ACTIVE') {
+    if (
+      stored.expiresAt <= new Date() ||
+      !account ||
+      account.status !== 'ACTIVE'
+    ) {
       await this.accounts.deleteTokenFamily(projectId, stored.familyId);
       throw new UnauthorizedException('Refresh session expired or revoked');
     }
     const policy = await this.policies.current(projectId);
     const next = generateRefreshToken();
     const consumed = await this.accounts.transaction(async (db) => {
-      if (!(await this.accounts.consumeRefreshToken(projectId, stored.id, db))) return false;
+      if (!(await this.accounts.consumeRefreshToken(projectId, stored.id, db)))
+        return false;
       await this.accounts.insertRefreshToken(
         projectId,
-        { userId: account.id, familyId: stored.familyId, tokenHash: hashToken(next), expiresAt: refreshExpiry(policy) },
+        {
+          userId: account.id,
+          familyId: stored.familyId,
+          tokenHash: hashToken(next),
+          expiresAt: refreshExpiry(policy),
+        },
         db,
       );
       return true;
@@ -204,19 +239,28 @@ export class RuntimeAuthService {
 
   async logout(projectId: string, rawRefreshToken?: string) {
     if (!rawRefreshToken) return;
-    const stored = await this.accounts.findRefreshToken(projectId, hashToken(rawRefreshToken));
-    if (stored) await this.accounts.deleteTokenFamily(projectId, stored.familyId);
+    const stored = await this.accounts.findRefreshToken(
+      projectId,
+      hashToken(rawRefreshToken),
+    );
+    if (stored)
+      await this.accounts.deleteTokenFamily(projectId, stored.familyId);
   }
 
   /** Verifies a runtime access token; undefined when it is not a valid runtime token. */
-  async verifyAccessToken(token: string): Promise<RuntimeJwtPayload | undefined> {
+  async verifyAccessToken(
+    token: string,
+  ): Promise<RuntimeJwtPayload | undefined> {
     try {
       const payload = await this.jwt.verifyAsync<RuntimeJwtPayload>(token, {
         secret: this.config.getOrThrow<string>('JWT_SECRET'),
         issuer: RUNTIME_JWT_ISSUER,
         audience: RUNTIME_JWT_AUDIENCE,
       });
-      return payload.typ === 'runtime' && payload.pid && payload.sub && Number.isInteger(payload.tv)
+      return payload.typ === 'runtime' &&
+        payload.pid &&
+        payload.sub &&
+        Number.isInteger(payload.tv)
         ? payload
         : undefined;
     } catch {
@@ -228,11 +272,17 @@ export class RuntimeAuthService {
    * The account behind a verified token, read on every request so locking the
    * account, a new password or deleting it takes effect at once.
    */
-  async tokenAccount(payload: RuntimeJwtPayload): Promise<RuntimeAccount | undefined> {
+  async tokenAccount(
+    payload: RuntimeJwtPayload,
+  ): Promise<RuntimeAccount | undefined> {
     const account = await this.accounts
       .findById(payload.pid, payload.sub)
       .catch(() => undefined);
-    return account && account.status === 'ACTIVE' && account.tokenVersion === payload.tv ? account : undefined;
+    return account &&
+      account.status === 'ACTIVE' &&
+      account.tokenVersion === payload.tv
+      ? account
+      : undefined;
   }
 
   private async issue(
@@ -256,7 +306,11 @@ export class RuntimeAuthService {
     };
   }
 
-  private issueAccessToken(projectId: string, account: RuntimeAccount, policy: RuntimeAccessPolicy) {
+  private issueAccessToken(
+    projectId: string,
+    account: RuntimeAccount,
+    policy: RuntimeAccessPolicy,
+  ) {
     const payload: Omit<RuntimeJwtPayload, 'exp'> & { jti: string } = {
       sub: account.id,
       pid: projectId,
@@ -285,12 +339,21 @@ export function serializeRuntimeAccount(
     status: account.status,
     createdAt: account.createdAt,
     roleId: account.roleId,
-    role: role ? { id: role.id, code: role.code, name: role.name, permissions: role.permissions } : null,
+    role: role
+      ? {
+          id: role.id,
+          code: role.code,
+          name: role.name,
+          permissions: role.permissions,
+        }
+      : null,
   };
 }
 
 function refreshExpiry(policy: RuntimeAccessPolicy): Date {
-  return new Date(Date.now() + policy.tokens.refreshTtlDays * 24 * 60 * 60 * 1000);
+  return new Date(
+    Date.now() + policy.tokens.refreshTtlDays * 24 * 60 * 60 * 1000,
+  );
 }
 
 function generateRefreshToken() {

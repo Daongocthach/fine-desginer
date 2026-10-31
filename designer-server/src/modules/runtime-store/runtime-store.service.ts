@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  OnApplicationBootstrap,
-} from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { dropRuntimeSchema, migrateRuntimeSchema } from './runtime-schema';
@@ -42,13 +38,20 @@ export class RuntimeStoreService implements OnApplicationBootstrap {
       }
     }
     if (failed)
-      this.logger.warn(`${failed}/${projects.length} runtime schemas are not up to date`);
+      this.logger.warn(
+        `${failed}/${projects.length} runtime schemas are not up to date`,
+      );
   }
 
   /** Creates or migrates the project schema, in `tx` when given (project creation, import). */
-  async ensure(projectId: string, tx?: Prisma.TransactionClient): Promise<void> {
+  async ensure(
+    projectId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
     if (tx) return migrateRuntimeSchema(tx, projectId);
-    await this.prisma.$transaction((client) => migrateRuntimeSchema(client, projectId));
+    await this.prisma.$transaction((client) =>
+      migrateRuntimeSchema(client, projectId),
+    );
   }
 
   async drop(projectId: string, tx?: Prisma.TransactionClient): Promise<void> {

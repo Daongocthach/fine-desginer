@@ -121,7 +121,10 @@ describe('buildRoleView', () => {
           widget('tag-alarms', { type: 'ALARM_LIST', config: {} }),
           widget('alarms', {
             type: 'ALARM_LIST',
-            config: { source: 'server', access: { allowedRoleIds: [OPERATOR] } },
+            config: {
+              source: 'server',
+              access: { allowedRoleIds: [OPERATOR] },
+            },
           }),
         ],
       },
@@ -318,11 +321,14 @@ describe('tag list tables', () => {
       tag: { findMany, count },
       $transaction: (queries: Promise<unknown>[]) => Promise.all(queries),
     } as unknown as PrismaService;
-    return { access: new RuntimeAccessService(
+    return {
+      access: new RuntimeAccessService(
         releases,
         prisma,
         {} as DatabaseQueryService,
-      ), findMany };
+      ),
+      findMany,
+    };
   }
   const viewer = (roleId: string | null) =>
     ({ projectId: PROJECT, roleId, role: null }) as unknown as RuntimeViewer;
@@ -428,13 +434,35 @@ describe('screen access', () => {
     format: 2,
     project: { id: 'project', defaultScreenId: ADMIN_SCREEN },
     screens: [
-      { id: ADMIN_SCREEN, width: 800, height: 600, config: { access: { allowedRoleIds: [OPERATOR] } } },
+      {
+        id: ADMIN_SCREEN,
+        width: 800,
+        height: 600,
+        config: { access: { allowedRoleIds: [OPERATOR] } },
+      },
       { id: MAIN, width: 800, height: 600, config: {} },
-      { id: LINE, width: 800, height: 600, config: { access: { allowedRoleIds: [OPERATOR, VIEWER] } } },
+      {
+        id: LINE,
+        width: 800,
+        height: 600,
+        config: { access: { allowedRoleIds: [OPERATOR, VIEWER] } },
+      },
     ],
     widgetsByScreen: {
-      [ADMIN_SCREEN]: [widget('secret', { bindings: [{ property: 'text', tagId: TAG_PANEL, bindingType: 'READ' }] })],
-      [MAIN]: [widget('value', { bindings: [{ property: 'text', tagId: TAG_READ, bindingType: 'READ' }] })],
+      [ADMIN_SCREEN]: [
+        widget('secret', {
+          bindings: [
+            { property: 'text', tagId: TAG_PANEL, bindingType: 'READ' },
+          ],
+        }),
+      ],
+      [MAIN]: [
+        widget('value', {
+          bindings: [
+            { property: 'text', tagId: TAG_READ, bindingType: 'READ' },
+          ],
+        }),
+      ],
       [LINE]: [],
     },
     eventHandlers: [
@@ -451,13 +479,18 @@ describe('screen access', () => {
     runtimeAccess?: unknown;
   };
   const filtered = (roleId: string | null, startup: string | null = null) =>
-    buildRoleView('release', snapshot, roleId, startup).snapshot as unknown as Filtered;
+    buildRoleView('release', snapshot, roleId, startup)
+      .snapshot as unknown as Filtered;
 
   it('removes the screens of other roles with their widgets, tags and handlers', () => {
     const view = filtered(VIEWER);
     expect(view.screens.map((screen) => screen.id)).toEqual([MAIN, LINE]);
-    expect(Object.keys(view.widgetsByScreen).sort()).toEqual([LINE, MAIN].sort());
-    expect(view.eventHandlers).toEqual([expect.objectContaining({ screenId: null })]);
+    expect(Object.keys(view.widgetsByScreen).sort()).toEqual(
+      [LINE, MAIN].sort(),
+    );
+    expect(view.eventHandlers).toEqual([
+      expect.objectContaining({ screenId: null }),
+    ]);
     const tags = buildRoleView('release', snapshot, VIEWER).readableTagIds;
     expect(tags.has(TAG_READ)).toBe(true);
     expect(tags.has(TAG_PANEL)).toBe(false);
@@ -476,11 +509,17 @@ describe('screen access', () => {
 
   it('has no startup screen when the role may open none', () => {
     const only = {
-      screens: [{ id: ADMIN_SCREEN, config: { access: { allowedRoleIds: [OPERATOR] } } }],
+      screens: [
+        {
+          id: ADMIN_SCREEN,
+          config: { access: { allowedRoleIds: [OPERATOR] } },
+        },
+      ],
       widgetsByScreen: { [ADMIN_SCREEN]: [] },
       project: { defaultScreenId: ADMIN_SCREEN },
     } as unknown as Prisma.JsonValue;
-    const view = buildRoleView('release', only, VIEWER).snapshot as unknown as Filtered;
+    const view = buildRoleView('release', only, VIEWER)
+      .snapshot as unknown as Filtered;
     expect(view.screens).toEqual([]);
     expect(view.project.defaultScreenId).toBe('');
   });
@@ -499,12 +538,20 @@ describe('sign-in screen', () => {
     runtimeAccess: { loginScreenId: LOGIN },
   } as unknown as Prisma.JsonValue;
   const project = (roleId: string | null) =>
-    (buildRoleView('release', snapshot, roleId).snapshot as unknown as {
-      project: { defaultScreenId: string; loginScreenId: string | null };
-    }).project;
+    (
+      buildRoleView('release', snapshot, roleId).snapshot as unknown as {
+        project: { defaultScreenId: string; loginScreenId: string | null };
+      }
+    ).project;
 
   it('opens the sign-in screen for viewers who may not open the startup screen', () => {
-    expect(project(null)).toMatchObject({ defaultScreenId: LOGIN, loginScreenId: LOGIN });
-    expect(project(OPERATOR)).toMatchObject({ defaultScreenId: PLANT, loginScreenId: LOGIN });
+    expect(project(null)).toMatchObject({
+      defaultScreenId: LOGIN,
+      loginScreenId: LOGIN,
+    });
+    expect(project(OPERATOR)).toMatchObject({
+      defaultScreenId: PLANT,
+      loginScreenId: LOGIN,
+    });
   });
 });

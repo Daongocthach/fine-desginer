@@ -194,7 +194,8 @@ export function dataTableScope(row: {
     return undefined;
   if (typeof query !== 'string' || !query.trim()) return undefined;
   const maxRows =
-    typeof config.dataMaxRows === 'number' && Number.isInteger(config.dataMaxRows)
+    typeof config.dataMaxRows === 'number' &&
+    Number.isInteger(config.dataMaxRows)
       ? config.dataMaxRows
       : undefined;
   return { connectionId, query, ...(maxRows ? { maxRows } : {}) };

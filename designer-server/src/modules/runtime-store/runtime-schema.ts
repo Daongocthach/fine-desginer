@@ -74,17 +74,26 @@ export const RUNTIME_SCHEMA_MIGRATIONS: ReadonlyArray<{
 export const RUNTIME_SCHEMA_VERSION =
   RUNTIME_SCHEMA_MIGRATIONS[RUNTIME_SCHEMA_MIGRATIONS.length - 1].version;
 
-type Db = Pick<Prisma.TransactionClient, '$executeRawUnsafe' | '$queryRawUnsafe'>;
+type Db = Pick<
+  Prisma.TransactionClient,
+  '$executeRawUnsafe' | '$queryRawUnsafe'
+>;
 
 /**
  * Creates the project schema if needed and applies the missing migrations.
  * Run inside a transaction: the advisory lock serializes concurrent callers
  * (several API instances starting at once).
  */
-export async function migrateRuntimeSchema(db: Db, projectId: string): Promise<void> {
+export async function migrateRuntimeSchema(
+  db: Db,
+  projectId: string,
+): Promise<void> {
   const name = runtimeSchemaName(projectId);
   const s = `"${name}"`;
-  await db.$executeRawUnsafe('SELECT pg_advisory_xact_lock(hashtext($1))', name);
+  await db.$executeRawUnsafe(
+    'SELECT pg_advisory_xact_lock(hashtext($1))',
+    name,
+  );
   await db.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS ${s}`);
   await db.$executeRawUnsafe(
     `CREATE TABLE IF NOT EXISTS ${s}."_schema_migrations" (
@@ -108,7 +117,10 @@ export async function migrateRuntimeSchema(db: Db, projectId: string): Promise<v
 }
 
 /** Drops the project schema with every runtime account and token. */
-export async function dropRuntimeSchema(db: Db, projectId: string): Promise<void> {
+export async function dropRuntimeSchema(
+  db: Db,
+  projectId: string,
+): Promise<void> {
   await db.$executeRawUnsafe(
     `DROP SCHEMA IF EXISTS "${runtimeSchemaName(projectId)}" CASCADE`,
   );

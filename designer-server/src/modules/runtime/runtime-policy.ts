@@ -35,7 +35,9 @@ export class RuntimePolicyService {
     return published ?? buildRuntimeAccessPolicy(this.prisma, projectId);
   }
 
-  private async published(releaseId: string): Promise<RuntimeAccessPolicy | null> {
+  private async published(
+    releaseId: string,
+  ): Promise<RuntimeAccessPolicy | null> {
     if (this.cache.has(releaseId)) return this.cache.get(releaseId) ?? null;
     const rows = await this.prisma.$queryRaw<Array<{ access: unknown }>>`
       SELECT "snapshot" -> 'runtimeAccess' AS "access" FROM "project_publications" WHERE "id" = ${releaseId}::uuid`;

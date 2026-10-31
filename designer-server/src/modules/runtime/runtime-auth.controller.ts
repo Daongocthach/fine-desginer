@@ -127,7 +127,9 @@ export class RuntimeAuthController {
   @Post('auth/logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'End the current runtime session (its refresh token family)' })
+  @ApiOperation({
+    summary: 'End the current runtime session (its refresh token family)',
+  })
   async logout(
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Req() request: Request,

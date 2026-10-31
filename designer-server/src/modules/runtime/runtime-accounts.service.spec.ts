@@ -6,9 +6,27 @@ import type { RuntimeViewer } from './runtime-viewer.interface';
 
 const PROJECT = '00000000-0000-4000-8000-000000000001';
 const roles = [
-  { id: 'viewer', code: 'VIEWER', name: 'Viewer', permissions: [], startupScreenId: null },
-  { id: 'supervisor', code: 'SUP', name: 'Supervisor', permissions: ['alarms.ack', 'users.view', 'users.manage'], startupScreenId: null },
-  { id: 'engineer', code: 'ENG', name: 'Engineer', permissions: ['tags.write', 'alarms.ack', 'users.manage'], startupScreenId: null },
+  {
+    id: 'viewer',
+    code: 'VIEWER',
+    name: 'Viewer',
+    permissions: [],
+    startupScreenId: null,
+  },
+  {
+    id: 'supervisor',
+    code: 'SUP',
+    name: 'Supervisor',
+    permissions: ['alarms.ack', 'users.view', 'users.manage'],
+    startupScreenId: null,
+  },
+  {
+    id: 'engineer',
+    code: 'ENG',
+    name: 'Engineer',
+    permissions: ['tags.write', 'alarms.ack', 'users.manage'],
+    startupScreenId: null,
+  },
 ];
 
 function setup(targetRoleId: string) {

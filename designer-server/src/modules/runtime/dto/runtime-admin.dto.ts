@@ -44,7 +44,9 @@ export class UpdateRuntimeSettingsDto {
   @IsBoolean()
   allowRegister?: boolean;
 
-  @ApiPropertyOptional({ description: 'Self-registered accounts wait for approval.' })
+  @ApiPropertyOptional({
+    description: 'Self-registered accounts wait for approval.',
+  })
   @IsOptional()
   @IsBoolean()
   requireApproval?: boolean;
@@ -225,7 +227,8 @@ export class UpdateRuntimeUserDto {
 
   @ApiPropertyOptional({
     enum: RUNTIME_ACCOUNT_STATUSES,
-    description: 'PENDING → ACTIVE approves; LOCKED signs the account out everywhere.',
+    description:
+      'PENDING → ACTIVE approves; LOCKED signs the account out everywhere.',
   })
   @IsOptional()
   @IsIn(RUNTIME_ACCOUNT_STATUSES)
