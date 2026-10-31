@@ -114,7 +114,16 @@ describe('retired equipment migration', () => {
     ).toBeDefined();
   });
   it('covers every retired basic type', () => {
-    expect(RETIRED_BASIC_TYPES).toHaveLength(11);
+    expect(RETIRED_BASIC_TYPES).toHaveLength(12);
+    expect(
+      migrateRetiredEquipment({
+        type: 'OPC_UA_DASHBOARD',
+        config: { title: 'Live' },
+      }),
+    ).toMatchObject({
+      type: 'TAG_TABLE',
+      config: { title: 'Live', rowSource: 'tags', pageSize: 20 },
+    });
   });
   it('points component references of basic types at the kept type', () => {
     const next = migrateEquipmentDocument({

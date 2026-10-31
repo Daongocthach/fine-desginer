@@ -2,7 +2,7 @@
  * Script thiết lập Project "OPC UA Live Dashboard - 1000 Tags"
  * - Tạo Project riêng: "OPC UA Live Dashboard - 1000 Tags"
  * - Tạo Datasource test riêng: "OPC UA Simulator - 1000 Tags" trỏ tới simulator 4840
- * - Tạo WidgetDefinition 'OPC_UA_DASHBOARD'
+ * - Tạo WidgetDefinition 'TAG_TABLE'
  * - Tạo 1.000 tag riêng biệt tương ứng với NodeId ns=1;s=Live.Tag0001 -> Live.Tag1000
  *   - 700 Float: Tag0001 - Tag0700
  *   - 200 Boolean: Tag0701 - Tag0900
@@ -12,8 +12,8 @@
  *   - Khu vực B: Tag0335 - Tag0667 (333 tag)
  *   - Khu vực C: Tag0668 - Tag1000 (333 tag)
  * - Tạo Screen startup "Live Dashboard" (1920x1080)
- * - Tạo Widget 'OPC_UA_DASHBOARD' toàn màn hình
- * - Gắn 1.000 bindings đọc từ 1.000 tag
+ * - Tạo Widget 'TAG_TABLE' toàn màn hình
+ * - TAG_TABLE phân trang, chỉ subscribe các tag của trang đang xem
  * - Đảm bảo IDEMPOTENT: chạy lại không nhân đôi Project / Datasource / Tag / Bindings.
  */
 
@@ -24,7 +24,7 @@ const PROJECT_NAME = 'OPC UA Live Dashboard - 1000 Tags';
 const PROJECT_CODE = 'PRJ-OPCUA-1000';
 const DATASOURCE_NAME = 'OPC UA Simulator - 1000 Tags';
 const DATASOURCE_EXTERNAL_ID = 'opcua-simulator-1000';
-const WIDGET_DEF_TYPE = 'OPC_UA_DASHBOARD';
+const WIDGET_DEF_TYPE = 'TAG_TABLE';
 
 function getTagDetails(i) {
   const padIndex = String(i).padStart(4, '0');
@@ -131,20 +131,15 @@ async function main() {
     throw new Error('Admin user không tồn tại trong DB.');
   }
 
-  // 2. Tìm hoặc tạo WidgetDefinition 'OPC_UA_DASHBOARD'
+  // 2. Tìm hoặc tạo WidgetDefinition 'TAG_TABLE'
   await prisma.widgetDefinition.upsert({
     where: { type: WIDGET_DEF_TYPE },
-    update: {
-      name: 'OPC UA Live Dashboard',
-      category: 'DATA',
-      defaultWidth: 1920,
-      defaultHeight: 1080,
-    },
+    update: {},
     create: {
       type: WIDGET_DEF_TYPE,
-      name: 'OPC UA Live Dashboard',
+      name: 'Tag Table',
       category: 'DATA',
-      description: '3-Tab Live HMI Dashboard for 1,000 OPC UA Tags',
+      description: 'Paginated tag table for OPC UA sample projects',
       icon: 'layout-dashboard',
       defaultWidth: 1920,
       defaultHeight: 1080,
@@ -331,7 +326,10 @@ async function main() {
         zIndex: 1,
         config: {
           title: PROJECT_NAME,
-          refreshRateMs: 2000,
+          rowSource: 'tags',
+          tagColumns: ['name', 'value', 'quality', 'updatedAt'],
+          tagDatasourceId: datasource.id,
+          pageSize: 20,
         },
       },
     });
@@ -340,41 +338,7 @@ async function main() {
     console.log(`✓ Tái sử dụng Widget: ${widget.name} (${widget.id})`);
   }
 
-  // 8. Kiểm tra và tạo 1.000 Bindings cho Widget
-  const existingBindings = await prisma.widgetBinding.findMany({
-    where: { widgetId: widget.id },
-    select: { id: true, tagId: true, property: true },
-  });
-  const boundTagIds = new Set(existingBindings.map((b) => b.tagId));
-  console.log(`Số bindings hiện có trên widget: ${existingBindings.length}/1000`);
-
-  const bindingsToCreate = [];
-  for (let i = 0; i < allTags.length; i++) {
-    const tag = allTags[i];
-    if (!boundTagIds.has(tag.id)) {
-      bindingsToCreate.push({
-        widgetId: widget.id,
-        tagId: tag.id,
-        property: `tag_${String(i + 1).padStart(4, '0')}`,
-        bindingType: 'READ',
-        config: {},
-      });
-    }
-  }
-
-  if (bindingsToCreate.length > 0) {
-    console.log(`Đang tạo thêm ${bindingsToCreate.length} bindings mới...`);
-    for (let b = 0; b < bindingsToCreate.length; b += 500) {
-      const batch = bindingsToCreate.slice(b, b + 500);
-      await prisma.widgetBinding.createMany({ data: batch });
-    }
-    console.log(`✓ Đã tạo đủ ${bindingsToCreate.length} bindings.`);
-  }
-
-  const finalBindingsCount = await prisma.widgetBinding.count({
-    where: { widgetId: widget.id },
-  });
-  console.log(`✓ Tổng số bindings trên widget: ${finalBindingsCount}`);
+  // Tag-list mode subscribes only to the visible page; no per-tag bindings.
 
   console.log('\n======================================================');
   console.log('HOÀN THÀNH THIẾT LẬP DỮ LIỆU THÀNH CÔNG!');

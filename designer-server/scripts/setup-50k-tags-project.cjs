@@ -265,13 +265,13 @@ async function main() {
   }
 
   let widget = await prisma.widget.findFirst({
-    where: { screenId: screen.id, type: 'OPC_UA_DASHBOARD' },
+    where: { screenId: screen.id, type: 'TAG_TABLE' },
   });
   if (!widget) {
     widget = await prisma.widget.create({
       data: {
         screenId: screen.id,
-        type: 'OPC_UA_DASHBOARD',
+        type: 'TAG_TABLE',
         name: 'Bảng Giám Sát 50.000 Tags',
         x: 0,
         y: 0,
@@ -280,13 +280,16 @@ async function main() {
         zIndex: 1,
         config: {
           title: 'Bảng Giám Sát 50.000 Tags OPC UA',
-          refreshRateMs: 1000,
+          rowSource: 'tags',
+          tagColumns: ['name', 'value', 'quality', 'updatedAt'],
+          tagDatasourceId: datasource.id,
+          pageSize: 20,
         },
       },
     });
-    console.log(`✓ Đã tạo Widget 'OPC_UA_DASHBOARD' trên màn hình ${screen.name} (${widget.id})`);
+    console.log(`✓ Đã tạo Widget 'TAG_TABLE' trên màn hình ${screen.name} (${widget.id})`);
   } else {
-    console.log(`✓ Widget 'OPC_UA_DASHBOARD' đã có sẵn trên màn hình ${screen.name}`);
+    console.log(`✓ Widget 'TAG_TABLE' đã có sẵn trên màn hình ${screen.name}`);
   }
 
   // 4. Kiểm tra số lượng tag hiện có

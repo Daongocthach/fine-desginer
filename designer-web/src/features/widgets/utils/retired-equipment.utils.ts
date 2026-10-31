@@ -24,6 +24,7 @@ export const RETIRED_EQUIPMENT_TYPES = [
   'LINEAR_GAUGE',
   'DURATION_DISPLAY',
   'QUALITY_DISPLAY',
+  'OPC_UA_DASHBOARD',
 ] as const
 const ICONS: Record<string, string> = {
   MOTOR: 'cog',
@@ -38,6 +39,10 @@ const ICONS: Record<string, string> = {
 type Config = Record<string, unknown>
 /** Retired basic widgets: replacement type and the config keys written over the original. */
 const BASIC_WIDGETS: Record<string, { type: string; overrides: (original: Config) => Config }> = {
+  OPC_UA_DASHBOARD: {
+    type: 'TAG_TABLE',
+    overrides: () => ({ rowSource: 'tags', tagColumns: ['name', 'value', 'quality', 'updatedAt'], pageSize: 20 }),
+  },
   IMAGE_CHANGER: { type: 'IMAGE', overrides: () => ({}) },
   TEXT_INPUT: { type: 'INPUT', overrides: () => ({ inputType: 'text' }) },
   NUMERIC_INPUT: { type: 'INPUT', overrides: () => ({ inputType: 'number' }) },

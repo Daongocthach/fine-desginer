@@ -32,7 +32,6 @@ export type WidgetType =
   | 'PUSH_BUTTON'
   | 'ALARM_INFO'
   | 'LANGUAGE_SELECTOR'
-  | 'OPC_UA_DASHBOARD'
   | 'DATETIME'
   | 'MODEL_3D'
   | 'text'

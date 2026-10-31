@@ -92,9 +92,7 @@ const LEGACY_LONG_FILES = [
   'src/features/widgets/components/DashboardWidgets.tsx',
   'src/features/widgets/components/DataWidgets.tsx',
   'src/features/widgets/components/LineChartWidget.tsx',
-  'src/features/widgets/components/OpcUaDashboardWidget.tsx',
   'src/features/widgets/utils/tag-table.utils.ts',
-  'src/pages/ScadaDemoPage.tsx',
 ]
 
 export default tseslint.config(

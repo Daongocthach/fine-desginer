@@ -75,7 +75,7 @@ Các tính năng dưới đây dùng chung cho Designer, Preview và Runtime. Ph
 - **Bảo mật**:
   - `ALLOW_REGISTRATION` (mặc định tắt ở production; trang đăng nhập ẩn link đăng ký).
   - Khoá đăng nhập 15 phút sau `LOGIN_MAX_FAILURES` lần sai (tài khoản designer). Tài khoản runtime có giới hạn riêng: 5 lần sai trong 15 phút theo mã nhân viên (`RUNTIME_LOGIN_MAX_FAILURES`, hằng số).
-  - `/scada-demo` chỉ còn cho người đã đăng nhập.
+  - Trang `/scada-demo` đã được loại bỏ; dùng widget SCADA trong Designer.
 - **Lưu trữ**: `HISTORY_RETENTION_DAYS`, `ALARM_RETENTION_DAYS`, `AUDIT_RETENTION_DAYS` (dọn mỗi giờ).
 - **Migration**: Prisma `20261020000000_alarms_history_audit` = `database/migrations/036_alarms_history_audit.sql`.
 - **Thay biến toàn dự án**: `POST /api/projects/:id/tag-usages/replace` (nút trong Tra cứu biến). Component liên kết có nút cập nhật trên các màn hình khác.
@@ -85,3 +85,18 @@ Các tính năng dưới đây dùng chung cho Designer, Preview và Runtime. Ph
 - Lịch sử dùng bảng PostgreSQL thường (không phải TimescaleDB). Với hàng nghìn biến ghi mỗi giây, nên cân nhắc partition hoặc TimescaleDB.
 - Báo động chỉ chạy khi dự án RUNNING; dừng dự án sẽ đóng các báo động đang mở.
 - Chưa gửi thông báo ra ngoài (email/SMS) và chưa có báo cáo in sẵn.
+
+
+## Lưu thiết kế màn hình
+
+`ScreenDocument` là dữ liệu thiết kế chính. API `/screens/:id/design` vẫn nhận
+widget-list từ Designer/AI để tương thích, nhưng chuyển payload thành document,
+lưu revision, rồi dùng chung projection với `/screens/:id/document` để cập nhật
+`widgets`, `widget_bindings`, `widget_actions` trong cùng transaction. Widget còn
+tồn tại được update tại chỗ để giữ bản dịch; chỉ widget bị loại mới bị xoá.
+`designVersion` bảo vệ client widget-list, `revision` bảo vệ client document.
+Chuyển đổi từ widget rows khi chưa có document chỉ phục vụ dữ liệu cũ và migration.
+
+Dashboard OPC UA đặc thù được thay bằng `TAG_TABLE` với `rowSource: 'tags'` và phân
+trang. Type cũ được chuyển đổi khi đọc/import; URL dashboard cũ mở Designer của
+project tương ứng. Các script tạo dự án mẫu dùng widget chuẩn này.

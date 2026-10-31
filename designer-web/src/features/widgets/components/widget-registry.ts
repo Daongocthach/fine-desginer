@@ -23,7 +23,6 @@ import {
 import { AlarmInfoWidget, AlarmListWidget, TagTableWidget } from './DataWidgets'
 import { DataTableWidget } from './DataTableWidget'
 import { LanguageSelectorWidget } from './LanguageSelectorWidget'
-import { OpcUaDashboardWidget } from './OpcUaDashboardWidget'
 import { PopupWidget } from './PopupWidget'
 import type { WidgetComponent } from '../types'
 
@@ -78,7 +77,6 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   TAG_TABLE: TagTableWidget,
   DATA_TABLE: DataTableWidget,
   MODEL_3D: Model3DWidget,
-  OPC_UA_DASHBOARD: OpcUaDashboardWidget,
 }
 
 export function getWidgetComponent(type: string): WidgetComponent | undefined {

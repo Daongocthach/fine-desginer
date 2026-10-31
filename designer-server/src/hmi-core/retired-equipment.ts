@@ -23,6 +23,14 @@ const BASIC_TARGETS: Record<
     config: (original: Record<string, unknown>) => Record<string, unknown>;
   }
 > = {
+  OPC_UA_DASHBOARD: {
+    type: 'TAG_TABLE',
+    config: () => ({
+      rowSource: 'tags',
+      tagColumns: ['name', 'value', 'quality', 'updatedAt'],
+      pageSize: 20,
+    }),
+  },
   IMAGE_CHANGER: { type: 'IMAGE', config: () => ({}) },
   TEXT_INPUT: { type: 'INPUT', config: () => ({ inputType: 'text' }) },
   NUMERIC_INPUT: { type: 'INPUT', config: () => ({ inputType: 'number' }) },

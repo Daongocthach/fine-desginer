@@ -47,7 +47,6 @@ Dùng npm theo quy ước package. Không đổi lockfile trong thay đổi tài
 | `/system-health`, `/profile`, `/settings`                                                               | Hệ thống, hồ sơ, cài đặt           |
 | `/settings/help`, `/settings/feedback`, `/settings/terms`, `/settings/privacy`, `/settings/device-info` | Các trang hỗ trợ/cài đặt           |
 | `/settings/access-tokens`                                                                               | Personal access token (MCP)        |
-| `/scada-demo`                                                                                           | Trang demo SCADA (cần đăng nhập)   |
 | `/api-docs`                                                                                             | Placeholder                        |
 
 `/`, `/dashboard`, `/connections` và `/projects/:projectId/data-sources` chuyển về `/projects`; kết nối truyền thông nằm trong tab Communication của designer theo từng dự án. Quyền route xem tại [router.tsx](src/app/router.tsx); kiểm tra quyền thật vẫn nằm ở server.

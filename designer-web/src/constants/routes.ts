@@ -20,7 +20,6 @@ export const ROUTES = {
   deviceInfo: '/settings/device-info',
   accessTokens: '/settings/access-tokens',
   profile: '/profile',
-  scadaDemo: '/scada-demo',
 } as const
 
 /** Route patterns registered in the router. */
@@ -39,7 +38,6 @@ export const ROUTE_PATTERNS = {
 /** Builders for routes with parameters. */
 export const paths = {
   project: (projectId: string) => `/projects/${projectId}`,
-  projectDashboard: (projectId: string) => `/projects/${projectId}/dashboard`,
   projectDatabase: (projectId: string) => `/projects/${projectId}/database`,
   designer: (screenId: string) => `/designer/${screenId}`,
   preview: (screenId: string) => `/preview/${screenId}`,

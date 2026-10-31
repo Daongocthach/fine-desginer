@@ -13,7 +13,6 @@ const accessTokensPage = lazy(() => import('@/pages/AccessTokensPage'))
 const feedbackPage = lazy(() => import('@/pages/FeedbackPage'))
 const helpCenterPage = lazy(() => import('@/pages/HelpCenterPage'))
 const legalDocumentPage = lazy(() => import('@/pages/LegalDocumentPage'))
-const liveDashboardPage = lazy(() => import('@/pages/LiveDashboardPage'))
 const loginPage = lazy(() => import('@/pages/LoginPage'))
 const newProjectPage = lazy(() => import('@/pages/NewProjectPage'))
 const notFoundPage = lazy(() => import('@/pages/NotFoundPage'))
@@ -31,7 +30,6 @@ const screenManagerPage = lazy(() => import('@/pages/ScreenManagerPage'))
 const settingsPage = lazy(() => import('@/pages/SettingsPage'))
 const systemHealthPage = lazy(() => import('@/pages/SystemHealthPage'))
 const usersPage = lazy(() => import('@/pages/UsersPage'))
-const scadaDemoPage = lazy(() => import('@/pages/ScadaDemoPage'))
 
 function lazyRoute<TProps extends object>(Page: LazyExoticComponent<ComponentType<TProps>>, props: TProps) {
   return (
@@ -61,7 +59,7 @@ export const router = createBrowserRouter([
             element: <PermissionRoute permissions={[PERMISSIONS.designerAccess]} />,
             children: [
               { path: ROUTE_PATTERNS.project, element: lazyRoute(projectDetailPage, {}) },
-              { path: ROUTE_PATTERNS.projectDashboard, element: lazyRoute(liveDashboardPage, {}) },
+              { path: ROUTE_PATTERNS.projectDashboard, element: lazyRoute(projectDetailPage, {}) },
               { path: ROUTE_PATTERNS.projectDatabase, element: lazyRoute(projectDatabasePage, {}) },
               { path: ROUTE_PATTERNS.projectScreens, element: lazyRoute(screenManagerPage, {}) },
               { path: ROUTE_PATTERNS.designer, element: lazyRoute(designerPage, {}) },
@@ -93,7 +91,6 @@ export const router = createBrowserRouter([
           { path: ROUTES.deviceInfo, element: lazyRoute(deviceInfoPage, {}) },
           { path: ROUTES.accessTokens, element: lazyRoute(accessTokensPage, {}) },
           { path: ROUTES.profile, element: lazyRoute(profilePage, {}) },
-          { path: ROUTES.scadaDemo, element: lazyRoute(scadaDemoPage, {}) },
         ],
       },
       // The runtime page decides access itself from the project's runtime rules

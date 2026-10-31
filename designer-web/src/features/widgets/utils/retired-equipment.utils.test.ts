@@ -41,6 +41,15 @@ const widget = (type: string, config: Record<string, unknown> = {}) => ({
 const EQUIPMENT_TYPES = RETIRED_EQUIPMENT_TYPES.slice(0, RETIRED_EQUIPMENT_TYPES.indexOf('CIRCUIT_BREAKER') + 1)
 
 describe('retired equipment conversion', () => {
+  it('opens retired dashboards as a standard paginated tag table', () => {
+    const source = widget('OPC_UA_DASHBOARD', { title: 'Live' })
+    const result = normalizeWidget(source)
+    expect(result.type).toBe('TAG_TABLE')
+    expect(result.config).toMatchObject({ title: 'Live', rowSource: 'tags', pageSize: 20 })
+    expect(result.id).toBe(source.id)
+    expect(result.bindings).toEqual(source.bindings)
+    expect(widgetRegistry.OPC_UA_DASHBOARD).toBeUndefined()
+  })
   it.each(EQUIPMENT_TYPES)('converts %s to ICON without losing data', (type) => {
     const source = widget(type)
     const result = migrateRetiredEquipment(source)

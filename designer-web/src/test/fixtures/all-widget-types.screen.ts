@@ -265,11 +265,10 @@ const ENTRIES: readonly FixtureEntry[] = [
     config: { color: '#2563eb', iconSize: 22 },
   },
   // Dropped (Q4): no catalog row, debug widget that loads project tags.
-  { key: 'OPC_UA_DASHBOARD', type: 'OPC_UA_DASHBOARD', width: 640, height: 360, config: {} },
 ]
 
 /** Widget keys left out of render snapshots (dropped types that need live services). */
-export const SNAPSHOT_EXCLUDED_KEYS: readonly string[] = ['OPC_UA_DASHBOARD']
+export const SNAPSHOT_EXCLUDED_KEYS: readonly string[] = []
 
 const COLUMNS = 6
 const CELL = { width: 680, height: 420 }
