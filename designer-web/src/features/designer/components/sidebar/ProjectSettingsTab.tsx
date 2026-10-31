@@ -6,11 +6,9 @@ import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
 import { Textarea } from '@/common/components/ui/textarea'
-import { Toggle } from '@/common/components/ui/toggle'
 import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
   PROJECT_NAME_MAX_LENGTH,
-  PROJECT_RESOLUTION_PRESETS,
   PROJECT_SCREEN_SIZE_LIMITS,
 } from '@/features/projects/constants'
 import { useUpdateProject } from '@/features/projects/hooks'
@@ -18,8 +16,8 @@ import { projectSettingsSchema, type ProjectSettingsFormValues } from '@/feature
 import type { Project } from '@/features/projects/types'
 import { toProjectSettingsPayload, toProjectSettingsValues } from '@/features/projects/utils'
 import { getErrorMessage } from '@/services/api'
-import { cn } from '@/utils/cn'
 import { EventHandlersPanel } from '../actions/EventHandlersPanel'
+import { ProjectResolutionTable } from './ProjectResolutionTable'
 
 export interface ProjectSettingsTabProps {
   project: Project
@@ -128,35 +126,7 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
               <p className="text-xs text-muted-foreground">{t('designer.projectSettings.resolutionHint')}</p>
             </div>
 
-            <div role="group" aria-labelledby="project-presets-title" className="space-y-1.5">
-              <span id="project-presets-title" className="text-xs font-medium text-muted-foreground">
-                {t('designer.projectSettings.presets')}
-              </span>
-              <div className="grid grid-cols-2 gap-1.5">
-                {PROJECT_RESOLUTION_PRESETS.map((preset) => {
-                  const selected = width === preset.width && height === preset.height
-                  return (
-                    <Toggle
-                      key={preset.noteKey}
-                      variant="outline"
-                      pressed={selected}
-                      onPressedChange={() => applyPreset(preset.width, preset.height)}
-                      className={cn(
-                        'h-auto flex-col items-start gap-0.5 bg-background px-2.5 py-2 text-left text-xs font-normal shadow-none',
-                        'data-[state=on]:border-primary data-[state=on]:bg-primary/5 data-[state=on]:text-foreground data-[state=on]:hover:bg-primary/10',
-                      )}
-                    >
-                      <span className="font-medium tabular-nums">
-                        {preset.width} × {preset.height}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {t(`designer.projectSettings.presetNotes.${preset.noteKey}`)}
-                      </span>
-                    </Toggle>
-                  )
-                })}
-              </div>
-            </div>
+            <ProjectResolutionTable width={width} height={height} onSelect={applyPreset} />
 
             <div className="grid grid-cols-2 gap-2">
               <Input
