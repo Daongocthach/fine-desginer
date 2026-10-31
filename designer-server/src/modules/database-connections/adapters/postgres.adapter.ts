@@ -78,8 +78,9 @@ class PostgresTestSession extends BaseTestSession {
       },
     });
 
-    const conn = (this.client as unknown as { connection?: { stream?: Duplex } })
-      .connection;
+    const conn = (
+      this.client as unknown as { connection?: { stream?: Duplex } }
+    ).connection;
     this.rawSocket = conn?.stream as net.Socket | undefined;
 
     if (this.rawSocket) {
@@ -91,12 +92,11 @@ class PostgresTestSession extends BaseTestSession {
     });
 
     if (conn) {
-      (conn as unknown as { once: (ev: string, cb: () => void) => void }).once?.(
-        'end',
-        () => {
-          this.ended = true;
-        },
-      );
+      (
+        conn as unknown as { once: (ev: string, cb: () => void) => void }
+      ).once?.('end', () => {
+        this.ended = true;
+      });
     }
   }
 
@@ -188,7 +188,12 @@ export class PostgresAdapter implements DatabaseAdapter {
   classifyDriverError(
     error: ErrorLike,
     _context: { phase: 'connect' | 'query'; tlsEnabled: boolean },
-  ): 'AUTH_FAILED' | 'DATABASE_NOT_FOUND' | 'TEST_TIMEOUT' | 'TLS_ERROR' | undefined {
+  ):
+    | 'AUTH_FAILED'
+    | 'DATABASE_NOT_FOUND'
+    | 'TEST_TIMEOUT'
+    | 'TLS_ERROR'
+    | undefined {
     const code = String(error.code ?? error.sqlState ?? '');
     if (code === '28P01' || code === '28000') {
       return 'AUTH_FAILED';

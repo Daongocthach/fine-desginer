@@ -104,7 +104,9 @@ export class DatabaseSchemaColumnDto {
 }
 
 export class DatabaseSchemaTableDto {
-  @ApiProperty({ description: 'Schema (PostgreSQL, SQL Server) or database (MySQL)' })
+  @ApiProperty({
+    description: 'Schema (PostgreSQL, SQL Server) or database (MySQL)',
+  })
   schema!: string;
 
   @ApiProperty()
@@ -127,7 +129,9 @@ export class DatabaseSchemaResponseDto {
   @ApiProperty({ type: [DatabaseSchemaTableDto] })
   tables!: DatabaseSchemaTableDto[];
 
-  @ApiProperty({ description: 'The column limit was reached; the list is incomplete' })
+  @ApiProperty({
+    description: 'The column limit was reached; the list is incomplete',
+  })
   truncated!: boolean;
 
   @ApiPropertyOptional()

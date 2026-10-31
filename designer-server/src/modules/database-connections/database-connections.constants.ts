@@ -37,7 +37,10 @@ export const DATABASE_TEST_ERROR_CODES = [
 
 export type DatabaseTestErrorCode = (typeof DATABASE_TEST_ERROR_CODES)[number];
 
-export const TEST_RESULT_MESSAGES: Record<DatabaseTestErrorCode | 'SUCCESS', string> = {
+export const TEST_RESULT_MESSAGES: Record<
+  DatabaseTestErrorCode | 'SUCCESS',
+  string
+> = {
   SUCCESS: 'Connection succeeded',
   INVALID_CONFIG: 'The connection configuration is invalid',
   AUTH_FAILED: 'The database rejected the username or password',

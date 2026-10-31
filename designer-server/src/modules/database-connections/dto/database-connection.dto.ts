@@ -270,7 +270,8 @@ export class DatabaseConnectionTestOverrideDto extends RequiredConnectionConfigD
 export class SavedDatabaseConnectionTestDto {
   @ApiPropertyOptional({
     type: () => DatabaseConnectionTestOverrideDto,
-    description: 'Provide to test unsaved configuration without recording results',
+    description:
+      'Provide to test unsaved configuration without recording results',
   })
   @IsOptional()
   @ValidateNested()
@@ -307,7 +308,8 @@ export class DatabaseListConfigDto {
 
   @ApiPropertyOptional({
     maxLength: DATABASE_NAME_MAX_LENGTH,
-    description: 'Database to log in to first; the server default is tried next',
+    description:
+      'Database to log in to first; the server default is tried next',
   })
   @IsOptional()
   @Transform(trimToUndefined)

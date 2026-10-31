@@ -197,7 +197,10 @@ class SqlServerTestSession extends BaseTestSession {
         let resultSets = 0;
         let truncated = false;
         const request = new Request(sql, (err) => {
-          if (err && !(truncated && (err as { code?: string }).code === 'ECANCEL')) {
+          if (
+            err &&
+            !(truncated && (err as { code?: string }).code === 'ECANCEL')
+          ) {
             return reject(err);
           }
           resolve({ columns, rows, truncated });
@@ -206,7 +209,9 @@ class SqlServerTestSession extends BaseTestSession {
           resultSets++;
           if (resultSets > 1) return;
           const list = (
-            Array.isArray(metadata) ? metadata : Object.values(metadata as object)
+            Array.isArray(metadata)
+              ? metadata
+              : Object.values(metadata as object)
           ) as ColumnMetadataLike[];
           columns = list.map((column) => ({
             name: column.colName,
@@ -315,11 +320,7 @@ export class SqlServerAdapter implements DatabaseAdapter {
       if (nums.includes(4060)) {
         return 'DATABASE_NOT_FOUND';
       }
-      if (
-        nums.some((n) =>
-          [18456, 18452, 18486, 18487, 18488].includes(n),
-        )
-      ) {
+      if (nums.some((n) => [18456, 18452, 18486, 18487, 18488].includes(n))) {
         return 'AUTH_FAILED';
       }
       if (nums.length === 0) {

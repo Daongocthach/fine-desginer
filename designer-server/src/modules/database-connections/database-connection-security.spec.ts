@@ -41,31 +41,40 @@ describe('assertDatabaseHostAllowed', () => {
     process.env = { ...env };
   });
 
-  it.each(['169.254.169.254', '0.0.0.0', '::', 'fe80::1', '::ffff:169.254.1.1'])(
-    'refuses %s',
-    async (host) => {
-      await expect(assertDatabaseHostAllowed(host, 5432)).rejects.toBeInstanceOf(
-        DatabaseHostNotAllowedError,
-      );
-    },
-  );
-
-  it('refuses loopback in production only', async () => {
-    process.env.NODE_ENV = 'development';
-    await expect(assertDatabaseHostAllowed('127.0.0.1', 3306)).resolves.toBeUndefined();
-    process.env.NODE_ENV = 'production';
-    await expect(assertDatabaseHostAllowed('127.0.0.1', 3306)).rejects.toBeInstanceOf(
+  it.each([
+    '169.254.169.254',
+    '0.0.0.0',
+    '::',
+    'fe80::1',
+    '::ffff:169.254.1.1',
+  ])('refuses %s', async (host) => {
+    await expect(assertDatabaseHostAllowed(host, 5432)).rejects.toBeInstanceOf(
       DatabaseHostNotAllowedError,
     );
   });
 
+  it('refuses loopback in production only', async () => {
+    process.env.NODE_ENV = 'development';
+    await expect(
+      assertDatabaseHostAllowed('127.0.0.1', 3306),
+    ).resolves.toBeUndefined();
+    process.env.NODE_ENV = 'production';
+    await expect(
+      assertDatabaseHostAllowed('127.0.0.1', 3306),
+    ).rejects.toBeInstanceOf(DatabaseHostNotAllowedError);
+  });
+
   it('allows plant network addresses', async () => {
     process.env.NODE_ENV = 'production';
-    await expect(assertDatabaseHostAllowed('192.168.1.20', 1433)).resolves.toBeUndefined();
+    await expect(
+      assertDatabaseHostAllowed('192.168.1.20', 1433),
+    ).resolves.toBeUndefined();
   });
 
   it('lets DATABASE_CONNECTIONS_ALLOW_INTERNAL lift the rule', async () => {
     process.env.DATABASE_CONNECTIONS_ALLOW_INTERNAL = 'true';
-    await expect(assertDatabaseHostAllowed('169.254.169.254', 80)).resolves.toBeUndefined();
+    await expect(
+      assertDatabaseHostAllowed('169.254.169.254', 80),
+    ).resolves.toBeUndefined();
   });
 });

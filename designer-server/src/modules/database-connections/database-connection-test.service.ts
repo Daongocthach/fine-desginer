@@ -1,9 +1,4 @@
-import {
-  HttpException,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   DatabaseAdapter,
   DatabaseTestSession,
@@ -54,9 +49,7 @@ export class DatabaseConnectionTestService {
     message: string;
   }> {
     const testedAt = new Date().toISOString();
-    const outcome = await this.runSession(input, (session) =>
-      session.ping(),
-    );
+    const outcome = await this.runSession(input, (session) => session.ping());
     if (!outcome.ok) {
       return {
         success: false,
@@ -217,7 +210,8 @@ export class DatabaseConnectionTestService {
     if (!release) {
       throw new HttpException(
         {
-          message: 'Too many database connection tests are running; try again later',
+          message:
+            'Too many database connection tests are running; try again later',
           code: 'DATABASE_TEST_BUSY',
         },
         429,
@@ -239,7 +233,11 @@ export class DatabaseConnectionTestService {
       try {
         session = adapter.createSession(input.config);
       } catch {
-        return { ok: false, errorCode: 'INVALID_CONFIG', durationMs: elapsed() };
+        return {
+          ok: false,
+          errorCode: 'INVALID_CONFIG',
+          durationMs: elapsed(),
+        };
       }
 
       phase = 'connect';

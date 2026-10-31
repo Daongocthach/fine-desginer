@@ -29,9 +29,9 @@ export const SCHEMA_DEFAULTS: ConfigBase = {
   connectTimeoutMs: DEFAULT_CONNECT_TIMEOUT_MS,
 };
 
-export function normalizeTls<T extends { tlsEnabled: boolean; tlsVerifyCertificate: boolean }>(
-  config: T,
-): T {
+export function normalizeTls<
+  T extends { tlsEnabled: boolean; tlsVerifyCertificate: boolean },
+>(config: T): T {
   if (!config.tlsEnabled) {
     return {
       ...config,
@@ -97,7 +97,9 @@ export function assertSavedPasswordReusable(
 ): void {
   const tlsWeakened =
     (saved.tlsEnabled && !next.tlsEnabled) ||
-    (saved.tlsEnabled && saved.tlsVerifyCertificate && !next.tlsVerifyCertificate);
+    (saved.tlsEnabled &&
+      saved.tlsVerifyCertificate &&
+      !next.tlsVerifyCertificate);
   if (
     next.type !== saved.type ||
     next.host.trim().toLowerCase() !== saved.host.trim().toLowerCase() ||

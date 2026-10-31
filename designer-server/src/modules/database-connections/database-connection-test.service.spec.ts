@@ -92,7 +92,10 @@ describe('DatabaseConnectionTestService.listDatabases', () => {
       config,
     });
 
-    expect(result).toMatchObject({ success: true, databases: ['mes', 'scada'] });
+    expect(result).toMatchObject({
+      success: true,
+      databases: ['mes', 'scada'],
+    });
     expect(sessions.map((s) => s.databaseName)).toEqual(['postgres']);
     expect(sessions[0].closed).toBe(true);
   });
@@ -151,7 +154,10 @@ describe('DatabaseConnectionTestService.listDatabases', () => {
   });
 
   it('logs in without a database when the adapter allows it (MySQL)', async () => {
-    const { service, sessions } = setup(() => Promise.resolve([['plant']]), ['']);
+    const { service, sessions } = setup(
+      () => Promise.resolve([['plant']]),
+      [''],
+    );
 
     await service.listDatabases({ projectId: PROJECT, mode: 'draft', config });
 
@@ -190,7 +196,9 @@ describe('DatabaseConnectionTestService.readSchema', () => {
         schema: 'public',
         name: 'tank_view',
         kind: 'VIEW',
-        columns: [{ name: 'level', dataType: 'double precision', nullable: true }],
+        columns: [
+          { name: 'level', dataType: 'double precision', nullable: true },
+        ],
       },
     ]);
   });

@@ -52,7 +52,9 @@ function ownDatabaseAddresses(): Promise<Set<string>> {
       if (!host) return new Set<string>();
       const port = url.port || '5432';
       return new Set(
-        (await resolveAll(host)).map((address) => `${unmapped(address)}:${port}`),
+        (await resolveAll(host)).map(
+          (address) => `${unmapped(address)}:${port}`,
+        ),
       );
     } catch {
       return new Set<string>();

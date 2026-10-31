@@ -80,7 +80,8 @@ function toResponse(row: {
     lastTestStatus: (row.lastTestStatus as 'SUCCESS' | 'FAILED' | null) ?? null,
     lastTestedAt: row.lastTestedAt ? row.lastTestedAt.toISOString() : null,
     lastTestDurationMs: row.lastTestDurationMs,
-    lastTestErrorCode: (row.lastTestErrorCode as DatabaseTestErrorCode | null) ?? null,
+    lastTestErrorCode:
+      (row.lastTestErrorCode as DatabaseTestErrorCode | null) ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -294,7 +295,10 @@ export class DatabaseConnectionsService {
     if (dto.port !== undefined) data.port = next.port;
     if (dto.databaseName !== undefined) data.databaseName = next.databaseName;
     if (dto.username !== undefined) data.username = next.username;
-    if (dto.tlsEnabled !== undefined || dto.tlsVerifyCertificate !== undefined) {
+    if (
+      dto.tlsEnabled !== undefined ||
+      dto.tlsVerifyCertificate !== undefined
+    ) {
       data.tlsEnabled = next.tlsEnabled;
       data.tlsVerifyCertificate = next.tlsVerifyCertificate;
     }

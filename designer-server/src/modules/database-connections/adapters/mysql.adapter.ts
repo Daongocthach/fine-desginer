@@ -107,13 +107,10 @@ class MySqlTestSession extends BaseTestSession {
   ping(): Promise<void> {
     if (this.connError) return Promise.reject(this.connError);
     return new Promise<void>((resolve, reject) => {
-      this.conn.query(
-        { sql: TEST_QUERY, timeout: QUERY_TIMEOUT_MS },
-        (err) => {
-          if (err) return reject(err);
-          resolve();
-        },
-      );
+      this.conn.query({ sql: TEST_QUERY, timeout: QUERY_TIMEOUT_MS }, (err) => {
+        if (err) return reject(err);
+        resolve();
+      });
     });
   }
 
@@ -136,7 +133,9 @@ class MySqlTestSession extends BaseTestSession {
           columns: fields.map((field) => ({
             name: field.name,
             type:
-              field.type === undefined ? undefined : MYSQL_COLUMN_TYPES[field.type],
+              field.type === undefined
+                ? undefined
+                : MYSQL_COLUMN_TYPES[field.type],
           })),
           rows,
           truncated,
