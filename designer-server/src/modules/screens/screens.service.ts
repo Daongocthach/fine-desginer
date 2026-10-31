@@ -1,3 +1,10 @@
+import {
+  convertLegacyScreen,
+  type LegacyWidget,
+  type ScreenDocument,
+} from '../../hmi-core';
+import { projectDocument } from '../hmi/document-projection';
+import { persistScreenDocument } from '../hmi/document-persistence';
 import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
 import { assertTextTemplateTags } from '../../common/validation/text-template';
 import { validateWidgetCode } from '../../common/validation/widget-code';
@@ -16,10 +23,7 @@ import { CreateScreenDto } from './dto/create-screen.dto';
 import { SaveScreenDesignDto } from './dto/save-screen-design.dto';
 import { UpdateScreenDto } from './dto/update-screen.dto';
 import { ScreenDesignEvents } from './screen-design-events.service';
-import {
-  designWidgetInclude,
-  syncScreenDocument,
-} from './screen-document-sync';
+import { designWidgetInclude } from './screen-document-sync';
 import {
   assertPopupWidgetBounds,
   createData,
@@ -166,219 +170,198 @@ export class ScreensService {
   async saveDesign(
     id: string,
     dto: SaveScreenDesignDto,
-    options: { expectedVersion?: number; rejectStale?: boolean } = {},
+    options: {
+      expectedVersion?: number;
+      rejectStale?: boolean;
+      userId?: string;
+    } = {},
   ) {
     const widgets = prepareDesignWidgets(dto.widgets);
     const bindings = prepareDesignBindings(widgets);
     const actions = prepareDesignActions(widgets);
     let savedLocale = '';
-    const result = await this.prisma.$transaction(async (tx) => {
-      const current = await tx.screen.findUnique({
-        where: { id },
-        select: {
-          projectId: true,
-          width: true,
-          height: true,
-          project: {
-            select: {
-              languages: {
-                select: { locale: true, isDefault: true },
+    const result = await this.prisma.$transaction(
+      async (tx) => {
+        const current = await tx.screen.findUnique({
+          where: { id },
+          select: {
+            projectId: true,
+            width: true,
+            height: true,
+            background: true,
+            project: {
+              select: {
+                languages: {
+                  select: { locale: true, isDefault: true },
+                },
               },
             },
           },
-        },
-      });
-      if (!current) throw new NotFoundException('Screen not found');
-      assertPopupWidgetBounds(widgets, current.width, current.height);
+        });
+        if (!current) throw new NotFoundException('Screen not found');
+        assertPopupWidgetBounds(widgets, current.width, current.height);
 
-      const defaultLanguage = current.project.languages.find(
-        (language) => language.isDefault,
-      );
-      if (!defaultLanguage) {
-        throw new ConflictException('Project does not have a default language');
-      }
-      const editingLocale = normalizeLocale(
-        dto.editingLocale ?? defaultLanguage.locale,
-      );
-      if (
-        !current.project.languages.some(
-          (language) => language.locale === editingLocale,
-        )
-      ) {
-        throw new BadRequestException(
-          `Language is not configured for project: ${editingLocale}`,
+        const defaultLanguage = current.project.languages.find(
+          (language) => language.isDefault,
         );
-      }
-      const editingDefault = editingLocale === defaultLanguage.locale;
-      savedLocale = editingLocale;
-      // The save replaces every widget of the screen, so a writer holding an
-      // older version would bring back widgets deleted since. A save with a
-      // version claims it atomically: the editor gets a 409 (rejectStale),
-      // AI apply gets null and rebases. Saves without a version still win.
-      if (options.expectedVersion === undefined) {
-        await tx.screen.update({
-          where: { id },
-          data: { designVersion: { increment: 1 } },
-        });
-      } else {
-        const claimed = await tx.screen.updateMany({
-          where: { id, designVersion: options.expectedVersion },
-          data: { designVersion: { increment: 1 } },
-        });
-        if (claimed.count !== 1) {
-          if (!options.rejectStale) return null;
-          const latest = await tx.screen.findUnique({
-            where: { id },
-            select: { designVersion: true },
-          });
-          throw new ConflictException({
-            message: 'The screen design was changed elsewhere',
-            code: DESIGN_VERSION_CONFLICT,
-            currentVersion: latest?.designVersion,
-          });
-        }
-      }
-
-      const previousWidgets = await tx.widget.findMany({
-        where: { screenId: id },
-        select: { id: true, type: true, config: true, translations: true },
-      });
-      const previousById = new Map(
-        previousWidgets.map((widget) => [widget.id, widget]),
-      );
-
-      const definitions = await tx.widgetDefinition.findMany({
-        where: {
-          type: { in: [...new Set(widgets.map((widget) => widget.type))] },
-          isActive: true,
-        },
-      });
-      const definitionsByType = new Map(
-        definitions.map((definition) => [definition.type, definition]),
-      );
-      for (const widget of widgets) {
-        await validateWidgetCode(tx, current.projectId, widget.config ?? {});
-        if (!definitionsByType.has(widget.type)) {
-          throw new NotFoundException(
-            `Active widget definition not found: ${widget.type}`,
+        if (!defaultLanguage) {
+          throw new ConflictException(
+            'Project does not have a default language',
           );
         }
-      }
-
-      await assertTextTemplateTags(
-        tx,
-        current.projectId,
-        widgets.map((widget) => widget.config),
-      );
-
-      await assertDesignBindingTags(tx, current.projectId, bindings);
-      await assertDesignActionReferences(tx, id, current.projectId, actions);
-
-      if (dto.screen) {
-        await updateDesignScreen(tx, id, dto.screen);
-      }
-
-      const { persistedConfigByWidget, submittedLocalizedByWidget } =
-        persistedDesignConfigs(
-          widgets,
-          actions,
-          definitionsByType,
-          previousById,
-          editingDefault,
+        const editingLocale = normalizeLocale(
+          dto.editingLocale ?? defaultLanguage.locale,
         );
-
-      // Widget rows are replaced as one document. Translation rows are copied
-      // before the cascade and restored for every surviving widget ID below.
-      await tx.widget.deleteMany({ where: { screenId: id } });
-      if (widgets.length > 0) {
-        await tx.widget.createMany({
-          data: widgets.map((widget) => {
-            const definition = definitionsByType.get(widget.type);
-            if (!definition) {
-              throw new NotFoundException(
-                `Active widget definition not found: ${widget.type}`,
-              );
-            }
-            return {
-              id: widget.id,
-              screenId: id,
-              type: widget.type,
-              name: widget.name,
-              parentWidgetId: null,
-              x: widget.position?.x ?? 0,
-              y: widget.position?.y ?? 0,
-              width: widget.position?.width ?? definition.defaultWidth,
-              height: widget.position?.height ?? definition.defaultHeight,
-              rotation: widget.position?.rotation ?? 0,
-              zIndex: widget.position?.zIndex ?? 0,
-              visible: widget.visible ?? widget.type !== 'POPUP',
-              locked: widget.locked ?? false,
-              config: persistedConfigByWidget.get(
-                widget.id,
-              ) as Prisma.InputJsonValue,
-            };
-          }),
-        });
-
-        const survivingIds = new Set(widgets.map((widget) => widget.id));
-        const translationsToRestore = previousWidgets.flatMap((widget) =>
-          survivingIds.has(widget.id) ? widget.translations : [],
-        );
-        if (translationsToRestore.length > 0) {
-          await tx.widgetTranslation.createMany({
-            data: translationsToRestore.map((translation) => ({
-              id: translation.id,
-              projectId: translation.projectId,
-              widgetId: translation.widgetId,
-              property: translation.property,
-              locale: translation.locale,
-              value: translation.value,
-              status: translation.status,
-              sourceValue: translation.sourceValue,
-              createdAt: translation.createdAt,
-              updatedAt: translation.updatedAt,
-            })),
-          });
+        if (
+          !current.project.languages.some(
+            (language) => language.locale === editingLocale,
+          )
+        ) {
+          throw new BadRequestException(
+            `Language is not configured for project: ${editingLocale}`,
+          );
         }
-
-        // Insert all rows without parents first. This avoids depending on
-        // payload order when a child appears before its parent in the JSON.
-        for (const widget of widgets) {
-          if (widget.parentWidgetId) {
-            await tx.widget.update({
-              where: { id: widget.id },
-              data: { parentWidgetId: widget.parentWidgetId },
+        const editingDefault = editingLocale === defaultLanguage.locale;
+        savedLocale = editingLocale;
+        // The save replaces every widget of the screen, so a writer holding an
+        // older version would bring back widgets deleted since. A save with a
+        // version claims it atomically: the editor gets a 409 (rejectStale),
+        // AI apply gets null and rebases. Saves without a version still win.
+        if (options.expectedVersion === undefined) {
+          await tx.screen.update({
+            where: { id },
+            data: { designVersion: { increment: 1 } },
+          });
+        } else {
+          const claimed = await tx.screen.updateMany({
+            where: { id, designVersion: options.expectedVersion },
+            data: { designVersion: { increment: 1 } },
+          });
+          if (claimed.count !== 1) {
+            if (!options.rejectStale) return null;
+            const latest = await tx.screen.findUnique({
+              where: { id },
+              select: { designVersion: true },
+            });
+            throw new ConflictException({
+              message: 'The screen design was changed elsewhere',
+              code: DESIGN_VERSION_CONFLICT,
+              currentVersion: latest?.designVersion,
             });
           }
         }
 
-        if (bindings.length > 0) {
-          await tx.widgetBinding.createMany({
-            data: bindings.map((binding) => ({
-              id: binding.id,
-              widgetId: binding.widgetId,
-              tagId: binding.tagId,
-              property: binding.property,
-              bindingType: binding.bindingType,
-              config: binding.config as Prisma.InputJsonValue,
-            })),
-          });
+        const previousWidgets = await tx.widget.findMany({
+          where: { screenId: id },
+          select: { id: true, type: true, config: true, translations: true },
+        });
+        const previousById = new Map(
+          previousWidgets.map((widget) => [widget.id, widget]),
+        );
+
+        const definitions = await tx.widgetDefinition.findMany({
+          where: {
+            type: { in: [...new Set(widgets.map((widget) => widget.type))] },
+            isActive: true,
+          },
+        });
+        const definitionsByType = new Map(
+          definitions.map((definition) => [definition.type, definition]),
+        );
+        for (const widget of widgets) {
+          await validateWidgetCode(tx, current.projectId, widget.config ?? {});
+          if (!definitionsByType.has(widget.type)) {
+            throw new NotFoundException(
+              `Active widget definition not found: ${widget.type}`,
+            );
+          }
         }
 
-        if (actions.length > 0) {
-          await tx.widgetAction.createMany({
-            data: actions.map((action) => ({
-              id: action.id,
-              widgetId: action.widgetId,
-              event: action.event,
-              action: action.action,
-              target: action.target,
-              config: action.config as Prisma.InputJsonValue,
-              sortOrder: action.sortOrder,
-            })),
-          });
-        }
+        await assertTextTemplateTags(
+          tx,
+          current.projectId,
+          widgets.map((widget) => widget.config),
+        );
 
+        await assertDesignBindingTags(tx, current.projectId, bindings);
+        await assertDesignActionReferences(tx, id, current.projectId, actions);
+
+        const savedScreen = dto.screen
+          ? await updateDesignScreen(tx, id, dto.screen)
+          : current;
+
+        const { persistedConfigByWidget, submittedLocalizedByWidget } =
+          persistedDesignConfigs(
+            widgets,
+            actions,
+            definitionsByType,
+            previousById,
+            editingDefault,
+          );
+
+        // The widget-list API is an input adapter. Persist the document first,
+        // then derive widget rows through the same projection as the document API.
+        const legacyWidgets: LegacyWidget[] = widgets.map((widget) => {
+          const definition = definitionsByType.get(widget.type)!;
+          return {
+            id: widget.id,
+            type: widget.type,
+            name: widget.name,
+            parentWidgetId: widget.parentWidgetId,
+            x: widget.position?.x ?? 0,
+            y: widget.position?.y ?? 0,
+            width: widget.position?.width ?? definition.defaultWidth,
+            height: widget.position?.height ?? definition.defaultHeight,
+            rotation: widget.position?.rotation ?? 0,
+            zIndex: widget.position?.zIndex ?? 0,
+            visible: widget.visible ?? widget.type !== 'POPUP',
+            locked: widget.locked ?? false,
+            config: persistedConfigByWidget.get(widget.id),
+            bindings: bindings.filter(
+              (binding) => binding.widgetId === widget.id,
+            ),
+            actions: actions.filter((action) => action.widgetId === widget.id),
+          };
+        });
+        const { document } = convertLegacyScreen(
+          {
+            id,
+            width: savedScreen.width ?? current.width,
+            height: savedScreen.height ?? current.height,
+            background: savedScreen.background,
+          },
+          legacyWidgets,
+        );
+        const previous = await tx.screenDocumentRow.findUnique({
+          where: { screenId: id },
+        });
+        const previousDocument = previous?.document as unknown as
+          ScreenDocument | undefined;
+        if (
+          previousDocument?.rootId &&
+          document.rootId !== previousDocument.rootId
+        ) {
+          const root = document.nodes[document.rootId];
+          delete document.nodes[document.rootId];
+          document.rootId = previousDocument.rootId;
+          document.nodes[document.rootId] = { ...root, id: document.rootId };
+        }
+        const next = await persistScreenDocument(
+          tx,
+          id,
+          previous,
+          document,
+          options.userId,
+        );
+        await projectDocument(
+          tx,
+          current.projectId,
+          id,
+          previousDocument,
+          next,
+          [],
+          { syncTranslations: false },
+        );
         await syncDesignTranslations(tx, {
           projectId: current.projectId,
           widgets,
@@ -389,20 +372,20 @@ export class ScreensService {
           editingLocale,
           defaultLanguage,
         });
-      }
 
-      const saved = await tx.screen.findUniqueOrThrow({
-        where: { id },
-        include: {
-          widgets: {
-            include: designWidgetInclude,
-            orderBy: [{ zIndex: 'asc' }, { createdAt: 'asc' }],
+        const saved = await tx.screen.findUniqueOrThrow({
+          where: { id },
+          include: {
+            widgets: {
+              include: designWidgetInclude,
+              orderBy: [{ zIndex: 'asc' }, { createdAt: 'asc' }],
+            },
           },
-        },
-      });
-      await syncScreenDocument(tx, saved);
-      return saved;
-    });
+        });
+        return saved;
+      },
+      { timeout: 30_000 },
+    );
     // After commit: open editors of the screen learn about the new version.
     if (result)
       this.events?.emitSaved({

@@ -34,6 +34,8 @@ import {
 import { documentScriptIssues } from './document-script-issues';
 export { projectedActions } from './document-projection';
 
+import { persistScreenDocument } from './document-persistence';
+
 type Tx = Prisma.TransactionClient;
 
 export const MAX_DOCUMENT_JSON_LENGTH = 5 * 1024 * 1024;
@@ -315,6 +317,11 @@ export class DocumentsService {
     input = migrateEquipmentDocument(input);
     return this.prisma.$transaction(
       async (tx) => {
+        // Same lock order as the widget-list adapter: screen, then document.
+        await tx.screen.updateMany({
+          where: { id: screenId },
+          data: { designVersion: { increment: 0 } },
+        });
         const screen = await tx.screen.findUnique({
           where: { id: screenId },
           select: {
@@ -352,35 +359,13 @@ export class DocumentsService {
         );
         if (checked.issues.some((issue) => issue.severity === 'error'))
           throw invalid('Document is invalid', checked.issues);
-        const json = document as unknown as Prisma.InputJsonValue;
-        if (screen.document) {
-          const claimed = await tx.screenDocumentRow.updateMany({
-            where: { screenId, revision: currentRevision },
-            data: {
-              document: json,
-              revision,
-              schemaVersion: SCREEN_DOCUMENT_SCHEMA_VERSION,
-              updatedById: userId ?? null,
-            },
-          });
-          if (claimed.count !== 1)
-            throw new ConflictException({
-              message: 'The screen was changed by another editor',
-              code: 'REVISION_CONFLICT',
-              currentRevision,
-            });
-        } else {
-          // The primary key makes concurrent first saves fail instead of overwriting.
-          await tx.screenDocumentRow.create({
-            data: {
-              screenId,
-              document: json,
-              revision,
-              schemaVersion: SCREEN_DOCUMENT_SCHEMA_VERSION,
-              updatedById: userId ?? null,
-            },
-          });
-        }
+        await persistScreenDocument(
+          tx,
+          screenId,
+          screen.document,
+          document,
+          userId,
+        );
         await tx.screen.update({
           where: { id: screenId },
           data: {

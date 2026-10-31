@@ -72,7 +72,7 @@ export function convertBinding(
   const target = binding.property.trim();
   if (!/^[a-zA-Z_][a-zA-Z0-9_]{0,59}$/.test(target)) return null;
   const config = asObject(binding.config ?? binding.transform);
-  const transform: BindingTransform = {};
+  const transform: BindingTransform = { ...config };
   for (const key of TRANSFORM_KEYS) {
     if (config[key] !== undefined)
       (transform as Record<string, unknown>)[key] = config[key];
@@ -108,6 +108,7 @@ export function convertAction(
   if (!type) return null;
   const config = asObject(action.config);
   const result: NodeAction = {
+    config,
     id: action.id && isUuid(action.id) ? action.id : fallbackId,
     event,
     type,
@@ -120,6 +121,7 @@ export function convertAction(
         : 'set';
     const value = config.value;
     result.config = {
+      ...config,
       mode,
       ...(typeof value === 'number' ||
       typeof value === 'string' ||
@@ -134,6 +136,7 @@ export function convertAction(
     const tagMap = popupTagMapOf(config);
     if (tagMap)
       result.config = {
+        ...config,
         tagMap,
         ...(typeof config.tagPrefix === 'string' && config.tagPrefix
           ? { tagPrefix: config.tagPrefix }

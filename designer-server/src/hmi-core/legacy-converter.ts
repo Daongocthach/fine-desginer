@@ -299,6 +299,7 @@ export function convertLegacyScreen(
     }
 
     const bindings: Record<string, Binding> = {};
+    const bindingIds: JsonObject = {};
     const keptBindings: JsonValue[] = [];
     for (const legacy of widget.bindings ?? []) {
       const converted = convertBinding(legacy);
@@ -312,9 +313,11 @@ export function convertLegacyScreen(
         continue;
       }
       bindings[converted.target] = converted.binding;
+      if (legacy.id) bindingIds[converted.target] = legacy.id;
       report.bindings += 1;
     }
     if (Object.keys(bindings).length) node.bindings = bindings;
+    if (Object.keys(bindingIds).length) meta.bindingIds = bindingIds;
     // Formulas of read bindings combine extra tags (`transform.formulaTags`); the runtime reads them.
     const formulaTagIds = new Set<string>();
     for (const legacy of widget.bindings ?? []) {

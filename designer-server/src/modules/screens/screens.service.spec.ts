@@ -11,6 +11,8 @@ const childId = '50000000-0000-4000-8000-000000000003';
 const documentRow = {
   findUnique: jest.fn().mockResolvedValue(null),
   upsert: jest.fn().mockResolvedValue({}),
+  create: jest.fn().mockResolvedValue({}),
+  updateMany: jest.fn().mockResolvedValue({ count: 1 }),
 };
 
 describe('ScreensService', () => {
@@ -23,6 +25,8 @@ describe('ScreensService', () => {
     });
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        widgetBinding: { deleteMany: jest.fn(), createMany: jest.fn() },
+        widgetAction: { deleteMany: jest.fn(), createMany: jest.fn() },
         project: { findUniqueOrThrow: findProject },
         screen: { updateMany, create },
       }),
@@ -96,6 +100,8 @@ describe('ScreensService', () => {
     const deleteScreen = jest.fn();
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        widgetBinding: { deleteMany: jest.fn(), createMany: jest.fn() },
+        widgetAction: { deleteMany: jest.fn(), createMany: jest.fn() },
         screenDocumentRow: documentRow,
         screen: {
           findUniqueOrThrow: jest.fn().mockResolvedValue({
@@ -123,6 +129,8 @@ describe('ScreensService', () => {
     const deleteScreen = jest.fn().mockResolvedValue({ id: screenId });
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        widgetBinding: { deleteMany: jest.fn(), createMany: jest.fn() },
+        widgetAction: { deleteMany: jest.fn(), createMany: jest.fn() },
         screenDocumentRow: documentRow,
         screen: {
           findUniqueOrThrow: jest.fn().mockResolvedValue({
@@ -164,6 +172,8 @@ describe('ScreensService', () => {
     });
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        widgetBinding: { deleteMany: jest.fn(), createMany: jest.fn() },
+        widgetAction: { deleteMany: jest.fn(), createMany: jest.fn() },
         screenDocumentRow: documentRow,
         screen: {
           findUnique: jest.fn().mockResolvedValue({
@@ -183,6 +193,12 @@ describe('ScreensService', () => {
               defaultWidth: 160,
               defaultHeight: 40,
               defaultConfig: { color: '#fff' },
+            },
+            {
+              type: 'PANEL',
+              defaultWidth: 400,
+              defaultHeight: 300,
+              defaultConfig: {},
             },
           ]),
         },
@@ -218,8 +234,8 @@ describe('ScreensService', () => {
         },
         {
           id: parentId,
-          name: 'Parent text',
-          type: 'TEXT',
+          name: 'Parent panel',
+          type: 'PANEL',
           position: { x: 0, y: 0 },
         },
       ],
@@ -234,7 +250,7 @@ describe('ScreensService', () => {
       where: { id: screenId },
       data: expect.objectContaining({ name: 'Main screen' }),
     });
-    expect(deleteMany).toHaveBeenCalledWith({ where: { screenId } });
+    expect(deleteMany).not.toHaveBeenCalled();
     expect(createMany).toHaveBeenCalledWith({
       data: expect.arrayContaining([
         expect.objectContaining({
@@ -254,10 +270,13 @@ describe('ScreensService', () => {
   });
 
   it('saves the submitted config as is: removed default keys stay removed, RADIO is accepted', async () => {
+    const widgetUpdate = jest.fn().mockResolvedValue({});
     const createMany = jest.fn().mockResolvedValue({ count: 2 });
     const radioId = '50000000-0000-4000-8000-000000000005';
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        widgetBinding: { deleteMany: jest.fn(), createMany: jest.fn() },
+        widgetAction: { deleteMany: jest.fn(), createMany: jest.fn() },
         screenDocumentRow: documentRow,
         screen: {
           findUnique: jest.fn().mockResolvedValue({
@@ -303,7 +322,7 @@ describe('ScreensService', () => {
           ]),
           deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
           createMany,
-          update: jest.fn().mockResolvedValue({}),
+          update: widgetUpdate,
         },
         widgetTranslation: {
           createMany: jest.fn(),
@@ -340,7 +359,11 @@ describe('ScreensService', () => {
       createMany.mock.calls[0][0] as {
         data: Array<{ id: string; type: string; config: unknown }>;
       }
-    ).data;
+    ).data.concat(
+      widgetUpdate.mock.calls
+        .filter(([input]) => input.data.config !== undefined)
+        .map(([input]) => ({ id: input.where.id, ...input.data })),
+    );
     expect(rows.find((row) => row.id === parentId)?.config).toEqual({
       text: 'New',
     });
@@ -355,11 +378,14 @@ describe('ScreensService', () => {
   });
 
   it('keeps catalog colors out of SCADA icons, including after a color reset', async () => {
+    const widgetUpdate = jest.fn().mockResolvedValue({});
     const createMany = jest.fn().mockResolvedValue({ count: 2 });
     const newIconId = '50000000-0000-4000-8000-000000000006';
     const resetIconId = '50000000-0000-4000-8000-000000000007';
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        widgetBinding: { deleteMany: jest.fn(), createMany: jest.fn() },
+        widgetAction: { deleteMany: jest.fn(), createMany: jest.fn() },
         screenDocumentRow: documentRow,
         screen: {
           findUnique: jest.fn().mockResolvedValue({
@@ -399,7 +425,7 @@ describe('ScreensService', () => {
           ]),
           deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
           createMany,
-          update: jest.fn().mockResolvedValue({}),
+          update: widgetUpdate,
         },
         widgetTranslation: {
           createMany: jest.fn(),
@@ -435,7 +461,11 @@ describe('ScreensService', () => {
       createMany.mock.calls[0][0] as {
         data: Array<{ id: string; config: Record<string, unknown> }>;
       }
-    ).data;
+    ).data.concat(
+      widgetUpdate.mock.calls
+        .filter(([input]) => input.data.config !== undefined)
+        .map(([input]) => ({ id: input.where.id, ...input.data })),
+    );
     const newIcon = rows.find((row) => row.id === newIconId)?.config;
     const resetIcon = rows.find((row) => row.id === resetIconId)?.config;
     expect(newIcon).toEqual({ iconSet: 'scada', icon: 'centrifugal-pump' });
@@ -448,6 +478,8 @@ describe('ScreensService', () => {
   it('rejects a widget type without an active catalog row', async () => {
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        widgetBinding: { deleteMany: jest.fn(), createMany: jest.fn() },
+        widgetAction: { deleteMany: jest.fn(), createMany: jest.fn() },
         screenDocumentRow: documentRow,
         screen: {
           findUnique: jest.fn().mockResolvedValue({
@@ -557,8 +589,8 @@ describe('ScreensService', () => {
           createMany: jest.fn().mockResolvedValue({ count: 1 }),
           update: jest.fn().mockResolvedValue({}),
         },
-        widgetBinding: { createMany },
-        widgetAction: { createMany: actionCreateMany },
+        widgetBinding: { deleteMany: jest.fn(), createMany },
+        widgetAction: { deleteMany: jest.fn(), createMany: actionCreateMany },
       }),
     );
     const service = new ScreensService({
@@ -650,6 +682,8 @@ describe('ScreensService', () => {
     const deleteMany = jest.fn();
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        widgetBinding: { deleteMany: jest.fn(), createMany: jest.fn() },
+        widgetAction: { deleteMany: jest.fn(), createMany: jest.fn() },
         screenDocumentRow: documentRow,
         screen: {
           findUnique: jest.fn().mockResolvedValue({
@@ -785,7 +819,7 @@ describe('ScreensService', () => {
         { widgets: [] },
         { expectedVersion: 7, rejectStale: true },
       );
-      expect(deleteMany).toHaveBeenCalledWith({ where: { screenId } });
+      expect(deleteMany).not.toHaveBeenCalled();
     });
 
     it('tells open editors about the stored version and the saving peer', async () => {
@@ -890,7 +924,7 @@ describe('ScreensService', () => {
 });
 
 describe('ScreensService localization', () => {
-  it('restores translations across replacement and marks generated values stale when source changes', async () => {
+  it('preserves translations in place and marks generated values stale when source changes', async () => {
     const translationId = '90000000-0000-4000-8000-000000000001';
     const restore = jest.fn().mockResolvedValue({ count: 1 });
     const markStale = jest.fn().mockResolvedValue({ count: 1 });
@@ -898,6 +932,8 @@ describe('ScreensService localization', () => {
     const upsert = jest.fn().mockResolvedValue({});
     const transaction = jest.fn().mockImplementation((callback) =>
       callback({
+        widgetBinding: { deleteMany: jest.fn(), createMany: jest.fn() },
+        widgetAction: { deleteMany: jest.fn(), createMany: jest.fn() },
         screenDocumentRow: documentRow,
         screen: {
           findUnique: jest.fn().mockResolvedValue({
@@ -978,9 +1014,7 @@ describe('ScreensService localization', () => {
       ],
     });
 
-    expect(restore).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ id: translationId, locale: 'en' })],
-    });
+    expect(restore).not.toHaveBeenCalled();
     expect(markStale).toHaveBeenCalledWith(
       expect.objectContaining({ data: { status: 'STALE' } }),
     );

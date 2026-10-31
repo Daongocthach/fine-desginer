@@ -1,7 +1,9 @@
 /** Projection of screen documents into widget rows, and source texts written back (DocumentsService). */
+import { projectedBindings } from './document-bindings';
 import { Prisma, TranslationStatus } from '@prisma/client';
 import {
   DocNode,
+  isUuid,
   normalizeEventName,
   normalizeActionType,
   ScreenDocument,
@@ -51,6 +53,7 @@ const LEGACY_ACTION: Record<string, string> = {
 export function projectedActions(node: DocNode) {
   const order = (node.meta?.actionOrder ?? {}) as Record<string, unknown>;
   const rows: Array<{
+    id?: string;
     widgetId: string;
     event: string;
     action: string;
@@ -60,6 +63,7 @@ export function projectedActions(node: DocNode) {
   }> = [];
   (node.actions ?? []).forEach((action, index) =>
     rows.push({
+      ...(node.meta?.legacyType && isUuid(action.id) ? { id: action.id } : {}),
       widgetId: node.id,
       event: normalizeEventName(action.event).slice(0, 50),
       action: LEGACY_ACTION[action.type] ?? action.type,
@@ -81,6 +85,7 @@ export function projectedActions(node: DocNode) {
     const action = normalizeActionType(legacy.action ?? legacy.type);
     if (!event || !action) return;
     rows.push({
+      ...(isUuid(legacy.id) ? { id: legacy.id as string } : {}),
       widgetId: node.id,
       event: event.slice(0, 50),
       action: action.slice(0, 100),
@@ -99,7 +104,8 @@ export function projectedActions(node: DocNode) {
 }
 
 /**
- * Writes the derived widget projection for changed nodes only. Translations
+ * Updates the derived widget projection in place. Ancestor layout changes
+ * also affect descendant geometry. Translations
  * (keyed by widget id + property path) survive because node ids are stable;
  * when a source text changes, non-manual translations become STALE.
  */
@@ -110,6 +116,7 @@ export async function projectDocument(
   previous: ScreenDocument | undefined,
   next: ScreenDocument,
   records: ComponentVersionRecord[],
+  options: { syncTranslations?: boolean } = {},
 ) {
   const resolver = createResolver(records);
   const existingRows = await tx.widget.findMany({
@@ -126,43 +133,57 @@ export async function projectDocument(
     .map((row) => row.id);
   if (stale.length)
     await tx.widget.deleteMany({ where: { id: { in: stale } } });
+  const parents = buildParentIndex(next.nodes);
+  const previousParents = previous
+    ? buildParentIndex(previous.nodes)
+    : undefined;
   const changed = nodes.filter((node) => {
-    if (!existing.has(node.id)) return true;
-    const before = previous?.nodes[node.id];
-    return !before || JSON.stringify(before) !== JSON.stringify(node);
+    if (!existing.has(node.id) || !previous?.nodes[node.id]) return true;
+    if (JSON.stringify(previous.nodes[node.id]) !== JSON.stringify(node))
+      return true;
+    // Moving a parent or reordering siblings changes rows even when this node is unchanged.
+    if (parents.get(node.id) !== previousParents?.get(node.id)) return true;
+    if (
+      JSON.stringify(
+        absolutePosition(previous.nodes, node.id, previousParents),
+      ) !== JSON.stringify(absolutePosition(next.nodes, node.id, parents))
+    )
+      return true;
+    const parentId = parents.get(node.id);
+    return (
+      parentId &&
+      previous.nodes[parentId]?.children?.indexOf(node.id) !==
+        next.nodes[parentId]?.children?.indexOf(node.id)
+    );
   });
   if (!changed.length) return;
-  const parents = buildParentIndex(next.nodes);
   // Projected rows reference widget_definitions(type); use the legacy type only when it exists there.
   const knownTypes = new Set(
     (
       await tx.widgetDefinition.findMany({
-        where: { type: { in: [...LEGACY_NATIVE_TYPES] } },
+        where: {
+          type: {
+            in: [
+              ...LEGACY_NATIVE_TYPES,
+              'PANEL',
+              'GROUP',
+              'POPUP',
+              'FRAME',
+              'CONTAINER',
+            ],
+          },
+        },
         select: { type: true },
       })
     ).map((row) => row.type),
   );
-  const defaultLanguage = await tx.projectLanguage.findFirst({
-    where: { projectId, isDefault: true },
-    select: { locale: true },
-  });
-  const tagIds = [
-    ...new Set(
-      changed.flatMap((node) =>
-        Object.values(node.bindings ?? {}).map((binding) => binding.tagId),
-      ),
-    ),
-  ];
-  const existingTags = new Set(
-    tagIds.length
-      ? (
-          await tx.tag.findMany({
-            where: { id: { in: tagIds }, projectId },
-            select: { id: true },
-          })
-        ).map((tag) => tag.id)
-      : [],
-  );
+  const defaultLanguage =
+    options.syncTranslations === false
+      ? null
+      : await tx.projectLanguage.findFirst({
+          where: { projectId, isDefault: true },
+          select: { locale: true },
+        });
   const rowOf = (node: DocNode) => {
     const position = absolutePosition(next.nodes, node.id, parents) ?? {
       x: 0,
@@ -174,16 +195,18 @@ export async function projectDocument(
       typeof node.meta?.legacyType === 'string'
         ? node.meta.legacyType.toUpperCase()
         : undefined;
-    const type =
-      node.type === 'container'
+    const nativeLegacy =
+      (node.type === 'container' ||
+        node.component?.id.startsWith('builtin:legacy.')) &&
+      legacyType &&
+      knownTypes.has(legacyType);
+    const type = nativeLegacy
+      ? legacyType
+      : node.type === 'container'
         ? node.variant === 'popup'
           ? 'POPUP'
           : 'HMI_CONTAINER'
-        : node.component?.id.startsWith('builtin:legacy.') &&
-            legacyType &&
-            knownTypes.has(legacyType)
-          ? legacyType
-          : 'HMI_COMPONENT';
+        : 'HMI_COMPONENT';
     return {
       id: node.id,
       screenId,
@@ -202,8 +225,11 @@ export async function projectDocument(
           : 1,
       rotation:
         node.placement.kind === 'free' ? (node.placement.rotation ?? 0) : 0,
-      zIndex: siblings.indexOf(node.id),
-      visible: node.visible !== false,
+      zIndex:
+        typeof node.meta?.legacyZ === 'number'
+          ? node.meta.legacyZ
+          : siblings.indexOf(node.id),
+      visible: node.variant === 'popup' ? false : node.visible !== false,
       locked: node.locked === true,
       config: projectedWidgetConfig(node, resolver) as Prisma.InputJsonValue,
     };
@@ -237,38 +263,24 @@ export async function projectDocument(
   await tx.widgetAction.deleteMany({
     where: { widgetId: { in: changedIds } },
   });
-  const bindings = changed.flatMap((node) =>
-    Object.entries(node.bindings ?? {})
-      .filter(
-        ([target, binding]) =>
-          existingTags.has(binding.tagId) && target.length <= 100,
-      )
-      .map(([target, binding]) => ({
-        widgetId: node.id,
-        tagId: binding.tagId,
-        property: target,
-        bindingType:
-          binding.mode === 'write'
-            ? 'WRITE'
-            : binding.mode === 'readwrite'
-              ? 'TWO_WAY'
-              : 'READ',
-        config: {
-          ...(binding.transform ?? {}),
-          ...(binding.expression ? { expression: binding.expression } : {}),
-        } as Prisma.InputJsonValue,
-      })),
+  const projected = changed.flatMap(projectedBindings);
+  const tagIds = [...new Set(projected.map((binding) => binding.tagId))];
+  const existingTags = new Set(
+    tagIds.length
+      ? (
+          await tx.tag.findMany({
+            where: { id: { in: tagIds }, projectId },
+            select: { id: true },
+          })
+        ).map((tag) => tag.id)
+      : [],
+  );
+  const bindings = projected.filter(
+    (binding) =>
+      existingTags.has(binding.tagId) && binding.property.length <= 100,
   );
   if (bindings.length) await tx.widgetBinding.createMany({ data: bindings });
-  const actions = changed.flatMap((node) =>
-    (node.actions ?? []).map((action) => ({
-      widgetId: node.id,
-      event: action.event.toUpperCase().slice(0, 50),
-      action: LEGACY_ACTION[action.type] ?? action.type,
-      target: action.target?.slice(0, 255) ?? null,
-      config: (action.config ?? {}) as Prisma.InputJsonValue,
-    })),
-  );
+  const actions = changed.flatMap(projectedActions);
   if (actions.length) await tx.widgetAction.createMany({ data: actions });
 
   if (!defaultLanguage) return;
@@ -335,6 +347,8 @@ export function projectedWidgetConfig(
   resolver: ReturnType<typeof createResolver>,
 ): Record<string, unknown> {
   const props = node.props ?? {};
+  if (node.type === 'container' && typeof node.meta?.legacyType === 'string')
+    return { ...((node.meta.legacyConfig ?? {}) as Record<string, unknown>) };
   // Legacy widgets keep their full config so the legacy editor/runtime read the same data.
   if (node.component?.id.startsWith('builtin:legacy.')) return { ...props };
   const manifest = node.component

@@ -57,11 +57,7 @@ export class ScreensController {
   ) {
     return this.service.update(id, dto);
   }
-  /**
-   * Legacy editor save (widget list). Kept until the document editor
-   * replaces it; the screen document is rewritten from the result in the
-   * same transaction (see ScreensService.syncDocumentFromWidgets).
-   */
+  /** Widget-list input adapter; persists ScreenDocument and derives read projections. */
   @Put(':id/design')
   @ProjectAccess(ProjectPermission.EDIT, 'screen')
   @ApiConflictResponse({
@@ -71,10 +67,12 @@ export class ScreensController {
   saveDesign(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SaveScreenDesignDto,
+    @CurrentUser() user: AuthUser,
   ) {
     return this.service.saveDesign(id, dto, {
       expectedVersion: dto.expectedVersion,
       rejectStale: true,
+      userId: user.id,
     });
   }
   @Post(':id/assets/images')
