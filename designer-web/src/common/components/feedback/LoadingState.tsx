@@ -1,3 +1,5 @@
+import { Card } from '@/common/components/ui/card'
+import { Spinner } from '@/common/components/ui/spinner'
 import { cn } from '@/utils/cn'
 
 interface LoadingStateProps {
@@ -8,19 +10,16 @@ interface LoadingStateProps {
 /** Full-height placeholder shown while a list or panel loads. */
 export function LoadingState({ message, className }: LoadingStateProps) {
   return (
-    <div
+    <Card
       role="status"
       aria-live="polite"
       className={cn(
-        'flex-1 min-h-[300px] rounded-lg border border-border bg-card p-12 flex flex-col items-center justify-center text-muted-foreground',
+        'flex-1 min-h-[300px] p-12 flex flex-col items-center justify-center text-muted-foreground',
         className,
       )}
     >
-      <div
-        aria-hidden="true"
-        className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-3"
-      />
+      <Spinner className="mb-3 size-8 text-primary" />
       <p className="text-sm font-medium">{message}</p>
-    </div>
+    </Card>
   )
 }

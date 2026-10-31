@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { Card } from '@/common/components/ui/card'
 import {
   Pagination,
   PaginationContent,
@@ -14,8 +15,8 @@ import { cn } from '@/utils/cn'
 const containerVariants = {
   /** Pinned under a table inside the same card. */
   footer: 'shrink-0 border-t border-border bg-card px-4 py-3',
-  /** Standalone card below a grid. */
-  card: 'rounded-lg border border-border bg-card px-4 py-3 shrink-0',
+  /** Standalone card below a grid (rendered as a `Card`). */
+  card: 'px-4 py-3 shrink-0',
 } as const
 
 type PaginationControls = Pick<
@@ -35,9 +36,10 @@ export interface ListPaginationProps {
 export function ListPagination({ pagination, itemsLabel, variant = 'footer', className }: ListPaginationProps) {
   const { t } = useTranslation()
   const { page, pageSize, totalPages, totalItems, rangeStart, rangeEnd, setPage, setPageSize } = pagination
+  const Container = variant === 'card' ? Card : 'div'
 
   return (
-    <div
+    <Container
       className={cn(
         containerVariants[variant],
         'flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground',
@@ -82,6 +84,6 @@ export function ListPagination({ pagination, itemsLabel, variant = 'footer', cla
           </SelectContent>
         </Select>
       </div>
-    </div>
+    </Container>
   )
 }

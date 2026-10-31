@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from 'react'
+import { Card } from '@/common/components/ui/card'
 import { cn } from '@/utils/cn'
 
 interface EmptyStateProps {
@@ -13,9 +14,9 @@ interface EmptyStateProps {
 /** Dashed placeholder for an empty list or a search without results. */
 export function EmptyState({ icon: Icon, title, description, action, className }: EmptyStateProps) {
   return (
-    <div
+    <Card
       className={cn(
-        'flex-1 min-h-[300px] rounded-lg border border-dashed border-border bg-card p-12 flex flex-col items-center justify-center text-center text-muted-foreground',
+        'flex-1 min-h-[300px] border-dashed p-12 flex flex-col items-center justify-center text-center text-muted-foreground',
         className,
       )}
     >
@@ -23,6 +24,6 @@ export function EmptyState({ icon: Icon, title, description, action, className }
       <h3 className="text-base font-semibold text-foreground">{title}</h3>
       {description && <p className="mt-1 text-xs text-muted-foreground max-w-sm mx-auto">{description}</p>}
       {action}
-    </div>
+    </Card>
   )
 }

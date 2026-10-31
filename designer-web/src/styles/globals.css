@@ -3,7 +3,14 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /* App chrome. Chinese has no bundled font: the system CJK font fills those glyphs. */
+  --font-sans:
+    'Be Vietnam Pro', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif;
+  /* Widgets on a screen keep Inter, so existing screens keep their text metrics. */
+  --font-hmi:
+    'Inter Variable', 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system,
+    BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   /* Dense UI text below text-xs (12px): sidebar, inspector, badges. Sizes come from :root so the designer can scale them. */
   --text-2xs: var(--ui-text-2xs);
@@ -157,6 +164,7 @@
 
 .hmi-theme {
   color: var(--hmi-text);
+  font-family: var(--font-hmi);
   /* Widgets keep their own corner scale, independent of the app chrome's tighter radius. */
   --radius: 0.5rem;
 }

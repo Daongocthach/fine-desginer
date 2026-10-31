@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { cn } from '@/utils/cn'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
 interface SearchFieldProps {
   value: string
@@ -36,20 +37,21 @@ export function SearchField({
         className={cn('pr-9 h-9 bg-field border-input placeholder:text-muted-foreground text-sm', inputClassName)}
       />
       {value && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          onClick={() => onChange('')}
-          aria-label={t('common.clearSearch')}
-          title={t('common.clearSearch')}
-          className={cn(
-            'absolute right-1.5 text-muted-foreground hover:text-foreground',
-            hideLabel ? 'top-1/2 -translate-y-1/2' : 'bottom-1',
-          )}
-        >
-          <X size={14} />
-        </Button>
+        <SimpleTooltip content={t('common.clearSearch')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => onChange('')}
+            aria-label={t('common.clearSearch')}
+            className={cn(
+              'absolute right-1.5 text-muted-foreground hover:text-foreground',
+              hideLabel ? 'top-1/2 -translate-y-1/2' : 'bottom-1',
+            )}
+          >
+            <X size={14} />
+          </Button>
+        </SimpleTooltip>
       )}
     </div>
   )
