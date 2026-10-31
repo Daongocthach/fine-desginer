@@ -6,6 +6,7 @@ import { KeyRound } from 'lucide-react'
 import { SuccessNotice } from '@/common/components/feedback'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
+import { Card } from '@/common/components/ui/card'
 import { Input } from '@/common/components/ui/input'
 import { getErrorMessage } from '@/services/api'
 import { useChangePassword } from '../hooks/useChangePassword'
@@ -59,25 +60,23 @@ export function ChangePasswordForm() {
   )
 
   return (
-    <form
-      onSubmit={(event) => void onSubmit(event)}
-      className="space-y-5 rounded-lg border border-border bg-card p-6"
-      noValidate
-    >
-      <div>
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
-          <KeyRound size={18} aria-hidden="true" /> {t('profile.changePassword')}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t('profile.passwordMinLength')}</p>
-      </div>
-      {saved && <SuccessNotice message={t('profile.passwordSuccess')} />}
-      <FormErrorAlert message={errors.root?.server?.message} />
-      {passwordField('currentPassword', t('profile.currentPassword'), 'current-password')}
-      {passwordField('newPassword', t('profile.newPassword'), 'new-password')}
-      {passwordField('confirmPassword', t('profile.confirmPassword'), 'new-password')}
-      <Button type="submit" disabled={isSubmitting}>
-        <KeyRound size={16} /> {isSubmitting ? t('profile.saving') : t('profile.submitChangePassword')}
-      </Button>
-    </form>
+    <Card className="p-6">
+      <form onSubmit={(event) => void onSubmit(event)} className="space-y-5" noValidate>
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+            <KeyRound size={18} aria-hidden="true" /> {t('profile.changePassword')}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t('profile.passwordMinLength')}</p>
+        </div>
+        {saved && <SuccessNotice message={t('profile.passwordSuccess')} />}
+        <FormErrorAlert message={errors.root?.server?.message} />
+        {passwordField('currentPassword', t('profile.currentPassword'), 'current-password')}
+        {passwordField('newPassword', t('profile.newPassword'), 'new-password')}
+        {passwordField('confirmPassword', t('profile.confirmPassword'), 'new-password')}
+        <Button type="submit" disabled={isSubmitting}>
+          <KeyRound size={16} /> {isSubmitting ? t('profile.saving') : t('profile.submitChangePassword')}
+        </Button>
+      </form>
+    </Card>
   )
 }

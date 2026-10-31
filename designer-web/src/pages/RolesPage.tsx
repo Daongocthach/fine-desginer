@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { useAccessControlMatrix } from '@/features/access-control'
 import { PermissionMatrixTable } from '@/features/access-control/components/PermissionMatrixTable'
 import { RoleFormDialog } from '@/features/access-control/components/RoleFormDialog'
@@ -27,12 +28,11 @@ export default function RolesPage() {
     >
       <div className="space-y-4">
         {matrixQuery.isError && (
-          <p
-            role="alert"
-            className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-          >
-            {getErrorMessage(matrixQuery.error, t('roles.loadError'))}
-          </p>
+          <Alert variant="destructive" className="rounded-md p-3 text-sm">
+            <AlertDescription className="text-sm">
+              {getErrorMessage(matrixQuery.error, t('roles.loadError'))}
+            </AlertDescription>
+          </Alert>
         )}
 
         <div className="overflow-hidden rounded-md border border-border bg-card">

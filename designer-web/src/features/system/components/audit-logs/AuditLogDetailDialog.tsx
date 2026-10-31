@@ -3,6 +3,7 @@ import { Check, ClipboardList, Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { formatRelativeTime } from '@/utils/date.utils'
 import { getRoleLabel } from '@/utils/role-label'
 import type { AuditLogEntry } from '../../types'
@@ -64,9 +65,11 @@ function AuditLogDetail({ entry, onClose }: { entry: AuditLogEntry; onClose: () 
           <div className={`${panelClassName} p-3`}>
             <div className="text-muted-foreground mb-1">{t('auditLogs.modal.ip')}</div>
             <div className="font-mono font-semibold text-foreground">{entry.ipAddress}</div>
-            <div className="text-2xs text-muted-foreground truncate" title={entry.clientInfo}>
-              {entry.clientInfo || t('auditLogs.modal.internalClient')}
-            </div>
+            <SimpleTooltip content={entry.clientInfo}>
+              <div className="text-2xs text-muted-foreground truncate">
+                {entry.clientInfo || t('auditLogs.modal.internalClient')}
+              </div>
+            </SimpleTooltip>
           </div>
           <div className={`${panelClassName} p-3`}>
             <div className="text-muted-foreground mb-1">{t('auditLogs.modal.severity')}</div>

@@ -1,5 +1,6 @@
-import { CheckCircle2, Loader2, XCircle } from 'lucide-react'
+import { CheckCircle2, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Spinner } from '@/common/components/ui/spinner'
 import type { ProjectRelease } from '../../types'
 
 /** Live status of a release build (publish dialog). */
@@ -31,7 +32,7 @@ export function ReleaseBuildProgress({ release }: { release: ProjectRelease }) {
     )
   return (
     <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-      <Loader2 size={18} className="shrink-0 animate-spin" aria-hidden="true" />
+      <Spinner size={18} className="size-[18px] shrink-0" />
       <span>
         {t('projects.publishModal.version', { version })} ·{' '}
         {status === 'QUEUED' ? t('projects.publishModal.queued') : t('projects.publishModal.building')}

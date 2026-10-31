@@ -10,6 +10,7 @@ import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useProjectScreens } from '@/features/screens/hooks'
 import { getErrorMessage } from '@/services/api'
 import { RUNTIME_PERMISSIONS } from '../constants/runtime.constants'
@@ -73,8 +74,12 @@ export function RuntimeRolesSection({ projectId, roles, canManage }: RuntimeRole
               <TableHead className="min-w-36">{t('runtime.access.role')}</TableHead>
               <TableHead className="min-w-40">{t('runtime.access.startupScreen')}</TableHead>
               {RUNTIME_PERMISSIONS.map((permission) => (
-                <TableHead key={permission} className="text-center" title={t(`runtime.permissions.${permission}.hint`)}>
-                  {t(`runtime.permissions.${permission}.label`)}
+                <TableHead key={permission} className="text-center">
+                  <SimpleTooltip content={t(`runtime.permissions.${permission}.hint`)}>
+                    <span tabIndex={0} className="cursor-help">
+                      {t(`runtime.permissions.${permission}.label`)}
+                    </span>
+                  </SimpleTooltip>
                 </TableHead>
               ))}
               <TableHead className="text-right">{t('runtime.access.accounts')}</TableHead>
@@ -134,15 +139,8 @@ export function RuntimeRolesSection({ projectId, roles, canManage }: RuntimeRole
                 </TableCell>
                 {canManage && (
                   <TableCell className="text-right">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      disabled={deleteRole.isPending || role.isSystem || role.userCount > 0 || roles.length <= 1}
-                      onClick={() => remove(role)}
-                      aria-label={t('runtime.access.deleteRole', { name: role.name })}
-                      title={
+                    <SimpleTooltip
+                      content={
                         role.isSystem
                           ? t('runtime.access.systemRole')
                           : role.userCount > 0
@@ -150,8 +148,21 @@ export function RuntimeRolesSection({ projectId, roles, canManage }: RuntimeRole
                             : t('runtime.access.deleteRole', { name: role.name })
                       }
                     >
-                      <Trash2 size={14} />
-                    </Button>
+                      {/* Disabled buttons swallow pointer events, so the wrapper is the tooltip trigger. */}
+                      <span tabIndex={0} className="inline-flex">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          disabled={deleteRole.isPending || role.isSystem || role.userCount > 0 || roles.length <= 1}
+                          onClick={() => remove(role)}
+                          aria-label={t('runtime.access.deleteRole', { name: role.name })}
+                        >
+                          <Trash2 size={14} />
+                        </Button>
+                      </span>
+                    </SimpleTooltip>
                   </TableCell>
                 )}
               </TableRow>

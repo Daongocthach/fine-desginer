@@ -1,21 +1,13 @@
-import {
-  ChevronDown,
-  ChevronRight,
-  Clock3,
-  Database,
-  Loader2,
-  Lock,
-  Pencil,
-  PlugZap,
-  Table2,
-  Trash2,
-  User,
-} from 'lucide-react'
+import { ChevronDown, ChevronRight, Clock3, Database, Lock, Pencil, PlugZap, Table2, Trash2, User } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { Badge, type BadgeProps } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
+import { Spinner } from '@/common/components/ui/spinner'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { formatDateParts } from '@/utils/date.utils'
 import { DATABASE_TYPE_LABELS } from '../constants'
@@ -23,6 +15,14 @@ import { useTestSavedDatabaseConnection } from '../hooks'
 import type { DatabaseConnection, DatabaseType } from '../types'
 import { databaseTestErrorKey, getDatabaseConnectionErrorMessage } from '../utils/database-connection-errors'
 import { DatabaseSchemaBrowser } from './DatabaseSchemaBrowser'
+
+/** Badge variant for each test status shown on the card. */
+const STATUS_BADGE: Record<'SUCCESS' | 'FAILED' | 'testing' | 'untested', NonNullable<BadgeProps['variant']>> = {
+  SUCCESS: 'active',
+  FAILED: 'destructive',
+  testing: 'info',
+  untested: 'offline',
+}
 
 /** Short engine mark and accent colors for the card's type tile. */
 const TYPE_TILE: Record<DatabaseType, { mark: string; className: string }> = {
@@ -59,7 +59,6 @@ export function DatabaseConnectionCard({
   const testMutation = useTestSavedDatabaseConnection(projectId)
   const testing = testMutation.isPending
   const [schemaOpen, setSchemaOpen] = useState(false)
-  const schemaPanelId = `db-schema-panel-${connection.id}`
 
   const handleTest = () => {
     testMutation.mutate(
@@ -118,30 +117,22 @@ export function DatabaseConnectionCard({
             {tile.mark}
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="truncate text-sm font-semibold leading-5 text-foreground" title={connection.name}>
-              {connection.name}
-            </h3>
+            <SimpleTooltip content={connection.name}>
+              <h3 className="truncate text-sm font-semibold leading-5 text-foreground">{connection.name}</h3>
+            </SimpleTooltip>
             <p className="flex items-center gap-1.5 text-2xs text-muted-foreground">
               <span>{DATABASE_TYPE_LABELS[connection.type]}</span>
               {connection.tlsEnabled && (
-                <span className="inline-flex items-center gap-0.5 rounded bg-success/10 px-1 text-3xs font-medium text-success">
+                <Badge variant="active" size="sm" className="gap-0.5 px-1">
                   <Lock className="size-2.5" aria-hidden />
                   TLS
-                </span>
+                </Badge>
               )}
             </p>
           </div>
-          <span
-            className={cn(
-              'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-3xs font-medium',
-              status === 'SUCCESS' && 'bg-success/10 text-success',
-              status === 'FAILED' && 'bg-destructive/10 text-destructive',
-              status === 'testing' && 'bg-info/10 text-info',
-              status === 'untested' && 'bg-muted text-muted-foreground',
-            )}
-          >
+          <Badge variant={STATUS_BADGE[status]} shape="pill" size="sm" className="shrink-0 px-2 py-0.5">
             {status === 'testing' ? (
-              <Loader2 className="size-2.5 animate-spin" aria-hidden />
+              <Spinner className="size-2.5" />
             ) : (
               <span
                 className={cn(
@@ -154,34 +145,29 @@ export function DatabaseConnectionCard({
               />
             )}
             {statusLabel}
-          </span>
+          </Badge>
         </div>
 
         {/* Connection details */}
         <div className="space-y-1.5 rounded-xl bg-muted/50 px-2.5 py-2">
-          <p
-            className="truncate font-mono text-2xs font-medium text-foreground"
-            title={`${t('databaseConnections.sidebar.host')}: ${endpointText}`}
-          >
-            {endpointText}
-          </p>
+          <SimpleTooltip content={`${t('databaseConnections.sidebar.host')}: ${endpointText}`}>
+            <p className="truncate font-mono text-2xs font-medium text-foreground">{endpointText}</p>
+          </SimpleTooltip>
           <div className="flex min-w-0 items-center gap-3 text-2xs text-muted-foreground">
-            <span
-              className="flex min-w-0 items-center gap-1"
-              title={`${t('databaseConnections.sidebar.databaseName')}: ${connection.databaseName}`}
-            >
-              <Database className="size-3 shrink-0" aria-hidden />
-              <span className="sr-only">{t('databaseConnections.sidebar.databaseName')}</span>
-              <span className="truncate">{connection.databaseName}</span>
-            </span>
-            <span
-              className="flex min-w-0 items-center gap-1"
-              title={`${t('databaseConnections.sidebar.username')}: ${connection.username}`}
-            >
-              <User className="size-3 shrink-0" aria-hidden />
-              <span className="sr-only">{t('databaseConnections.sidebar.username')}</span>
-              <span className="truncate">{connection.username}</span>
-            </span>
+            <SimpleTooltip content={`${t('databaseConnections.sidebar.databaseName')}: ${connection.databaseName}`}>
+              <span className="flex min-w-0 items-center gap-1">
+                <Database className="size-3 shrink-0" aria-hidden />
+                <span className="sr-only">{t('databaseConnections.sidebar.databaseName')}</span>
+                <span className="truncate">{connection.databaseName}</span>
+              </span>
+            </SimpleTooltip>
+            <SimpleTooltip content={`${t('databaseConnections.sidebar.username')}: ${connection.username}`}>
+              <span className="flex min-w-0 items-center gap-1">
+                <User className="size-3 shrink-0" aria-hidden />
+                <span className="sr-only">{t('databaseConnections.sidebar.username')}</span>
+                <span className="truncate">{connection.username}</span>
+              </span>
+            </SimpleTooltip>
           </div>
         </div>
 
@@ -192,33 +178,26 @@ export function DatabaseConnectionCard({
         )}
 
         {/* Tables and columns of the database */}
-        <div className="space-y-2">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => setSchemaOpen((open) => !open)}
-            aria-expanded={schemaOpen}
-            aria-controls={schemaPanelId}
-            className="h-7 w-full justify-start gap-1.5 px-1.5 text-2xs font-medium text-muted-foreground hover:text-foreground"
-          >
-            {schemaOpen ? (
-              <ChevronDown className="size-3" aria-hidden />
-            ) : (
-              <ChevronRight className="size-3" aria-hidden />
-            )}
-            <Table2 className="size-3.5" aria-hidden />
-            {t('databaseConnections.schema.toggle')}
-          </Button>
-          {schemaOpen && (
-            <div id={schemaPanelId}>
-              <DatabaseSchemaBrowser
-                projectId={projectId}
-                connectionId={connection.id}
-                databaseType={connection.type}
-              />
-            </div>
-          )}
-        </div>
+        <Collapsible open={schemaOpen} onOpenChange={setSchemaOpen} className="space-y-2">
+          <CollapsibleTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-7 w-full justify-start gap-1.5 px-1.5 text-2xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              {schemaOpen ? (
+                <ChevronDown className="size-3" aria-hidden />
+              ) : (
+                <ChevronRight className="size-3" aria-hidden />
+              )}
+              <Table2 className="size-3.5" aria-hidden />
+              {t('databaseConnections.schema.toggle')}
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <DatabaseSchemaBrowser projectId={projectId} connectionId={connection.id} databaseType={connection.type} />
+          </CollapsibleContent>
+        </Collapsible>
       </div>
 
       {/* Footer */}
@@ -233,40 +212,43 @@ export function DatabaseConnectionCard({
         </span>
         {canManage && (
           <div className="flex shrink-0 items-center gap-0.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={handleTest}
-              disabled={testing}
-              aria-label={t('databaseConnections.actions.test', { name: connection.name })}
-              title={t('databaseConnections.actions.test', { name: connection.name })}
-              className="size-7 text-muted-foreground hover:bg-primary/10 hover:text-primary"
-            >
-              {testing ? <Loader2 className="size-3.5 animate-spin" /> : <PlugZap className="size-3.5" />}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => onEdit(connection)}
-              aria-label={t('databaseConnections.actions.edit', { name: connection.name })}
-              title={t('databaseConnections.actions.edit', { name: connection.name })}
-              className="size-7 text-muted-foreground hover:bg-primary/10 hover:text-primary"
-            >
-              <Pencil className="size-3.5" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => onDelete(connection)}
-              aria-label={t('databaseConnections.actions.delete', { name: connection.name })}
-              title={t('databaseConnections.actions.delete', { name: connection.name })}
-              className="size-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
+            <SimpleTooltip content={t('databaseConnections.actions.test', { name: connection.name })}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={handleTest}
+                disabled={testing}
+                aria-label={t('databaseConnections.actions.test', { name: connection.name })}
+                className="size-7 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              >
+                {testing ? <Spinner className="size-3.5" /> : <PlugZap className="size-3.5" />}
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content={t('databaseConnections.actions.edit', { name: connection.name })}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => onEdit(connection)}
+                aria-label={t('databaseConnections.actions.edit', { name: connection.name })}
+                className="size-7 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              >
+                <Pencil className="size-3.5" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip content={t('databaseConnections.actions.delete', { name: connection.name })}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => onDelete(connection)}
+                aria-label={t('databaseConnections.actions.delete', { name: connection.name })}
+                className="size-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </SimpleTooltip>
           </div>
         )}
       </div>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { paths } from '@/constants/routes'
 import type { Project } from '../../types'
 import { projectEntryPath } from '../../utils/project-list.utils'
@@ -19,9 +20,11 @@ interface ProjectDesignerLinkProps {
 export function ProjectDesignerLink({ project, enabled, className, title, children }: ProjectDesignerLinkProps) {
   if (!enabled) return <span className={className}>{children}</span>
   return (
-    <Link to={projectEntryPath(project)} className={className} title={title}>
-      {children}
-    </Link>
+    <SimpleTooltip content={title}>
+      <Link to={projectEntryPath(project)} className={className}>
+        {children}
+      </Link>
+    </SimpleTooltip>
   )
 }
 
@@ -33,16 +36,23 @@ export function OperatorRuntimeLink({ project }: { project: Project }) {
     : t('projects.actions.notPublishedNamed', { name: project.name })
   if (!project.publishedAt) {
     return (
-      <Button type="button" variant="ghost" size="icon" disabled aria-label={label} title={label}>
-        <ExternalLink size={15} />
-      </Button>
+      <SimpleTooltip content={label}>
+        {/* Disabled buttons get no pointer events, so the wrapper is the tooltip trigger. */}
+        <span tabIndex={0} className="inline-flex">
+          <Button type="button" variant="ghost" size="icon" disabled aria-label={label}>
+            <ExternalLink size={15} />
+          </Button>
+        </span>
+      </SimpleTooltip>
     )
   }
   return (
-    <Button asChild type="button" variant="ghost" size="icon" title={label}>
-      <Link to={paths.runtime(project.id)} target="_blank" rel="noreferrer" aria-label={label}>
-        <ExternalLink size={15} />
-      </Link>
-    </Button>
+    <SimpleTooltip content={label}>
+      <Button asChild type="button" variant="ghost" size="icon">
+        <Link to={paths.runtime(project.id)} target="_blank" rel="noreferrer" aria-label={label}>
+          <ExternalLink size={15} />
+        </Link>
+      </Button>
+    </SimpleTooltip>
   )
 }

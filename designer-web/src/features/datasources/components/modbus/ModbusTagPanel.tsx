@@ -6,9 +6,11 @@ import { Info, X } from 'lucide-react'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
+import { Label } from '@/common/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
 import { Switch } from '@/common/components/ui/switch'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useCreateTag, useUpdateTag } from '@/features/tags/hooks/useTags'
 import type { Tag } from '@/features/tags/types'
 import {
@@ -456,7 +458,7 @@ export function ModbusTagPanel({
             control={control}
             name="writable"
             render={({ field }) => (
-              <label className="flex items-center gap-2 text-2xs text-muted-foreground">
+              <Label className="flex items-center gap-2 text-2xs font-normal text-muted-foreground">
                 <Switch
                   ref={field.ref}
                   size="sm"
@@ -469,13 +471,13 @@ export function ModbusTagPanel({
                 <span id="modbus-tag-access-hint">
                   {field.value ? t('modbus.tag.accessReadWrite') : t('modbus.tag.allowWrite')}
                 </span>
-              </label>
+              </Label>
             )}
           />
         ) : (
-          <span className="text-2xs text-muted-foreground" title={t('modbus.tag.writeReadOnlyArea')}>
-            {t('modbus.tag.accessRead')}
-          </span>
+          <SimpleTooltip content={t('modbus.tag.writeReadOnlyArea')}>
+            <span className="text-2xs text-muted-foreground">{t('modbus.tag.accessRead')}</span>
+          </SimpleTooltip>
         )}
         <div className="flex gap-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={pending}>

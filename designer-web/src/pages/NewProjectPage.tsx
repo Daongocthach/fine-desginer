@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
+import { Card } from '@/common/components/ui/card'
 import { Input } from '@/common/components/ui/input'
 import { Textarea } from '@/common/components/ui/textarea'
 import { ROUTES } from '@/constants/routes'
@@ -46,39 +47,37 @@ export default function NewProjectPage() {
 
   return (
     <DashboardLayout title={t('projects.createModal.createTitle')} breadcrumb={t('projects.newPage.breadcrumb')}>
-      <form
-        onSubmit={(event) => void onSubmit(event)}
-        noValidate
-        className="mx-auto max-w-2xl space-y-5 rounded-lg border border-border bg-card p-6"
-      >
-        <FormErrorAlert message={errors.root?.server?.message} />
-        <Input
-          label={t('projects.createModal.nameLabel')}
-          required
-          maxLength={PROJECT_NAME_MAX_LENGTH}
-          error={fieldError(errors.name)}
-          {...register('name')}
-        />
-        <Textarea
-          enableSymbols
-          label={t('projects.createModal.descriptionLabel')}
-          rows={4}
-          maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
-          className="resize-none"
-          error={fieldError(errors.description)}
-          {...register('description')}
-        />
-        <div className="flex justify-between border-t border-border pt-4">
-          <Button asChild variant="outline">
-            <Link to={ROUTES.projects}>
-              <ArrowLeft size={16} /> {t('common.back')}
-            </Link>
-          </Button>
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? t('projects.createModal.saving') : t('projects.createModal.submitCreate')}
-          </Button>
-        </div>
-      </form>
+      <Card className="mx-auto max-w-2xl p-6">
+        <form onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-5">
+          <FormErrorAlert message={errors.root?.server?.message} />
+          <Input
+            label={t('projects.createModal.nameLabel')}
+            required
+            maxLength={PROJECT_NAME_MAX_LENGTH}
+            error={fieldError(errors.name)}
+            {...register('name')}
+          />
+          <Textarea
+            enableSymbols
+            label={t('projects.createModal.descriptionLabel')}
+            rows={4}
+            maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
+            className="resize-none"
+            error={fieldError(errors.description)}
+            {...register('description')}
+          />
+          <div className="flex justify-between border-t border-border pt-4">
+            <Button asChild variant="outline">
+              <Link to={ROUTES.projects}>
+                <ArrowLeft size={16} /> {t('common.back')}
+              </Link>
+            </Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? t('projects.createModal.saving') : t('projects.createModal.submitCreate')}
+            </Button>
+          </div>
+        </form>
+      </Card>
     </DashboardLayout>
   )
 }

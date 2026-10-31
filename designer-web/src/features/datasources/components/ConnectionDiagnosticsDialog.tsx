@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next'
 import { Activity } from 'lucide-react'
 import { Badge, type BadgeProps } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { getErrorMessage } from '@/services/api'
@@ -103,17 +104,18 @@ export function ConnectionDiagnosticsButton({ projectId }: { projectId: string }
   const rows = query.data?.datasources ?? []
   return (
     <>
-      <Button
-        type="button"
-        size="icon-xs"
-        variant="ghost"
-        onClick={() => setOpen(true)}
-        className="size-7 text-muted-foreground hover:text-foreground"
-        title={t('connections.diagnostics.button')}
-        aria-label={t('connections.diagnostics.button')}
-      >
-        <Activity size={13} />
-      </Button>
+      <SimpleTooltip content={t('connections.diagnostics.button')}>
+        <Button
+          type="button"
+          size="icon-xs"
+          variant="ghost"
+          onClick={() => setOpen(true)}
+          className="size-7 text-muted-foreground hover:text-foreground"
+          aria-label={t('connections.diagnostics.button')}
+        >
+          <Activity size={13} />
+        </Button>
+      </SimpleTooltip>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[92dvh] w-[960px] max-w-[calc(100vw-1.5rem)] overflow-y-auto p-5 sm:p-6">
           <DialogHeader>

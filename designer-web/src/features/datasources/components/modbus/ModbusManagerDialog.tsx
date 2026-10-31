@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/common/components/ui/alert-dialog'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
 import {
@@ -25,6 +26,8 @@ import { Input } from '@/common/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { toast } from '@/common/components/ui/sonner'
+import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useDeleteTag, useProjectTags, useTagValues } from '@/features/tags/hooks'
 import type { Tag } from '@/features/tags/types'
 import { getErrorMessage } from '@/services/api'
@@ -358,9 +361,9 @@ function ManagerBody({
       <header className="shrink-0 border-b border-border px-6 py-3">
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <DialogTitle className="truncate text-base font-semibold text-foreground" title={datasource.name}>
-              {datasource.name}
-            </DialogTitle>
+            <SimpleTooltip content={datasource.name}>
+              <DialogTitle className="truncate text-base font-semibold text-foreground">{datasource.name}</DialogTitle>
+            </SimpleTooltip>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
               {modbusEndpointLabel(datasource)} · {t('modbus.form.unitShort', { unitId: config.unitId })}
             </p>
@@ -368,27 +371,28 @@ function ManagerBody({
 
           <div className="flex shrink-0 items-center gap-1">
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="relative"
-                  aria-label={`${t('modbus.manager.connectionMenu')} · ${status.label}`}
-                  title={status.label}
-                >
-                  <Settings2 className="size-4" aria-hidden="true" />
-                  {STATUS_DOT[status.kind] && (
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-background',
-                        STATUS_DOT[status.kind],
-                      )}
-                    />
-                  )}
-                </Button>
-              </DropdownMenuTrigger>
+              <SimpleTooltip content={status.label}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="relative"
+                    aria-label={`${t('modbus.manager.connectionMenu')} · ${status.label}`}
+                  >
+                    <Settings2 className="size-4" aria-hidden="true" />
+                    {STATUS_DOT[status.kind] && (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-background',
+                          STATUS_DOT[status.kind],
+                        )}
+                      />
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+              </SimpleTooltip>
               <DropdownMenuContent align="end" className="w-60">
                 <DropdownMenuLabel className="font-normal">
                   <span className="block truncate font-medium text-foreground">{modbusEndpointLabel(datasource)}</span>
@@ -484,35 +488,27 @@ function ManagerBody({
                     onChange={(event) => setSearch(event.target.value)}
                     containerClassName="w-64"
                   />
-                  <div
-                    role="radiogroup"
+                  <ToggleGroup
+                    type="single"
+                    value={areaFilter}
+                    onValueChange={(next) => next && setAreaFilter(next as AreaFilter)}
                     aria-label={t('modbus.manager.filterArea')}
-                    className="flex h-9 items-center gap-0.5 rounded-xl bg-muted/60 p-1"
+                    className="h-9 gap-0.5 rounded-xl bg-muted/60 p-1"
                   >
                     {(['ALL', ...MODBUS_AREAS] as const).map((item) => {
-                      const active = areaFilter === item
                       if (item !== 'ALL' && areaCounts[item] === 0) return null
                       return (
-                        <Button
-                          key={item}
-                          type="button"
-                          variant="ghost"
-                          role="radio"
-                          aria-checked={active}
-                          title={item === 'ALL' ? undefined : t(`modbus.areas.${item}`)}
-                          onClick={() => setAreaFilter(item)}
-                          className={cn(
-                            'h-7 px-2.5 text-xs font-medium shadow-none',
-                            active
-                              ? 'bg-background text-foreground shadow-xs hover:bg-background'
-                              : 'text-muted-foreground hover:bg-transparent hover:text-foreground',
-                          )}
-                        >
-                          {item === 'ALL' ? t('modbus.manager.filterAll') : <span className="font-mono">{item}</span>}
-                        </Button>
+                        <SimpleTooltip key={item} content={item === 'ALL' ? undefined : t(`modbus.areas.${item}`)}>
+                          <ToggleGroupItem
+                            value={item}
+                            className="h-7 min-w-0 px-2.5 text-xs font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+                          >
+                            {item === 'ALL' ? t('modbus.manager.filterAll') : <span className="font-mono">{item}</span>}
+                          </ToggleGroupItem>
+                        </SimpleTooltip>
                       )
                     })}
-                  </div>
+                  </ToggleGroup>
                 </>
               )}
               {canEdit && (
@@ -532,12 +528,9 @@ function ManagerBody({
             </div>
 
             {connectionError && (
-              <p
-                role="alert"
-                className="mx-6 mb-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-              >
-                {connectionError}
-              </p>
+              <Alert variant="destructive" className="mx-6 mb-2 w-auto py-2">
+                <AlertDescription>{connectionError}</AlertDescription>
+              </Alert>
             )}
 
             {/* List */}
@@ -573,9 +566,9 @@ function ManagerBody({
                           <TableHead className="h-10 w-24 px-1.5">{t('modbus.columns.byteOrder')}</TableHead>
                           <TableHead className="h-10 w-48 px-1.5">{t('modbus.columns.conversion')}</TableHead>
                           <TableHead className="h-10 w-20 px-1.5">{t('modbus.columns.unit')}</TableHead>
-                          <TableHead className="h-10 w-12 px-1.5 text-center" title={t('modbus.tag.allowWrite')}>
-                            {t('modbus.columns.write')}
-                          </TableHead>
+                          <SimpleTooltip content={t('modbus.tag.allowWrite')}>
+                            <TableHead className="h-10 w-12 px-1.5 text-center">{t('modbus.columns.write')}</TableHead>
+                          </SimpleTooltip>
                           {sortHeader(
                             'value',
                             t('modbus.columns.value'),
@@ -639,22 +632,23 @@ function ManagerBody({
                         ) : (
                           <TableRow key={row.tag.id} className="border-border/70">
                             <TableCell className="max-w-0 px-3 py-2.5">
-                              <span className="block truncate font-medium text-foreground" title={row.tag.name}>
-                                {row.tag.name}
-                              </span>
+                              <SimpleTooltip content={row.tag.name}>
+                                <span className="block truncate font-medium text-foreground">{row.tag.name}</span>
+                              </SimpleTooltip>
                             </TableCell>
                             <TableCell className="px-3 py-2.5 whitespace-nowrap">
                               {row.area ? (
                                 <span className="inline-flex items-center gap-1.5">
-                                  <span
-                                    className={cn(
-                                      'inline-flex h-5 items-center rounded-md px-1.5 font-mono text-2xs font-semibold ring-1 ring-inset',
-                                      AREA_CHIP[row.area],
-                                    )}
-                                    title={t(`modbus.areas.${row.area}`)}
-                                  >
-                                    {row.area}
-                                  </span>
+                                  <SimpleTooltip content={t(`modbus.areas.${row.area}`)}>
+                                    <span
+                                      className={cn(
+                                        'inline-flex h-5 items-center rounded-md px-1.5 font-mono text-2xs font-semibold ring-1 ring-inset',
+                                        AREA_CHIP[row.area],
+                                      )}
+                                    >
+                                      {row.area}
+                                    </span>
+                                  </SimpleTooltip>
                                   <span className="font-mono text-xs text-foreground tabular-nums">
                                     {row.addressLabel.slice(row.area.length + 1)}
                                   </span>

@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { MonitoringSourceContext, PREVIEW_MONITORING_SOURCE } from '@/features/monitoring/hooks/useMonitoring'
 import { Terminal } from 'lucide-react'
-import { Button } from '@/common/components/ui/button'
 import { useEventHandlers } from '@/features/event-handlers/hooks'
 import { ScriptConsolePanel } from '@/features/project-code/components/ScriptConsolePanel'
 import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
@@ -29,6 +28,7 @@ import { usePreviewAuthControls } from '@/features/runtime/hooks/usePreviewAuthC
 import type { RuntimePreviewViewer, RuntimeUser } from '@/features/runtime/types/runtime.types'
 import { filterWidgetsForRole, isAllowedForRole } from '@/features/runtime/utils/widget-access.utils'
 import { toast } from '@/common/components/ui/sonner'
+import { Toggle } from '@/common/components/ui/toggle'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { WidgetWriteGuardProvider } from '@/features/widgets/components/WidgetWriteGuardProvider'
 import { LiveDataStaleProvider } from '@/features/widgets/hooks/useLiveDataStale'
@@ -373,17 +373,17 @@ export default function PreviewPage() {
                                 className="h-64 w-[min(720px,calc(100vw-1rem))] rounded-xl border shadow-xl"
                               />
                             )}
-                            <Button
+                            <Toggle
                               type="button"
                               size="sm"
-                              variant={consoleOpen ? 'secondary' : 'outline'}
+                              variant="outline"
                               className="gap-1.5 shadow"
-                              aria-pressed={consoleOpen}
-                              onClick={() => setConsoleOpen((open) => !open)}
+                              pressed={consoleOpen}
+                              onPressedChange={setConsoleOpen}
                             >
                               <Terminal size={14} aria-hidden="true" />
                               {t('scripts.console.toggle')}
-                            </Button>
+                            </Toggle>
                           </div>
                         </main>
                       </ScriptRuntime>

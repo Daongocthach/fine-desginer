@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
+import { Spinner } from '@/common/components/ui/spinner'
 import { createLanguageSchema, type LanguageFormValues } from '../../schemas'
 
 interface CustomLanguageFormProps {
@@ -67,11 +68,7 @@ export function CustomLanguageForm({ existingLocales, pending, onSubmit, onBack 
         />
       </div>
       <Button type="submit" size="sm" className="h-9 w-full text-xs font-semibold shadow-xs" disabled={busy}>
-        {busy ? (
-          <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-        ) : (
-          <Plus size={14} aria-hidden="true" />
-        )}
+        {busy ? <Spinner size={14} className="size-3.5" /> : <Plus size={14} aria-hidden="true" />}
         <span>{t('localization.saveLanguage')}</span>
       </Button>
     </form>

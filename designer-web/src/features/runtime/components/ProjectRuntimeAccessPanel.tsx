@@ -1,6 +1,8 @@
 import { ShieldCheck, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { getErrorMessage } from '@/services/api'
 import { useRuntimeRoles } from '../hooks/useRuntimeAdmin'
 import { RuntimeRolesSection } from './RuntimeRolesSection'
@@ -27,22 +29,17 @@ export function ProjectRuntimeAccessPanel({ projectId, canManage, onClose }: Pro
           <ShieldCheck size={18} className="text-primary" aria-hidden="true" />
           {t('runtime.access.title')}
         </h2>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onClose}
-          aria-label={t('common.close')}
-          title={t('common.close')}
-        >
-          <X size={16} />
-        </Button>
+        <SimpleTooltip content={t('common.close')}>
+          <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('common.close')}>
+            <X size={16} />
+          </Button>
+        </SimpleTooltip>
       </header>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
         {!canManage && (
-          <p role="note" className="rounded-lg border border-border bg-muted/50 p-3 text-xs text-muted-foreground">
-            {t('runtime.access.readOnly')}
-          </p>
+          <Alert role="note" className="bg-muted/50 p-3 text-muted-foreground">
+            <AlertDescription>{t('runtime.access.readOnly')}</AlertDescription>
+          </Alert>
         )}
         <RuntimeSettingsSection projectId={projectId} roles={roles} canManage={canManage} />
         {rolesQuery.isError ? (

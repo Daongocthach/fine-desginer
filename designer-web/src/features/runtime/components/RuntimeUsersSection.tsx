@@ -41,6 +41,7 @@ import {
 import type { RuntimeRole, RuntimeUser, RuntimeUserUpdatePayload } from '../types/runtime.types'
 import { RuntimePasswordDialog } from './RuntimePasswordDialog'
 import { RuntimeUserStatusBadge } from './RuntimeUserStatusBadge'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
 export interface RuntimeUsersSectionProps {
   projectId: string
@@ -146,17 +147,18 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
                   </Select>
                 </div>
                 {user.status === 'ACTIVE' ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    disabled={updateUser.isPending}
-                    onClick={() => update(user, { status: 'LOCKED' }, 'runtime.access.userLocked')}
-                    aria-label={t('runtime.access.lockUser', { name })}
-                    title={t('runtime.access.lockUser', { name })}
-                  >
-                    <Lock size={14} />
-                  </Button>
+                  <SimpleTooltip content={t('runtime.access.lockUser', { name })}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      disabled={updateUser.isPending}
+                      onClick={() => update(user, { status: 'LOCKED' }, 'runtime.access.userLocked')}
+                      aria-label={t('runtime.access.lockUser', { name })}
+                    >
+                      <Lock size={14} />
+                    </Button>
+                  </SimpleTooltip>
                 ) : (
                   <Button
                     type="button"
@@ -180,37 +182,40 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
                     {user.status === 'PENDING' ? t('runtime.access.approve') : t('runtime.access.unlock')}
                   </Button>
                 )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setHistoryUser(user)}
-                  aria-label={t('runtime.access.history', { name })}
-                  title={t('runtime.access.history', { name })}
-                >
-                  <History size={14} />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setPasswordUser(user)}
-                  aria-label={t('runtime.access.resetPassword', { name })}
-                  title={t('runtime.access.resetPassword', { name })}
-                >
-                  <KeyRound size={14} />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  onClick={() => setDeletingUser(user)}
-                  aria-label={t('runtime.access.deleteUser', { name })}
-                  title={t('runtime.access.deleteUser', { name })}
-                >
-                  <Trash2 size={14} />
-                </Button>
+                <SimpleTooltip content={t('runtime.access.history', { name })}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={() => setHistoryUser(user)}
+                    aria-label={t('runtime.access.history', { name })}
+                  >
+                    <History size={14} />
+                  </Button>
+                </SimpleTooltip>
+                <SimpleTooltip content={t('runtime.access.resetPassword', { name })}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={() => setPasswordUser(user)}
+                    aria-label={t('runtime.access.resetPassword', { name })}
+                  >
+                    <KeyRound size={14} />
+                  </Button>
+                </SimpleTooltip>
+                <SimpleTooltip content={t('runtime.access.deleteUser', { name })}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    onClick={() => setDeletingUser(user)}
+                    aria-label={t('runtime.access.deleteUser', { name })}
+                  >
+                    <Trash2 size={14} />
+                  </Button>
+                </SimpleTooltip>
               </li>
             )
           })}

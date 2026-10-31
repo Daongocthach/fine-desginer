@@ -24,6 +24,7 @@ import {
 } from '../schemas/runtime.schema'
 import type { RuntimePreviewViewer, RuntimeRole, RuntimeUser } from '../types/runtime.types'
 import { runtimeAuthErrorMessage } from '../utils/runtime-auth.utils'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
 const AS_DESIGNER = '__designer__'
 const AS_GUEST = '__guest__'
@@ -58,16 +59,17 @@ export function RuntimePreviewAccessBar({ projectId, roles, viewer, onChange }: 
             <span className="font-mono font-medium">{viewer.user.employeeCode}</span>
             <span className="text-muted-foreground">· {viewer.user.role?.name ?? t('runtime.access.unknownRole')}</span>
           </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => onChange({ kind: 'anonymous' })}
-            aria-label={t('runtime.preview.signOut')}
-            title={t('runtime.preview.signOut')}
-          >
-            <LogOut size={14} />
-          </Button>
+          <SimpleTooltip content={t('runtime.preview.signOut')}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => onChange({ kind: 'anonymous' })}
+              aria-label={t('runtime.preview.signOut')}
+            >
+              <LogOut size={14} />
+            </Button>
+          </SimpleTooltip>
         </>
       ) : (
         <>

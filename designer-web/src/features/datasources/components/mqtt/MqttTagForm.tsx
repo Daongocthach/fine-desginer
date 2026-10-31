@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { FormErrorAlert, FormSelect, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
+import { Label } from '@/common/components/ui/label'
 import { Switch } from '@/common/components/ui/switch'
 import { toast } from '@/common/components/ui/sonner'
 import { useCreateTag, useUpdateTag } from '@/features/tags/hooks/useTags'
@@ -134,9 +135,9 @@ export function MqttTagForm({ projectId, datasourceId, tag, onDone }: MqttTagFor
                 checked={retain}
                 onCheckedChange={(checked) => setValue('retain', checked, { shouldDirty: true })}
               />
-              <label htmlFor="mqtt-tag-retain" className="text-sm text-foreground">
+              <Label htmlFor="mqtt-tag-retain" className="text-sm font-normal text-foreground">
                 {t('mqtt.tag.retain')}
-              </label>
+              </Label>
             </div>
           </>
         )}

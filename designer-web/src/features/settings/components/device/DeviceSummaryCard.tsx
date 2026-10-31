@@ -2,6 +2,7 @@ import { Monitor, Smartphone, Tablet, Wifi, WifiOff, type LucideIcon } from 'luc
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/common/components/ui/badge'
 import { Card } from '@/common/components/ui/card'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { DeviceInfo, DeviceType } from '../../types/device-info.types'
 import { formatDeviceSummary } from '../../utils/device-info.utils'
 
@@ -37,10 +38,12 @@ export function DeviceSummaryCard({ info }: { info: DeviceInfo }) {
           {info.online ? <Wifi size={13} aria-hidden="true" /> : <WifiOff size={13} aria-hidden="true" />}
           {t(`settings.deviceInfo.values.${info.online ? 'online' : 'offline'}`)}
         </Badge>
-        <Badge variant="secondary" shape="pill" size="lg" className="tabular-nums" title={screenLabel}>
-          <span className="sr-only">{screenLabel}: </span>
-          {info.screenWidth} × {info.screenHeight}
-        </Badge>
+        <SimpleTooltip content={screenLabel}>
+          <Badge variant="secondary" shape="pill" size="lg" className="tabular-nums">
+            <span className="sr-only">{screenLabel}: </span>
+            {info.screenWidth} × {info.screenHeight}
+          </Badge>
+        </SimpleTooltip>
       </div>
     </Card>
   )

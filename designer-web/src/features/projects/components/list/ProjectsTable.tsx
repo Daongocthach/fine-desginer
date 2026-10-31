@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { SortableHeaderButton } from '@/common/components/data-table'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import type { SortState } from '@/hooks/useSortState'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
@@ -119,12 +120,11 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
                 </div>
               </TableCell>
               <TableCell className="py-3.5 px-4">
-                <div
-                  className="text-xs text-muted-foreground max-w-60 line-clamp-2 leading-relaxed"
-                  title={project.description || ''}
-                >
-                  {project.description || t('projects.noDescription')}
-                </div>
+                <SimpleTooltip content={project.description}>
+                  <div className="text-xs text-muted-foreground max-w-60 line-clamp-2 leading-relaxed">
+                    {project.description || t('projects.noDescription')}
+                  </div>
+                </SimpleTooltip>
               </TableCell>
               <TableCell className="py-3.5 px-4 whitespace-nowrap">
                 <div className="flex flex-wrap gap-1.5">

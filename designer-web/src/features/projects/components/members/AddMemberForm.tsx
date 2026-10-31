@@ -2,9 +2,10 @@ import { useId, useMemo, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronsUpDown, Loader2, Plus } from 'lucide-react'
+import { Check, ChevronsUpDown, Plus } from 'lucide-react'
 import { z } from 'zod'
 import { FormSelect, useFieldError } from '@/common/components/form'
+import { Avatar, AvatarFallback } from '@/common/components/ui/avatar'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/common/components/ui/command'
@@ -12,6 +13,7 @@ import { FormField } from '@/common/components/ui/form-field'
 import { Label } from '@/common/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
 import { toast } from '@/common/components/ui/sonner'
+import { Spinner } from '@/common/components/ui/spinner'
 import { useDebouncedValue } from '@/hooks'
 import { getErrorMessage } from '@/services/api'
 import { getAvatarStyle, getInitials } from '@/utils/avatar.utils'
@@ -135,7 +137,7 @@ export function AddMemberForm({ projectId, maxPermission, canGrantMemberManageme
                       className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground"
                       role="status"
                     >
-                      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      <Spinner className="size-4" />
                       <span>{t('projectMembers.searchingUsername')}</span>
                     </div>
                   ) : candidates.isError ? (
@@ -157,13 +159,11 @@ export function AddMemberForm({ projectId, maxPermission, canGrantMemberManageme
                             onSelect={() => selectUser(user)}
                             className="items-center gap-2.5"
                           >
-                            <span
-                              aria-hidden="true"
-                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-3xs font-semibold"
-                              style={avatarStyle}
-                            >
-                              {initials}
-                            </span>
+                            <Avatar aria-hidden="true" className="h-7 w-7">
+                              <AvatarFallback className="text-3xs font-semibold" style={avatarStyle}>
+                                {initials}
+                              </AvatarFallback>
+                            </Avatar>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate font-medium">{name}</span>
                               <span className="block truncate text-2xs text-muted-foreground">@{user.username}</span>

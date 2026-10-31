@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/common/components/ui/card'
+import { Kbd, KbdGroup } from '@/common/components/ui/kbd'
 import type { DesignerShortcut, DesignerShortcutId, ShortcutKey } from '../../types/support-content.types'
 import { isApplePlatform } from '../../utils/device-info.utils'
 
@@ -35,16 +36,16 @@ export function KeyboardShortcutsCard({ shortcuts, descriptions }: KeyboardShort
                   {index > 0 && (
                     <span className="text-xs text-muted-foreground">{t('settings.helpCenter.keys.or')}</span>
                   )}
-                  <kbd className="inline-flex items-center gap-1 font-sans">
+                  <KbdGroup className="font-sans">
                     {combo.map((key) => (
-                      <kbd
+                      <Kbd
                         key={key}
-                        className="min-w-6 rounded-md border border-border bg-muted px-1.5 py-0.5 text-center font-mono text-2xs font-medium text-foreground shadow-xs"
+                        className="h-auto min-w-6 px-1.5 py-0.5 text-center font-mono text-2xs text-foreground shadow-xs"
                       >
                         {keyLabel(key)}
-                      </kbd>
+                      </Kbd>
                     ))}
-                  </kbd>
+                  </KbdGroup>
                 </Fragment>
               ))}
             </span>

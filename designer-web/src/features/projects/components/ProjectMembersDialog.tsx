@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/common/components/ui/alert-dialog'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { toast } from '@/common/components/ui/sonner'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
@@ -64,12 +65,11 @@ export function ProjectMembersDialog({ project, onClose }: ProjectMembersDialogP
           </DialogHeader>
 
           {membersQuery.isError && (
-            <p
-              role="alert"
-              className="rounded-md border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive"
-            >
-              {getErrorMessage(membersQuery.error, t('projectMembers.loadError'))}
-            </p>
+            <Alert variant="destructive" className="rounded-md p-3">
+              <AlertDescription className="text-sm">
+                {getErrorMessage(membersQuery.error, t('projectMembers.loadError'))}
+              </AlertDescription>
+            </Alert>
           )}
 
           <AddMemberForm

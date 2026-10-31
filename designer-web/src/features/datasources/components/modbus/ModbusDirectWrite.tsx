@@ -8,6 +8,7 @@ import { Input } from '@/common/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { toast } from '@/common/components/ui/sonner'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { modbusWriteSchema, type ModbusWriteFormValues } from '../../schemas/modbus-write.schema'
 import { useModbusWrite } from '../../hooks/useModbus'
 import type { ModbusWriteRequest } from '../../types'
@@ -67,18 +68,19 @@ export function ModbusDirectWrite({ projectId, datasourceId, target, currentValu
         }
       }}
     >
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          className="text-muted-foreground/50 hover:text-foreground"
-          aria-label={t('modbus.directWrite.actions', { address })}
-          title={t('modbus.directWrite.title')}
-        >
-          <MoreHorizontal className="size-4" />
-        </Button>
-      </PopoverTrigger>
+      <SimpleTooltip content={t('modbus.directWrite.title')}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="text-muted-foreground/50 hover:text-foreground"
+            aria-label={t('modbus.directWrite.actions', { address })}
+          >
+            <MoreHorizontal className="size-4" />
+          </Button>
+        </PopoverTrigger>
+      </SimpleTooltip>
       <PopoverContent align="end" onClick={(event) => event.stopPropagation()}>
         <form onSubmit={(event) => void submit(event)} className="space-y-3" noValidate>
           <p className="font-semibold">{t('modbus.directWrite.title')}</p>

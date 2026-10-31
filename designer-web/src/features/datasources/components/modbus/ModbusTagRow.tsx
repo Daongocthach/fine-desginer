@@ -10,6 +10,7 @@ import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { TableCell, TableRow } from '@/common/components/ui/table'
 import { toast } from '@/common/components/ui/sonner'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useCreateTag, useUpdateTag } from '@/features/tags/hooks/useTags'
 import type { Tag, TagValueState } from '@/features/tags/types'
 import { cn } from '@/utils/cn'
@@ -436,56 +437,60 @@ export function ModbusTagRow({
         <TableCell className={cn(CELL, 'pr-2')}>
           <div className="flex items-center justify-end gap-0.5 pt-0.5">
             {unsaved && (
-              <Button
-                type="button"
-                size="icon-xs"
-                onClick={() => void submit()}
-                disabled={pending}
-                aria-label={isDraft ? t('modbus.manager.saveNewRow') : t('modbus.manager.saveRow', { name })}
-                title={t('common.save')}
-              >
-                <Check className="size-3.5" aria-hidden="true" />
-              </Button>
+              <SimpleTooltip content={t('common.save')}>
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  onClick={() => void submit()}
+                  disabled={pending}
+                  aria-label={isDraft ? t('modbus.manager.saveNewRow') : t('modbus.manager.saveRow', { name })}
+                >
+                  <Check className="size-3.5" aria-hidden="true" />
+                </Button>
+              </SimpleTooltip>
             )}
             {isDraft ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={() => onRemoveDraft(rowKey)}
-                disabled={pending}
-                aria-label={t('modbus.manager.removeNewRow')}
-                title={t('common.cancel')}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-3.5" aria-hidden="true" />
-              </Button>
-            ) : isDirty ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={() => reset()}
-                disabled={pending}
-                aria-label={t('modbus.manager.revertRow', { name })}
-                title={t('modbus.manager.revert')}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <Undo2 className="size-3.5" aria-hidden="true" />
-              </Button>
-            ) : (
-              tag && (
+              <SimpleTooltip content={t('common.cancel')}>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  aria-label={t('modbus.manager.deleteTag', { name: tag.name })}
-                  title={t('common.delete')}
-                  onClick={() => onDelete(tag)}
-                  className="text-muted-foreground transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:bg-destructive/10 hover:text-destructive [@media(hover:hover)]:opacity-0"
+                  onClick={() => onRemoveDraft(rowKey)}
+                  disabled={pending}
+                  aria-label={t('modbus.manager.removeNewRow')}
+                  className="text-muted-foreground hover:text-foreground"
                 >
-                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  <X className="size-3.5" aria-hidden="true" />
                 </Button>
+              </SimpleTooltip>
+            ) : isDirty ? (
+              <SimpleTooltip content={t('modbus.manager.revert')}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => reset()}
+                  disabled={pending}
+                  aria-label={t('modbus.manager.revertRow', { name })}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <Undo2 className="size-3.5" aria-hidden="true" />
+                </Button>
+              </SimpleTooltip>
+            ) : (
+              tag && (
+                <SimpleTooltip content={t('common.delete')}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={t('modbus.manager.deleteTag', { name: tag.name })}
+                    onClick={() => onDelete(tag)}
+                    className="text-muted-foreground transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:bg-destructive/10 hover:text-destructive [@media(hover:hover)]:opacity-0"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                  </Button>
+                </SimpleTooltip>
               )
             )}
           </div>

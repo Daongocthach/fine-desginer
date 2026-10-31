@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
+import { Card } from '@/common/components/ui/card'
 import { Input } from '@/common/components/ui/input'
 import { useAccessRoles, type AccessRole } from '@/features/access-control'
 import { filterUsers, useUsers } from '@/features/users'
@@ -40,12 +42,11 @@ export default function UsersPage() {
     >
       <div className="space-y-5">
         {usersQuery.isError && (
-          <p
-            role="alert"
-            className="rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive"
-          >
-            {getErrorMessage(usersQuery.error, t('users.loadError'))}
-          </p>
+          <Alert variant="destructive" className="p-3 text-sm">
+            <AlertDescription className="text-sm">
+              {getErrorMessage(usersQuery.error, t('users.loadError'))}
+            </AlertDescription>
+          </Alert>
         )}
         <Input
           label={t('common.searchLabel')}
@@ -55,7 +56,7 @@ export default function UsersPage() {
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('users.searchPlaceholder')}
         />
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <Card className="overflow-hidden rounded-xl">
           {usersQuery.isLoading ? (
             <LoadingState message={t('users.loading')} className="rounded-none border-0" />
           ) : visibleUsers.length === 0 ? (
@@ -68,7 +69,7 @@ export default function UsersPage() {
               onDelete={setDeletingUser}
             />
           )}
-        </div>
+        </Card>
       </div>
 
       <UserFormDialog

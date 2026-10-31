@@ -1,8 +1,8 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { forwardRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { Input, type InputProps } from '@/common/components/ui/input'
+import { Toggle } from '@/common/components/ui/toggle'
 
 export const DatabasePasswordField = forwardRef<HTMLInputElement, InputProps>((props, ref) => {
   const { t } = useTranslation()
@@ -18,17 +18,16 @@ export const DatabasePasswordField = forwardRef<HTMLInputElement, InputProps>((p
         spellCheck={false}
         className="pr-10"
       />
-      <Button
+      <Toggle
         type="button"
-        variant="ghost"
-        size="icon-xs"
-        onClick={() => setRevealed((v) => !v)}
-        className="absolute right-1 text-muted-foreground hover:text-foreground"
+        size="xs"
+        pressed={revealed}
+        onPressedChange={setRevealed}
+        className="absolute right-1 w-7 px-0 text-muted-foreground hover:text-foreground data-[state=on]:bg-transparent data-[state=on]:text-muted-foreground data-[state=on]:hover:text-foreground"
         aria-label={revealed ? t('databaseConnections.form.hidePassword') : t('databaseConnections.form.showPassword')}
-        aria-pressed={revealed}
       >
         {revealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-      </Button>
+      </Toggle>
     </div>
   )
 })

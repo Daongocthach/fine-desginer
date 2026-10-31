@@ -3,8 +3,10 @@ import { Crown, UserCog, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { avatarColorStyle, getAvatarStyle, getSingleInitial, OWNER_AVATAR_COLOR } from '@/utils/avatar.utils'
 import type { Project } from '../types'
+import { Avatar, AvatarFallback, AvatarGroup } from '@/common/components/ui/avatar'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -106,40 +108,45 @@ export function ProjectMembersAvatarGroup({
           type="button"
           variant="ghost"
           aria-label={t('projects.members.title')}
-          className="h-auto gap-0 -space-x-2 rounded-full p-0 pt-1.5 pb-0.5 transition-opacity hover:bg-transparent hover:opacity-90"
+          className="h-auto gap-0 rounded-full p-0 pt-1.5 pb-0.5 transition-opacity hover:bg-transparent hover:opacity-90"
           onClick={(e) => e.stopPropagation()}
         >
-          {visibleMembers.map((member) => (
-            <div key={member.id} className="relative inline-block transition-transform hover:z-20 hover:scale-105">
-              <div
-                className={`flex ${sizeClasses.wrapper} items-center justify-center rounded-full border-card font-semibold shadow-xs`}
-                style={member.avatarStyle}
-                title={member.isOwner ? `${member.name} (${t('projects.members.owner')})` : member.name}
-              >
-                {member.initials}
-              </div>
-              {member.isOwner && (
-                <span
-                  title={t('projects.members.owner')}
-                  className={`absolute ${sizeClasses.crown} z-10 flex items-center justify-center pointer-events-none`}
+          <AvatarGroup className="-space-x-2 *:data-[slot=avatar]:ring-0">
+            {visibleMembers.map((member) => (
+              <div key={member.id} className="relative inline-block transition-transform hover:z-20 hover:scale-105">
+                <SimpleTooltip
+                  content={member.isOwner ? `${member.name} (${t('projects.members.owner')})` : member.name}
                 >
-                  <Crown
-                    size={sizeClasses.crownIcon}
-                    className="fill-warning text-warning drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
-                  />
-                </span>
-              )}
-            </div>
-          ))}
+                  <Avatar className={`${sizeClasses.wrapper} border-card shadow-xs`}>
+                    <AvatarFallback className="font-semibold" style={member.avatarStyle}>
+                      {member.initials}
+                    </AvatarFallback>
+                  </Avatar>
+                </SimpleTooltip>
+                {member.isOwner && (
+                  <span
+                    title={t('projects.members.owner')}
+                    className={`absolute ${sizeClasses.crown} z-10 flex items-center justify-center pointer-events-none`}
+                  >
+                    <Crown
+                      size={sizeClasses.crownIcon}
+                      className="fill-warning text-warning drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+                    />
+                  </span>
+                )}
+              </div>
+            ))}
 
-          {overflowCount > 0 && (
-            <div
-              className={`relative z-10 flex ${sizeClasses.overflow} items-center justify-center rounded-full border-card bg-muted font-bold text-foreground/80 shadow-xs transition-transform hover:scale-105`}
-              title={t('projects.members.more', { count: overflowCount })}
-            >
-              +{overflowCount}
-            </div>
-          )}
+            {overflowCount > 0 && (
+              <SimpleTooltip content={t('projects.members.more', { count: overflowCount })}>
+                <Avatar
+                  className={`z-10 ${sizeClasses.overflow} border-card shadow-xs transition-transform hover:scale-105`}
+                >
+                  <AvatarFallback className="font-bold text-foreground/80">+{overflowCount}</AvatarFallback>
+                </Avatar>
+              </SimpleTooltip>
+            )}
+          </AvatarGroup>
         </Button>
       </DropdownMenuTrigger>
 
@@ -166,12 +173,11 @@ export function ProjectMembersAvatarGroup({
               className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-accent transition-colors"
             >
               <div className="relative shrink-0 pt-1.5">
-                <div
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold"
-                  style={m.avatarStyle}
-                >
-                  {m.initials}
-                </div>
+                <Avatar className="h-8 w-8">
+                  <AvatarFallback className="text-xs font-semibold" style={m.avatarStyle}>
+                    {m.initials}
+                  </AvatarFallback>
+                </Avatar>
                 {m.isOwner && (
                   <span
                     title={t('projects.members.owner')}

@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
+import { Alert } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
+import { Card } from '@/common/components/ui/card'
 import { paths } from '@/constants/routes'
 import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
 import { RuntimeCodeContext } from '@/features/project-code/hooks/useRuntimeCodeAssets'
@@ -104,13 +106,14 @@ function ReloadButton() {
 function RuntimeReleaseNotice() {
   const { t } = useTranslation()
   return (
-    <div
+    <Alert
+      variant="warning"
       role="status"
-      className="fixed left-1/2 top-3 z-50 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-warning/25 bg-warning/10 px-4 py-2 text-sm text-warning shadow-lg"
+      className="fixed left-1/2 top-3 z-50 flex w-auto max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-xl border-warning/25 px-4 py-2 text-sm shadow-lg"
     >
       <span>{t('runtime.release.newRelease')}</span>
       <ReloadButton />
-    </div>
+    </Alert>
   )
 }
 
@@ -397,10 +400,10 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
   if (!publication || !snapshot) {
     return (
       <main className="grid h-screen place-items-center bg-background p-6">
-        <section className="max-w-md rounded-lg border bg-card p-6 text-center">
+        <Card className="max-w-md p-6 text-center">
           <h1 className="text-lg font-semibold">{t('runtime.notPublishedTitle')}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{t('runtime.notPublishedDescription')}</p>
-        </section>
+        </Card>
       </main>
     )
   }

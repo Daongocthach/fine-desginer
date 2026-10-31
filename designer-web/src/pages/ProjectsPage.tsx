@@ -3,6 +3,7 @@ import { Folder } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ListPagination } from '@/common/components/data-table'
 import { EmptyState, ErrorBanner, LoadingState } from '@/common/components/feedback'
+import { Card } from '@/common/components/ui/card'
 import { toast } from '@/common/components/ui/sonner'
 import { PERMISSIONS } from '@/features/auth/constants'
 import { usePermission } from '@/features/auth/hooks'
@@ -89,7 +90,7 @@ export default function ProjectsPage() {
           </div>
         )}
 
-        <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-border bg-card overflow-hidden">
+        <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
           <div className="px-4 py-3 bg-card border-b border-border">
             <ProjectsToolbar
               search={list.search}
@@ -129,7 +130,7 @@ export default function ProjectsPage() {
               </div>
             </>
           )}
-        </div>
+        </Card>
       </div>
 
       <ProjectFormDialog

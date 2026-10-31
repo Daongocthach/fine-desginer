@@ -5,6 +5,7 @@ import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
 import { ColorInput } from '@/common/components/ui/color-input'
+import { Label } from '@/common/components/ui/label'
 import {
   Dialog,
   DialogContent,
@@ -156,9 +157,9 @@ function ScreenForm({
         control={control}
         name="isStartup"
         render={({ field: { value, onChange, ref } }) => (
-          <label
+          <Label
             className={cn(
-              'flex items-start gap-3 rounded-xl border border-border bg-card p-3',
+              'flex items-start gap-3 rounded-xl border border-border bg-card p-3 text-[length:inherit] font-normal text-inherit',
               isCurrentRoot ? 'cursor-default' : 'cursor-pointer',
             )}
           >
@@ -175,7 +176,7 @@ function ScreenForm({
                 {t(isCurrentRoot ? 'screens.form.rootScreenCurrentHint' : 'screens.form.rootScreenHint')}
               </span>
             </span>
-          </label>
+          </Label>
         )}
       />
 

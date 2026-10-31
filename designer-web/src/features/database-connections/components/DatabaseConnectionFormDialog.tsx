@@ -1,10 +1,11 @@
-import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, KeyRound, Loader2, RefreshCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, KeyRound, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/common/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
 import {
   Dialog,
   DialogContent,
@@ -16,6 +17,8 @@ import {
 import { Input } from '@/common/components/ui/input'
 import { Label } from '@/common/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { Separator } from '@/common/components/ui/separator'
+import { Spinner } from '@/common/components/ui/spinner'
 import { Switch } from '@/common/components/ui/switch'
 import { FormErrorAlert } from '@/common/components/form/FormErrorAlert'
 import { useFieldError } from '@/common/components/form/useFieldError'
@@ -86,7 +89,7 @@ function StepIndicator({ step }: { step: FormStep }) {
             <span className={cn('truncate text-sm', current ? 'font-medium text-foreground' : 'text-muted-foreground')}>
               {labels[item]}
             </span>
-            {index < STEPS.length - 1 && <span aria-hidden="true" className="h-px flex-1 bg-border" />}
+            {index < STEPS.length - 1 && <Separator className="w-auto flex-1" />}
           </li>
         )
       })}
@@ -529,7 +532,7 @@ function DatabaseConnectionForm({
                 disabled={listMutation.isPending || isSaving}
               >
                 {listMutation.isPending ? (
-                  <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                  <Spinner className="mr-1.5 size-3.5" />
                 ) : (
                   <RefreshCw className="mr-1.5 size-3.5" />
                 )}
@@ -553,89 +556,82 @@ function DatabaseConnectionForm({
           </div>
 
           {/* Advanced settings */}
-          <div className="rounded-lg border">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setAdvancedOpen((v) => !v)}
-              className="w-full justify-between px-3 font-medium"
-              aria-expanded={advancedOpen}
-              aria-controls="db-advanced-panel"
-            >
-              <span>{t('databaseConnections.form.advanced')}</span>
-              {advancedOpen ? (
-                <ChevronDown className="size-4 text-muted-foreground" />
-              ) : (
-                <ChevronRight className="size-4 text-muted-foreground" />
-              )}
-            </Button>
+          <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen} className="rounded-lg border">
+            <CollapsibleTrigger asChild>
+              <Button type="button" variant="ghost" className="w-full justify-between px-3 font-medium">
+                <span>{t('databaseConnections.form.advanced')}</span>
+                {advancedOpen ? (
+                  <ChevronDown className="size-4 text-muted-foreground" />
+                ) : (
+                  <ChevronRight className="size-4 text-muted-foreground" />
+                )}
+              </Button>
+            </CollapsibleTrigger>
 
-            {advancedOpen && (
-              <div id="db-advanced-panel" className="space-y-3 border-t p-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="db-tls">{t('databaseConnections.form.tls')}</Label>
-                    <p className="text-xs text-muted-foreground">{t('databaseConnections.form.tlsHint')}</p>
-                  </div>
-                  <Controller
-                    control={control}
-                    name="tlsEnabled"
-                    render={({ field }) => (
-                      <Switch
-                        id="db-tls"
-                        checked={field.value}
-                        onCheckedChange={(checked) => {
-                          field.onChange(checked)
-                          if (checked) setValue('tlsVerifyCertificate', true, { shouldDirty: true })
-                        }}
-                      />
-                    )}
-                  />
+            <CollapsibleContent className="space-y-3 border-t p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="db-tls">{t('databaseConnections.form.tls')}</Label>
+                  <p className="text-xs text-muted-foreground">{t('databaseConnections.form.tlsHint')}</p>
                 </div>
-
-                <div className="flex items-center justify-between gap-3 border-t pt-3">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="db-tls-verify" className={!tlsEnabled ? 'text-muted-foreground' : ''}>
-                      {t('databaseConnections.form.tlsVerify')}
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      {tlsEnabled && !tlsVerifyCertificate
-                        ? t('databaseConnections.form.tlsNoVerifyHint')
-                        : t('databaseConnections.form.tlsVerifyHint')}
-                    </p>
-                  </div>
-                  <Controller
-                    control={control}
-                    name="tlsVerifyCertificate"
-                    render={({ field }) => (
-                      <Switch
-                        id="db-tls-verify"
-                        disabled={!tlsEnabled}
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    )}
-                  />
-                </div>
-
-                <div className="space-y-1 border-t pt-3">
-                  <Label htmlFor="db-timeout">{t('databaseConnections.form.connectTimeout')}</Label>
-                  <Input
-                    id="db-timeout"
-                    type="number"
-                    min={1}
-                    max={60}
-                    {...register('connectTimeoutSeconds', { valueAsNumber: true })}
-                    aria-invalid={Boolean(errors.connectTimeoutSeconds)}
-                  />
-                  <p className="text-xs text-muted-foreground">{t('databaseConnections.form.connectTimeoutHint')}</p>
-                  {errors.connectTimeoutSeconds && (
-                    <p className="text-xs text-destructive">{fieldError(errors.connectTimeoutSeconds)}</p>
+                <Controller
+                  control={control}
+                  name="tlsEnabled"
+                  render={({ field }) => (
+                    <Switch
+                      id="db-tls"
+                      checked={field.value}
+                      onCheckedChange={(checked) => {
+                        field.onChange(checked)
+                        if (checked) setValue('tlsVerifyCertificate', true, { shouldDirty: true })
+                      }}
+                    />
                   )}
-                </div>
+                />
               </div>
-            )}
-          </div>
+
+              <div className="flex items-center justify-between gap-3 border-t pt-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="db-tls-verify" className={!tlsEnabled ? 'text-muted-foreground' : ''}>
+                    {t('databaseConnections.form.tlsVerify')}
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    {tlsEnabled && !tlsVerifyCertificate
+                      ? t('databaseConnections.form.tlsNoVerifyHint')
+                      : t('databaseConnections.form.tlsVerifyHint')}
+                  </p>
+                </div>
+                <Controller
+                  control={control}
+                  name="tlsVerifyCertificate"
+                  render={({ field }) => (
+                    <Switch
+                      id="db-tls-verify"
+                      disabled={!tlsEnabled}
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  )}
+                />
+              </div>
+
+              <div className="space-y-1 border-t pt-3">
+                <Label htmlFor="db-timeout">{t('databaseConnections.form.connectTimeout')}</Label>
+                <Input
+                  id="db-timeout"
+                  type="number"
+                  min={1}
+                  max={60}
+                  {...register('connectTimeoutSeconds', { valueAsNumber: true })}
+                  aria-invalid={Boolean(errors.connectTimeoutSeconds)}
+                />
+                <p className="text-xs text-muted-foreground">{t('databaseConnections.form.connectTimeoutHint')}</p>
+                {errors.connectTimeoutSeconds && (
+                  <p className="text-xs text-destructive">{fieldError(errors.connectTimeoutSeconds)}</p>
+                )}
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
         </div>
       )}
 
@@ -659,7 +655,7 @@ function DatabaseConnectionForm({
             <Button type="submit" disabled={isSaving}>
               {isSaving ? (
                 <>
-                  <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                  <Spinner className="mr-1.5 size-3.5" />
                   {t('databaseConnections.form.saving')}
                 </>
               ) : isEdit ? (

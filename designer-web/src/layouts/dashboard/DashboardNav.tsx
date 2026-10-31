@@ -1,5 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { Separator } from '@/common/components/ui/separator'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { useDashboardNavSections, type DashboardNavItem } from './useDashboardNavSections'
 
@@ -11,23 +13,24 @@ interface NavItemProps {
 
 function NavItem({ item: { to, icon: Icon, label }, collapsed, onNavigate }: NavItemProps) {
   return (
-    <NavLink
-      to={to}
-      onClick={onNavigate}
-      title={collapsed ? label : undefined}
-      className={({ isActive }) =>
-        cn(
-          'flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          collapsed && 'md:justify-center md:px-0',
-          isActive
-            ? 'bg-accent text-foreground [&>svg]:text-foreground'
-            : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-        )
-      }
-    >
-      <Icon size={16} className="shrink-0" />
-      <span className={cn('truncate', collapsed && 'md:sr-only')}>{label}</span>
-    </NavLink>
+    <SimpleTooltip content={collapsed ? label : undefined} side="right">
+      <NavLink
+        to={to}
+        onClick={onNavigate}
+        className={({ isActive }) =>
+          cn(
+            'flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            collapsed && 'md:justify-center md:px-0',
+            isActive
+              ? 'bg-accent text-foreground [&>svg]:text-foreground'
+              : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+          )
+        }
+      >
+        <Icon size={16} className="shrink-0" />
+        <span className={cn('truncate', collapsed && 'md:sr-only')}>{label}</span>
+      </NavLink>
+    </SimpleTooltip>
   )
 }
 
@@ -43,7 +46,7 @@ export function DashboardNav({ collapsed = false, onNavigate }: { collapsed?: bo
           <div className={cn('mb-1 px-2.5 text-2xs font-medium text-muted-foreground', collapsed && 'md:sr-only')}>
             {section.title}
           </div>
-          {collapsed && index > 0 && <div className="mx-2 mb-2 hidden h-px bg-border md:block" aria-hidden="true" />}
+          {collapsed && index > 0 && <Separator className="mx-2 mb-2 hidden w-auto md:block" aria-hidden="true" />}
           <div className="space-y-0.5">
             {section.items.map((item) => (
               <NavItem key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />

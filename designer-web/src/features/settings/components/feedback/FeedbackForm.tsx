@@ -8,6 +8,7 @@ import { FormSelect, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
 import { Checkbox } from '@/common/components/ui/checkbox'
+import { Label } from '@/common/components/ui/label'
 import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
 import { Textarea } from '@/common/components/ui/textarea'
@@ -136,7 +137,7 @@ export function FeedbackForm() {
           name="includeDeviceInfo"
           render={({ field: { value, onChange, ref } }) => (
             <div className="rounded-xl border border-border bg-muted/30 p-3">
-              <label className="flex cursor-pointer items-start gap-3">
+              <Label className="flex cursor-pointer items-start gap-3 text-[length:inherit] font-normal text-inherit">
                 <Checkbox
                   ref={ref}
                   checked={value}
@@ -151,7 +152,7 @@ export function FeedbackForm() {
                     {t('settings.feedback.attachDeviceHint')}
                   </span>
                 </span>
-              </label>
+              </Label>
               {value && (
                 <details className="mt-2 pl-7">
                   <summary className="w-fit cursor-pointer rounded text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

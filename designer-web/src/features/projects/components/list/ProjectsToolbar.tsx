@@ -2,6 +2,7 @@ import { FolderInput, Plus, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { SearchField } from '@/common/components/SearchField'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import type { SortState } from '@/hooks/useSortState'
 import type { ProjectSortField, ProjectStatusFilter } from '../../utils/project-list.utils'
@@ -62,18 +63,19 @@ export function ProjectsToolbar({
       </div>
 
       <div className="flex items-center gap-2.5 shrink-0 self-end">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={onRefresh}
-          disabled={refreshing}
-          aria-label={t('projects.refresh')}
-          title={t('projects.refresh')}
-          className="h-9 w-9 p-0 rounded-lg shrink-0 bg-card border-border hover:bg-muted/50"
-        >
-          <RefreshCw size={15} className={refreshing ? 'animate-spin' : undefined} />
-        </Button>
+        <SimpleTooltip content={t('projects.refresh')}>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={onRefresh}
+            disabled={refreshing}
+            aria-label={t('projects.refresh')}
+            className="h-9 w-9 p-0 rounded-lg shrink-0 bg-card border-border hover:bg-muted/50"
+          >
+            <RefreshCw size={15} className={refreshing ? 'animate-spin' : undefined} />
+          </Button>
+        </SimpleTooltip>
 
         {onImport && (
           <Button

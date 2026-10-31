@@ -4,7 +4,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, ChevronDown, ChevronRight, ListPlus } from 'lucide-react'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
 import {
   Dialog,
   DialogContent,
@@ -181,9 +183,9 @@ function ConnectionForm({
 
         <div className="space-y-4 py-5">
           {legacyEndpoint && (
-            <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
-              {t('modbus.form.legacyEndpoint', { endpoint: legacyEndpoint })}
-            </p>
+            <Alert variant="warning" role="status" className="py-2">
+              <AlertDescription>{t('modbus.form.legacyEndpoint', { endpoint: legacyEndpoint })}</AlertDescription>
+            </Alert>
           )}
           <Input
             id="modbus-connection-name"
@@ -203,64 +205,57 @@ function ConnectionForm({
             onTransportChange={changeTransport}
           />
 
-          <div className="rounded-lg border border-border">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setAdvancedOpen((current) => !current)}
-              aria-expanded={advancedOpen}
-              aria-controls="modbus-connection-advanced"
-              className="w-full justify-start gap-1.5 px-3 text-sm font-medium"
-            >
-              {advancedOpen ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
-              {t('modbus.form.advanced')}
-            </Button>
-            {advancedOpen && (
-              <div id="modbus-connection-advanced" className="space-y-4 border-t border-border p-3">
+          <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen} className="rounded-lg border border-border">
+            <CollapsibleTrigger asChild>
+              <Button type="button" variant="ghost" className="w-full justify-start gap-1.5 px-3 text-sm font-medium">
+                {advancedOpen ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
+                {t('modbus.form.advanced')}
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-4 border-t border-border p-3">
+              <Input
+                id="modbus-connection-unit"
+                label={t('modbus.form.fields.unitId')}
+                type="number"
+                inputMode="numeric"
+                min={unitRange.min}
+                max={unitRange.max}
+                className="font-mono"
+                hint={errors.unitId ? undefined : t('modbus.form.unitIdHint', unitRange)}
+                error={fieldError(errors.unitId)}
+                {...register('unitId', numberField)}
+              />
+              <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
                 <Input
-                  id="modbus-connection-unit"
-                  label={t('modbus.form.fields.unitId')}
+                  id="modbus-connection-timeout"
+                  label={t('modbus.form.fields.timeoutMs')}
                   type="number"
                   inputMode="numeric"
-                  min={unitRange.min}
-                  max={unitRange.max}
+                  min={MODBUS_TIMEOUT_MS.min}
+                  max={MODBUS_TIMEOUT_MS.max}
+                  step={100}
                   className="font-mono"
-                  hint={errors.unitId ? undefined : t('modbus.form.unitIdHint', unitRange)}
-                  error={fieldError(errors.unitId)}
-                  {...register('unitId', numberField)}
+                  hint={errors.timeoutMs ? undefined : t('modbus.form.rangeMsHint', MODBUS_TIMEOUT_MS)}
+                  error={fieldError(errors.timeoutMs)}
+                  {...register('timeoutMs', numberField)}
                 />
-                <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
-                  <Input
-                    id="modbus-connection-timeout"
-                    label={t('modbus.form.fields.timeoutMs')}
-                    type="number"
-                    inputMode="numeric"
-                    min={MODBUS_TIMEOUT_MS.min}
-                    max={MODBUS_TIMEOUT_MS.max}
-                    step={100}
-                    className="font-mono"
-                    hint={errors.timeoutMs ? undefined : t('modbus.form.rangeMsHint', MODBUS_TIMEOUT_MS)}
-                    error={fieldError(errors.timeoutMs)}
-                    {...register('timeoutMs', numberField)}
-                  />
-                  <Input
-                    id="modbus-connection-poll"
-                    label={t('modbus.form.fields.pollIntervalMs')}
-                    type="number"
-                    inputMode="numeric"
-                    min={MODBUS_POLL_INTERVAL_MS.min}
-                    max={MODBUS_POLL_INTERVAL_MS.max}
-                    step={500}
-                    className="font-mono"
-                    hint={errors.pollIntervalMs ? undefined : t('modbus.form.rangeMsHint', MODBUS_POLL_INTERVAL_MS)}
-                    error={fieldError(errors.pollIntervalMs)}
-                    {...register('pollIntervalMs', numberField)}
-                  />
-                </div>
-                <ModbusSerialLineFields control={control} transport={transport} />
+                <Input
+                  id="modbus-connection-poll"
+                  label={t('modbus.form.fields.pollIntervalMs')}
+                  type="number"
+                  inputMode="numeric"
+                  min={MODBUS_POLL_INTERVAL_MS.min}
+                  max={MODBUS_POLL_INTERVAL_MS.max}
+                  step={500}
+                  className="font-mono"
+                  hint={errors.pollIntervalMs ? undefined : t('modbus.form.rangeMsHint', MODBUS_POLL_INTERVAL_MS)}
+                  error={fieldError(errors.pollIntervalMs)}
+                  {...register('pollIntervalMs', numberField)}
+                />
               </div>
-            )}
-          </div>
+              <ModbusSerialLineFields control={control} transport={transport} />
+            </CollapsibleContent>
+          </Collapsible>
           <FormErrorAlert message={errors.root?.server?.message} />
         </div>
 

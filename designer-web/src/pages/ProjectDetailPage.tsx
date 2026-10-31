@@ -1,7 +1,8 @@
-import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react'
+import { AlertCircle, ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/common/components/ui/button'
+import { Spinner } from '@/common/components/ui/spinner'
 import { ROUTES } from '@/constants/routes'
 import { useOpenProjectDesigner } from '@/features/projects/hooks/useOpenProjectDesigner'
 
@@ -33,7 +34,7 @@ export default function ProjectDetailPage() {
   return (
     <main className="grid h-screen h-dvh place-items-center bg-background">
       <div className="flex flex-col items-center gap-3 text-muted-foreground" role="status">
-        <Loader2 size={32} className="animate-spin text-primary" aria-hidden="true" />
+        <Spinner size={32} className="size-8 text-primary" />
         <p className="text-xs font-medium">{t('projects.openingDesigner')}</p>
       </div>
     </main>

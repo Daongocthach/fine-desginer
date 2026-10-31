@@ -5,11 +5,14 @@ import { useTranslation } from 'react-i18next'
 import { RefreshCw } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { listAuditLogs } from '@/features/monitoring/services/monitoring.service'
 import type { AuditLogEntry } from '@/features/monitoring/types/monitoring.types'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 import { getErrorMessage } from '@/services/api'
+import { cn } from '@/utils/cn'
 
 const FILTERS = [
   ['all', ''],
@@ -21,6 +24,8 @@ const FILTERS = [
   ['tagMonitoring', 'tag.monitoring'],
 ] as const
 const ALL = '__all__'
+const HEAD_CLASS = 'h-auto px-3 py-2 text-xs font-medium normal-case tracking-normal'
+const CELL_CLASS = 'px-3 py-2 align-top text-sm'
 
 /** Translation key of an action (`tag.write` → `tag_write`). */
 const actionKey = (action: string) => `auditLogs.actionNames.${action.replace(/\./g, '_')}`
@@ -79,49 +84,49 @@ export default function AuditLogsPage() {
             {getErrorMessage(query.error, t('auditLogs.loadError'))}
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-3 py-2 font-medium">{t('auditLogs.table.time')}</th>
-                  <th className="px-3 py-2 font-medium">{t('auditLogs.table.actor')}</th>
-                  <th className="px-3 py-2 font-medium">{t('auditLogs.table.action')}</th>
-                  <th className="px-3 py-2 font-medium">{t('auditLogs.table.target')}</th>
-                  <th className="px-3 py-2 font-medium">{t('auditLogs.table.detail')}</th>
-                  <th className="px-3 py-2 font-medium">{t('auditLogs.table.ip')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="px-3 py-8 text-center text-muted-foreground">
-                      {t('auditLogs.empty.title')}
-                    </td>
-                  </tr>
-                )}
-                {items.map((entry) => (
-                  <tr key={entry.id} className="border-t border-border align-top">
-                    <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">
-                      {new Date(entry.createdAt).toLocaleString()}
-                    </td>
-                    <td className="px-3 py-2">{entry.actor ?? entry.userId ?? '—'}</td>
-                    <td className="px-3 py-2">
-                      <Badge variant={entry.action === 'auth.login_failed' ? 'destructive' : 'secondary'}>
-                        {t(actionKey(entry.action), entry.action)}
-                      </Badge>
-                    </td>
-                    <td className="max-w-48 truncate px-3 py-2 font-mono text-xs" title={entry.target ?? ''}>
-                      {entry.target ?? ''}
-                    </td>
-                    <td className="max-w-md break-all px-3 py-2 font-mono text-xs text-muted-foreground">
-                      {detailText(entry)}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-xs">{entry.ip ?? ''}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table wrapperClassName="rounded-xl border border-border" className="text-left">
+            <TableHeader className="bg-muted/50">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className={HEAD_CLASS}>{t('auditLogs.table.time')}</TableHead>
+                <TableHead className={HEAD_CLASS}>{t('auditLogs.table.actor')}</TableHead>
+                <TableHead className={HEAD_CLASS}>{t('auditLogs.table.action')}</TableHead>
+                <TableHead className={HEAD_CLASS}>{t('auditLogs.table.target')}</TableHead>
+                <TableHead className={HEAD_CLASS}>{t('auditLogs.table.detail')}</TableHead>
+                <TableHead className={HEAD_CLASS}>{t('auditLogs.table.ip')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.length === 0 && (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={6} className="px-3 py-8 text-center text-sm text-muted-foreground">
+                    {t('auditLogs.empty.title')}
+                  </TableCell>
+                </TableRow>
+              )}
+              {items.map((entry) => (
+                <TableRow key={entry.id}>
+                  <TableCell className={cn(CELL_CLASS, 'whitespace-nowrap font-mono text-xs')}>
+                    {new Date(entry.createdAt).toLocaleString()}
+                  </TableCell>
+                  <TableCell className={CELL_CLASS}>{entry.actor ?? entry.userId ?? '—'}</TableCell>
+                  <TableCell className={CELL_CLASS}>
+                    <Badge variant={entry.action === 'auth.login_failed' ? 'destructive' : 'secondary'}>
+                      {t(actionKey(entry.action), entry.action)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className={cn(CELL_CLASS, 'max-w-48 font-mono text-xs')}>
+                    <SimpleTooltip content={entry.target}>
+                      <span className="block truncate">{entry.target ?? ''}</span>
+                    </SimpleTooltip>
+                  </TableCell>
+                  <TableCell className={cn(CELL_CLASS, 'max-w-md break-all font-mono text-xs text-muted-foreground')}>
+                    {detailText(entry)}
+                  </TableCell>
+                  <TableCell className={cn(CELL_CLASS, 'font-mono text-xs')}>{entry.ip ?? ''}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
         {query.hasNextPage && (
           <Button

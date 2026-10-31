@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Activity, Pencil, Plus, Radio, Settings2, Trash2 } from 'lucide-react'
 import { confirmDialog } from '@/common/components/feedback/confirm.store'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
 import { toast } from '@/common/components/ui/sonner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useDeleteTag, useProjectTags, useTagValues } from '@/features/tags/hooks'
 import type { Tag } from '@/features/tags/types'
 import { getErrorMessage } from '@/services/api'
@@ -119,9 +121,9 @@ function MqttManager({
       </div>
 
       {connectionError && (
-        <p role="status" className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
-          {connectionError}
-        </p>
+        <Alert variant="warning" role="status" className="py-2">
+          <AlertDescription>{connectionError}</AlertDescription>
+        </Alert>
       )}
 
       {editing && (
@@ -176,9 +178,9 @@ function MqttManager({
                       )}
                     </TableCell>
                     <TableCell className="max-w-[280px] px-3 py-2.5 align-top">
-                      <span className="block truncate font-mono text-xs text-foreground" title={tag.address}>
-                        {tag.address}
-                      </span>
+                      <SimpleTooltip content={tag.address}>
+                        <span className="block truncate font-mono text-xs text-foreground">{tag.address}</span>
+                      </SimpleTooltip>
                       {settings.jsonPath && (
                         <span className="block truncate font-mono text-2xs text-muted-foreground">
                           {settings.jsonPath}
@@ -191,28 +193,30 @@ function MqttManager({
                     <LiveCells reading={shown} unit={tag.unit ?? undefined} />
                     {canEdit && (
                       <TableCell className="px-3 py-2 text-right align-top whitespace-nowrap">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          onClick={() => setEditing({ kind: 'edit', tag })}
-                          disabled={editing !== null}
-                          aria-label={t('mqtt.manager.editTag', { name: tag.name })}
-                          title={t('mqtt.manager.editTag', { name: tag.name })}
-                        >
-                          <Pencil size={13} />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          onClick={() => void remove(tag)}
-                          aria-label={t('mqtt.manager.deleteTag', { name: tag.name })}
-                          title={t('mqtt.manager.deleteTag', { name: tag.name })}
-                          className="text-muted-foreground hover:text-destructive"
-                        >
-                          <Trash2 size={13} />
-                        </Button>
+                        <SimpleTooltip content={t('mqtt.manager.editTag', { name: tag.name })}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            onClick={() => setEditing({ kind: 'edit', tag })}
+                            disabled={editing !== null}
+                            aria-label={t('mqtt.manager.editTag', { name: tag.name })}
+                          >
+                            <Pencil size={13} />
+                          </Button>
+                        </SimpleTooltip>
+                        <SimpleTooltip content={t('mqtt.manager.deleteTag', { name: tag.name })}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            onClick={() => void remove(tag)}
+                            aria-label={t('mqtt.manager.deleteTag', { name: tag.name })}
+                            className="text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 size={13} />
+                          </Button>
+                        </SimpleTooltip>
                       </TableCell>
                     )}
                   </TableRow>

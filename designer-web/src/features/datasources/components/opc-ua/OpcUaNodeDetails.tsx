@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DetailBadge, DetailList, DetailSection } from '@/common/components/ui/detail-list'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import type { OpcUaBrowseNode, OpcUaNodeValue } from '../../types'
 import {
@@ -118,9 +119,9 @@ export function OpcUaNodeDetails({ node, value, showValue = false, valueError }:
     <div className="space-y-6">
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-2">
-          <p className="truncate text-lg font-semibold text-foreground" title={name}>
-            {name}
-          </p>
+          <SimpleTooltip content={name}>
+            <p className="truncate text-lg font-semibold text-foreground">{name}</p>
+          </SimpleTooltip>
           {node?.dataType && (
             <DetailBadge tone="primary">
               <span className="sr-only">{t('ioBrowser.dataType')}: </span>

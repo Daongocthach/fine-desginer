@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { useVirtualRows } from '@/hooks'
 import { cn } from '@/utils/cn'
 import type { OpcUaBrowseNode, OpcUaNodeValue } from '../../types'
@@ -13,6 +13,8 @@ import {
   ROOT_OBJECTS_NODE,
 } from '../../utils/opc-ua.utils'
 import { Button } from '@/common/components/ui/button'
+import { Spinner } from '@/common/components/ui/spinner'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
 export interface OpcUaTreeState extends OpcUaTreeData {
   loadingMoreIds: ReadonlySet<string>
@@ -67,13 +69,7 @@ function ExpandButton({
       aria-label={label}
       className="h-5 w-5 rounded-md text-muted-foreground hover:bg-transparent hover:text-foreground"
     >
-      {loading ? (
-        <RefreshCw size={12} className="animate-spin" />
-      ) : expanded ? (
-        <ChevronDown size={14} />
-      ) : (
-        <ChevronRight size={14} />
-      )}
+      {loading ? <Spinner className="size-3" /> : expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
     </Button>
   )
 }
@@ -83,15 +79,16 @@ function ValueBadge({ entry }: { entry?: OpcUaNodeValue }) {
   if (!entry) return null
   const good = entry.quality.startsWith('Good')
   return (
-    <span
-      className={cn(
-        'ml-2 max-w-[45%] shrink-0 truncate font-mono text-2xs tabular-nums',
-        good ? 'text-foreground/80' : 'text-warning',
-      )}
-      title={good ? formatNodeValue(entry.value, 2_000) : entry.quality}
-    >
-      {good ? formatNodeValue(entry.value, 40) : entry.quality}
-    </span>
+    <SimpleTooltip content={good ? formatNodeValue(entry.value, 2_000) : entry.quality}>
+      <span
+        className={cn(
+          'ml-2 max-w-[45%] shrink-0 truncate font-mono text-2xs tabular-nums',
+          good ? 'text-foreground/80' : 'text-warning',
+        )}
+      >
+        {good ? formatNodeValue(entry.value, 40) : entry.quality}
+      </span>
+    </SimpleTooltip>
   )
 }
 
@@ -193,14 +190,14 @@ export function OpcUaTree({
       if (row.status === 'loading')
         return (
           <div className="flex h-8 items-center gap-2 text-2xs text-muted-foreground" style={leaf} role="status">
-            <RefreshCw size={12} className="animate-spin" aria-hidden="true" /> {t('ioBrowser.loadingList')}
+            <Spinner className="size-3" /> {t('ioBrowser.loadingList')}
           </div>
         )
       if (row.status === 'more') {
         const loaded = childrenByParent[row.parentKey]?.length ?? 0
         return (
           <div className="flex h-8 items-center gap-2 text-2xs text-muted-foreground" style={leaf} role="status">
-            <RefreshCw size={12} className="animate-spin" aria-hidden="true" />
+            <Spinner className="size-3" />
             {t('ioBrowser.loadingMore', {
               loaded: loaded.toLocaleString(),
               total: (totalByParent[row.parentKey] ?? loaded).toLocaleString(),
@@ -242,19 +239,18 @@ export function OpcUaTree({
           )}
           style={{ paddingLeft: `${indent(depth) + 26}px` }}
         >
-          <span className={cn('min-w-0 flex-1 truncate', selected ? 'text-primary' : 'text-foreground')} title={name}>
-            {name}
-          </span>
+          <SimpleTooltip content={name}>
+            <span className={cn('min-w-0 flex-1 truncate', selected ? 'text-primary' : 'text-foreground')}>{name}</span>
+          </SimpleTooltip>
           <ValueBadge entry={values?.get(node.nodeId)} />
           {renderNodeAction?.(node)}
           {linkedNodeIds.has(node.nodeId) && (
-            <span
-              className="flex items-center gap-1 text-2xs font-medium text-success shrink-0 ml-auto pr-1"
-              title={t('ioBrowser.linkedTagSuccess')}
-            >
-              <Check size={12} aria-hidden="true" />
-              <span className="sr-only">{t('ioBrowser.linkedTagSuccess')}</span>
-            </span>
+            <SimpleTooltip content={t('ioBrowser.linkedTagSuccess')}>
+              <span className="flex items-center gap-1 text-2xs font-medium text-success shrink-0 ml-auto pr-1">
+                <Check size={12} aria-hidden="true" />
+                <span className="sr-only">{t('ioBrowser.linkedTagSuccess')}</span>
+              </span>
+            </SimpleTooltip>
           )}
         </div>
       )

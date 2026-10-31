@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Activity, AlertTriangle, Cpu, Database, Layers, Play, RotateCcw, Sliders, Square } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { Slider } from '@/common/components/ui/slider'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/common/components/ui/card'
 import { Label } from '@/common/components/ui/label'
 import { Switch } from '@/common/components/ui/switch'
@@ -15,6 +16,7 @@ import {
   mapTankPlcToTankProps,
   type MotorPumpStatus,
 } from '@/features/widgets/components/scada'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
 /**
  * Colours of this demo's own dark SCADA look (status colours use the hmi-* tokens).
@@ -326,17 +328,18 @@ export default function ScadaDemoPage() {
                   {/* Color Presets */}
                   <div className="flex gap-1 shrink-0">
                     {MOTOR_COLOR_PRESETS.map((preset) => (
-                      <Button
-                        key={preset.color}
-                        type="button"
-                        variant="outline"
-                        size="icon-xs"
-                        title={preset.title}
-                        aria-label={preset.title}
-                        className="rounded border-(--scada-edge) shadow-none"
-                        style={{ backgroundColor: preset.color }}
-                        onClick={() => setMotor01Color(preset.color)}
-                      />
+                      <SimpleTooltip content={preset.title}>
+                        <Button
+                          key={preset.color}
+                          type="button"
+                          variant="outline"
+                          size="icon-xs"
+                          aria-label={preset.title}
+                          className="rounded border-(--scada-edge) shadow-none"
+                          style={{ backgroundColor: preset.color }}
+                          onClick={() => setMotor01Color(preset.color)}
+                        />
+                      </SimpleTooltip>
                     ))}
                   </div>
                 </div>
@@ -351,14 +354,13 @@ export default function ScadaDemoPage() {
                   <Label className="text-(--scada-dim) font-semibold">Chu kỳ quay trục (rotationDurationMs):</Label>
                   <span className="font-mono font-bold text-hmi-ok">{motor01RotationMs} ms</span>
                 </div>
-                <input
-                  type="range"
-                  min="200"
-                  max="2000"
-                  step="50"
-                  value={motor01RotationMs}
-                  onChange={(e) => setMotor01RotationMs(Number(e.target.value))}
-                  className="w-full accent-emerald-500 bg-(--scada-raised)"
+                <Slider
+                  min={200}
+                  max={2000}
+                  step={50}
+                  value={[motor01RotationMs]}
+                  onValueChange={([next]) => setMotor01RotationMs(next)}
+                  className="w-full [&>span:first-child]:bg-(--scada-raised) [&>span:first-child>span]:bg-hmi-ok [&_[role=slider]]:border-hmi-ok"
                 />
               </div>
 
@@ -384,14 +386,13 @@ export default function ScadaDemoPage() {
                     <span className="text-hmi-neutral">Chu kỳ nhấp nháy (blinkPeriodMs):</span>
                     <span className="font-mono text-hmi-bad">{motor01BlinkMs} ms</span>
                   </div>
-                  <input
-                    type="range"
-                    min="200"
-                    max="1500"
-                    step="50"
-                    value={motor01BlinkMs}
-                    onChange={(e) => setMotor01BlinkMs(Number(e.target.value))}
-                    className="w-full accent-rose-500 bg-(--scada-raised)"
+                  <Slider
+                    min={200}
+                    max={1500}
+                    step={50}
+                    value={[motor01BlinkMs]}
+                    onValueChange={([next]) => setMotor01BlinkMs(next)}
+                    className="w-full [&>span:first-child]:bg-(--scada-raised) [&>span:first-child>span]:bg-hmi-bad [&_[role=slider]]:border-hmi-bad"
                   />
                 </div>
               )}
@@ -416,14 +417,13 @@ export default function ScadaDemoPage() {
                   <Label className="text-(--scada-dim) font-semibold">Mức nước bồn (level):</Label>
                   <span className="font-mono font-bold text-(--scada-sky) text-sm">{tankLevel} %</span>
                 </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={tankLevel}
-                  onChange={(e) => setTankLevel(Number(e.target.value))}
-                  className="w-full accent-sky-500 bg-(--scada-raised)"
+                <Slider
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={[tankLevel]}
+                  onValueChange={([next]) => setTankLevel(next)}
+                  className="w-full [&>span:first-child]:bg-(--scada-raised) [&>span:first-child>span]:bg-(--scada-sky) [&_[role=slider]]:border-(--scada-sky)"
                 />
                 <div className="flex justify-between gap-1 pt-1">
                   {[0, 25, 50, 75, 100].map((val) => (
@@ -460,14 +460,13 @@ export default function ScadaDemoPage() {
                   <Label className="text-(--scada-dim) font-semibold">Thời gian dâng/hạ (transitionMs):</Label>
                   <span className="font-mono font-bold text-(--scada-sky)">{tankTransitionMs} ms</span>
                 </div>
-                <input
-                  type="range"
-                  min="100"
-                  max="2000"
-                  step="100"
-                  value={tankTransitionMs}
-                  onChange={(e) => setTankTransitionMs(Number(e.target.value))}
-                  className="w-full accent-sky-500 bg-(--scada-raised)"
+                <Slider
+                  min={100}
+                  max={2000}
+                  step={100}
+                  value={[tankTransitionMs]}
+                  onValueChange={([next]) => setTankTransitionMs(next)}
+                  className="w-full [&>span:first-child]:bg-(--scada-raised) [&>span:first-child>span]:bg-(--scada-sky) [&_[role=slider]]:border-(--scada-sky)"
                 />
               </div>
 
@@ -493,14 +492,13 @@ export default function ScadaDemoPage() {
                   <span className="text-hmi-neutral font-semibold">Mức Bể Nước Thô (LT-101):</span>
                   <span className="font-mono text-(--scada-cyan)">{basinLevel}%</span>
                 </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={basinLevel}
-                  onChange={(e) => setBasinLevel(Number(e.target.value))}
-                  className="w-full accent-cyan-500 bg-(--scada-raised)"
+                <Slider
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={[basinLevel]}
+                  onValueChange={([next]) => setBasinLevel(next)}
+                  className="w-full [&>span:first-child]:bg-(--scada-raised) [&>span:first-child>span]:bg-(--scada-cyan) [&_[role=slider]]:border-(--scada-cyan)"
                 />
               </div>
             </CardContent>

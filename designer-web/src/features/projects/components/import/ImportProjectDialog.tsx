@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, FileArchive } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
+import { Alert, AlertDescription, AlertTitle } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
 import {
   Dialog,
@@ -45,22 +46,26 @@ function WarningList({ warnings }: { warnings: ImportWarning[] }) {
   const { t } = useTranslation()
   if (!warnings.length) return null
   return (
-    <section
+    <Alert
+      variant="warning"
+      role="status"
       aria-labelledby="import-warnings"
-      className="rounded-xl border border-warning/60 bg-warning/10 p-3 text-xs text-warning"
+      className="rounded-xl border-warning/60 p-3"
     >
-      <h3 id="import-warnings" className="mb-1.5 flex items-center gap-1.5 font-semibold">
-        <AlertTriangle size={14} aria-hidden="true" />
+      <AlertTriangle aria-hidden="true" />
+      <AlertTitle id="import-warnings" className="mb-1">
         {t('projects.import.warningsTitle')}
-      </h3>
-      <ul className="list-disc space-y-1 pl-5">
-        {warnings.map((warning, index) => (
-          <li key={`${warning.code}-${index}`}>
-            {t(`projects.import.warnings.${warning.code}`, { ...warning.params, defaultValue: warning.message })}
-          </li>
-        ))}
-      </ul>
-    </section>
+      </AlertTitle>
+      <AlertDescription>
+        <ul className="list-disc space-y-1 pl-5">
+          {warnings.map((warning, index) => (
+            <li key={`${warning.code}-${index}`}>
+              {t(`projects.import.warnings.${warning.code}`, { ...warning.params, defaultValue: warning.message })}
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
   )
 }
 

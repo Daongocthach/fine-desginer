@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { User as UserIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Avatar, AvatarFallback } from '@/common/components/ui/avatar'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
 import { ROUTES } from '@/constants/routes'
@@ -23,12 +24,11 @@ export function AccountSummaryCard({ className }: { className?: string }) {
     <Card className={cn('min-w-0 overflow-hidden', className)}>
       <Button asChild variant="ghost" className={cn(SETTINGS_INTERACTIVE_ROW_CLASS, 'gap-4 p-4 sm:p-5')}>
         <Link to={ROUTES.profile}>
-          <span
-            aria-hidden="true"
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary font-mono text-lg font-semibold text-foreground"
-          >
-            {initials || <UserIcon size={24} />}
-          </span>
+          <Avatar aria-hidden="true" className="h-14 w-14 rounded-lg border border-border">
+            <AvatarFallback className="rounded-lg bg-secondary font-mono text-lg font-semibold text-foreground">
+              {initials || <UserIcon size={24} />}
+            </AvatarFallback>
+          </Avatar>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-lg font-bold text-foreground">{displayName || '—'}</span>
             {accountMeta && <span className="mt-0.5 block truncate text-sm text-muted-foreground">{accountMeta}</span>}

@@ -8,13 +8,17 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from 'react'
-import { GripVertical, Languages, Link2, Loader2, Plus, Save, Search, Sparkles, Star, Trash2, X } from 'lucide-react'
+import { GripVertical, Languages, Link2, Plus, Save, Search, Sparkles, Star, Trash2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
 import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
+import { Spinner } from '@/common/components/ui/spinner'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { getErrorMessage } from '@/services/api'
 import { cn } from '@/utils/cn'
 import { useProjectGlossary, usePutProjectGlossary, useTranslateGlossary } from '../../hooks/useProjectLocalization'
@@ -29,7 +33,7 @@ const newRowId = () => ++lastRowId
 
 /** Grid cell editor: reads as plain text; the cell shows a selection frame only while focused. */
 const CELL_INPUT_CLASS =
-  'h-9 w-full bg-transparent px-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground/60 disabled:cursor-not-allowed disabled:text-muted-foreground'
+  'h-9 w-full rounded-none border-0 bg-transparent px-2.5 py-0 text-sm text-foreground shadow-none outline-none placeholder:text-muted-foreground/60 hover:bg-transparent focus-visible:bg-transparent disabled:cursor-not-allowed disabled:text-muted-foreground disabled:opacity-100 disabled:hover:bg-transparent'
 const FOCUS_FRAME_CLASS = 'focus-within:z-[1] focus-within:shadow-[inset_0_0_0_2px_var(--color-primary)]'
 
 interface GlossaryRow {
@@ -85,7 +89,7 @@ export function GlossaryPanel({
     return (
       <div className="grid h-full place-items-center bg-background text-sm text-muted-foreground" role="status">
         <div className="flex items-center gap-2.5">
-          <Loader2 size={18} className="animate-spin text-primary" aria-hidden="true" />
+          <Spinner size={18} className="size-[18px] text-primary" />
           <span>{t('localization.loading')}</span>
         </div>
       </div>
@@ -384,7 +388,7 @@ function GlossaryEditor({
   }
 
   const headerCell =
-    'h-9 border-b border-r border-border bg-muted px-2.5 text-left text-xs font-semibold text-muted-foreground'
+    'h-9 border-b border-r border-border bg-muted px-2.5 text-left text-xs font-semibold normal-case tracking-normal text-muted-foreground'
   const bodyCell = 'relative border-b border-r border-border p-0'
 
   return (
@@ -416,25 +420,22 @@ function GlossaryEditor({
             disabled={!canEdit || !dirty || hasErrors || putGlossary.isPending}
             onClick={() => void save()}
           >
-            {putGlossary.isPending ? (
-              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-            ) : (
-              <Save size={14} aria-hidden="true" />
-            )}
+            {putGlossary.isPending ? <Spinner size={14} className="size-3.5" /> : <Save size={14} aria-hidden="true" />}
             <span>{putGlossary.isPending ? t('localization.glossary.saving') : t('localization.glossary.save')}</span>
           </Button>
           {onClose && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="h-9 w-9 text-muted-foreground hover:bg-muted hover:text-foreground"
-              onClick={onClose}
-              aria-label={t('localization.close')}
-              title={t('localization.closeHint')}
-            >
-              <X size={16} />
-            </Button>
+            <SimpleTooltip content={t('localization.closeHint')}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="h-9 w-9 text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={onClose}
+                aria-label={t('localization.close')}
+              >
+                <X size={16} />
+              </Button>
+            </SimpleTooltip>
           )}
         </div>
       </header>
@@ -450,17 +451,18 @@ function GlossaryEditor({
             className={cn('h-8 text-xs', search && 'pr-8')}
           />
           {search && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => setSearch('')}
-              aria-label={t('common.clearSearch')}
-              title={t('common.clearSearch')}
-              className="absolute right-0.5 top-0.5 h-7 w-7 text-muted-foreground hover:text-foreground"
-            >
-              <X size={13} />
-            </Button>
+            <SimpleTooltip content={t('common.clearSearch')}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => setSearch('')}
+                aria-label={t('common.clearSearch')}
+                className="absolute right-0.5 top-0.5 h-7 w-7 text-muted-foreground hover:text-foreground"
+              >
+                <X size={13} />
+              </Button>
+            </SimpleTooltip>
           )}
         </div>
 
@@ -478,7 +480,7 @@ function GlossaryEditor({
               onClick={() => void translateRows(visibleSelected)}
             >
               {translatingSelection ? (
-                <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+                <Spinner size={13} className="size-[13px]" />
               ) : (
                 <Sparkles size={13} aria-hidden="true" />
               )}
@@ -515,19 +517,28 @@ function GlossaryEditor({
       </div>
 
       {saveError && (
-        <p
-          role="alert"
-          className="shrink-0 border-b border-destructive/20 bg-destructive/5 px-5 py-2 text-xs font-medium text-destructive"
+        <Alert
+          variant="destructive"
+          className="shrink-0 rounded-none border-0 border-b border-destructive/20 bg-destructive/5 px-5 py-2 font-medium"
         >
-          {saveError}
-        </p>
+          <AlertDescription>{saveError}</AlertDescription>
+        </Alert>
       )}
 
       <div className="min-h-0 flex-1 overflow-auto bg-card">
-        <table ref={gridRef} className="w-max min-w-full border-separate border-spacing-0 text-sm">
-          <thead className="sticky top-0 z-20">
-            <tr>
-              <th className={cn(headerCell, 'sticky left-0 z-30 w-[84px] min-w-[84px] px-2')}>
+        <Table
+          ref={gridRef}
+          wrapperClassName="overflow-visible"
+          className="w-max min-w-full border-separate border-spacing-0"
+        >
+          <TableHeader className="sticky top-0 z-20 [&_tr]:border-0">
+            <TableRow className="border-0 hover:bg-transparent">
+              <TableHead
+                className={cn(
+                  headerCell,
+                  'sticky left-0 z-30 w-[84px] min-w-[84px] px-2 [&:has([role=checkbox])]:pr-2',
+                )}
+              >
                 <div className="flex h-9 items-center gap-1">
                   <span className="w-5" aria-hidden="true" />
                   <span className="flex w-4 justify-center">
@@ -542,10 +553,12 @@ function GlossaryEditor({
                   </span>
                   <span className="w-6" aria-hidden="true" />
                 </div>
-              </th>
-              <th className={cn(headerCell, 'w-[220px] min-w-[220px]')}>{t('localization.glossary.keyLabel')}</th>
+              </TableHead>
+              <TableHead className={cn(headerCell, 'w-[220px] min-w-[220px]')}>
+                {t('localization.glossary.keyLabel')}
+              </TableHead>
               {languages.map((language) => (
-                <th key={language.locale} className={cn(headerCell, 'group/column w-[260px] min-w-[260px]')}>
+                <TableHead key={language.locale} className={cn(headerCell, 'group/column w-[260px] min-w-[260px]')}>
                   <div className="flex items-center justify-between gap-1.5">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate font-semibold text-foreground">{language.displayName}</span>
@@ -566,44 +579,48 @@ function GlossaryEditor({
                     {!language.isDefault && canEdit && (
                       <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/column:opacity-100">
                         {onSetDefaultLanguage && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            className="h-6 w-6 text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                            disabled={languagesPending || dirty}
-                            onClick={() => onSetDefaultLanguage(language)}
-                            title={t('localization.setDefaultTitle', { name: language.displayName })}
-                            aria-label={t('localization.setDefaultTitle', { name: language.displayName })}
-                          >
-                            <Star size={12} />
-                          </Button>
+                          <SimpleTooltip content={t('localization.setDefaultTitle', { name: language.displayName })}>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              className="h-6 w-6 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                              disabled={languagesPending || dirty}
+                              onClick={() => onSetDefaultLanguage(language)}
+                              aria-label={t('localization.setDefaultTitle', { name: language.displayName })}
+                            >
+                              <Star size={12} />
+                            </Button>
+                          </SimpleTooltip>
                         )}
                         {onRemoveLanguage && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            className="h-6 w-6 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            disabled={languagesPending}
-                            onClick={() => onRemoveLanguage(language)}
-                            title={t('localization.removeLanguageTitle', { name: language.displayName })}
-                            aria-label={t('localization.removeLanguageTitle', { name: language.displayName })}
+                          <SimpleTooltip
+                            content={t('localization.removeLanguageTitle', { name: language.displayName })}
                           >
-                            <Trash2 size={12} />
-                          </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              className="h-6 w-6 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                              disabled={languagesPending}
+                              onClick={() => onRemoveLanguage(language)}
+                              aria-label={t('localization.removeLanguageTitle', { name: language.displayName })}
+                            >
+                              <Trash2 size={12} />
+                            </Button>
+                          </SimpleTooltip>
                         )}
                       </div>
                     )}
                   </div>
-                </th>
+                </TableHead>
               ))}
-              <th className={cn(headerCell, 'w-[88px] min-w-[88px] border-r-0 text-center')}>
+              <TableHead className={cn(headerCell, 'w-[88px] min-w-[88px] border-r-0 text-center')}>
                 {t('localization.glossary.actions')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="divide-y-0">
             {visibleRows.map((row, rowIndex) => {
               const blank = isBlank(row)
               const label = row.key.trim() || '—'
@@ -614,11 +631,11 @@ function GlossaryEditor({
                 ? t('localization.glossary.dragDisabled')
                 : t('localization.glossary.dragHandle', { key: label })
               return (
-                <tr
+                <TableRow
                   key={row.id}
                   data-row-id={row.id}
                   className={cn(
-                    'group',
+                    'border-0 hover:bg-transparent',
                     isSelected ? '[&>td]:bg-primary/5' : 'hover:[&>td]:bg-muted/40',
                     flashId === row.id && '[&>td]:bg-info/10',
                     dragId === row.id && 'opacity-40',
@@ -637,7 +654,9 @@ function GlossaryEditor({
                   onDrop={drop}
                   onDragEnd={endDrag}
                 >
-                  <td className={cn(bodyCell, 'sticky left-0 z-10 bg-card px-1.5')}>
+                  <TableCell
+                    className={cn(bodyCell, 'sticky left-0 z-10 bg-card px-1.5 [&:has([role=checkbox])]:pr-1.5')}
+                  >
                     <div className="flex h-9 items-center gap-1">
                       {blank ? (
                         <span className="grid w-5 place-items-center">
@@ -645,22 +664,23 @@ function GlossaryEditor({
                         </span>
                       ) : (
                         <>
-                          <span
-                            role="button"
-                            tabIndex={-1}
-                            aria-label={dragLabel}
-                            title={dragLabel}
-                            className={cn(
-                              'grid h-7 w-5 place-items-center rounded text-muted-foreground/50',
-                              canEdit && !searching
-                                ? 'cursor-grab hover:bg-muted hover:text-foreground active:cursor-grabbing'
-                                : 'cursor-not-allowed',
-                            )}
-                            onMouseDown={() => canEdit && !searching && setArmedId(row.id)}
-                            onMouseUp={() => dragId === null && setArmedId(null)}
-                          >
-                            <GripVertical size={14} aria-hidden="true" />
-                          </span>
+                          <SimpleTooltip content={dragLabel}>
+                            <span
+                              role="button"
+                              tabIndex={-1}
+                              aria-label={dragLabel}
+                              className={cn(
+                                'grid h-7 w-5 place-items-center rounded text-muted-foreground/50',
+                                canEdit && !searching
+                                  ? 'cursor-grab hover:bg-muted hover:text-foreground active:cursor-grabbing'
+                                  : 'cursor-not-allowed',
+                              )}
+                              onMouseDown={() => canEdit && !searching && setArmedId(row.id)}
+                              onMouseUp={() => dragId === null && setArmedId(null)}
+                            >
+                              <GripVertical size={14} aria-hidden="true" />
+                            </span>
+                          </SimpleTooltip>
                           <span className="flex w-4 justify-center">
                             <Checkbox
                               aria-label={t('localization.glossary.selectRow', { key: label })}
@@ -681,9 +701,9 @@ function GlossaryEditor({
                         </>
                       )}
                     </div>
-                  </td>
-                  <td className={cn(bodyCell, FOCUS_FRAME_CLASS, error && 'bg-destructive/5')} title={error}>
-                    <input
+                  </TableCell>
+                  <TableCell className={cn(bodyCell, FOCUS_FRAME_CLASS, error && 'bg-destructive/5')} title={error}>
+                    <Input
                       data-cell={`${rowIndex}:0`}
                       aria-label={t('localization.glossary.keyLabel')}
                       aria-invalid={error ? true : undefined}
@@ -700,18 +720,23 @@ function GlossaryEditor({
                       )}
                     />
                     {onAttachKey && !blank && !error && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        className="absolute right-1 top-1 h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:bg-info/10 hover:text-info focus-visible:opacity-100 group-hover:opacity-100 disabled:pointer-events-auto"
-                        disabled={Boolean(attachDisabledReason)}
-                        aria-label={t('localization.glossary.attachAria', { key: row.key.trim() })}
-                        title={attachDisabledReason ?? t('localization.glossary.attachTitle', { key: row.key.trim() })}
-                        onClick={() => onAttachKey(row.key.trim(), row.texts)}
+                      <SimpleTooltip
+                        content={
+                          attachDisabledReason ?? t('localization.glossary.attachTitle', { key: row.key.trim() })
+                        }
                       >
-                        <Link2 size={13} />
-                      </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="absolute right-1 top-1 h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:bg-info/10 hover:text-info focus-visible:opacity-100 group-hover:opacity-100 disabled:pointer-events-auto"
+                          disabled={Boolean(attachDisabledReason)}
+                          aria-label={t('localization.glossary.attachAria', { key: row.key.trim() })}
+                          onClick={() => onAttachKey(row.key.trim(), row.texts)}
+                        >
+                          <Link2 size={13} />
+                        </Button>
+                      </SimpleTooltip>
                     )}
                     {error && (
                       <span
@@ -719,10 +744,10 @@ function GlossaryEditor({
                         aria-hidden="true"
                       />
                     )}
-                  </td>
+                  </TableCell>
                   {languages.map((language, languageIndex) => (
-                    <td key={language.locale} className={cn(bodyCell, FOCUS_FRAME_CLASS)}>
-                      <input
+                    <TableCell key={language.locale} className={cn(bodyCell, FOCUS_FRAME_CLASS)}>
+                      <Input
                         data-cell={`${rowIndex}:${languageIndex + 1}`}
                         aria-label={t('localization.glossary.textLabel', { language: language.displayName })}
                         value={row.texts[language.locale] ?? ''}
@@ -736,50 +761,52 @@ function GlossaryEditor({
                         onKeyDown={(event) => moveFocus(event, rowIndex, languageIndex + 1)}
                         className={CELL_INPUT_CLASS}
                       />
-                    </td>
+                    </TableCell>
                   ))}
-                  <td className={cn(bodyCell, 'border-r-0 px-1')}>
+                  <TableCell className={cn(bodyCell, 'border-r-0 px-1')}>
                     {!blank && (
                       <div className="flex h-9 items-center justify-center gap-0.5">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          className="h-7 w-7 text-muted-foreground hover:text-primary"
-                          disabled={!canEdit || targetLocales.length === 0 || translating}
-                          aria-label={t('localization.glossary.translateRow', { key: label })}
-                          title={t('localization.glossary.translateRow', { key: label })}
-                          onClick={() => void translateRows(new Set([row.id]))}
-                        >
-                          {translating ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                          disabled={!canEdit}
-                          aria-label={t('localization.glossary.deleteAria', { key: label })}
-                          title={t('localization.glossary.deleteAria', { key: label })}
-                          onClick={() => deleteRows(new Set([row.id]))}
-                        >
-                          <Trash2 size={13} />
-                        </Button>
+                        <SimpleTooltip content={t('localization.glossary.translateRow', { key: label })}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            className="h-7 w-7 text-muted-foreground hover:text-primary"
+                            disabled={!canEdit || targetLocales.length === 0 || translating}
+                            aria-label={t('localization.glossary.translateRow', { key: label })}
+                            onClick={() => void translateRows(new Set([row.id]))}
+                          >
+                            {translating ? <Spinner size={13} className="size-[13px]" /> : <Sparkles size={13} />}
+                          </Button>
+                        </SimpleTooltip>
+                        <SimpleTooltip content={t('localization.glossary.deleteAria', { key: label })}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                            disabled={!canEdit}
+                            aria-label={t('localization.glossary.deleteAria', { key: label })}
+                            onClick={() => deleteRows(new Set([row.id]))}
+                          >
+                            <Trash2 size={13} />
+                          </Button>
+                        </SimpleTooltip>
                       </div>
                     )}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )
             })}
             {searching && visibleRows.length === 0 && (
-              <tr>
-                <td colSpan={languages.length + 3} className="p-8 text-center text-sm text-muted-foreground">
+              <TableRow className="border-0 hover:bg-transparent">
+                <TableCell colSpan={languages.length + 3} className="p-8 text-center text-sm text-muted-foreground">
                   {t('localization.noResults.title')}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   )

@@ -298,7 +298,7 @@ export function OpcUaDashboardWidget({
 
   return (
     <div
-      className="flex h-full w-full flex-col overflow-hidden bg-(--dash-bg) text-(--dash-text) font-sans"
+      className="flex h-full w-full flex-col overflow-hidden bg-(--dash-bg) text-(--dash-text)"
       style={DASHBOARD_STYLE}
     >
       {/* 1. THANH TIÊU ĐỀ & KẾT NỐI (HEADER) */}

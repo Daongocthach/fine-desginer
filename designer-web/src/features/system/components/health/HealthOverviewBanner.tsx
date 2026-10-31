@@ -1,5 +1,7 @@
 import { AlertTriangle, CheckCircle2, Clock, Zap } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Card } from '@/common/components/ui/card'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 
 interface HealthOverviewBannerProps {
@@ -12,10 +14,10 @@ interface HealthOverviewBannerProps {
 export function HealthOverviewBanner({ healthy, service, lastCheckTime, latencyMs }: HealthOverviewBannerProps) {
   const { t } = useTranslation()
   return (
-    <div
+    <Card
       role="status"
       className={cn(
-        'px-4 py-3.5 rounded-lg border bg-card flex items-center justify-between gap-4 transition-colors',
+        'px-4 py-3.5 flex items-center justify-between gap-4 transition-colors',
         healthy ? 'border-success/30' : 'border-destructive/30',
       )}
     >
@@ -50,23 +52,21 @@ export function HealthOverviewBanner({ healthy, service, lastCheckTime, latencyM
       </div>
 
       <div className="hidden sm:flex items-center gap-3 text-xs">
-        <div
-          className="bg-card border border-border px-3 py-1.5 rounded-md flex items-center gap-1.5 text-muted-foreground"
-          title={t('systemHealth.lastChecked')}
-        >
-          <Clock size={13} aria-hidden="true" />
-          <span className="tabular-nums font-medium text-foreground">{lastCheckTime || '--:--:--'}</span>
-        </div>
-        <div
-          className="bg-card border border-border px-3 py-1.5 rounded-md flex items-center gap-1.5 text-muted-foreground"
-          title={t('systemHealth.cards.latency')}
-        >
-          <Zap size={13} className="text-warning" aria-hidden="true" />
-          <span className="tabular-nums font-semibold text-foreground">
-            {latencyMs !== undefined ? `${latencyMs} ms` : '--'}
-          </span>
-        </div>
+        <SimpleTooltip content={t('systemHealth.lastChecked')}>
+          <div className="bg-card border border-border px-3 py-1.5 rounded-md flex items-center gap-1.5 text-muted-foreground">
+            <Clock size={13} aria-hidden="true" />
+            <span className="tabular-nums font-medium text-foreground">{lastCheckTime || '--:--:--'}</span>
+          </div>
+        </SimpleTooltip>
+        <SimpleTooltip content={t('systemHealth.cards.latency')}>
+          <div className="bg-card border border-border px-3 py-1.5 rounded-md flex items-center gap-1.5 text-muted-foreground">
+            <Zap size={13} className="text-warning" aria-hidden="true" />
+            <span className="tabular-nums font-semibold text-foreground">
+              {latencyMs !== undefined ? `${latencyMs} ms` : '--'}
+            </span>
+          </div>
+        </SimpleTooltip>
       </div>
-    </div>
+    </Card>
   )
 }

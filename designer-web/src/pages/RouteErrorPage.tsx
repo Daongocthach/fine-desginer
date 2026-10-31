@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router-dom'
 import { Button } from '@/common/components/ui/button'
 import { Card, CardContent, CardFooter } from '@/common/components/ui/card'
+import { Separator } from '@/common/components/ui/separator'
 import { ROUTES } from '@/constants/routes'
 import { isChunkLoadError, reloadForStaleChunk } from '@/utils/stale-chunk.utils'
 
@@ -45,9 +46,9 @@ export default function RouteErrorPage() {
           </div>
 
           <div className="mb-3 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-destructive">
-            <span className="h-px w-6 bg-destructive/40" />
+            <Separator className="w-6 bg-destructive/40" />
             {t('routeError.errorCode', { code: errorDetails.code })}
-            <span className="h-px w-6 bg-destructive/40" />
+            <Separator className="w-6 bg-destructive/40" />
           </div>
 
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('routeError.title')}</h1>

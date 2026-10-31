@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Moon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Switch } from '@/common/components/ui/switch'
+import { Label } from '@/common/components/ui/label'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import { cn } from '@/utils/cn'
 import { SETTINGS_ROW_CLASS } from '../constants/settings.constants'
@@ -15,9 +16,12 @@ export function DarkModeSettingRow() {
 
   return (
     <li>
-      <label
+      <Label
         htmlFor={id}
-        className={cn(SETTINGS_ROW_CLASS, 'cursor-pointer select-none transition-colors hover:bg-accent')}
+        className={cn(
+          SETTINGS_ROW_CLASS,
+          'cursor-pointer select-none text-[length:inherit] font-normal text-inherit transition-colors hover:bg-accent',
+        )}
       >
         <SettingsRowContent
           icon={Moon}
@@ -32,7 +36,7 @@ export function DarkModeSettingRow() {
             />
           }
         />
-      </label>
+      </Label>
     </li>
   )
 }

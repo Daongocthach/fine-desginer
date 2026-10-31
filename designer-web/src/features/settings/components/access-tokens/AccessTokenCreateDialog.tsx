@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FormErrorAlert, FormSelect, useFieldError } from '@/common/components/form'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
 import {
   Dialog,
@@ -88,13 +89,10 @@ function AccessTokenCreateForm({ serverUrl, onClose }: Omit<AccessTokenCreateDia
           <DialogTitle>{t('settings.accessTokens.createdTitle')}</DialogTitle>
           <DialogDescription>{t('settings.accessTokens.createdDescription')}</DialogDescription>
         </DialogHeader>
-        <div
-          role="alert"
-          className="flex gap-2 rounded-xl border border-warning/25 bg-warning/10 p-3 text-xs leading-5 text-warning"
-        >
-          <TriangleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-          <p>{t('settings.accessTokens.onceWarning')}</p>
-        </div>
+        <Alert variant="warning" className="rounded-xl border-warning/25 p-3 leading-5">
+          <TriangleAlert aria-hidden="true" />
+          <AlertDescription className="leading-5">{t('settings.accessTokens.onceWarning')}</AlertDescription>
+        </Alert>
         <CopyableCode label={t('settings.accessTokens.token')} value={token} />
         <CopyableCode label={t('settings.accessTokens.claudeCode')} value={claudeMcpCommand(serverUrl, token)} />
         <DialogFooter className="border-t border-border pt-4">

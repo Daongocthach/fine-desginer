@@ -1,7 +1,7 @@
 import { useMemo, type MutableRefObject } from 'react'
-import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { Spinner } from '@/common/components/ui/spinner'
 import { getErrorMessage } from '@/services/api'
 import { useProjectLanguageActions } from '../../hooks/useProjectLanguageActions'
 import { useProjectLanguages } from '../../hooks/useProjectLocalization'
@@ -49,7 +49,7 @@ export function ProjectLocalizationPanel({
     return (
       <div className="grid h-full place-items-center bg-background text-sm text-muted-foreground" role="status">
         <div className="flex items-center gap-2.5">
-          <Loader2 size={18} className="animate-spin text-primary" aria-hidden="true" />
+          <Spinner size={18} className="size-[18px] text-primary" />
           <span>{t('localization.loading')}</span>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 
 export interface HealthServiceDetail {
@@ -62,12 +63,11 @@ export function HealthServicesTable({ rows }: { rows: HealthServiceRow[] }) {
                       </div>
                       <div className="min-w-0">
                         <div className="text-sm font-semibold text-foreground">{row.name}</div>
-                        <div
-                          className="text-xs text-muted-foreground truncate max-w-[220px] mt-0.5"
-                          title={row.description}
-                        >
-                          {row.description}
-                        </div>
+                        <SimpleTooltip content={row.description}>
+                          <div className="text-xs text-muted-foreground truncate max-w-[220px] mt-0.5">
+                            {row.description}
+                          </div>
+                        </SimpleTooltip>
                       </div>
                     </div>
                   </TableCell>
@@ -78,12 +78,9 @@ export function HealthServicesTable({ rows }: { rows: HealthServiceRow[] }) {
                     </Badge>
                   </TableCell>
                   <TableCell className="py-3 px-4">
-                    <span
-                      className="text-xs text-foreground/80 truncate block max-w-[200px]"
-                      title={row.endpointTitle ?? row.endpoint}
-                    >
-                      {row.endpoint}
-                    </span>
+                    <SimpleTooltip content={row.endpointTitle ?? row.endpoint}>
+                      <span className="text-xs text-foreground/80 truncate block max-w-[200px]">{row.endpoint}</span>
+                    </SimpleTooltip>
                   </TableCell>
                   <TableCell className="py-3 px-4 text-right whitespace-nowrap text-xs font-semibold tabular-nums text-foreground/80">
                     {row.latency}
@@ -93,9 +90,9 @@ export function HealthServicesTable({ rows }: { rows: HealthServiceRow[] }) {
                       {row.details.map((detail) => (
                         <div key={detail.label} className="flex gap-1.5 min-w-0">
                           <dt className="text-muted-foreground shrink-0">{detail.label}:</dt>
-                          <dd className="font-medium text-foreground/80 truncate max-w-[180px]" title={detail.title}>
-                            {detail.value}
-                          </dd>
+                          <SimpleTooltip content={detail.title}>
+                            <dd className="font-medium text-foreground/80 truncate max-w-[180px]">{detail.value}</dd>
+                          </SimpleTooltip>
                         </div>
                       ))}
                     </dl>

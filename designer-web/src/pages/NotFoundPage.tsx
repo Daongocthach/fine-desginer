@@ -3,6 +3,7 @@ import { ArrowLeft, FileQuestion } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Card, CardContent } from '@/common/components/ui/card'
+import { Separator } from '@/common/components/ui/separator'
 import { ROUTES } from '@/constants/routes'
 
 export default function NotFoundPage() {
@@ -23,9 +24,9 @@ export default function NotFoundPage() {
             <FileQuestion aria-hidden="true" className="size-8" strokeWidth={1.8} />
           </div>
           <div className="mb-2 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-            <span className="h-px w-6 bg-primary/40" />
+            <Separator className="w-6 bg-primary/40" />
             {t('notFound.code')}
-            <span className="h-px w-6 bg-primary/40" />
+            <Separator className="w-6 bg-primary/40" />
           </div>
           <h1 className="text-xl font-semibold tracking-tight">{t('notFound.title')}</h1>
           <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground leading-relaxed">

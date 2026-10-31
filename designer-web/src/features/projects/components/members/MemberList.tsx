@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { Trash2 } from 'lucide-react'
+import { Avatar, AvatarFallback } from '@/common/components/ui/avatar'
 import { Button } from '@/common/components/ui/button'
+import { Label } from '@/common/components/ui/label'
 import { Switch } from '@/common/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
@@ -56,13 +58,11 @@ export function MemberList({ project, members, onRemove, editable }: MemberListP
             className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-muted/50 transition-colors"
           >
             <div className="flex min-w-0 items-center gap-3">
-              <div
-                aria-hidden="true"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                style={avatarStyle}
-              >
-                {initials}
-              </div>
+              <Avatar aria-hidden="true" className="h-9 w-9">
+                <AvatarFallback className="text-xs font-semibold" style={avatarStyle}>
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
               <div className="min-w-0">
                 <strong className="block truncate text-sm text-foreground">{name}</strong>
                 {(isOwner || !editable) && (
@@ -76,7 +76,7 @@ export function MemberList({ project, members, onRemove, editable }: MemberListP
             {editable && (
               <div className="flex items-center gap-3">
                 {!isOwner && (
-                  <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground/80">
+                  <Label className="flex cursor-pointer items-center gap-2 text-xs font-normal leading-normal text-foreground/80">
                     <Switch
                       checked={member.permission === 'ADMIN' || member.canManageMembers}
                       disabled={member.permission === 'ADMIN' || updateMember.isPending}
@@ -84,7 +84,7 @@ export function MemberList({ project, members, onRemove, editable }: MemberListP
                       aria-label={t('projectMembers.canManageMembersAria', { name })}
                     />
                     <span aria-hidden="true">{t('projectMembers.canManageMembersShort')}</span>
-                  </label>
+                  </Label>
                 )}
                 {!isOwner && (
                   <div className="w-40">

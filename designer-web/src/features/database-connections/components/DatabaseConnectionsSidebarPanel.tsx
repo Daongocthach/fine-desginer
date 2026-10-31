@@ -1,8 +1,11 @@
 import { useState } from 'react'
-import { Loader2, Plus, RefreshCw, Search, X } from 'lucide-react'
+import { Plus, RefreshCw, Search, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
+import { Spinner } from '@/common/components/ui/spinner'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useDebouncedValue } from '@/hooks'
 import { cn } from '@/utils/cn'
 import { SEARCH_DEBOUNCE_MS } from '../constants'
@@ -37,21 +40,24 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-3.5">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="truncate text-sm font-semibold">{t('databaseConnections.title')}</h2>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-3xs font-medium text-muted-foreground">{total}</span>
+          <Badge variant="secondary" shape="pill" size="sm" className="px-2 py-0.5 text-muted-foreground tabular-nums">
+            {total}
+          </Badge>
         </div>
         <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            size="icon-xs"
-            variant="ghost"
-            onClick={() => void query.refetch()}
-            disabled={refreshing}
-            className="size-7 text-muted-foreground hover:text-foreground"
-            title={t('databaseConnections.refresh')}
-            aria-label={t('databaseConnections.refresh')}
-          >
-            <RefreshCw size={13} className={cn(refreshing && 'animate-spin')} />
-          </Button>
+          <SimpleTooltip content={t('databaseConnections.refresh')}>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              onClick={() => void query.refetch()}
+              disabled={refreshing}
+              className="size-7 text-muted-foreground hover:text-foreground"
+              aria-label={t('databaseConnections.refresh')}
+            >
+              <RefreshCw size={13} className={cn(refreshing && 'animate-spin')} />
+            </Button>
+          </SimpleTooltip>
           {canManage && (
             <Button
               type="button"
@@ -99,7 +105,7 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
       <div className="min-h-0 flex-1 overflow-y-auto p-3 [padding-bottom:max(2rem,env(safe-area-inset-bottom,0px)+1rem)]">
         {query.isLoading ? (
           <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground" role="status">
-            <Loader2 className="size-4 animate-spin" />
+            <Spinner className="size-4" />
             <span>{t('databaseConnections.loading')}</span>
           </div>
         ) : query.isError ? (
@@ -147,7 +153,7 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
             disabled={query.isFetchingNextPage}
             className="mt-3 w-full gap-1.5"
           >
-            {query.isFetchingNextPage && <Loader2 className="size-3.5 animate-spin" />}
+            {query.isFetchingNextPage && <Spinner className="size-3.5" />}
             <span>{t('databaseConnections.sidebar.loadMore')}</span>
           </Button>
         )}

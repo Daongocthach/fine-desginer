@@ -1,6 +1,6 @@
-import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/common/components/ui/badge'
+import { Spinner } from '@/common/components/ui/spinner'
 import type { ReleaseStatus } from '../../types'
 
 const VARIANT: Record<ReleaseStatus, 'info' | 'active' | 'destructive' | 'offline' | 'warning'> = {
@@ -16,7 +16,7 @@ export function ReleaseStatusBadge({ status }: { status: ReleaseStatus }) {
   const pending = status === 'QUEUED' || status === 'BUILDING'
   return (
     <Badge variant={VARIANT[status]} shape="pill">
-      {pending && <Loader2 size={11} className="animate-spin" aria-hidden="true" />}
+      {pending && <Spinner size={11} className="size-[11px]" />}
       {t(`projects.releases.statuses.${status}`)}
     </Badge>
   )

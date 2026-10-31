@@ -1,7 +1,8 @@
-import { ChevronDown, ChevronRight, Eye, MoreHorizontal, Loader2, RefreshCw, Search, Table2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Eye, MoreHorizontal, RefreshCw, Search, Table2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -10,6 +11,8 @@ import {
 } from '@/common/components/ui/dropdown-menu'
 import { DatabaseTableQueryDialog } from './DatabaseTableQueryDialog'
 import { Input } from '@/common/components/ui/input'
+import { Spinner } from '@/common/components/ui/spinner'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { useDatabaseSchema } from '../hooks'
 import type { DatabaseSchemaTable, DatabaseType } from '../types'
@@ -73,23 +76,24 @@ export function DatabaseSchemaBrowser({
             className="h-7 text-xs"
             disabled={!result?.success}
           />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => void query.refetch()}
-            disabled={refreshing}
-            aria-label={t('databaseConnections.schema.refresh')}
-            title={t('databaseConnections.schema.refresh')}
-            className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
-          >
-            <RefreshCw className={cn('size-3.5', refreshing && 'animate-spin')} />
-          </Button>
+          <SimpleTooltip content={t('databaseConnections.schema.refresh')}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => void query.refetch()}
+              disabled={refreshing}
+              aria-label={t('databaseConnections.schema.refresh')}
+              className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+            >
+              <RefreshCw className={cn('size-3.5', refreshing && 'animate-spin')} />
+            </Button>
+          </SimpleTooltip>
         </div>
 
         {query.isPending ? (
           <p className="flex items-center gap-1.5 px-1 py-2 text-2xs text-muted-foreground" role="status">
-            <Loader2 className="size-3 animate-spin" aria-hidden />
+            <Spinner className="size-3" />
             {t('databaseConnections.schema.loading')}
           </p>
         ) : errorText ? (
@@ -173,93 +177,96 @@ function SchemaTableItem({
   const { t } = useTranslation()
   const [menuOpen, setMenuOpen] = useState(false)
   const Icon = table.kind === 'VIEW' ? Eye : Table2
-  const panelId = `db-schema-${schemaTableKey(table).replace(/[^\w-]/g, '_')}`
   const kindLabel = table.kind === 'VIEW' ? t('databaseConnections.schema.view') : t('databaseConnections.schema.table')
   const columnCount = t('databaseConnections.schema.columnCount', { count: table.columns.length })
   return (
-    <li>
-      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-        <div
-          className="flex items-center"
-          onContextMenu={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            setMenuOpen(true)
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    <Collapsible asChild open={open} onOpenChange={onToggle}>
+      <li>
+        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+          <div
+            className="flex items-center"
+            onContextMenu={(event) => {
               event.preventDefault()
               event.stopPropagation()
               setMenuOpen(true)
-            }
-          }}
-        >
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onToggle}
-            aria-expanded={open}
-            aria-controls={panelId}
-            aria-label={`${kindLabel} ${table.schema}.${table.name}, ${columnCount}`}
-            title={`${table.schema}.${table.name}`}
-            className="h-7 w-full justify-start gap-1.5 px-1.5 text-xs font-normal"
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+                event.preventDefault()
+                event.stopPropagation()
+                setMenuOpen(true)
+              }
+            }}
           >
-            {open ? (
-              <ChevronDown className="size-3 shrink-0 text-muted-foreground" aria-hidden />
-            ) : (
-              <ChevronRight className="size-3 shrink-0 text-muted-foreground" aria-hidden />
-            )}
-            <Icon
-              className={cn('size-3.5 shrink-0', table.kind === 'VIEW' ? 'text-primary' : 'text-info')}
-              aria-hidden
-            />
-            <span className="min-w-0 flex-1 truncate text-left">
-              {showSchema && <span className="text-muted-foreground">{table.schema}.</span>}
-              <span className="font-medium text-foreground">{table.name}</span>
-            </span>
-            <span className="shrink-0 text-3xs text-muted-foreground">{columnCount}</span>
-          </Button>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="shrink-0"
-              aria-label={t('databaseConnections.schema.tableActions', { table: schemaTableKey(table) })}
-            >
-              <MoreHorizontal className="size-3.5" />
-            </Button>
-          </DropdownMenuTrigger>
-        </div>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => onSelect(100, true)}>
-            {t('databaseConnections.schema.selectRows', { count: 100 })}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onSelect(500, true)}>
-            {t('databaseConnections.schema.selectRows', { count: 500 })}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onSelect(100, false)}>
-            {t('databaseConnections.schema.editSelect')}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {open && (
-        <ul id={panelId} className="mb-1 ml-[22px] space-y-px border-l border-border pl-2">
-          {columns.map((column) => (
-            <li key={column.name} className="flex min-w-0 items-center gap-2 py-0.5 text-2xs" title={column.name}>
-              <span className="min-w-0 flex-1 truncate font-mono text-foreground">{column.name}</span>
-              <span className="shrink-0 truncate font-mono text-3xs text-muted-foreground">
-                {column.dataType}
-                {column.nullable && (
-                  <span className="ml-1 text-muted-foreground/70" title={t('databaseConnections.schema.nullable')}>
-                    ?
+            <SimpleTooltip content={`${table.schema}.${table.name}`}>
+              <CollapsibleTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-label={`${kindLabel} ${table.schema}.${table.name}, ${columnCount}`}
+                  className="h-7 w-full justify-start gap-1.5 px-1.5 text-xs font-normal"
+                >
+                  {open ? (
+                    <ChevronDown className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                  ) : (
+                    <ChevronRight className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                  )}
+                  <Icon
+                    className={cn('size-3.5 shrink-0', table.kind === 'VIEW' ? 'text-primary' : 'text-info')}
+                    aria-hidden
+                  />
+                  <span className="min-w-0 flex-1 truncate text-left">
+                    {showSchema && <span className="text-muted-foreground">{table.schema}.</span>}
+                    <span className="font-medium text-foreground">{table.name}</span>
                   </span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
+                  <span className="shrink-0 text-3xs text-muted-foreground">{columnCount}</span>
+                </Button>
+              </CollapsibleTrigger>
+            </SimpleTooltip>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="shrink-0"
+                aria-label={t('databaseConnections.schema.tableActions', { table: schemaTableKey(table) })}
+              >
+                <MoreHorizontal className="size-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+          </div>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => onSelect(100, true)}>
+              {t('databaseConnections.schema.selectRows', { count: 100 })}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onSelect(500, true)}>
+              {t('databaseConnections.schema.selectRows', { count: 500 })}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onSelect(100, false)}>
+              {t('databaseConnections.schema.editSelect')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <CollapsibleContent asChild>
+          <ul className="mb-1 ml-[22px] space-y-px border-l border-border pl-2">
+            {columns.map((column) => (
+              <li key={column.name} className="flex min-w-0 items-center gap-2 py-0.5 text-2xs">
+                <SimpleTooltip content={column.name}>
+                  <span className="min-w-0 flex-1 truncate font-mono text-foreground">{column.name}</span>
+                </SimpleTooltip>
+                <span className="shrink-0 truncate font-mono text-3xs text-muted-foreground">
+                  {column.dataType}
+                  {column.nullable && (
+                    <SimpleTooltip content={t('databaseConnections.schema.nullable')}>
+                      <span className="ml-1 text-muted-foreground/70">?</span>
+                    </SimpleTooltip>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </CollapsibleContent>
+      </li>
+    </Collapsible>
   )
 }

@@ -11,6 +11,7 @@ import { useRuntimeSessionStore } from '../stores/runtime-session.store'
 import type { RuntimeAccountUpdatePayload, RuntimeUser } from '../types/runtime.types'
 import { RuntimePasswordDialog } from './RuntimePasswordDialog'
 import { RuntimeUserStatusBadge } from './RuntimeUserStatusBadge'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
 export interface RuntimeAccountsDialogProps {
   projectId: string
@@ -107,17 +108,18 @@ export function RuntimeAccountsDialog({ projectId, viewerKey, currentUserId, onC
                   {editable && (
                     <>
                       {user.status === 'ACTIVE' ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          disabled={update.isPending}
-                          onClick={() => change(user, { status: 'LOCKED' }, 'runtime.access.userLocked')}
-                          aria-label={t('runtime.access.lockUser', { name: user.employeeCode })}
-                          title={t('runtime.access.lockUser', { name: user.employeeCode })}
-                        >
-                          <Lock size={14} />
-                        </Button>
+                        <SimpleTooltip content={t('runtime.access.lockUser', { name: user.employeeCode })}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            disabled={update.isPending}
+                            onClick={() => change(user, { status: 'LOCKED' }, 'runtime.access.userLocked')}
+                            aria-label={t('runtime.access.lockUser', { name: user.employeeCode })}
+                          >
+                            <Lock size={14} />
+                          </Button>
+                        </SimpleTooltip>
                       ) : (
                         <Button
                           type="button"
@@ -141,16 +143,17 @@ export function RuntimeAccountsDialog({ projectId, viewerKey, currentUserId, onC
                           {user.status === 'PENDING' ? t('runtime.access.approve') : t('runtime.access.unlock')}
                         </Button>
                       )}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={() => setPasswordUser(user)}
-                        aria-label={t('runtime.access.resetPassword', { name: user.employeeCode })}
-                        title={t('runtime.access.resetPassword', { name: user.employeeCode })}
-                      >
-                        <KeyRound size={14} />
-                      </Button>
+                      <SimpleTooltip content={t('runtime.access.resetPassword', { name: user.employeeCode })}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => setPasswordUser(user)}
+                          aria-label={t('runtime.access.resetPassword', { name: user.employeeCode })}
+                        >
+                          <KeyRound size={14} />
+                        </Button>
+                      </SimpleTooltip>
                     </>
                   )}
                 </li>

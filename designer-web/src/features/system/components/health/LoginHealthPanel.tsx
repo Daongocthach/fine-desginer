@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { Activity, ChevronDown, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
+import { Skeleton } from '@/common/components/ui/skeleton'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { useAiHealth, useBackendHealth } from '../../hooks'
 
 type ProbeState = 'checking' | 'ok' | 'error'
 
-const DOT_CLASS: Record<ProbeState, string> = {
-  checking: 'bg-warning/70 animate-pulse',
+const DOT_CLASS: Record<Exclude<ProbeState, 'checking'>, string> = {
   ok: 'bg-success',
   error: 'bg-destructive',
 }
@@ -51,34 +53,39 @@ export function LoginHealthPanel() {
   const refresh = () => void Promise.all([backend.refetch(), ai.refetch()])
 
   return (
-    <section className="mt-4 rounded-xl border border-border/60 text-xs" aria-label={t('auth.healthCheck.title')}>
-      <Button
-        type="button"
-        variant="ghost"
-        className="w-full justify-between text-muted-foreground hover:text-foreground"
-        aria-expanded={open}
-        aria-controls="login-health-body"
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className="flex items-center gap-2">
-          <Activity size={14} aria-hidden="true" />
-          {t('auth.healthCheck.title')}
-        </span>
-        <ChevronDown size={14} aria-hidden="true" className={cn('transition-transform', open && 'rotate-180')} />
-      </Button>
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+      <section className="mt-4 rounded-xl border border-border/60 text-xs" aria-label={t('auth.healthCheck.title')}>
+        <CollapsibleTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            className="w-full justify-between text-muted-foreground hover:text-foreground"
+          >
+            <span className="flex items-center gap-2">
+              <Activity size={14} aria-hidden="true" />
+              {t('auth.healthCheck.title')}
+            </span>
+            <ChevronDown size={14} aria-hidden="true" className={cn('transition-transform', open && 'rotate-180')} />
+          </Button>
+        </CollapsibleTrigger>
 
-      {open && (
-        <div id="login-health-body" className="space-y-2 border-t border-border/60 px-3 py-3">
+        <CollapsibleContent className="space-y-2 border-t border-border/60 px-3 py-3">
           <ul className="space-y-1.5">
             {rows.map((row) => (
               <li key={row.key} className="flex items-center justify-between gap-3">
                 <span className="flex items-center gap-2 text-foreground">
-                  <span className={cn('h-2 w-2 rounded-full', DOT_CLASS[row.state])} aria-hidden="true" />
+                  {row.state === 'checking' ? (
+                    <Skeleton className="h-2 w-2 rounded-full bg-warning/70" aria-hidden="true" />
+                  ) : (
+                    <span className={cn('h-2 w-2 rounded-full', DOT_CLASS[row.state])} aria-hidden="true" />
+                  )}
                   {row.label}
                 </span>
-                <span className="truncate text-muted-foreground" title={row.detail}>
-                  {row.state === 'checking' ? t('systemHealth.status.checking') : row.detail}
-                </span>
+                <SimpleTooltip content={row.detail}>
+                  <span className="truncate text-muted-foreground">
+                    {row.state === 'checking' ? t('systemHealth.status.checking') : row.detail}
+                  </span>
+                </SimpleTooltip>
               </li>
             ))}
           </ul>
@@ -86,8 +93,8 @@ export function LoginHealthPanel() {
             <RefreshCw size={14} className={fetching ? 'animate-spin' : ''} aria-hidden="true" />
             {fetching ? t('systemHealth.refreshing') : t('systemHealth.refresh')}
           </Button>
-        </div>
-      )}
-    </section>
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   )
 }

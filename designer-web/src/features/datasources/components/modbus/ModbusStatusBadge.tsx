@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
+import { Spinner } from '@/common/components/ui/spinner'
 import { cn } from '@/utils/cn'
 import { modbusStatusLabel } from '../../utils/modbus-messages.utils'
 import type { ModbusStatusKind } from '../../utils/modbus.utils'
@@ -47,10 +48,11 @@ export function ModbusStatusBadge({ kind, label, size = 'default', className }: 
   const { icon: Icon, variant } = PRESENTATION[kind]
   return (
     <Badge variant={variant} shape="pill" size={size} className={cn('max-w-full font-medium', className)}>
-      <Icon
-        aria-hidden="true"
-        className={cn('shrink-0', size === 'sm' ? 'size-3' : 'size-3.5', kind === 'testing' && 'animate-spin')}
-      />
+      {kind === 'testing' ? (
+        <Spinner className={cn('shrink-0', size === 'sm' ? 'size-3' : 'size-3.5')} />
+      ) : (
+        <Icon aria-hidden="true" className={cn('shrink-0', size === 'sm' ? 'size-3' : 'size-3.5')} />
+      )}
       <span className="truncate">{label ?? modbusStatusLabel(t, kind)}</span>
     </Badge>
   )

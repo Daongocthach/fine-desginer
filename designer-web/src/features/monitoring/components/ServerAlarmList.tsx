@@ -7,6 +7,11 @@ import { useAcknowledgeAlarms, useAlarmEvents, useMonitoringSource } from '../ho
 import type { AlarmEvent } from '../types/monitoring.types'
 import { PRIORITY_COLORS } from '../constants/alarm-colors.constants'
 import { Button } from '@/common/components/ui/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
+
+/** HMI widget: cells inherit the widget's font size and colour instead of the app table tokens. */
+const HEAD_CLASS = 'h-auto px-2 py-1 text-[length:inherit] font-medium normal-case tracking-normal text-inherit'
+const CELL_CLASS = 'px-2 py-1 text-[length:inherit] text-inherit'
 
 function time(iso: string | null) {
   if (!iso) return ''
@@ -107,44 +112,46 @@ export function ServerAlarmList({ widget, projectId, runtime }: WidgetComponentP
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto">
-          <table className="w-full border-collapse">
-            <thead className="sticky top-0 bg-hmi-surface text-left text-hmi-text-muted">
-              <tr>
-                <th className="px-2 py-1 font-medium">{t('widgets.alarmList.columns.time')}</th>
-                <th className="px-2 py-1 font-medium">{t('widgets.serverAlarms.priority')}</th>
-                <th className="px-2 py-1 font-medium">{t('widgets.serverAlarms.tag')}</th>
-                <th className="px-2 py-1 font-medium">{t('widgets.serverAlarms.message')}</th>
-                <th className="px-2 py-1 text-right font-medium">{t('widgets.serverAlarms.value')}</th>
-                <th className="px-2 py-1 font-medium">{t('widgets.serverAlarms.state')}</th>
-                {canAck && <th className="w-px px-2 py-1" />}
-              </tr>
-            </thead>
-            <tbody>
+          <Table wrapperClassName="overflow-visible" className="text-[length:inherit]">
+            <TableHeader className="sticky top-0 bg-hmi-surface text-hmi-text-muted [&_tr]:border-0">
+              <TableRow className="border-0 hover:bg-transparent">
+                <TableHead className={HEAD_CLASS}>{t('widgets.alarmList.columns.time')}</TableHead>
+                <TableHead className={HEAD_CLASS}>{t('widgets.serverAlarms.priority')}</TableHead>
+                <TableHead className={HEAD_CLASS}>{t('widgets.serverAlarms.tag')}</TableHead>
+                <TableHead className={HEAD_CLASS}>{t('widgets.serverAlarms.message')}</TableHead>
+                <TableHead className={cn(HEAD_CLASS, 'text-right')}>{t('widgets.serverAlarms.value')}</TableHead>
+                <TableHead className={HEAD_CLASS}>{t('widgets.serverAlarms.state')}</TableHead>
+                {canAck && <TableHead className={cn(HEAD_CLASS, 'w-px')} />}
+              </TableRow>
+            </TableHeader>
+            <TableBody className="divide-y-0">
               {rows.map((row) => {
                 const color = PRIORITY_COLORS[row.priority] ?? PRIORITY_COLORS[2]
                 return (
-                  <tr
+                  <TableRow
                     key={row.id}
                     data-state={row.state}
                     className={cn(
-                      'border-b border-hmi-border-subtle',
+                      'border-b border-hmi-border-subtle hover:bg-transparent',
                       runtime && blink && row.state === 'ACTIVE' && !row.ackedAt && 'hmi-blink',
                     )}
                     style={row.state === 'ACTIVE' ? { color } : undefined}
                   >
-                    <td className="whitespace-nowrap px-2 py-1 font-mono">{time(row.raisedAt)}</td>
-                    <td className="px-2 py-1">
+                    <TableCell className={cn(CELL_CLASS, 'whitespace-nowrap font-mono')}>
+                      {time(row.raisedAt)}
+                    </TableCell>
+                    <TableCell className={CELL_CLASS}>
                       <span
                         className="inline-block rounded px-1.5 text-[0.85em] font-semibold text-hmi-surface"
                         style={{ backgroundColor: color }}
                       >
                         {t(`widgets.serverAlarms.priorities.${row.priority}`, String(row.priority))}
                       </span>
-                    </td>
-                    <td className="px-2 py-1 font-mono">{row.tagName ?? ''}</td>
-                    <td className="px-2 py-1">{row.message}</td>
-                    <td className="px-2 py-1 text-right font-mono">{shownValue(row.value)}</td>
-                    <td className="whitespace-nowrap px-2 py-1">
+                    </TableCell>
+                    <TableCell className={cn(CELL_CLASS, 'font-mono')}>{row.tagName ?? ''}</TableCell>
+                    <TableCell className={CELL_CLASS}>{row.message}</TableCell>
+                    <TableCell className={cn(CELL_CLASS, 'text-right font-mono')}>{shownValue(row.value)}</TableCell>
+                    <TableCell className={cn(CELL_CLASS, 'whitespace-nowrap')}>
                       {t(`widgets.serverAlarms.states.${row.state}`)}
                       {row.ackedAt && (
                         <span className="text-hmi-text-muted">
@@ -152,9 +159,9 @@ export function ServerAlarmList({ widget, projectId, runtime }: WidgetComponentP
                           · {row.ackedBy ?? ''} {time(row.ackedAt)}
                         </span>
                       )}
-                    </td>
+                    </TableCell>
                     {canAck && (
-                      <td className="px-2 py-1">
+                      <TableCell className={CELL_CLASS}>
                         {!row.ackedAt && (
                           <Button
                             type="button"
@@ -166,13 +173,13 @@ export function ServerAlarmList({ widget, projectId, runtime }: WidgetComponentP
                             {t('widgets.serverAlarms.ack')}
                           </Button>
                         )}
-                      </td>
+                      </TableCell>
                     )}
-                  </tr>
+                  </TableRow>
                 )
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </div>

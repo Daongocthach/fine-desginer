@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RefreshCw, X } from 'lucide-react'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useProjectTags } from '@/features/tags/hooks'
 import { getErrorMessage } from '@/services/api'
 import { cn } from '@/utils/cn'
@@ -87,27 +89,28 @@ function OpcUaBrowser({
       <DialogDescription className="sr-only">{t('ioBrowser.title')}</DialogDescription>
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-6 py-4">
         <div className="min-w-0 flex-1">
-          <DialogTitle className="truncate text-base font-semibold text-foreground" title={datasource.name}>
-            {datasource.name}
-          </DialogTitle>
+          <SimpleTooltip content={datasource.name}>
+            <DialogTitle className="truncate text-base font-semibold text-foreground">{datasource.name}</DialogTitle>
+          </SimpleTooltip>
           {endpoint && (
-            <p className="mt-0.5 truncate text-xs text-muted-foreground" title={endpoint}>
-              {endpoint}
-            </p>
+            <SimpleTooltip content={endpoint}>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{endpoint}</p>
+            </SimpleTooltip>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={refresh}
-            disabled={rootLoading}
-            title={t('ioBrowser.refresh')}
-            aria-label={t('ioBrowser.refresh')}
-          >
-            <RefreshCw className={cn('size-4', rootLoading && 'animate-spin')} aria-hidden="true" />
-          </Button>
+          <SimpleTooltip content={t('ioBrowser.refresh')}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={refresh}
+              disabled={rootLoading}
+              aria-label={t('ioBrowser.refresh')}
+            >
+              <RefreshCw className={cn('size-4', rootLoading && 'animate-spin')} aria-hidden="true" />
+            </Button>
+          </SimpleTooltip>
           <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('ioBrowser.closeAria')}>
             <X className="size-4" aria-hidden="true" />
           </Button>
@@ -117,20 +120,14 @@ function OpcUaBrowser({
       <div className="flex min-h-0 flex-1 divide-x divide-border">
         <div className="flex min-h-0 w-[54%] flex-col">
           {browser.truncated && (
-            <div
-              role="alert"
-              className="mx-3 mt-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning"
-            >
-              {t('ioBrowser.truncatedWarning')}
-            </div>
+            <Alert variant="warning" className="mx-3 mt-3 w-auto py-2">
+              <AlertDescription>{t('ioBrowser.truncatedWarning')}</AlertDescription>
+            </Alert>
           )}
           {browser.error && (
-            <div
-              role="alert"
-              className="mx-3 mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-            >
-              {browser.error}
-            </div>
+            <Alert variant="destructive" className="mx-3 mt-3 w-auto py-2">
+              <AlertDescription>{browser.error}</AlertDescription>
+            </Alert>
           )}
           <OpcUaTree
             className="flex-1 px-3 py-2"
