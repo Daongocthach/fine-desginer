@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useDeleteTag, useProjectTags, useTagValues } from '@/features/tags/hooks'
 import type { Tag } from '@/features/tags/types'
+import { liveValueJson } from '@/features/tags/utils/tag-values.utils'
 import { getErrorMessage } from '@/services/api'
 import { runConnectionTest } from '../../hooks/useDatasourceMutations'
 import type { Datasource } from '../../types'
@@ -162,10 +163,10 @@ function MqttManager({
               {tags.map((tag) => {
                 const settings = mqttSettingsOf(tag)
                 const reading = values.data?.values[tag.id]
-                // JSON values are shown as text.
+                // JSON values are shown as text, their numbers rounded like the other live values.
                 const shown =
                   reading && reading.value !== null && typeof reading.value === 'object'
-                    ? { ...reading, value: JSON.stringify(reading.value) }
+                    ? { ...reading, value: liveValueJson(reading.value) }
                     : reading
                 return (
                   <TableRow key={tag.id}>

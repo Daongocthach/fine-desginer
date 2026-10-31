@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { roundDecimals } from '@/features/tags/utils/tag-values.utils'
 import { ApiError, getErrorMessage } from '@/services/api'
 import type { ModbusConnectionConfig, ModbusReadResult, ModbusTestResult } from '../types/modbus.types'
 import { modbusStatusKind, type ModbusStatusKind } from './modbus.utils'
@@ -146,13 +147,16 @@ export function modbusQualityTone(quality: string | undefined): 'good' | 'uncert
   return 'bad'
 }
 
-/** A value as the tables show it; no reading yet is "—", never 0. */
-export function formatModbusValue(value: unknown, locale: string): string {
+/** A value as the tables show it, numbers with at most `maxDecimals` decimals; no reading yet is "—", never 0. */
+export function formatModbusValue(value: unknown, locale: string, maxDecimals = 6): string {
   if (value === null || value === undefined) return '—'
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE'
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) return '—'
-    return new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(value)
+    // Rounded first, so a small negative value shows as 0 rather than "-0".
+    return new Intl.NumberFormat(locale, { maximumFractionDigits: maxDecimals }).format(
+      roundDecimals(value, maxDecimals),
+    )
   }
   return String(value)
 }

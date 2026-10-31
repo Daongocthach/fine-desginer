@@ -102,6 +102,18 @@ describe('sidebar tag watch', () => {
     expect(useTagValues).toHaveBeenLastCalledWith('p1', expect.objectContaining({ tagIds: ['t2'] }))
   })
 
+  it('shows live numbers with at most 2 decimals', () => {
+    storage.set(STORAGE_KEYS.watchedTags('p1'), JSON.stringify([tag, { id: 't2', name: 'Flow' }]))
+    vi.mocked(useTagValues).mockReturnValue({
+      data: { values: { t1: { value: 23.456789, quality: 'Good' }, t2: { value: 12.5, quality: 'Good' } } },
+      isError: false,
+    } as never)
+    renderWithProviders(<TagWatchPanel projectId="p1" />)
+    expect(screen.getByText('23.46 bar')).toBeInTheDocument()
+    expect(screen.getByText('12.5')).toBeInTheDocument()
+    expect(screen.queryByText(/23\.456/)).not.toBeInTheDocument()
+  })
+
   it('shows missing or bad data without using a made-up value', () => {
     storage.set(STORAGE_KEYS.watchedTags('p1'), JSON.stringify([tag]))
     vi.mocked(useTagValues).mockReturnValue({ data: { values: { t1: { value: 99, quality: 'Bad' } } } } as never)

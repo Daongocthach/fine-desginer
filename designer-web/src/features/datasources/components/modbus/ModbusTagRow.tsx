@@ -13,6 +13,7 @@ import { toast } from '@/common/components/ui/sonner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useCreateTag, useUpdateTag } from '@/features/tags/hooks/useTags'
 import type { Tag, TagValueState } from '@/features/tags/types'
+import { LIVE_VALUE_MAX_DECIMALS } from '@/features/tags/utils/tag-values.utils'
 import { cn } from '@/utils/cn'
 import {
   MODBUS_AREAS,
@@ -514,7 +515,7 @@ function Placeholder() {
   return <span className="block pt-2 pl-2 font-mono text-xs text-muted-foreground opacity-60">—</span>
 }
 
-/** Live value and quality of a tag; a new row has no reading yet. */
+/** Live value (at most 2 decimals) and quality of a tag; a new row has no reading yet. */
 export function LiveCells({ reading, unit, draft }: { reading?: TagValueState; unit?: string; draft?: boolean }) {
   const { t, i18n } = useTranslation()
   const tone = modbusQualityTone(reading?.quality)
@@ -528,7 +529,7 @@ export function LiveCells({ reading, unit, draft }: { reading?: TagValueState; u
             hasValue ? 'font-medium text-foreground' : 'text-muted-foreground',
           )}
         >
-          {formatModbusValue(reading?.value, i18n.language)}
+          {formatModbusValue(reading?.value, i18n.language, LIVE_VALUE_MAX_DECIMALS)}
         </span>
         {unit && hasValue && <span className="ml-1 text-xs text-muted-foreground">{unit}</span>}
       </TableCell>

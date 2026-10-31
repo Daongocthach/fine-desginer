@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as tagServices from '@/features/tags/services'
-import type { Tag } from '@/features/tags/types'
+import type { Tag, TagValueSnapshot } from '@/features/tags/types'
 import { ApiError } from '@/services/api'
 import { renderWithProviders } from '@/test/render'
 import * as services from '../../services'
@@ -72,10 +72,15 @@ function readResult(overrides: Partial<ModbusReadResult> = {}): ModbusReadResult
   }
 }
 
-function renderManager(tags: Tag[] = [], tab: 'tags' | 'reader' = 'tags', canEdit = true) {
+function renderManager(
+  tags: Tag[] = [],
+  tab: 'tags' | 'reader' = 'tags',
+  canEdit = true,
+  values: TagValueSnapshot = {},
+) {
   vi.mocked(tagServices.listProjectTags).mockResolvedValue(tags)
   vi.mocked(tagServices.readTagValues).mockResolvedValue({
-    values: {},
+    values,
     errors: [],
     mode: 'live',
     timestamp: new Date().toISOString(),
@@ -122,6 +127,14 @@ describe('ModbusManagerDialog', () => {
     expect(within(row).getByText('Chưa có dữ liệu')).toBeInTheDocument()
     expect(within(row).queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Thêm biến' })).not.toBeInTheDocument()
+  })
+
+  it('shows live values with at most 2 decimals', async () => {
+    const reading = { quality: 'GOOD', timestamp: new Date().toISOString(), datasourceId: 'ds-1' }
+    renderManager([tag], 'tags', false, { 'tag-1': { ...reading, value: 23.4567 } })
+    const row = (await screen.findByText('Speed')).closest('tr')!
+    expect(await within(row).findByText('23,46')).toBeInTheDocument()
+    expect(within(row).queryByText('23,4567')).not.toBeInTheDocument()
   })
 
   it('shows every field of a tag as a control in its row', async () => {

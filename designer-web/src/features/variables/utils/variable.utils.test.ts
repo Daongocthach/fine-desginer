@@ -26,4 +26,13 @@ describe('variable utils', () => {
     expect(formatVariableValue({ a: [1, 2] })).toBe('{"a":[1,2]}')
     expect(formatVariableValue('x'.repeat(100), 10)).toHaveLength(10)
   })
+
+  it('shows numbers with at most 2 decimals, also inside JSON, and leaves text alone', () => {
+    expect(formatVariableValue(23.456789)).toBe('23.46')
+    expect(formatVariableValue(0.1 + 0.2)).toBe('0.3')
+    expect(formatVariableValue(-0.004)).toBe('0')
+    expect(formatVariableValue(1500)).toBe('1500')
+    expect(formatVariableValue({ temp: 31.987, history: [1.234, 2] })).toBe('{"temp":31.99,"history":[1.23,2]}')
+    expect(formatVariableValue('23.456789')).toBe('"23.456789"')
+  })
 })

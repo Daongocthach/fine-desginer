@@ -1,3 +1,4 @@
+import { liveValueJson } from '@/features/tags/utils/tag-values.utils'
 import { VARIABLE_DATA_TYPES, type VariableDataType } from '../types'
 
 /** A letter or _, then letters, digits, _ or . (same rule as the server). */
@@ -16,14 +17,17 @@ export function variableNameError(name: string): 'required' | 'tooLong' | 'inval
   return VARIABLE_NAME_PATTERN.test(trimmed) ? null : 'invalid'
 }
 
-/** Short one-line text of a value for lists: null, numbers, text or compact JSON. */
+/**
+ * Short one-line text of a value for lists: null, numbers (at most 2 decimals,
+ * also inside arrays and objects), text or compact JSON.
+ */
 export function formatVariableValue(value: unknown, maxLength = 80): string {
   if (value === undefined || value === null) return 'null'
   let text: string
   if (typeof value === 'string') text = JSON.stringify(value)
   else {
     try {
-      text = JSON.stringify(value) ?? String(value)
+      text = liveValueJson(value) ?? String(value)
     } catch {
       text = String(value)
     }
