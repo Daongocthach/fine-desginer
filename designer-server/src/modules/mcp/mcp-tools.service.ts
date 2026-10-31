@@ -10,7 +10,10 @@ import {
 } from '@nestjs/common';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { Role } from '../../common/enums/role.enum';
-import { memberPermissionAllows } from '../../common/guards/project-access.guard';
+import {
+  effectiveProjectPermission,
+  memberPermissionAllows,
+} from '../../common/guards/project-access.guard';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { ProjectChangeEvents } from '../../common/realtime/project-changes';
 import { PrismaService } from '../../database/prisma.service';
@@ -296,9 +299,7 @@ export class McpToolsService {
       permission:
         user.role === Role.ADMIN
           ? ProjectPermission.ADMIN
-          : user.role === Role.OPERATOR
-            ? ProjectPermission.VIEW
-            : (members[0]?.permission ?? null),
+          : (effectiveProjectPermission(user, members[0]?.permission) ?? null),
       screenCount: _count.screens,
       tagCount: _count.tags,
     }));

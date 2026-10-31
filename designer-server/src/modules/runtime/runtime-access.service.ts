@@ -464,7 +464,7 @@ export function buildRoleView(
     writableTagIds: writable,
     tagScopes,
     dataTables,
-    writeLimits: collectWriteLimits(visibleWidgets),
+    writeLimits: collectWriteLimits(visibleWidgets, handlers.writableTagIds),
     showsAlarms: showsServerAlarms(visibleWidgets),
   };
 }

@@ -1,5 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
-import type { LegacyAction, LegacyBinding, LegacyWidget } from '../../hmi-core';
+import {
+  actionTagReferences,
+  htmlTagReferences,
+  type LegacyAction,
+  type LegacyBinding,
+  type LegacyWidget,
+} from '../../hmi-core';
 
 /**
  * Write limits of a runtime release, derived from the widgets that write each
@@ -9,9 +15,11 @@ import type { LegacyAction, LegacyBinding, LegacyWidget } from '../../hmi-core';
  *   `config.max`, converted to tag units by inverting the binding transform
  *   (`ui = tag * multiplier * scale + offset`). A negative factor swaps the
  *   bounds. Bindings with rules or a format cannot be inverted: no limit.
- * - A `WRITE_TAG` action uses `action.config.min` / `action.config.max`
- *   (already in tag units).
- * - Every other write (another property, a widget without min/max) has no
+ * - A `WRITE_TAG` action (already in tag units): `set` with a number writes
+ *   only that number, `toggle` writes 0 or 1 (or a boolean), `increment` is
+ *   bounded by `action.config.min` / `action.config.max`.
+ * - Every other write (another property, a widget without min/max, a
+ *   script, an HTML widget, an event handler in `unlimitedTagIds`) has no
  *   limit. Several writers of one tag are merged into the widest range, so a
  *   single writer without a limit leaves the tag unlimited.
  */
@@ -98,10 +106,17 @@ function bindingLimit(
 
 function actionLimit(action: LegacyAction): WriteLimit {
   const config = asRecord(action.config);
+  const mode = typeof config.mode === 'string' ? config.mode : 'set';
+  if (mode === 'toggle') return range(0, 1);
+  const fixed = mode === 'set' ? finite(config.value) : undefined;
+  if (fixed !== undefined) return range(fixed, fixed);
   return range(finite(config.min), finite(config.max));
 }
 
-export function collectWriteLimits(rows: readonly LegacyWidget[]): WriteLimits {
+export function collectWriteLimits(
+  rows: readonly LegacyWidget[],
+  unlimitedTagIds: Iterable<string> = [],
+): WriteLimits {
   const limits: WriteLimits = new Map();
   const add = (tagId: string, limit: WriteLimit) => {
     limits.set(
@@ -118,23 +133,43 @@ export function collectWriteLimits(rows: readonly LegacyWidget[]): WriteLimits {
       if (action.target && isWriteTagAction(action))
         add(action.target, actionLimit(action));
     }
+    // Scripts and HTML widgets write any value.
+    const scripts = (widget.actions ?? []).filter(
+      (action) => !isWriteTagAction(action),
+    );
+    for (const tagId of actionTagReferences(scripts).writableTagIds)
+      add(tagId, null);
+    for (const tagId of htmlTagReferences(widget.config).writableTagIds)
+      add(tagId, null);
   }
+  for (const tagId of unlimitedTagIds) add(tagId, null);
   return limits;
 }
 
-/** Numbers outside the tag's range are refused; booleans and strings are not checked. */
+/**
+ * The number the drivers write for `value`: they convert strings and booleans
+ * too, so those are checked as well. NaN when it is not a number.
+ */
+function numericValue(value: unknown): number {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'boolean') return value ? 1 : 0;
+  if (typeof value === 'string' && value.trim()) return Number(value);
+  return Number.NaN;
+}
+
+/** Values outside the tag's range, or not a number on a limited tag, are refused. */
 export function assertWithinWriteLimits(
   limits: WriteLimits,
   tagId: string,
   value: unknown,
 ): void {
-  if (typeof value !== 'number') return;
   const limit = limits.get(tagId);
   if (!limit) return;
+  const number = numericValue(value);
   if (
-    Number.isNaN(value) ||
-    (limit.min !== undefined && value < limit.min) ||
-    (limit.max !== undefined && value > limit.max)
+    !Number.isFinite(number) ||
+    (limit.min !== undefined && number < limit.min) ||
+    (limit.max !== undefined && number > limit.max)
   )
     throw new BadRequestException(WRITE_LIMIT_MESSAGE);
 }

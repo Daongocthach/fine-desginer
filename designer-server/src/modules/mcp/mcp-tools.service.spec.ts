@@ -11,7 +11,13 @@ const tagId = '40000000-0000-4000-8000-000000000001';
 
 function caller(scope: 'READ' | 'WRITE', role = 'ENGINEER'): McpCaller {
   return {
-    user: { id: 'user-id', username: 'engineer', role, sessionId: 'pat:t' },
+    user: {
+      id: 'user-id',
+      username: 'engineer',
+      role,
+      permissions: ['designer.access'],
+      sessionId: 'pat:t',
+    },
     scope,
     tokenId: 't',
   };

@@ -71,14 +71,16 @@ export class ProjectTagValuesController {
   }
 
   // Writes reach real equipment: EDIT permission, a writable tag and the
-  // designer/runtime connection rule are all required.
+  // designer connection rule are all required. Designer writes are always the
+  // designer consumer: runtime writes go through /runtime/:projectId, where the
+  // runtime role and the write limits apply.
   @Post('write')
   @HttpCode(HttpStatus.OK)
   @ProjectAccess(ProjectPermission.EDIT, 'project')
   @ApiOperation({
     summary: 'Write a value to the PLC node of a writable tag',
     description:
-      'Only tags with access WRITE or READ_WRITE on an OPC UA or Modbus TCP datasource (Modbus: coils and holding registers). The runtime consumer requires a RUNNING project; the designer consumer a STOPPED one. The value is converted to the node data type.',
+      'Only tags with access WRITE or READ_WRITE on an OPC UA or Modbus TCP datasource (Modbus: coils and holding registers). Designer writes require a STOPPED project (`consumer` is always designer here; runtime writes use /runtime/:projectId/tag-values/write). The value is converted to the node data type.',
   })
   @ApiOkResponse({
     schema: {
@@ -94,7 +96,11 @@ export class ProjectTagValuesController {
     @Body() dto: WriteTagValueDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.writer.write(projectId, dto, user?.id);
+    return this.writer.write(
+      projectId,
+      { ...dto, consumer: 'designer' },
+      user?.id,
+    );
   }
 
   @Post('write-many')
@@ -112,10 +118,7 @@ export class ProjectTagValuesController {
   ) {
     return this.writer.writeMany(
       projectId,
-      dto.writes.map((write) => ({
-        ...write,
-        consumer: dto.consumer ?? write.consumer,
-      })),
+      dto.writes.map((write) => ({ ...write, consumer: 'designer' as const })),
       user?.id,
     );
   }
@@ -126,7 +129,7 @@ export class ProjectTagValuesController {
   @ApiOperation({
     summary: 'Write an internal variable by name',
     description:
-      'Used by scripts (setVar). The value is checked against the variable type; null resets it. Same designer/runtime rule as tag writes.',
+      'Used by scripts (setVar). The value is checked against the variable type; null resets it. Always the designer consumer, as for tag writes.',
   })
   writeVariable(
     @Param('projectId', ParseUUIDPipe) projectId: string,
@@ -135,7 +138,7 @@ export class ProjectTagValuesController {
   ) {
     return this.writer.writeVariable(
       projectId,
-      { name: dto.name, value: dto.value, consumer: dto.consumer },
+      { name: dto.name, value: dto.value, consumer: 'designer' },
       user?.id,
     );
   }

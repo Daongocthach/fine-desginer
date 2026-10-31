@@ -13,6 +13,7 @@ import { JwtService } from '@nestjs/jwt';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { Role } from '../../common/enums/role.enum';
+import { memberPermissionAllows } from '../../common/guards/project-access.guard';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { isWebSocketOriginAllowed } from '../../common/utils/ws-origin';
 import {
@@ -62,7 +63,6 @@ const HEARTBEAT_MS = 30_000;
 const MAX_PAYLOAD_BYTES = 4 * 1024 * 1024;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const PERMISSION_RANK = { VIEW: 1, EDIT: 2, ADMIN: 3 } as const;
 
 /**
  * Real-time collaboration on one screen in the designer:
@@ -359,7 +359,7 @@ export class ScreenCollaborationGateway
     }
   }
 
-  /** As ProjectAccessGuard: membership (VIEW), EDIT to change; OPERATOR is read-only. */
+  /** As ProjectAccessGuard: membership (VIEW), EDIT to change; read-only accounts only read. */
   private async access(
     user: AuthUser,
     projectId: string,
@@ -370,14 +370,12 @@ export class ScreenCollaborationGateway
       select: { permission: true },
     });
     if (!membership) return null;
-    const permission =
-      user.role === Role.OPERATOR
-        ? ProjectPermission.VIEW
-        : (membership.permission as ProjectPermission);
     return {
-      canEdit:
-        (PERMISSION_RANK[permission as keyof typeof PERMISSION_RANK] ?? 0) >=
-        PERMISSION_RANK.EDIT,
+      canEdit: memberPermissionAllows(
+        user,
+        membership.permission,
+        ProjectPermission.EDIT,
+      ),
     };
   }
 

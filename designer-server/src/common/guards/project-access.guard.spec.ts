@@ -27,6 +27,7 @@ function createGuard(
 
 function context(request: {
   role?: Role;
+  permissions?: string[];
   params?: Record<string, string>;
   body?: Record<string, unknown>;
 }) {
@@ -39,6 +40,7 @@ function context(request: {
           id: 'user-id',
           username: 'engineer',
           role: request.role ?? Role.ENGINEER,
+          permissions: request.permissions ?? ['designer.access'],
           sessionId: 'session-id',
         },
         params: request.params ?? {},
@@ -234,6 +236,39 @@ describe('ProjectAccessGuard', () => {
           }),
         ),
       ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('read-only accounts', () => {
+    const editor = () => ({
+      projectMember: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ permission: 'ADMIN', canManageMembers: true }),
+      },
+    });
+    const request = (extra: { role?: Role; permissions?: string[] }) =>
+      context({ ...extra, params: { projectId: victimProjectId } });
+
+    it.each([
+      ['VIEWER', { role: Role.VIEWER }],
+      ['a role without designer.access', { permissions: [] }],
+    ])('caps %s to VIEW whatever the membership', async (_name, extra) => {
+      const edit = createGuard(editor(), ProjectPermission.EDIT, 'project');
+      await expect(edit.canActivate(request(extra))).rejects.toThrow(
+        ForbiddenException,
+      );
+      const manage = createGuard(
+        editor(),
+        ProjectPermission.ADMIN,
+        'project',
+        true,
+      );
+      await expect(manage.canActivate(request(extra))).rejects.toThrow(
+        ForbiddenException,
+      );
+      const view = createGuard(editor(), ProjectPermission.VIEW, 'project');
+      await expect(view.canActivate(request(extra))).resolves.toBe(true);
     });
   });
 });

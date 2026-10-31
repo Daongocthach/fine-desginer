@@ -143,20 +143,101 @@ describe('collectWriteLimits', () => {
       }),
     ]);
     expect(limits.get(TAG)).toEqual({ max: 10 });
-    expect(limits.get(OTHER)).toBeNull();
+    expect(limits.get(OTHER)).toEqual({ min: 1, max: 1 });
     expect(limits.size).toBe(2);
     rejects(limits, 11);
     accepts(limits, 10);
+  });
+
+  it('limits set and toggle actions to the values they write', () => {
+    const limits = collectWriteLimits([
+      widget('buttons', {
+        type: 'BUTTON',
+        actions: [
+          {
+            event: 'click',
+            action: 'WRITE_TAG',
+            target: TAG,
+            config: { mode: 'set', value: 1 },
+          },
+          {
+            event: 'click',
+            action: 'WRITE_TAG',
+            target: OTHER,
+            config: { mode: 'toggle' },
+          },
+        ],
+      }),
+    ]);
+    accepts(limits, 1);
+    rejects(limits, 9_999);
+    rejects(limits, -1);
+    accepts(limits, 0, OTHER);
+    accepts(limits, true, OTHER);
+    rejects(limits, 2, OTHER);
+  });
+
+  it('leaves tags that scripts or event handlers write unlimited', () => {
+    const button = widget('button', {
+      type: 'BUTTON',
+      actions: [
+        {
+          event: 'click',
+          action: 'WRITE_TAG',
+          target: TAG,
+          config: { mode: 'set', value: 1 },
+        },
+        {
+          event: 'click',
+          action: 'RUN_SCRIPT',
+          config: { writeTagIds: [TAG] },
+        },
+        {
+          event: 'click',
+          action: 'WRITE_TAG',
+          target: OTHER,
+          config: { mode: 'set', value: 1 },
+        },
+      ],
+    });
+    expect(collectWriteLimits([button]).get(TAG)).toBeNull();
+    expect(collectWriteLimits([button], [OTHER]).get(OTHER)).toBeNull();
+  });
+
+  it('leaves set actions with a text value unlimited', () => {
+    const limits = collectWriteLimits([
+      widget('button', {
+        type: 'BUTTON',
+        actions: [
+          {
+            event: 'click',
+            action: 'WRITE_TAG',
+            target: TAG,
+            config: { mode: 'set', value: 'AUTO' },
+          },
+        ],
+      }),
+    ]);
+    expect(limits.get(TAG)).toBeNull();
   });
 });
 
 describe('assertWithinWriteLimits', () => {
   const limits: WriteLimits = new Map([[TAG, { min: 0, max: 1 }]]);
 
-  it('never checks booleans and strings', () => {
+  it('checks strings and booleans as the numbers the drivers write', () => {
     accepts(limits, true);
     accepts(limits, false);
-    accepts(limits, '150');
+    accepts(limits, ' 1 ');
+    rejects(limits, '150');
+    rejects(limits, '-1');
+  });
+
+  it('refuses values that are not a number on a limited tag', () => {
+    rejects(limits, 'abc');
+    rejects(limits, '');
+    rejects(limits, null);
+    rejects(limits, Number.NaN);
   });
 
   it('accepts tags without a limit', () => {

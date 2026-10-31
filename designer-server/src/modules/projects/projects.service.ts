@@ -6,6 +6,10 @@ import {
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { Prisma, Role } from '@prisma/client';
+import {
+  effectiveProjectPermission,
+  isReadOnlyAccount,
+} from '../../common/guards/project-access.guard';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { DatasourcesService } from '../datasources/datasources.service';
@@ -388,17 +392,16 @@ export class ProjectsService {
       latestVersion: publications[0]?.version ?? null,
       /** Latest release with its build status (QUEUED/BUILDING while a publish is in progress). */
       latestRelease: publications[0] ?? null,
+      // Same rule as ProjectAccessGuard: membership capped for read-only accounts.
       accessPermission:
-        user.role === Role.ADMIN || user.id === project.ownerId
+        user.role === Role.ADMIN
           ? 'ADMIN'
-          : user.role === Role.OPERATOR
-            ? 'VIEW'
-            : (userMembership?.permission ?? 'VIEW'),
+          : (effectiveProjectPermission(user, userMembership?.permission) ??
+            'VIEW'),
       /** Whether the signed-in user may add members to this project. */
       canManageMembers:
         user.role === Role.ADMIN ||
-        user.id === project.ownerId ||
-        (user.role !== Role.OPERATOR &&
+        (!isReadOnlyAccount(user) &&
           (userMembership?.permission === 'ADMIN' ||
             Boolean(userMembership?.canManageMembers))),
       members,

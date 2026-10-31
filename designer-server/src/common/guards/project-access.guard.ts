@@ -22,21 +22,48 @@ type AuthRequest = Request & { user: AuthUser; projectId?: string };
 
 const PERMISSION_RANK = { VIEW: 1, EDIT: 2, ADMIN: 3 } as const;
 
+/** System permission that lets an account change projects in the Designer. */
+export const DESIGNER_ACCESS = 'designer.access';
+
+type ProjectAccountUser = Pick<AuthUser, 'role' | 'permissions'>;
+
 /**
- * Whether a project member holds `required`. OPERATOR accounts are read-only,
- * but still need project membership. Admin bypass is left to the caller.
+ * Accounts that only read projects whatever their membership: OPERATOR and
+ * VIEWER, and any role without `designer.access`. System ADMINs never are.
+ */
+export function isReadOnlyAccount(user: ProjectAccountUser): boolean {
+  if (user.role === Role.ADMIN) return false;
+  return (
+    user.role === Role.OPERATOR ||
+    user.role === Role.VIEWER ||
+    !(user.permissions ?? []).includes(DESIGNER_ACCESS)
+  );
+}
+
+/** Membership permission capped to VIEW for read-only accounts. */
+export function effectiveProjectPermission(
+  user: ProjectAccountUser,
+  permission: string | undefined,
+): ProjectPermission | undefined {
+  if (!(permission && permission in PERMISSION_RANK)) return undefined;
+  return isReadOnlyAccount(user)
+    ? ProjectPermission.VIEW
+    : (permission as ProjectPermission);
+}
+
+/**
+ * Whether a project member holds `required`. Read-only accounts still need
+ * project membership. Admin bypass is left to the caller.
  */
 export function memberPermissionAllows(
-  user: Pick<AuthUser, 'role'>,
+  user: ProjectAccountUser,
   permission: string | undefined,
   required: ProjectPermission,
 ): boolean {
-  if (!permission) return false;
-  const effective =
-    user.role === Role.OPERATOR ? ProjectPermission.VIEW : permission;
+  const effective = effectiveProjectPermission(user, permission);
   return (
-    (PERMISSION_RANK[effective as keyof typeof PERMISSION_RANK] ?? 0) >=
-    PERMISSION_RANK[required]
+    effective !== undefined &&
+    PERMISSION_RANK[effective] >= PERMISSION_RANK[required]
   );
 }
 
@@ -96,7 +123,7 @@ export class ProjectAccessGuard implements CanActivate {
     if (
       metadata.allowMemberManagers &&
       membership?.canManageMembers &&
-      request.user.role !== Role.OPERATOR
+      !isReadOnlyAccount(request.user)
     ) {
       return true;
     }

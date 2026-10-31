@@ -19,10 +19,14 @@ const screenId = '50000000-0000-4000-8000-000000000001';
 const foreignScreenId = '50000000-0000-4000-8000-000000000002';
 
 /** token → user; members: editor (EDIT), viewer (VIEW); stranger has no membership. */
-const users: Record<string, { id: string; role: string }> = {
-  'valid-editor': { id: 'u-editor', role: 'ENGINEER' },
-  'valid-editor2': { id: 'u-editor2', role: 'ENGINEER' },
-  'valid-viewer': { id: 'u-viewer', role: 'ENGINEER' },
+const ENGINEER = { role: 'ENGINEER', permissions: ['designer.access'] };
+const users: Record<
+  string,
+  { id: string; role: string; permissions?: string[] }
+> = {
+  'valid-editor': { id: 'u-editor', ...ENGINEER },
+  'valid-editor2': { id: 'u-editor2', ...ENGINEER },
+  'valid-viewer': { id: 'u-viewer', ...ENGINEER },
   'valid-operator': { id: 'u-operator', role: 'OPERATOR' },
 };
 const memberships: Record<string, string> = {
@@ -103,10 +107,10 @@ describe('ScreenCollaborationGateway', () => {
   const jwtStrategy = {
     validate: jest.fn(({ sub }: { sub: string }) =>
       Promise.resolve({
+        permissions: [],
         ...users[sub],
         username: sub,
         sessionId: 's1',
-        permissions: [],
       }),
     ),
   } as unknown as JwtStrategy;

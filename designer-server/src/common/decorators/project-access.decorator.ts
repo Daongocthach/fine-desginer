@@ -9,7 +9,7 @@ export type ProjectResource =
   | 'widgetBinding'
   | 'widgetAction';
 export interface ProjectAccessOptions {
-  /** Also admits members flagged `canManageMembers` (non-OPERATOR accounts). */
+  /** Also admits members flagged `canManageMembers` (not read-only accounts). */
   allowMemberManagers?: boolean;
 }
 export interface ProjectAccessMetadata extends ProjectAccessOptions {

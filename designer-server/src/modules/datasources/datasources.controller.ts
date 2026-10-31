@@ -93,9 +93,9 @@ export class DatasourcesController {
   @ApiOperation({
     summary: 'Test a connection',
     description:
-      'MODBUS_TCP and MODBUS_RTU: checks the connection, then reads `tagId`, the `probe` range or the first tag of the connection (`status` READ_OK, TCP_OK or an error code). Other protocols ignore the body.',
+      'MODBUS_TCP and MODBUS_RTU: checks the connection, then reads `tagId`, the `probe` range or the first tag of the connection (`status` READ_OK, TCP_OK or an error code). Other protocols ignore the body. Needs EDIT, as for changing the connection.',
   })
-  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
   @Permissions('designer.access')
   testConnection(
     @Param('projectId', ParseUUIDPipe) projectId: string,

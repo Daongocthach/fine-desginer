@@ -110,10 +110,13 @@ describe('RuntimeTagValuesController.write', () => {
     );
   });
 
-  it('does not limit booleans and strings', async () => {
+  it('checks strings and booleans as the numbers the drivers write', async () => {
     const { controller, write } = setup();
     await controller.write(viewer(), { tagId: TAG, value: true });
-    await controller.write(viewer(), { tagId: TAG, value: '150' });
+    await controller.write(viewer(), { tagId: TAG, value: '50' });
+    await expect(
+      controller.write(viewer(), { tagId: TAG, value: '150' }),
+    ).rejects.toThrow(BadRequestException);
     expect(write).toHaveBeenCalledTimes(2);
   });
 });
