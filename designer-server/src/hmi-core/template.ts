@@ -22,12 +22,30 @@ import {
   parseExpression,
   type ExprNode,
 } from './expr';
-import { ALLOWED_ELEMENTS, DENIED_ELEMENT_HINT, GLOBAL_ATTRIBUTES, HTML_ATTRIBUTES, NON_INTERPOLATED, PRIMITIVE_ATTRIBUTES, PRIMITIVES, SVG_ATTRIBUTES, URL_REF_ATTRIBUTES, VOID_ELEMENTS } from './template-allowlists';
+import {
+  ALLOWED_ELEMENTS,
+  DENIED_ELEMENT_HINT,
+  GLOBAL_ATTRIBUTES,
+  HTML_ATTRIBUTES,
+  NON_INTERPOLATED,
+  PRIMITIVE_ATTRIBUTES,
+  PRIMITIVES,
+  SVG_ATTRIBUTES,
+  URL_REF_ATTRIBUTES,
+  VOID_ELEMENTS,
+} from './template-allowlists';
 import { parseMarkup, RawElement, splitInterpolation } from './template-parser';
 import type { ComponentManifest, Issue } from './types';
 import { checkUrl } from './url-policy';
-export { MAX_RENDERED_NODES, instantiateTemplate } from './template-instantiate';
-export type { VNode, InstantiateContext, InstantiateResult } from './template-instantiate';
+export {
+  MAX_RENDERED_NODES,
+  instantiateTemplate,
+} from './template-instantiate';
+export type {
+  VNode,
+  InstantiateContext,
+  InstantiateResult,
+} from './template-instantiate';
 
 export const MAX_TEMPLATE_LENGTH = 64 * 1024;
 export const MAX_TEMPLATE_NODES = 1500;
@@ -452,4 +470,3 @@ function resolveUrlCheck(value: string): string | null {
   const check = checkUrl(value, ['asset', 'upload', 'data-image']);
   return check.ok ? null : (check.reason ?? 'URL is outside the asset policy');
 }
-

@@ -1,4 +1,3 @@
-
 const HTML_ELEMENTS = [
   'div',
   'span',
@@ -69,7 +68,12 @@ const SVG_ELEMENTS = [
 ];
 export const ALLOWED_ELEMENTS = new Set([...HTML_ELEMENTS, ...SVG_ELEMENTS]);
 export const VOID_ELEMENTS = new Set(['br', 'hr', 'img']);
-export const PRIMITIVES = new Set(['fd-slot', 'fd-chart', 'fd-table', 'fd-input']);
+export const PRIMITIVES = new Set([
+  'fd-slot',
+  'fd-chart',
+  'fd-table',
+  'fd-input',
+]);
 export const DENIED_ELEMENT_HINT: Record<string, string> = {
   script: 'Scripts are not allowed in templates',
   style: 'Put CSS in the definition stylesheet, not in a <style> element',
@@ -82,7 +86,13 @@ export const DENIED_ELEMENT_HINT: Record<string, string> = {
   animateTransform: 'SMIL animation is not allowed; use CSS animations',
   animateMotion: 'SMIL animation is not allowed; use CSS animations',
 };
-export const GLOBAL_ATTRIBUTES = new Set(['class', 'id', 'style', 'title', 'role']);
+export const GLOBAL_ATTRIBUTES = new Set([
+  'class',
+  'id',
+  'style',
+  'title',
+  'role',
+]);
 export const HTML_ATTRIBUTES = new Set([
   'colspan',
   'rowspan',

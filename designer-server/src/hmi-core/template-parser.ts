@@ -1,13 +1,12 @@
 import { VOID_ELEMENTS } from './template-allowlists';
-import { RawElement } from './template-parser';
 
 export interface RawElement {
   tag: string;
-  attrs: Array<{ name: string; value: string | null; }>;
+  attrs: Array<{ name: string; value: string | null }>;
   children: Array<RawElement | string>;
   line: number;
 }
-class TemplateSyntaxError extends Error { }
+class TemplateSyntaxError extends Error {}
 
 const ENTITIES: Record<string, string> = {
   amp: '&',
@@ -29,14 +28,16 @@ function decodeEntities(text: string): string {
       if (value === undefined)
         throw new TemplateSyntaxError(`Unknown entity ${match}`);
       return value;
-    }
+    },
   );
 }
 function safeCodePoint(code: number): string {
-  if (!Number.isFinite(code) ||
+  if (
+    !Number.isFinite(code) ||
     code <= 0 ||
     code > 0x10ffff ||
-    (code >= 0xd800 && code <= 0xdfff))
+    (code >= 0xd800 && code <= 0xdfff)
+  )
     return '\ufffd';
   return String.fromCodePoint(code);
 }
@@ -62,25 +63,25 @@ export function parseMarkup(source: string): Array<RawElement | string> {
       const end = source.indexOf('-->', i + 4);
       if (end === -1)
         throw new TemplateSyntaxError(
-          `Unterminated comment (line ${lineAt(i)})`
+          `Unterminated comment (line ${lineAt(i)})`,
         );
       i = end + 3;
       continue;
     }
     if (source[i + 1] === '!' || source[i + 1] === '?')
       throw new TemplateSyntaxError(
-        `Declarations, CDATA and processing instructions are not allowed (line ${lineAt(i)})`
+        `Declarations, CDATA and processing instructions are not allowed (line ${lineAt(i)})`,
       );
     if (source[i + 1] === '/') {
       const match = /^<\/([a-zA-Z][a-zA-Z0-9-]*)\s*>/.exec(source.slice(i));
       if (!match)
         throw new TemplateSyntaxError(
-          `Malformed closing tag (line ${lineAt(i)})`
+          `Malformed closing tag (line ${lineAt(i)})`,
         );
       const current = stack.pop();
       if (!current || current.tag !== match[1] || stack.length === 0)
         throw new TemplateSyntaxError(
-          `Unexpected </${match[1]}> (line ${lineAt(i)})`
+          `Unexpected </${match[1]}> (line ${lineAt(i)})`,
         );
       i += match[0].length;
       continue;
@@ -88,7 +89,7 @@ export function parseMarkup(source: string): Array<RawElement | string> {
     const open = /^<([a-zA-Z][a-zA-Z0-9-]*)/.exec(source.slice(i));
     if (!open)
       throw new TemplateSyntaxError(
-        `Unexpected "<" (line ${lineAt(i)}); write &lt; in text`
+        `Unexpected "<" (line ${lineAt(i)}); write &lt; in text`,
       );
     const element: RawElement = {
       tag: open[1],
@@ -98,7 +99,7 @@ export function parseMarkup(source: string): Array<RawElement | string> {
     };
     i += open[0].length;
     let selfClosing = false;
-    for (; ;) {
+    for (;;) {
       const ws = /^\s*/.exec(source.slice(i));
       i += ws ? ws[0].length : 0;
       if (source.startsWith('/>', i)) {
@@ -110,21 +111,22 @@ export function parseMarkup(source: string): Array<RawElement | string> {
         i += 1;
         break;
       }
-      const attr = /^([a-zA-Z_:][-a-zA-Z0-9_:.]*)(\s*=\s*("([^"]*)"|'([^']*)'))?/.exec(
-        source.slice(i)
-      );
+      const attr =
+        /^([a-zA-Z_:][-a-zA-Z0-9_:.]*)(\s*=\s*("([^"]*)"|'([^']*)'))?/.exec(
+          source.slice(i),
+        );
       if (!attr)
         throw new TemplateSyntaxError(
-          `Malformed attribute in <${element.tag}> (line ${element.line}); values must be quoted`
+          `Malformed attribute in <${element.tag}> (line ${element.line}); values must be quoted`,
         );
       const value = attr[2] === undefined ? null : (attr[4] ?? attr[5] ?? '');
       if (value !== null && value.includes('<'))
         throw new TemplateSyntaxError(
-          `"<" in attribute value (line ${element.line})`
+          `"<" in attribute value (line ${element.line})`,
         );
       if (element.attrs.some((existing) => existing.name === attr[1]))
         throw new TemplateSyntaxError(
-          `Duplicate attribute ${attr[1]} (line ${element.line})`
+          `Duplicate attribute ${attr[1]} (line ${element.line})`,
         );
       element.attrs.push({
         name: attr[1],
@@ -139,12 +141,14 @@ export function parseMarkup(source: string): Array<RawElement | string> {
   }
   if (stack.length > 1)
     throw new TemplateSyntaxError(
-      `<${stack[stack.length - 1].tag}> is not closed (line ${stack[stack.length - 1].line})`
+      `<${stack[stack.length - 1].tag}> is not closed (line ${stack[stack.length - 1].line})`,
     );
   return root.children;
 }
-export function splitInterpolation(text: string): Array<string | { source: string; }> {
-  const parts: Array<string | { source: string; }> = [];
+export function splitInterpolation(
+  text: string,
+): Array<string | { source: string }> {
+  const parts: Array<string | { source: string }> = [];
   let i = 0;
   while (i < text.length) {
     const start = text.indexOf('{{', i);

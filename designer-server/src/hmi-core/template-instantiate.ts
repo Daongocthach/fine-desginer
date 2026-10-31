@@ -1,8 +1,7 @@
 import { ID_LIST_ATTRIBUTES, URL_REF_ATTRIBUTES } from './template-allowlists';
-import { CompiledTemplate, TemplatePart, TemplateNode } from './template';
+import type { CompiledTemplate, TemplateNode, TemplatePart } from './template';
 import { type ExprNode, evaluate, ExprError, truthy } from './expr';
 import { checkCssValue } from './css';
-import { InstantiateResult, InstantiateContext, VNode } from './template-instantiate';
 import { resolveUrl } from './url-policy';
 
 export const MAX_RENDERED_NODES = 5000;
@@ -10,26 +9,27 @@ export const MAX_RENDERED_NODES = 5000;
 /* Instantiation                                                              */
 /* ------------------------------------------------------------------------- */
 
-export type VNode = string |
-{
-  tag: string;
-  attrs: Record<string, string>;
-  className?: string;
-  style?: Record<string, string>;
-  event?: string;
-  children: VNode[];
-} |
-{ slot: string; } |
-{
-  primitive: 'fd-chart' | 'fd-table' | 'fd-input';
-  props: Record<string, unknown>;
-  key: string;
-};
+export type VNode =
+  | string
+  | {
+      tag: string;
+      attrs: Record<string, string>;
+      className?: string;
+      style?: Record<string, string>;
+      event?: string;
+      children: VNode[];
+    }
+  | { slot: string }
+  | {
+      primitive: 'fd-chart' | 'fd-table' | 'fd-input';
+      props: Record<string, unknown>;
+      key: string;
+    };
 export interface InstantiateContext {
   scope: {
     props: Record<string, unknown>;
     quality: Record<string, string>;
-    size: { width: number; height: number; };
+    size: { width: number; height: number };
   };
   /** Unique per rendered instance; prefixes template IDs. */
   domScope: string;
@@ -55,7 +55,7 @@ export function stringify(value: unknown): string {
 
 export function instantiateTemplate(
   compiled: CompiledTemplate,
-  context: InstantiateContext
+  context: InstantiateContext,
 ): InstantiateResult {
   const warnings = new Set<string>();
   let count = 0;
@@ -66,7 +66,7 @@ export function instantiateTemplate(
       return evaluate(expr, scope);
     } catch (cause) {
       warnings.add(
-        cause instanceof ExprError ? cause.message : 'Expression failed'
+        cause instanceof ExprError ? cause.message : 'Expression failed',
       );
       return undefined;
     }
@@ -75,7 +75,8 @@ export function instantiateTemplate(
     if (parts.length === 1 && typeof parts[0] !== 'string')
       return evalExpr(parts[0].expr);
     return parts
-      .map((part) => typeof part === 'string' ? part : stringify(evalExpr(part.expr))
+      .map((part) =>
+        typeof part === 'string' ? part : stringify(evalExpr(part.expr)),
       )
       .join('');
   };
