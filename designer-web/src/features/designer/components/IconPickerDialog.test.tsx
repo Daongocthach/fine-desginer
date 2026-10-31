@@ -6,9 +6,11 @@ function search(value: string) {
   fireEvent.change(screen.getByPlaceholderText(/Tìm kiếm biểu tượng/i), { target: { value } })
 }
 
+/** Home goes to the minimum, PageUp adds ten steps and ArrowRight one (fewer re-renders of the icon grid). */
 function setSlider(thumb: HTMLElement, stepsFromMin: number) {
   fireEvent.keyDown(thumb, { key: 'Home' })
-  for (let step = 0; step < stepsFromMin; step += 1) fireEvent.keyDown(thumb, { key: 'ArrowRight' })
+  for (let step = 0; step < Math.floor(stepsFromMin / 10); step += 1) fireEvent.keyDown(thumb, { key: 'PageUp' })
+  for (let step = 0; step < stepsFromMin % 10; step += 1) fireEvent.keyDown(thumb, { key: 'ArrowRight' })
 }
 
 describe('IconPickerDialog', () => {
@@ -46,7 +48,7 @@ describe('IconPickerDialog', () => {
     const handleSelect = vi.fn()
     const handleOpenChange = vi.fn()
     render(<IconPickerDialog open onOpenChange={handleOpenChange} onSelect={handleSelect} />)
-    // Sliders are driven by keyboard: Home goes to the minimum, each ArrowRight adds one step.
+    // Sliders are driven by keyboard (see setSlider).
     setSlider(screen.getByRole('slider', { name: /Độ dày nét/i }), 10) // 0.5 + 10 × 0.25 = 3
     setSlider(screen.getByRole('slider', { name: /^Kích thước$/i }), 16) // 16 + 16 × 2 = 48
     search('activity')

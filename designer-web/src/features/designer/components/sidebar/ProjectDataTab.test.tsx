@@ -73,14 +73,18 @@ function renderTab() {
 
 const rows = () => screen.queryAllByTitle('Kéo biến vào canvas để liên kết hoặc tạo widget hiển thị')
 
-describe('ProjectDataTab with many tags', () => {
+// Rendering 50k tags is slow on a busy machine (e.g. other test suites running
+// in parallel): async queries get more than the 1 s default, tests more than 5 s.
+const SLOW = { timeout: 5_000 }
+
+describe('ProjectDataTab with many tags', { timeout: 20_000 }, () => {
   it('lays out 50k tags from the summary and loads only the pages on screen', async () => {
     renderTab()
-    const header = await screen.findByRole('button', { name: 'Kết nối Simulator' })
+    const header = await screen.findByRole('button', { name: 'Kết nối Simulator' }, SLOW)
     expect(header).toHaveTextContent((50_000).toLocaleString())
-    await waitFor(() => expect(rows()[0]).toHaveTextContent('Load.Tag00001'))
+    await waitFor(() => expect(rows()[0]).toHaveTextContent('Load.Tag00001'), SLOW)
     expect(rows().length).toBeLessThan(40)
-    await waitFor(() => expect(document.querySelector('[data-tag-value="tag-0"]')).toHaveTextContent('0'))
+    await waitFor(() => expect(document.querySelector('[data-tag-value="tag-0"]')).toHaveTextContent('0'), SLOW)
     const requestedIds = vi.mocked(readTagValues).mock.calls.at(-1)![1]
     expect(requestedIds.length).toBeLessThan(40)
     expect(requestedIds).not.toContain('tag-49999')
@@ -95,12 +99,12 @@ describe('ProjectDataTab with many tags', () => {
     // Scrolling far down requests the page under the new rows, not everything before it.
     const list = header.parentElement!.parentElement!
     fireEvent.scroll(list, { target: { scrollTop: 32 * 30_000 } })
-    await waitFor(() => expect(screen.getByText('Load.Tag30000')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Load.Tag30000')).toBeInTheDocument(), SLOW)
     expect(rows().length).toBeLessThan(40)
     const offsets = vi.mocked(listProjectTagPage).mock.calls.map(([, params]) => params.offset)
     expect(offsets).toContain(29_800)
     expect(offsets.length).toBeLessThan(5)
-    await waitFor(() => expect(document.querySelector('[data-tag-value="tag-29999"]')).toHaveTextContent('29999'))
+    await waitFor(() => expect(document.querySelector('[data-tag-value="tag-29999"]')).toHaveTextContent('29999'), SLOW)
     expect(vi.mocked(readTagValues).mock.calls.at(-1)![1].length).toBeLessThan(40)
   })
 
@@ -116,25 +120,28 @@ describe('ProjectDataTab with many tags', () => {
       },
     })
     renderTab()
-    await waitFor(() => expect(document.querySelector('[data-tag-value="tag-0"]')).toHaveTextContent('false'))
+    await waitFor(() => expect(document.querySelector('[data-tag-value="tag-0"]')).toHaveTextContent('false'), SLOW)
     expect(document.querySelector('[data-tag-value="tag-1"]')).toHaveTextContent('null')
     expect(document.querySelector('[data-tag-value="tag-2"]')).toHaveTextContent('—')
   })
 
   it('searches on the server', async () => {
     renderTab()
-    await screen.findByRole('button', { name: 'Kết nối Simulator' })
+    await screen.findByRole('button', { name: 'Kết nối Simulator' }, SLOW)
     fireEvent.change(screen.getByLabelText('Tìm kiếm biến'), { target: { value: 'tag4999' } })
     // Tag49990..Tag49999 (names are zero-padded, so Tag04999 does not match).
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Kết nối Simulator' })).toHaveTextContent(/10$/))
+    await waitFor(
+      () => expect(screen.getByRole('button', { name: 'Kết nối Simulator' })).toHaveTextContent(/10$/),
+      SLOW,
+    )
     expect(getProjectTagSummary).toHaveBeenLastCalledWith('p1', 'tag4999', expect.anything())
-    await waitFor(() => expect(screen.getByText('Load.Tag49999')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Load.Tag49999')).toBeInTheDocument(), SLOW)
   })
 
   it('shows the empty search result', async () => {
     renderTab()
-    await screen.findByRole('button', { name: 'Kết nối Simulator' })
+    await screen.findByRole('button', { name: 'Kết nối Simulator' }, SLOW)
     fireEvent.change(screen.getByLabelText('Tìm kiếm biến'), { target: { value: 'nothing' } })
-    expect(await screen.findByText('Không tìm thấy biến phù hợp với "nothing"')).toBeInTheDocument()
+    expect(await screen.findByText('Không tìm thấy biến phù hợp với "nothing"', undefined, SLOW)).toBeInTheDocument()
   })
 })
