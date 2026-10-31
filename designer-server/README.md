@@ -52,7 +52,7 @@ Bốn guard được đăng ký toàn cục trong `src/app.module.ts`; endpoint 
 | designer-agent                           | Hội thoại, hàng đợi chat job, AI gateway, validate/apply proposal                   |
 | mcp                                      | Endpoint MCP `/api/mcp` và personal access token `/api/access-tokens` ([MCP](../docs/mcp.md)) |
 | widget-definitions                       | Catalog widget `/api/widget-definitions`                                            |
-| widgets, widget-bindings, widget-actions | Đọc projection; các API ghi rời trả 410                                            |
+| widgets                                  | Đọc projection; các API ghi rời trả 410                                            |
 
 Tra cứu contract cụ thể tại controller + DTO + service và Swagger. [HMI architecture](../docs/hmi-architecture.md) phân biệt API `/design` đang dùng ở frontend với API `/document`.
 

@@ -5,9 +5,7 @@ export type ProjectResource =
   | 'projectMember'
   | 'tag'
   | 'screen'
-  | 'widget'
-  | 'widgetBinding'
-  | 'widgetAction';
+  | 'widget';
 export interface ProjectAccessOptions {
   /** Also admits members flagged `canManageMembers` (not read-only accounts). */
   allowMemberManagers?: boolean;

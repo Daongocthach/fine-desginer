@@ -31,8 +31,6 @@ import { RuntimeStoreModule } from './modules/runtime-store/runtime-store.module
 import { ScreensModule } from './modules/screens/screens.module';
 import { TagsModule } from './modules/tags/tags.module';
 import { UsersModule } from './modules/users/users.module';
-import { WidgetActionsModule } from './modules/widget-actions/widget-actions.module';
-import { WidgetBindingsModule } from './modules/widget-bindings/widget-bindings.module';
 import { WidgetDefinitionsModule } from './modules/widget-definitions/widget-definitions.module';
 import { WidgetsModule } from './modules/widgets/widgets.module';
 @Module({
@@ -61,8 +59,6 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     ScreensModule,
     WidgetDefinitionsModule,
     WidgetsModule,
-    WidgetBindingsModule,
-    WidgetActionsModule,
     EventHandlersModule,
   ],
   controllers: [HealthController],

@@ -52,7 +52,7 @@ Bản đồ ngắn để tìm đúng chỗ mà không cần quét cả repo. `W`
 | Type widget | `types/widget.types.ts` (`DesignerWidget`) |
 | Registry → renderer | `components/widget-registry.ts`, `WidgetRenderer.tsx`, `RuntimeWidgetCanvas.tsx` |
 | Renderer theo loại | `components/*Widget.tsx`, `ControlWidgets.tsx`, `DataWidgets.tsx`, `DashboardWidgets.tsx`, `components/scada/`, `components/model-3d/` |
-| Server: định nghĩa, binding, action | `S/modules/{widgets,widget-definitions,widget-bindings,widget-actions,event-handlers}` |
+| Server: định nghĩa, binding, action | `S/modules/{widgets,widget-definitions,event-handlers}` |
 
 ## Dữ liệu, tag, kết nối
 

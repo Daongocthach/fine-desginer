@@ -74,7 +74,7 @@ const ROUTE_SCOPES: Array<[RegExp, ProjectChangeScope]> = [
     'library',
   ],
   [/^\/projects\/:id(\/publish|\/thumbnail)?$/, 'project'],
-  [/^\/(widgets|widget-bindings|widget-actions)(\/:id)?$/, 'widgets'],
+  [/^\/widgets(\/:id)?$/, 'widgets'],
 ];
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

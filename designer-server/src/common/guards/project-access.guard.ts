@@ -170,56 +170,22 @@ export class ProjectAccessGuard implements CanActivate {
           ?.projectId ?? null
       );
     }
-    if (resource === 'widget') {
-      if (routeId) {
-        const row = await this.prisma.widget.findUnique({
-          where: { id: routeId },
-          select: { screen: { select: { projectId: true } } },
-        });
-        return row?.screen.projectId ?? null;
-      }
-      const screenId = body?.screenId
-        ? this.uuid(String(body.screenId))
-        : undefined;
-      return screenId
-        ? ((
-            await this.prisma.screen.findUnique({
-              where: { id: screenId },
-            })
-          )?.projectId ?? null)
-        : null;
-    }
     if (routeId) {
-      const row =
-        resource === 'widgetBinding'
-          ? await this.prisma.widgetBinding.findUnique({
-              where: { id: routeId },
-              select: {
-                widget: {
-                  select: { screen: { select: { projectId: true } } },
-                },
-              },
-            })
-          : await this.prisma.widgetAction.findUnique({
-              where: { id: routeId },
-              select: {
-                widget: {
-                  select: { screen: { select: { projectId: true } } },
-                },
-              },
-            });
-      return row?.widget.screen.projectId ?? null;
+      const row = await this.prisma.widget.findUnique({
+        where: { id: routeId },
+        select: { screen: { select: { projectId: true } } },
+      });
+      return row?.screen.projectId ?? null;
     }
-    const widgetId = body?.widgetId
-      ? this.uuid(String(body.widgetId))
+    const screenId = body?.screenId
+      ? this.uuid(String(body.screenId))
       : undefined;
-    return widgetId
+    return screenId
       ? ((
-          await this.prisma.widget.findUnique({
-            where: { id: widgetId },
-            select: { screen: { select: { projectId: true } } },
+          await this.prisma.screen.findUnique({
+            where: { id: screenId },
           })
-        )?.screen.projectId ?? null)
+        )?.projectId ?? null)
       : null;
   }
 
