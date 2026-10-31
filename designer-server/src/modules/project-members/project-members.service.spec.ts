@@ -30,9 +30,7 @@ function setup(
       create: jest.fn().mockResolvedValue({ id: 'member-id' }),
     },
   };
-  const service = new ProjectMembersService(
-    prisma as unknown as PrismaService,
-  );
+  const service = new ProjectMembersService(prisma as unknown as PrismaService);
   return { prisma, service };
 }
 

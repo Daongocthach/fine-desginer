@@ -18,7 +18,9 @@ function server(overrides: Partial<McpServer> = {}): McpServer {
     ],
     callTool: jest.fn((name: string, args: Record<string, unknown>) =>
       Promise.resolve({
-        content: [{ type: 'text' as const, text: `${name}:${JSON.stringify(args)}` }],
+        content: [
+          { type: 'text' as const, text: `${name}:${JSON.stringify(args)}` },
+        ],
       }),
     ),
     ...overrides,
@@ -147,14 +149,20 @@ describe('handleMcpMessage', () => {
         server({
           callTool: () =>
             Promise.reject(
-              new McpProtocolError(JSONRPC_ERRORS.INVALID_PARAMS, 'Unknown tool: x'),
+              new McpProtocolError(
+                JSONRPC_ERRORS.INVALID_PARAMS,
+                'Unknown tool: x',
+              ),
             ),
         }),
       ),
     ).resolves.toEqual({
       jsonrpc: '2.0',
       id: 7,
-      error: { code: JSONRPC_ERRORS.INVALID_PARAMS, message: 'Unknown tool: x' },
+      error: {
+        code: JSONRPC_ERRORS.INVALID_PARAMS,
+        message: 'Unknown tool: x',
+      },
     });
     await expect(
       handleMcpMessage(

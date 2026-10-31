@@ -9,7 +9,10 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { ACCESS_TOKEN_SCOPES, type AccessTokenScope } from '../access-tokens.service';
+import {
+  ACCESS_TOKEN_SCOPES,
+  type AccessTokenScope,
+} from '../access-tokens.service';
 
 export class CreateAccessTokenDto {
   @ApiProperty({ example: 'Claude Code trên laptop' })

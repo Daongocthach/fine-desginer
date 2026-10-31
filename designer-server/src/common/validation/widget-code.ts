@@ -83,7 +83,9 @@ export async function validateWidgetCode(
         typeof item.tagId === 'string' &&
         UUID_RE.test(item.tagId) &&
         (item.write === undefined || item.write === true) &&
-        Object.keys(item).every((key) => ['name', 'tagId', 'write'].includes(key));
+        Object.keys(item).every((key) =>
+          ['name', 'tagId', 'write'].includes(key),
+        );
       if (!valid)
         throw new BadRequestException(
           'htmlTagRefs items must be { name, tagId, write? }',

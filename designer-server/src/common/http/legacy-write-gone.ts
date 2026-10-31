@@ -6,7 +6,8 @@ import { GoneException } from '@nestjs/common';
  */
 export function legacyWriteGone(): GoneException {
   return new GoneException({
-    message: 'Widgets are edited through the screen document (PUT /api/screens/:id/document)',
+    message:
+      'Widgets are edited through the screen document (PUT /api/screens/:id/document)',
     code: 'LEGACY_WIDGET_WRITE_REMOVED',
   });
 }

@@ -1,4 +1,12 @@
-import { Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ProjectAccess } from '../../common/decorators/project-access.decorator';
@@ -24,10 +32,14 @@ export class WidgetActionsController {
   ) {
     return this.service.findOne(id);
   }
-  @Patch(':id') @ProjectAccess(ProjectPermission.EDIT, 'widgetAction') update(): never {
+  @Patch(':id')
+  @ProjectAccess(ProjectPermission.EDIT, 'widgetAction')
+  update(): never {
     throw legacyWriteGone();
   }
-  @Delete(':id') @ProjectAccess(ProjectPermission.EDIT, 'widgetAction') remove(): never {
+  @Delete(':id')
+  @ProjectAccess(ProjectPermission.EDIT, 'widgetAction')
+  remove(): never {
     throw legacyWriteGone();
   }
 }

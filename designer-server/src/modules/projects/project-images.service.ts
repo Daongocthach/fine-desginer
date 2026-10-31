@@ -37,10 +37,7 @@ export class ProjectImagesService {
         );
       }
 
-      const output = await image
-        .rotate()
-        .webp({ quality: 82 })
-        .toBuffer();
+      const output = await image.rotate().webp({ quality: 82 }).toBuffer();
       const directory = join(this.uploadRoot, 'projects', projectId);
       const fileName = `${randomUUID()}.webp`;
       await mkdir(directory, { recursive: true });

@@ -88,15 +88,13 @@ describe('migrateScriptActions', () => {
       widgetAction: { createMany: jest.fn() },
       screen: {
         update: jest.fn(),
-        findUniqueOrThrow: jest
-          .fn()
-          .mockResolvedValue({
-            id: 'screen',
-            width: 100,
-            height: 100,
-            background: null,
-            widgets: [],
-          }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
+          id: 'screen',
+          width: 100,
+          height: 100,
+          background: null,
+          widgets: [],
+        }),
       },
       screenDocumentRow: {
         findUnique: jest.fn().mockResolvedValue(null),

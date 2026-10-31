@@ -28,7 +28,12 @@ describe('McpController (HTTP)', () => {
               Promise.resolve(
                 token === TOKEN
                   ? {
-                      user: { id: 'u', username: 'eng', role: 'ENGINEER', sessionId: 'pat:t' },
+                      user: {
+                        id: 'u',
+                        username: 'eng',
+                        role: 'ENGINEER',
+                        sessionId: 'pat:t',
+                      },
                       scope: 'READ',
                       tokenId: 't',
                     }
@@ -95,14 +100,21 @@ describe('McpController (HTTP)', () => {
         jsonrpc: '2.0',
         id: 1,
         method: 'initialize',
-        params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-code', version: '1' } },
+        params: {
+          protocolVersion: '2025-06-18',
+          capabilities: {},
+          clientInfo: { name: 'claude-code', version: '1' },
+        },
       })
       .expect(200)
       .expect('Content-Type', /json/);
     expect(response.body).toMatchObject({
       jsonrpc: '2.0',
       id: 1,
-      result: { protocolVersion: '2025-06-18', serverInfo: { name: 'fine-designer' } },
+      result: {
+        protocolVersion: '2025-06-18',
+        serverInfo: { name: 'fine-designer' },
+      },
     });
     expect(server).toHaveBeenCalledWith(
       expect.objectContaining({ scope: 'READ', tokenId: 't' }),

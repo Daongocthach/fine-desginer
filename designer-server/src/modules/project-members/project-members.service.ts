@@ -68,7 +68,11 @@ export class ProjectMembersService {
     });
   }
 
-  async create(projectId: string, dto: CreateProjectMemberDto, actor: AuthUser) {
+  async create(
+    projectId: string,
+    dto: CreateProjectMemberDto,
+    actor: AuthUser,
+  ) {
     await this.assertCanGrant(projectId, actor, dto);
     const user = await this.prisma.user.findFirst({
       where: { id: dto.userId, status: 'ACTIVE' },

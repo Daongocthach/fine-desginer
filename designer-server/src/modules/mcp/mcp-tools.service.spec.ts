@@ -9,10 +9,7 @@ const screenId = '20000000-0000-4000-8000-000000000001';
 const widgetId = '50000000-0000-4000-8000-000000000001';
 const tagId = '40000000-0000-4000-8000-000000000001';
 
-function caller(
-  scope: 'READ' | 'WRITE',
-  role = 'ENGINEER',
-): McpCaller {
+function caller(scope: 'READ' | 'WRITE', role = 'ENGINEER'): McpCaller {
   return {
     user: { id: 'user-id', username: 'engineer', role, sessionId: 'pat:t' },
     scope,
@@ -42,7 +39,9 @@ function setup(permission: string | null = 'EDIT') {
   const prisma = {
     screen: {
       findUnique: jest.fn().mockResolvedValue({ projectId, designVersion: 3 }),
-      findMany: jest.fn().mockResolvedValue([{ id: screenId, name: 'Tổng quan' }]),
+      findMany: jest
+        .fn()
+        .mockResolvedValue([{ id: screenId, name: 'Tổng quan' }]),
     },
     project: { count: jest.fn().mockResolvedValue(1), findMany: jest.fn() },
     projectMember: {
@@ -56,10 +55,16 @@ function setup(permission: string | null = 'EDIT') {
     reviewWorkspace: jest.fn().mockResolvedValue({
       baseVersion: 3,
       warnings: [],
-      operations: [{ type: 'UPDATE_WIDGET', widgetId, widget: ws.draft.widgets[0] }],
+      operations: [
+        { type: 'UPDATE_WIDGET', widgetId, widget: ws.draft.widgets[0] },
+      ],
       tagOperations: [],
       normalizedProposal: { design: { widgets: ws.draft.widgets } },
-      lint: { score: 90, counts: { error: 0, warning: 1, info: 0 }, issues: [] },
+      lint: {
+        score: 90,
+        counts: { error: 0, warning: 1, info: 0 },
+        issues: [],
+      },
     }),
     apply: jest.fn().mockResolvedValue({ designVersion: 4 }),
   };
@@ -87,9 +92,7 @@ describe('McpToolsService', () => {
     expect(names).toEqual(
       expect.arrayContaining(['list_projects', 'list_screens', 'search_tags']),
     );
-    expect(names).not.toEqual(
-      expect.arrayContaining(['bind_tags']),
-    );
+    expect(names).not.toEqual(expect.arrayContaining(['bind_tags']));
     expect(names).not.toContain('apply_changes');
     expect(names.filter((name) => name === 'list_screens')).toHaveLength(1);
     const write = service.descriptors('WRITE').map((tool) => tool.name);
@@ -164,20 +167,21 @@ describe('McpToolsService', () => {
 
   it('keeps the draft between calls, previews and applies it', async () => {
     const { service, agent, events, audit, ws } = setup('EDIT');
-    jest
-      .spyOn(AGENT_TOOLS.get('bind_tags')!, 'run')
-      .mockImplementation(() => {
-        ws.draft.widgets[0].bindings = [{ tagId, property: 'running' }] as never;
-        ws.draft.hasChanges.mockReturnValue(true);
-        return Promise.resolve({ bound: 1 });
-      });
+    jest.spyOn(AGENT_TOOLS.get('bind_tags')!, 'run').mockImplementation(() => {
+      ws.draft.widgets[0].bindings = [{ tagId, property: 'running' }] as never;
+      ws.draft.hasChanges.mockReturnValue(true);
+      return Promise.resolve({ bound: 1 });
+    });
     const bound = await service.call(caller('WRITE'), 'bind_tags', {
       screenId,
       bindings: [{ widgetId, property: 'running', tagId }],
     });
     expect(output(bound)).toMatchObject({
       result: { bound: 1 },
-      draft: { widgets: { added: 0, updated: 1, removed: 0 }, tagOperations: 0 },
+      draft: {
+        widgets: { added: 0, updated: 1, removed: 0 },
+        tagOperations: 0,
+      },
     });
 
     const preview = output(
@@ -202,7 +206,9 @@ describe('McpToolsService', () => {
       'user-id',
       expect.objectContaining({
         baseVersion: 3,
-        operations: [expect.objectContaining({ type: 'UPDATE_WIDGET', widgetId })],
+        operations: [
+          expect.objectContaining({ type: 'UPDATE_WIDGET', widgetId }),
+        ],
       }),
     );
     expect(events.emit).toHaveBeenCalledWith({
@@ -211,7 +217,11 @@ describe('McpToolsService', () => {
       screenId,
     });
     expect(audit.log).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'mcp.apply', projectId, target: screenId }),
+      expect.objectContaining({
+        action: 'mcp.apply',
+        projectId,
+        target: screenId,
+      }),
     );
 
     // The draft is gone once applied.
@@ -300,7 +310,10 @@ describe('McpToolsService', () => {
       .spyOn(AGENT_TOOLS.get('lint_screen')!, 'run')
       .mockRejectedValue(new Error('connection string leaked'));
     jest
-      .spyOn((service as unknown as { logger: { error: () => void } }).logger, 'error')
+      .spyOn(
+        (service as unknown as { logger: { error: () => void } }).logger,
+        'error',
+      )
       .mockImplementation(() => undefined);
     const result = await service.call(caller('READ'), 'lint_screen', {
       screenId,

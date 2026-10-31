@@ -42,8 +42,14 @@ describe('project changes', () => {
     ['POST', '/api/projects/:projectId/components/validate'],
     ['POST', '/api/designer-agent/screens/:id/chat'],
     ['POST', '/api/projects/:projectId/assets/models/uploads'],
-    ['PUT', '/api/projects/:projectId/assets/models/uploads/:uploadId/chunks/:index'],
-    ['POST', '/api/projects/:projectId/assets/models/uploads/:uploadId/complete'],
+    [
+      'PUT',
+      '/api/projects/:projectId/assets/models/uploads/:uploadId/chunks/:index',
+    ],
+    [
+      'POST',
+      '/api/projects/:projectId/assets/models/uploads/:uploadId/complete',
+    ],
   ])('%s %s changes nothing', (method, path) => {
     expect(projectChangeScope(method, path)).toBeNull();
   });
