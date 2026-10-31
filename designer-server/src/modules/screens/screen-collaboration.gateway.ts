@@ -18,7 +18,6 @@ import { isWebSocketOriginAllowed } from '../../common/utils/ws-origin';
 import {
   ProjectChangeEvents,
   type ProjectChangeEvent,
-  type ProjectChangeScope,
 } from '../../common/realtime/project-changes';
 import { PrismaService } from '../../database/prisma.service';
 import { JwtStrategy } from '../auth/jwt.strategy';
@@ -26,6 +25,30 @@ import {
   ScreenDesignEvents,
   type ScreenDesignSavedEvent,
 } from './screen-design-events.service';
+import {
+  badRequest,
+  CollaborationConnection,
+  CollaborationPeer,
+  CollaborationServerMessage,
+  JwtPayload,
+  parseLocale,
+  rawText,
+  Room,
+} from './screen-collaboration-protocol';
+import {
+  broadcast,
+  relayChanges,
+  relayCursor,
+  relayLocale,
+  relaySelection,
+} from './screen-collaboration-relay';
+export { MAX_BUFFERED_BYTES } from './screen-collaboration-protocol';
+export type { JwtPayload } from './screen-collaboration-protocol';
+export { CollaborationConnection } from './screen-collaboration-protocol';
+export type {
+  CollaborationPeer,
+  CollaborationServerMessage,
+} from './screen-collaboration-protocol';
 
 /** WebSocket path (below the global /api prefix). */
 export const SCREEN_COLLAB_WS_PATH = '/api/screens/collaboration/ws';
@@ -37,109 +60,9 @@ const REVALIDATE_MS = 60_000;
 const HEARTBEAT_MS = 30_000;
 /** A paste of many widgets fits; anything larger is refused by `ws`. */
 const MAX_PAYLOAD_BYTES = 4 * 1024 * 1024;
-/** Messages are skipped for a client that has this much queued. */
-const MAX_BUFFERED_BYTES = 8 * 1024 * 1024;
-const MAX_SELECTION_IDS = 2_000;
-const MAX_CHANGE_ITEMS = 5_000;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const LOCALE_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const PERMISSION_RANK = { VIEW: 1, EDIT: 2, ADMIN: 3 } as const;
-
-interface JwtPayload {
-  sub: string;
-  username: string;
-  role: string;
-  sid: string;
-  exp?: number;
-}
-
-/** Someone with the screen open in the designer (one per browser tab). */
-export interface CollaborationPeer {
-  peerId: string;
-  userId: string;
-  username: string;
-  displayName: string | null;
-  role?: string;
-  /** Locale whose texts the peer's document holds; changes only apply between equal locales. */
-  locale: string | null;
-  canEdit: boolean;
-}
-
-export type CollaborationServerMessage =
-  | { type: 'ready' }
-  | {
-      type: 'joined';
-      screenId: string;
-      peerId: string;
-      canEdit: boolean;
-      peers: CollaborationPeer[];
-    }
-  | { type: 'peer-joined'; peer: CollaborationPeer }
-  | { type: 'peer-updated'; peer: CollaborationPeer }
-  | { type: 'peer-left'; peerId: string }
-  | { type: 'cursor'; peerId: string; x: number | null; y: number | null }
-  | { type: 'selection'; peerId: string; ids: string[] }
-  | ({ type: 'changes'; peerId: string } & RelayedChanges)
-  | { type: 'ack'; clientSeq: number }
-  | {
-      type: 'saved';
-      designVersion: number;
-      locale: string;
-      clientId: string | null;
-    }
-  | {
-      type: 'project-changed';
-      scope: ProjectChangeScope;
-      screenId: string | null;
-    }
-  | { type: 'error'; code: string; message: string };
-
-interface RelayedChanges {
-  locale: string | null;
-  add?: unknown[];
-  patches?: unknown[];
-  remove?: string[];
-  screen?: Record<string, unknown>;
-}
-
-/** One socket of the collaboration gateway. */
-export class CollaborationConnection {
-  user?: AuthUser;
-  payload?: JwtPayload;
-  alive = true;
-  room?: Room;
-  peer?: CollaborationPeer;
-  authTimer?: NodeJS.Timeout;
-  expiryTimer?: NodeJS.Timeout;
-  revalidateTimer?: NodeJS.Timeout;
-  queue: Promise<void> = Promise.resolve();
-
-  constructor(readonly socket: WebSocket) {}
-
-  send(message: CollaborationServerMessage): void {
-    if (this.socket.readyState !== WebSocket.OPEN) return;
-    // Cursor moves of a client that cannot keep up are dropped, never document changes.
-    if (
-      message.type === 'cursor' &&
-      this.socket.bufferedAmount > MAX_BUFFERED_BYTES
-    )
-      return;
-    this.socket.send(JSON.stringify(message));
-  }
-
-  clearTimers(): void {
-    clearTimeout(this.authTimer);
-    clearTimeout(this.expiryTimer);
-    clearInterval(this.revalidateTimer);
-  }
-}
-
-interface Room {
-  screenId: string;
-  projectId: string;
-  connections: Set<CollaborationConnection>;
-}
 
 /**
  * Real-time collaboration on one screen in the designer:
@@ -311,16 +234,16 @@ export class ScreenCollaborationGateway
         this.leave(connection);
         return;
       case 'cursor':
-        this.cursor(connection, message);
+        relayCursor(connection, message);
         return;
       case 'selection':
-        this.selection(connection, message);
+        relaySelection(connection, message);
         return;
       case 'locale':
-        this.locale(connection, message);
+        relayLocale(connection, message);
         return;
       case 'changes':
-        this.changes(connection, message);
+        relayChanges(connection, message);
         return;
       default:
         connection.send(badRequest('Unknown message type'));
@@ -432,7 +355,7 @@ export class ScreenCollaborationGateway
     }
     if (access.canEdit !== peer.canEdit) {
       connection.peer = { ...peer, canEdit: access.canEdit };
-      this.broadcast(room, { type: 'peer-updated', peer: connection.peer });
+      broadcast(room, { type: 'peer-updated', peer: connection.peer });
     }
   }
 
@@ -520,7 +443,7 @@ export class ScreenCollaborationGateway
       canEdit: peer.canEdit,
       peers: others,
     });
-    this.broadcast(room, { type: 'peer-joined', peer }, connection);
+    broadcast(room, { type: 'peer-joined', peer }, connection);
   }
 
   private leave(connection: CollaborationConnection): void {
@@ -531,109 +454,13 @@ export class ScreenCollaborationGateway
     if (!room || !peer) return;
     room.connections.delete(connection);
     if (!room.connections.size) this.rooms.delete(room.screenId);
-    else this.broadcast(room, { type: 'peer-left', peerId: peer.peerId });
-  }
-
-  private cursor(
-    connection: CollaborationConnection,
-    message: Record<string, unknown>,
-  ) {
-    const { room, peer } = connection;
-    if (!room || !peer) return;
-    const x = finiteOrNull(message.x);
-    const y = finiteOrNull(message.y);
-    this.broadcast(
-      room,
-      {
-        type: 'cursor',
-        peerId: peer.peerId,
-        x: x === null || y === null ? null : x,
-        y: x === null || y === null ? null : y,
-      },
-      connection,
-    );
-  }
-
-  private selection(
-    connection: CollaborationConnection,
-    message: Record<string, unknown>,
-  ) {
-    const { room, peer } = connection;
-    if (!room || !peer) return;
-    const ids = message.ids;
-    if (
-      !Array.isArray(ids) ||
-      ids.length > MAX_SELECTION_IDS ||
-      !ids.every((id) => typeof id === 'string' && id.length <= 64)
-    ) {
-      connection.send(badRequest('ids must be a list of widget ids'));
-      return;
-    }
-    this.broadcast(
-      room,
-      { type: 'selection', peerId: peer.peerId, ids: ids as string[] },
-      connection,
-    );
-  }
-
-  private locale(
-    connection: CollaborationConnection,
-    message: Record<string, unknown>,
-  ) {
-    const { room, peer } = connection;
-    if (!room || !peer) return;
-    const locale = parseLocale(message.locale);
-    if (locale === undefined) {
-      connection.send(badRequest('Invalid locale'));
-      return;
-    }
-    if (locale === peer.locale) return;
-    connection.peer = { ...peer, locale };
-    this.broadcast(room, { type: 'peer-updated', peer: connection.peer });
-  }
-
-  private changes(
-    connection: CollaborationConnection,
-    message: Record<string, unknown>,
-  ) {
-    const { room, peer } = connection;
-    if (!room || !peer) {
-      connection.send(badRequest('Join a screen first'));
-      return;
-    }
-    const clientSeq = message.clientSeq;
-    if (!Number.isSafeInteger(clientSeq)) {
-      connection.send(badRequest('clientSeq must be an integer'));
-      return;
-    }
-    if (!peer.canEdit) {
-      connection.send({
-        type: 'error',
-        code: 'FORBIDDEN',
-        message: 'Insufficient project permission',
-      });
-      // Acknowledge anyway so the client stops holding its local values.
-      connection.send({ type: 'ack', clientSeq: clientSeq as number });
-      return;
-    }
-    const changes = parseChanges(message);
-    if (!changes) {
-      connection.send(badRequest('Invalid changes'));
-      connection.send({ type: 'ack', clientSeq: clientSeq as number });
-      return;
-    }
-    this.broadcast(
-      room,
-      { type: 'changes', peerId: peer.peerId, ...changes },
-      connection,
-    );
-    connection.send({ type: 'ack', clientSeq: clientSeq as number });
+    else broadcast(room, { type: 'peer-left', peerId: peer.peerId });
   }
 
   private saved(event: ScreenDesignSavedEvent): void {
     const room = this.rooms.get(event.screenId);
     if (!room) return;
-    this.broadcast(room, {
+    broadcast(room, {
       type: 'saved',
       designVersion: event.designVersion,
       locale: event.locale,
@@ -650,20 +477,11 @@ export class ScreenCollaborationGateway
     };
     for (const room of this.rooms.values()) {
       if (room.projectId !== event.projectId) continue;
-      if (!event.userId) this.broadcast(room, message);
+      if (!event.userId) broadcast(room, message);
       else
         for (const connection of room.connections)
           if (connection.user?.id === event.userId) connection.send(message);
     }
-  }
-
-  private broadcast(
-    room: Room,
-    message: CollaborationServerMessage,
-    except?: CollaborationConnection,
-  ): void {
-    for (const connection of room.connections)
-      if (connection !== except) connection.send(message);
   }
 
   /** Drops connections that stopped answering pings (e.g. a lost network). */
@@ -677,72 +495,4 @@ export class ScreenCollaborationGateway
       connection.socket.ping();
     }
   }
-}
-
-function badRequest(message: string): CollaborationServerMessage {
-  return { type: 'error', code: 'BAD_REQUEST', message };
-}
-
-/** `null` (no locale), a valid locale, or `undefined` when invalid. */
-function parseLocale(value: unknown): string | null | undefined {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== 'string' || value.length > 35) return undefined;
-  return LOCALE_PATTERN.test(value) ? value : undefined;
-}
-
-function finiteOrNull(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/**
- * Shape check only: the relayed widgets are applied by other editors and
- * validated in full when one of them saves the design.
- */
-function parseChanges(message: Record<string, unknown>): RelayedChanges | null {
-  const locale = parseLocale(message.locale);
-  if (locale === undefined) return null;
-  const changes: RelayedChanges = { locale };
-  const { add, patches, remove, screen } = message;
-  if (add !== undefined) {
-    if (
-      !Array.isArray(add) ||
-      add.length > MAX_CHANGE_ITEMS ||
-      !add.every((item) => isRecord(item) && typeof item.id === 'string')
-    )
-      return null;
-    changes.add = add;
-  }
-  if (patches !== undefined) {
-    if (
-      !Array.isArray(patches) ||
-      patches.length > MAX_CHANGE_ITEMS ||
-      !patches.every((item) => isRecord(item) && typeof item.id === 'string')
-    )
-      return null;
-    changes.patches = patches;
-  }
-  if (remove !== undefined) {
-    if (
-      !Array.isArray(remove) ||
-      remove.length > MAX_CHANGE_ITEMS ||
-      !remove.every((id) => typeof id === 'string' && id.length <= 64)
-    )
-      return null;
-    changes.remove = remove as string[];
-  }
-  if (screen !== undefined) {
-    if (!isRecord(screen)) return null;
-    changes.screen = screen;
-  }
-  return changes;
-}
-
-function rawText(data: RawData): string {
-  if (Array.isArray(data)) return Buffer.concat(data).toString('utf8');
-  if (data instanceof ArrayBuffer) return Buffer.from(data).toString('utf8');
-  return data.toString('utf8');
 }
