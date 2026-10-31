@@ -57,19 +57,19 @@ Tất cả node nằm dưới object `FineSimulator` (browse từ `Objects`). No
 string, ví dụ `ns=<index>;s=FineSimulator.Temperature` (index namespace được in
 lúc khởi động, thường là `1`).
 
-| NodeId (string)             | Kiểu    | Quyền      | Hành vi                                                 |
-| --------------------------- | ------- | ---------- | ------------------------------------------------------- |
-| `FineSimulator.Temperature` | Double  | Read       | Tiến dần về Setpoint kèm dao động; giới hạn 0–120 °C    |
-| `FineSimulator.Pressure`    | Double  | Read       | Dao động dạng sin 1–6 bar                               |
-| `FineSimulator.FlowRate`    | Double  | Read       | Dao động 20–90 L/min khi chạy; về 0 khi dừng            |
-| `FineSimulator.TankLevel`   | Double  | Read       | Dạng tam giác 0–100 %                                   |
-| `FineSimulator.Running`     | Boolean | Read/Write | Bật/dừng mô phỏng                                       |
-| `FineSimulator.Alarm`       | Boolean | Read       | Bật khi Temperature > Setpoint + 10 hoặc TankLevel > 90 |
-| `FineSimulator.Setpoint`    | Double  | Read/Write | Nhiệt độ đặt; chỉ nhận số hữu hạn 0–120                 |
-| `FineSimulator.ProcessArea.Tank.Level`       | Double  | Read | = TankLevel (%); object lồng nhau để thử browse/import đệ quy |
-| `FineSimulator.ProcessArea.Tank.Temperature` | Double  | Read | = Temperature (°C)                                      |
-| `FineSimulator.ProcessArea.Motor.Speed`      | Double  | Read | = FlowRate × 10 (rpm)                                   |
-| `FineSimulator.ProcessArea.Motor.Running`    | Boolean | Read | = Running                                               |
+| NodeId (string)                              | Kiểu    | Quyền      | Hành vi                                                       |
+| -------------------------------------------- | ------- | ---------- | ------------------------------------------------------------- |
+| `FineSimulator.Temperature`                  | Double  | Read       | Tiến dần về Setpoint kèm dao động; giới hạn 0–120 °C          |
+| `FineSimulator.Pressure`                     | Double  | Read       | Dao động dạng sin 1–6 bar                                     |
+| `FineSimulator.FlowRate`                     | Double  | Read       | Dao động 20–90 L/min khi chạy; về 0 khi dừng                  |
+| `FineSimulator.TankLevel`                    | Double  | Read       | Dạng tam giác 0–100 %                                         |
+| `FineSimulator.Running`                      | Boolean | Read/Write | Bật/dừng mô phỏng                                             |
+| `FineSimulator.Alarm`                        | Boolean | Read       | Bật khi Temperature > Setpoint + 10 hoặc TankLevel > 90       |
+| `FineSimulator.Setpoint`                     | Double  | Read/Write | Nhiệt độ đặt; chỉ nhận số hữu hạn 0–120                       |
+| `FineSimulator.ProcessArea.Tank.Level`       | Double  | Read       | = TankLevel (%); object lồng nhau để thử browse/import đệ quy |
+| `FineSimulator.ProcessArea.Tank.Temperature` | Double  | Read       | = Temperature (°C)                                            |
+| `FineSimulator.ProcessArea.Motor.Speed`      | Double  | Read       | = FlowRate × 10 (rpm)                                         |
+| `FineSimulator.ProcessArea.Motor.Running`    | Boolean | Read       | = Running                                                     |
 
 Write không hợp lệ bị từ chối:
 
