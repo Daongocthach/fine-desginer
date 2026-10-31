@@ -16,15 +16,9 @@ import { migrateRetiredEquipment } from './retired-equipment';
  */
 import { legacyComponentRef, LEGACY_NATIVE_TYPES } from './builtins';
 import { createDocument, isUuid } from './document';
-import {
-  migrateLegacyScript,
-  normalizeEventName,
-  sortActions,
-} from './script-actions';
-import { popupTagMapOf } from './popup-params';
+import { migrateLegacyScript, sortActions } from './script-actions';
 import type {
   Binding,
-  BindingTransform,
   CompositeComponentSource,
   DocNode,
   JsonObject,
@@ -32,6 +26,15 @@ import type {
   NodeAction,
   ScreenDocument,
 } from './types';
+import {
+  asObject,
+  CONTAINER_TYPES,
+  containerStyle,
+  convertAction,
+  convertBinding,
+  createdTime,
+  finite,
+} from './legacy-convert-helpers';
 
 export interface LegacyBinding {
   id?: string;
@@ -103,144 +106,6 @@ export interface ConversionReport {
   customCodeWidgets: string[];
   unknownTypes: string[];
   warnings: ConversionWarning[];
-}
-
-const CONTAINER_TYPES = new Set([
-  'GROUP',
-  'PANEL',
-  'FRAME',
-  'CONTAINER',
-  'POPUP',
-]);
-const TRANSFORM_KEYS = [
-  'multiplier',
-  'scale',
-  'offset',
-  'min',
-  'max',
-  'decimals',
-  'invert',
-  'rules',
-  'defaultResult',
-  'format',
-  'formula',
-  'formulaTags',
-] as const;
-const ACTION_MAP: Record<string, NodeAction['type']> = {
-  NAVIGATE_SCREEN: 'navigate',
-  OPEN_POPUP: 'openPopup',
-  CLOSE_POPUP: 'closePopup',
-  WRITE_TAG: 'writeTag',
-};
-
-function asObject(value: unknown): JsonObject {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (JSON.parse(JSON.stringify(value)) as JsonObject)
-    : {};
-}
-
-function finite(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-}
-
-function containerStyle(config: JsonObject): Record<string, string | number> {
-  const style: Record<string, string | number> = {};
-  if (typeof config.background === 'string')
-    style.background = config.background;
-  if (typeof config.borderColor === 'string') {
-    style.borderColor = config.borderColor;
-    style.borderStyle = 'solid';
-    style.borderWidth =
-      typeof config.borderWidth === 'number' ? config.borderWidth : 1;
-  }
-  if (typeof config.radius === 'number') style.borderRadius = config.radius;
-  if (typeof config.opacity === 'number') style.opacity = config.opacity;
-  return style;
-}
-
-function convertBinding(
-  binding: LegacyBinding,
-): { target: string; binding: Binding } | null {
-  if (!binding.property || !isUuid(binding.tagId)) return null;
-  const target = binding.property.trim();
-  if (!/^[a-zA-Z_][a-zA-Z0-9_]{0,59}$/.test(target)) return null;
-  const config = asObject(binding.config ?? binding.transform);
-  const transform: BindingTransform = {};
-  for (const key of TRANSFORM_KEYS) {
-    if (config[key] !== undefined)
-      (transform as Record<string, unknown>)[key] = config[key];
-  }
-  const expression =
-    typeof binding.expression === 'string' && binding.expression
-      ? binding.expression
-      : typeof config.expression === 'string'
-        ? config.expression
-        : undefined;
-  const type = (binding.bindingType ?? 'READ').toUpperCase();
-  return {
-    target,
-    binding: {
-      tagId: binding.tagId,
-      mode:
-        type === 'WRITE' ? 'write' : type === 'TWO_WAY' ? 'readwrite' : 'read',
-      ...(Object.keys(transform).length ? { transform } : {}),
-      ...(expression ? { expression } : {}),
-    },
-  };
-}
-
-function convertAction(
-  action: LegacyAction,
-  fallbackId: string,
-): NodeAction | null {
-  const name = (action.action ?? action.type ?? '').trim().toUpperCase();
-  const type = ACTION_MAP[name];
-  // Only clicks exist in the document model; other events (load, value
-  // change...) stay in meta.legacyActions and run from the widget rows.
-  if (normalizeEventName(action.event) !== 'CLICK') return null;
-  const event = 'click';
-  if (!type) return null;
-  const config = asObject(action.config);
-  const result: NodeAction = {
-    id: action.id && isUuid(action.id) ? action.id : fallbackId,
-    event,
-    type,
-  };
-  if (action.target) result.target = action.target;
-  if (type === 'writeTag') {
-    const mode =
-      config.mode === 'toggle' || config.mode === 'increment'
-        ? config.mode
-        : 'set';
-    const value = config.value;
-    result.config = {
-      mode,
-      ...(typeof value === 'number' ||
-      typeof value === 'string' ||
-      typeof value === 'boolean'
-        ? { value }
-        : {}),
-    };
-    if (mode === 'set' && result.config.value === undefined) return null;
-  }
-  if (type === 'openPopup') {
-    // Parameterized popup: the tags it is opened with.
-    const tagMap = popupTagMapOf(config);
-    if (tagMap)
-      result.config = {
-        tagMap,
-        ...(typeof config.tagPrefix === 'string' && config.tagPrefix
-          ? { tagPrefix: config.tagPrefix }
-          : {}),
-      };
-  }
-  return result;
-}
-
-function createdTime(widget: LegacyWidget): number {
-  if (!widget.createdAt) return 0;
-  const time = new Date(widget.createdAt).getTime();
-  return Number.isFinite(time) ? time : 0;
 }
 
 export function convertLegacyScreen(
