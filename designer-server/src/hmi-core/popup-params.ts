@@ -16,7 +16,8 @@ export type PopupTagMap = Record<string, string>;
 export const MAX_POPUP_TAG_MAP = 200;
 /** Popups opened from parameterized popups are expanded this deep. */
 export const MAX_POPUP_PARAM_DEPTH = 3;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** Valid tag map of an action config (uuid → uuid, identity pairs dropped), or undefined. */
 export function popupTagMapOf(config: unknown): PopupTagMap | undefined {
@@ -27,7 +28,13 @@ export function popupTagMapOf(config: unknown): PopupTagMap | undefined {
   let count = 0;
   for (const [from, to] of Object.entries(raw as Record<string, unknown>)) {
     if (count >= MAX_POPUP_TAG_MAP) break;
-    if (typeof to !== 'string' || !UUID_RE.test(from) || !UUID_RE.test(to) || from === to) continue;
+    if (
+      typeof to !== 'string' ||
+      !UUID_RE.test(from) ||
+      !UUID_RE.test(to) ||
+      from === to
+    )
+      continue;
     map[from.toLowerCase()] = to.toLowerCase();
     count++;
   }
@@ -42,11 +49,14 @@ export function popupTagMapProblem(config: unknown): string | null {
   if (!config || typeof config !== 'object') return null;
   const raw = (config as { tagMap?: unknown }).tagMap;
   if (raw === undefined || raw === null) return null;
-  if (typeof raw !== 'object' || Array.isArray(raw)) return 'config.tagMap must be an object of tag ids';
+  if (typeof raw !== 'object' || Array.isArray(raw))
+    return 'config.tagMap must be an object of tag ids';
   const entries = Object.entries(raw as Record<string, unknown>);
-  if (entries.length > MAX_POPUP_TAG_MAP) return `config.tagMap may map at most ${MAX_POPUP_TAG_MAP} tags`;
+  if (entries.length > MAX_POPUP_TAG_MAP)
+    return `config.tagMap may map at most ${MAX_POPUP_TAG_MAP} tags`;
   for (const [from, to] of entries)
-    if (!UUID_RE.test(from) || typeof to !== 'string' || !UUID_RE.test(to)) return 'config.tagMap must map tag ids to tag ids';
+    if (!UUID_RE.test(from) || typeof to !== 'string' || !UUID_RE.test(to))
+      return 'config.tagMap must map tag ids to tag ids';
   return null;
 }
 
@@ -70,11 +80,17 @@ export function remapTagIds<T>(value: T, map: PopupTagMap | undefined): T {
   return changed ? (JSON.parse(next) as T) : value;
 }
 
-function descendants(rows: readonly LegacyWidget[], rootId: string): LegacyWidget[] {
+function descendants(
+  rows: readonly LegacyWidget[],
+  rootId: string,
+): LegacyWidget[] {
   const children = new Map<string, LegacyWidget[]>();
   for (const row of rows) {
     if (!row.parentWidgetId) continue;
-    children.set(row.parentWidgetId, [...(children.get(row.parentWidgetId) ?? []), row]);
+    children.set(row.parentWidgetId, [
+      ...(children.get(row.parentWidgetId) ?? []),
+      row,
+    ]);
   }
   const result: LegacyWidget[] = [];
   const seen = new Set<string>();
@@ -95,23 +111,36 @@ function descendants(rows: readonly LegacyWidget[], rootId: string): LegacyWidge
  * those). The copies keep their widget ids; they only exist to collect the
  * tags and write limits of what the runtime shows.
  */
-export function popupInstanceRows(rows: readonly LegacyWidget[]): LegacyWidget[] {
+export function popupInstanceRows(
+  rows: readonly LegacyWidget[],
+): LegacyWidget[] {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const result: LegacyWidget[] = [];
   const done = new Set<string>();
   let sources: readonly LegacyWidget[] = rows;
-  for (let depth = 0; depth < MAX_POPUP_PARAM_DEPTH && sources.length; depth++) {
+  for (
+    let depth = 0;
+    depth < MAX_POPUP_PARAM_DEPTH && sources.length;
+    depth++
+  ) {
     const next: LegacyWidget[] = [];
     for (const source of sources) {
       for (const action of source.actions ?? []) {
-        if ((action.action ?? action.type ?? '').trim().toUpperCase() !== 'OPEN_POPUP' || !action.target) continue;
+        if (
+          (action.action ?? action.type ?? '').trim().toUpperCase() !==
+            'OPEN_POPUP' ||
+          !action.target
+        )
+          continue;
         const popup = byId.get(action.target);
         const map = popupTagMapOf(action.config);
         if (!popup || popup.type.toUpperCase() !== 'POPUP' || !map) continue;
         const key = `${popup.id}:${JSON.stringify(map)}`;
         if (done.has(key)) continue;
         done.add(key);
-        const copies = descendants(rows, popup.id).map((row) => remapTagIds(row, map));
+        const copies = descendants(rows, popup.id).map((row) =>
+          remapTagIds(row, map),
+        );
         result.push(...copies);
         next.push(...copies);
       }
@@ -122,7 +151,10 @@ export function popupInstanceRows(rows: readonly LegacyWidget[]): LegacyWidget[]
 }
 
 /** Master (frame) screen of a screen config, or undefined. */
-export function masterScreenIdOf(config: unknown, screenId?: string): string | undefined {
+export function masterScreenIdOf(
+  config: unknown,
+  screenId?: string,
+): string | undefined {
   if (!config || typeof config !== 'object') return undefined;
   const id = (config as { masterScreenId?: unknown }).masterScreenId;
   return typeof id === 'string' && id && id !== screenId ? id : undefined;
@@ -135,7 +167,9 @@ export function masterScreenIdOf(config: unknown, screenId?: string): string | u
  */
 export function framePopupInstanceRows(
   screens: ReadonlyArray<{ id: string; config?: unknown }>,
-  widgetsByScreen: Readonly<Record<string, readonly LegacyWidget[] | undefined>>,
+  widgetsByScreen: Readonly<
+    Record<string, readonly LegacyWidget[] | undefined>
+  >,
 ): Record<string, LegacyWidget[]> {
   const result: Record<string, LegacyWidget[]> = {};
   for (const screen of screens) {

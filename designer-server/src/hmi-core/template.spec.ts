@@ -27,13 +27,23 @@ const manifest: ComponentManifest = {
 };
 
 function errors(source: string) {
-  return compileTemplate(source, { manifest }).issues.filter((issue) => issue.severity === 'error');
+  return compileTemplate(source, { manifest }).issues.filter(
+    (issue) => issue.severity === 'error',
+  );
 }
 
-function findAll(nodes: VNode[], predicate: (node: Exclude<VNode, string | { slot: string } | { primitive: string }>) => boolean) {
-  const found: Array<Exclude<VNode, string | { slot: string } | { primitive: string }>> = [];
+function findAll(
+  nodes: VNode[],
+  predicate: (
+    node: Exclude<VNode, string | { slot: string } | { primitive: string }>,
+  ) => boolean,
+) {
+  const found: Array<
+    Exclude<VNode, string | { slot: string } | { primitive: string }>
+  > = [];
   const visit = (node: VNode) => {
-    if (typeof node === 'string' || 'slot' in node || 'primitive' in node) return;
+    if (typeof node === 'string' || 'slot' in node || 'primitive' in node)
+      return;
     if (predicate(node)) found.push(node);
     node.children.forEach(visit);
   };
@@ -44,7 +54,9 @@ function findAll(nodes: VNode[], predicate: (node: Exclude<VNode, string | { slo
 describe('expressions', () => {
   it('evaluates arithmetic, comparisons and allow-listed functions', () => {
     expect(evaluateSource('1 + 2 * 3', {})).toBe(7);
-    expect(evaluateSource("props.a > 2 ? 'hi' : 'lo'", { props: { a: 3 } })).toBe('hi');
+    expect(
+      evaluateSource("props.a > 2 ? 'hi' : 'lo'", { props: { a: 3 } }),
+    ).toBe('hi');
     expect(evaluateSource('format(12.345, 1, "bar")', {})).toBe('12.3 bar');
     expect(evaluateSource('pct(5, 0, 10)', {})).toBe(50);
     expect(evaluateSource('props.missing.deep ?? 4', { props: {} })).toBe(4);
@@ -54,15 +66,23 @@ describe('expressions', () => {
     expect(() => parseExpression('props.constructor')).toThrow();
     expect(() => parseExpression("props['__proto__']")).toThrow();
     expect(() => parseExpression('alert(1)')).toThrow(/Unknown function/);
-    expect(() => parseExpression('props.label.toString()')).toThrow(/allow-listed/);
+    expect(() => parseExpression('props.label.toString()')).toThrow(
+      /allow-listed/,
+    );
     expect(() => parseExpression('a = 1')).toThrow();
-    expect(evaluateSource('props[k]', { props: {}, k: '__proto__' })).toBeUndefined();
+    expect(
+      evaluateSource('props[k]', { props: {}, k: '__proto__' }),
+    ).toBeUndefined();
   });
 });
 
 describe('template validation', () => {
   it('accepts valid markup with directives', () => {
-    expect(errors('<div class="a" fd-event="click" fd-class-on="props.running">{{ props.label }}</div>')).toEqual([]);
+    expect(
+      errors(
+        '<div class="a" fd-event="click" fd-class-on="props.running">{{ props.label }}</div>',
+      ),
+    ).toEqual([]);
   });
 
   it.each([
@@ -82,7 +102,10 @@ describe('template validation', () => {
     ['<div>unclosed', /not closed/],
     ['<div a=b>x</div>', /quoted/],
     ['<!DOCTYPE html><div/>', /not allowed/],
-    ['<div style="background:url(https://x.test/a.png)">a</div>', /asset policy/],
+    [
+      '<div style="background:url(https://x.test/a.png)">a</div>',
+      /asset policy/,
+    ],
   ])('rejects %s', (source, message) => {
     const found = errors(source);
     expect(found.length).toBeGreaterThan(0);
@@ -91,8 +114,12 @@ describe('template validation', () => {
 
   it('limits size and nesting', () => {
     const deep = `${'<div>'.repeat(40)}x${'</div>'.repeat(40)}`;
-    expect(errors(deep).some((issue) => /nested deeper/.test(issue.message))).toBe(true);
-    expect(errors(`<div>${'a'.repeat(70 * 1024)}</div>`)[0].message).toMatch(/exceeds/);
+    expect(
+      errors(deep).some((issue) => /nested deeper/.test(issue.message)),
+    ).toBe(true);
+    expect(errors(`<div>${'a'.repeat(70 * 1024)}</div>`)[0].message).toMatch(
+      /exceeds/,
+    );
   });
 });
 
@@ -103,17 +130,34 @@ describe('instantiation', () => {
 
   it('scopes template ids per instance and rewrites references', () => {
     const compiled = compileTemplate(source, { manifest });
-    expect(compiled.issues.filter((issue) => issue.severity === 'error')).toEqual([]);
-    const scope = { props: { label: 'P1', running: true, level: 50 }, quality: {}, size: { width: 10, height: 10 } };
-    const first = instantiateTemplate(compiled, { scope, domScope: 'n1' }).nodes;
-    const second = instantiateTemplate(compiled, { scope, domScope: 'n2' }).nodes;
-    const ids = (nodes: VNode[]) => findAll(nodes, (node) => Boolean(node.attrs.id)).map((node) => node.attrs.id);
+    expect(
+      compiled.issues.filter((issue) => issue.severity === 'error'),
+    ).toEqual([]);
+    const scope = {
+      props: { label: 'P1', running: true, level: 50 },
+      quality: {},
+      size: { width: 10, height: 10 },
+    };
+    const first = instantiateTemplate(compiled, {
+      scope,
+      domScope: 'n1',
+    }).nodes;
+    const second = instantiateTemplate(compiled, {
+      scope,
+      domScope: 'n2',
+    }).nodes;
+    const ids = (nodes: VNode[]) =>
+      findAll(nodes, (node) => Boolean(node.attrs.id)).map(
+        (node) => node.attrs.id,
+      );
     expect(ids(first)).toEqual(['n1-g', 'n1-c', 'n1-r']);
     expect(ids(second)).toEqual(['n2-g', 'n2-c', 'n2-r']);
     const rect = findAll(first, (node) => node.attrs.id === 'n1-r')[0];
     expect(rect.attrs.fill).toBe('url(#n1-g)');
     expect(rect.attrs['clip-path']).toBe('url(#n1-c)');
-    expect(findAll(first, (node) => node.tag === 'use')[0].attrs.href).toBe('#n1-r');
+    expect(findAll(first, (node) => node.tag === 'use')[0].attrs.href).toBe(
+      '#n1-r',
+    );
     const div = findAll(first, (node) => node.tag === 'div')[0];
     expect(div.className).toBe('on');
     expect(div.style).toEqual({ width: '50%' });
@@ -121,9 +165,16 @@ describe('instantiation', () => {
   });
 
   it('drops dynamic values outside the policy at render time', () => {
-    const compiled = compileTemplate('<img src="{{ props.label }}" alt="x"/><div fd-style-background="props.label">a</div>', { manifest });
+    const compiled = compileTemplate(
+      '<img src="{{ props.label }}" alt="x"/><div fd-style-background="props.label">a</div>',
+      { manifest },
+    );
     const result = instantiateTemplate(compiled, {
-      scope: { props: { label: 'javascript:alert(1)' }, quality: {}, size: { width: 1, height: 1 } },
+      scope: {
+        props: { label: 'javascript:alert(1)' },
+        quality: {},
+        size: { width: 1, height: 1 },
+      },
       domScope: 's',
     });
     const img = findAll(result.nodes, (node) => node.tag === 'img')[0];
@@ -133,19 +184,27 @@ describe('instantiation', () => {
 
   it('resolves asset urls through the asset map only', () => {
     const asset = 'asset:11111111-1111-4111-8111-111111111111';
-    const compiled = compileTemplate(`<img src="${asset}" alt="x"/>`, { manifest });
+    const compiled = compileTemplate(`<img src="${asset}" alt="x"/>`, {
+      manifest,
+    });
     const withMap = instantiateTemplate(compiled, {
       scope: { props: {}, quality: {}, size: { width: 1, height: 1 } },
       domScope: 's',
-      assetUrls: { '11111111-1111-4111-8111-111111111111': '/uploads/projects/p/a.webp' },
+      assetUrls: {
+        '11111111-1111-4111-8111-111111111111': '/uploads/projects/p/a.webp',
+      },
     });
-    expect(findAll(withMap.nodes, (node) => node.tag === 'img')[0].attrs.src).toBe('/uploads/projects/p/a.webp');
+    expect(
+      findAll(withMap.nodes, (node) => node.tag === 'img')[0].attrs.src,
+    ).toBe('/uploads/projects/p/a.webp');
   });
 });
 
 describe('css', () => {
   it('scopes selectors and keyframes to the definition', () => {
-    const parsed = parseCss(':host{display:block} .a:hover, svg > rect{fill:red} @keyframes spin{from{opacity:0}to{opacity:1}} .b{animation:spin 1s linear}');
+    const parsed = parseCss(
+      ':host{display:block} .a:hover, svg > rect{fill:red} @keyframes spin{from{opacity:0}to{opacity:1}} .b{animation:spin 1s linear}',
+    );
     expect(parsed.issues).toEqual([]);
     const css = scopeCss(parsed.statements, 'fdc-x');
     expect(css).toContain('.fdc-x{display:block}');
@@ -189,20 +248,36 @@ describe('url policy', () => {
 });
 
 describe('built-in catalog', () => {
-  it.each(BUILTIN_COMPONENTS.filter((record) => record.source.kind !== 'native').map((record) => [record.definitionId, record]))(
-    '%s validates and renders all states',
-    (_id, record) => {
-      const issues = validateComponentSource(record.source).filter((issue) => issue.severity === 'error');
-      expect(issues).toEqual([]);
-      for (const state of checkComponentRender(record.source)) expect(state).toMatchObject({ ok: true });
-      const compiled = compileComponent(record.definitionId, record.version, record.source);
-      expect(compiled.issues.filter((issue) => issue.severity === 'error')).toEqual([]);
-    },
-  );
+  it.each(
+    BUILTIN_COMPONENTS.filter((record) => record.source.kind !== 'native').map(
+      (record) => [record.definitionId, record],
+    ),
+  )('%s validates and renders all states', (_id, record) => {
+    const issues = validateComponentSource(record.source).filter(
+      (issue) => issue.severity === 'error',
+    );
+    expect(issues).toEqual([]);
+    for (const state of checkComponentRender(record.source))
+      expect(state).toMatchObject({ ok: true });
+    const compiled = compileComponent(
+      record.definitionId,
+      record.version,
+      record.source,
+    );
+    expect(
+      compiled.issues.filter((issue) => issue.severity === 'error'),
+    ).toEqual([]);
+  });
 
   it('rejects user-provided native components', () => {
-    const issues = validateComponentSource({ kind: 'native', nativeType: 'TEXT', manifest });
-    expect(issues.some((issue) => /provided by the application/.test(issue.message))).toBe(true);
+    const issues = validateComponentSource({
+      kind: 'native',
+      nativeType: 'TEXT',
+      manifest,
+    });
+    expect(
+      issues.some((issue) => /provided by the application/.test(issue.message)),
+    ).toBe(true);
   });
 
   it('reports render problems of AI-style widgets in edge states', () => {
@@ -213,6 +288,8 @@ describe('built-in catalog', () => {
       css: '',
     };
     const states = checkComponentRender(source);
-    expect(states.find((state) => state.name === 'default')).toMatchObject({ ok: false });
+    expect(states.find((state) => state.name === 'default')).toMatchObject({
+      ok: false,
+    });
   });
 });

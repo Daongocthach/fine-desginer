@@ -221,11 +221,19 @@ describe('MODEL_3D part clicks', () => {
         height: 300,
         config: { modelUrl: '/uploads/line.glb' },
         actions: [
-          { event: 'PART_CLICK', action: 'WRITE_TAG', target: TAG, config: { partKey: '0/1', mode: 'set', value: 1 } },
+          {
+            event: 'PART_CLICK',
+            action: 'WRITE_TAG',
+            target: TAG,
+            config: { partKey: '0/1', mode: 'set', value: 1 },
+          },
         ],
       },
     ];
-    const { document } = convertLegacyScreen({ id: SCREEN, width: 800, height: 600 }, widgets);
+    const { document } = convertLegacyScreen(
+      { id: SCREEN, width: 800, height: 600 },
+      widgets,
+    );
     expect(collectReferences(document.nodes).writableTagIds).toContain(TAG);
   });
 });
@@ -351,19 +359,35 @@ describe('status table cell bindings', () => {
           tagId: TAG,
           property: 'part_0_2_color',
           bindingType: 'READ',
-          config: { rules: [{ op: '==', value: 1, result: '#16a34a' }], defaultResult: '#94a3b8' },
+          config: {
+            rules: [{ op: '==', value: 1, result: '#16a34a' }],
+            defaultResult: '#94a3b8',
+          },
         },
-        { tagId: TAG, property: 'part_0_2_spin', bindingType: 'READ', config: { scale: 6 } },
+        {
+          tagId: TAG,
+          property: 'part_0_2_spin',
+          bindingType: 'READ',
+          config: { scale: 6 },
+        },
       ],
     };
-    const { document } = convertLegacyScreen({ id: SCREEN, width: 800, height: 600 }, [model]);
-    const errors = validateDocument(document, { resolver: createResolver() }).filter((issue) => issue.severity === 'error');
+    const { document } = convertLegacyScreen(
+      { id: SCREEN, width: 800, height: 600 },
+      [model],
+    );
+    const errors = validateDocument(document, {
+      resolver: createResolver(),
+    }).filter((issue) => issue.severity === 'error');
     expect(errors).toEqual([]);
     const node = document.nodes[model.id];
     expect(node.bindings?.part_0_2_color).toEqual({
       tagId: TAG,
       mode: 'read',
-      transform: { rules: [{ op: '==', value: 1, result: '#16a34a' }], defaultResult: '#94a3b8' },
+      transform: {
+        rules: [{ op: '==', value: 1, result: '#16a34a' }],
+        defaultResult: '#94a3b8',
+      },
     });
     expect(node.bindings?.part_0_2_spin?.transform).toEqual({ scale: 6 });
     expect(node.meta?.legacyBindings).toBeUndefined();

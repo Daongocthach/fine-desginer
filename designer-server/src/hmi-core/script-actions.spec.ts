@@ -39,12 +39,10 @@ describe('migrateLegacyScript (shared fixture)', () => {
   );
 
   it('turns onClick, onLoad and onChange widgets into 3 actions; a second run adds nothing', () => {
-    const widgets = fixture.widgets
-      .slice(0, 3)
-      .map((item) => ({
-        ...item.widget,
-        actions: [...(item.widget.actions ?? [])],
-      }));
+    const widgets = fixture.widgets.slice(0, 3).map((item) => ({
+      ...item.widget,
+      actions: [...(item.widget.actions ?? [])],
+    }));
     const first = widgets.map((widget) => migrateLegacyScript(widget));
     expect(
       first.flatMap((result) => result.added.map((action) => action.event)),

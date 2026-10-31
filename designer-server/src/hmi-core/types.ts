@@ -7,7 +7,8 @@
  */
 
 export type JsonPrimitive = string | number | boolean | null;
-export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
+export type JsonValue =
+  JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };
 
 export const SCREEN_DOCUMENT_SCHEMA_VERSION = 1 as const;
@@ -15,7 +16,8 @@ export const SCREEN_DOCUMENT_SCHEMA_VERSION = 1 as const;
 export type NodeId = string;
 
 /** Sizing of one axis. `fill` takes the remaining space, `hug` fits the content. */
-export type SizeSpec = { mode: 'fixed'; value: number } | { mode: 'fill' } | { mode: 'hug' };
+export type SizeSpec =
+  { mode: 'fixed'; value: number } | { mode: 'fill' } | { mode: 'hug' };
 
 export interface NodeSize {
   width: SizeSpec;
@@ -27,7 +29,8 @@ export interface NodeSize {
 }
 
 export type FlexAlign = 'start' | 'center' | 'end' | 'stretch';
-export type FlexJustify = 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
+export type FlexJustify =
+  'start' | 'center' | 'end' | 'between' | 'around' | 'evenly';
 
 export interface FreeLayout {
   mode: 'free';
@@ -96,7 +99,11 @@ export interface BindingTransform {
   max?: number;
   decimals?: number;
   invert?: boolean;
-  rules?: Array<{ op: '==' | '!=' | '>' | '>=' | '<' | '<='; value: JsonPrimitive; result: JsonPrimitive }>;
+  rules?: Array<{
+    op: '==' | '!=' | '>' | '>=' | '<' | '<=';
+    value: JsonPrimitive;
+    result: JsonPrimitive;
+  }>;
   defaultResult?: JsonPrimitive;
   format?: string;
   /** Legacy editor formula combining the bound tag (`value`) with `formulaTags` (runs before the rest). */
@@ -206,7 +213,8 @@ export interface ScreenDocument {
 export type ComponentKind = 'template' | 'composite' | 'native';
 export type ComponentVersionStatus = 'DRAFT' | 'PUBLISHED';
 
-export type PropType = 'string' | 'number' | 'boolean' | 'color' | 'enum' | 'json';
+export type PropType =
+  'string' | 'number' | 'boolean' | 'color' | 'enum' | 'json';
 
 export interface PropSpec {
   type: PropType;
@@ -290,7 +298,8 @@ export interface NativeComponentSource {
   nativeType: string;
 }
 
-export type ComponentSource = TemplateComponentSource | CompositeComponentSource | NativeComponentSource;
+export type ComponentSource =
+  TemplateComponentSource | CompositeComponentSource | NativeComponentSource;
 
 /** A resolved, immutable (published) or draft version of a definition. */
 export interface ComponentVersionRecord {
@@ -309,7 +318,9 @@ export function componentKey(ref: ComponentRef): string {
 }
 
 /** Resolves component versions; must return undefined for unknown refs. */
-export type ComponentResolver = (ref: ComponentRef) => ComponentVersionRecord | undefined;
+export type ComponentResolver = (
+  ref: ComponentRef,
+) => ComponentVersionRecord | undefined;
 
 export interface Issue {
   path: string;

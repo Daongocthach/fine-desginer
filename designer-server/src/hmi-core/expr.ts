@@ -27,7 +27,13 @@ export class ExprError extends Error {
 export const MAX_EXPRESSION_LENGTH = 500;
 const MAX_DEPTH = 24;
 const MAX_STEPS = 2000;
-const FORBIDDEN_KEYS = new Set(['__proto__', 'prototype', 'constructor', '__defineGetter__', '__lookupGetter__']);
+const FORBIDDEN_KEYS = new Set([
+  '__proto__',
+  'prototype',
+  'constructor',
+  '__defineGetter__',
+  '__lookupGetter__',
+]);
 
 type Token =
   | { k: 'num'; v: number }
@@ -36,7 +42,33 @@ type Token =
   | { k: 'op'; v: string }
   | { k: 'eof' };
 
-const OPERATORS = ['===', '!==', '==', '!=', '<=', '>=', '&&', '||', '??', '<', '>', '+', '-', '*', '/', '%', '!', '?', ':', '.', ',', '(', ')', '[', ']'];
+const OPERATORS = [
+  '===',
+  '!==',
+  '==',
+  '!=',
+  '<=',
+  '>=',
+  '&&',
+  '||',
+  '??',
+  '<',
+  '>',
+  '+',
+  '-',
+  '*',
+  '/',
+  '%',
+  '!',
+  '?',
+  ':',
+  '.',
+  ',',
+  '(',
+  ')',
+  '[',
+  ']',
+];
 
 function tokenize(source: string): Token[] {
   const tokens: Token[] = [];
@@ -47,14 +79,22 @@ function tokenize(source: string): Token[] {
       i += 1;
       continue;
     }
-    if ((ch >= '0' && ch <= '9') || (ch === '.' && source[i + 1] >= '0' && source[i + 1] <= '9')) {
+    if (
+      (ch >= '0' && ch <= '9') ||
+      (ch === '.' && source[i + 1] >= '0' && source[i + 1] <= '9')
+    ) {
       let j = i;
       while (j < source.length && /[0-9.eE]/.test(source[j])) {
-        if ((source[j] === 'e' || source[j] === 'E') && (source[j + 1] === '-' || source[j + 1] === '+')) j += 1;
+        if (
+          (source[j] === 'e' || source[j] === 'E') &&
+          (source[j + 1] === '-' || source[j + 1] === '+')
+        )
+          j += 1;
         j += 1;
       }
       const value = Number(source.slice(i, j));
-      if (!Number.isFinite(value)) throw new ExprError(`Invalid number at ${i}`);
+      if (!Number.isFinite(value))
+        throw new ExprError(`Invalid number at ${i}`);
       tokens.push({ k: 'num', v: value });
       i = j;
       continue;
@@ -114,7 +154,10 @@ const BINARY_PRECEDENCE: Record<string, number> = {
 };
 
 /** Allow-listed functions. All are pure and total (never throw on bad input). */
-export const EXPRESSION_FUNCTIONS: Record<string, (...args: unknown[]) => unknown> = {
+export const EXPRESSION_FUNCTIONS: Record<
+  string,
+  (...args: unknown[]) => unknown
+> = {
   round: (x, d) => {
     const n = num(x);
     const digits = clampInt(d, 0, 10, 0);
@@ -148,8 +191,10 @@ export const EXPRESSION_FUNCTIONS: Record<string, (...args: unknown[]) => unknow
     return Math.min(100, Math.max(0, ((num(x) - a) / (b - a)) * 100));
   },
   if: (c, a, b) => (truthy(c) ? a : b),
-  concat: (...xs) => xs.map((x) => (x === null || x === undefined ? '' : String(x))).join(''),
-  str: (x) => (x === null || x === undefined ? '' : typeof x === 'object' ? '' : String(x)),
+  concat: (...xs) =>
+    xs.map((x) => (x === null || x === undefined ? '' : String(x))).join(''),
+  str: (x) =>
+    x === null || x === undefined ? '' : typeof x === 'object' ? '' : String(x),
   num: (x) => num(x),
   bool: (x) => truthy(x),
   upper: (x) => str(x).toUpperCase(),
@@ -158,13 +203,17 @@ export const EXPRESSION_FUNCTIONS: Record<string, (...args: unknown[]) => unknow
   /** Number formatted with decimals and an optional unit: format(12.345, 1, 'bar') → "12.3 bar". */
   format: (x, d, unit) => {
     const n = Number(x);
-    if (x === null || x === undefined || x === '' || !Number.isFinite(n)) return '—';
+    if (x === null || x === undefined || x === '' || !Number.isFinite(n))
+      return '—';
     const text = n.toFixed(clampInt(d, 0, 10, 0));
-    return unit === undefined || unit === null || unit === '' ? text : `${text} ${str(unit)}`;
+    return unit === undefined || unit === null || unit === ''
+      ? text
+      : `${text} ${str(unit)}`;
   },
   /** Picks a value by key from alternating key/value arguments: pick(state, 'run', '#0f0', 'stop', '#999', fallback). */
   pick: (key, ...pairs) => {
-    for (let i = 0; i + 1 < pairs.length; i += 2) if (looseEquals(key, pairs[i])) return pairs[i + 1];
+    for (let i = 0; i + 1 < pairs.length; i += 2)
+      if (looseEquals(key, pairs[i])) return pairs[i + 1];
     return pairs.length % 2 === 1 ? pairs[pairs.length - 1] : null;
   },
   isGood: (q) => q === 'good',
@@ -181,11 +230,19 @@ function num(x: unknown): number {
 }
 
 function str(x: unknown): string {
-  return x === null || x === undefined || typeof x === 'object' ? '' : String(x);
+  return x === null || x === undefined || typeof x === 'object'
+    ? ''
+    : String(x);
 }
 
-function clampInt(x: unknown, lo: number, hi: number, fallback: number): number {
-  const n = typeof x === 'number' && Number.isFinite(x) ? Math.trunc(x) : fallback;
+function clampInt(
+  x: unknown,
+  lo: number,
+  hi: number,
+  fallback: number,
+): number {
+  const n =
+    typeof x === 'number' && Number.isFinite(x) ? Math.trunc(x) : fallback;
   return Math.min(hi, Math.max(lo, n));
 }
 
@@ -197,9 +254,15 @@ export function truthy(x: unknown): boolean {
 function looseEquals(a: unknown, b: unknown): boolean {
   if (typeof a === 'boolean' && typeof b === 'number') return Number(a) === b;
   if (typeof b === 'boolean' && typeof a === 'number') return a === Number(b);
-  if (typeof a === 'string' && typeof b === 'number') return a.trim() !== '' && Number(a) === b;
-  if (typeof b === 'string' && typeof a === 'number') return b.trim() !== '' && Number(b) === a;
-  return a === b || (a === null && b === undefined) || (a === undefined && b === null);
+  if (typeof a === 'string' && typeof b === 'number')
+    return a.trim() !== '' && Number(a) === b;
+  if (typeof b === 'string' && typeof a === 'number')
+    return b.trim() !== '' && Number(b) === a;
+  return (
+    a === b ||
+    (a === null && b === undefined) ||
+    (a === undefined && b === null)
+  );
 }
 
 class Parser {
@@ -208,7 +271,8 @@ class Parser {
 
   parse(): ExprNode {
     const node = this.expression(0, 0);
-    if (this.peek().k !== 'eof') throw new ExprError('Unexpected token after expression');
+    if (this.peek().k !== 'eof')
+      throw new ExprError('Unexpected token after expression');
     return node;
   }
 
@@ -231,7 +295,8 @@ class Parser {
   }
 
   private expression(minPrecedence: number, depth: number): ExprNode {
-    if (depth > MAX_DEPTH) throw new ExprError('Expression is nested too deeply');
+    if (depth > MAX_DEPTH)
+      throw new ExprError('Expression is nested too deeply');
     let left = this.unary(depth + 1);
     for (;;) {
       const token = this.peek();
@@ -254,9 +319,13 @@ class Parser {
   }
 
   private unary(depth: number): ExprNode {
-    if (depth > MAX_DEPTH) throw new ExprError('Expression is nested too deeply');
+    if (depth > MAX_DEPTH)
+      throw new ExprError('Expression is nested too deeply');
     const token = this.peek();
-    if (token.k === 'op' && (token.v === '!' || token.v === '-' || token.v === '+')) {
+    if (
+      token.k === 'op' &&
+      (token.v === '!' || token.v === '-' || token.v === '+')
+    ) {
       this.pos += 1;
       return { t: 'un', op: token.v, a: this.unary(depth + 1) };
     }
@@ -270,9 +339,12 @@ class Parser {
     if (token.k === 'id') {
       if (token.v === 'true') return { t: 'lit', v: true };
       if (token.v === 'false') return { t: 'lit', v: false };
-      if (token.v === 'null' || token.v === 'undefined') return { t: 'lit', v: null };
+      if (token.v === 'null' || token.v === 'undefined')
+        return { t: 'lit', v: null };
       if (this.isOp('(')) {
-        if (!Object.prototype.hasOwnProperty.call(EXPRESSION_FUNCTIONS, token.v))
+        if (
+          !Object.prototype.hasOwnProperty.call(EXPRESSION_FUNCTIONS, token.v)
+        )
           throw new ExprError(`Unknown function "${token.v}"`);
         this.pos += 1;
         const args: ExprNode[] = [];
@@ -290,7 +362,8 @@ class Parser {
         if (args.length > 16) throw new ExprError('Too many arguments');
         return { t: 'call', fn: token.v, args };
       }
-      if (FORBIDDEN_KEYS.has(token.v)) throw new ExprError(`Forbidden identifier "${token.v}"`);
+      if (FORBIDDEN_KEYS.has(token.v))
+        throw new ExprError(`Forbidden identifier "${token.v}"`);
       return { t: 'id', name: token.v };
     }
     if (token.k === 'op' && token.v === '(') {
@@ -308,7 +381,8 @@ class Parser {
         this.pos += 1;
         const name = this.next();
         if (name.k !== 'id') throw new ExprError('Expected property name');
-        if (FORBIDDEN_KEYS.has(name.v)) throw new ExprError(`Forbidden property "${name.v}"`);
+        if (FORBIDDEN_KEYS.has(name.v))
+          throw new ExprError(`Forbidden property "${name.v}"`);
         current = { t: 'mem', obj: current, key: { t: 'lit', v: name.v } };
         continue;
       }
@@ -316,12 +390,17 @@ class Parser {
         this.pos += 1;
         const key = this.expression(0, depth + 1);
         this.expect(']');
-        if (key.t === 'lit' && typeof key.v === 'string' && FORBIDDEN_KEYS.has(key.v))
+        if (
+          key.t === 'lit' &&
+          typeof key.v === 'string' &&
+          FORBIDDEN_KEYS.has(key.v)
+        )
           throw new ExprError(`Forbidden property "${key.v}"`);
         current = { t: 'mem', obj: current, key };
         continue;
       }
-      if (this.isOp('(')) throw new ExprError('Only allow-listed functions can be called');
+      if (this.isOp('('))
+        throw new ExprError('Only allow-listed functions can be called');
       return current;
     }
   }
@@ -331,8 +410,12 @@ const parseCache = new Map<string, ExprNode>();
 
 /** Parses an expression; throws ExprError for invalid or disallowed syntax. */
 export function parseExpression(source: string): ExprNode {
-  if (typeof source !== 'string') throw new ExprError('Expression must be a string');
-  if (source.length > MAX_EXPRESSION_LENGTH) throw new ExprError(`Expression exceeds ${MAX_EXPRESSION_LENGTH} characters`);
+  if (typeof source !== 'string')
+    throw new ExprError('Expression must be a string');
+  if (source.length > MAX_EXPRESSION_LENGTH)
+    throw new ExprError(
+      `Expression exceeds ${MAX_EXPRESSION_LENGTH} characters`,
+    );
   const cached = parseCache.get(source);
   if (cached) return cached;
   const node = new Parser(tokenize(source)).parse();
@@ -342,7 +425,10 @@ export function parseExpression(source: string): ExprNode {
 }
 
 /** Root identifiers an expression reads (e.g. `props`, `value`). */
-export function expressionRoots(node: ExprNode, into: Set<string> = new Set()): Set<string> {
+export function expressionRoots(
+  node: ExprNode,
+  into: Set<string> = new Set(),
+): Set<string> {
   switch (node.t) {
     case 'id':
       into.add(node.name);
@@ -373,8 +459,17 @@ export function expressionRoots(node: ExprNode, into: Set<string> = new Set()): 
 }
 
 /** `props.x` member names read by the expression (first level only). */
-export function expressionMembers(node: ExprNode, root: string, into: Set<string> = new Set()): Set<string> {
-  if (node.t === 'mem' && node.obj.t === 'id' && node.obj.name === root && node.key.t === 'lit') {
+export function expressionMembers(
+  node: ExprNode,
+  root: string,
+  into: Set<string> = new Set(),
+): Set<string> {
+  if (
+    node.t === 'mem' &&
+    node.obj.t === 'id' &&
+    node.obj.name === root &&
+    node.key.t === 'lit'
+  ) {
     into.add(String(node.key.v));
   }
   switch (node.t) {
@@ -413,12 +508,17 @@ function readMember(object: unknown, key: unknown): unknown {
   if (Array.isArray(object)) {
     if (name === 'length') return object.length;
     const index = Number(name);
-    return Number.isInteger(index) && index >= 0 && index < object.length ? object[index] : undefined;
+    return Number.isInteger(index) && index >= 0 && index < object.length
+      ? object[index]
+      : undefined;
   }
-  if (typeof object === 'string') return name === 'length' ? object.length : undefined;
+  if (typeof object === 'string')
+    return name === 'length' ? object.length : undefined;
   if (typeof object !== 'object') return undefined;
   // Own enumerable data properties only.
-  return Object.prototype.hasOwnProperty.call(object, name) ? (object as Record<string, unknown>)[name] : undefined;
+  return Object.prototype.hasOwnProperty.call(object, name)
+    ? (object as Record<string, unknown>)[name]
+    : undefined;
 }
 
 /**
@@ -430,19 +530,24 @@ export function evaluate(node: ExprNode, scope: ExprScope): unknown {
   let steps = 0;
   const visit = (current: ExprNode): unknown => {
     steps += 1;
-    if (steps > MAX_STEPS) throw new ExprError('Expression evaluation limit exceeded');
+    if (steps > MAX_STEPS)
+      throw new ExprError('Expression evaluation limit exceeded');
     switch (current.t) {
       case 'lit':
         return current.v;
       case 'id':
-        return Object.prototype.hasOwnProperty.call(scope, current.name) ? scope[current.name] : undefined;
+        return Object.prototype.hasOwnProperty.call(scope, current.name)
+          ? scope[current.name]
+          : undefined;
       case 'mem':
         return readMember(visit(current.obj), visit(current.key));
       case 'call': {
         const fn = EXPRESSION_FUNCTIONS[current.fn];
         if (current.fn === 'if') {
           // Short-circuit like a ternary.
-          return truthy(visit(current.args[0])) ? visit(current.args[1]) : visit(current.args[2]);
+          return truthy(visit(current.args[0]))
+            ? visit(current.args[1])
+            : visit(current.args[2]);
         }
         return fn(...current.args.map(visit));
       }
@@ -469,7 +574,9 @@ export function evaluate(node: ExprNode, scope: ExprScope): unknown {
         const b = visit(current.b);
         switch (current.op) {
           case '+':
-            return typeof a === 'string' || typeof b === 'string' ? `${str(a)}${str(b)}` : num(a) + num(b);
+            return typeof a === 'string' || typeof b === 'string'
+              ? `${str(a)}${str(b)}`
+              : num(a) + num(b);
           case '-':
             return num(a) - num(b);
           case '*':
@@ -504,12 +611,17 @@ export function evaluate(node: ExprNode, scope: ExprScope): unknown {
 }
 
 function compare(a: unknown, b: unknown): number {
-  if (typeof a === 'string' && typeof b === 'string') return a < b ? -1 : a > b ? 1 : 0;
+  if (typeof a === 'string' && typeof b === 'string')
+    return a < b ? -1 : a > b ? 1 : 0;
   return num(a) - num(b);
 }
 
 /** Parses and evaluates; returns `fallback` when the expression is invalid. */
-export function evaluateSource(source: string, scope: ExprScope, fallback: unknown = undefined): unknown {
+export function evaluateSource(
+  source: string,
+  scope: ExprScope,
+  fallback: unknown = undefined,
+): unknown {
   try {
     return evaluate(parseExpression(source), scope);
   } catch {
@@ -518,7 +630,10 @@ export function evaluateSource(source: string, scope: ExprScope, fallback: unkno
 }
 
 /** Validates syntax and allowed roots. Returns an error message or null. */
-export function checkExpression(source: string, allowedRoots: readonly string[]): string | null {
+export function checkExpression(
+  source: string,
+  allowedRoots: readonly string[],
+): string | null {
   try {
     const node = parseExpression(source);
     for (const root of expressionRoots(node)) {

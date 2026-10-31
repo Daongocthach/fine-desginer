@@ -16,9 +16,22 @@ import { migrateRetiredEquipment } from './retired-equipment';
  */
 import { legacyComponentRef, LEGACY_NATIVE_TYPES } from './builtins';
 import { createDocument, isUuid } from './document';
-import { migrateLegacyScript, normalizeEventName, sortActions } from './script-actions';
+import {
+  migrateLegacyScript,
+  normalizeEventName,
+  sortActions,
+} from './script-actions';
 import { popupTagMapOf } from './popup-params';
-import type { Binding, BindingTransform, CompositeComponentSource, DocNode, JsonObject, JsonValue, NodeAction, ScreenDocument } from './types';
+import type {
+  Binding,
+  BindingTransform,
+  CompositeComponentSource,
+  DocNode,
+  JsonObject,
+  JsonValue,
+  NodeAction,
+  ScreenDocument,
+} from './types';
 
 export interface LegacyBinding {
   id?: string;
@@ -68,7 +81,16 @@ export interface LegacyScreen {
 
 export interface ConversionWarning {
   widgetId?: string;
-  code: 'UNKNOWN_TYPE' | 'CUSTOM_CODE' | 'ORPHAN' | 'CYCLE' | 'NON_CONTAINER_PARENT' | 'BINDING_KEPT_IN_META' | 'ACTION_KEPT_IN_META' | 'PANEL_TITLE' | 'INVALID_GEOMETRY';
+  code:
+    | 'UNKNOWN_TYPE'
+    | 'CUSTOM_CODE'
+    | 'ORPHAN'
+    | 'CYCLE'
+    | 'NON_CONTAINER_PARENT'
+    | 'BINDING_KEPT_IN_META'
+    | 'ACTION_KEPT_IN_META'
+    | 'PANEL_TITLE'
+    | 'INVALID_GEOMETRY';
   message: string;
 }
 
@@ -83,8 +105,27 @@ export interface ConversionReport {
   warnings: ConversionWarning[];
 }
 
-const CONTAINER_TYPES = new Set(['GROUP', 'PANEL', 'FRAME', 'CONTAINER', 'POPUP']);
-const TRANSFORM_KEYS = ['multiplier', 'scale', 'offset', 'min', 'max', 'decimals', 'invert', 'rules', 'defaultResult', 'format', 'formula', 'formulaTags'] as const;
+const CONTAINER_TYPES = new Set([
+  'GROUP',
+  'PANEL',
+  'FRAME',
+  'CONTAINER',
+  'POPUP',
+]);
+const TRANSFORM_KEYS = [
+  'multiplier',
+  'scale',
+  'offset',
+  'min',
+  'max',
+  'decimals',
+  'invert',
+  'rules',
+  'defaultResult',
+  'format',
+  'formula',
+  'formulaTags',
+] as const;
 const ACTION_MAP: Record<string, NodeAction['type']> = {
   NAVIGATE_SCREEN: 'navigate',
   OPEN_POPUP: 'openPopup',
@@ -93,7 +134,9 @@ const ACTION_MAP: Record<string, NodeAction['type']> = {
 };
 
 function asObject(value: unknown): JsonObject {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (JSON.parse(JSON.stringify(value)) as JsonObject) : {};
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (JSON.parse(JSON.stringify(value)) as JsonObject)
+    : {};
 }
 
 function finite(value: unknown, fallback: number): number {
@@ -102,40 +145,54 @@ function finite(value: unknown, fallback: number): number {
 
 function containerStyle(config: JsonObject): Record<string, string | number> {
   const style: Record<string, string | number> = {};
-  if (typeof config.background === 'string') style.background = config.background;
+  if (typeof config.background === 'string')
+    style.background = config.background;
   if (typeof config.borderColor === 'string') {
     style.borderColor = config.borderColor;
     style.borderStyle = 'solid';
-    style.borderWidth = typeof config.borderWidth === 'number' ? config.borderWidth : 1;
+    style.borderWidth =
+      typeof config.borderWidth === 'number' ? config.borderWidth : 1;
   }
   if (typeof config.radius === 'number') style.borderRadius = config.radius;
   if (typeof config.opacity === 'number') style.opacity = config.opacity;
   return style;
 }
 
-function convertBinding(binding: LegacyBinding): { target: string; binding: Binding } | null {
+function convertBinding(
+  binding: LegacyBinding,
+): { target: string; binding: Binding } | null {
   if (!binding.property || !isUuid(binding.tagId)) return null;
   const target = binding.property.trim();
   if (!/^[a-zA-Z_][a-zA-Z0-9_]{0,59}$/.test(target)) return null;
   const config = asObject(binding.config ?? binding.transform);
   const transform: BindingTransform = {};
   for (const key of TRANSFORM_KEYS) {
-    if (config[key] !== undefined) (transform as Record<string, unknown>)[key] = config[key];
+    if (config[key] !== undefined)
+      (transform as Record<string, unknown>)[key] = config[key];
   }
-  const expression = typeof binding.expression === 'string' && binding.expression ? binding.expression : typeof config.expression === 'string' ? config.expression : undefined;
+  const expression =
+    typeof binding.expression === 'string' && binding.expression
+      ? binding.expression
+      : typeof config.expression === 'string'
+        ? config.expression
+        : undefined;
   const type = (binding.bindingType ?? 'READ').toUpperCase();
   return {
     target,
     binding: {
       tagId: binding.tagId,
-      mode: type === 'WRITE' ? 'write' : type === 'TWO_WAY' ? 'readwrite' : 'read',
+      mode:
+        type === 'WRITE' ? 'write' : type === 'TWO_WAY' ? 'readwrite' : 'read',
       ...(Object.keys(transform).length ? { transform } : {}),
       ...(expression ? { expression } : {}),
     },
   };
 }
 
-function convertAction(action: LegacyAction, fallbackId: string): NodeAction | null {
+function convertAction(
+  action: LegacyAction,
+  fallbackId: string,
+): NodeAction | null {
   const name = (action.action ?? action.type ?? '').trim().toUpperCase();
   const type = ACTION_MAP[name];
   // Only clicks exist in the document model; other events (load, value
@@ -144,18 +201,38 @@ function convertAction(action: LegacyAction, fallbackId: string): NodeAction | n
   const event = 'click';
   if (!type) return null;
   const config = asObject(action.config);
-  const result: NodeAction = { id: action.id && isUuid(action.id) ? action.id : fallbackId, event, type };
+  const result: NodeAction = {
+    id: action.id && isUuid(action.id) ? action.id : fallbackId,
+    event,
+    type,
+  };
   if (action.target) result.target = action.target;
   if (type === 'writeTag') {
-    const mode = config.mode === 'toggle' || config.mode === 'increment' ? config.mode : 'set';
+    const mode =
+      config.mode === 'toggle' || config.mode === 'increment'
+        ? config.mode
+        : 'set';
     const value = config.value;
-    result.config = { mode, ...(typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? { value } : {}) };
+    result.config = {
+      mode,
+      ...(typeof value === 'number' ||
+      typeof value === 'string' ||
+      typeof value === 'boolean'
+        ? { value }
+        : {}),
+    };
     if (mode === 'set' && result.config.value === undefined) return null;
   }
   if (type === 'openPopup') {
     // Parameterized popup: the tags it is opened with.
     const tagMap = popupTagMapOf(config);
-    if (tagMap) result.config = { tagMap, ...(typeof config.tagPrefix === 'string' && config.tagPrefix ? { tagPrefix: config.tagPrefix } : {}) };
+    if (tagMap)
+      result.config = {
+        tagMap,
+        ...(typeof config.tagPrefix === 'string' && config.tagPrefix
+          ? { tagPrefix: config.tagPrefix }
+          : {}),
+      };
   }
   return result;
 }
@@ -166,7 +243,11 @@ function createdTime(widget: LegacyWidget): number {
   return Number.isFinite(time) ? time : 0;
 }
 
-export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly LegacyWidget[], idFactory?: () => string): { document: ScreenDocument; report: ConversionReport } {
+export function convertLegacyScreen(
+  screen: LegacyScreen,
+  widgets: readonly LegacyWidget[],
+  idFactory?: () => string,
+): { document: ScreenDocument; report: ConversionReport } {
   const report: ConversionReport = {
     screenId: screen.id,
     widgets: widgets.length,
@@ -180,15 +261,24 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
   const rootId = idFactory ? idFactory() : `root-${screen.id}`;
   const document = createDocument(
     {
-      width: Math.max(1, Math.min(16384, Math.round(finite(screen.width, 1920)))),
-      height: Math.max(1, Math.min(16384, Math.round(finite(screen.height, 1080)))),
+      width: Math.max(
+        1,
+        Math.min(16384, Math.round(finite(screen.width, 1920))),
+      ),
+      height: Math.max(
+        1,
+        Math.min(16384, Math.round(finite(screen.height, 1080))),
+      ),
       ...(screen.background ? { background: screen.background } : {}),
     },
     rootId,
   );
-  widgets = widgets.map((widget) => migrateRetiredEquipment({ ...widget, config: asObject(widget.config) }));
+  widgets = widgets.map((widget) =>
+    migrateRetiredEquipment({ ...widget, config: asObject(widget.config) }),
+  );
   const byId = new Map(widgets.map((widget) => [widget.id, widget]));
-  const isContainer = (widget: LegacyWidget | undefined) => Boolean(widget && CONTAINER_TYPES.has(widget.type.toUpperCase()));
+  const isContainer = (widget: LegacyWidget | undefined) =>
+    Boolean(widget && CONTAINER_TYPES.has(widget.type.toUpperCase()));
 
   // Effective parent: nearest existing container ancestor (legacy data can point at
   // missing widgets, form cycles, or nest inside non-container widgets).
@@ -199,17 +289,29 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
     while (parentId) {
       const parent = byId.get(parentId);
       if (!parent) {
-        report.warnings.push({ widgetId: widget.id, code: 'ORPHAN', message: `Parent ${parentId} does not exist; moved to the screen` });
+        report.warnings.push({
+          widgetId: widget.id,
+          code: 'ORPHAN',
+          message: `Parent ${parentId} does not exist; moved to the screen`,
+        });
         parentId = null;
         break;
       }
       if (seen.has(parentId)) {
-        report.warnings.push({ widgetId: widget.id, code: 'CYCLE', message: 'Parent chain forms a cycle; moved to the screen' });
+        report.warnings.push({
+          widgetId: widget.id,
+          code: 'CYCLE',
+          message: 'Parent chain forms a cycle; moved to the screen',
+        });
         parentId = null;
         break;
       }
       if (isContainer(parent)) break;
-      report.warnings.push({ widgetId: widget.id, code: 'NON_CONTAINER_PARENT', message: `Parent ${parent.type} is not a container; attached to the nearest container` });
+      report.warnings.push({
+        widgetId: widget.id,
+        code: 'NON_CONTAINER_PARENT',
+        message: `Parent ${parent.type} is not a container; attached to the nearest container`,
+      });
       seen.add(parentId);
       parentId = parent.parentWidgetId ?? null;
     }
@@ -225,33 +327,62 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
   }
   const indexOf = new Map(widgets.map((widget, index) => [widget.id, index]));
   for (const list of childrenOf.values()) {
-    list.sort((a, b) => finite(a.zIndex, 0) - finite(b.zIndex, 0) || createdTime(a) - createdTime(b) || indexOf.get(a.id)! - indexOf.get(b.id)!);
+    list.sort(
+      (a, b) =>
+        finite(a.zIndex, 0) - finite(b.zIndex, 0) ||
+        createdTime(a) - createdTime(b) ||
+        indexOf.get(a.id)! - indexOf.get(b.id)!,
+    );
   }
 
   for (const widget of widgets) {
     const type = widget.type.trim().toUpperCase();
     // Legacy script keys become RUN_SCRIPT actions (kept in meta.legacyActions below).
-    const scriptMigration = migrateLegacyScript<LegacyAction>({ type, config: widget.config, actions: widget.actions });
+    const scriptMigration = migrateLegacyScript<LegacyAction>({
+      type,
+      config: widget.config,
+      actions: widget.actions,
+    });
     const config = asObject(scriptMigration.config);
-    const widgetActions = sortActions([...(widget.actions ?? []), ...scriptMigration.added]);
+    const widgetActions = sortActions([
+      ...(widget.actions ?? []),
+      ...scriptMigration.added,
+    ]);
     const parentId = parentOf.get(widget.id);
     const parent = parentId ? byId.get(parentId) : undefined;
     const width = finite(widget.width, 100);
     const height = finite(widget.height, 100);
-    if (width <= 0 || height <= 0) report.warnings.push({ widgetId: widget.id, code: 'INVALID_GEOMETRY', message: 'Non-positive size replaced by 1' });
+    if (width <= 0 || height <= 0)
+      report.warnings.push({
+        widgetId: widget.id,
+        code: 'INVALID_GEOMETRY',
+        message: 'Non-positive size replaced by 1',
+      });
     const rotation = finite(widget.rotation, 0) % 360;
-    const meta: JsonObject = { legacyType: widget.type, legacyZ: finite(widget.zIndex, 0) };
+    const meta: JsonObject = {
+      legacyType: widget.type,
+      legacyZ: finite(widget.zIndex, 0),
+    };
     const node: DocNode = {
       id: widget.id,
       name: (widget.name ?? '').trim() || type,
       type: 'component',
       placement: {
         kind: 'free',
-        x: Math.round((finite(widget.x, 0) - (parent ? finite(parent.x, 0) : 0)) * 100) / 100,
-        y: Math.round((finite(widget.y, 0) - (parent ? finite(parent.y, 0) : 0)) * 100) / 100,
+        x:
+          Math.round(
+            (finite(widget.x, 0) - (parent ? finite(parent.x, 0) : 0)) * 100,
+          ) / 100,
+        y:
+          Math.round(
+            (finite(widget.y, 0) - (parent ? finite(parent.y, 0) : 0)) * 100,
+          ) / 100,
         ...(rotation ? { rotation } : {}),
       },
-      size: { width: { mode: 'fixed', value: Math.max(1, width) }, height: { mode: 'fixed', value: Math.max(1, height) } },
+      size: {
+        width: { mode: 'fixed', value: Math.max(1, width) },
+        height: { mode: 'fixed', value: Math.max(1, height) },
+      },
     };
     if (widget.visible === false && type !== 'POPUP') node.visible = false;
     if (widget.locked) node.locked = true;
@@ -265,24 +396,39 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
       if (Object.keys(style).length) node.style = style;
       if (type === 'POPUP') {
         node.variant = 'popup';
-        if (parentId) report.warnings.push({ widgetId: widget.id, code: 'NON_CONTAINER_PARENT', message: 'Popup moved to the screen level' });
+        if (parentId)
+          report.warnings.push({
+            widgetId: widget.id,
+            code: 'NON_CONTAINER_PARENT',
+            message: 'Popup moved to the screen level',
+          });
       }
       if (Object.keys(config).length) meta.legacyConfig = config;
       if (type === 'PANEL' && (config.title || config.text))
-        report.warnings.push({ widgetId: widget.id, code: 'PANEL_TITLE', message: 'Panel title kept in meta.legacyConfig; add a Text node to show it' });
+        report.warnings.push({
+          widgetId: widget.id,
+          code: 'PANEL_TITLE',
+          message:
+            'Panel title kept in meta.legacyConfig; add a Text node to show it',
+        });
     } else {
       node.component = legacyComponentRef(type);
       node.props = config;
       if (!(LEGACY_NATIVE_TYPES as readonly string[]).includes(type)) {
         report.unknownTypes.push(type);
-        report.warnings.push({ widgetId: widget.id, code: 'UNKNOWN_TYPE', message: `Unknown widget type ${type}; kept with its raw config` });
+        report.warnings.push({
+          widgetId: widget.id,
+          code: 'UNKNOWN_TYPE',
+          message: `Unknown widget type ${type}; kept with its raw config`,
+        });
       }
       if (type === 'HTML' || config.htmlSource || config.htmlAssetId) {
         report.customCodeWidgets.push(widget.id);
         report.warnings.push({
           widgetId: widget.id,
           code: 'CUSTOM_CODE',
-          message: 'Custom HTML code stays in the legacy sandboxed iframe; it was not converted to a template',
+          message:
+            'Custom HTML code stays in the legacy sandboxed iframe; it was not converted to a template',
         });
       }
     }
@@ -291,7 +437,12 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
     const keptBindings: JsonValue[] = [];
     for (const legacy of widget.bindings ?? []) {
       const converted = convertBinding(legacy);
-      if (!converted || bindings[converted.target] || (node.type === 'container' && !['visible', 'disabled'].includes(converted.target))) {
+      if (
+        !converted ||
+        bindings[converted.target] ||
+        (node.type === 'container' &&
+          !['visible', 'disabled'].includes(converted.target))
+      ) {
         keptBindings.push(asObject(legacy));
         continue;
       }
@@ -303,13 +454,20 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
     const formulaTagIds = new Set<string>();
     for (const legacy of widget.bindings ?? []) {
       if ((legacy.bindingType ?? 'READ').toUpperCase() === 'WRITE') continue;
-      const formulaTags = asObject(asObject(legacy.config ?? legacy.transform).formulaTags);
-      for (const tagId of Object.values(formulaTags)) if (isUuid(tagId)) formulaTagIds.add(tagId);
+      const formulaTags = asObject(
+        asObject(legacy.config ?? legacy.transform).formulaTags,
+      );
+      for (const tagId of Object.values(formulaTags))
+        if (isUuid(tagId)) formulaTagIds.add(tagId);
     }
     if (formulaTagIds.size) meta.formulaTagIds = [...formulaTagIds];
     if (keptBindings.length) {
       meta.legacyBindings = keptBindings;
-      report.warnings.push({ widgetId: widget.id, code: 'BINDING_KEPT_IN_META', message: `${keptBindings.length} binding(s) could not be mapped and were kept in meta.legacyBindings` });
+      report.warnings.push({
+        widgetId: widget.id,
+        code: 'BINDING_KEPT_IN_META',
+        message: `${keptBindings.length} binding(s) could not be mapped and were kept in meta.legacyBindings`,
+      });
     }
 
     const actions: NodeAction[] = [];
@@ -318,11 +476,19 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
     // back to widget rows restores the order with the kept (meta) actions.
     const actionOrder: JsonObject = {};
     widgetActions.forEach((legacy, index) => {
-      const converted = convertAction(legacy, `${widget.id.slice(0, 24)}-a${index}`);
-      if (!converted || (node.type === 'container' && converted.event !== 'click')) keptActions.push(asObject(legacy));
+      const converted = convertAction(
+        legacy,
+        `${widget.id.slice(0, 24)}-a${index}`,
+      );
+      if (
+        !converted ||
+        (node.type === 'container' && converted.event !== 'click')
+      )
+        keptActions.push(asObject(legacy));
       else {
         actions.push(converted);
-        actionOrder[converted.id] = typeof legacy.sortOrder === 'number' ? legacy.sortOrder : index;
+        actionOrder[converted.id] =
+          typeof legacy.sortOrder === 'number' ? legacy.sortOrder : index;
       }
     });
     if (actions.length) {
@@ -332,7 +498,11 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
     }
     if (keptActions.length) {
       meta.legacyActions = keptActions;
-      report.warnings.push({ widgetId: widget.id, code: 'ACTION_KEPT_IN_META', message: `${keptActions.length} action(s) could not be mapped and were kept in meta.legacyActions` });
+      report.warnings.push({
+        widgetId: widget.id,
+        code: 'ACTION_KEPT_IN_META',
+        message: `${keptActions.length} action(s) could not be mapped and were kept in meta.legacyActions`,
+      });
     }
     node.meta = meta;
     document.nodes[node.id] = node;
@@ -342,11 +512,20 @@ export function convertLegacyScreen(screen: LegacyScreen, widgets: readonly Lega
   for (const widget of widgets) {
     if (widget.type.toUpperCase() === 'POPUP' && parentOf.get(widget.id)) {
       const parentKey = parentOf.get(widget.id)!;
-      childrenOf.set(parentKey, (childrenOf.get(parentKey) ?? []).filter((item) => item.id !== widget.id));
+      childrenOf.set(
+        parentKey,
+        (childrenOf.get(parentKey) ?? []).filter(
+          (item) => item.id !== widget.id,
+        ),
+      );
       const popupNode = document.nodes[widget.id];
       const parent = byId.get(parentKey);
       if (popupNode.placement.kind === 'free' && parent) {
-        popupNode.placement = { ...popupNode.placement, x: finite(widget.x, 0), y: finite(widget.y, 0) };
+        popupNode.placement = {
+          ...popupNode.placement,
+          x: finite(widget.x, 0),
+          y: finite(widget.y, 0),
+        };
       }
       childrenOf.set(rootId, [...(childrenOf.get(rootId) ?? []), widget]);
     }
@@ -367,23 +546,50 @@ export interface LegacySymbolDefinition {
 }
 
 /** Converts a project symbol (copy-on-insert group) into a composite source without public props. */
-export function convertLegacySymbol(definition: LegacySymbolDefinition, name: string): CompositeComponentSource {
-  const { document } = convertLegacyScreen({ id: 'symbol', width: Math.max(1, Math.round(definition.width)), height: Math.max(1, Math.round(definition.height)) }, definition.widgets, () => 'root');
+export function convertLegacySymbol(
+  definition: LegacySymbolDefinition,
+  name: string,
+): CompositeComponentSource {
+  const { document } = convertLegacyScreen(
+    {
+      id: 'symbol',
+      width: Math.max(1, Math.round(definition.width)),
+      height: Math.max(1, Math.round(definition.height)),
+    },
+    definition.widgets,
+    () => 'root',
+  );
   const nodes: Record<string, DocNode> = {};
   for (const node of Object.values(document.nodes)) {
     const copy = structuredClone(node);
     // Composite sources cannot bind tags or define actions; keep them for reference.
     if (copy.bindings || copy.actions) {
-      copy.meta = { ...(copy.meta ?? {}), symbolBindings: (copy.bindings ?? {}) as unknown as JsonValue, symbolActions: (copy.actions ?? []) as unknown as JsonValue };
+      copy.meta = {
+        ...(copy.meta ?? {}),
+        symbolBindings: (copy.bindings ?? {}) as unknown as JsonValue,
+        symbolActions: (copy.actions ?? []) as unknown as JsonValue,
+      };
       delete copy.bindings;
       delete copy.actions;
     }
     nodes[copy.id] = copy;
   }
-  nodes.root = { ...nodes.root, name, size: { width: { mode: 'fill' }, height: { mode: 'fill' } } };
+  nodes.root = {
+    ...nodes.root,
+    name,
+    size: { width: { mode: 'fill' }, height: { mode: 'fill' } },
+  };
   return {
     kind: 'composite',
-    manifest: { props: {}, events: [{ name: 'click' }], size: { width: Math.max(1, definition.width), height: Math.max(1, definition.height), resizable: true } },
+    manifest: {
+      props: {},
+      events: [{ name: 'click' }],
+      size: {
+        width: Math.max(1, definition.width),
+        height: Math.max(1, definition.height),
+        resizable: true,
+      },
+    },
     exposes: {},
     rootId: 'root',
     nodes,
