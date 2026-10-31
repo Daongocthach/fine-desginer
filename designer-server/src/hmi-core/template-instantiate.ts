@@ -1,3 +1,4 @@
+/** Instantiates a compiled template (template.ts) into a VNode tree for the renderer. */
 import { ID_LIST_ATTRIBUTES, URL_REF_ATTRIBUTES } from './template-allowlists';
 import type { CompiledTemplate, TemplateNode, TemplatePart } from './template';
 import { type ExprNode, evaluate, ExprError, truthy } from './expr';

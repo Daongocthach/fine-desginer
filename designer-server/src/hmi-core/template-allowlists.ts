@@ -1,3 +1,4 @@
+/** Allow-lists of the template syntax (template.ts): elements, attributes and primitives. */
 const HTML_ELEMENTS = [
   'div',
   'span',

@@ -1,3 +1,4 @@
+/** Strict XML-like markup parser and `{{ }}` splitter of the template syntax (template.ts). */
 import { VOID_ELEMENTS } from './template-allowlists';
 
 export interface RawElement {
