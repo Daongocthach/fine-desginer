@@ -24,6 +24,9 @@ yarn-error.log*
 # local environment
 .env*
 
+# TypeScript incremental build state (written by `tsc -b`)
+*.tsbuildinfo
+
 # Vite build output
 /dist/
 /dist-runtime/
