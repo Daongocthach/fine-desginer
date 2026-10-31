@@ -33,6 +33,40 @@ const rawButtonRule = {
   message: 'Use <Button> from @/common/components/ui/button instead of a raw <button>.',
 }
 
+const rawTableRule = {
+  selector: "JSXOpeningElement[name.name='table']",
+  message: 'Use <Table> and its parts from @/common/components/ui/table instead of a raw <table>.',
+}
+const rawLabelRule = {
+  selector: "JSXOpeningElement[name.name='label']",
+  message: 'Use <Label> from @/common/components/ui/label instead of a raw <label>.',
+}
+const rawKbdRule = {
+  selector: "JSXOpeningElement[name.name='kbd']",
+  message: 'Use <Kbd> from @/common/components/ui/kbd instead of a raw <kbd>.',
+}
+const rawRangeRule = {
+  selector: "JSXOpeningElement[name.name='input']:has(JSXAttribute[name.name='type'][value.value='range'])",
+  message: 'Use <Slider> from @/common/components/ui/slider instead of <input type="range">.',
+}
+const buttonTitleRule = {
+  selector:
+    "JSXOpeningElement[name.name=/^(Button|Toggle|ToggleGroupItem|TabsTrigger)$/] > JSXAttribute[name.name='title']",
+  message: 'Use <SimpleTooltip> (or Tooltip) from @/common/components/ui/tooltip instead of a native title.',
+}
+const spinnerRule = {
+  selector:
+    "JSXOpeningElement[name.name=/^(Loader2|LoaderCircle)$/]:has(JSXAttribute[name.name='className'] Literal[value=/animate-spin/])",
+  message: 'Use <Spinner> from @/common/components/ui/spinner instead of a spinning loader icon.',
+}
+const primitiveRules = [rawTableRule, rawLabelRule, rawKbdRule, rawRangeRule, buttonTitleRule, spinnerRule]
+
+// HMI widgets and the canvas table editor draw operator-facing markup with their own theme.
+const HMI_MARKUP_FILES = [
+  'src/features/widgets/**/*.{ts,tsx}',
+  'src/features/designer/components/table-grid/**/*.{ts,tsx}',
+]
+
 // File size guard (AGENTS.md): source files stay under 500 lines; split logic into hooks/utils.
 const MAX_LINES_RULE = ['warn', { max: 500, skipBlankLines: true, skipComments: true }]
 // Pre-existing oversized files, exempted so `lint --max-warnings=0` stays green.
@@ -82,7 +116,7 @@ export default tseslint.config(
         'error',
         {
           allowConstantExport: true,
-          allowExportNames: ['buttonVariants', 'toast'],
+          allowExportNames: ['buttonVariants', 'toggleVariants', 'toast'],
         },
       ],
     },
@@ -90,6 +124,13 @@ export default tseslint.config(
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: {
+      'no-restricted-syntax': ['error', ...paletteRules, ...typographyRules, rawButtonRule, ...primitiveRules],
+    },
+  },
+  {
+    files: HMI_MARKUP_FILES,
+    ignores: ['src/**/*.test.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error', ...paletteRules, ...typographyRules, rawButtonRule],
     },

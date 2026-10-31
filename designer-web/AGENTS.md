@@ -22,7 +22,7 @@ npm run build:runtime  # FE Runtime → dist-runtime/
 2. Không sửa tay `dist/`, `dist-runtime/`, `node_modules/`, `tsconfig.tsbuildinfo`.
 3. App chạy trong mạng nhà máy không Internet: không tải font/ảnh/script/style từ URL ngoài; đưa vào `public/` hoặc dependency npm.
 4. Không thêm dependency/kiến trúc nếu không thực sự cần; dependency mới ghim phiên bản chính xác.
-5. UI dùng shadcn/ui primitives trong `src/common/components/ui/` và Tailwind tokens; không viết `<button>` trần, không ghi đè bo góc/màu của Button. Tuân thủ `STYLE_GUIDE.md`.
+5. UI dùng shadcn/ui primitives trong `src/common/components/ui/` và Tailwind tokens; không viết `<button>`, `<table>`, `<label>` trần (ESLint chặn; widget HMI và trình sửa bảng trên canvas được miễn), có primitive nào (Avatar, Card, Badge, Tabs, Command, Input…) thì dùng primitive đó, không ghi đè bo góc/màu của Button. Tuân thủ `STYLE_GUIDE.md`.
 6. Mở trang/dialog/panel phải hiện khung ngay, phần đang tải dùng fallback; không `<Suspense fallback={null}>`.
 7. Mọi text hiển thị qua `t()`; thêm key cho cả `vi`, `en`, `zh` trong cùng thay đổi.
 8. Request backend chỉ qua `@/services/api` trong `features/*/services`, đọc/ghi qua hook TanStack Query, query key từ `<feature>.keys.ts`. Khi API contract đổi, cập nhật service, type, mapper và UI consumer cùng lúc.
