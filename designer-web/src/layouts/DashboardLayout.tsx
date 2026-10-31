@@ -6,6 +6,7 @@ import { FineLogo } from '@/common/components/FineLogo'
 import { LanguageSwitcher } from '@/common/components/LanguageSwitcher'
 import { ThemeToggleButton } from '@/common/components/ThemeToggleButton'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { ROUTES } from '@/constants/routes'
 import { LogoutConfirmDialog } from '@/features/auth/components/LogoutConfirmDialog'
 import { cn } from '@/utils/cn'
@@ -105,17 +106,18 @@ export function DashboardLayout({
       {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
         <header className="hidden md:flex h-12 px-4 border-b border-border bg-background sticky top-0 z-20 items-center gap-2 shrink-0">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={sidebar.toggle}
-            aria-label={sidebar.collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
-            title={sidebar.collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
-            className={iconButtonClassName}
-          >
-            {sidebar.collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-          </Button>
+          <SimpleTooltip content={sidebar.collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={sidebar.toggle}
+              aria-label={sidebar.collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
+              className={iconButtonClassName}
+            >
+              {sidebar.collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+            </Button>
+          </SimpleTooltip>
           <div className="ml-auto flex items-center gap-1">
             <LanguageSwitcher />
             <ThemeToggleButton size="icon-sm" iconSize={16} className={iconButtonClassName} />

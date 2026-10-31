@@ -1,6 +1,7 @@
 import type { DesignerWidget, WidgetCreateInput } from '@/features/widgets/types'
 import { remapTagIds } from '@/features/widgets/utils/popup-params.utils'
-import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
+import { createWidgetId, normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
+import { toDesignerScreen, toSaveScreenDesignPayload } from './design-payload.utils'
 import { instantiateSymbol, type InstantiateOptions, type SymbolDefinition } from './symbol.utils'
 
 /**
@@ -196,16 +197,12 @@ export async function updateLinkedCopiesInProject(
   symbol: { id: string; revision: number; definition: SymbolDefinition },
   skipScreenId?: string,
 ): Promise<{ screens: number; copies: number; conflicts: string[] }> {
-  const [
-    { listProjectScreens, saveScreenDesign },
-    { listScreenWidgets },
-    { toDesignerScreen, toSaveScreenDesignPayload },
-    { normalizeWidget },
-  ] = await Promise.all([
+  // Only the API services load on demand: the payload and widget helpers are
+  // imported statically elsewhere in the designer, so a dynamic import of
+  // them would not split anything off.
+  const [{ listProjectScreens, saveScreenDesign }, { listScreenWidgets }] = await Promise.all([
     import('@/features/screens/services/screen.service'),
     import('@/features/widgets/services/widget.service'),
-    import('./design-payload.utils'),
-    import('@/features/widgets/utils/widget-model.utils'),
   ])
   const screens = await listProjectScreens(projectId)
   let changedScreens = 0
