@@ -1,7 +1,7 @@
 import { Italic, Strikethrough, Underline } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
-import { cn } from '@/utils/cn'
+import { Toggle } from '@/common/components/ui/toggle'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { PropRow } from '../InspectorControls'
 
 /**
@@ -60,23 +60,16 @@ export function TextDecorationToggles({
     <PropRow label={label}>
       <div role="group" aria-label={label} className="flex h-7 items-center gap-0.5 rounded-md bg-muted/60 p-0.5">
         {items.map(({ key, label: itemLabel, icon: Icon, value, onChange }) => (
-          <Button
-            key={key}
-            type="button"
-            variant="ghost"
-            aria-label={itemLabel}
-            aria-pressed={value}
-            title={itemLabel}
-            onClick={() => onChange(!value)}
-            className={cn(
-              'h-6 w-8 px-0 shadow-none active:scale-100',
-              value
-                ? 'bg-background text-primary shadow-xs hover:bg-background hover:text-primary'
-                : 'text-muted-foreground hover:bg-transparent hover:text-foreground',
-            )}
-          >
-            <Icon size={13} aria-hidden="true" />
-          </Button>
+          <SimpleTooltip key={key} content={itemLabel}>
+            <Toggle
+              aria-label={itemLabel}
+              pressed={value}
+              onPressedChange={onChange}
+              className="h-6 w-8 min-w-0 px-0 text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-primary data-[state=on]:shadow-xs data-[state=on]:hover:bg-background data-[state=on]:hover:text-primary"
+            >
+              <Icon size={13} aria-hidden="true" />
+            </Toggle>
+          </SimpleTooltip>
         ))}
       </div>
     </PropRow>

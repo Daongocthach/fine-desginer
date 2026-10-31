@@ -2,9 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { ChevronRight, FileCode2, Folder, Plus, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
+import { Card } from '@/common/components/ui/card'
 import { Input } from '@/common/components/ui/input'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { paths } from '@/constants/routes'
 import { useProject } from '@/features/projects/hooks'
 import { useProjectCode } from '@/features/project-code/hooks/useProjectCode'
@@ -68,20 +71,23 @@ export function ProjectCodeTab({
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto bg-background p-3 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))] text-foreground">
       <div className="flex items-center justify-between gap-2">
         <h2 className="truncate text-sm font-semibold">{t('designer.codeTab.title')}</h2>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t('scripts.codeTab.addScript')}
-          title={t('scripts.codeTab.addScript')}
-          disabled={!canEdit}
-          onClick={() => {
-            onCloseAsset?.()
-            setSelected(undefined)
-            setNewKind('SCRIPT')
-          }}
-        >
-          <Plus size={16} />
-        </Button>
+        <SimpleTooltip content={t('scripts.codeTab.addScript')}>
+          <span className="inline-flex">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('scripts.codeTab.addScript')}
+              disabled={!canEdit}
+              onClick={() => {
+                onCloseAsset?.()
+                setSelected(undefined)
+                setNewKind('SCRIPT')
+              }}
+            >
+              <Plus size={16} />
+            </Button>
+          </span>
+        </SimpleTooltip>
       </div>
       <Input
         aria-label={t('designer.codeTab.searchLabel')}
@@ -93,23 +99,19 @@ export function ProjectCodeTab({
       />
       {query.isPending && <p role="status">{t('designer.codeTab.loading')}</p>}
       {query.error && (
-        <div
-          role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive"
-        >
-          <p>{query.error.message}</p>
-          <Button variant="outline" size="xs" className="mt-2" onClick={() => void query.refetch()}>
-            {t('localization.retry')}
-          </Button>
-        </div>
+        <Alert variant="destructive" className="rounded-md p-2.5">
+          <AlertDescription>
+            <p>{query.error.message}</p>
+            <Button variant="outline" size="xs" className="mt-2" onClick={() => void query.refetch()}>
+              {t('localization.retry')}
+            </Button>
+          </AlertDescription>
+        </Alert>
       )}
       {openAssetId && query.data && !requested && (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive"
-        >
-          {t('designer.codeTab.linkedNotFound')}
-        </p>
+        <Alert variant="destructive" className="rounded-md p-2">
+          <AlertDescription>{t('designer.codeTab.linkedNotFound')}</AlertDescription>
+        </Alert>
       )}
       <section aria-label={t('scripts.codeTab.scripts')} className="space-y-1">
         {query.data && !hasScripts && <p className="text-xs text-muted-foreground">{t('designer.codeTab.empty')}</p>}
@@ -129,18 +131,21 @@ export function ProjectCodeTab({
                   <FileCode2 size={13} className="text-warning" />
                   <span className="truncate font-mono">{item.name}</span>
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  disabled={!item.usages.some((usage) => usage.screenId)}
-                  title={t('scripts.codeTab.moveIntoWidgetHint')}
-                  onClick={() => {
-                    const usage = item.usages.find((entry) => entry.screenId)
-                    if (usage) openUsage(usage)
-                  }}
-                >
-                  {t('scripts.codeTab.moveIntoWidget')}
-                </Button>
+                <SimpleTooltip content={t('scripts.codeTab.moveIntoWidgetHint')}>
+                  <span className="inline-flex">
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      disabled={!item.usages.some((usage) => usage.screenId)}
+                      onClick={() => {
+                        const usage = item.usages.find((entry) => entry.screenId)
+                        if (usage) openUsage(usage)
+                      }}
+                    >
+                      {t('scripts.codeTab.moveIntoWidget')}
+                    </Button>
+                  </span>
+                </SimpleTooltip>
               </li>
             ))}
           </ul>
@@ -207,32 +212,32 @@ function ScriptFileItem({
   const usages = file.asset.usages
   const unused = usages.length === 0 && file.importedBy.length === 0
   return (
-    <div className="rounded-lg border border-border/70 bg-card/50 p-1.5">
+    <Card className="border-border/70 bg-card/50 p-1.5">
       <div className="flex items-center gap-1.5">
-        <Button
-          variant="ghost"
-          size="xs"
-          className="min-w-0 flex-1 justify-start px-1"
-          title={file.asset.name}
-          onClick={() => onOpen(file.asset)}
-        >
-          <FileCode2 size={13} className="shrink-0 text-warning" />
-          <span className="truncate font-mono">{file.fileName}</span>
-        </Button>
+        <SimpleTooltip content={file.asset.name}>
+          <Button
+            variant="ghost"
+            size="xs"
+            className="min-w-0 flex-1 justify-start px-1"
+            onClick={() => onOpen(file.asset)}
+          >
+            <FileCode2 size={13} className="shrink-0 text-warning" />
+            <span className="truncate font-mono">{file.fileName}</span>
+          </Button>
+        </SimpleTooltip>
         {file.analysis.syntaxError && (
-          <Badge variant="destructive" size="sm" title={file.analysis.syntaxError.message}>
-            {t('scripts.codeTab.syntaxError', { line: file.analysis.syntaxError.line })}
-          </Badge>
+          <SimpleTooltip content={file.analysis.syntaxError.message}>
+            <Badge variant="destructive" size="sm">
+              {t('scripts.codeTab.syntaxError', { line: file.analysis.syntaxError.line })}
+            </Badge>
+          </SimpleTooltip>
         )}
         {usages.length > 0 && (
-          <Badge
-            variant="info"
-            size="sm"
-            aria-label={t('scripts.codeTab.usageCount', { count: usages.length })}
-            title={t('scripts.codeTab.usageCount', { count: usages.length })}
-          >
-            {usages.length}
-          </Badge>
+          <SimpleTooltip content={t('scripts.codeTab.usageCount', { count: usages.length })}>
+            <Badge variant="info" size="sm" aria-label={t('scripts.codeTab.usageCount', { count: usages.length })}>
+              {usages.length}
+            </Badge>
+          </SimpleTooltip>
         )}
         {unused && (
           <Badge variant="offline" size="sm">
@@ -278,6 +283,6 @@ function ScriptFileItem({
           </ul>
         </details>
       )}
-    </div>
+    </Card>
   )
 }

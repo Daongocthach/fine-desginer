@@ -5,6 +5,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PanelLeftClose } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { Project } from '@/features/projects/types'
 import type { GlossaryFocusRequest } from '@/features/projects/components/localization/GlossaryPanel'
 import { ProjectLocalizationPanel } from '@/features/projects/components/localization/ProjectLocalizationPanel'
@@ -209,17 +210,18 @@ export function DesignerProjectSidebar({
         'relative flex h-full w-full shrink-0 border-r border-border bg-background text-xs text-foreground',
       )}
     >
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={onClose}
-        className="absolute left-full top-1 z-30 h-9 w-7 max-md:hidden rounded-none rounded-r-md border border-l-0 border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground"
-        aria-label={t('designer.sidebar.collapseSidebar')}
-        title={t('designer.sidebar.collapseSidebar')}
-      >
-        <PanelLeftClose size={15} />
-      </Button>
+      <SimpleTooltip content={t('designer.sidebar.collapseSidebar')}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          className="absolute left-full top-1 z-30 h-9 w-7 max-md:hidden rounded-none rounded-r-md border border-l-0 border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground"
+          aria-label={t('designer.sidebar.collapseSidebar')}
+        >
+          <PanelLeftClose size={15} />
+        </Button>
+      </SimpleTooltip>
 
       {/* Tab Content Panel */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

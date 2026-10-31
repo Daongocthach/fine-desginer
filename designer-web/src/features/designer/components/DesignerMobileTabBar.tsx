@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { Ellipsis, Layers, Monitor, Plus, SlidersHorizontal, type LucideIcon } from 'lucide-react'
-import { Button } from '@/common/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/common/components/ui/dropdown-menu'
+import { Toggle } from '@/common/components/ui/toggle'
 import { cn } from '@/utils/cn'
 import { PROJECT_NAV_ITEMS, type ProjectNavItemId } from '../constants/project-nav.constants'
 
@@ -52,7 +52,8 @@ export function DesignerMobileTabBar({
   onSelectMore: (id: ProjectNavItemId) => void
 }) {
   const { t } = useTranslation()
-  const tabClassName = 'relative h-14 min-w-0 flex-1 flex-col gap-1 px-1'
+  // The icon and label carry the active colour; the tab itself keeps a transparent background.
+  const tabClassName = 'relative h-14 min-w-0 flex-1 flex-col gap-1 px-1 data-[state=on]:bg-transparent'
 
   return (
     <nav
@@ -60,13 +61,11 @@ export function DesignerMobileTabBar({
       className="z-50 flex shrink-0 border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-1px_3px_rgb(0_0_0/0.06)]"
     >
       {TABS.map((tab) => (
-        <Button
+        <Toggle
           key={tab.id}
-          type="button"
-          variant="ghost"
           className={tabClassName}
-          aria-pressed={active === tab.id}
-          onClick={() => onSelect(tab.id)}
+          pressed={active === tab.id}
+          onPressedChange={() => onSelect(tab.id)}
         >
           <TabContent icon={tab.icon} label={t(tab.labelKey)} active={active === tab.id} />
           {tab.id === 'properties' && hasSelection && (
@@ -78,13 +77,13 @@ export function DesignerMobileTabBar({
               <span className="sr-only">{t('designer.mobile.selectionBadge')}</span>
             </>
           )}
-        </Button>
+        </Toggle>
       ))}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" className={tabClassName} aria-pressed={active === 'more'}>
+          <Toggle className={tabClassName} pressed={active === 'more'}>
             <TabContent icon={Ellipsis} label={t('designer.mobile.tabs.more')} active={active === 'more'} />
-          </Button>
+          </Toggle>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="end" className="w-56 p-1.5">
           {MORE_NAV_ITEMS.map((item) => {

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/common/components/ui/button'
+import { Separator } from '@/common/components/ui/separator'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 
 interface ToolButtonProps {
@@ -12,24 +14,25 @@ interface ToolButtonProps {
 
 export function ToolButton({ label, danger, disabled, onClick, children }: ToolButtonProps) {
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-xs"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        'text-muted-foreground hover:text-foreground',
-        danger && 'hover:bg-destructive/10 hover:text-destructive',
-      )}
-    >
-      {children}
-    </Button>
+    <SimpleTooltip content={label}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        aria-label={label}
+        disabled={disabled}
+        onClick={onClick}
+        className={cn(
+          'text-muted-foreground hover:text-foreground',
+          danger && 'hover:bg-destructive/10 hover:text-destructive',
+        )}
+      >
+        {children}
+      </Button>
+    </SimpleTooltip>
   )
 }
 
 export function ToolbarDivider() {
-  return <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+  return <Separator orientation="vertical" className="mx-1 h-4" />
 }

@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { Check, Keyboard, Table2 } from 'lucide-react'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { DesignerWidget, WidgetPatch } from '@/features/widgets/types'
 import { useTableGridEditor } from '../../hooks/useTableGridEditor'
 import { TableGridDiscardDialog } from './TableGridDiscardDialog'
@@ -49,9 +51,9 @@ export function TableGridEditorBody({ widget, projectId, onApply, onClose }: Tab
             </span>
             <DialogTitle className="min-w-0 flex-1 truncate text-base">{t('designer.tableGrid.title')}</DialogTitle>
             {editor.draft.dirty && (
-              <span className="shrink-0 rounded-full bg-warning/15 px-2.5 py-0.5 text-2xs font-medium text-warning">
+              <Badge variant="warning" shape="pill" className="shrink-0 px-2.5 text-2xs">
                 {t('designer.tableGrid.unsaved')}
-              </span>
+              </Badge>
             )}
           </DialogHeader>
 
@@ -76,10 +78,12 @@ export function TableGridEditorBody({ widget, projectId, onApply, onClose }: Tab
             <Button type="button" variant="outline" onClick={editor.requestClose}>
               {t('common.cancel')}
             </Button>
-            <Button type="button" onClick={editor.apply} title="Ctrl+Enter">
-              <Check size={14} aria-hidden="true" />
-              {t('designer.tableGrid.apply')}
-            </Button>
+            <SimpleTooltip content="Ctrl+Enter">
+              <Button type="button" onClick={editor.apply}>
+                <Check size={14} aria-hidden="true" />
+                {t('designer.tableGrid.apply')}
+              </Button>
+            </SimpleTooltip>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -29,6 +29,8 @@ import {
 import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
 import { Textarea } from '@/common/components/ui/textarea'
+import { Toggle } from '@/common/components/ui/toggle'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import {
   useAgentConversations,
   useAgentMessages,
@@ -530,47 +532,51 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
     >
       {canEdit && (
         <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border/70 px-2">
-          <Button
-            type="button"
-            variant={view === 'list' ? 'secondary' : 'ghost'}
-            size="icon-xs"
-            className="relative"
-            onClick={() => setView(view === 'list' ? 'chat' : 'list')}
-            aria-label={
+          <SimpleTooltip
+            content={
               view === 'list'
                 ? t('designer.agent.conversations.backToChat')
                 : t('designer.agent.conversations.showHistory')
             }
-            title={
-              view === 'list'
-                ? t('designer.agent.conversations.backToChat')
-                : t('designer.agent.conversations.showHistory')
-            }
-            aria-pressed={view === 'list'}
           >
-            {view === 'list' ? <ArrowLeft size={14} /> : <History size={14} />}
-            {view === 'chat' && unreadIds.size > 0 && (
-              <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
-            )}
-          </Button>
-          <p className="min-w-0 flex-1 truncate text-2xs font-medium" title={conversationTitle}>
-            {view === 'list' ? t('designer.agent.conversations.history') : conversationTitle}
-          </p>
+            <Toggle
+              size="xs"
+              className="relative size-7 p-0 data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground"
+              pressed={view === 'list'}
+              onPressedChange={(pressed) => setView(pressed ? 'list' : 'chat')}
+              aria-label={
+                view === 'list'
+                  ? t('designer.agent.conversations.backToChat')
+                  : t('designer.agent.conversations.showHistory')
+              }
+            >
+              {view === 'list' ? <ArrowLeft size={14} /> : <History size={14} />}
+              {view === 'chat' && unreadIds.size > 0 && (
+                <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
+              )}
+            </Toggle>
+          </SimpleTooltip>
+          <SimpleTooltip content={conversationTitle}>
+            <p className="min-w-0 flex-1 truncate text-2xs font-medium">
+              {view === 'list' ? t('designer.agent.conversations.history') : conversationTitle}
+            </p>
+          </SimpleTooltip>
           {otherBusyCount > 0 && (
             <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-primary">
               {t('designer.agent.conversations.runningCount', { count: otherBusyCount })}
             </span>
           )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => selectConversation(null)}
-            aria-label={t('designer.agent.conversations.startNewChat')}
-            title={t('designer.agent.conversations.startNewChat')}
-          >
-            <Plus size={14} />
-          </Button>
+          <SimpleTooltip content={t('designer.agent.conversations.startNewChat')}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => selectConversation(null)}
+              aria-label={t('designer.agent.conversations.startNewChat')}
+            >
+              <Plus size={14} />
+            </Button>
+          </SimpleTooltip>
         </div>
       )}
 
@@ -656,41 +662,45 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                       {message.content && (
                         <div className="group/message relative">
                           <p className="select-text whitespace-pre-wrap">{message.content}</p>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            className={cn(
-                              'absolute -top-1.5 -right-2 h-5 w-5 opacity-0 transition-opacity group-hover/message:opacity-100 focus-visible:opacity-100',
-                              message.role === 'user'
-                                ? 'text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground'
-                                : 'bg-muted text-muted-foreground',
-                            )}
-                            onClick={async () => {
-                              if (await copyText(message.content)) toast.success(t('designer.agent.messageCopied'))
-                              else toast.error(t('designer.agent.messageCopyFailed'))
-                            }}
-                            aria-label={t('designer.agent.copyMessage')}
-                            title={t('designer.agent.copyMessage')}
-                          >
-                            <Copy size={11} />
-                          </Button>
+                          <SimpleTooltip content={t('designer.agent.copyMessage')}>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              className={cn(
+                                'absolute -top-1.5 -right-2 h-5 w-5 opacity-0 transition-opacity group-hover/message:opacity-100 focus-visible:opacity-100',
+                                message.role === 'user'
+                                  ? 'text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground'
+                                  : 'bg-muted text-muted-foreground',
+                              )}
+                              onClick={async () => {
+                                if (await copyText(message.content)) toast.success(t('designer.agent.messageCopied'))
+                                else toast.error(t('designer.agent.messageCopyFailed'))
+                              }}
+                              aria-label={t('designer.agent.copyMessage')}
+                            >
+                              <Copy size={11} />
+                            </Button>
+                          </SimpleTooltip>
                         </div>
                       )}
                       {sentImages[message.id] ? (
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
                           {sentImages[message.id].map((image) => (
-                            <Button
+                            <SimpleTooltip
                               key={image.src}
-                              type="button"
-                              variant="ghost"
-                              className="h-14 w-14 overflow-hidden border border-primary-foreground/30 p-0 hover:opacity-90"
-                              onClick={() => setZoomedImage(image)}
-                              aria-label={t('designer.agent.viewImage', { name: image.name })}
-                              title={t('designer.agent.viewImage', { name: image.name })}
+                              content={t('designer.agent.viewImage', { name: image.name })}
                             >
-                              <img src={image.src} alt="" className="h-full w-full object-cover" />
-                            </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="h-14 w-14 overflow-hidden border border-primary-foreground/30 p-0 hover:opacity-90"
+                                onClick={() => setZoomedImage(image)}
+                                aria-label={t('designer.agent.viewImage', { name: image.name })}
+                              >
+                                <img src={image.src} alt="" className="h-full w-full object-cover" />
+                              </Button>
+                            </SimpleTooltip>
                           ))}
                         </div>
                       ) : null}
@@ -703,19 +713,22 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                       {message.status && (
                         <div className="mt-1.5 flex items-center justify-end gap-1 text-3xs opacity-80">
                           {message.status === 'queued' && <Clock3 size={10} aria-hidden="true" />}
-                          <span title={message.error}>{t(`designer.agent.messageStatus.${message.status}`)}</span>
+                          <SimpleTooltip content={message.error}>
+                            <span>{t(`designer.agent.messageStatus.${message.status}`)}</span>
+                          </SimpleTooltip>
                           {message.status === 'queued' && activeId && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              className="h-5 w-5 text-current hover:bg-primary-foreground/15 hover:text-current"
-                              onClick={() => runner.removeQueued(activeId, message.id)}
-                              aria-label={t('designer.agent.removeQueuedMessage')}
-                              title={t('designer.agent.removeFromQueue')}
-                            >
-                              <X size={10} />
-                            </Button>
+                            <SimpleTooltip content={t('designer.agent.removeFromQueue')}>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                className="h-5 w-5 text-current hover:bg-primary-foreground/15 hover:text-current"
+                                onClick={() => runner.removeQueued(activeId, message.id)}
+                                aria-label={t('designer.agent.removeQueuedMessage')}
+                              >
+                                <X size={10} />
+                              </Button>
+                            </SimpleTooltip>
                           )}
                         </div>
                       )}
@@ -822,16 +835,17 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
             <div className="flex gap-2 overflow-x-auto border-b border-border p-2">
               {attachments.map((attachment, index) => (
                 <div key={attachment.previewUrl} className="group relative h-12 w-12 shrink-0">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="h-full w-full overflow-hidden border border-border p-0 hover:opacity-90"
-                    onClick={() => setZoomedImage({ src: attachment.previewUrl, name: attachment.file.name })}
-                    aria-label={t('designer.agent.viewImage', { name: attachment.file.name })}
-                    title={t('designer.agent.viewImage', { name: attachment.file.name })}
-                  >
-                    <img src={attachment.previewUrl} alt="" className="h-full w-full object-cover" />
-                  </Button>
+                  <SimpleTooltip content={t('designer.agent.viewImage', { name: attachment.file.name })}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-full w-full overflow-hidden border border-border p-0 hover:opacity-90"
+                      onClick={() => setZoomedImage({ src: attachment.previewUrl, name: attachment.file.name })}
+                      aria-label={t('designer.agent.viewImage', { name: attachment.file.name })}
+                    >
+                      <img src={attachment.previewUrl} alt="" className="h-full w-full object-cover" />
+                    </Button>
+                  </SimpleTooltip>
                   <Button
                     type="button"
                     variant="destructive"
@@ -853,49 +867,50 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
               {selectedWidgets.slice(0, MAX_SELECTION_BADGES).map((widget) => {
                 const name = widgetDisplayName(t, widget)
                 return (
-                  <span
-                    key={widget.id}
-                    className="inline-flex max-w-[140px] items-center gap-0.5 rounded-md bg-primary/10 py-0.5 pl-1.5 pr-0.5 text-3xs font-medium text-primary"
-                    title={name}
-                  >
-                    <span className="truncate">{name}</span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      className="h-4 w-4 shrink-0 text-current hover:bg-primary/15 hover:text-current"
-                      onClick={() => deselectWidget(widget.id)}
-                      aria-label={t('designer.agent.removeSelection', { name })}
-                      title={t('designer.agent.removeSelection', { name })}
-                    >
-                      <X size={10} />
-                    </Button>
-                  </span>
+                  <SimpleTooltip key={widget.id} content={name}>
+                    <span className="inline-flex max-w-[140px] items-center gap-0.5 rounded-md bg-primary/10 py-0.5 pl-1.5 pr-0.5 text-3xs font-medium text-primary">
+                      <span className="truncate">{name}</span>
+                      <SimpleTooltip content={t('designer.agent.removeSelection', { name })}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="h-4 w-4 shrink-0 text-current hover:bg-primary/15 hover:text-current"
+                          onClick={() => deselectWidget(widget.id)}
+                          aria-label={t('designer.agent.removeSelection', { name })}
+                        >
+                          <X size={10} />
+                        </Button>
+                      </SimpleTooltip>
+                    </span>
+                  </SimpleTooltip>
                 )
               })}
               {selectedWidgets.length > MAX_SELECTION_BADGES && (
-                <span
-                  className="rounded-md bg-muted px-1.5 py-0.5 text-3xs text-muted-foreground"
-                  title={selectedWidgets
+                <SimpleTooltip
+                  content={selectedWidgets
                     .slice(MAX_SELECTION_BADGES)
                     .map((widget) => widgetDisplayName(t, widget))
                     .join(', ')}
                 >
-                  {t('designer.agent.selectionMore', { count: selectedWidgets.length - MAX_SELECTION_BADGES })}
-                </span>
+                  <span className="rounded-md bg-muted px-1.5 py-0.5 text-3xs text-muted-foreground">
+                    {t('designer.agent.selectionMore', { count: selectedWidgets.length - MAX_SELECTION_BADGES })}
+                  </span>
+                </SimpleTooltip>
               )}
               {selectedWidgets.length > 1 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="ml-auto h-5 w-5 text-muted-foreground"
-                  onClick={() => actions.clearSelection()}
-                  aria-label={t('designer.agent.clearSelection')}
-                  title={t('designer.agent.clearSelection')}
-                >
-                  <X size={11} />
-                </Button>
+                <SimpleTooltip content={t('designer.agent.clearSelection')}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="ml-auto h-5 w-5 text-muted-foreground"
+                    onClick={() => actions.clearSelection()}
+                    aria-label={t('designer.agent.clearSelection')}
+                  >
+                    <X size={11} />
+                  </Button>
+                </SimpleTooltip>
               )}
             </div>
           )}
@@ -922,24 +937,21 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
               className="hidden"
               onChange={handleFileChange}
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isApplying || !canEdit || attachments.length >= MAX_ATTACHMENTS}
-              aria-label={t('designer.agent.uploadImages')}
-              title={t('designer.agent.uploadImages')}
-            >
-              <Paperclip size={14} />
-            </Button>
+            <SimpleTooltip content={t('designer.agent.uploadImages')}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isApplying || !canEdit || attachments.length >= MAX_ATTACHMENTS}
+                aria-label={t('designer.agent.uploadImages')}
+              >
+                <Paperclip size={14} />
+              </Button>
+            </SimpleTooltip>
 
-            <Button
-              variant="ghost"
-              size="sm"
-              className="min-w-0 max-w-48 px-2 text-3xs font-normal text-muted-foreground"
-              aria-label={t('designer.agent.openSettings')}
-              title={[
+            <SimpleTooltip
+              content={[
                 model
                   ? t('designer.agent.modelTitle', { model })
                   : activeModel
@@ -958,54 +970,63 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
               ]
                 .filter(Boolean)
                 .join(' · ')}
-              disabled={isApplying || !settingsQuery.data}
-              onClick={() => setSettingsOpen(true)}
             >
-              <Settings size={14} className="shrink-0" />
-              <span className="truncate">
-                {activeModel
-                  ? model
-                    ? activeModel.split('/').at(-1)
-                    : t('designer.agent.autoModelShort', { model: activeModel.split('/').at(-1) })
-                  : t('designer.agent.aiSettings')}
-              </span>
-              {activeQuota && (
-                <span className={cn('shrink-0 tabular-nums', quotaTone(activeQuota.remainingPercent))}>
-                  {activeQuota.remainingPercent}%
+              <Button
+                variant="ghost"
+                size="sm"
+                className="min-w-0 max-w-48 px-2 text-3xs font-normal text-muted-foreground"
+                aria-label={t('designer.agent.openSettings')}
+                disabled={isApplying || !settingsQuery.data}
+                onClick={() => setSettingsOpen(true)}
+              >
+                <Settings size={14} className="shrink-0" />
+                <span className="truncate">
+                  {activeModel
+                    ? model
+                      ? activeModel.split('/').at(-1)
+                      : t('designer.agent.autoModelShort', { model: activeModel.split('/').at(-1) })
+                    : t('designer.agent.aiSettings')}
                 </span>
-              )}
-              {weeklyQuota && (
-                <span className={cn('shrink-0 tabular-nums', quotaTone(weeklyQuota.remainingPercent))}>
-                  {t('designer.agent.usage.weeklyShort', { percent: weeklyQuota.remainingPercent })}
-                </span>
-              )}
-            </Button>
+                {activeQuota && (
+                  <span className={cn('shrink-0 tabular-nums', quotaTone(activeQuota.remainingPercent))}>
+                    {activeQuota.remainingPercent}%
+                  </span>
+                )}
+                {weeklyQuota && (
+                  <span className={cn('shrink-0 tabular-nums', quotaTone(weeklyQuota.remainingPercent))}>
+                    {t('designer.agent.usage.weeklyShort', { percent: weeklyQuota.remainingPercent })}
+                  </span>
+                )}
+              </Button>
+            </SimpleTooltip>
 
             {requestId && (
+              <SimpleTooltip content={t('designer.agent.interruptAndSend')}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  className="ml-auto text-warning hover:text-warning"
+                  disabled={!composerReady || cancelling}
+                  onClick={() => void submitComposer(true)}
+                  aria-label={t('designer.agent.interruptAndSend')}
+                >
+                  <Zap size={14} />
+                </Button>
+              </SimpleTooltip>
+            )}
+            <SimpleTooltip content={requestId ? t('designer.agent.addToQueue') : t('designer.agent.sendMessage')}>
               <Button
                 type="button"
-                variant="outline"
                 size="icon-xs"
-                className="ml-auto text-warning hover:text-warning"
-                disabled={!composerReady || cancelling}
-                onClick={() => void submitComposer(true)}
-                aria-label={t('designer.agent.interruptAndSend')}
-                title={t('designer.agent.interruptAndSend')}
+                className={cn(!requestId && 'ml-auto')}
+                disabled={!composerReady}
+                onClick={() => void submitComposer(false)}
+                aria-label={requestId ? t('designer.agent.addRequestToQueue') : t('designer.agent.sendMessage')}
               >
-                <Zap size={14} />
+                <ArrowUp size={14} />
               </Button>
-            )}
-            <Button
-              type="button"
-              size="icon-xs"
-              className={cn(!requestId && 'ml-auto')}
-              disabled={!composerReady}
-              onClick={() => void submitComposer(false)}
-              aria-label={requestId ? t('designer.agent.addRequestToQueue') : t('designer.agent.sendMessage')}
-              title={requestId ? t('designer.agent.addToQueue') : t('designer.agent.sendMessage')}
-            >
-              <ArrowUp size={14} />
-            </Button>
+            </SimpleTooltip>
           </div>
         </div>
       </div>

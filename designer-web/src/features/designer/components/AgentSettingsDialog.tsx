@@ -5,8 +5,11 @@ import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { Label } from '@/common/components/ui/label'
+import { Progress } from '@/common/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import type { AgentSettings, AgentSkill, AgentUsage } from '@/features/designer/types'
 import { quotaTone } from '../utils/agent-usage.utils'
@@ -82,7 +85,9 @@ export function AgentSettingsDialog({
                       scope="row"
                       className="h-auto w-28 bg-muted/30 px-3 py-3 text-xs font-medium normal-case tracking-normal sm:w-40"
                     >
-                      <label htmlFor="agent-settings-model">{t('designer.agent.settings.modelLabel')}</label>
+                      <Label htmlFor="agent-settings-model" className="text-xs text-inherit">
+                        {t('designer.agent.settings.modelLabel')}
+                      </Label>
                     </TableHead>
                     <TableCell className="p-3">
                       <Select
@@ -156,16 +161,17 @@ export function AgentSettingsDialog({
                   {t('designer.agent.usage.heading')}
                 </h3>
                 {onRefreshUsage && usage.configured && (
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={onRefreshUsage}
-                    disabled={usageRefreshing}
-                    aria-label={t('designer.agent.usage.refresh')}
-                    title={t('designer.agent.usage.refresh')}
-                  >
-                    <RefreshCw className={cn('h-3.5 w-3.5', usageRefreshing && 'animate-spin')} />
-                  </Button>
+                  <SimpleTooltip content={t('designer.agent.usage.refresh')}>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={onRefreshUsage}
+                      disabled={usageRefreshing}
+                      aria-label={t('designer.agent.usage.refresh')}
+                    >
+                      <RefreshCw className={cn('h-3.5 w-3.5', usageRefreshing && 'animate-spin')} />
+                    </Button>
+                  </SimpleTooltip>
                 )}
               </div>
               {!usage.configured ? (
@@ -206,26 +212,19 @@ export function AgentSettingsDialog({
                             <TableCell className="truncate px-3 py-2 text-xs">{quota.label}</TableCell>
                             <TableCell className="px-3 py-2">
                               <div className="flex items-center gap-2">
-                                <div
-                                  className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
-                                  role="progressbar"
+                                <Progress
+                                  value={quota.remainingPercent}
                                   aria-label={quota.label}
-                                  aria-valuemin={0}
-                                  aria-valuemax={100}
-                                  aria-valuenow={quota.remainingPercent}
-                                >
-                                  <div
-                                    className={cn(
-                                      'h-full rounded-full',
-                                      quota.remainingPercent <= 10
-                                        ? 'bg-destructive'
-                                        : quota.remainingPercent <= 30
-                                          ? 'bg-warning'
-                                          : 'bg-success',
-                                    )}
-                                    style={{ width: `${quota.remainingPercent}%` }}
-                                  />
-                                </div>
+                                  className="h-1.5 flex-1"
+                                  indicatorClassName={cn(
+                                    'rounded-full',
+                                    quota.remainingPercent <= 10
+                                      ? 'bg-destructive'
+                                      : quota.remainingPercent <= 30
+                                        ? 'bg-warning'
+                                        : 'bg-success',
+                                  )}
+                                />
                                 <span
                                   className={cn(
                                     'w-10 text-right text-xs tabular-nums',
@@ -281,9 +280,9 @@ export function AgentSettingsDialog({
                   {skills.map((skill) => (
                     <TableRow key={skill.id}>
                       <TableCell className="break-words p-3 font-medium">
-                        <label htmlFor={`agent-skill-${skill.id}`} className="cursor-pointer">
+                        <Label htmlFor={`agent-skill-${skill.id}`} className="cursor-pointer text-xs text-inherit">
                           {skill.name}
-                        </label>
+                        </Label>
                       </TableCell>
                       <TableCell className="p-3 text-center">
                         <Checkbox

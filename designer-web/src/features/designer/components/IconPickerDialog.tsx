@@ -2,11 +2,15 @@ import { useDeferredValue, useMemo, useState, type UIEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import { ImageOff, RotateCcw, Search, X } from 'lucide-react'
+import { Slider } from '@/common/components/ui/slider'
 import { Button } from '@/common/components/ui/button'
 import { ColorInput } from '@/common/components/ui/color-input'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
+import { Label } from '@/common/components/ui/label'
 import { Switch } from '@/common/components/ui/switch'
+import { Toggle } from '@/common/components/ui/toggle'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { SCADA_SYMBOL_CATEGORIES, SCADA_SYMBOLS } from '@/features/widgets/constants/scada-symbols.constants'
 import { scadaSymbolUrl, type IconSet } from '@/features/widgets/utils/scada-symbols.utils'
 import { cn } from '@/utils/cn'
@@ -269,17 +273,15 @@ function IconPickerBody({
   const categoryButton = (key: string | null, label: string, count: number) => {
     const active = selectedCategory === key
     return (
-      <Button
+      <Toggle
         key={key ?? '__all'}
-        type="button"
-        variant="ghost"
         size="sm"
-        aria-pressed={active}
-        onClick={() => setSelectedCategory(active || key === null ? null : key)}
+        pressed={active}
+        onPressedChange={() => setSelectedCategory(active || key === null ? null : key)}
         className={cn(
           'h-7 w-full justify-between px-2.5 text-xs font-normal',
           active
-            ? 'bg-primary font-semibold text-primary-foreground hover:bg-primary hover:text-primary-foreground'
+            ? 'bg-primary font-semibold text-primary-foreground hover:bg-primary hover:text-primary-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground'
             : 'text-foreground/80 hover:bg-muted',
         )}
       >
@@ -289,7 +291,7 @@ function IconPickerBody({
         >
           {count}
         </span>
-      </Button>
+      </Toggle>
     )
   }
 
@@ -320,17 +322,18 @@ function IconPickerBody({
                 <span className="text-sm font-semibold text-foreground">
                   {t('designer.palette.iconDialog.customizer')}
                 </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={resetCustomizer}
-                  title={t('designer.palette.iconDialog.reset')}
-                  aria-label={t('designer.palette.iconDialog.reset')}
-                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                >
-                  <RotateCcw size={14} />
-                </Button>
+                <SimpleTooltip content={t('designer.palette.iconDialog.reset')}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={resetCustomizer}
+                    aria-label={t('designer.palette.iconDialog.reset')}
+                    className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                  >
+                    <RotateCcw size={14} />
+                  </Button>
+                </SimpleTooltip>
               </div>
               <ColorInput
                 label={t('designer.palette.iconDialog.color')}
@@ -357,12 +360,12 @@ function IconPickerBody({
                 onChange={setSize}
               />
               <div className="flex items-center justify-between pt-1">
-                <label
+                <Label
                   htmlFor="icon-absolute-stroke-switch"
                   className="cursor-pointer select-none text-xs font-medium text-foreground"
                 >
                   {t('designer.palette.iconDialog.absoluteStrokeWidth')}
-                </label>
+                </Label>
                 <Switch
                   id="icon-absolute-stroke-switch"
                   checked={absoluteStrokeWidth}
@@ -446,67 +449,65 @@ function IconPickerBody({
                     (source === 'pipe' && item.pipeShape === current) ||
                     (source === 'gauge' && item.dialStyle === current)
                   return (
-                    <Button
-                      key={item.id}
-                      type="button"
-                      variant="ghost"
-                      title={item.label}
-                      aria-label={item.label}
-                      aria-pressed={selected}
-                      onClick={() => handleSelect(item.id)}
-                      className={cn(
-                        'group h-auto flex-col gap-1 border border-input/60 bg-background/80 p-1.5 transition-all',
-                        'hover:border-primary/60 hover:bg-primary/5 hover:shadow-xs active:scale-95',
-                        selected && 'border-primary bg-primary/10 ring-1 ring-primary',
-                        scada ? 'w-full' : 'size-12',
-                      )}
-                    >
-                      {scada ? (
-                        <>
-                          {item.dialStyle ? (
-                            <span className="flex h-20 w-full items-center justify-center rounded-lg bg-hmi-surface p-1">
-                              <ScadaDialView
-                                config={{
-                                  iconSet: 'gauge',
-                                  gaugeStyle: item.dialStyle,
-                                  value: 6.2,
-                                  min: 0,
-                                  max: 10,
-                                  unit: 'bar',
-                                }}
-                                alt=""
-                              />
+                    <SimpleTooltip key={item.id} content={item.label}>
+                      <Toggle
+                        aria-label={item.label}
+                        pressed={selected}
+                        onPressedChange={() => handleSelect(item.id)}
+                        className={cn(
+                          'group h-auto flex-col gap-1 border border-input/60 bg-background/80 p-1.5 transition-all',
+                          'hover:border-primary/60 hover:bg-primary/5 hover:shadow-xs active:scale-95',
+                          'data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary',
+                          scada ? 'w-full' : 'size-12',
+                        )}
+                      >
+                        {scada ? (
+                          <>
+                            {item.dialStyle ? (
+                              <span className="flex h-20 w-full items-center justify-center rounded-lg bg-hmi-surface p-1">
+                                <ScadaDialView
+                                  config={{
+                                    iconSet: 'gauge',
+                                    gaugeStyle: item.dialStyle,
+                                    value: 6.2,
+                                    min: 0,
+                                    max: 10,
+                                    unit: 'bar',
+                                  }}
+                                  alt=""
+                                />
+                              </span>
+                            ) : item.pipeShape ? (
+                              <span className="flex h-20 w-full items-center justify-center rounded-lg bg-hmi-surface p-2">
+                                <FlexPipeView
+                                  config={{
+                                    pipeShape: item.pipeShape,
+                                    pipeRender: '3d',
+                                    pipeDiameter: 12,
+                                  }}
+                                  width={96}
+                                  height={64}
+                                  alt=""
+                                />
+                              </span>
+                            ) : (
+                              <ScadaThumbnail id={item.id} />
+                            )}
+                            <span className="w-full truncate text-center text-3xs font-normal text-muted-foreground">
+                              {item.label}
                             </span>
-                          ) : item.pipeShape ? (
-                            <span className="flex h-20 w-full items-center justify-center rounded-lg bg-hmi-surface p-2">
-                              <FlexPipeView
-                                config={{
-                                  pipeShape: item.pipeShape,
-                                  pipeRender: '3d',
-                                  pipeDiameter: 12,
-                                }}
-                                width={96}
-                                height={64}
-                                alt=""
-                              />
-                            </span>
-                          ) : (
-                            <ScadaThumbnail id={item.id} />
-                          )}
-                          <span className="w-full truncate text-center text-3xs font-normal text-muted-foreground">
-                            {item.label}
+                          </>
+                        ) : (
+                          <span className="flex items-center justify-center" style={{ color }}>
+                            <DynamicIcon
+                              name={item.id as IconName}
+                              size={Math.min(32, Math.max(18, size))}
+                              strokeWidth={effectiveStrokeWidth}
+                            />
                           </span>
-                        </>
-                      ) : (
-                        <span className="flex items-center justify-center" style={{ color }}>
-                          <DynamicIcon
-                            name={item.id as IconName}
-                            size={Math.min(32, Math.max(18, size))}
-                            strokeWidth={effectiveStrokeWidth}
-                          />
-                        </span>
-                      )}
-                    </Button>
+                        )}
+                      </Toggle>
+                    </SimpleTooltip>
                   )
                 })}
               </div>
@@ -539,15 +540,13 @@ function RangeField({
         <span className="font-medium text-foreground">{label}</span>
         <span className="font-mono text-2xs text-muted-foreground">{value}px</span>
       </div>
-      <input
-        type="range"
+      <Slider
         min={min}
         max={max}
         step={step}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
+        value={[value]}
+        onValueChange={([next]) => onChange(next)}
         aria-label={label}
-        className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-muted accent-primary"
       />
     </div>
   )

@@ -11,9 +11,11 @@ import {
   DialogTitle,
 } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
+import { Label } from '@/common/components/ui/label'
 import { NumberInput } from '@/common/components/ui/number-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Switch } from '@/common/components/ui/switch'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { toast } from '@/common/components/ui/sonner'
 import { useProjectTags } from '@/features/tags/hooks'
 import type { WidgetBindingType } from '@/features/widgets/types'
@@ -38,6 +40,8 @@ interface BulkBindingDialogProps {
 type TagOrder = 'name' | 'address' | 'list'
 
 const PREVIEW_ROWS = 50
+const PREVIEW_HEAD_CLASS = 'h-auto px-3 py-1.5 text-xs font-medium normal-case tracking-normal'
+const PREVIEW_CELL_CLASS = 'px-3 py-1'
 
 const naturalCompare = (left: string, right: string) =>
   left.localeCompare(right, undefined, { numeric: true, sensitivity: 'base' })
@@ -171,10 +175,10 @@ export function BulkBindingDialog({ open, onOpenChange, projectId }: BulkBinding
             onValueChange={setOffset}
           />
         </div>
-        <label className="flex items-center gap-2 text-sm">
+        <Label className="flex items-center gap-2 font-normal leading-normal">
           <Switch checked={rename} onCheckedChange={setRename} aria-label={t('designer.bulkBinding.rename')} />
           {t('designer.bulkBinding.rename')}
-        </label>
+        </Label>
 
         <p className="text-xs text-muted-foreground" role="status">
           {t('designer.bulkBinding.summary', {
@@ -190,26 +194,30 @@ export function BulkBindingDialog({ open, onOpenChange, projectId }: BulkBinding
         )}
         {pairs.length > 0 && (
           <div className="max-h-64 overflow-auto rounded-lg border border-border">
-            <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-muted text-left text-muted-foreground">
-                <tr>
-                  <th className="px-3 py-1.5 font-medium">#</th>
-                  <th className="px-3 py-1.5 font-medium">{t('designer.bulkBinding.widget')}</th>
-                  <th className="px-3 py-1.5 font-medium">{t('designer.properties.bindingTag')}</th>
-                  <th className="px-3 py-1.5 font-medium">{t('designer.bulkBinding.address')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+            <Table wrapperClassName="overflow-visible" className="text-xs">
+              <TableHeader className="sticky top-0 bg-muted">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className={PREVIEW_HEAD_CLASS}>#</TableHead>
+                  <TableHead className={PREVIEW_HEAD_CLASS}>{t('designer.bulkBinding.widget')}</TableHead>
+                  <TableHead className={PREVIEW_HEAD_CLASS}>{t('designer.properties.bindingTag')}</TableHead>
+                  <TableHead className={PREVIEW_HEAD_CLASS}>{t('designer.bulkBinding.address')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {pairs.slice(0, PREVIEW_ROWS).map(({ widget, tag }, index) => (
-                  <tr key={widget.id}>
-                    <td className="px-3 py-1 font-mono text-muted-foreground">{index + 1}</td>
-                    <td className="px-3 py-1">{widget.name || widget.type}</td>
-                    <td className="px-3 py-1 font-medium">{tag.name}</td>
-                    <td className="px-3 py-1 font-mono text-muted-foreground">{tag.address}</td>
-                  </tr>
+                  <TableRow key={widget.id}>
+                    <TableCell className={`${PREVIEW_CELL_CLASS} font-mono text-muted-foreground`}>
+                      {index + 1}
+                    </TableCell>
+                    <TableCell className={PREVIEW_CELL_CLASS}>{widget.name || widget.type}</TableCell>
+                    <TableCell className={`${PREVIEW_CELL_CLASS} font-medium`}>{tag.name}</TableCell>
+                    <TableCell className={`${PREVIEW_CELL_CLASS} font-mono text-muted-foreground`}>
+                      {tag.address}
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {pairs.length > PREVIEW_ROWS && (
               <p className="px-3 py-1.5 text-2xs text-muted-foreground">
                 {t('designer.bulkBinding.more', { count: pairs.length - PREVIEW_ROWS })}

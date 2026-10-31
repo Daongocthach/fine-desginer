@@ -21,6 +21,8 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@/common/components/ui/button'
+import { Toggle } from '@/common/components/ui/toggle'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { ComponentSymbolIcon, VariableHexagonIcon } from './FigmaInspectorIcons'
 import { SaveSymbolDialog } from '../SaveSymbolDialog'
 import {
@@ -38,7 +40,6 @@ import { copiedStyle, copyStyle, useHasCopiedStyle } from '../../utils/style-cli
 import { isPlaceholderWidgetName, widgetTypeLabel } from '../../utils/widget-display.utils'
 import { WidgetTypeIcon } from '../WidgetTypeIcon'
 import type { WidgetConfig } from '@/features/widgets/types'
-import { cn } from '@/utils/cn'
 
 /**
  * Identity row on top of the right sidebar: what is selected, with its quick
@@ -67,9 +68,11 @@ export function InspectorSelectionHeader({
   if (count === 0) {
     return (
       <HeaderFrame>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground" title={screenName}>
-          {screenName || t('designer.properties.screen')}
-        </h2>
+        <SimpleTooltip content={screenName}>
+          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+            {screenName || t('designer.properties.screen')}
+          </h2>
+        </SimpleTooltip>
       </HeaderFrame>
     )
   }
@@ -94,13 +97,14 @@ export function InspectorSelectionHeader({
   return (
     <>
       <HeaderFrame>
-        <span
-          aria-hidden="true"
-          title={typeLabel}
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-        >
-          <WidgetTypeIcon type={type} size={16} />
-        </span>
+        <SimpleTooltip content={typeLabel}>
+          <span
+            aria-hidden="true"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+          >
+            <WidgetTypeIcon type={type} size={16} />
+          </span>
+        </SimpleTooltip>
         <div className="flex min-w-0 flex-1 flex-col justify-center leading-none">
           <NameField
             // A new widget starts a fresh draft.
@@ -172,10 +176,13 @@ export function InspectorSelectionHeader({
   )
 }
 
-/** Small icon button of the header; `active` marks a non-default state (hidden, locked). */
+/**
+ * Small icon button of the header. With `active` it is a toggle that marks a
+ * non-default state (hidden, locked); without it, a plain action.
+ */
 function HeaderIconButton({
   label,
-  active = false,
+  active,
   onClick,
   children,
 }: {
@@ -185,21 +192,30 @@ function HeaderIconButton({
   children: ReactNode
 }) {
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-xs"
-      aria-label={label}
-      title={label}
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'h-7 w-7 transition-colors',
-        active ? 'bg-primary/10 text-primary hover:bg-primary/15' : 'text-muted-foreground hover:text-foreground',
+    <SimpleTooltip content={label}>
+      {active === undefined ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={label}
+          onClick={onClick}
+          className="h-7 w-7 text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {children}
+        </Button>
+      ) : (
+        <Toggle
+          size="xs"
+          aria-label={label}
+          pressed={active}
+          onPressedChange={onClick}
+          className="h-7 w-7 min-w-7 p-0 text-muted-foreground hover:text-foreground data-[state=on]:bg-primary/10 data-[state=on]:text-primary data-[state=on]:hover:bg-primary/15"
+        >
+          {children}
+        </Toggle>
       )}
-    >
-      {children}
-    </Button>
+    </SimpleTooltip>
   )
 }
 
@@ -302,18 +318,19 @@ function SelectionMenu({ onSaveSymbol, extraItems }: { onSaveSymbol?: () => void
   const commands = useDesignerCommands()
   return (
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={t('designer.inspector.header.more')}
-          title={t('designer.inspector.header.more')}
-          className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-        >
-          <MoreHorizontal size={15} />
-        </Button>
-      </DropdownMenuTrigger>
+      <SimpleTooltip content={t('designer.inspector.header.more')}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t('designer.inspector.header.more')}
+            className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+          >
+            <MoreHorizontal size={15} />
+          </Button>
+        </DropdownMenuTrigger>
+      </SimpleTooltip>
       <DropdownMenuContent align="end" className="w-52">
         {extraItems}
         <SelectionMenuItems commands={commands} onSaveSymbol={onSaveSymbol} />

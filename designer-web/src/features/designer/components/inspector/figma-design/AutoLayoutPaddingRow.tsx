@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { Label } from '@/common/components/ui/label'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { FigmaNumberField } from '../../FigmaField'
 import type { AutoLayoutConfig, AutoLayoutPadding } from '../../../types/auto-layout.types'
 import { IndividualSidesIcon, PaddingHorizontalIcon, PaddingVerticalIcon } from '../FigmaInspectorIcons'
@@ -22,7 +24,7 @@ export function AutoLayoutPaddingRow({
   const { t } = useTranslation()
   return (
     <div>
-      <label className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.padding')}</label>
+      <Label className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.padding')}</Label>
       {!individualPadding ? (
         <div className="flex items-center gap-1.5">
           <div className="grid flex-1 grid-cols-2 gap-2">
@@ -51,17 +53,18 @@ export function AutoLayoutPaddingRow({
               }
             />
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => setIndividualPadding(true)}
-            title={t('designer.inspector.fields.individualPadding')}
-            aria-label={t('designer.inspector.fields.individualPadding')}
-            className="h-8.5 w-8.5 shrink-0 border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors active:scale-100"
-          >
-            <IndividualSidesIcon />
-          </Button>
+          <SimpleTooltip content={t('designer.inspector.fields.individualPadding')}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setIndividualPadding(true)}
+              aria-label={t('designer.inspector.fields.individualPadding')}
+              className="h-8.5 w-8.5 shrink-0 border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors active:scale-100"
+            >
+              <IndividualSidesIcon />
+            </Button>
+          </SimpleTooltip>
         </div>
       ) : (
         <div className="space-y-1.5">

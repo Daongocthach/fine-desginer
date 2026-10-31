@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { Kbd } from '@/common/components/ui/kbd'
 import { formatShortcut, type ShortcutToken } from '../utils/shortcut.utils'
 
 interface ShortcutsDialogProps {
@@ -124,12 +125,9 @@ export function ShortcutsDialog({ open, onOpenChange }: ShortcutsDialogProps) {
                     <dt className="text-foreground">{t(item.labelKey)}</dt>
                     <dd className="flex shrink-0 gap-1">
                       {item.keys.map((combo) => (
-                        <kbd
-                          key={combo.join('-')}
-                          className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-3xs text-muted-foreground"
-                        >
+                        <Kbd key={combo.join('-')} className="h-auto px-1.5 py-0.5 font-mono font-normal">
                           {formatShortcut(combo)}
-                        </kbd>
+                        </Kbd>
                       ))}
                     </dd>
                   </div>

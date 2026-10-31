@@ -476,6 +476,8 @@ function CanvasWidgetComponent({
           variant="ghost"
           type="button"
           aria-label={t('designer.tools.rotate')}
+          // A tooltip would follow the handle while dragging; the native hint stays out of the way.
+          // eslint-disable-next-line no-restricted-syntax
           title={t('designer.tools.rotateHint')}
           onPointerDown={beginRotate}
           onPointerMove={moveRotate}

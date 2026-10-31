@@ -6,6 +6,11 @@ function search(value: string) {
   fireEvent.change(screen.getByPlaceholderText(/Tìm kiếm biểu tượng/i), { target: { value } })
 }
 
+function setSlider(thumb: HTMLElement, stepsFromMin: number) {
+  fireEvent.keyDown(thumb, { key: 'Home' })
+  for (let step = 0; step < stepsFromMin; step += 1) fireEvent.keyDown(thumb, { key: 'ArrowRight' })
+}
+
 describe('IconPickerDialog', () => {
   it('inserts an animated pipe from the SCADA pipes category', () => {
     const onSelect = vi.fn()
@@ -34,17 +39,18 @@ describe('IconPickerDialog', () => {
   it('filters icons when user types in search', () => {
     render(<IconPickerDialog open onOpenChange={vi.fn()} onSelect={vi.fn()} />)
     search('bell')
-    expect(screen.getByTitle('bell')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'bell' })).toBeInTheDocument()
   })
 
   it('returns the Lucide icon with the customizer look and closes', () => {
     const handleSelect = vi.fn()
     const handleOpenChange = vi.fn()
     render(<IconPickerDialog open onOpenChange={handleOpenChange} onSelect={handleSelect} />)
-    fireEvent.change(screen.getByLabelText(/Độ dày nét/i), { target: { value: '3' } })
-    fireEvent.change(screen.getByLabelText(/^Kích thước$/i), { target: { value: '48' } })
+    // Sliders are driven by keyboard: Home goes to the minimum, each ArrowRight adds one step.
+    setSlider(screen.getByRole('slider', { name: /Độ dày nét/i }), 10) // 0.5 + 10 × 0.25 = 3
+    setSlider(screen.getByRole('slider', { name: /^Kích thước$/i }), 16) // 16 + 16 × 2 = 48
     search('activity')
-    fireEvent.click(screen.getByTitle('activity'))
+    fireEvent.click(screen.getByRole('button', { name: 'activity' }))
 
     expect(handleSelect).toHaveBeenCalledWith({
       iconSet: 'lucide',
@@ -66,7 +72,7 @@ describe('IconPickerDialog', () => {
       />,
     )
     search('activity')
-    fireEvent.click(screen.getByTitle('activity'))
+    fireEvent.click(screen.getByRole('button', { name: 'activity' }))
     expect(handleSelect).toHaveBeenCalledWith(
       expect.objectContaining({ icon: 'activity', config: expect.objectContaining({ color: '#ff0000' }) }),
     )
@@ -75,7 +81,7 @@ describe('IconPickerDialog', () => {
   it('filters icons by category', () => {
     render(<IconPickerDialog open onOpenChange={vi.fn()} onSelect={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: /^Arrows\b/i }))
-    expect(screen.getByTitle('arrows-up-from-line')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'arrows-up-from-line' })).toBeInTheDocument()
   })
 
   it('shows SCADA symbols in the same dialog without color controls', () => {

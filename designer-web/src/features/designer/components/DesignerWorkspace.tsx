@@ -16,6 +16,8 @@ import {
 } from '@/common/components/ui/alert-dialog'
 import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
+import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { Project } from '@/features/projects/types'
 import { useProjectTags } from '@/features/tags/hooks'
 import { getErrorMessage } from '@/services/api'
@@ -718,23 +720,22 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
           onClose={() => setLeftSidebarOpen(false)}
           sheetToolbar={
             activeMobileTab === 'insert' && (
-              <>
-                {(['widgets', 'templates'] as const).map((id) => {
-                  const active = id === 'templates' ? sidebarMode === 'templates' : sidebarMode !== 'templates'
-                  return (
-                    <Button
-                      key={id}
-                      type="button"
-                      size="sm"
-                      variant={active ? 'secondary' : 'ghost'}
-                      aria-pressed={active}
-                      onClick={() => setSidebarMode(id)}
-                    >
-                      {t(`designer.sidebar.menu.${id}`)}
-                    </Button>
-                  )
-                })}
-              </>
+              <ToggleGroup
+                type="single"
+                size="sm"
+                value={sidebarMode === 'templates' ? 'templates' : 'widgets'}
+                onValueChange={(value) => value && setSidebarMode(value as 'widgets' | 'templates')}
+              >
+                {(['widgets', 'templates'] as const).map((id) => (
+                  <ToggleGroupItem
+                    key={id}
+                    value={id}
+                    className="px-3 data-[state=on]:border data-[state=on]:border-border data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground"
+                  >
+                    {t(`designer.sidebar.menu.${id}`)}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
             )
           }
         >
@@ -805,17 +806,18 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
           />
         )}
         {!leftSidebarOpen && !phoneLayout && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => setLeftSidebarOpen(true)}
-            title={t('designer.sidebar.expandSidebar')}
-            aria-label={t('designer.sidebar.expandSidebar')}
-            className={cn(EDGE_TOGGLE_CLASS_NAME, 'left-0 rounded-r-md border-l-0')}
-          >
-            <PanelLeftOpen size={16} />
-          </Button>
+          <SimpleTooltip content={t('designer.sidebar.expandSidebar')}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setLeftSidebarOpen(true)}
+              aria-label={t('designer.sidebar.expandSidebar')}
+              className={cn(EDGE_TOGGLE_CLASS_NAME, 'left-0 rounded-r-md border-l-0')}
+            >
+              <PanelLeftOpen size={16} />
+            </Button>
+          </SimpleTooltip>
         )}
 
         <DesignerCanvas
@@ -838,17 +840,18 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
         />
 
         {!rightSidebarOpen && !phoneLayout && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => setRightSidebarOpen(true)}
-            title={t('designerHeader.toggleRightOpen')}
-            aria-label={t('designerHeader.toggleRightOpen')}
-            className={cn(EDGE_TOGGLE_CLASS_NAME, 'right-0 rounded-l-md border-r-0')}
-          >
-            <PanelRightOpen size={16} />
-          </Button>
+          <SimpleTooltip content={t('designerHeader.toggleRightOpen')}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setRightSidebarOpen(true)}
+              aria-label={t('designerHeader.toggleRightOpen')}
+              className={cn(EDGE_TOGGLE_CLASS_NAME, 'right-0 rounded-l-md border-r-0')}
+            >
+              <PanelRightOpen size={16} />
+            </Button>
+          </SimpleTooltip>
         )}
 
         {rightSidebarOpen && !phoneLayout && (

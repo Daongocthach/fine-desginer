@@ -6,6 +6,7 @@ import {
   useState,
   type DragEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -23,8 +24,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { Button } from '@/common/components/ui/button'
+import { Button, buttonVariants } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { JsonEditorPanel, type JsonEditorPanelProps } from './JsonEditorPanel'
 import { Blocks, DEFAULT_PALETTE, DESIGNER_WIDGET_MIME } from '../constants/palette.constants'
@@ -235,6 +238,18 @@ function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
   }
 }
 
+const WIDGET_PANEL_CLASS = 'flex min-h-0 flex-1 flex-col'
+
+/** Widget list container: the tab panel of the "widgets" tab, or a plain block when the tab bar is hidden. */
+function WidgetPanelRoot({ asTabPanel, children }: { asTabPanel: boolean; children: ReactNode }) {
+  if (!asTabPanel) return <div className={WIDGET_PANEL_CLASS}>{children}</div>
+  return (
+    <TabsContent value="widgets" className={WIDGET_PANEL_CLASS}>
+      {children}
+    </TabsContent>
+  )
+}
+
 export function DesignerSidebar({
   jsonValue,
   onJsonSave,
@@ -277,6 +292,7 @@ export function DesignerSidebar({
   const dragGhostPointRef = useRef({ x: 0, y: 0 })
   const dragGhostFrameRef = useRef<number | null>(null)
   const mode = activeMode ?? internalMode
+  const showWidgetPanel = mode === 'widgets' || mode === 'components' || !jsonValue || !onJsonSave
 
   const placeDragGhost = useCallback(() => {
     dragGhostFrameRef.current = null
@@ -508,245 +524,251 @@ export function DesignerSidebar({
         className,
       )}
     >
-      {!hideModeTabs && (
-        <div
-          role="tablist"
-          aria-label={t('designer.sidebar.modeTabsAria')}
-          className="flex shrink-0 items-center border-b border-border/80 bg-muted/70 px-1"
-        >
-          <Button
-            type="button"
-            variant="ghost"
-            role="tab"
-            aria-selected={mode === 'widgets' || mode === 'components'}
-            onClick={() => setMode('widgets')}
-            className={cn(
-              'h-auto flex-1 gap-1.5 rounded-none border-b-2 py-2.5 text-xs font-semibold active:scale-100',
-              mode === 'widgets' || mode === 'components'
-                ? 'border-primary bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary'
-                : 'border-transparent text-foreground/80 hover:bg-muted hover:text-foreground',
-            )}
+      {/* Single "widgets" tab; the JSON editor is reached through `activeMode`, not a tab. */}
+      <Tabs value={showWidgetPanel ? 'widgets' : 'json'} className="min-h-0 flex-1">
+        {!hideModeTabs && (
+          <TabsList
+            aria-label={t('designer.sidebar.modeTabsAria')}
+            className="shrink-0 border-b border-border/80 bg-muted/70 px-1"
           >
-            <Blocks size={14} aria-hidden="true" />
-            {t('designer.sidebar.widgets')}
-          </Button>
-          {onClose && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={onClose}
-              title={t('designer.sidebar.collapseSidebar')}
-              aria-label={t('designer.sidebar.collapseSidebar')}
-              className="shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground"
+            <TabsTrigger
+              value="widgets"
+              onClick={() => setMode('widgets')}
+              className={cn(
+                buttonVariants({ variant: 'ghost' }),
+                'h-auto flex-1 gap-1.5 rounded-none border-b-2 py-2.5 text-xs font-semibold active:scale-100',
+                mode === 'widgets' || mode === 'components'
+                  ? 'border-primary bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary'
+                  : 'border-transparent text-foreground/80 hover:bg-muted hover:text-foreground',
+              )}
             >
-              <PanelLeftClose size={15} aria-hidden="true" />
-            </Button>
-          )}
-        </div>
-      )}
-
-      {mode === 'widgets' || mode === 'components' || !jsonValue || !onJsonSave ? (
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div className="shrink-0 border-b border-border">
-            <div className="flex h-12 items-center gap-2 border-b border-border px-4">
-              <p className="text-sm font-semibold text-foreground">{t('designer.sidebar.widgetList')}</p>
-            </div>
-
-            <div className="relative px-4 py-3">
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={t('designer.sidebar.findWidgets')}
-                aria-label={t('designer.sidebar.findWidgets')}
-                startIcon={<Search size={14} />}
-                disabled={disabled}
-                className="pl-8 pr-8 text-xs"
-              />
-              {search && (
+              <Blocks size={14} aria-hidden="true" />
+              {t('designer.sidebar.widgets')}
+            </TabsTrigger>
+            {onClose && (
+              <SimpleTooltip content={t('designer.sidebar.collapseSidebar')}>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  onClick={() => setSearch('')}
-                  aria-label={t('designer.sidebar.clearSearch')}
-                  className="absolute right-5 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  onClick={onClose}
+                  aria-label={t('designer.sidebar.collapseSidebar')}
+                  className="shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
-                  <X size={13} aria-hidden="true" />
+                  <PanelLeftClose size={15} aria-hidden="true" />
                 </Button>
-              )}
-            </div>
-          </div>
+              </SimpleTooltip>
+            )}
+          </TabsList>
+        )}
 
-          <div className="min-h-0 flex-1 overflow-y-auto py-1 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
-            {Object.keys(groupedItems).length === 0 ? (
-              <div className="rounded-lg border border-dashed border-border/90 p-6 text-center text-xs">
-                <p className="text-muted-foreground">{t('designer.sidebar.noWidgetFound')}</p>
+        {showWidgetPanel ? (
+          <WidgetPanelRoot asTabPanel={!hideModeTabs}>
+            <div className="shrink-0 border-b border-border">
+              <div className="flex h-12 items-center gap-2 border-b border-border px-4">
+                <p className="text-sm font-semibold text-foreground">{t('designer.sidebar.widgetList')}</p>
+              </div>
+
+              <div className="relative px-4 py-3">
+                <Input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder={t('designer.sidebar.findWidgets')}
+                  aria-label={t('designer.sidebar.findWidgets')}
+                  startIcon={<Search size={14} />}
+                  disabled={disabled}
+                  className="pl-8 pr-8 text-xs"
+                />
                 {search && (
                   <Button
                     type="button"
-                    variant="link"
+                    variant="ghost"
+                    size="icon-xs"
                     onClick={() => setSearch('')}
-                    className="mt-2 h-auto p-0 text-2xs font-medium"
+                    aria-label={t('designer.sidebar.clearSearch')}
+                    className="absolute right-5 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   >
-                    {t('designer.sidebar.clearFilter')}
+                    <X size={13} aria-hidden="true" />
                   </Button>
                 )}
               </div>
-            ) : (
-              <div role="tree" aria-label={t('designer.sidebar.widgetsLabel')} className="space-y-1.5 px-2">
-                {Object.entries(groupedItems).map(([category, items]) => {
-                  const collapsed = !search && collapsedCategories.has(category)
-                  return (
-                    <section
-                      key={category}
-                      aria-label={getCategoryLabel(category)}
-                      role="treeitem"
-                      aria-expanded={!collapsed}
-                      className="transition-colors"
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto py-1 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
+              {Object.keys(groupedItems).length === 0 ? (
+                <div className="rounded-lg border border-dashed border-border/90 p-6 text-center text-xs">
+                  <p className="text-muted-foreground">{t('designer.sidebar.noWidgetFound')}</p>
+                  {search && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      onClick={() => setSearch('')}
+                      className="mt-2 h-auto p-0 text-2xs font-medium"
                     >
-                      {/* Title / Category Header */}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => toggleCategory(category)}
-                        className="h-8 w-full justify-start gap-1.5 px-1 text-left font-normal hover:bg-muted/70 active:scale-100"
+                      {t('designer.sidebar.clearFilter')}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <div role="tree" aria-label={t('designer.sidebar.widgetsLabel')} className="space-y-1.5 px-2">
+                  {Object.entries(groupedItems).map(([category, items]) => {
+                    const collapsed = !search && collapsedCategories.has(category)
+                    return (
+                      <section
+                        key={category}
+                        aria-label={getCategoryLabel(category)}
+                        role="treeitem"
+                        aria-expanded={!collapsed}
+                        className="transition-colors"
                       >
-                        <span className="flex size-4.5 items-center justify-center text-muted-foreground">
-                          {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
-                          {getCategoryLabel(category)}
-                        </span>
-                        <span className="ml-auto pr-1 text-xs font-mono font-medium text-muted-foreground">
-                          {items.length}
-                        </span>
-                      </Button>
+                        {/* Title / Category Header */}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => toggleCategory(category)}
+                          className="h-8 w-full justify-start gap-1.5 px-1 text-left font-normal hover:bg-muted/70 active:scale-100"
+                        >
+                          <span className="flex size-4.5 items-center justify-center text-muted-foreground">
+                            {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
+                            {getCategoryLabel(category)}
+                          </span>
+                          <span className="ml-auto pr-1 text-xs font-mono font-medium text-muted-foreground">
+                            {items.length}
+                          </span>
+                        </Button>
 
-                      {/* Level 1 List with Tree Line & Connector Dots */}
-                      {!collapsed && (
-                        <div role="group" className="relative mt-0.5">
-                          {items.map((item, index) => {
-                            const isLast = index === items.length - 1
-                            const localizedLabel = getWidgetLabel(item)
-                            const localizedItem = item.symbolId
-                              ? item
-                              : {
-                                  ...item,
-                                  label: localizedLabel,
-                                  defaultConfig: localizeWidgetDefaults(
-                                    item.type,
-                                    item.defaultConfig,
-                                    t,
-                                    item.paletteId,
-                                  ),
-                                }
-                            const symbolId = item.symbolId
-                            return (
-                              <div
-                                key={symbolId ?? item.paletteId ?? item.type}
-                                className="group/item relative flex w-full items-center py-0.5"
-                              >
-                                {/* Tree vertical line segment - stops at dot for last item */}
-                                <span
-                                  aria-hidden="true"
-                                  className={cn(
-                                    'pointer-events-none absolute left-[11px] w-px bg-border',
-                                    isLast ? 'top-0 h-1/2' : 'inset-y-0',
-                                  )}
-                                />
-
-                                {/* Tree branch horizontal connector */}
-                                <span
-                                  aria-hidden="true"
-                                  className="pointer-events-none absolute left-[11px] top-1/2 h-px w-2.5 -translate-y-1/2 bg-border"
-                                />
-
-                                {/* Tree dot */}
-                                <span
-                                  aria-hidden="true"
-                                  className="pointer-events-none absolute left-[8.5px] top-1/2 size-1.5 -translate-y-1/2 rounded-full border border-background bg-muted-foreground/40 transition-all duration-150 group-hover/item:scale-125 group-hover/item:bg-primary group-hover/item:ring-2 group-hover/item:ring-primary/20"
-                                />
-
-                                {/* Item Button */}
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  role="treeitem"
-                                  draggable={!disabled}
-                                  disabled={disabled}
-                                  onDragStart={(event) => handleDragStart(event, localizedItem)}
-                                  onDrag={handleDrag}
-                                  onDragEnd={(event) => handleDragEnd(event, localizedItem)}
-                                  onPointerDown={(event) => handlePointerDown(event, localizedItem)}
-                                  onPointerMove={handlePointerMove}
-                                  onPointerUp={(event) => finishPointerInteraction(event)}
-                                  onPointerCancel={(event) => finishPointerInteraction(event, true)}
-                                  onClick={() => handleWidgetClick(localizedItem)}
-                                  title={
-                                    getWidgetDescription(item) ||
-                                    t('designer.sidebar.dragWidgetHint', { label: localizedLabel })
+                        {/* Level 1 List with Tree Line & Connector Dots */}
+                        {!collapsed && (
+                          <div role="group" className="relative mt-0.5">
+                            {items.map((item, index) => {
+                              const isLast = index === items.length - 1
+                              const localizedLabel = getWidgetLabel(item)
+                              const localizedItem = item.symbolId
+                                ? item
+                                : {
+                                    ...item,
+                                    label: localizedLabel,
+                                    defaultConfig: localizeWidgetDefaults(
+                                      item.type,
+                                      item.defaultConfig,
+                                      t,
+                                      item.paletteId,
+                                    ),
                                   }
-                                  className="relative ml-5 h-8 w-[calc(100%-20px)] touch-pan-y cursor-grab justify-start gap-2 px-1.5 text-left font-normal hover:bg-muted active:scale-100 active:cursor-grabbing disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-50"
+                              const symbolId = item.symbolId
+                              return (
+                                <div
+                                  key={symbolId ?? item.paletteId ?? item.type}
+                                  className="group/item relative flex w-full items-center py-0.5"
                                 >
-                                  <span className="pointer-events-none flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-input/60 bg-muted/40 overflow-hidden text-foreground/80 transition-colors group-hover/item:border-primary/40 group-hover/item:bg-primary/5">
-                                    <WidgetVisualPreview item={item} />
-                                  </span>
-                                  <span className="pointer-events-none min-w-0 flex-1 truncate text-2xs font-bold tracking-tight text-foreground/80 transition-colors group-hover/item:text-primary">
-                                    {localizedLabel}
-                                  </span>
-                                </Button>
+                                  {/* Tree vertical line segment - stops at dot for last item */}
+                                  <span
+                                    aria-hidden="true"
+                                    className={cn(
+                                      'pointer-events-none absolute left-[11px] w-px bg-border',
+                                      isLast ? 'top-0 h-1/2' : 'inset-y-0',
+                                    )}
+                                  />
 
-                                {/* Symbol actions if symbol */}
-                                {symbolId && onSymbolAction && (
-                                  <div className="absolute right-1 hidden items-center gap-0.5 group-hover/item:flex group-focus-within/item:flex">
+                                  {/* Tree branch horizontal connector */}
+                                  <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute left-[11px] top-1/2 h-px w-2.5 -translate-y-1/2 bg-border"
+                                  />
+
+                                  {/* Tree dot */}
+                                  <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute left-[8.5px] top-1/2 size-1.5 -translate-y-1/2 rounded-full border border-background bg-muted-foreground/40 transition-all duration-150 group-hover/item:scale-125 group-hover/item:bg-primary group-hover/item:ring-2 group-hover/item:ring-primary/20"
+                                  />
+
+                                  {/* Item Button */}
+                                  <SimpleTooltip
+                                    content={
+                                      getWidgetDescription(item) ||
+                                      t('designer.sidebar.dragWidgetHint', { label: localizedLabel })
+                                    }
+                                  >
                                     <Button
                                       type="button"
                                       variant="ghost"
-                                      size="icon-xs"
-                                      className="h-6 w-6"
-                                      aria-label={t('designer.tagArray.openFor', { name: item.label })}
-                                      title={t('designer.tagArray.open')}
-                                      onClick={() => onSymbolAction(symbolId, 'repeat')}
+                                      role="treeitem"
+                                      draggable={!disabled}
+                                      disabled={disabled}
+                                      onDragStart={(event) => handleDragStart(event, localizedItem)}
+                                      onDrag={handleDrag}
+                                      onDragEnd={(event) => handleDragEnd(event, localizedItem)}
+                                      onPointerDown={(event) => handlePointerDown(event, localizedItem)}
+                                      onPointerMove={handlePointerMove}
+                                      onPointerUp={(event) => finishPointerInteraction(event)}
+                                      onPointerCancel={(event) => finishPointerInteraction(event, true)}
+                                      onClick={() => handleWidgetClick(localizedItem)}
+                                      className="relative ml-5 h-8 w-[calc(100%-20px)] touch-pan-y cursor-grab justify-start gap-2 px-1.5 text-left font-normal hover:bg-muted active:scale-100 active:cursor-grabbing disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-50"
                                     >
-                                      <LayoutGrid size={12} />
+                                      <span className="pointer-events-none flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-input/60 bg-muted/40 overflow-hidden text-foreground/80 transition-colors group-hover/item:border-primary/40 group-hover/item:bg-primary/5">
+                                        <WidgetVisualPreview item={item} />
+                                      </span>
+                                      <span className="pointer-events-none min-w-0 flex-1 truncate text-2xs font-bold tracking-tight text-foreground/80 transition-colors group-hover/item:text-primary">
+                                        {localizedLabel}
+                                      </span>
                                     </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon-xs"
-                                      className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                                      aria-label={t('designer.symbols.deleteNamed', { name: item.label })}
-                                      title={t('designer.symbols.delete')}
-                                      onClick={() => onSymbolAction(symbolId, 'delete')}
-                                    >
-                                      <Trash2 size={12} />
-                                    </Button>
-                                  </div>
-                                )}
-                              </div>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </section>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
-        <JsonEditorPanel
-          value={jsonValue}
-          focusWidgetId={selectedWidgetId}
-          documentDirty={documentDirty}
-          onSave={onJsonSave}
-          validate={validateJson}
-          disabled={disabled}
-          saving={savingJson}
-        />
-      )}
+                                  </SimpleTooltip>
+
+                                  {/* Symbol actions if symbol */}
+                                  {symbolId && onSymbolAction && (
+                                    <div className="absolute right-1 hidden items-center gap-0.5 group-hover/item:flex group-focus-within/item:flex">
+                                      <SimpleTooltip content={t('designer.tagArray.open')}>
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon-xs"
+                                          className="h-6 w-6"
+                                          aria-label={t('designer.tagArray.openFor', { name: item.label })}
+                                          onClick={() => onSymbolAction(symbolId, 'repeat')}
+                                        >
+                                          <LayoutGrid size={12} />
+                                        </Button>
+                                      </SimpleTooltip>
+                                      <SimpleTooltip content={t('designer.symbols.delete')}>
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon-xs"
+                                          className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                                          aria-label={t('designer.symbols.deleteNamed', { name: item.label })}
+                                          onClick={() => onSymbolAction(symbolId, 'delete')}
+                                        >
+                                          <Trash2 size={12} />
+                                        </Button>
+                                      </SimpleTooltip>
+                                    </div>
+                                  )}
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </section>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </WidgetPanelRoot>
+        ) : (
+          <JsonEditorPanel
+            value={jsonValue}
+            focusWidgetId={selectedWidgetId}
+            documentDirty={documentDirty}
+            onSave={onJsonSave}
+            validate={validateJson}
+            disabled={disabled}
+            saving={savingJson}
+          />
+        )}
+      </Tabs>
       {dragGhostItem &&
         createPortal(
           <div

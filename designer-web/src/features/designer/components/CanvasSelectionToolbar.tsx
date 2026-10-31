@@ -24,6 +24,8 @@ import {
 } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@/common/components/ui/button'
+import { Separator } from '@/common/components/ui/separator'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { DesignerCommands } from '../hooks/useDesignerCommands'
 import { useDesignerStore } from '../stores/designer.store'
 import { formatShortcut, type ShortcutToken } from '../utils/shortcut.utils'
@@ -46,22 +48,23 @@ interface ToolButtonProps {
 function ToolButton({ icon: Icon, label, shortcut, onClick, destructive }: ToolButtonProps) {
   const title = shortcut ? `${label} (${formatShortcut(shortcut)})` : label
   return (
-    <Button
-      type="button"
-      size="icon-xs"
-      variant="ghost"
-      aria-label={label}
-      title={title}
-      onClick={onClick}
-      className={destructive ? 'text-destructive hover:bg-destructive/10 hover:text-destructive' : undefined}
-    >
-      <Icon size={14} />
-    </Button>
+    <SimpleTooltip content={title}>
+      <Button
+        type="button"
+        size="icon-xs"
+        variant="ghost"
+        aria-label={label}
+        onClick={onClick}
+        className={destructive ? 'text-destructive hover:bg-destructive/10 hover:text-destructive' : undefined}
+      >
+        <Icon size={14} />
+      </Button>
+    </SimpleTooltip>
   )
 }
 
 function Divider() {
-  return <div className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
+  return <Separator orientation="vertical" className="mx-0.5 h-5" />
 }
 
 /**

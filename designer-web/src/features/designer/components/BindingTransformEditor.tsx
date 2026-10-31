@@ -4,6 +4,7 @@ import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Switch } from '@/common/components/ui/switch'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { WidgetConfig } from '@/features/widgets/types'
 import type { TagOption } from '../utils/tag-picker.utils'
 import { TagPicker } from './TagPicker'
@@ -252,18 +253,19 @@ export function BindingTransformEditor({ transform, disabled, onChange, tags }: 
               disabled={disabled}
               className="h-7 px-2 text-xs"
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={t('designer.binding.removeRule', { index: index + 1 })}
-              title={t('designer.binding.removeRule', { index: index + 1 })}
-              onClick={() => setRules(rules.filter((_, i) => i !== index))}
-              disabled={disabled}
-              className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
-            >
-              <Trash2 size={12} />
-            </Button>
+            <SimpleTooltip content={t('designer.binding.removeRule', { index: index + 1 })}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t('designer.binding.removeRule', { index: index + 1 })}
+                onClick={() => setRules(rules.filter((_, i) => i !== index))}
+                disabled={disabled}
+                className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+              >
+                <Trash2 size={12} />
+              </Button>
+            </SimpleTooltip>
           </div>
         ))}
         {rules.length > 0 && (

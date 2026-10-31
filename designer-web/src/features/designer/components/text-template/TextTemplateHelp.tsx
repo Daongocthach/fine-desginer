@@ -15,6 +15,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { Card } from '@/common/components/ui/card'
 import { cn } from '@/utils/cn'
 import {
   TEXT_TEMPLATE_COPY_FEEDBACK_MS,
@@ -106,75 +107,74 @@ export function TextTemplateHelp({ onInsert }: TextTemplateHelpProps) {
           const meta = getSampleMeta(id)
           const MetaIcon = meta.icon
           return (
-            <li
-              key={id}
-              className="group relative flex flex-col rounded-lg border border-border/70 bg-card p-3 shadow-2xs transition-all hover:border-primary/40 hover:shadow-xs"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div
-                    className={cn(
-                      'flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-xs',
-                      meta.badgeClass,
-                    )}
-                  >
-                    <MetaIcon size={13} />
+            <li key={id}>
+              <Card className="group relative flex flex-col border-border/70 p-3 shadow-2xs transition-all hover:border-primary/40 hover:shadow-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div
+                      className={cn(
+                        'flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-xs',
+                        meta.badgeClass,
+                      )}
+                    >
+                      <MetaIcon size={13} />
+                    </div>
+                    <span className="truncate text-xs font-semibold text-foreground">{title}</span>
                   </div>
-                  <span className="truncate text-xs font-semibold text-foreground">{title}</span>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    onClick={() => onInsert(syntax, id)}
-                    aria-label={t('designer.textTemplate.insertSample', { name: title })}
-                    className="h-6 gap-1 px-2 text-2xs font-medium border-input hover:bg-primary hover:text-primary-foreground transition-colors"
-                  >
-                    <CornerDownLeft size={11} aria-hidden="true" />
-                    {t('designer.textTemplate.insert')}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => void copySample(id, syntax)}
-                    aria-label={t('designer.textTemplate.copySample', { name: title })}
-                    className={cn(
-                      'h-6 gap-1 px-2 text-2xs font-medium text-muted-foreground hover:text-foreground',
-                      state === 'copied' && 'text-success font-semibold',
-                      state === 'failed' && 'text-destructive hover:text-destructive',
-                    )}
-                  >
-                    {state === 'copied' ? (
-                      <Check className="size-3 text-success" aria-hidden="true" />
-                    ) : state === 'failed' ? (
-                      <TriangleAlert className="size-3" aria-hidden="true" />
-                    ) : (
-                      <Copy className="size-3" aria-hidden="true" />
-                    )}
-                    {state === 'copied'
-                      ? t('designer.textTemplate.copied')
-                      : state === 'failed'
-                        ? t('designer.textTemplate.copyFailed')
-                        : t('designer.textTemplate.copy')}
-                  </Button>
-                  <span className="sr-only" role="status">
-                    {state === 'copied' ? t('designer.textTemplate.copied') : ''}
-                  </span>
-                  {state === 'failed' && (
-                    <span className="sr-only" role="alert">
-                      {t('designer.textTemplate.copyFailedHint')}
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => onInsert(syntax, id)}
+                      aria-label={t('designer.textTemplate.insertSample', { name: title })}
+                      className="h-6 gap-1 px-2 text-2xs font-medium border-input hover:bg-primary hover:text-primary-foreground transition-colors"
+                    >
+                      <CornerDownLeft size={11} aria-hidden="true" />
+                      {t('designer.textTemplate.insert')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => void copySample(id, syntax)}
+                      aria-label={t('designer.textTemplate.copySample', { name: title })}
+                      className={cn(
+                        'h-6 gap-1 px-2 text-2xs font-medium text-muted-foreground hover:text-foreground',
+                        state === 'copied' && 'text-success font-semibold',
+                        state === 'failed' && 'text-destructive hover:text-destructive',
+                      )}
+                    >
+                      {state === 'copied' ? (
+                        <Check className="size-3 text-success" aria-hidden="true" />
+                      ) : state === 'failed' ? (
+                        <TriangleAlert className="size-3" aria-hidden="true" />
+                      ) : (
+                        <Copy className="size-3" aria-hidden="true" />
+                      )}
+                      {state === 'copied'
+                        ? t('designer.textTemplate.copied')
+                        : state === 'failed'
+                          ? t('designer.textTemplate.copyFailed')
+                          : t('designer.textTemplate.copy')}
+                    </Button>
+                    <span className="sr-only" role="status">
+                      {state === 'copied' ? t('designer.textTemplate.copied') : ''}
                     </span>
-                  )}
+                    {state === 'failed' && (
+                      <span className="sr-only" role="alert">
+                        {t('designer.textTemplate.copyFailedHint')}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-              <p className="mt-1 text-2xs leading-relaxed text-muted-foreground">
-                {t(`designer.textTemplate.samples.${id}.description`)}
-              </p>
-              <div className="mt-2 flex items-center justify-between rounded-lg bg-foreground px-2.5 py-1.5 border border-foreground shadow-inner">
-                <code className="block break-all font-mono text-2xs text-background select-all">{syntax}</code>
-              </div>
+                <p className="mt-1 text-2xs leading-relaxed text-muted-foreground">
+                  {t(`designer.textTemplate.samples.${id}.description`)}
+                </p>
+                <div className="mt-2 flex items-center justify-between rounded-lg bg-foreground px-2.5 py-1.5 border border-foreground shadow-inner">
+                  <code className="block break-all font-mono text-2xs text-background select-all">{syntax}</code>
+                </div>
+              </Card>
             </li>
           )
         })}

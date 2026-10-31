@@ -18,6 +18,7 @@ import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { ColorInput } from '@/common/components/ui/color-input'
 import { Input } from '@/common/components/ui/input'
+import { Separator } from '@/common/components/ui/separator'
 import type { WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import { useDesignerCommands } from '../hooks/useDesignerCommands'
@@ -132,7 +133,7 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
               <FigmaIconButton title={t('designer.properties.alignRight')} onClick={() => align('right')}>
                 <AlignEndHorizontal size={14} />
               </FigmaIconButton>
-              <div className="mx-0.5 h-3.5 w-px bg-border/60 shrink-0" />
+              <Separator orientation="vertical" className="mx-0.5 h-3.5 bg-border/60" />
               <FigmaIconButton title={t('designer.properties.alignTop')} onClick={() => align('top')}>
                 <AlignStartVertical size={14} />
               </FigmaIconButton>
@@ -142,7 +143,7 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
               <FigmaIconButton title={t('designer.properties.alignBottom')} onClick={() => align('bottom')}>
                 <AlignEndVertical size={14} />
               </FigmaIconButton>
-              <div className="mx-0.5 h-3.5 w-px bg-border/60 shrink-0" />
+              <Separator orientation="vertical" className="mx-0.5 h-3.5 bg-border/60" />
               {/* Distributing needs at least three widgets (the outer two stay in place). */}
               <FigmaIconButton
                 title={t('designer.tools.distributeHorizontal')}

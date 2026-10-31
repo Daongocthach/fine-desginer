@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ListTree, LoaderCircle, TriangleAlert } from 'lucide-react'
+import { ListTree, TriangleAlert } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
+import { Spinner } from '@/common/components/ui/spinner'
 import { useTagUsages } from '../../hooks/useTagUsages'
 import { tagDeleteImpact } from '../../utils/tag-delete-impact.utils'
 
@@ -28,7 +30,7 @@ export function TagDeleteImpactNotice({ projectId, tagId, onShowUsages }: TagDel
   if (usagesQuery.isPending)
     return (
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <LoaderCircle size={13} className="animate-spin" aria-hidden="true" />
+        <Spinner className="size-[13px]" />
         {t('designer.dataTab.deleteDialog.checking')}
       </p>
     )
@@ -41,21 +43,27 @@ export function TagDeleteImpactNotice({ projectId, tagId, onShowUsages }: TagDel
   if (!impact.total) return <p className="text-xs text-muted-foreground">{t('designer.dataTab.deleteDialog.unused')}</p>
 
   return (
-    <div className="space-y-1.5 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">
-      <p className="flex items-center gap-1.5 font-semibold text-warning">
-        <TriangleAlert size={13} aria-hidden="true" />
+    <Alert
+      variant="warning"
+      role="status"
+      className="gap-x-1.5 border-warning/40 p-3 has-[>svg]:grid-cols-[0.8125rem_1fr] [&>svg]:size-[13px]"
+    >
+      <TriangleAlert aria-hidden="true" />
+      <AlertTitle className="text-xs">
         {t('designer.dataTab.deleteDialog.used', { count: impact.total, screens: impact.screens })}
-      </p>
-      <ul className="list-disc space-y-0.5 pl-5 text-foreground">
-        {impact.bindings > 0 && (
-          <li>{t('designer.dataTab.deleteDialog.bindingsRemoved', { count: impact.bindings })}</li>
-        )}
-        {impact.others > 0 && <li>{t('designer.dataTab.deleteDialog.othersBroken', { count: impact.others })}</li>}
-      </ul>
-      <Button type="button" variant="outline" size="xs" onClick={onShowUsages}>
-        <ListTree aria-hidden="true" />
-        <span>{t('designer.tagUsages.whereUsed')}</span>
-      </Button>
-    </div>
+      </AlertTitle>
+      <AlertDescription className="space-y-1.5 text-foreground">
+        <ul className="list-disc space-y-0.5 pl-4">
+          {impact.bindings > 0 && (
+            <li>{t('designer.dataTab.deleteDialog.bindingsRemoved', { count: impact.bindings })}</li>
+          )}
+          {impact.others > 0 && <li>{t('designer.dataTab.deleteDialog.othersBroken', { count: impact.others })}</li>}
+        </ul>
+        <Button type="button" variant="outline" size="xs" onClick={onShowUsages}>
+          <ListTree aria-hidden="true" />
+          <span>{t('designer.tagUsages.whereUsed')}</span>
+        </Button>
+      </AlertDescription>
+    </Alert>
   )
 }

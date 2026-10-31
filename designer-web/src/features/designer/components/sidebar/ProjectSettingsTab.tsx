@@ -6,6 +6,7 @@ import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
 import { Textarea } from '@/common/components/ui/textarea'
+import { Toggle } from '@/common/components/ui/toggle'
 import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
   PROJECT_NAME_MAX_LENGTH,
@@ -129,15 +130,14 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
               {PROJECT_RESOLUTION_PRESETS.map((preset) => {
                 const selected = width === preset.width && height === preset.height
                 return (
-                  <Button
+                  <Toggle
                     key={preset.noteKey}
-                    type="button"
                     variant="outline"
-                    aria-pressed={selected}
-                    onClick={() => applyPreset(preset.width, preset.height)}
+                    pressed={selected}
+                    onPressedChange={() => applyPreset(preset.width, preset.height)}
                     className={cn(
                       'h-auto flex-col items-start gap-0.5 bg-background px-2.5 py-2 text-left text-xs font-normal shadow-none',
-                      selected ? 'border-primary bg-primary/5 hover:bg-primary/10' : 'hover:bg-accent',
+                      'data-[state=on]:border-primary data-[state=on]:bg-primary/5 data-[state=on]:text-foreground data-[state=on]:hover:bg-primary/10',
                     )}
                   >
                     <span className="font-medium tabular-nums">
@@ -146,7 +146,7 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
                     <span className="text-muted-foreground">
                       {t(`designer.projectSettings.presetNotes.${preset.noteKey}`)}
                     </span>
-                  </Button>
+                  </Toggle>
                 )
               })}
             </div>

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { Toggle } from '@/common/components/ui/toggle'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { PROJECT_NAV_ITEMS, type ProjectNavItemId } from '../../constants/project-nav.constants'
 
@@ -68,22 +70,21 @@ export function ProjectNavBar({ isItemActive, onSelect }: ProjectNavBarProps) {
             const active = isItemActive(item.id)
             const Icon = item.icon
             return (
-              <Button
-                key={item.id}
-                type="button"
-                variant="ghost"
-                onClick={() => onSelect(item.id)}
-                title={t(item.labelKey)}
-                aria-pressed={active}
-                className={cn(
-                  'relative shrink-0 gap-2 rounded-b-none px-3 text-muted-foreground transition-colors duration-150 hover:bg-accent/70 hover:text-foreground',
-                  "after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:content-[''] after:transition-colors",
-                  active && 'bg-primary/8 text-primary after:bg-primary hover:bg-primary/10 hover:text-primary',
-                )}
-              >
-                <Icon size={16} aria-hidden="true" />
-                <span className="text-xs font-medium">{t(item.menuLabelKey)}</span>
-              </Button>
+              <SimpleTooltip key={item.id} content={t(item.labelKey)}>
+                <Toggle
+                  pressed={active}
+                  // Re-selecting the open item is meaningful too (the workspace decides), so both states call onSelect.
+                  onPressedChange={() => onSelect(item.id)}
+                  className={cn(
+                    'relative shrink-0 gap-2 rounded-b-none px-3 text-muted-foreground transition-colors duration-150 hover:bg-accent/70 hover:text-foreground',
+                    "after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:content-[''] after:transition-colors",
+                    'data-[state=on]:bg-primary/8 data-[state=on]:text-primary data-[state=on]:after:bg-primary data-[state=on]:hover:bg-primary/10 data-[state=on]:hover:text-primary',
+                  )}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  <span className="text-xs font-medium">{t(item.menuLabelKey)}</span>
+                </Toggle>
+              </SimpleTooltip>
             )
           })}
         </div>

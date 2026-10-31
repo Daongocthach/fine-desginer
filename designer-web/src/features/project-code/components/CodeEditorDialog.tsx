@@ -21,11 +21,14 @@ import {
   HelpCircle,
   AlertTriangle,
   Info,
-  Loader2,
   Play,
 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
+import { Separator } from '@/common/components/ui/separator'
+import { Spinner } from '@/common/components/ui/spinner'
+import { Toggle } from '@/common/components/ui/toggle'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { Badge } from '@/common/components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
 import {
@@ -486,30 +489,31 @@ export function CodeEditorDialog({
             {/* Nhóm thao tác mã */}
             <div className="flex items-center gap-1">
               {/* Nút Định dạng mã chuẩn IDE */}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleFormat}
-                className="h-8 gap-1.5 px-2.5 text-xs font-medium border-border/80 hover:bg-accent hover:text-accent-foreground"
-                title={t('codeEditor.formatTitle')}
-                aria-label={t('codeEditor.formatTitle')}
-              >
-                <AlignLeft size={14} className="text-muted-foreground" />
-                <span className="hidden sm:inline">{t('codeEditor.format')}</span>
-              </Button>
+              <SimpleTooltip content={t('codeEditor.formatTitle')}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleFormat}
+                  className="h-8 gap-1.5 px-2.5 text-xs font-medium border-border/80 hover:bg-accent hover:text-accent-foreground"
+                  aria-label={t('codeEditor.formatTitle')}
+                >
+                  <AlignLeft size={14} className="text-muted-foreground" />
+                  <span className="hidden sm:inline">{t('codeEditor.format')}</span>
+                </Button>
+              </SimpleTooltip>
 
               {/* Chạy thử script (nếu là SCRIPT) */}
               {kind === 'SCRIPT' && !inline && (
-                <Button
-                  variant={showTestRun ? 'secondary' : 'outline'}
+                <Toggle
+                  variant="outline"
                   size="sm"
-                  onClick={() => setShowTestRun(!showTestRun)}
-                  aria-pressed={showTestRun}
-                  className="h-8 gap-1.5 px-2.5 text-xs font-medium"
+                  pressed={showTestRun}
+                  onPressedChange={setShowTestRun}
+                  className="h-8 gap-1.5 px-2.5 text-xs font-medium data-[state=on]:border data-[state=on]:border-border data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground"
                 >
                   <Play size={13} />
                   <span className="hidden sm:inline">{t('scripts.testRun.toggle')}</span>
-                </Button>
+                </Toggle>
               )}
 
               {/* Widget liên kết dropdown (nếu có) */}
@@ -546,92 +550,97 @@ export function CodeEditorDialog({
             </div>
 
             {/* Đường phân cách giữa Thao tác mã & Hiển thị */}
-            <div className="h-4 w-px bg-border/70 mx-0.5" aria-hidden="true" />
+            <Separator orientation="vertical" className="mx-0.5 h-4 bg-border/70" />
 
             {/* Nhóm tùy chọn hiển thị trình soạn thảo */}
             <div className="flex items-center gap-1">
               {/* Toggle Tự động xuống dòng (Word Wrap) */}
-              <Button
-                variant={wordWrap ? 'secondary' : 'ghost'}
-                size="sm"
-                onClick={() => setWordWrap(!wordWrap)}
-                title={wordWrap ? t('codeEditor.wordWrapOff') : t('codeEditor.wordWrapOn')}
-                aria-label={wordWrap ? t('codeEditor.wordWrapOff') : t('codeEditor.wordWrapOn')}
-                aria-pressed={wordWrap}
-                className="h-8 gap-1.5 px-2 text-xs font-normal"
-              >
-                <WrapText size={14} className={wordWrap ? 'text-primary' : 'text-muted-foreground'} />
-                <span className="hidden md:inline">{t('codeEditor.wordWrapShort')}</span>
-              </Button>
+              <SimpleTooltip content={wordWrap ? t('codeEditor.wordWrapOff') : t('codeEditor.wordWrapOn')}>
+                <Toggle
+                  size="sm"
+                  pressed={wordWrap}
+                  onPressedChange={setWordWrap}
+                  aria-label={wordWrap ? t('codeEditor.wordWrapOff') : t('codeEditor.wordWrapOn')}
+                  className="h-8 gap-1.5 px-2 text-xs font-normal data-[state=on]:border data-[state=on]:border-border data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground"
+                >
+                  <WrapText size={14} className={wordWrap ? 'text-primary' : 'text-muted-foreground'} />
+                  <span className="hidden md:inline">{t('codeEditor.wordWrapShort')}</span>
+                </Toggle>
+              </SimpleTooltip>
 
               {/* Toggle Minimap */}
-              <Button
-                variant={showMinimap ? 'secondary' : 'ghost'}
-                size="sm"
-                onClick={() => setShowMinimap(!showMinimap)}
-                title={showMinimap ? t('codeEditor.minimapHide') : t('codeEditor.minimapShow')}
-                aria-label={showMinimap ? t('codeEditor.minimapHide') : t('codeEditor.minimapShow')}
-                aria-pressed={showMinimap}
-                className="h-8 gap-1.5 px-2 text-xs font-normal"
-              >
-                <PanelRight size={14} className={showMinimap ? 'text-primary' : 'text-muted-foreground'} />
-                <span className="hidden lg:inline">{t('codeEditor.minimapShort')}</span>
-              </Button>
+              <SimpleTooltip content={showMinimap ? t('codeEditor.minimapHide') : t('codeEditor.minimapShow')}>
+                <Toggle
+                  size="sm"
+                  pressed={showMinimap}
+                  onPressedChange={setShowMinimap}
+                  aria-label={showMinimap ? t('codeEditor.minimapHide') : t('codeEditor.minimapShow')}
+                  className="h-8 gap-1.5 px-2 text-xs font-normal data-[state=on]:border data-[state=on]:border-border data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground"
+                >
+                  <PanelRight size={14} className={showMinimap ? 'text-primary' : 'text-muted-foreground'} />
+                  <span className="hidden lg:inline">{t('codeEditor.minimapShort')}</span>
+                </Toggle>
+              </SimpleTooltip>
 
               {/* Toggle Dark/Light Theme */}
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setEditorTheme(editorTheme === 'vs-dark' ? 'light' : 'vs-dark')}
-                title={editorTheme === 'vs-dark' ? t('codeEditor.themeLight') : t('codeEditor.themeDark')}
-                aria-label={editorTheme === 'vs-dark' ? t('codeEditor.themeLight') : t('codeEditor.themeDark')}
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              <SimpleTooltip
+                content={editorTheme === 'vs-dark' ? t('codeEditor.themeLight') : t('codeEditor.themeDark')}
               >
-                {editorTheme === 'vs-dark' ? <Sun size={14} /> : <Moon size={14} />}
-              </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => setEditorTheme(editorTheme === 'vs-dark' ? 'light' : 'vs-dark')}
+                  aria-label={editorTheme === 'vs-dark' ? t('codeEditor.themeLight') : t('codeEditor.themeDark')}
+                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                >
+                  {editorTheme === 'vs-dark' ? <Sun size={14} /> : <Moon size={14} />}
+                </Button>
+              </SimpleTooltip>
             </div>
 
             {/* Đường phân cách giữa Hiển thị & Cửa sổ */}
-            <div className="h-4 w-px bg-border/70 mx-0.5" aria-hidden="true" />
+            <Separator orientation="vertical" className="mx-0.5 h-4 bg-border/70" />
 
             {/* Nhóm Hỗ trợ & Cửa sổ */}
             <div className="flex items-center gap-0.5">
               {/* Toggle Trợ giúp / Hướng dẫn API */}
-              <Button
-                variant={showHelp ? 'secondary' : 'ghost'}
-                size="icon-sm"
-                onClick={() => setShowHelp(!showHelp)}
-                title={t('codeEditor.help')}
-                aria-label={t('codeEditor.help')}
-                aria-pressed={showHelp}
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
-              >
-                <HelpCircle size={15} />
-              </Button>
+              <SimpleTooltip content={t('codeEditor.help')}>
+                <Toggle
+                  size="sm"
+                  pressed={showHelp}
+                  onPressedChange={setShowHelp}
+                  aria-label={t('codeEditor.help')}
+                  className="h-8 w-8 px-0 text-muted-foreground hover:text-foreground data-[state=on]:border data-[state=on]:border-border data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground"
+                >
+                  <HelpCircle size={15} />
+                </Toggle>
+              </SimpleTooltip>
 
               {/* Toggle Toàn màn hình / Thu nhỏ modal */}
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setIsFullscreen(!isFullscreen)}
-                title={isFullscreen ? t('codeEditor.exitFullscreen') : t('codeEditor.fullscreen')}
-                aria-label={isFullscreen ? t('codeEditor.exitFullscreen') : t('codeEditor.fullscreen')}
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
-              >
-                {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-              </Button>
+              <SimpleTooltip content={isFullscreen ? t('codeEditor.exitFullscreen') : t('codeEditor.fullscreen')}>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => setIsFullscreen(!isFullscreen)}
+                  aria-label={isFullscreen ? t('codeEditor.exitFullscreen') : t('codeEditor.fullscreen')}
+                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                >
+                  {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                </Button>
+              </SimpleTooltip>
 
               {/* Đóng */}
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => void close()}
-                title={t('codeEditor.closeHint')}
-                aria-label={t('common.close')}
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
-              >
-                <X size={16} />
-              </Button>
+              <SimpleTooltip content={t('codeEditor.closeHint')}>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => void close()}
+                  aria-label={t('common.close')}
+                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                >
+                  <X size={16} />
+                </Button>
+              </SimpleTooltip>
             </div>
           </div>
         </header>
@@ -700,7 +709,7 @@ export function CodeEditorDialog({
               onMount={handleEditorDidMount}
               loading={
                 <div className="flex h-full w-full items-center justify-center gap-2 bg-background text-sm text-muted-foreground">
-                  <Loader2 size={18} className="animate-spin text-primary" />
+                  <Spinner size={18} className="size-[18px] text-primary" />
                   <span>{t('codeEditor.loadingEditor')}</span>
                 </div>
               }
@@ -794,57 +803,58 @@ export function CodeEditorDialog({
           {/* Các nút hành động chính */}
           <div className="flex items-center gap-2">
             {asset && canEdit && (
-              <Button
-                variant="destructive"
-                size="sm"
-                disabled={pending}
-                title={t('codeEditor.deleteTitle')}
-                onClick={async () => {
-                  if (!confirmDelete) {
-                    setConfirmDelete(true)
-                    return
-                  }
-                  let force = false
-                  if (asset.usages.length) {
-                    force = await confirmDialog({
-                      title: t('scripts.delete.inUseTitle'),
-                      message: t('scripts.delete.inUseMessage', {
-                        list: asset.usages.map((usage) => usageLabel(usage, t)).join('; '),
-                      }),
-                      confirmLabel: t('scripts.delete.deleteAnyway'),
-                      destructive: true,
-                    })
-                    if (!force) return
-                  }
-                  try {
-                    await remove.mutateAsync({ id: asset.id, force })
-                    toast.success(t('codeEditor.toast.deleted'))
-                    onClose()
-                  } catch (deleteError) {
-                    // Other scripts import it: ask again, then delete anyway.
-                    if (
-                      deleteError instanceof ApiError &&
-                      deleteError.code === 'SCRIPT_IN_USE' &&
-                      (await confirmDialog({
+              <SimpleTooltip content={t('codeEditor.deleteTitle')}>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={pending}
+                  onClick={async () => {
+                    if (!confirmDelete) {
+                      setConfirmDelete(true)
+                      return
+                    }
+                    let force = false
+                    if (asset.usages.length) {
+                      force = await confirmDialog({
                         title: t('scripts.delete.inUseTitle'),
-                        message: t('scripts.delete.importedMessage', {
-                          list: ((deleteError.data.importedBy as string[] | undefined) ?? []).join('; '),
+                        message: t('scripts.delete.inUseMessage', {
+                          list: asset.usages.map((usage) => usageLabel(usage, t)).join('; '),
                         }),
                         confirmLabel: t('scripts.delete.deleteAnyway'),
                         destructive: true,
-                      }))
-                    ) {
-                      remove.reset()
-                      await remove.mutateAsync({ id: asset.id, force: true })
+                      })
+                      if (!force) return
+                    }
+                    try {
+                      await remove.mutateAsync({ id: asset.id, force })
                       toast.success(t('codeEditor.toast.deleted'))
                       onClose()
+                    } catch (deleteError) {
+                      // Other scripts import it: ask again, then delete anyway.
+                      if (
+                        deleteError instanceof ApiError &&
+                        deleteError.code === 'SCRIPT_IN_USE' &&
+                        (await confirmDialog({
+                          title: t('scripts.delete.inUseTitle'),
+                          message: t('scripts.delete.importedMessage', {
+                            list: ((deleteError.data.importedBy as string[] | undefined) ?? []).join('; '),
+                          }),
+                          confirmLabel: t('scripts.delete.deleteAnyway'),
+                          destructive: true,
+                        }))
+                      ) {
+                        remove.reset()
+                        await remove.mutateAsync({ id: asset.id, force: true })
+                        toast.success(t('codeEditor.toast.deleted'))
+                        onClose()
+                      }
                     }
-                  }
-                }}
-              >
-                <Trash2 size={14} />
-                <span>{confirmDelete ? t('codeEditor.confirmDelete') : t('codeEditor.delete')}</span>
-              </Button>
+                  }}
+                >
+                  <Trash2 size={14} />
+                  <span>{confirmDelete ? t('codeEditor.confirmDelete') : t('codeEditor.delete')}</span>
+                </Button>
+              </SimpleTooltip>
             )}
 
             <Button variant="outline" size="sm" disabled={pending} onClick={() => void close()}>

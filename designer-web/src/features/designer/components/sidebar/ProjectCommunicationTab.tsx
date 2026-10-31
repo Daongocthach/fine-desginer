@@ -14,7 +14,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
+import { Card } from '@/common/components/ui/card'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,6 +26,8 @@ import {
 } from '@/common/components/ui/dropdown-menu'
 import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
 import { ConnectionDiagnosticsButton } from '@/features/datasources/components/ConnectionDiagnosticsDialog'
 import { ConnectionFormDialog } from '@/features/datasources/components/ConnectionFormDialog'
 import type { ConnectionProtocol } from '@/features/datasources/constants'
@@ -228,35 +232,37 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-3.5">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="truncate text-sm font-semibold text-foreground">{t('designer.sidebar.communication')}</h2>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-3xs font-medium text-muted-foreground tabular-nums">
+          <Badge variant="secondary" shape="pill" size="sm" className="px-2 py-0.5 text-muted-foreground tabular-nums">
             {totalClients}
-          </span>
+          </Badge>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {/* Placeholder: chưa gắn hành động */}
-          <Button
-            type="button"
-            size="icon-xs"
-            variant="ghost"
-            className="size-7 text-muted-foreground hover:text-foreground"
-            title={t('common.add')}
-            aria-label={t('common.add')}
-          >
-            <Plus size={14} />
-          </Button>
+          <SimpleTooltip content={t('common.add')}>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              className="size-7 text-muted-foreground hover:text-foreground"
+              aria-label={t('common.add')}
+            >
+              <Plus size={14} />
+            </Button>
+          </SimpleTooltip>
           <ConnectionDiagnosticsButton projectId={projectId} />
-          <Button
-            type="button"
-            size="icon-xs"
-            variant="ghost"
-            onClick={() => void Promise.all([datasourcesQuery.refetch(), connectionStatusesQuery.refetch()])}
-            disabled={loading}
-            className="size-7 text-muted-foreground hover:text-foreground"
-            title={t('designer.communicationTab.refresh')}
-            aria-label={t('designer.communicationTab.refresh')}
-          >
-            <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
-          </Button>
+          <SimpleTooltip content={t('designer.communicationTab.refresh')}>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              onClick={() => void Promise.all([datasourcesQuery.refetch(), connectionStatusesQuery.refetch()])}
+              disabled={loading}
+              className="size-7 text-muted-foreground hover:text-foreground"
+              aria-label={t('designer.communicationTab.refresh')}
+            >
+              <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
+            </Button>
+          </SimpleTooltip>
         </div>
       </div>
 
@@ -366,202 +372,215 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
               const addLabel = t('designer.communicationTab.addConnection', { protocol: group.name })
 
               return (
-                <section key={group.id} className="rounded-lg border border-border bg-card p-1.5 select-none">
-                  {/* Protocol header */}
-                  <div className="flex h-8 items-center gap-1 rounded-lg pr-1 hover:bg-muted/50">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => toggleGroup(group.id)}
-                      aria-expanded={!isCollapsed}
-                      className="h-8 min-w-0 flex-1 justify-start gap-1.5 px-1.5 text-xs font-semibold text-foreground hover:bg-transparent"
-                    >
-                      {isCollapsed ? (
-                        <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
-                      ) : (
-                        <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
-                      )}
-                      <span className="truncate">{group.name}</span>
-                    </Button>
-                    <span className="shrink-0 text-3xs font-medium text-muted-foreground tabular-nums">
-                      {group.items.length}
-                    </span>
-                    {canManageConnections && (
-                      <Button
-                        type="button"
-                        size="icon-xs"
-                        variant="ghost"
-                        onClick={() => openCreateConnection(group.protocol)}
-                        className="size-6 shrink-0 text-muted-foreground hover:text-primary"
-                        title={addLabel}
-                        aria-label={addLabel}
-                      >
-                        <Plus size={14} />
-                      </Button>
-                    )}
-                  </div>
-
-                  {!isCollapsed &&
-                    (group.items.length === 0 ? (
-                      canManageConnections && (
+                <Collapsible key={group.id} asChild open={!isCollapsed} onOpenChange={() => toggleGroup(group.id)}>
+                  <Card className="p-1.5 select-none">
+                    {/* Protocol header */}
+                    <div className="flex h-8 items-center gap-1 rounded-lg pr-1 hover:bg-muted/50">
+                      <CollapsibleTrigger asChild>
                         <Button
                           type="button"
                           variant="ghost"
-                          onClick={() => openCreateConnection(group.protocol)}
-                          className="mt-0.5 ml-1.5 h-8 w-[calc(100%-0.375rem)] justify-start gap-1.5 border border-dashed border-border px-2.5 text-2xs font-normal text-muted-foreground hover:border-primary/40 hover:text-primary"
+                          className="h-8 min-w-0 flex-1 justify-start gap-1.5 px-1.5 text-xs font-semibold text-foreground hover:bg-transparent"
                         >
-                          <Plus className="size-3.5" aria-hidden="true" />
-                          {addLabel}
+                          {isCollapsed ? (
+                            <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                          <span className="truncate">{group.name}</span>
                         </Button>
-                      )
-                    ) : (
-                      <ul className="mt-0.5 space-y-0.5">
-                        {group.items.map((item) => {
-                          const isSelected = selectedItemId === item.id
-                          const statusLabel = connectionStatusLabel(t, item.status)
-                          const datasource = projectDatasources.find((candidate) => candidate.id === item.datasourceId)
-                          const tagCountLabel = t('designer.communicationTab.tagCount', { count: item.tagCount ?? 0 })
+                      </CollapsibleTrigger>
+                      <span className="shrink-0 text-3xs font-medium text-muted-foreground tabular-nums">
+                        {group.items.length}
+                      </span>
+                      {canManageConnections && (
+                        <SimpleTooltip content={addLabel}>
+                          <Button
+                            type="button"
+                            size="icon-xs"
+                            variant="ghost"
+                            onClick={() => openCreateConnection(group.protocol)}
+                            className="size-6 shrink-0 text-muted-foreground hover:text-primary"
+                            aria-label={addLabel}
+                          >
+                            <Plus size={14} />
+                          </Button>
+                        </SimpleTooltip>
+                      )}
+                    </div>
 
-                          return (
-                            <li
-                              key={item.id}
-                              className={cn(
-                                'group relative flex items-center rounded-lg transition-colors',
-                                isSelected ? 'bg-primary/10' : 'hover:bg-muted/60',
-                              )}
-                            >
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => {
-                                  setSelectedItemId(item.id)
-                                  if (item.isModbus && item.datasourceId) {
-                                    openModbusManager(item.datasourceId)
-                                    return
-                                  }
-                                  if (group.protocol === 'MQTT' && item.datasourceId) {
-                                    setMqttManagerId(item.datasourceId)
-                                    return
-                                  }
-                                  if (group.protocol !== 'OPC_UA') {
-                                    toast.info(
-                                      t('designer.communicationTab.browseUnsupported', { protocol: group.name }),
-                                    )
-                                    return
-                                  }
-                                  setActiveItem(item)
-                                  setBrowserModalOpen(true)
-                                }}
-                                className="h-auto min-w-0 flex-1 items-center justify-start gap-2.5 py-1.5 pr-1 pl-2.5 text-left font-normal whitespace-normal hover:bg-transparent"
+                    <CollapsibleContent>
+                      {group.items.length === 0 ? (
+                        canManageConnections && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => openCreateConnection(group.protocol)}
+                            className="mt-0.5 ml-1.5 h-8 w-[calc(100%-0.375rem)] justify-start gap-1.5 border border-dashed border-border px-2.5 text-2xs font-normal text-muted-foreground hover:border-primary/40 hover:text-primary"
+                          >
+                            <Plus className="size-3.5" aria-hidden="true" />
+                            {addLabel}
+                          </Button>
+                        )
+                      ) : (
+                        <ul className="mt-0.5 space-y-0.5">
+                          {group.items.map((item) => {
+                            const isSelected = selectedItemId === item.id
+                            const statusLabel = connectionStatusLabel(t, item.status)
+                            const datasource = projectDatasources.find(
+                              (candidate) => candidate.id === item.datasourceId,
+                            )
+                            const tagCountLabel = t('designer.communicationTab.tagCount', { count: item.tagCount ?? 0 })
+
+                            return (
+                              <li
+                                key={item.id}
+                                className={cn(
+                                  'group relative flex items-center rounded-lg transition-colors',
+                                  isSelected ? 'bg-primary/10' : 'hover:bg-muted/60',
+                                )}
                               >
-                                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                                  <span
-                                    className={cn(
-                                      'truncate text-xs font-semibold',
-                                      isSelected ? 'text-primary' : 'text-foreground',
-                                    )}
-                                    title={item.name}
-                                  >
-                                    {item.name}
-                                  </span>
-                                  <span className="flex min-w-0 items-center gap-1.5 text-2xs leading-4 text-muted-foreground">
-                                    {item.isModbus && datasource ? (
-                                      <ModbusItemStatus
-                                        projectId={projectId}
-                                        datasource={datasource}
-                                        testing={
-                                          modbusTest.isPending && modbusTest.variables?.datasourceId === datasource.id
-                                        }
-                                      />
-                                    ) : (
-                                      <StatusText tone={CONNECTION_TONE[item.status]} label={statusLabel} />
-                                    )}
-                                    {item.endpoint && (
-                                      <>
-                                        <span aria-hidden="true" className="shrink-0 opacity-50">
-                                          ·
-                                        </span>
-                                        <span className="min-w-0 truncate font-mono" title={item.endpoint}>
-                                          {item.endpoint}
-                                        </span>
-                                      </>
-                                    )}
-                                  </span>
-                                </span>
-                                <span
-                                  className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-3xs font-medium text-muted-foreground tabular-nums"
-                                  title={tagCountLabel}
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    setSelectedItemId(item.id)
+                                    if (item.isModbus && item.datasourceId) {
+                                      openModbusManager(item.datasourceId)
+                                      return
+                                    }
+                                    if (group.protocol === 'MQTT' && item.datasourceId) {
+                                      setMqttManagerId(item.datasourceId)
+                                      return
+                                    }
+                                    if (group.protocol !== 'OPC_UA') {
+                                      toast.info(
+                                        t('designer.communicationTab.browseUnsupported', { protocol: group.name }),
+                                      )
+                                      return
+                                    }
+                                    setActiveItem(item)
+                                    setBrowserModalOpen(true)
+                                  }}
+                                  className="h-auto min-w-0 flex-1 items-center justify-start gap-2.5 py-1.5 pr-1 pl-2.5 text-left font-normal whitespace-normal hover:bg-transparent"
                                 >
-                                  <span aria-hidden="true">{item.tagCount ?? 0}</span>
-                                  <span className="sr-only">{tagCountLabel}</span>
-                                </span>
-                              </Button>
-                              {canManageConnections && datasource && (
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button
-                                      type="button"
-                                      size="icon-xs"
-                                      variant="ghost"
-                                      className="mr-1 size-6 shrink-0 text-muted-foreground transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:hover)]:opacity-0"
-                                      title={t('designer.communicationTab.itemOptions', {
-                                        name: item.name,
-                                        status: statusLabel,
-                                      })}
-                                      aria-label={t('designer.communicationTab.itemOptions', {
+                                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                    <SimpleTooltip content={item.name}>
+                                      <span
+                                        className={cn(
+                                          'truncate text-xs font-semibold',
+                                          isSelected ? 'text-primary' : 'text-foreground',
+                                        )}
+                                      >
+                                        {item.name}
+                                      </span>
+                                    </SimpleTooltip>
+                                    <span className="flex min-w-0 items-center gap-1.5 text-2xs leading-4 text-muted-foreground">
+                                      {item.isModbus && datasource ? (
+                                        <ModbusItemStatus
+                                          projectId={projectId}
+                                          datasource={datasource}
+                                          testing={
+                                            modbusTest.isPending && modbusTest.variables?.datasourceId === datasource.id
+                                          }
+                                        />
+                                      ) : (
+                                        <StatusText tone={CONNECTION_TONE[item.status]} label={statusLabel} />
+                                      )}
+                                      {item.endpoint && (
+                                        <>
+                                          <span aria-hidden="true" className="shrink-0 opacity-50">
+                                            ·
+                                          </span>
+                                          <SimpleTooltip content={item.endpoint}>
+                                            <span className="min-w-0 truncate font-mono">{item.endpoint}</span>
+                                          </SimpleTooltip>
+                                        </>
+                                      )}
+                                    </span>
+                                  </span>
+                                  <SimpleTooltip content={tagCountLabel}>
+                                    <Badge
+                                      variant="secondary"
+                                      size="sm"
+                                      className="shrink-0 rounded-md py-0.5 text-muted-foreground tabular-nums"
+                                    >
+                                      <span aria-hidden="true">{item.tagCount ?? 0}</span>
+                                      <span className="sr-only">{tagCountLabel}</span>
+                                    </Badge>
+                                  </SimpleTooltip>
+                                </Button>
+                                {canManageConnections && datasource && (
+                                  <DropdownMenu>
+                                    <SimpleTooltip
+                                      content={t('designer.communicationTab.itemOptions', {
                                         name: item.name,
                                         status: statusLabel,
                                       })}
                                     >
-                                      <MoreHorizontal size={14} />
-                                    </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end" className="w-44">
-                                    {item.isModbus && (
-                                      <>
-                                        <DropdownMenuItem
-                                          onSelect={() => modbusTest.mutate({ datasourceId: datasource.id })}
-                                          disabled={modbusTest.isPending}
+                                      <DropdownMenuTrigger asChild>
+                                        <Button
+                                          type="button"
+                                          size="icon-xs"
+                                          variant="ghost"
+                                          className="mr-1 size-6 shrink-0 text-muted-foreground transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:hover)]:opacity-0"
+                                          aria-label={t('designer.communicationTab.itemOptions', {
+                                            name: item.name,
+                                            status: statusLabel,
+                                          })}
                                         >
-                                          <Activity />
-                                          {t('modbus.sidebar.test')}
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem onSelect={() => openModbusManager(datasource.id)}>
-                                          <ListChecks />
-                                          {t('modbus.sidebar.manageTags')}
-                                        </DropdownMenuItem>
-                                        <DropdownMenuSeparator />
-                                      </>
-                                    )}
-                                    {group.protocol === 'MQTT' && (
-                                      <>
-                                        <DropdownMenuItem onSelect={() => setMqttManagerId(datasource.id)}>
-                                          <ListChecks />
-                                          {t('modbus.sidebar.manageTags')}
-                                        </DropdownMenuItem>
-                                        <DropdownMenuSeparator />
-                                      </>
-                                    )}
-                                    <DropdownMenuItem onSelect={() => openEditConnection(datasource)}>
-                                      <Pencil />
-                                      {t('designer.communicationTab.editConnection')}
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                      onSelect={() => setDeletingDatasource(datasource)}
-                                      className="text-destructive focus:text-destructive"
-                                    >
-                                      <Trash2 />
-                                      {t('designer.communicationTab.deleteConnection')}
-                                    </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                              )}
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    ))}
-                </section>
+                                          <MoreHorizontal size={14} />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                    </SimpleTooltip>
+                                    <DropdownMenuContent align="end" className="w-44">
+                                      {item.isModbus && (
+                                        <>
+                                          <DropdownMenuItem
+                                            onSelect={() => modbusTest.mutate({ datasourceId: datasource.id })}
+                                            disabled={modbusTest.isPending}
+                                          >
+                                            <Activity />
+                                            {t('modbus.sidebar.test')}
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem onSelect={() => openModbusManager(datasource.id)}>
+                                            <ListChecks />
+                                            {t('modbus.sidebar.manageTags')}
+                                          </DropdownMenuItem>
+                                          <DropdownMenuSeparator />
+                                        </>
+                                      )}
+                                      {group.protocol === 'MQTT' && (
+                                        <>
+                                          <DropdownMenuItem onSelect={() => setMqttManagerId(datasource.id)}>
+                                            <ListChecks />
+                                            {t('modbus.sidebar.manageTags')}
+                                          </DropdownMenuItem>
+                                          <DropdownMenuSeparator />
+                                        </>
+                                      )}
+                                      <DropdownMenuItem onSelect={() => openEditConnection(datasource)}>
+                                        <Pencil />
+                                        {t('designer.communicationTab.editConnection')}
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem
+                                        onSelect={() => setDeletingDatasource(datasource)}
+                                        className="text-destructive focus:text-destructive"
+                                      >
+                                        <Trash2 />
+                                        {t('designer.communicationTab.deleteConnection')}
+                                      </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                )}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
+                    </CollapsibleContent>
+                  </Card>
+                </Collapsible>
               )
             })}
           </div>

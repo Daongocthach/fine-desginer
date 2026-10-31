@@ -4,6 +4,7 @@ import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { NumberInput } from '@/common/components/ui/number-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import {
   TABLE_MAX_RULES,
@@ -213,22 +214,23 @@ export function TableColumnSections({ widget, column, name, part, onChange }: Ta
                 containerClassName="min-w-0 flex-1"
                 className="h-8 text-xs"
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="mb-1 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                onClick={() =>
-                  setRules(
-                    rules.filter((_, current) => current !== index),
-                    `${index}:remove`,
-                  )
-                }
-                aria-label={t('designer.tableCell.removeRule', { index: index + 1 })}
-                title={t('designer.tableCell.removeRule', { index: index + 1 })}
-              >
-                <Trash2 size={12} />
-              </Button>
+              <SimpleTooltip content={t('designer.tableCell.removeRule', { index: index + 1 })}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="mb-1 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() =>
+                    setRules(
+                      rules.filter((_, current) => current !== index),
+                      `${index}:remove`,
+                    )
+                  }
+                  aria-label={t('designer.tableCell.removeRule', { index: index + 1 })}
+                >
+                  <Trash2 size={12} />
+                </Button>
+              </SimpleTooltip>
             </div>
             <ColorControl
               alpha

@@ -22,6 +22,7 @@ import {
 } from '@/common/components/ui/dropdown-menu'
 import { Input } from '@/common/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/common/components/ui/popover'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useProjectGlossary } from '@/features/projects/hooks/useProjectLocalization'
 import { glossaryToken } from '@/features/projects/utils/project-glossary.utils'
 import { useProjectTags } from '@/features/tags/hooks'
@@ -446,51 +447,54 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
           {t('designer.textTemplate.content')}
         </span>
         <div ref={buttonsRef} className="ml-auto flex items-center gap-0.5">
-          <Button
-            ref={helpButtonRef}
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t('designer.textTemplate.help')}
-            title={t('designer.textTemplate.help')}
-            aria-haspopup="dialog"
-            aria-expanded={popover?.kind === 'help'}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={toggleHelp}
-          >
-            <Info className="size-3.5" aria-hidden="true" />
-          </Button>
-          <Button
-            ref={insertButtonRef}
-            type="button"
-            variant="ghost"
-            size="xs"
-            className="h-6 px-1.5 font-mono text-2xs font-semibold text-primary hover:text-primary"
-            title={t('designer.textTemplate.addVariableLabel')}
-            aria-label={t('designer.textTemplate.addVariableLabel')}
-            aria-haspopup="dialog"
-            aria-expanded={popover?.kind === 'insert'}
-            disabled={documentLocked}
-            // Keeps the editor focus and caret, which decide where the variable goes.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={toggleInsert}
-          >
-            <span aria-hidden="true">{'{+}'}</span>
-          </Button>
+          <SimpleTooltip content={t('designer.textTemplate.help')}>
+            <Button
+              ref={helpButtonRef}
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t('designer.textTemplate.help')}
+              aria-haspopup="dialog"
+              aria-expanded={popover?.kind === 'help'}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={toggleHelp}
+            >
+              <Info className="size-3.5" aria-hidden="true" />
+            </Button>
+          </SimpleTooltip>
+          <SimpleTooltip content={t('designer.textTemplate.addVariableLabel')}>
+            <Button
+              ref={insertButtonRef}
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="h-6 px-1.5 font-mono text-2xs font-semibold text-primary hover:text-primary"
+              aria-label={t('designer.textTemplate.addVariableLabel')}
+              aria-haspopup="dialog"
+              aria-expanded={popover?.kind === 'insert'}
+              disabled={documentLocked}
+              // Keeps the editor focus and caret, which decide where the variable goes.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={toggleInsert}
+            >
+              <span aria-hidden="true">{'{+}'}</span>
+            </Button>
+          </SimpleTooltip>
           {template && (
             <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={t('designer.textTemplate.moreActions')}
-                  title={t('designer.textTemplate.moreActions')}
-                  disabled={documentLocked}
-                >
-                  <MoreHorizontal className="size-3.5" aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
+              <SimpleTooltip content={t('designer.textTemplate.moreActions')}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={t('designer.textTemplate.moreActions')}
+                    disabled={documentLocked}
+                  >
+                    <MoreHorizontal className="size-3.5" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </SimpleTooltip>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={toStaticText}>{t('designer.textTemplate.toStatic')}</DropdownMenuItem>
               </DropdownMenuContent>

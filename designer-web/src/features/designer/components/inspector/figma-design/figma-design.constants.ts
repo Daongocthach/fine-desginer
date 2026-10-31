@@ -28,8 +28,3 @@ export const AUTO_LAYOUT_ENABLE_DEFAULT: AutoLayoutConfig = {
   justify: 'start',
   wrap: false,
 }
-
-/** Shared classes of the active / inactive auto-layout direction buttons. */
-export const DIRECTION_BUTTON_ACTIVE_CLASS =
-  'bg-primary/10 text-primary border border-primary/25 font-semibold hover:bg-primary/10 hover:text-primary'
-export const DIRECTION_BUTTON_INACTIVE_CLASS = 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'

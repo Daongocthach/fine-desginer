@@ -14,6 +14,8 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { Input } from '@/common/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
 import {
@@ -223,200 +225,212 @@ export function ChartSeriesListEditor({
           const hasDetails = isLineOrArea || (isPie && !item.tagId)
 
           return (
-            <div
+            <Collapsible
               key={item.id}
-              data-series-row={item.id}
-              {...dragProps(idx, item.id)}
-              className={cn(
-                'group/series flex flex-col gap-1.5 rounded-lg border bg-field/30 p-1.5 transition-[border-color,box-shadow,opacity]',
-                dropId === item.id ? 'border-primary' : 'border-border/60',
-                highlightedId === item.id && 'border-primary ring-2 ring-primary/25',
-                dragId === item.id && 'opacity-50',
-              )}
+              asChild
+              open={isExpanded && hasDetails}
+              onOpenChange={(open) => setExpandedId(open ? item.id : null)}
             >
-              <div className="flex min-w-0 items-center gap-1">
-                <span
-                  role="button"
-                  tabIndex={-1}
-                  draggable
-                  aria-label={t('designer.inspector.series.drag', { name: label })}
-                  title={t('designer.inspector.series.drag', { name: label })}
-                  onDragStart={(event) => {
-                    event.dataTransfer.effectAllowed = 'move'
-                    event.dataTransfer.setData('text/plain', item.id)
-                    setDragId(item.id)
-                  }}
-                  onDragEnd={() => {
-                    setDragId(null)
-                    setDropId(null)
-                  }}
-                  className="flex h-8.5 w-4 shrink-0 cursor-grab items-center justify-center text-muted-foreground/50 hover:text-foreground active:cursor-grabbing"
-                >
-                  <GripVertical size={13} />
-                </span>
+              <div
+                data-series-row={item.id}
+                {...dragProps(idx, item.id)}
+                className={cn(
+                  'group/series flex flex-col gap-1.5 rounded-lg border bg-field/30 p-1.5 transition-[border-color,box-shadow,opacity]',
+                  dropId === item.id ? 'border-primary' : 'border-border/60',
+                  highlightedId === item.id && 'border-primary ring-2 ring-primary/25',
+                  dragId === item.id && 'opacity-50',
+                )}
+              >
+                <div className="flex min-w-0 items-center gap-1">
+                  <SimpleTooltip content={t('designer.inspector.series.drag', { name: label })}>
+                    <span
+                      role="button"
+                      tabIndex={-1}
+                      draggable
+                      aria-label={t('designer.inspector.series.drag', { name: label })}
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = 'move'
+                        event.dataTransfer.setData('text/plain', item.id)
+                        setDragId(item.id)
+                      }}
+                      onDragEnd={() => {
+                        setDragId(null)
+                        setDropId(null)
+                      }}
+                      className="flex h-8.5 w-4 shrink-0 cursor-grab items-center justify-center text-muted-foreground/50 hover:text-foreground active:cursor-grabbing"
+                    >
+                      <GripVertical size={13} />
+                    </span>
+                  </SimpleTooltip>
 
-                <SeriesColorButton
-                  label={t('designer.inspector.series.color', { name: label })}
-                  color={item.color}
-                  onChange={(color) => updateItem(idx, { color }, `color:${item.id}`)}
-                />
-
-                <div className="relative min-w-0 flex-1">
-                  <Input
-                    enableSymbols
-                    data-series-name={item.id}
-                    aria-label={t(isPie ? 'designer.inspector.series.sliceName' : 'designer.inspector.series.name', {
-                      n: idx + 1,
-                    })}
-                    value={item.name}
-                    placeholder={seriesLabel({ name: '' }, idx, t, kind)}
-                    onChange={(event) => updateItem(idx, { name: event.target.value }, `name:${item.id}`)}
-                    onKeyDown={(event) => handleNameKeyDown(event, idx)}
-                    className={cn(INSPECTOR_FIELD_CLASS, 'px-2.5 font-medium', hidden && 'text-muted-foreground')}
+                  <SeriesColorButton
+                    label={t('designer.inspector.series.color', { name: label })}
+                    color={item.color}
+                    onChange={(color) => updateItem(idx, { color }, `color:${item.id}`)}
                   />
+
+                  <div className="relative min-w-0 flex-1">
+                    <Input
+                      enableSymbols
+                      data-series-name={item.id}
+                      aria-label={t(isPie ? 'designer.inspector.series.sliceName' : 'designer.inspector.series.name', {
+                        n: idx + 1,
+                      })}
+                      value={item.name}
+                      placeholder={seriesLabel({ name: '' }, idx, t, kind)}
+                      onChange={(event) => updateItem(idx, { name: event.target.value }, `name:${item.id}`)}
+                      onKeyDown={(event) => handleNameKeyDown(event, idx)}
+                      className={cn(INSPECTOR_FIELD_CLASS, 'px-2.5 font-medium', hidden && 'text-muted-foreground')}
+                    />
+                  </div>
+
+                  {hidden && (
+                    <SimpleTooltip content={t('designer.inspector.series.show')}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        className="h-8.5 w-7 shrink-0 text-muted-foreground"
+                        onClick={() => updateItem(idx, { visible: true })}
+                        aria-label={t('designer.inspector.series.show')}
+                      >
+                        <EyeOff size={13} />
+                      </Button>
+                    </SimpleTooltip>
+                  )}
+
+                  <DropdownMenu>
+                    <SimpleTooltip content={t('designer.inspector.series.more', { name: label })}>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="h-8.5 w-7 shrink-0 text-muted-foreground"
+                          aria-label={t('designer.inspector.series.more', { name: label })}
+                        >
+                          <Ellipsis size={14} />
+                        </Button>
+                      </DropdownMenuTrigger>
+                    </SimpleTooltip>
+                    <DropdownMenuContent align="end" className="min-w-40 text-xs">
+                      <DropdownMenuItem onSelect={() => updateItem(idx, { visible: hidden })}>
+                        {hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                        {hidden ? t('designer.inspector.series.show') : t('designer.inspector.series.hide')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => duplicateItem(idx)}>
+                        <Copy size={13} />
+                        {t('designer.inspector.series.duplicate')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem disabled={idx === 0} onSelect={() => moveItem(idx, idx - 1)}>
+                        <ArrowUp size={13} />
+                        {t('designer.inspector.series.moveUp')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem disabled={idx === series.length - 1} onSelect={() => moveItem(idx, idx + 1)}>
+                        <ArrowDown size={13} />
+                        {t('designer.inspector.series.moveDown')}
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onSelect={() => removeItem(idx)}
+                      >
+                        <Trash2 size={13} />
+                        {t('designer.inspector.series.remove')}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
 
-                {hidden && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="h-8.5 w-7 shrink-0 text-muted-foreground"
-                    onClick={() => updateItem(idx, { visible: true })}
-                    aria-label={t('designer.inspector.series.show')}
-                    title={t('designer.inspector.series.show')}
-                  >
-                    <EyeOff size={13} />
-                  </Button>
-                )}
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      className="h-8.5 w-7 shrink-0 text-muted-foreground"
-                      aria-label={t('designer.inspector.series.more', { name: label })}
-                      title={t('designer.inspector.series.more', { name: label })}
-                    >
-                      <Ellipsis size={14} />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="min-w-40 text-xs">
-                    <DropdownMenuItem onSelect={() => updateItem(idx, { visible: hidden })}>
-                      {hidden ? <Eye size={13} /> : <EyeOff size={13} />}
-                      {hidden ? t('designer.inspector.series.show') : t('designer.inspector.series.hide')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => duplicateItem(idx)}>
-                      <Copy size={13} />
-                      {t('designer.inspector.series.duplicate')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={idx === 0} onSelect={() => moveItem(idx, idx - 1)}>
-                      <ArrowUp size={13} />
-                      {t('designer.inspector.series.moveUp')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={idx === series.length - 1} onSelect={() => moveItem(idx, idx + 1)}>
-                      <ArrowDown size={13} />
-                      {t('designer.inspector.series.moveDown')}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      className="text-destructive focus:text-destructive"
-                      onSelect={() => removeItem(idx)}
-                    >
-                      <Trash2 size={13} />
-                      {t('designer.inspector.series.remove')}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-
-              <div className="flex min-w-0 items-center gap-1 pl-5">
-                <SeriesTagPicker
-                  label={isScatter ? t('designer.inspector.series.yTag') : t('designer.inspector.series.tag')}
-                  tagId={item.tagId}
-                  tag={tag}
-                  tags={tags}
-                  projectId={projectId}
-                  isLoading={query.isLoading}
-                  error={query.error ? t('designer.textTemplate.loadTagsError') : null}
-                  onRetry={() => void query.refetch()}
-                  onSelect={(picked) => updateItem(idx, { tagId: picked.id })}
-                  onUnbind={() => updateItem(idx, { tagId: undefined })}
-                />
-                {isMissingTag && (
-                  <span className="shrink-0 text-warning" title={t('designer.binding.tagNotFound')}>
-                    <AlertCircle size={13} />
-                  </span>
-                )}
-                {hasDetails && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="h-7 w-7 shrink-0 text-muted-foreground"
-                    aria-expanded={isExpanded}
-                    aria-label={t('designer.inspector.series.details', { name: label })}
-                    title={t('designer.inspector.series.details', { name: label })}
-                    onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                  >
-                    <ChevronDown size={13} className={cn('transition-transform', !isExpanded && '-rotate-90')} />
-                  </Button>
-                )}
-              </div>
-
-              {isScatter && (
                 <div className="flex min-w-0 items-center gap-1 pl-5">
                   <SeriesTagPicker
-                    label={t('designer.inspector.series.xTag')}
-                    tagId={item.xTagId}
-                    tag={tags.find((entry) => entry.id === item.xTagId)}
+                    label={isScatter ? t('designer.inspector.series.yTag') : t('designer.inspector.series.tag')}
+                    tagId={item.tagId}
+                    tag={tag}
                     tags={tags}
                     projectId={projectId}
                     isLoading={query.isLoading}
                     error={query.error ? t('designer.textTemplate.loadTagsError') : null}
                     onRetry={() => void query.refetch()}
-                    onSelect={(picked) => updateItem(idx, { xTagId: picked.id })}
-                    onUnbind={() => updateItem(idx, { xTagId: undefined })}
+                    onSelect={(picked) => updateItem(idx, { tagId: picked.id })}
+                    onUnbind={() => updateItem(idx, { tagId: undefined })}
                   />
+                  {isMissingTag && (
+                    <SimpleTooltip content={t('designer.binding.tagNotFound')}>
+                      <span role="img" aria-label={t('designer.binding.tagNotFound')} className="shrink-0 text-warning">
+                        <AlertCircle size={13} />
+                      </span>
+                    </SimpleTooltip>
+                  )}
+                  {hasDetails && (
+                    <SimpleTooltip content={t('designer.inspector.series.details', { name: label })}>
+                      <CollapsibleTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="h-7 w-7 shrink-0 text-muted-foreground"
+                          aria-label={t('designer.inspector.series.details', { name: label })}
+                        >
+                          <ChevronDown size={13} className={cn('transition-transform', !isExpanded && '-rotate-90')} />
+                        </Button>
+                      </CollapsibleTrigger>
+                    </SimpleTooltip>
+                  )}
                 </div>
-              )}
 
-              {isExpanded && hasDetails && (
-                <div className="flex flex-col gap-2 border-t border-border/40 pt-2 pl-5">
-                  {isPie && !item.tagId && (
-                    <NumberControl
-                      label={t('designer.properties.value')}
-                      value={item.staticValue ?? 10}
-                      onChange={(staticValue) => updateItem(idx, { staticValue }, `value:${item.id}`)}
+                {isScatter && (
+                  <div className="flex min-w-0 items-center gap-1 pl-5">
+                    <SeriesTagPicker
+                      label={t('designer.inspector.series.xTag')}
+                      tagId={item.xTagId}
+                      tag={tags.find((entry) => entry.id === item.xTagId)}
+                      tags={tags}
+                      projectId={projectId}
+                      isLoading={query.isLoading}
+                      error={query.error ? t('designer.textTemplate.loadTagsError') : null}
+                      onRetry={() => void query.refetch()}
+                      onSelect={(picked) => updateItem(idx, { xTagId: picked.id })}
+                      onUnbind={() => updateItem(idx, { xTagId: undefined })}
                     />
-                  )}
-                  {isLineOrArea && (
-                    <>
+                  </div>
+                )}
+
+                {hasDetails && (
+                  <CollapsibleContent className="flex flex-col gap-2 border-t border-border/40 pt-2 pl-5">
+                    {isPie && !item.tagId && (
                       <NumberControl
-                        label={t('designer.inspector.fields.lineWidth')}
-                        value={item.lineWidth ?? 2.5}
-                        min={0.5}
-                        max={10}
-                        step={0.5}
-                        onChange={(lineWidth) => updateItem(idx, { lineWidth }, `lineWidth:${item.id}`)}
+                        label={t('designer.properties.value')}
+                        value={item.staticValue ?? 10}
+                        onChange={(staticValue) => updateItem(idx, { staticValue }, `value:${item.id}`)}
                       />
-                      <SegmentedControl<ChartSeriesStrokeStyle>
-                        label={t('designer.inspector.stroke.style')}
-                        value={item.lineStyle || 'solid'}
-                        options={[
-                          { value: 'solid', label: t('designer.inspector.stroke.solid') },
-                          { value: 'dashed', label: t('designer.inspector.stroke.dashed') },
-                          { value: 'dotted', label: t('designer.inspector.stroke.dotted') },
-                        ]}
-                        onChange={(lineStyle) => updateItem(idx, { lineStyle })}
-                      />
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
+                    )}
+                    {isLineOrArea && (
+                      <>
+                        <NumberControl
+                          label={t('designer.inspector.fields.lineWidth')}
+                          value={item.lineWidth ?? 2.5}
+                          min={0.5}
+                          max={10}
+                          step={0.5}
+                          onChange={(lineWidth) => updateItem(idx, { lineWidth }, `lineWidth:${item.id}`)}
+                        />
+                        <SegmentedControl<ChartSeriesStrokeStyle>
+                          label={t('designer.inspector.stroke.style')}
+                          value={item.lineStyle || 'solid'}
+                          options={[
+                            { value: 'solid', label: t('designer.inspector.stroke.solid') },
+                            { value: 'dashed', label: t('designer.inspector.stroke.dashed') },
+                            { value: 'dotted', label: t('designer.inspector.stroke.dotted') },
+                          ]}
+                          onChange={(lineStyle) => updateItem(idx, { lineStyle })}
+                        />
+                      </>
+                    )}
+                  </CollapsibleContent>
+                )}
+              </div>
+            </Collapsible>
           )
         })}
       </div>
@@ -446,39 +460,40 @@ function SeriesColorButton({
 }) {
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={label}
-          title={label}
-          className="h-8.5 w-7 shrink-0 p-0 hover:bg-muted/60"
-        >
-          <span
-            className="size-4.5 rounded-md border border-foreground/20 shadow-2xs"
-            style={{ backgroundColor: color }}
-          />
-        </Button>
-      </PopoverTrigger>
+      <SimpleTooltip content={label}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={label}
+            className="h-8.5 w-7 shrink-0 p-0 hover:bg-muted/60"
+          >
+            <span
+              className="size-4.5 rounded-md border border-foreground/20 shadow-2xs"
+              style={{ backgroundColor: color }}
+            />
+          </Button>
+        </PopoverTrigger>
+      </SimpleTooltip>
       <PopoverContent className="w-60 p-3" side="left" align="start">
         <div className="mb-3 grid grid-cols-8 gap-1.5">
           {DEFAULT_SERIES_COLORS.map((swatch) => (
-            <Button
-              key={swatch}
-              type="button"
-              variant={null}
-              size={null}
-              aria-label={swatch}
-              title={swatch}
-              onClick={() => onChange(swatch)}
-              className={cn(
-                'size-5 rounded-md border border-black/10 p-0 transition-transform hover:scale-110',
-                swatch.toLowerCase() === color.toLowerCase() &&
-                  'ring-2 ring-primary ring-offset-1 ring-offset-background',
-              )}
-              style={{ backgroundColor: swatch }}
-            />
+            <SimpleTooltip key={swatch} content={swatch}>
+              <Button
+                type="button"
+                variant={null}
+                size={null}
+                aria-label={swatch}
+                onClick={() => onChange(swatch)}
+                className={cn(
+                  'size-5 rounded-md border border-black/10 p-0 transition-transform hover:scale-110',
+                  swatch.toLowerCase() === color.toLowerCase() &&
+                    'ring-2 ring-primary ring-offset-1 ring-offset-background',
+                )}
+                style={{ backgroundColor: swatch }}
+              />
+            </SimpleTooltip>
           ))}
         </div>
         <ColorControl label={label} value={color} onChange={onChange} />

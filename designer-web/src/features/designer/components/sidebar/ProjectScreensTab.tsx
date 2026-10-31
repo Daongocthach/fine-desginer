@@ -32,8 +32,11 @@ import { getScreen } from '@/features/screens/services'
 import { widgetKeys } from '@/features/widgets/widgets.keys'
 import { listScreenWidgets } from '@/features/widgets/services'
 import { getErrorMessage } from '@/services/api'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
+import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { paths } from '@/constants/routes'
 import type { Screen } from '@/features/screens/types'
 import { nextCopyName } from '../../utils/widget-clipboard.utils'
@@ -49,6 +52,10 @@ export interface ProjectScreensTabProps {
   onOpenCreateModal: () => void
   onOpenEditModal: (screen: Screen) => void
 }
+
+/** Grid/list switch: 28px icon buttons; the active one is a light grey chip. */
+const VIEW_TOGGLE_CLASS_NAME =
+  'w-7 px-0 text-foreground data-[state=on]:bg-secondary/80 data-[state=on]:text-foreground'
 
 export function ProjectScreensTab({
   currentScreenId,
@@ -117,41 +124,48 @@ export function ProjectScreensTab({
   }
   const renderActions = (screen: Screen, buttonClassName?: string) => (
     <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        className={buttonClassName}
-        onClick={() => onOpenEditModal(screen)}
-        aria-label={t('designer.screensTab.editNamed', { name: screen.name })}
-        title={t('common.edit')}
+      <SimpleTooltip content={t('common.edit')}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className={buttonClassName}
+          onClick={() => onOpenEditModal(screen)}
+          aria-label={t('designer.screensTab.editNamed', { name: screen.name })}
+        >
+          <Pencil size={12} />
+        </Button>
+      </SimpleTooltip>
+      <SimpleTooltip content={t('designer.screensTab.duplicate')}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className={buttonClassName}
+          onClick={() => duplicate(screen)}
+          disabled={duplicateScreen.isPending}
+          aria-label={t('designer.screensTab.duplicateNamed', { name: screen.name })}
+        >
+          <CopyPlus size={12} />
+        </Button>
+      </SimpleTooltip>
+      <SimpleTooltip
+        content={screens.length <= 1 ? t('designer.screensTab.lastScreen') : t('designer.screensTab.delete')}
       >
-        <Pencil size={12} />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        className={buttonClassName}
-        onClick={() => duplicate(screen)}
-        disabled={duplicateScreen.isPending}
-        aria-label={t('designer.screensTab.duplicateNamed', { name: screen.name })}
-        title={t('designer.screensTab.duplicate')}
-      >
-        <CopyPlus size={12} />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        className={cn(buttonClassName, 'text-muted-foreground hover:text-destructive')}
-        onClick={() => setScreenToDelete(screen)}
-        disabled={screens.length <= 1 || deleteScreen.isPending}
-        aria-label={t('designer.screensTab.deleteNamed', { name: screen.name })}
-        title={screens.length <= 1 ? t('designer.screensTab.lastScreen') : t('designer.screensTab.delete')}
-      >
-        <Trash2 size={12} />
-      </Button>
+        <span className="inline-flex">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className={cn(buttonClassName, 'text-muted-foreground hover:text-destructive')}
+            onClick={() => setScreenToDelete(screen)}
+            disabled={screens.length <= 1 || deleteScreen.isPending}
+            aria-label={t('designer.screensTab.deleteNamed', { name: screen.name })}
+          >
+            <Trash2 size={12} />
+          </Button>
+        </span>
+      </SimpleTooltip>
     </>
   )
 
@@ -174,43 +188,48 @@ export function ProjectScreensTab({
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="text-sm font-semibold text-foreground">{t('designer.screensTab.title')}</h2>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium tabular-nums text-muted-foreground">
+          <Badge variant="secondary" shape="pill" className="text-2xs text-muted-foreground tabular-nums">
             {pages.length}
-          </span>
+          </Badge>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            onClick={() => setPreference('screensView', 'grid')}
-            aria-pressed={view === 'grid'}
-            aria-label={t('designer.screensTab.viewGrid')}
-            title={t('designer.screensTab.viewGrid')}
-            className={cn(view === 'grid' && 'bg-secondary/80 text-foreground')}
+          <ToggleGroup
+            type="single"
+            size="xs"
+            value={view}
+            onValueChange={(value) => value && setPreference('screensView', value as typeof view)}
+            className="gap-0.5"
           >
-            <LayoutGrid size={13} />
-          </Button>
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            onClick={() => setPreference('screensView', 'list')}
-            aria-pressed={view === 'list'}
-            aria-label={t('designer.screensTab.viewList')}
-            title={t('designer.screensTab.viewList')}
-            className={cn(view === 'list' && 'bg-secondary/80 text-foreground')}
-          >
-            <List size={13} />
-          </Button>
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            onClick={() => void handleRefresh()}
-            disabled={refreshing}
-            title={t('designer.screensTab.refresh')}
-            aria-label={t('designer.screensTab.refresh')}
-          >
-            <RefreshCw size={13} className={cn(refreshing && 'animate-spin')} />
-          </Button>
+            <SimpleTooltip content={t('designer.screensTab.viewGrid')}>
+              <ToggleGroupItem
+                value="grid"
+                aria-label={t('designer.screensTab.viewGrid')}
+                className={VIEW_TOGGLE_CLASS_NAME}
+              >
+                <LayoutGrid size={13} />
+              </ToggleGroupItem>
+            </SimpleTooltip>
+            <SimpleTooltip content={t('designer.screensTab.viewList')}>
+              <ToggleGroupItem
+                value="list"
+                aria-label={t('designer.screensTab.viewList')}
+                className={VIEW_TOGGLE_CLASS_NAME}
+              >
+                <List size={13} />
+              </ToggleGroupItem>
+            </SimpleTooltip>
+          </ToggleGroup>
+          <SimpleTooltip content={t('designer.screensTab.refresh')}>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              onClick={() => void handleRefresh()}
+              disabled={refreshing}
+              aria-label={t('designer.screensTab.refresh')}
+            >
+              <RefreshCw size={13} className={cn(refreshing && 'animate-spin')} />
+            </Button>
+          </SimpleTooltip>
         </div>
       </div>
 
@@ -266,34 +285,35 @@ export function ProjectScreensTab({
                         : 'border-border hover:border-muted-foreground/30 hover:bg-muted',
                     )}
                   >
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="h-auto w-full flex-col items-stretch gap-1.5 p-0 text-left hover:bg-transparent dark:hover:bg-transparent"
-                      onClick={() => navigate(paths.designer(screen.id))}
-                      onMouseEnter={() => handlePrefetch(screen.id)}
-                      onFocus={() => handlePrefetch(screen.id)}
-                      aria-current={active ? 'page' : undefined}
-                      title={screen.name}
-                    >
-                      <ScreenThumbnail screen={screen} live={active} />
-                      <span className="flex min-w-0 flex-col px-0.5 pb-0.5">
-                        <span className="flex min-w-0 items-center gap-1">
-                          <span
-                            className={cn(
-                              'truncate text-xs font-medium',
-                              active ? 'text-foreground' : 'text-foreground/80',
-                            )}
-                          >
-                            {screen.name}
+                    <SimpleTooltip content={screen.name}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="h-auto w-full flex-col items-stretch gap-1.5 p-0 text-left hover:bg-transparent dark:hover:bg-transparent"
+                        onClick={() => navigate(paths.designer(screen.id))}
+                        onMouseEnter={() => handlePrefetch(screen.id)}
+                        onFocus={() => handlePrefetch(screen.id)}
+                        aria-current={active ? 'page' : undefined}
+                      >
+                        <ScreenThumbnail screen={screen} live={active} />
+                        <span className="flex min-w-0 flex-col px-0.5 pb-0.5">
+                          <span className="flex min-w-0 items-center gap-1">
+                            <span
+                              className={cn(
+                                'truncate text-xs font-medium',
+                                active ? 'text-foreground' : 'text-foreground/80',
+                              )}
+                            >
+                              {screen.name}
+                            </span>
+                            {screen.isStartup && <RootScreenIcon label={t('designer.screensTab.root')} />}
                           </span>
-                          {screen.isStartup && <RootScreenIcon label={t('designer.screensTab.root')} />}
+                          <span className="font-mono text-3xs font-normal text-muted-foreground">
+                            {screen.width}×{screen.height}
+                          </span>
                         </span>
-                        <span className="font-mono text-3xs font-normal text-muted-foreground">
-                          {screen.width}×{screen.height}
-                        </span>
-                      </span>
-                    </Button>
+                      </Button>
+                    </SimpleTooltip>
                     <div className="absolute right-2 top-2 flex items-center gap-0.5 rounded-lg border border-border bg-card/95 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                       {renderActions(screen, 'h-6 w-6 shrink-0')}
                     </div>
@@ -312,23 +332,24 @@ export function ProjectScreensTab({
                     active ? 'border-primary/30 bg-primary/10 text-foreground' : 'text-foreground/80 hover:bg-muted/70',
                   )}
                 >
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="h-9 min-w-0 flex-1 justify-start gap-2 px-2 text-xs font-medium"
-                    onClick={() => navigate(paths.designer(screen.id))}
-                    onMouseEnter={() => handlePrefetch(screen.id)}
-                    onFocus={() => handlePrefetch(screen.id)}
-                    aria-current={active ? 'page' : undefined}
-                    title={screen.name}
-                  >
-                    <LayoutTemplate
-                      size={15}
-                      className={cn('shrink-0', active ? 'text-primary' : 'text-muted-foreground')}
-                    />
-                    <span className="truncate">{screen.name}</span>
-                    {screen.isStartup && <RootScreenIcon label={t('designer.screensTab.root')} />}
-                  </Button>
+                  <SimpleTooltip content={screen.name}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-9 min-w-0 flex-1 justify-start gap-2 px-2 text-xs font-medium"
+                      onClick={() => navigate(paths.designer(screen.id))}
+                      onMouseEnter={() => handlePrefetch(screen.id)}
+                      onFocus={() => handlePrefetch(screen.id)}
+                      aria-current={active ? 'page' : undefined}
+                    >
+                      <LayoutTemplate
+                        size={15}
+                        className={cn('shrink-0', active ? 'text-primary' : 'text-muted-foreground')}
+                      />
+                      <span className="truncate">{screen.name}</span>
+                      {screen.isStartup && <RootScreenIcon label={t('designer.screensTab.root')} />}
+                    </Button>
+                  </SimpleTooltip>
                   {renderActions(screen, 'shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
                 </div>
               )

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { ColorInput } from '@/common/components/ui/color-input'
 import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import {
@@ -14,6 +13,9 @@ import {
   type PipeShapeKind,
 } from '@/features/widgets/constants/flex-pipe.constants'
 import { FlexPipeView } from '@/features/widgets/components/FlexPipeView'
+import { Toggle } from '@/common/components/ui/toggle'
+import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 
 /** A flexible pipe: its shape plus the look chosen in the picker. */
@@ -66,21 +68,18 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
     onOpenChange(false)
   }
 
-  const segment = <T extends string>(value: T, active: boolean, label: string, onClick: () => void) => (
-    <Button
+  const segment = (value: string, label: string) => (
+    <ToggleGroupItem
       key={value}
-      type="button"
-      variant="ghost"
+      value={value}
       size="sm"
-      aria-pressed={active}
-      onClick={onClick}
       className={cn(
-        'h-7 px-1 text-2xs',
-        active ? 'bg-background text-foreground shadow-xs hover:bg-background' : 'text-muted-foreground',
+        'h-7 min-w-0 px-1 text-2xs text-muted-foreground',
+        'data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs data-[state=on]:hover:bg-background',
       )}
     >
       {label}
-    </Button>
+    </ToggleGroupItem>
   )
 
   return (
@@ -104,30 +103,30 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
             </span>
             <div className="space-y-1.5">
               <span className="text-xs font-medium text-foreground">{t('designer.properties.pipeFlex.render')}</span>
-              <div
-                role="group"
+              <ToggleGroup
+                type="single"
+                value={render}
+                onValueChange={(value) => value && setRender(value as typeof render)}
                 aria-label={t('designer.properties.pipeFlex.render')}
                 className="grid grid-cols-2 gap-0.5 rounded-lg bg-muted/60 p-0.5"
               >
-                {segment('3d', render === '3d', t('designer.properties.pipeFlex.render3d'), () => setRender('3d'))}
-                {segment('flat', render === 'flat', t('designer.properties.pipeFlex.renderFlat'), () =>
-                  setRender('flat'),
-                )}
-              </div>
+                {segment('3d', t('designer.properties.pipeFlex.render3d'))}
+                {segment('flat', t('designer.properties.pipeFlex.renderFlat'))}
+              </ToggleGroup>
             </div>
             <div className="space-y-1.5">
               <span className="text-xs font-medium text-foreground">{t('designer.properties.pipeFlex.animation')}</span>
-              <div
-                role="group"
+              <ToggleGroup
+                type="single"
+                value={animation}
+                onValueChange={(value) => value && setAnimation(value as typeof animation)}
                 aria-label={t('designer.properties.pipeFlex.animation')}
                 className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted/60 p-0.5"
               >
                 {PIPE_FLOW_ANIMATIONS.map((value) =>
-                  segment(value, animation === value, t(`designer.properties.pipeFlex.animations.${value}`), () =>
-                    setAnimation(value),
-                  ),
+                  segment(value, t(`designer.properties.pipeFlex.animations.${value}`)),
                 )}
-              </div>
+              </ToggleGroup>
             </div>
             <ColorInput
               label={t('designer.properties.pipeFlex.color')}
@@ -161,42 +160,40 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
                   const frame = previewFrame(shape.size)
                   const selected = shape.id === current
                   return (
-                    <Button
-                      key={shape.id}
-                      type="button"
-                      variant="ghost"
-                      title={label}
-                      aria-label={label}
-                      aria-pressed={selected}
-                      onClick={() => select(shape.id)}
-                      className={cn(
-                        'group h-auto w-full flex-col gap-1 border border-input/60 bg-background/80 p-1.5 transition-all',
-                        'hover:border-primary/60 hover:bg-primary/5 hover:shadow-xs active:scale-95',
-                        selected && 'border-primary bg-primary/10 ring-1 ring-primary',
-                      )}
-                    >
-                      <span className="flex h-24 w-full items-center justify-center rounded-lg bg-hmi-surface">
-                        <span className="block" style={frame}>
-                          <FlexPipeView
-                            config={{
-                              [PIPE_KEYS.shape]: shape.id,
-                              [PIPE_KEYS.diameter]: 14,
-                              [PIPE_KEYS.render]: render,
-                              [PIPE_KEYS.animation]: animation,
-                              [PIPE_KEYS.flowColor]: flowColor,
-                              [PIPE_KEYS.color]: pipeColor,
-                              [PIPE_KEYS.speed]: 40,
-                            }}
-                            width={frame.width}
-                            height={frame.height}
-                            alt=""
-                          />
+                    <SimpleTooltip key={shape.id} content={label}>
+                      <Toggle
+                        aria-label={label}
+                        pressed={selected}
+                        onPressedChange={() => select(shape.id)}
+                        className={cn(
+                          'group h-auto w-full flex-col gap-1 border border-input/60 bg-background/80 p-1.5 transition-all',
+                          'hover:border-primary/60 hover:bg-primary/5 hover:shadow-xs active:scale-95',
+                          'data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary',
+                        )}
+                      >
+                        <span className="flex h-24 w-full items-center justify-center rounded-lg bg-hmi-surface">
+                          <span className="block" style={frame}>
+                            <FlexPipeView
+                              config={{
+                                [PIPE_KEYS.shape]: shape.id,
+                                [PIPE_KEYS.diameter]: 14,
+                                [PIPE_KEYS.render]: render,
+                                [PIPE_KEYS.animation]: animation,
+                                [PIPE_KEYS.flowColor]: flowColor,
+                                [PIPE_KEYS.color]: pipeColor,
+                                [PIPE_KEYS.speed]: 40,
+                              }}
+                              width={frame.width}
+                              height={frame.height}
+                              alt=""
+                            />
+                          </span>
                         </span>
-                      </span>
-                      <span className="w-full truncate text-center text-3xs font-normal text-muted-foreground">
-                        {label}
-                      </span>
-                    </Button>
+                        <span className="w-full truncate text-center text-3xs font-normal text-muted-foreground">
+                          {label}
+                        </span>
+                      </Toggle>
+                    </SimpleTooltip>
                   )
                 })}
               </div>

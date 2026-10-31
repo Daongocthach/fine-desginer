@@ -156,7 +156,7 @@ describe('TableGridEditorDialog', () => {
     pick('Chèn hàng phía trên')
     expect(screen.getAllByRole('rowheader')).toHaveLength(2)
     fireEvent.contextMenu(screen.getAllByRole('rowheader')[0])
-    expect(screen.getByRole('menuitem', { name: 'Đưa hàng lên' })).toBeDisabled()
+    expect(screen.getByRole('menuitem', { name: 'Đưa hàng lên' })).toHaveAttribute('aria-disabled', 'true')
     pick('Đưa hàng xuống')
     fireEvent.contextMenu(screen.getAllByRole('rowheader')[1])
     pick('Xóa hàng')
@@ -251,13 +251,17 @@ describe('TableGridEditorDialog', () => {
     })
   }
 
+  // The drag grip on top of a column header (its hint is a tooltip, not a `title`).
+  const columnGrip = (label: string) =>
+    screen
+      .getByRole('textbox', { name: label })
+      .closest('th')
+      ?.querySelector('[data-drag-grip="column"]') as HTMLElement
+
   it('moves a column by pressing its grip and dragging it past the next column', () => {
     const spy = mockGridRects()
     const { onApply } = setup()
-    fireEvent(
-      screen.getByTitle('Giữ và kéo để đổi vị trí cột Name'),
-      new MouseEvent('pointerdown', { bubbles: true, clientX: 50 }),
-    )
+    fireEvent(columnGrip('Tên cột 1'), new MouseEvent('pointerdown', { bubbles: true, clientX: 50 }))
     fireEvent(window, new MouseEvent('pointermove', { clientX: 160 }))
     fireEvent(window, new MouseEvent('pointerup'))
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
@@ -268,7 +272,7 @@ describe('TableGridEditorDialog', () => {
   it('does not move anything for a plain click on a column grip', () => {
     const spy = mockGridRects()
     const { onApply } = setup()
-    const grip = screen.getByTitle('Giữ và kéo để đổi vị trí cột Name')
+    const grip = columnGrip('Tên cột 1')
     fireEvent(grip, new MouseEvent('pointerdown', { bubbles: true, clientX: 50 }))
     fireEvent(window, new MouseEvent('pointermove', { clientX: 52 }))
     fireEvent(window, new MouseEvent('pointerup'))

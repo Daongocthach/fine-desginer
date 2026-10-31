@@ -1,8 +1,10 @@
-import { Check, Database, Hash, Loader2, ToggleLeft, TriangleAlert, Type } from 'lucide-react'
+import { Check, Database, Hash, ToggleLeft, TriangleAlert, Type } from 'lucide-react'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Badge, type BadgeProps } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/common/components/ui/command'
+import { Spinner } from '@/common/components/ui/spinner'
 import { cn } from '@/utils/cn'
 import {
   getTagTypeCategory,
@@ -21,29 +23,21 @@ interface TagSearchCommandProps {
   onSelect: (tag: TagOption) => void
 }
 
-function getDataTypeBadge(dataType?: string | null) {
+function getDataTypeBadge(dataType?: string | null): {
+  variant: NonNullable<BadgeProps['variant']>
+  className?: string
+  icon: typeof Database
+} {
   const category = getTagTypeCategory(dataType)
   switch (category) {
     case 'NUMBER':
-      return {
-        className: 'border-info/25 bg-info/10 text-info',
-        icon: Hash,
-      }
+      return { variant: 'info', icon: Hash }
     case 'BOOLEAN':
-      return {
-        className: 'border-success/25 bg-success/10 text-success',
-        icon: ToggleLeft,
-      }
+      return { variant: 'active', icon: ToggleLeft }
     case 'STRING':
-      return {
-        className: 'border-primary/25 bg-primary/10 text-primary',
-        icon: Type,
-      }
+      return { variant: 'outline', className: 'border-primary/25 bg-primary/10 text-primary', icon: Type }
     default:
-      return {
-        className: 'border-border/60 bg-muted/60 text-muted-foreground',
-        icon: Database,
-      }
+      return { variant: 'secondary', className: 'text-muted-foreground', icon: Database }
   }
 }
 
@@ -95,9 +89,9 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
           </div>
         </div>
         {tags.length > 0 && (
-          <span className="rounded-full bg-muted/80 px-2 py-0.5 text-3xs font-medium text-muted-foreground tabular-nums">
+          <Badge variant="secondary" shape="pill" size="sm" className="px-2 py-0.5 text-muted-foreground tabular-nums">
             {items.length}/{total}
-          </span>
+          </Badge>
         )}
       </div>
 
@@ -119,9 +113,9 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
           {(
             [
               { id: 'ALL', label: t('common.all') },
-              { id: 'NUMBER', label: 'Số' },
-              { id: 'BOOLEAN', label: 'Boolean' },
-              { id: 'STRING', label: 'Chuỗi' },
+              { id: 'NUMBER', label: t('designer.properties.filterNumber') },
+              { id: 'BOOLEAN', label: t('designer.properties.filterBoolean') },
+              { id: 'STRING', label: t('designer.properties.filterString') },
             ] as const
           ).map((chip) => {
             const active = category === chip.id
@@ -148,7 +142,7 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
 
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-8 text-muted-foreground text-xs" role="status">
-          <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
+          <Spinner className="size-4 text-primary" />
           <span>{t('designer.textTemplate.loadingTags')}</span>
         </div>
       ) : error ? (
@@ -209,15 +203,14 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
                   </div>
                 </div>
                 {tag.dataType && (
-                  <span
-                    className={cn(
-                      'flex items-center gap-1 shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-3xs font-medium tracking-tight',
-                      badge.className,
-                    )}
+                  <Badge
+                    variant={badge.variant}
+                    size="sm"
+                    className={cn('shrink-0 gap-1 rounded-md py-0.5 font-mono tracking-tight', badge.className)}
                   >
                     <BadgeIcon size={10} className="shrink-0" />
                     <span>{tag.dataType}</span>
-                  </span>
+                  </Badge>
                 )}
               </CommandItem>
             )

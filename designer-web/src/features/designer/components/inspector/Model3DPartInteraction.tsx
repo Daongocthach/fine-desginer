@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { DesignerWidget, Model3DPart, Model3DSettings, WidgetAction, WidgetConfig } from '@/features/widgets/types'
 import { normalizeEventName, partClickActions, actionPartKey } from '@/features/widgets/utils/event-actions.utils'
 import { MAX_TOOLTIP_LENGTH, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
@@ -48,9 +49,11 @@ export function Model3DPartInteraction({
   }
   return (
     <div className="space-y-2 border-t border-border p-3">
-      <p className="truncate text-xs font-semibold text-foreground" title={part.name}>
-        {t('designer.model3d.interaction.title', { name: part.name })}
-      </p>
+      <SimpleTooltip content={part.name}>
+        <p className="truncate text-xs font-semibold text-foreground">
+          {t('designer.model3d.interaction.title', { name: part.name })}
+        </p>
+      </SimpleTooltip>
       <TextControl
         label={t('designer.model3d.interaction.tooltip')}
         value={settings.parts[part.key]?.tooltip ?? ''}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link2, Unlink, X } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useProjectTags } from '@/features/tags/hooks'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
 import { bindCell, cellBinding, cellFormat, setCellFormat, unbindCell } from '@/features/widgets/utils/tag-table.utils'
@@ -62,20 +63,23 @@ export function TableCellContent({
               onBindingsChange(bindCell(bindings, widget.id, rowId, columnId, tagId))
             }}
           />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="mb-1"
-            onClick={() => {
-              setPicking(false)
-              if (binding) onBindingsChange(unbindCell(bindings, rowId, columnId))
-            }}
-            aria-label={binding ? t('designer.properties.tagTable.unbindTag', { column: label }) : t('common.cancel')}
-            title={binding ? t('designer.properties.tagTable.unbindTag', { column: label }) : t('common.cancel')}
+          <SimpleTooltip
+            content={binding ? t('designer.properties.tagTable.unbindTag', { column: label }) : t('common.cancel')}
           >
-            {binding ? <Unlink size={12} /> : <X size={12} />}
-          </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="mb-1"
+              onClick={() => {
+                setPicking(false)
+                if (binding) onBindingsChange(unbindCell(bindings, rowId, columnId))
+              }}
+              aria-label={binding ? t('designer.properties.tagTable.unbindTag', { column: label }) : t('common.cancel')}
+            >
+              {binding ? <Unlink size={12} /> : <X size={12} />}
+            </Button>
+          </SimpleTooltip>
         </div>
         {binding && (
           <Input
@@ -110,17 +114,18 @@ export function TableCellContent({
         containerClassName="min-w-0 flex-1"
         className="h-8 text-xs"
       />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        className="mb-1"
-        onClick={() => setPicking(true)}
-        aria-label={t('designer.properties.tagTable.bindTag', { column: label })}
-        title={t('designer.properties.tagTable.bindTag', { column: label })}
-      >
-        <Link2 size={12} />
-      </Button>
+      <SimpleTooltip content={t('designer.properties.tagTable.bindTag', { column: label })}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className="mb-1"
+          onClick={() => setPicking(true)}
+          aria-label={t('designer.properties.tagTable.bindTag', { column: label })}
+        >
+          <Link2 size={12} />
+        </Button>
+      </SimpleTooltip>
     </div>
   )
 }

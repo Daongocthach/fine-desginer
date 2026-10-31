@@ -1,6 +1,7 @@
-import { Loader2, Workflow } from 'lucide-react'
+import { Workflow } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { Spinner } from '@/common/components/ui/spinner'
 import type { Model3DPart, Model3DSettings, WidgetConfig } from '@/features/widgets/types'
 import { siblingPartKeys } from '@/features/widgets/utils/model-3d.utils'
 import { useModel3DJointDetection } from '../../hooks/useModel3DJointDetection'
@@ -36,11 +37,7 @@ export function Model3DJointDetect({ projectId, part, tree, settings, onConfigCh
             disabled={detecting}
             onClick={() => void detect(siblings, part.key)}
           >
-            {detecting ? (
-              <Loader2 size={12} className="animate-spin" aria-hidden="true" />
-            ) : (
-              <Workflow size={12} aria-hidden="true" />
-            )}
+            {detecting ? <Spinner className="size-3" /> : <Workflow size={12} aria-hidden="true" />}
             {t('designer.model3d.joint.detectFromBase')}
           </Button>
         )}
@@ -52,11 +49,7 @@ export function Model3DJointDetect({ projectId, part, tree, settings, onConfigCh
             disabled={detecting}
             onClick={() => void detect([part.key])}
           >
-            {detecting ? (
-              <Loader2 size={12} className="animate-spin" aria-hidden="true" />
-            ) : (
-              <Workflow size={12} aria-hidden="true" />
-            )}
+            {detecting ? <Spinner className="size-3" /> : <Workflow size={12} aria-hidden="true" />}
             {t('designer.model3d.joint.detectChildren')}
           </Button>
         )}

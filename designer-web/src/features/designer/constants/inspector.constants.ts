@@ -9,6 +9,7 @@ export const TAG_TOKEN_CLASS_NAME =
 export const INSPECTOR_FONT_FAMILIES = [
   { value: '', label: 'Default' },
   { value: 'Inter, system-ui, sans-serif', label: 'Inter' },
+  { value: '"Be Vietnam Pro", system-ui, sans-serif', label: 'Be Vietnam Pro' },
   { value: 'Roboto, system-ui, sans-serif', label: 'Roboto' },
   { value: 'Arial, Helvetica, sans-serif', label: 'Arial' },
   { value: '"Segoe UI", system-ui, sans-serif', label: 'Segoe UI' },

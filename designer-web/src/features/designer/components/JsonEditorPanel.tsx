@@ -1,6 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, Check, Code2, FileJson, RotateCcw, Save } from 'lucide-react'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Textarea } from '@/common/components/ui/textarea'
 import { cn } from '@/utils/cn'
@@ -86,8 +88,9 @@ function IssueList({ messages }: { messages: string[] }) {
   )
 }
 
-const ERROR_BOX_CLASS_NAME =
-  'flex gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-2xs leading-4 text-destructive'
+/** Compact callout of the editor: 14px icon, small text. */
+const NOTICE_CLASS_NAME =
+  'gap-x-2 rounded-md p-2 text-2xs leading-4 has-[>svg]:grid-cols-[0.875rem_1fr] [&>svg]:size-3.5'
 
 export function JsonEditorPanel({
   value,
@@ -206,14 +209,9 @@ export function JsonEditorPanel({
             <p className="truncate text-3xs text-muted-foreground">{t('designer.jsonEditor.appliesAfterSave')}</p>
           </div>
         </div>
-        <span
-          className={cn(
-            'rounded-full px-2 py-0.5 text-3xs font-medium',
-            isDirty ? 'bg-warning/15 text-warning' : 'bg-success/15 text-success',
-          )}
-        >
+        <Badge variant={isDirty ? 'warning' : 'active'} shape="pill" size="sm" className="px-2 py-0.5">
           {isDirty ? t('designer.unsaved') : t('designer.saved')}
-        </span>
+        </Badge>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
@@ -223,15 +221,14 @@ export function JsonEditorPanel({
         </div>
 
         {externalChange && (
-          <div
-            role="status"
-            className="flex items-center justify-between gap-2 rounded-md border border-warning/30 bg-warning/10 p-2 text-2xs leading-4 text-warning"
-          >
-            <span>{t('designer.jsonEditor.externalChange')}</span>
-            <Button type="button" variant="outline" size="xs" onClick={handleReset} disabled={isBusy}>
-              {t('designer.jsonEditor.loadLatest')}
-            </Button>
-          </div>
+          <Alert variant="warning" role="status" className={NOTICE_CLASS_NAME}>
+            <AlertDescription className="flex items-center justify-between gap-2 text-2xs leading-4">
+              <span>{t('designer.jsonEditor.externalChange')}</span>
+              <Button type="button" variant="outline" size="xs" onClick={handleReset} disabled={isBusy}>
+                {t('designer.jsonEditor.loadLatest')}
+              </Button>
+            </AlertDescription>
+          </Alert>
         )}
 
         <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-lg border border-input bg-field transition-colors focus-within:border-primary">
@@ -264,27 +261,22 @@ export function JsonEditorPanel({
         </div>
 
         {saveErrors.length > 0 && (
-          <div id="screen-json-error" role="alert" className={ERROR_BOX_CLASS_NAME}>
-            <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <IssueList messages={saveErrors} />
-          </div>
+          <Alert id="screen-json-error" variant="destructive" className={NOTICE_CLASS_NAME}>
+            <AlertCircle aria-hidden="true" />
+            <AlertDescription className="text-2xs leading-4">
+              <IssueList messages={saveErrors} />
+            </AlertDescription>
+          </Alert>
         )}
 
         {saveErrors.length === 0 && liveMessages.length > 0 && (
-          <div
-            role="status"
-            className={
-              liveSyntaxError
-                ? ERROR_BOX_CLASS_NAME
-                : 'flex gap-2 rounded-md border border-warning/30 bg-warning/10 p-2 text-2xs leading-4 text-warning'
-            }
-          >
-            <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <div className="min-w-0">
+          <Alert variant={liveSyntaxError ? 'destructive' : 'warning'} role="status" className={NOTICE_CLASS_NAME}>
+            <AlertCircle aria-hidden="true" />
+            <AlertDescription className="min-w-0 text-2xs leading-4">
               {!liveSyntaxError && <p className="font-medium">{t('designer.jsonEditor.structureWarning')}</p>}
               <IssueList messages={liveMessages} />
-            </div>
-          </div>
+            </AlertDescription>
+          </Alert>
         )}
 
         {saveMessage && (

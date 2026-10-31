@@ -1,6 +1,7 @@
 import { memo, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ImageOff } from 'lucide-react'
+import { Skeleton } from '@/common/components/ui/skeleton'
 import type { Screen } from '@/features/screens/types'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { useScreenWidgets } from '@/features/widgets/hooks/useScreenWidgets'
@@ -78,7 +79,7 @@ const ThumbnailFrame = memo(function ThumbnailFrame({
             </WidgetSampleModeContext.Provider>
           </div>
         )}
-        {loading && <div className="absolute inset-0 animate-pulse bg-secondary/60" />}
+        {loading && <Skeleton className="absolute inset-0 rounded-none bg-secondary/60" />}
         {error && (
           <div className="absolute inset-0 grid place-items-center text-muted-foreground">
             <ImageOff size={16} />

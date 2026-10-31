@@ -1,7 +1,7 @@
 import { Link2, Unlink2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
-import { cn } from '@/utils/cn'
+import { Toggle } from '@/common/components/ui/toggle'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { FigmaNumberField } from '../../FigmaField'
 import { useRatioLockedSize } from '../../../hooks/useRatioLockedSize'
 import { InspectorSection } from '../../InspectorSection'
@@ -34,23 +34,19 @@ export function DimensionsSection({ widget, onChange }: DimensionsSectionProps) 
               onChange={setHeight}
             />
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={toggleRatioLocked}
-            aria-pressed={ratioLocked}
-            aria-label={t('designer.properties.lockRatio')}
-            title={ratioLocked ? t('designer.properties.unlockRatio') : t('designer.properties.lockRatio')}
-            className={cn(
-              'h-8.5 w-8.5 shrink-0 border border-input/70 bg-field/50 active:scale-100',
-              ratioLocked
-                ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
-                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-            )}
+          <SimpleTooltip
+            content={ratioLocked ? t('designer.properties.unlockRatio') : t('designer.properties.lockRatio')}
           >
-            {ratioLocked ? <Link2 size={13} aria-hidden="true" /> : <Unlink2 size={13} aria-hidden="true" />}
-          </Button>
+            <Toggle
+              size="xs"
+              pressed={ratioLocked}
+              onPressedChange={() => toggleRatioLocked()}
+              aria-label={t('designer.properties.lockRatio')}
+              className="h-8.5 w-8.5 min-w-0 shrink-0 border border-input/70 bg-field/50 p-0 text-muted-foreground hover:bg-muted/60 hover:text-foreground data-[state=on]:border-primary/40 data-[state=on]:bg-primary/10 data-[state=on]:text-primary data-[state=on]:hover:bg-primary/15 data-[state=on]:hover:text-primary"
+            >
+              {ratioLocked ? <Link2 size={13} aria-hidden="true" /> : <Unlink2 size={13} aria-hidden="true" />}
+            </Toggle>
+          </SimpleTooltip>
         </div>
       </div>
     </InspectorSection>

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TriangleAlert, X } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { useOptionalDesignerStore } from '../stores/designer.store'
 import type { TagOption } from '../utils/tag-picker.utils'
@@ -65,51 +66,55 @@ export const TagPicker = memo(function TagPicker({
       {trigger ? (
         <span onClick={openPopup}>{trigger}</span>
       ) : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className={cn(
-            'h-8 w-full justify-between gap-2 text-xs',
-            missing && 'border-destructive/60 text-destructive hover:text-destructive',
-          )}
-          disabled={unavailable}
-          aria-labelledby={label ? labelId : undefined}
-          aria-label={label ? undefined : ariaLabel}
-          aria-invalid={missing || undefined}
-          title={
+        <SimpleTooltip
+          content={
             selected
               ? `${selected.name}${selected.address ? ` · ${selected.address}` : ''}`
               : missing
                 ? value
                 : undefined
           }
-          onClick={openPopup}
         >
-          <span className="flex min-w-0 items-center gap-1 truncate">
-            {missing && <TriangleAlert size={12} className="shrink-0" aria-hidden="true" />}
-            <span className="truncate">
-              {missing
-                ? t('designer.problems.missingTag')
-                : (selected?.name ?? value ?? placeholder ?? t('designer.properties.bindingTag'))}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={cn(
+              'h-8 w-full justify-between gap-2 text-xs',
+              missing && 'border-destructive/60 text-destructive hover:text-destructive',
+            )}
+            disabled={unavailable}
+            aria-labelledby={label ? labelId : undefined}
+            aria-label={label ? undefined : ariaLabel}
+            aria-invalid={missing || undefined}
+            onClick={openPopup}
+          >
+            <span className="flex min-w-0 items-center gap-1 truncate">
+              {missing && <TriangleAlert size={12} className="shrink-0" aria-hidden="true" />}
+              <span className="truncate">
+                {missing
+                  ? t('designer.problems.missingTag')
+                  : (selected?.name ?? value ?? placeholder ?? t('designer.properties.bindingTag'))}
+              </span>
             </span>
-          </span>
-          <span className="shrink-0 text-primary">{t(value ? 'tagManager.change' : 'tagManager.attach')}</span>
-        </Button>
+            <span className="shrink-0 text-primary">{t(value ? 'tagManager.change' : 'tagManager.attach')}</span>
+          </Button>
+        </SimpleTooltip>
       )}
       {onClear && value && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          onClick={onClear}
-          disabled={disabled}
-          title={t('designer.properties.unbindTag')}
-          aria-label={t('designer.properties.unbindTag')}
-          className="ml-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-        >
-          <X size={12} />
-        </Button>
+        <SimpleTooltip content={t('designer.properties.unbindTag')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={onClear}
+            disabled={disabled}
+            aria-label={t('designer.properties.unbindTag')}
+            className="ml-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          >
+            <X size={12} />
+          </Button>
+        </SimpleTooltip>
       )}
       {projectId && (
         <TagManagerDialog

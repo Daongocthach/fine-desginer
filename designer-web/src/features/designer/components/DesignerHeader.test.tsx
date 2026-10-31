@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useAuthStore } from '@/providers/auth/authStore'
 import { renderWithProviders } from '@/test/render'
@@ -30,10 +30,11 @@ describe('DesignerHeader online avatars', () => {
   const renderHeader = (onlineUsers: ReturnType<typeof presence>[]) =>
     renderWithProviders(<DesignerHeader projectName="Demo" onlineUsers={onlineUsers} />)
 
-  it('stacks the other editor behind the signed-in user', () => {
+  it('stacks the other editor behind the signed-in user', async () => {
     renderHeader([presence('u-me', 'Me Self'), presence('u-1', 'An Nguyen')])
     const trigger = screen.getByRole('button', { name: /2 người đang online/i })
-    expect(trigger).toHaveAttribute('title', 'An Nguyen')
+    act(() => trigger.focus())
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('An Nguyen')
     expect(trigger.textContent).toContain('AN')
   })
 

@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, ArrowRightLeft, Link2Off, RefreshCw } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
-import { Button } from '@/common/components/ui/button'
+import { Button, buttonVariants } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { toast } from '@/common/components/ui/sonner'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
 import { paths } from '@/constants/routes'
 import { useProjectTags } from '@/features/tags/hooks'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
@@ -26,7 +27,10 @@ interface TagUsagesDialogProps {
   initialTagId?: string
 }
 
-type View = 'tag' | 'broken' | 'unused'
+const VIEWS = ['tag', 'broken', 'unused'] as const
+type View = (typeof VIEWS)[number]
+
+const isView = (value: string): value is View => (VIEWS as readonly string[]).includes(value)
 
 /**
  * Tag cross-reference of the project: where a tag is used (all screens and
@@ -149,47 +153,49 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
           <DialogTitle>{t('designer.tagUsages.title')}</DialogTitle>
           <DialogDescription>{t('designer.tagUsages.description')}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist">
-          {(['tag', 'broken', 'unused'] as const).map((item) => (
+        <Tabs
+          value={view}
+          onValueChange={(next) => isView(next) && setView(next)}
+          className="flex min-h-0 flex-1 flex-col gap-3"
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            <TabsList className="flex-wrap gap-1.5">
+              {VIEWS.map((item) => (
+                <TabsTrigger
+                  key={item}
+                  value={item}
+                  className={buttonVariants({ size: 'xs', variant: view === item ? 'secondary' : 'ghost' })}
+                >
+                  {t(`designer.tagUsages.views.${item}`)}
+                  {item === 'broken' && report && report.broken.length > 0 && (
+                    <Badge variant="destructive" className="ml-1 text-3xs">
+                      {report.broken.length}
+                    </Badge>
+                  )}
+                  {item === 'unused' && report && (
+                    <span className="ml-1 text-muted-foreground">{report.unusedTagIds.length}</span>
+                  )}
+                </TabsTrigger>
+              ))}
+            </TabsList>
             <Button
-              key={item}
               type="button"
-              role="tab"
-              aria-selected={view === item}
-              size="xs"
-              variant={view === item ? 'secondary' : 'ghost'}
-              onClick={() => setView(item)}
+              size="icon-xs"
+              variant="ghost"
+              className="ml-auto"
+              aria-label={t('designer.tagUsages.refresh')}
+              onClick={() => void usagesQuery.refetch()}
             >
-              {t(`designer.tagUsages.views.${item}`)}
-              {item === 'broken' && report && report.broken.length > 0 && (
-                <Badge variant="destructive" className="ml-1 text-3xs">
-                  {report.broken.length}
-                </Badge>
-              )}
-              {item === 'unused' && report && (
-                <span className="ml-1 text-muted-foreground">{report.unusedTagIds.length}</span>
-              )}
+              <RefreshCw size={13} className={usagesQuery.isFetching ? 'animate-spin' : undefined} />
             </Button>
-          ))}
-          <Button
-            type="button"
-            size="icon-xs"
-            variant="ghost"
-            className="ml-auto"
-            aria-label={t('designer.tagUsages.refresh')}
-            onClick={() => void usagesQuery.refetch()}
-          >
-            <RefreshCw size={13} className={usagesQuery.isFetching ? 'animate-spin' : undefined} />
-          </Button>
-        </div>
-        {usagesQuery.error && (
-          <p role="alert" className="text-xs text-destructive">
-            {getErrorMessage(usagesQuery.error, t('designer.tagUsages.loadError'))}
-          </p>
-        )}
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-          {view === 'tag' && (
-            <>
+          </div>
+          {usagesQuery.error && (
+            <p role="alert" className="text-xs text-destructive">
+              {getErrorMessage(usagesQuery.error, t('designer.tagUsages.loadError'))}
+            </p>
+          )}
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            <TabsContent value="tag" className="space-y-3">
               <TagPicker
                 projectId={projectId}
                 tags={tags}
@@ -252,19 +258,15 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
                   </div>
                 </>
               )}
-            </>
-          )}
-          {view === 'broken' && (
-            <>
+            </TabsContent>
+            <TabsContent value="broken" className="space-y-3">
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Link2Off size={13} aria-hidden="true" />
                 {t('designer.tagUsages.brokenHint')}
               </p>
               {usageList(report?.broken ?? [], true)}
-            </>
-          )}
-          {view === 'unused' && (
-            <>
+            </TabsContent>
+            <TabsContent value="unused" className="space-y-3">
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <AlertTriangle size={13} aria-hidden="true" />
                 {t('designer.tagUsages.unusedHint')}
@@ -282,9 +284,9 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
                   ))}
                 </ul>
               )}
-            </>
-          )}
-        </div>
+            </TabsContent>
+          </div>
+        </Tabs>
       </DialogContent>
     </Dialog>
   )

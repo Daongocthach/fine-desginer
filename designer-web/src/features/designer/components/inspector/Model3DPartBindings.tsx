@@ -2,6 +2,8 @@ import { SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type {
   DesignerWidget,
   Model3DPart,
@@ -46,9 +48,11 @@ export function Model3DPartBindings({
   const supported = Boolean(partBindingProperty(part.key, 'color'))
   return (
     <div className="space-y-2 border-t border-border p-3">
-      <p className="truncate text-xs font-semibold text-foreground" title={part.name}>
-        {t('designer.model3d.binding.title', { name: part.name })}
-      </p>
+      <SimpleTooltip content={part.name}>
+        <p className="truncate text-xs font-semibold text-foreground">
+          {t('designer.model3d.binding.title', { name: part.name })}
+        </p>
+      </SimpleTooltip>
       {supported ? (
         <>
           {MODEL_3D_PART_PROPERTIES.map((property) => (
@@ -102,7 +106,7 @@ function PartBindingRow({
   const binding = bindings.find((item) => item.property === name && item.tagId)
   const label = t(`designer.model3d.binding.properties.${property}`)
   return (
-    <div className="space-y-1.5">
+    <Collapsible open={Boolean(binding) && rulesOpen} onOpenChange={setRulesOpen} className="space-y-1.5">
       <div className="flex items-center gap-1">
         <div className="min-w-0 flex-1">
           <InlineTagBinding
@@ -114,29 +118,31 @@ function PartBindingRow({
           />
         </div>
         {binding && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="h-6 w-6"
-            aria-label={t('designer.model3d.binding.rules', { property: label })}
-            aria-expanded={rulesOpen}
-            onClick={() => setRulesOpen((open) => !open)}
-          >
-            <SlidersHorizontal size={12} />
-          </Button>
+          <CollapsibleTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="h-6 w-6"
+              aria-label={t('designer.model3d.binding.rules', { property: label })}
+            >
+              <SlidersHorizontal size={12} />
+            </Button>
+          </CollapsibleTrigger>
         )}
       </div>
-      {binding && rulesOpen && (
-        <BindingTransformEditor
-          transform={binding.transform ?? binding.config ?? {}}
-          onChange={(transform) =>
-            onBindingsChange(
-              bindings.map((item) => (item === binding ? { ...item, transform, config: transform } : item)),
-            )
-          }
-        />
+      {binding && (
+        <CollapsibleContent>
+          <BindingTransformEditor
+            transform={binding.transform ?? binding.config ?? {}}
+            onChange={(transform) =>
+              onBindingsChange(
+                bindings.map((item) => (item === binding ? { ...item, transform, config: transform } : item)),
+              )
+            }
+          />
+        </CollapsibleContent>
       )}
-    </div>
+    </Collapsible>
   )
 }

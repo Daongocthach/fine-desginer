@@ -2,6 +2,8 @@ import { ArrowLeftRight, Crosshair, Cylinder, RotateCcw } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type {
   Model3DAxis,
   Model3DJointTest,
@@ -32,6 +34,10 @@ type AxisChoice = Model3DAxis | 'custom'
 const DEFAULT_CUSTOM_AXIS: Model3DVector = [0, 1, 0]
 /** Angle limits a part starts with when limits are turned on. */
 const DEFAULT_LIMITS: [number, number] = [-180, 180]
+
+/** Pick toggles: outline when off, filled like a primary button while picking. */
+const PICK_TOGGLE_CLASS =
+  'px-2.5 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary/90'
 
 /**
  * Joint of one part of a MODEL_3D widget: the part it hangs from (skeleton
@@ -84,12 +90,13 @@ export function Model3DJointControls({
     else next[0] = Math.min(next[0], value)
     setStyle({ limits: next })
   }
-  const togglePicking = (mode: Model3DPickMode) => onPickingChange(picking === mode ? false : mode)
   return (
     <div className="space-y-2 border-t border-border p-3">
-      <p className="truncate text-xs font-semibold text-foreground" title={part.name}>
-        {t('designer.model3d.joint.title', { name: part.name })}
-      </p>
+      <SimpleTooltip content={part.name}>
+        <p className="truncate text-xs font-semibold text-foreground">
+          {t('designer.model3d.joint.title', { name: part.name })}
+        </p>
+      </SimpleTooltip>
       <SelectControl
         label={t('designer.model3d.joint.parent')}
         value={style?.parent ?? ''}
@@ -145,27 +152,26 @@ export function Model3DJointControls({
           <InspectorHint>{t('designer.model3d.joint.pivotCenter')}</InspectorHint>
         )}
         <div className="flex flex-wrap gap-1">
-          <Button
-            type="button"
+          <ToggleGroup
+            type="single"
+            variant="outline"
             size="xs"
-            variant={picking === 'cylinder' ? 'default' : 'outline'}
-            aria-pressed={picking === 'cylinder'}
-            title={t('designer.model3d.joint.pickAxisHint')}
-            onClick={() => togglePicking('cylinder')}
+            value={picking || ''}
+            onValueChange={(mode) => onPickingChange(mode ? (mode as Model3DPickMode) : false)}
+            aria-label={t('designer.model3d.joint.pivot')}
+            className="flex-wrap gap-1"
           >
-            <Cylinder size={12} aria-hidden="true" />
-            {t('designer.model3d.joint.pickAxis')}
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant={picking === 'pivot' ? 'default' : 'outline'}
-            aria-pressed={picking === 'pivot'}
-            onClick={() => togglePicking('pivot')}
-          >
-            <Crosshair size={12} aria-hidden="true" />
-            {t('designer.model3d.joint.pickPivot')}
-          </Button>
+            <SimpleTooltip content={t('designer.model3d.joint.pickAxisHint')}>
+              <ToggleGroupItem value="cylinder" className={PICK_TOGGLE_CLASS}>
+                <Cylinder size={12} aria-hidden="true" />
+                {t('designer.model3d.joint.pickAxis')}
+              </ToggleGroupItem>
+            </SimpleTooltip>
+            <ToggleGroupItem value="pivot" className={PICK_TOGGLE_CLASS}>
+              <Crosshair size={12} aria-hidden="true" />
+              {t('designer.model3d.joint.pickPivot')}
+            </ToggleGroupItem>
+          </ToggleGroup>
           {pivot && (
             <Button type="button" size="xs" variant="ghost" onClick={() => setStyle({ pivot: undefined })}>
               <RotateCcw size={12} aria-hidden="true" />

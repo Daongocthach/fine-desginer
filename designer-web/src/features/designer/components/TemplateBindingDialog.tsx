@@ -12,10 +12,15 @@ import {
   DialogTitle,
 } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
+import { Toggle } from '@/common/components/ui/toggle'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { matchSlotTags, suggestSlotPrefixes, type TemplateSlot } from '../utils/symbol.utils'
 import type { TagOption } from '../utils/tag-picker.utils'
 import { TagPicker } from './TagPicker'
+
+const SLOT_HEAD_CLASS = 'h-auto px-3 py-2 text-2xs font-medium normal-case tracking-normal'
 
 export interface TemplateBindingRequest {
   /** Template or component name shown in the title. */
@@ -110,14 +115,13 @@ function TemplateBindingForm({
               {t('designer.templateBinding.suggestions')}
             </span>
             {suggestions.map((suggestion) => (
-              <Button
+              <Toggle
                 key={suggestion.prefix}
-                type="button"
                 size="xs"
-                variant={suggestion.prefix === prefix ? 'secondary' : 'outline'}
-                aria-pressed={suggestion.prefix === prefix}
-                onClick={() => changePrefix(suggestion.prefix)}
-                className="gap-1.5 font-mono"
+                variant="outline"
+                pressed={suggestion.prefix === prefix}
+                onPressedChange={() => changePrefix(suggestion.prefix)}
+                className="gap-1.5 px-2.5 font-mono data-[state=on]:border-border data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground"
               >
                 {suggestion.prefix || t('designer.templateBinding.noPrefix')}
                 <span className="font-sans text-3xs text-muted-foreground">
@@ -126,7 +130,7 @@ function TemplateBindingForm({
                     total: slots.length,
                   })}
                 </span>
-              </Button>
+              </Toggle>
             ))}
           </div>
         )}
@@ -137,32 +141,31 @@ function TemplateBindingForm({
       </p>
 
       <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border">
-        <table className="w-full table-fixed text-xs">
-          <thead className="sticky top-0 z-10 bg-muted/80 text-left text-2xs text-muted-foreground backdrop-blur">
-            <tr>
-              <th className="w-[38%] px-3 py-2 font-medium">{t('designer.templateBinding.slot')}</th>
-              <th className="px-3 py-2 font-medium">{t('designer.templateBinding.tag')}</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table wrapperClassName="overflow-visible" className="table-fixed text-xs">
+          <TableHeader className="sticky top-0 z-10 bg-muted/80 backdrop-blur">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className={cn(SLOT_HEAD_CLASS, 'w-[38%]')}>{t('designer.templateBinding.slot')}</TableHead>
+              <TableHead className={SLOT_HEAD_CLASS}>{t('designer.templateBinding.tag')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {slots.map((slot) => {
               const tagId = effective[slot.key]
               const isAuto = Boolean(tagId) && overrides[slot.key] === undefined
               return (
-                <tr key={slot.key} className="border-t border-border/70 align-top">
-                  <td className="px-3 py-2">
-                    <p className="truncate font-medium" title={slot.label}>
-                      {slot.label}
-                    </p>
-                    <p
-                      className="truncate font-mono text-2xs text-muted-foreground"
-                      title={t('designer.templateBinding.expected')}
-                    >
-                      {prefix}
-                      {slot.suffix}
-                    </p>
-                  </td>
-                  <td className="px-3 py-2">
+                <TableRow key={slot.key} className="border-border/70 align-top hover:bg-transparent">
+                  <TableCell className="px-3 py-2 align-top">
+                    <SimpleTooltip content={slot.label}>
+                      <p className="truncate font-medium">{slot.label}</p>
+                    </SimpleTooltip>
+                    <SimpleTooltip content={t('designer.templateBinding.expected')}>
+                      <p className="truncate font-mono text-2xs text-muted-foreground">
+                        {prefix}
+                        {slot.suffix}
+                      </p>
+                    </SimpleTooltip>
+                  </TableCell>
+                  <TableCell className="px-3 py-2 align-top">
                     <div className="flex items-center gap-2">
                       <TagPicker
                         tags={tags}
@@ -181,12 +184,12 @@ function TemplateBindingForm({
                         {t('designer.templateBinding.autoMatched')}
                       </Badge>
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       <DialogFooter className="gap-2 sm:justify-between">

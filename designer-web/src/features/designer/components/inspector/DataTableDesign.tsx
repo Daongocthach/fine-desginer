@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlignCenter, AlignLeft, AlignRight, Loader2, Play } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, Play } from 'lucide-react'
 import { FormErrorAlert } from '@/common/components/form/FormErrorAlert'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
+import { Spinner } from '@/common/components/ui/spinner'
 import { Switch } from '@/common/components/ui/switch'
 import { Textarea } from '@/common/components/ui/textarea'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { DATABASE_TYPE_LABELS } from '@/features/database-connections/constants'
 import { useDatabaseConnections, useExecuteDatabaseQuery } from '@/features/database-connections/hooks'
 import type { DatabaseQueryResult } from '@/features/database-connections/types'
@@ -170,7 +172,7 @@ export function DataTableDesign({
               onClick={handleRun}
               disabled={runQuery.isPending || !settings.connectionId || !(sqlDraft ?? settings.query).trim()}
             >
-              {runQuery.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
+              {runQuery.isPending ? <Spinner className="size-3.5" /> : <Play className="size-3.5" />}
               <span>{t('designer.dataTable.run')}</span>
             </Button>
           )}
@@ -294,9 +296,9 @@ function ColumnRow({
         />
       </div>
       <div className="flex items-center gap-1.5 pl-1">
-        <span className="min-w-0 flex-1 truncate font-mono text-3xs text-muted-foreground" title={column.key}>
-          {column.key}
-        </span>
+        <SimpleTooltip content={column.key}>
+          <span className="min-w-0 flex-1 truncate font-mono text-3xs text-muted-foreground">{column.key}</span>
+        </SimpleTooltip>
         <div className="w-24 shrink-0">
           <SegmentedControl<DataTableAlign>
             label={t('designer.dataTable.columnAlign', { column: column.key })}

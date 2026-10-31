@@ -14,6 +14,8 @@ import { INSPECTOR_FONT_SIZES } from '../../constants/inspector.constants'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Switch } from '@/common/components/ui/switch'
+import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { FigmaColorPill, FigmaNumberField } from '../FigmaField'
 import { GlossaryTokenChips } from './GlossaryTokenChips'
@@ -49,16 +51,17 @@ export function PropRow({
     <div className={cn('@container min-w-0', className)}>
       <div className="flex min-w-0 flex-col gap-1 @min-[13rem]:flex-row @min-[13rem]:items-center @min-[13rem]:gap-2">
         {label && (
-          <span
-            id={labelId}
-            className={cn(
-              ROW_LABEL_CLASS_NAME,
-              '@min-[13rem]:line-clamp-2 @min-[13rem]:w-[34%] @min-[13rem]:shrink-0 @min-[13rem]:whitespace-normal @min-[13rem]:leading-tight',
-            )}
-            title={label}
-          >
-            {label}
-          </span>
+          <SimpleTooltip content={label} side="left">
+            <span
+              id={labelId}
+              className={cn(
+                ROW_LABEL_CLASS_NAME,
+                '@min-[13rem]:line-clamp-2 @min-[13rem]:w-[34%] @min-[13rem]:shrink-0 @min-[13rem]:whitespace-normal @min-[13rem]:leading-tight',
+              )}
+            >
+              {label}
+            </span>
+          </SimpleTooltip>
         )}
         <div className="flex min-w-0 flex-1 items-center gap-1.5">{children}</div>
       </div>
@@ -278,17 +281,18 @@ export function ColorControl({
         className="min-w-0 flex-1"
         trailing={
           onClear && value !== undefined ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={onClear}
-              aria-label={t('designer.inspector.resetValue', { name: label })}
-              title={t('designer.inspector.resetValue', { name: label })}
-              className="-mr-1 ml-1 h-6 w-5 shrink-0 text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcw size={11} />
-            </Button>
+            <SimpleTooltip content={t('designer.inspector.resetValue', { name: label })}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={onClear}
+                aria-label={t('designer.inspector.resetValue', { name: label })}
+                className="-mr-1 ml-1 h-6 w-5 shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                <RotateCcw size={11} />
+              </Button>
+            </SimpleTooltip>
           ) : undefined
         }
       />
@@ -324,18 +328,19 @@ export function FontSizeControl({
         className="min-w-0 flex-1"
       />
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-xs"
-            aria-label={t('designer.inspector.fontSizePresets', { name: label })}
-            title={t('designer.inspector.fontSizePresets', { name: label })}
-            className="h-8.5 w-8 shrink-0 border-input/80 bg-field/70 text-muted-foreground"
-          >
-            <ChevronDown size={13} />
-          </Button>
-        </DropdownMenuTrigger>
+        <SimpleTooltip content={t('designer.inspector.fontSizePresets', { name: label })}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-xs"
+              aria-label={t('designer.inspector.fontSizePresets', { name: label })}
+              className="h-8.5 w-8 shrink-0 border-input/80 bg-field/70 text-muted-foreground"
+            >
+              <ChevronDown size={13} />
+            </Button>
+          </DropdownMenuTrigger>
+        </SimpleTooltip>
         <DropdownMenuContent align="end" className="max-h-64 min-w-20 overflow-y-auto text-xs">
           {INSPECTOR_FONT_SIZES.map((size) => (
             <DropdownMenuItem key={size} onSelect={() => onChange(size)} className={value === size ? 'font-bold' : ''}>
@@ -382,37 +387,34 @@ export function SegmentedControl<T extends string>({
 }) {
   const groupId = useId()
   const strip = (
-    <div
-      role="radiogroup"
+    <ToggleGroup
+      type="single"
+      value={value}
+      onValueChange={(next) => {
+        // A single group may emit '' when the active item is clicked again; keep the choice.
+        if (next) onChange(next as T)
+      }}
       aria-labelledby={hideLabel ? undefined : groupId}
       aria-label={hideLabel ? label : undefined}
-      className="flex h-7 min-w-0 flex-1 items-center gap-0.5 rounded-md bg-muted/60 p-0.5"
+      className="h-7 min-w-0 flex-1 gap-0.5 rounded-md bg-muted/60 p-0.5"
     >
-      {options.map((option) => {
-        const active = option.value === value
-        return (
-          <Button
-            key={option.value}
-            type="button"
-            variant="ghost"
-            role="radio"
-            aria-checked={active}
+      {options.map((option) => (
+        <SimpleTooltip key={option.value} content={option.title ?? option.label}>
+          <ToggleGroupItem
+            value={option.value}
             aria-label={option.label}
-            title={option.title ?? option.label}
             disabled={option.disabled}
-            onClick={() => onChange(option.value)}
             className={cn(
-              'h-6 min-w-0 flex-1 px-1 text-2xs font-medium shadow-none active:scale-100',
-              active
-                ? 'bg-primary/12 font-semibold text-primary hover:bg-primary/12 hover:text-primary dark:bg-primary/25'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+              'h-6 min-w-0 flex-1 rounded-lg px-1 text-2xs font-medium text-muted-foreground shadow-none',
+              'hover:bg-accent hover:text-foreground',
+              'data-[state=on]:bg-primary/12 data-[state=on]:font-semibold data-[state=on]:text-primary data-[state=on]:hover:bg-primary/12 data-[state=on]:hover:text-primary dark:data-[state=on]:bg-primary/25',
             )}
           >
             {option.icon ?? <span className="truncate">{option.label}</span>}
-          </Button>
-        )
-      })}
-    </div>
+          </ToggleGroupItem>
+        </SimpleTooltip>
+      ))}
+    </ToggleGroup>
   )
   if (hideLabel) return strip
   return (

@@ -4,6 +4,7 @@ import { Image as ImageIcon } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import { FigmaColorPill, FigmaNumberField } from './FigmaField'
 import { InspectorCardList, InspectorSection, InspectorToggle } from './InspectorSection'
@@ -105,17 +106,18 @@ export function PropertyPanel({
                   onChangeColor={(value) => handleField('backgroundColor', value)}
                   className="flex-1 min-w-0"
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => toast.info(t('designer.properties.chooseImageHint'))}
-                  className="h-8.5 w-8.5 shrink-0 border border-input/80 bg-field/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                  title={t('designer.properties.backgroundImage')}
-                  aria-label={t('designer.properties.backgroundImage')}
-                >
-                  <ImageIcon size={14} aria-hidden="true" />
-                </Button>
+                <SimpleTooltip content={t('designer.properties.backgroundImage')}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => toast.info(t('designer.properties.chooseImageHint'))}
+                    className="h-8.5 w-8.5 shrink-0 border border-input/80 bg-field/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                    aria-label={t('designer.properties.backgroundImage')}
+                  >
+                    <ImageIcon size={14} aria-hidden="true" />
+                  </Button>
+                </SimpleTooltip>
               </div>
             </div>
           </InspectorSection>

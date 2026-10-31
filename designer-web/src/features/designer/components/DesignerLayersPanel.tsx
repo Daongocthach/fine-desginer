@@ -27,6 +27,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/common/components/ui/dropdown-menu'
 import { Input } from '@/common/components/ui/input'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useVirtualRows } from '@/hooks'
 import { cn } from '@/utils/cn'
 import { useShallow } from 'zustand/react/shallow'
@@ -411,21 +412,24 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
           {/* Left: Chevron toggle + Widget Type Icon + Name */}
           <div className="flex items-center gap-1.5 min-w-0 flex-1">
             {hasChildren || isContainer ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  toggleCollapsed(widget.id)
-                }}
-                className="h-5 w-4 shrink-0 text-muted-foreground hover:text-foreground"
-                title={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
-                aria-label={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
-                aria-expanded={!isCollapsed}
+              <SimpleTooltip
+                content={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
               >
-                {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-              </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    toggleCollapsed(widget.id)
+                  }}
+                  className="h-5 w-4 shrink-0 text-muted-foreground hover:text-foreground"
+                  aria-label={isCollapsed ? t('designer.layers.expandGroup') : t('designer.layers.collapseGroup')}
+                  aria-expanded={!isCollapsed}
+                >
+                  {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                </Button>
+              </SimpleTooltip>
             ) : (
               <span aria-hidden="true" className="w-4 shrink-0" />
             )}
@@ -494,36 +498,38 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
           {/* Right side: hidden / locked state (click to undo) and the 3-dot menu (⋮) */}
           <div className="flex items-center shrink-0">
             {hidden && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t('designer.layers.showWidgetNamed', { name: displayName })}
-                title={t('designer.layers.showWidget')}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  actions.updateWidget(widget.id, { visible: true })
-                }}
-                className="h-6 w-6 text-muted-foreground hover:text-foreground"
-              >
-                <EyeOff size={13} />
-              </Button>
+              <SimpleTooltip content={t('designer.layers.showWidget')}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t('designer.layers.showWidgetNamed', { name: displayName })}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    actions.updateWidget(widget.id, { visible: true })
+                  }}
+                  className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                >
+                  <EyeOff size={13} />
+                </Button>
+              </SimpleTooltip>
             )}
             {locked && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t('designer.layers.unlockWidgetNamed', { name: displayName })}
-                title={t('designer.layers.unlockWidget')}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  actions.updateWidget(widget.id, { locked: false })
-                }}
-                className="h-6 w-6 text-muted-foreground hover:text-foreground"
-              >
-                <Lock size={12} />
-              </Button>
+              <SimpleTooltip content={t('designer.layers.unlockWidget')}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t('designer.layers.unlockWidgetNamed', { name: displayName })}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    actions.updateWidget(widget.id, { locked: false })
+                  }}
+                  className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                >
+                  <Lock size={12} />
+                </Button>
+              </SimpleTooltip>
             )}
             <DropdownMenu
               open={menuFor === widget.id}
@@ -565,35 +571,39 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
       onClick={actions.clearSelection}
     >
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          onClick={(e) => {
-            e.stopPropagation()
-            toggleCollapsed(SCREEN_ROOT_ID)
-          }}
-          aria-expanded={!isScreenRootCollapsed}
-          className="h-5 w-4 shrink-0 text-muted-foreground hover:text-foreground"
-          aria-label={isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')}
-          title={isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')}
+        <SimpleTooltip
+          content={isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')}
         >
-          {isScreenRootCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-        </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={(e) => {
+              e.stopPropagation()
+              toggleCollapsed(SCREEN_ROOT_ID)
+            }}
+            aria-expanded={!isScreenRootCollapsed}
+            className="h-5 w-4 shrink-0 text-muted-foreground hover:text-foreground"
+            aria-label={isScreenRootCollapsed ? t('designer.layers.expandScreen') : t('designer.layers.collapseScreen')}
+          >
+            {isScreenRootCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+          </Button>
+        </SimpleTooltip>
         <Monitor aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" strokeWidth={1.9} />
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          onClick={(e) => {
-            e.stopPropagation()
-            actions.clearSelection()
-          }}
-          className="block h-auto min-w-0 flex-1 truncate p-0 text-left text-xs! font-semibold text-foreground hover:bg-transparent active:scale-100"
-          title={state.screen?.name || t('designer.properties.screen')}
-        >
-          {state.screen?.name || t('designer.properties.screen')}
-        </Button>
+        <SimpleTooltip content={state.screen?.name || t('designer.properties.screen')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={(e) => {
+              e.stopPropagation()
+              actions.clearSelection()
+            }}
+            className="block h-auto min-w-0 flex-1 truncate p-0 text-left text-xs! font-semibold text-foreground hover:bg-transparent active:scale-100"
+          >
+            {state.screen?.name || t('designer.properties.screen')}
+          </Button>
+        </SimpleTooltip>
       </div>
       <span className="shrink-0 text-3xs tabular-nums text-muted-foreground">
         {t('designer.layers.widgetCount', { count: state.widgets.length })}
@@ -661,19 +671,19 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
                   { order: 'back', label: t('designer.canvas.sendToBack'), icon: SendToBack },
                 ] as const
               ).map(({ order, label, icon: Icon }) => (
-                <Button
-                  key={order}
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={label}
-                  title={label}
-                  disabled={!orderAvailable[order]}
-                  onClick={() => arrangeSelected(order)}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <Icon size={14} />
-                </Button>
+                <SimpleTooltip key={order} content={label}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={label}
+                    disabled={!orderAvailable[order]}
+                    onClick={() => arrangeSelected(order)}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    <Icon size={14} />
+                  </Button>
+                </SimpleTooltip>
               ))}
             </div>
           </div>

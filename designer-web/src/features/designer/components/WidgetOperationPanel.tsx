@@ -3,6 +3,7 @@ import { Box, Code2, Database, MousePointerClick, ShieldCheck } from 'lucide-rea
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
+import { Label } from '@/common/components/ui/label'
 import { WidgetCodePanel } from '@/features/project-code/components/WidgetCodePanel'
 import { inlineHtmlOf } from '@/features/project-code/utils/inline-html.utils'
 import { useRuntimeRoles } from '@/features/runtime/hooks/useRuntimeAdmin'
@@ -195,9 +196,9 @@ export function WidgetOperationPanel({
                     }
                     className="rounded"
                   />
-                  <label htmlFor={id} className="cursor-pointer text-xs font-medium text-foreground select-none">
+                  <Label htmlFor={id} className="cursor-pointer text-xs font-medium text-foreground select-none">
                     {role.name}
-                  </label>
+                  </Label>
                 </li>
               )
             })}

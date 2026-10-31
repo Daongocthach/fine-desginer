@@ -10,7 +10,6 @@ import {
   Eye,
   Globe,
   Grip,
-  LoaderCircle,
   MonitorPlay,
   Moon,
   Play,
@@ -43,6 +42,10 @@ import {
 import { FineLogo } from '@/common/components/FineLogo'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
+import { Separator } from '@/common/components/ui/separator'
+import { Spinner } from '@/common/components/ui/spinner'
+import { Toggle } from '@/common/components/ui/toggle'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import type { ProjectPresenceUser } from '@/features/designer/types'
@@ -155,14 +158,14 @@ export function DesignerHeader({
             <ArrowLeft size={20} />
           </Link>
         </Button>
-        <div className="h-8 w-px shrink-0 bg-border max-md:hidden" aria-hidden="true" />
+        <Separator orientation="vertical" className="h-8 max-md:hidden" />
       </div>
       <p className="flex min-w-0 items-center gap-3 text-base">
         <FineLogo size={30} className="max-md:hidden" />
         {/* Phones show only the screen name; the project is one tap back. */}
-        <span className="truncate font-semibold text-foreground max-md:hidden" title={projectName}>
-          {projectName}
-        </span>
+        <SimpleTooltip content={projectName}>
+          <span className="truncate font-semibold text-foreground max-md:hidden">{projectName}</span>
+        </SimpleTooltip>
         <ChevronRight size={16} className="shrink-0 text-muted-foreground max-md:hidden" aria-hidden="true" />
         <span className="min-w-[3rem] truncate text-muted-foreground max-md:font-semibold max-md:text-foreground">
           {screenName ?? t('designerHeader.untitledScreen')}
@@ -173,73 +176,76 @@ export function DesignerHeader({
         {/* Simulation */}
         {onToggleSimulator && (
           <div className="flex items-center">
-            <Button
-              type="button"
-              variant={simulatorEnabled ? 'default' : 'outline'}
-              size="sm"
-              onClick={onToggleSimulator}
-              className={cn(
-                'h-9 gap-2 px-3 font-medium transition-all shadow-none',
-                simulatorEnabled
-                  ? 'border-success bg-success text-success-foreground hover:bg-success/90 hover:border-success/90'
-                  : 'border-border bg-card text-foreground/80 hover:border-muted-foreground/30 hover:bg-muted hover:text-foreground',
-              )}
-              title={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
-              aria-label={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
-              aria-pressed={simulatorEnabled}
+            <SimpleTooltip
+              content={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
             >
-              <Play
-                size={15}
-                fill="currentColor"
+              <Toggle
+                variant="outline"
+                size="sm"
+                pressed={simulatorEnabled}
+                onPressedChange={() => onToggleSimulator()}
                 className={cn(
-                  simulatorEnabled && simulatorStatus === 'loading' && 'animate-pulse',
-                  simulatorEnabled ? 'text-success-foreground' : 'text-success',
+                  'h-9 gap-2 px-3 font-medium transition-all shadow-none',
+                  simulatorEnabled
+                    ? 'border-success bg-success text-success-foreground hover:bg-success/90 hover:border-success/90 data-[state=on]:border-success data-[state=on]:bg-success data-[state=on]:text-success-foreground'
+                    : 'border-border bg-card text-foreground/80 hover:border-muted-foreground/30 hover:bg-muted hover:text-foreground',
                 )}
-              />
-              <span className="hidden text-sm leading-none sm:inline">{t('designerHeader.simulator')}</span>
-              <span
-                className={cn(
-                  'h-1.5 w-1.5 rounded-full',
-                  simulatorStatus === 'error'
-                    ? 'bg-destructive'
-                    : simulatorEnabled && simulatorStatus === 'connected'
-                      ? 'bg-success-foreground/80'
-                      : simulatorEnabled
-                        ? 'bg-success-foreground/60'
-                        : 'bg-muted-foreground/40',
-                )}
-              />
-            </Button>
+                aria-label={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
+              >
+                <Play
+                  size={15}
+                  fill="currentColor"
+                  className={cn(
+                    simulatorEnabled && simulatorStatus === 'loading' && 'animate-pulse',
+                    simulatorEnabled ? 'text-success-foreground' : 'text-success',
+                  )}
+                />
+                <span className="hidden text-sm leading-none sm:inline">{t('designerHeader.simulator')}</span>
+                <span
+                  className={cn(
+                    'h-1.5 w-1.5 rounded-full',
+                    simulatorStatus === 'error'
+                      ? 'bg-destructive'
+                      : simulatorEnabled && simulatorStatus === 'connected'
+                        ? 'bg-success-foreground/80'
+                        : simulatorEnabled
+                          ? 'bg-success-foreground/60'
+                          : 'bg-muted-foreground/40',
+                  )}
+                />
+              </Toggle>
+            </SimpleTooltip>
           </div>
         )}
 
         {/* 1. Cloud Save Status / Publication Dropdown */}
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={cn(
-                'relative shrink-0 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-0',
-                saveFailed
-                  ? 'border border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/10 hover:text-destructive'
-                  : isAutosaving
-                    ? 'border border-warning/30 bg-warning/10 text-warning hover:bg-warning/10 hover:text-warning'
-                    : 'border border-success/30 bg-success/10 text-success hover:bg-success/15 hover:text-success',
-              )}
-              title={saveStatusLabel}
-              aria-label={saveStatusLabel}
-            >
-              {isAutosaving ? (
-                <LoaderCircle size={16} className="animate-spin" />
-              ) : saveFailed ? (
-                <CloudOff size={16} />
-              ) : (
-                <Cloud size={18} strokeWidth={2} />
-              )}
-            </Button>
-          </DropdownMenuTrigger>
+          <SimpleTooltip content={saveStatusLabel}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={cn(
+                  'relative shrink-0 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-0',
+                  saveFailed
+                    ? 'border border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/10 hover:text-destructive'
+                    : isAutosaving
+                      ? 'border border-warning/30 bg-warning/10 text-warning hover:bg-warning/10 hover:text-warning'
+                      : 'border border-success/30 bg-success/10 text-success hover:bg-success/15 hover:text-success',
+                )}
+                aria-label={saveStatusLabel}
+              >
+                {isAutosaving ? (
+                  <Spinner className="size-4" />
+                ) : saveFailed ? (
+                  <CloudOff size={16} />
+                ) : (
+                  <Cloud size={18} strokeWidth={2} />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+          </SimpleTooltip>
           <DropdownMenuContent align="end" className="w-56 p-1.5">
             <div className="flex items-center gap-2 px-2.5 py-1.5 text-xs">
               <SaveStatusIcon
@@ -273,58 +279,61 @@ export function DesignerHeader({
         </DropdownMenu>
 
         {/* Divider */}
-        <div className="h-4 w-px bg-border max-md:hidden" aria-hidden="true" />
+        <Separator orientation="vertical" className="h-4 max-md:hidden" />
 
         {/* 2. User Avatar */}
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              className={cn(
-                'h-11 shrink-0 gap-0 rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors',
-                collaborators.length > 0 ? 'px-1.5 py-0' : 'p-0.5 w-11',
-              )}
-              aria-label={
-                collaborators.length > 0
-                  ? t('designerHeader.onlineUsers', { count: onlineCount })
-                  : user?.displayName || t('common.profile')
-              }
-              title={collaborators.length > 0 ? collaborators.map((person) => person.name).join(', ') : undefined}
-            >
-              <div className="flex items-center -space-x-2" aria-hidden="true">
-                <span
-                  data-slot="avatar"
-                  className="relative z-30 flex h-9 w-9 items-center justify-center rounded-full border-2 border-card text-xs font-bold text-primary-foreground shadow-xs"
-                  style={{ backgroundImage: USER_AVATAR_GRADIENT }}
-                  title={user?.displayName || user?.username}
-                >
-                  {userInitials}
-                  <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border border-card bg-success" />
-                </span>
-                {visibleCollaborators.map((person, index) => (
+          <SimpleTooltip
+            content={collaborators.length > 0 ? collaborators.map((person) => person.name).join(', ') : undefined}
+          >
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                className={cn(
+                  'h-11 shrink-0 gap-0 rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors',
+                  collaborators.length > 0 ? 'px-1.5 py-0' : 'p-0.5 w-11',
+                )}
+                aria-label={
+                  collaborators.length > 0
+                    ? t('designerHeader.onlineUsers', { count: onlineCount })
+                    : user?.displayName || t('common.profile')
+                }
+              >
+                <div className="flex items-center -space-x-2" aria-hidden="true">
                   <span
-                    key={person.id}
                     data-slot="avatar"
-                    title={person.name}
-                    style={{ zIndex: 20 - index, ...person.avatarStyle }}
-                    className="relative flex h-9 w-9 items-center justify-center rounded-full border-2 border-card text-xs font-semibold shadow-xs"
+                    className="relative z-30 flex h-9 w-9 items-center justify-center rounded-full border-2 border-card text-xs font-bold text-primary-foreground shadow-xs"
+                    style={{ backgroundImage: USER_AVATAR_GRADIENT }}
+                    title={user?.displayName || user?.username}
                   >
-                    {person.initials}
+                    {userInitials}
                     <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border border-card bg-success" />
                   </span>
-                ))}
-                {hiddenCollaborators > 0 && (
-                  <span
-                    data-slot="avatar"
-                    className="relative z-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-card bg-muted text-xs font-bold text-foreground/80 shadow-xs"
-                  >
-                    +{hiddenCollaborators}
-                  </span>
-                )}
-              </div>
-            </Button>
-          </DropdownMenuTrigger>
+                  {visibleCollaborators.map((person, index) => (
+                    <span
+                      key={person.id}
+                      data-slot="avatar"
+                      title={person.name}
+                      style={{ zIndex: 20 - index, ...person.avatarStyle }}
+                      className="relative flex h-9 w-9 items-center justify-center rounded-full border-2 border-card text-xs font-semibold shadow-xs"
+                    >
+                      {person.initials}
+                      <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border border-card bg-success" />
+                    </span>
+                  ))}
+                  {hiddenCollaborators > 0 && (
+                    <span
+                      data-slot="avatar"
+                      className="relative z-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-card bg-muted text-xs font-bold text-foreground/80 shadow-xs"
+                    >
+                      +{hiddenCollaborators}
+                    </span>
+                  )}
+                </div>
+              </Button>
+            </DropdownMenuTrigger>
+          </SimpleTooltip>
           <DropdownMenuContent align="end" className="w-56 p-2">
             <div className="flex items-center gap-2.5 px-2 py-1.5">
               <span
@@ -395,22 +404,23 @@ export function DesignerHeader({
         </DropdownMenu>
 
         {/* Divider */}
-        <div className="h-4 w-px bg-border max-md:hidden" aria-hidden="true" />
+        <Separator orientation="vertical" className="h-4 max-md:hidden" />
 
         {/* 3. Options menu */}
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 text-foreground/80 hover:bg-muted hover:text-foreground transition-colors"
-              title={t('designerHeader.optionsMenu')}
-              aria-label={t('designerHeader.optionsMenu')}
-            >
-              <Grip size={18} />
-            </Button>
-          </DropdownMenuTrigger>
+          <SimpleTooltip content={t('designerHeader.optionsMenu')}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 text-foreground/80 hover:bg-muted hover:text-foreground transition-colors"
+                aria-label={t('designerHeader.optionsMenu')}
+              >
+                <Grip size={18} />
+              </Button>
+            </DropdownMenuTrigger>
+          </SimpleTooltip>
           <DropdownMenuContent align="end" className="w-56 p-1.5">
             {/* Play / Stop */}
             {canControlProject && onToggleProject && (
@@ -477,11 +487,7 @@ export function DesignerHeader({
                 disabled={!canPublish || publishPending || publishDisabled}
                 className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer"
               >
-                {publishPending ? (
-                  <LoaderCircle size={14} className="animate-spin text-primary" />
-                ) : (
-                  <Upload size={14} />
-                )}
+                {publishPending ? <Spinner className="size-3.5 text-primary" /> : <Upload size={14} />}
                 <span>{t('designerHeader.publish')}</span>
               </DropdownMenuItem>
             )}

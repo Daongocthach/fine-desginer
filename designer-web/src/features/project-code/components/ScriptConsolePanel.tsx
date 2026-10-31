@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Eraser, Terminal } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import type { ScriptConsoleEntry, ScriptHostController } from '../script-host/script-host'
 import { useScriptConsole } from '../script-host/script-host.context'
@@ -60,16 +61,17 @@ export function ScriptConsolePanel({
               ))}
             </SelectContent>
           </Select>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t('scripts.console.clear')}
-            title={t('scripts.console.clear')}
-            onClick={() => hosts.forEach((host) => host?.clearConsole())}
-          >
-            <Eraser size={13} />
-          </Button>
+          <SimpleTooltip content={t('scripts.console.clear')}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t('scripts.console.clear')}
+              onClick={() => hosts.forEach((host) => host?.clearConsole())}
+            >
+              <Eraser size={13} />
+            </Button>
+          </SimpleTooltip>
         </div>
       </div>
       <ol className="min-h-0 flex-1 overflow-y-auto px-2 py-1 font-mono" aria-live="polite">
@@ -90,11 +92,13 @@ export function ScriptConsolePanel({
               </span>
             )}
             {(entry.source || entry.assetName) && (
-              <span className="shrink-0 truncate text-muted-foreground" title={entry.source}>
-                {[entry.source, entry.assetName && `${entry.assetName}${entry.fn ? `#${entry.fn}` : ''}`]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
+              <SimpleTooltip content={entry.source}>
+                <span className="shrink-0 truncate text-muted-foreground">
+                  {[entry.source, entry.assetName && `${entry.assetName}${entry.fn ? `#${entry.fn}` : ''}`]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </SimpleTooltip>
             )}
           </li>
         ))}

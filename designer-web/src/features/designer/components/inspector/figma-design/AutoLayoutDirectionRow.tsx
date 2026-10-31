@@ -1,11 +1,16 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
-import { cn } from '@/utils/cn'
+import { Label } from '@/common/components/ui/label'
+import { Toggle } from '@/common/components/ui/toggle'
+import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { AutoLayoutConfig } from '../../../types/auto-layout.types'
 import { INSPECTOR_LABEL_CLASS } from '../inspector-styles'
 import { FlexColumnIcon, FlexRowIcon, FlexWrapIcon, GridLayoutIcon, ReverseDirectionIcon } from '../FigmaInspectorIcons'
-import { DIRECTION_BUTTON_ACTIVE_CLASS, DIRECTION_BUTTON_INACTIVE_CLASS } from './figma-design.constants'
+
+/** Look of a direction item; matches the former active / inactive button classes. */
+const DIRECTION_ITEM_CLASS =
+  'h-7 min-w-0 flex-1 border border-transparent text-muted-foreground transition-all hover:bg-muted/60 hover:text-foreground data-[state=on]:border-primary/25 data-[state=on]:bg-primary/10 data-[state=on]:font-semibold data-[state=on]:text-primary data-[state=on]:hover:bg-primary/10 data-[state=on]:hover:text-primary'
 
 interface AutoLayoutDirectionRowProps {
   mode: AutoLayoutConfig['mode']
@@ -55,38 +60,37 @@ export function AutoLayoutDirectionRow({ mode, direction, wrap, setLayout }: Aut
   ]
   return (
     <div>
-      <label className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.direction')}</label>
+      <Label className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.direction')}</Label>
       <div className="flex items-center gap-1.5">
-        <div className="flex flex-1 h-8 items-center rounded-lg border border-input/70 bg-field/40 p-0.5">
-          {options.map((option) => (
-            <Button
-              key={option.key}
-              type="button"
-              variant="ghost"
-              size={null}
-              onClick={() => setLayout(option.patch)}
-              title={option.title}
-              className={cn(
-                'h-7 flex-1 transition-all active:scale-100',
-                option.active ? DIRECTION_BUTTON_ACTIVE_CLASS : DIRECTION_BUTTON_INACTIVE_CLASS,
-              )}
-            >
-              {option.icon}
-            </Button>
-          ))}
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setLayout({ wrap: !wrap })}
-          title={t('designer.inspector.fields.wrapChildren')}
-          aria-label={t('designer.inspector.fields.wrapChildren')}
-          aria-pressed={wrap}
-          className="shrink-0 border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors active:scale-100"
+        <ToggleGroup
+          type="single"
+          value={options.find((option) => option.active)?.key ?? ''}
+          onValueChange={(key) => {
+            const option = options.find((item) => item.key === key)
+            if (option) setLayout(option.patch)
+          }}
+          aria-label={t('designer.inspector.fields.direction')}
+          className="h-8 flex-1 gap-0 rounded-lg border border-input/70 bg-field/40 p-0.5"
         >
-          <ReverseDirectionIcon />
-        </Button>
+          {options.map((option) => (
+            <SimpleTooltip key={option.key} content={option.title}>
+              <ToggleGroupItem value={option.key} aria-label={option.title} className={DIRECTION_ITEM_CLASS}>
+                {option.icon}
+              </ToggleGroupItem>
+            </SimpleTooltip>
+          ))}
+        </ToggleGroup>
+        <SimpleTooltip content={t('designer.inspector.fields.wrapChildren')}>
+          <Toggle
+            size="sm"
+            pressed={wrap}
+            onPressedChange={(next) => setLayout({ wrap: next })}
+            aria-label={t('designer.inspector.fields.wrapChildren')}
+            className="w-8 shrink-0 border border-input/70 bg-field/50 p-0 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+          >
+            <ReverseDirectionIcon />
+          </Toggle>
+        </SimpleTooltip>
       </div>
     </div>
   )

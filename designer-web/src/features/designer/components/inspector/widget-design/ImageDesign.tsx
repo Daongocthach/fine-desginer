@@ -1,6 +1,10 @@
-import { ImagePlus, Loader2 } from 'lucide-react'
+import { ImagePlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { Label } from '@/common/components/ui/label'
+import { Spinner } from '@/common/components/ui/spinner'
+import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { resolveApiAssetUrl } from '@/services/api'
 import { cn } from '@/utils/cn'
 import { configString, hasShadowEffect, readImageStates } from '../../../utils/inspector.utils'
@@ -55,39 +59,44 @@ export function ImageDesign({
               disabled={uploading}
               onClick={() => inputRef.current?.click()}
             >
-              {uploading ? <Loader2 size={13} className="animate-spin" /> : <ImagePlus size={13} />}
+              {uploading ? <Spinner className="size-3.25" /> : <ImagePlus size={13} />}
               {uploading ? t('designer.properties.uploadingImage') : t('designer.properties.uploadImageFromDevice')}
             </Button>
           )}
           <div className="space-y-1.5">
-            <label className="text-2xs font-medium text-primary/80">{t('designer.properties.presetImages')}</label>
-            <div className="grid grid-cols-2 gap-1.5">
+            <Label className="text-2xs font-medium text-primary/80">{t('designer.properties.presetImages')}</Label>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              value={PRESET_IMAGES.find((preset) => preset.url === src)?.id ?? ''}
+              onValueChange={(id) => {
+                const preset = PRESET_IMAGES.find((item) => item.id === id)
+                if (preset) onConfigChange({ src: preset.url })
+              }}
+              aria-label={t('designer.properties.presetImages')}
+              className="grid grid-cols-2 items-stretch gap-1.5"
+            >
               {PRESET_IMAGES.map((preset) => {
-                const selected = src === preset.url
                 return (
-                  <Button
-                    key={preset.id}
-                    type="button"
-                    variant="outline"
-                    title={preset.name}
-                    aria-pressed={selected}
-                    onClick={() => onConfigChange({ src: preset.url })}
-                    className={cn(
-                      'h-auto justify-start gap-2 p-1.5 text-left text-xs font-normal shadow-none active:scale-100',
-                      selected &&
-                        'border-primary bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary',
-                    )}
-                  >
-                    <img
-                      src={resolveApiAssetUrl(preset.url)}
-                      alt={preset.name}
-                      className="h-6 w-6 shrink-0 rounded-md object-contain bg-muted/40 p-0.5"
-                    />
-                    <span className="truncate text-2xs">{preset.name}</span>
-                  </Button>
+                  <SimpleTooltip key={preset.id} content={preset.name}>
+                    <ToggleGroupItem
+                      value={preset.id}
+                      className={cn(
+                        'h-auto min-w-0 justify-start gap-2 p-1.5 text-left text-xs font-normal shadow-none',
+                        'data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:font-medium data-[state=on]:text-primary data-[state=on]:hover:bg-primary/15 data-[state=on]:hover:text-primary',
+                      )}
+                    >
+                      <img
+                        src={resolveApiAssetUrl(preset.url)}
+                        alt={preset.name}
+                        className="h-6 w-6 shrink-0 rounded-md object-contain bg-muted/40 p-0.5"
+                      />
+                      <span className="truncate text-2xs">{preset.name}</span>
+                    </ToggleGroupItem>
+                  </SimpleTooltip>
                 )
               })}
-            </div>
+            </ToggleGroup>
           </div>
           {error && (
             <p role="alert" className="text-2xs text-destructive">

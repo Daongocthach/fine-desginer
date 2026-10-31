@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { IconPickerDialog } from '../IconPickerDialog'
 import { PropRow } from './InspectorControls'
@@ -30,34 +31,38 @@ export function IconControl({
   const known = value && ICON_NAMES.has(value) ? (value as IconName) : undefined
   return (
     <PropRow label={label}>
-      <Button
-        type="button"
-        variant="outline"
-        aria-label={label}
-        title={value || t('designer.properties.chooseIcon')}
-        onClick={() => setOpen(true)}
-        className={cn(
-          INSPECTOR_FIELD_CLASS,
-          'min-w-0 flex-1 justify-start gap-2 px-2.5 font-normal shadow-none active:scale-100',
-        )}
-      >
-        {known ? <DynamicIcon name={known} size={14} aria-hidden="true" className="shrink-0 text-foreground" /> : null}
-        <span className={cn('truncate', value ? 'font-mono text-foreground' : 'text-muted-foreground')}>
-          {value || t('designer.properties.chooseIcon')}
-        </span>
-      </Button>
-      {value && (
+      <SimpleTooltip content={value || t('designer.properties.chooseIcon')}>
         <Button
           type="button"
-          variant="ghost"
-          size="icon-xs"
-          onClick={() => onChange(undefined)}
-          aria-label={t('designer.inspector.resetValue', { name: label })}
-          title={t('designer.inspector.resetValue', { name: label })}
-          className="h-8.5 w-8 shrink-0 text-muted-foreground"
+          variant="outline"
+          aria-label={label}
+          onClick={() => setOpen(true)}
+          className={cn(
+            INSPECTOR_FIELD_CLASS,
+            'min-w-0 flex-1 justify-start gap-2 px-2.5 font-normal shadow-none active:scale-100',
+          )}
         >
-          <X size={13} />
+          {known ? (
+            <DynamicIcon name={known} size={14} aria-hidden="true" className="shrink-0 text-foreground" />
+          ) : null}
+          <span className={cn('truncate', value ? 'font-mono text-foreground' : 'text-muted-foreground')}>
+            {value || t('designer.properties.chooseIcon')}
+          </span>
         </Button>
+      </SimpleTooltip>
+      {value && (
+        <SimpleTooltip content={t('designer.inspector.resetValue', { name: label })}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => onChange(undefined)}
+            aria-label={t('designer.inspector.resetValue', { name: label })}
+            className="h-8.5 w-8 shrink-0 text-muted-foreground"
+          >
+            <X size={13} />
+          </Button>
+        </SimpleTooltip>
       )}
       <IconPickerDialog
         open={open}

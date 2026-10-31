@@ -1,9 +1,11 @@
-import { Box, Loader2, Trash2, Upload } from 'lucide-react'
+import { Box, Trash2, Upload } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FormErrorAlert } from '@/common/components/form/FormErrorAlert'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
+import { Spinner } from '@/common/components/ui/spinner'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useModelUploadStore } from '@/features/widgets/stores/model-upload.store'
 import type { DesignerWidget, Model3DQuality, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import {
@@ -91,9 +93,11 @@ export function Model3DDesign({
         <InspectorSection id="design.model3dFile" title={t('designer.model3d.sectionModel')}>
           <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-2 py-1.5">
             <Box size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate text-xs text-foreground" title={settings.modelName}>
-              {settings.modelUrl ? settings.modelName || settings.modelUrl : t('designer.model3d.noModel')}
-            </span>
+            <SimpleTooltip content={settings.modelName}>
+              <span className="min-w-0 flex-1 truncate text-xs text-foreground">
+                {settings.modelUrl ? settings.modelName || settings.modelUrl : t('designer.model3d.noModel')}
+              </span>
+            </SimpleTooltip>
             {settings.modelUrl && <Badge variant="secondary">{settings.modelFormat.toUpperCase()}</Badge>}
           </div>
           <input
@@ -117,7 +121,7 @@ export function Model3DDesign({
             disabled={uploading || !projectId}
             onClick={() => inputRef.current?.click()}
           >
-            {uploading ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
+            {uploading ? <Spinner className="size-3.25" /> : <Upload size={13} />}
             {upload && uploading
               ? upload.progress !== undefined && upload.progress < 1
                 ? t('designer.model3d.uploadingProgress', { percent: Math.round(upload.progress * 100) })

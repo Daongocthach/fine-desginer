@@ -4,6 +4,7 @@ import type { ProjectPresenceUser } from '@/features/designer/types'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/common/components/ui/dropdown-menu'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { getAvatarStyle, getInitials } from '@/utils/avatar.utils'
 
 interface DesignerPresenceAvatarGroupProps {
@@ -33,15 +34,15 @@ export function DesignerPresenceAvatarGroup({ users, maxVisible = 3 }: DesignerP
           aria-label={t('designerHeader.onlineUsers', { count: people.length })}
         >
           {visible.map((person) => (
-            <span
-              key={person.presenceId}
-              title={person.name}
-              className="relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-background text-3xs font-semibold shadow-xs"
-              style={person.avatarStyle}
-            >
-              {person.initials}
-              <span className="absolute right-0 bottom-0 h-2 w-2 rounded-full border border-background bg-success" />
-            </span>
+            <SimpleTooltip key={person.presenceId} content={person.name}>
+              <span
+                className="relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-background text-3xs font-semibold shadow-xs"
+                style={person.avatarStyle}
+              >
+                {person.initials}
+                <span className="absolute right-0 bottom-0 h-2 w-2 rounded-full border border-background bg-success" />
+              </span>
+            </SimpleTooltip>
           ))}
           {overflow > 0 && (
             <span className="relative z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-muted text-3xs font-bold text-foreground/80 shadow-xs">

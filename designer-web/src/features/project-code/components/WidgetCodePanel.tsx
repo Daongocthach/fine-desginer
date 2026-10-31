@@ -4,6 +4,7 @@ import { Code2, Trash2 } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Label } from '@/common/components/ui/label'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useProjectTags } from '@/features/tags/hooks'
 import { useProjectCode } from '../hooks/useProjectCode'
 import { resolveHtmlTagRefs, scanHtmlTagNames } from '../utils/html-tag-refs.utils'
@@ -58,34 +59,36 @@ export function WidgetCodePanel({
       <div className="space-y-1.5">
         <Label htmlFor="widget-html-file">{t('designer.properties.htmlCode')}</Label>
         <div className="flex items-center gap-1.5">
-          <Button
-            id="widget-html-file"
-            type="button"
-            variant="outline"
-            className="min-w-0 flex-1 justify-start gap-2 font-mono text-xs"
-            title={t('designer.properties.editHtmlCode')}
-            disabled={!projectId}
-            onClick={() => setHtmlEditorOpen(true)}
-          >
-            <Code2 size={14} className="shrink-0 text-warning" aria-hidden="true" />
-            <span className="truncate">{linkedHtml ? linkedHtml.name : htmlName}</span>
-            {!hasHtml && (
-              <Badge variant="outline" size="sm" className="ml-auto font-sans text-3xs">
-                {t('designer.properties.htmlEmpty')}
-              </Badge>
-            )}
-          </Button>
-          {inlineHtml && (
+          <SimpleTooltip content={t('designer.properties.editHtmlCode')}>
             <Button
+              id="widget-html-file"
               type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t('designer.properties.removeHtmlCode')}
-              title={t('designer.properties.removeHtmlCode')}
-              onClick={() => onChange({ htmlSource: null, htmlFileName: null, htmlTagRefs: null })}
+              variant="outline"
+              className="min-w-0 flex-1 justify-start gap-2 font-mono text-xs"
+              disabled={!projectId}
+              onClick={() => setHtmlEditorOpen(true)}
             >
-              <Trash2 size={14} />
+              <Code2 size={14} className="shrink-0 text-warning" aria-hidden="true" />
+              <span className="truncate">{linkedHtml ? linkedHtml.name : htmlName}</span>
+              {!hasHtml && (
+                <Badge variant="outline" size="sm" className="ml-auto font-sans text-3xs">
+                  {t('designer.properties.htmlEmpty')}
+                </Badge>
+              )}
             </Button>
+          </SimpleTooltip>
+          {inlineHtml && (
+            <SimpleTooltip content={t('designer.properties.removeHtmlCode')}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t('designer.properties.removeHtmlCode')}
+                onClick={() => onChange({ htmlSource: null, htmlFileName: null, htmlTagRefs: null })}
+              >
+                <Trash2 size={14} />
+              </Button>
+            </SimpleTooltip>
           )}
         </div>
         <p className="text-xs text-muted-foreground">

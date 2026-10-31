@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type {
   DesignerWidget,
   Model3DLabel,
@@ -58,9 +59,11 @@ export function Model3DPartLabels({
   }
   return (
     <div className="space-y-2 border-t border-border p-3">
-      <p className="truncate text-xs font-semibold text-foreground" title={part.name}>
-        {t('designer.model3d.label.title', { name: part.name })}
-      </p>
+      <SimpleTooltip content={part.name}>
+        <p className="truncate text-xs font-semibold text-foreground">
+          {t('designer.model3d.label.title', { name: part.name })}
+        </p>
+      </SimpleTooltip>
       {labels.map((label, index) => (
         <LabelEditor
           key={label.id}

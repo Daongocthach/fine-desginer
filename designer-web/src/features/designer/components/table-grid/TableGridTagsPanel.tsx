@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { GripVertical, Link2, Search } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { TAG_DRAG_MIME } from '../../constants/table-grid.constants'
 import type { TableGridEditor } from '../../hooks/useTableGridEditor'
@@ -52,33 +53,34 @@ export function TableGridTagsPanel({ editor, projectId }: { editor: TableGridEdi
             const used = tags.usedTagIds.has(tag.id)
             return (
               <li key={tag.id}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  draggable
-                  onDragStart={(event) => {
-                    event.dataTransfer.setData(TAG_DRAG_MIME, tag.id)
-                    event.dataTransfer.effectAllowed = 'copy'
-                  }}
-                  onClick={() => edits.bindFocused(tag.id, true)}
-                  title={t('designer.tableGrid.tagItemHint')}
-                  className={cn(
-                    'h-auto w-full cursor-grab justify-start gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-normal transition-colors hover:bg-muted active:scale-100 active:cursor-grabbing',
-                    current && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary',
-                  )}
-                >
-                  <GripVertical size={11} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate font-mono">{tag.name}</span>
-                  {tag.unit && <span className="shrink-0 text-3xs text-muted-foreground">{tag.unit}</span>}
-                  {used && (
-                    <Link2
-                      size={11}
-                      role="img"
-                      aria-label={t('designer.tableGrid.tagUsed')}
-                      className="shrink-0 text-primary"
-                    />
-                  )}
-                </Button>
+                <SimpleTooltip content={t('designer.tableGrid.tagItemHint')}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData(TAG_DRAG_MIME, tag.id)
+                      event.dataTransfer.effectAllowed = 'copy'
+                    }}
+                    onClick={() => edits.bindFocused(tag.id, true)}
+                    className={cn(
+                      'h-auto w-full cursor-grab justify-start gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-normal transition-colors hover:bg-muted active:scale-100 active:cursor-grabbing',
+                      current && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary',
+                    )}
+                  >
+                    <GripVertical size={11} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate font-mono">{tag.name}</span>
+                    {tag.unit && <span className="shrink-0 text-3xs text-muted-foreground">{tag.unit}</span>}
+                    {used && (
+                      <Link2
+                        size={11}
+                        role="img"
+                        aria-label={t('designer.tableGrid.tagUsed')}
+                        className="shrink-0 text-primary"
+                      />
+                    )}
+                  </Button>
+                </SimpleTooltip>
               </li>
             )
           })}

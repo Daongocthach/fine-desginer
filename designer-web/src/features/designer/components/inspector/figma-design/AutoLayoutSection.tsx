@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useAutoLayoutSection } from '../../../hooks/useAutoLayoutSection'
 import { useRatioLockedSize } from '../../../hooks/useRatioLockedSize'
 import { readAutoLayout } from '../../../utils/auto-layout.utils'
@@ -42,17 +43,18 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
       id="design.autoLayout"
       title={t('designer.inspector.groups.autoLayout')}
       action={
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          onClick={() => onConfigChange({ autoLayout: undefined })}
-          title={t('designer.autoLayout.disable')}
-          aria-label={t('designer.autoLayout.disable')}
-          className="h-6 w-6 text-muted-foreground"
-        >
-          <X size={13} />
-        </Button>
+        <SimpleTooltip content={t('designer.autoLayout.disable')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => onConfigChange({ autoLayout: undefined })}
+            aria-label={t('designer.autoLayout.disable')}
+            className="h-6 w-6 text-muted-foreground"
+          >
+            <X size={13} />
+          </Button>
+        </SimpleTooltip>
       }
     >
       <AutoLayoutDirectionRow

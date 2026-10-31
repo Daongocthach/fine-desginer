@@ -21,7 +21,15 @@ import {
   Unlock,
 } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
-import { Button } from '@/common/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from '@/common/components/ui/dropdown-menu'
 import { cn } from '@/utils/cn'
 import { hasClipboardWidgets, type DesignerCommands } from '../hooks/useDesignerCommands'
 import { useDesignerStore } from '../stores/designer.store'
@@ -218,42 +226,56 @@ export function CanvasContextMenu({
   ]
   const visible = sections.map((items) => items.filter((item) => !item.hidden)).filter((items) => items.length > 0)
   if (visible.length === 0) return null
-  const itemCount = visible.reduce((sum, items) => sum + items.length, 0)
-  const left = Math.max(4, Math.min(x, window.innerWidth - 236))
-  const top = Math.max(4, Math.min(y, window.innerHeight - (itemCount * 32 + visible.length * 9 + 12)))
-
   return (
-    <div
-      role="menu"
-      aria-label={t('designer.canvas.widgetActions')}
-      onPointerDown={(event) => event.stopPropagation()}
-      onContextMenu={(event) => event.preventDefault()}
-      style={{ left, top }}
-      className="fixed z-[100] w-56 rounded-xl border border-border bg-popover p-1 text-xs text-popover-foreground shadow-2xl"
-    >
-      {visible.map((items, index) => (
-        <div key={items[0].key} className={cn(index > 0 && 'mt-1 border-t border-border pt-1')}>
-          {items.map(({ key, label, icon: Icon, shortcut, run, destructive, disabled }) => (
-            <Button
-              key={key}
-              type="button"
-              variant="ghost"
-              size="xs"
-              role="menuitem"
-              disabled={disabled}
-              onClick={() => {
-                run()
-                onClose()
-              }}
-              className={cn('h-8 w-full justify-start gap-2 px-2.5 font-normal', destructive && 'text-destructive')}
-            >
-              <Icon size={14} className={destructive ? 'text-destructive' : 'text-muted-foreground'} />
-              <span className="flex-1">{label}</span>
-              {shortcut && <span className="text-3xs text-muted-foreground">{formatShortcut(shortcut)}</span>}
-            </Button>
-          ))}
-        </div>
-      ))}
-    </div>
+    <DropdownMenu open modal={false} onOpenChange={(open) => !open && onClose()}>
+      {/* Zero-size anchor at the pointer; the menu opens from it and flips/shifts to stay on screen. */}
+      <DropdownMenuTrigger asChild>
+        <span
+          aria-hidden="true"
+          tabIndex={-1}
+          className="pointer-events-none fixed size-0"
+          style={{ left: x, top: y }}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        aria-label={t('designer.canvas.widgetActions')}
+        side="bottom"
+        align="start"
+        sideOffset={0}
+        collisionPadding={4}
+        // The canvas closes the menu on any window pointerdown and handles its own keys.
+        onPointerDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+        onContextMenu={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        className="z-[100] w-56 p-1 shadow-2xl"
+      >
+        {visible.map((items, index) => (
+          <DropdownMenuGroup key={items[0].key}>
+            {index > 0 && <DropdownMenuSeparator className="mx-0" />}
+            {items.map(({ key, label, icon: Icon, shortcut, run, destructive, disabled }) => (
+              <DropdownMenuItem
+                key={key}
+                disabled={disabled}
+                onSelect={() => {
+                  run()
+                  onClose()
+                }}
+                className={cn(
+                  'h-8 gap-2 px-2.5 [&_svg]:size-3.5',
+                  destructive && 'text-destructive focus:bg-destructive/10 focus:text-destructive',
+                )}
+              >
+                <Icon size={14} className={destructive ? 'text-destructive' : 'text-muted-foreground'} />
+                <span className="flex-1">{label}</span>
+                {shortcut && (
+                  <DropdownMenuShortcut className="tracking-normal">{formatShortcut(shortcut)}</DropdownMenuShortcut>
+                )}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

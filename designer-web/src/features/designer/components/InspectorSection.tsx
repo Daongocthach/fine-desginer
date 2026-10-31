@@ -1,6 +1,9 @@
 import { createContext, useContext, useId, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { useInspectorSection } from '../hooks/useInspectorSections'
 import { INSPECTOR_BLOCK_TITLE_CLASS } from './inspector/inspector-styles'
@@ -44,7 +47,7 @@ export function InspectorCardList({ children }: { children: ReactNode }) {
  * Collapsible group of the right sidebar. Rendered inside another group it
  * becomes one of that group's blocks, so shared sections (Position, Fill…)
  * can be composed into the main groups without nested accordions. The header
- * is a disclosure button (`aria-expanded`/`aria-controls`); the content unmounts while closed, so
+ * is a Collapsible trigger (`aria-expanded`/`aria-controls`); the content unmounts while closed, so
  * inputs that commit on blur commit before it closes (the click moves focus
  * to the header first).
  */
@@ -60,7 +63,6 @@ export function InspectorSection({
   children,
 }: InspectorSectionProps) {
   const [open, setOpen] = useInspectorSection(id, defaultOpen)
-  const contentId = useId()
   const headingId = useId()
   const parentGroupTitle = useContext(InspectorGroupContext)
   const asCards = useContext(InspectorCardsContext)
@@ -82,81 +84,82 @@ export function InspectorSection({
     )
   }
 
-  const toggle = () => setOpen(!open)
   const card = !nested && asCards
   return (
-    <section
-      id={`inspector-section-${id}`}
-      data-inspector-section={id}
-      aria-labelledby={headingId}
-      className={cn(
-        nested
-          ? 'rounded-lg border border-border/70 bg-muted/20'
-          : card
-            ? 'overflow-hidden rounded-lg border border-border bg-card text-card-foreground'
-            : 'border-b border-border last:border-b-0',
-      )}
-    >
-      <div
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+      <section
+        id={`inspector-section-${id}`}
+        data-inspector-section={id}
+        aria-labelledby={headingId}
         className={cn(
-          'flex items-center justify-between transition-colors',
           nested
-            ? 'h-7 rounded-lg px-2'
+            ? 'rounded-lg border border-border/70 bg-muted/20'
             : card
-              ? cn('h-11 pr-2 hover:bg-muted/60 dark:hover:bg-muted/50', open && 'border-b border-border/60')
-              : 'h-9 bg-muted/60 pr-2 hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted/70',
+              ? 'overflow-hidden rounded-lg border border-border bg-card text-card-foreground'
+              : 'border-b border-border last:border-b-0',
         )}
       >
-        <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label={ariaLabel}
-            aria-expanded={open}
-            aria-controls={contentId}
-            onClick={toggle}
-            className={cn(
-              'flex h-full w-full min-w-0 items-center justify-between gap-1.5 text-left text-foreground',
-              'font-semibold',
-              'hover:bg-transparent hover:text-foreground active:scale-100',
-              'focus-visible:ring-inset focus-visible:ring-offset-0',
-              nested ? 'px-0 text-xs' : 'rounded-none py-0 pl-3.5 pr-1.5 text-sm tracking-normal',
-            )}
-          >
-            <span className="flex min-w-0 items-center gap-1.5">
-              <ChevronRight
-                size={14}
-                aria-hidden="true"
-                className={cn('shrink-0 text-muted-foreground transition-transform duration-150', open && 'rotate-90')}
-              />
-              {icon}
-              <span className="truncate">{title}</span>
-            </span>
-            <span className="flex min-w-0 shrink items-center gap-1.5 font-normal">{meta}</span>
-          </Button>
-        </h3>
-        {action && (
-          <div
-            className="flex shrink-0 items-center gap-1.5 pl-1.5"
-            onClick={(e) => {
-              e.stopPropagation()
-              if (!open) setOpen(true)
-            }}
-          >
-            {action}
-          </div>
-        )}
-      </div>
-      {open && (
-        <div id={contentId} className={cn(nested ? 'space-y-2.5 px-2 pb-2' : 'space-y-3 px-3.5 pb-4 pt-3')}>
+        <div
+          className={cn(
+            'flex items-center justify-between transition-colors',
+            nested
+              ? 'h-7 rounded-lg px-2'
+              : card
+                ? cn('h-11 pr-2 hover:bg-muted/60 dark:hover:bg-muted/50', open && 'border-b border-border/60')
+                : 'h-9 bg-muted/60 pr-2 hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted/70',
+          )}
+        >
+          <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label={ariaLabel}
+                className={cn(
+                  'flex h-full w-full min-w-0 items-center justify-between gap-1.5 text-left text-foreground',
+                  'font-semibold',
+                  'hover:bg-transparent hover:text-foreground active:scale-100',
+                  'focus-visible:ring-inset focus-visible:ring-offset-0',
+                  nested ? 'px-0 text-xs' : 'rounded-none py-0 pl-3.5 pr-1.5 text-sm tracking-normal',
+                )}
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <ChevronRight
+                    size={14}
+                    aria-hidden="true"
+                    className={cn(
+                      'shrink-0 text-muted-foreground transition-transform duration-150',
+                      open && 'rotate-90',
+                    )}
+                  />
+                  {icon}
+                  <span className="truncate">{title}</span>
+                </span>
+                <span className="flex min-w-0 shrink items-center gap-1.5 font-normal">{meta}</span>
+              </Button>
+            </CollapsibleTrigger>
+          </h3>
+          {action && (
+            <div
+              className="flex shrink-0 items-center gap-1.5 pl-1.5"
+              onClick={(e) => {
+                e.stopPropagation()
+                if (!open) setOpen(true)
+              }}
+            >
+              {action}
+            </div>
+          )}
+        </div>
+        <CollapsibleContent className={cn(nested ? 'space-y-2.5 px-2 pb-2' : 'space-y-3 px-3.5 pb-4 pt-3')}>
           {nested ? (
             children
           ) : (
             <InspectorGroupContext.Provider value={title}>{children}</InspectorGroupContext.Provider>
           )}
-        </div>
-      )}
-    </section>
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   )
 }
 
@@ -226,13 +229,17 @@ export function InspectorCount({ count, label }: { count: number; label: string 
   if (count <= 0) return null
   return (
     <>
-      <span
-        aria-hidden="true"
-        title={label}
-        className="rounded-full bg-primary/15 px-1.5 font-mono text-3xs leading-4 text-primary"
-      >
-        {count}
-      </span>
+      <SimpleTooltip content={label}>
+        <Badge
+          aria-hidden="true"
+          variant="secondary"
+          shape="pill"
+          size="sm"
+          className="border-transparent bg-primary/15 font-mono leading-4 text-primary"
+        >
+          {count}
+        </Badge>
+      </SimpleTooltip>
       <span className="sr-only">{label}</span>
     </>
   )
@@ -253,7 +260,9 @@ export function InspectorSummary({ children, tone = 'muted' }: { children: React
 export function InspectorDot({ label }: { label: string }) {
   return (
     <>
-      <span aria-hidden="true" title={label} className="size-1.5 shrink-0 rounded-full bg-primary" />
+      <SimpleTooltip content={label}>
+        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" />
+      </SimpleTooltip>
       <span className="sr-only">{label}</span>
     </>
   )
@@ -275,9 +284,9 @@ export function InspectorHeader({
   return (
     <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-3">
       <div className="min-w-0">
-        <p className="truncate text-sm font-bold text-foreground" title={title}>
-          {title}
-        </p>
+        <SimpleTooltip content={title}>
+          <p className="truncate text-sm font-bold text-foreground">{title}</p>
+        </SimpleTooltip>
         {subtitle && <p className="truncate font-mono text-3xs text-primary">{subtitle}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}

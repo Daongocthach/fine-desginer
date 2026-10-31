@@ -4,6 +4,7 @@ import { Wand2, X } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { DesignerWidget, WidgetAction } from '@/features/widgets/types'
 import { popupContentTagIds, popupTagMapOf, type PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
 import { commonNamePrefix, matchSlotTags, suggestSlotPrefixes, type TemplateSlot } from '../../utils/symbol.utils'
@@ -113,9 +114,9 @@ export function PopupParamsForm({ action, screenWidgets, tags, onChange }: Popup
       <ul className="space-y-1.5">
         {slots.map((slot) => (
           <li key={slot.key} className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)_auto] items-center gap-1.5">
-            <span className="truncate font-mono text-2xs text-muted-foreground" title={slot.label}>
-              {slot.label}
-            </span>
+            <SimpleTooltip content={slot.label}>
+              <span className="truncate font-mono text-2xs text-muted-foreground">{slot.label}</span>
+            </SimpleTooltip>
             <TagPicker
               tags={tags}
               value={tagMap[slot.key] ?? slot.key}

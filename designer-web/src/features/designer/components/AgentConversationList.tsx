@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, MessageSquare, Plus, Trash2 } from 'lucide-react'
+import { MessageSquare, Plus, Trash2 } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,6 +12,8 @@ import {
   AlertDialogTitle,
 } from '@/common/components/ui/alert-dialog'
 import { Button } from '@/common/components/ui/button'
+import { Spinner } from '@/common/components/ui/spinner'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { formatRelativeTime } from '@/utils/date.utils'
 import { cn } from '@/utils/cn'
 import type { AgentConversation } from '../types'
@@ -65,7 +67,7 @@ export function AgentConversationList({
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {loading ? (
           <p role="status" className="flex items-center gap-2 px-2 py-4 text-xs text-muted-foreground">
-            <Loader2 size={14} className="animate-spin" aria-hidden="true" /> {t('designer.agent.loading')}
+            <Spinner className="size-3.5" /> {t('designer.agent.loading')}
           </p>
         ) : error ? (
           <p role="alert" className="px-2 py-4 text-xs text-destructive">
@@ -105,7 +107,7 @@ export function AgentConversationList({
                       <span className="mt-0.5 flex items-center gap-1.5 text-3xs text-muted-foreground">
                         {busy && (
                           <span className="inline-flex items-center gap-1 text-primary">
-                            <Loader2 size={10} className="animate-spin" aria-hidden="true" />
+                            <Spinner className="size-2.5" />
                             {t('designer.agent.conversations.running')}
                           </span>
                         )}
@@ -120,17 +122,18 @@ export function AgentConversationList({
                     </span>
                   </Button>
                   {canEdit && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      className="absolute right-1.5 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
-                      onClick={() => setPendingDelete(conversation)}
-                      aria-label={t('designer.agent.conversations.delete', { title: titleOf(conversation) })}
-                      title={t('designer.agent.conversations.delete', { title: titleOf(conversation) })}
-                    >
-                      <Trash2 size={12} />
-                    </Button>
+                    <SimpleTooltip content={t('designer.agent.conversations.delete', { title: titleOf(conversation) })}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        className="absolute right-1.5 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                        onClick={() => setPendingDelete(conversation)}
+                        aria-label={t('designer.agent.conversations.delete', { title: titleOf(conversation) })}
+                      >
+                        <Trash2 size={12} />
+                      </Button>
+                    </SimpleTooltip>
                   )}
                 </li>
               )

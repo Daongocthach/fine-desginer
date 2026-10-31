@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Save } from 'lucide-react'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
 import { useEventHandlers, useReplaceEventHandlers } from '@/features/event-handlers/hooks'
@@ -118,10 +119,14 @@ function HandlersDraft({
   return (
     <div className="space-y-3">
       {screenId === null && (
-        <p className="flex gap-1.5 rounded-lg border border-warning/30 bg-warning/10 p-2 text-2xs text-warning">
-          <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
-          {t('scripts.handlers.projectWarning')}
-        </p>
+        <Alert
+          variant="warning"
+          role="status"
+          className="gap-x-1.5 p-2 text-2xs has-[>svg]:grid-cols-[0.8125rem_1fr] [&>svg]:size-[13px]"
+        >
+          <AlertTriangle aria-hidden="true" />
+          <AlertDescription className="text-2xs">{t('scripts.handlers.projectWarning')}</AlertDescription>
+        </Alert>
       )}
       <EventActionsEditor
         actions={draft}

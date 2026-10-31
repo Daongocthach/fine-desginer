@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, Plus, RefreshCw, Search, Variable, X } from 'lucide-react'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
-import { DetailBadge } from '@/common/components/ui/detail-list'
 import { Input } from '@/common/components/ui/input'
+import { Skeleton } from '@/common/components/ui/skeleton'
 import { toast } from '@/common/components/ui/sonner'
+import { Spinner } from '@/common/components/ui/spinner'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { TagListGroup, TagListPage } from '@/features/tags/types'
 import {
   TAG_LIST_PAGE_SIZE,
@@ -206,36 +210,38 @@ export function ProjectDataTab({
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="truncate text-sm font-semibold text-foreground">{t('designer.dataTab.title')}</h2>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-3xs font-medium text-muted-foreground tabular-nums">
+          <Badge variant="secondary" shape="pill" size="sm" className="px-2 py-0.5 text-muted-foreground tabular-nums">
             {(summary?.total ?? 0).toLocaleString()}
-          </span>
+          </Badge>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            onClick={refreshData}
-            disabled={loading}
-            className="text-muted-foreground hover:text-foreground"
-            title={t('designer.dataTab.refresh')}
-            aria-label={t('designer.dataTab.refresh')}
-          >
-            <RefreshCw size={14} className={cn(loading && 'animate-spin')} />
-          </Button>
-          {canEdit && (
+          <SimpleTooltip content={t('designer.dataTab.refresh')}>
             <Button
               type="button"
               size="icon-sm"
               variant="ghost"
-              onClick={() => setVariableForm({ variable: null })}
+              onClick={refreshData}
+              disabled={loading}
               className="text-muted-foreground hover:text-foreground"
-              title={t('variables.add')}
-              aria-label={t('variables.add')}
+              aria-label={t('designer.dataTab.refresh')}
             >
-              <Plus className="size-4" aria-hidden="true" />
+              <RefreshCw size={14} className={cn(loading && 'animate-spin')} />
             </Button>
+          </SimpleTooltip>
+          {canEdit && (
+            <SimpleTooltip content={t('variables.add')}>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                onClick={() => setVariableForm({ variable: null })}
+                className="text-muted-foreground hover:text-foreground"
+                aria-label={t('variables.add')}
+              >
+                <Plus className="size-4" aria-hidden="true" />
+              </Button>
+            </SimpleTooltip>
           )}
           {onClose && (
             <Button
@@ -289,9 +295,9 @@ export function ProjectDataTab({
         )}
       >
         <span className="truncate pl-5">{t('designer.dataTab.fields.name')}</span>
-        <span className="w-14 truncate text-center" title={t('designer.dataTab.fields.type')}>
-          {t('designer.dataTab.fields.typeShort')}
-        </span>
+        <SimpleTooltip content={t('designer.dataTab.fields.type')}>
+          <span className="w-14 truncate text-center">{t('designer.dataTab.fields.typeShort')}</span>
+        </SimpleTooltip>
         <span className="truncate">{t('designer.properties.value')}</span>
       </div>
 
@@ -313,7 +319,7 @@ export function ProjectDataTab({
           </div>
         ) : !summary ? (
           <div className="flex items-center justify-center gap-2 py-12 text-xs text-muted-foreground" role="status">
-            <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
+            <Spinner className="size-3.5" />
             {t('designer.dataTab.loadingTags')}
           </div>
         ) : groups.length === 0 ? (
@@ -347,6 +353,8 @@ export function ProjectDataTab({
                     onClick={() => toggleGroup(group.datasourceId)}
                     draggable={Boolean(dragIds)}
                     onDragStart={dragIds ? (event) => startTagDrag(event, dragIds) : undefined}
+                    // Draggable row: a tooltip would pop over the drag; tests also find rows by this hint.
+                    // eslint-disable-next-line no-restricted-syntax
                     title={
                       group.count > TAG_LIST_PAGE_SIZE
                         ? t('designer.dataTab.groupDragLimit', { limit: TAG_LIST_PAGE_SIZE })
@@ -381,8 +389,8 @@ export function ProjectDataTab({
                     aria-hidden="true"
                     className={cn('grid items-center border-b border-border/60 pr-8 pl-7', ROW_GRID)}
                   >
-                    <span className="h-3 w-2/5 animate-pulse rounded bg-muted" />
-                    <span className="h-3 w-14 animate-pulse rounded bg-muted" />
+                    <Skeleton className="h-3 w-2/5 rounded" />
+                    <Skeleton className="h-3 w-14 rounded" />
                   </div>
                 )
               }
@@ -410,11 +418,15 @@ export function ProjectDataTab({
                     </span>
                     <span className="flex">
                       {/* One chip width for every type, so the value column lines up. */}
-                      <DetailBadge tone="neutral" className="w-14 justify-center overflow-hidden">
+                      <Badge
+                        variant="secondary"
+                        size="sm"
+                        className="h-5 w-14 justify-center overflow-hidden font-mono font-semibold tracking-wide text-muted-foreground"
+                      >
                         <span className="truncate" title={typeLabel(tag.type)}>
                           {typeLabel(tag.type)}
                         </span>
-                      </DetailBadge>
+                      </Badge>
                     </span>
                     <span
                       data-tag-value={tag.id}
@@ -453,9 +465,9 @@ export function ProjectDataTab({
       </div>
 
       {pagesResult.error && (
-        <div className="shrink-0 border-t border-warning/30 bg-warning/10 px-3 py-2 text-2xs text-warning" role="alert">
-          {t('designer.dataTab.pageLoadError')}
-        </div>
+        <Alert variant="warning" className="shrink-0 rounded-none border-x-0 border-b-0 px-3 py-2">
+          <AlertDescription className="text-2xs">{t('designer.dataTab.pageLoadError')}</AlertDescription>
+        </Alert>
       )}
 
       <div className="shrink-0 truncate border-t border-border px-3 py-1.5 text-2xs text-muted-foreground tabular-nums">

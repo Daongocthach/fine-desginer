@@ -16,6 +16,8 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import {
@@ -25,6 +27,8 @@ import {
   DropdownMenuTrigger,
 } from '@/common/components/ui/dropdown-menu'
 import { Input } from '@/common/components/ui/input'
+import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import { useProjectTags } from '@/features/tags/hooks'
 import { cn } from '@/utils/cn'
@@ -227,18 +231,19 @@ export function DataBindingPanel({
       disabled={!canAdd}
       onChange={addBindingForTag}
       trigger={
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={!canAdd}
-          title={t('designer.binding.addHint')}
-          aria-label={t('designer.properties.addBinding')}
-          className="h-7 gap-1 px-2 text-xs text-primary hover:text-primary"
-        >
-          <Plus size={13} aria-hidden="true" />
-          {t('designer.binding.add')}
-        </Button>
+        <SimpleTooltip content={t('designer.binding.addHint')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={!canAdd}
+            aria-label={t('designer.properties.addBinding')}
+            className="h-7 gap-1 px-2 text-xs text-primary hover:text-primary"
+          >
+            <Plus size={13} aria-hidden="true" />
+            {t('designer.binding.add')}
+          </Button>
+        </SimpleTooltip>
       }
     />
   )
@@ -262,9 +267,14 @@ export function DataBindingPanel({
             <Link2 size={13} aria-hidden="true" className="shrink-0 text-muted-foreground" />
             <span className="truncate">{t('designer.binding.listTitle')}</span>
             {bindings.length > 0 && (
-              <span className="rounded-full bg-primary/15 px-1.5 font-mono text-3xs leading-4 text-primary">
+              <Badge
+                variant="secondary"
+                shape="pill"
+                size="sm"
+                className="border-transparent bg-primary/15 font-mono leading-4 text-primary"
+              >
                 {bindings.length}
-              </span>
+              </Badge>
             )}
           </span>
         ) : (
@@ -277,12 +287,9 @@ export function DataBindingPanel({
         <p className="animate-pulse text-2xs text-muted-foreground">{t('designer.properties.loadingTags')}</p>
       )}
       {error && (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-2xs text-destructive"
-        >
-          {error}
-        </p>
+        <Alert variant="destructive" className="rounded-md p-2">
+          <AlertDescription className="text-2xs">{error}</AlertDescription>
+        </Alert>
       )}
 
       {bindings.length > FILTER_THRESHOLD && (
@@ -332,17 +339,18 @@ export function DataBindingPanel({
 
       {pageCount > 1 && (
         <div className="flex items-center justify-between gap-2 pt-0.5 text-2xs text-muted-foreground">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-xs"
-            aria-label={t('pagination.previous')}
-            title={t('pagination.previous')}
-            disabled={safePage === 0}
-            onClick={() => setPage(safePage - 1)}
-          >
-            <ChevronLeft size={13} />
-          </Button>
+          <SimpleTooltip content={t('pagination.previous')}>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-xs"
+              aria-label={t('pagination.previous')}
+              disabled={safePage === 0}
+              onClick={() => setPage(safePage - 1)}
+            >
+              <ChevronLeft size={13} />
+            </Button>
+          </SimpleTooltip>
           <span className="font-mono">
             {t('pagination.showingSimple', {
               from: safePage * BINDINGS_PAGE_SIZE + 1,
@@ -350,17 +358,18 @@ export function DataBindingPanel({
               total: filteredEntries.length,
             })}
           </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-xs"
-            aria-label={t('pagination.next')}
-            title={t('pagination.next')}
-            disabled={safePage >= pageCount - 1}
-            onClick={() => setPage(safePage + 1)}
-          >
-            <ChevronRight size={13} />
-          </Button>
+          <SimpleTooltip content={t('pagination.next')}>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-xs"
+              aria-label={t('pagination.next')}
+              disabled={safePage >= pageCount - 1}
+              onClick={() => setPage(safePage + 1)}
+            >
+              <ChevronRight size={13} />
+            </Button>
+          </SimpleTooltip>
         </div>
       )}
 
@@ -485,39 +494,41 @@ const BindingCard = memo(function BindingCard({
           onChange={(tagId) => onUpdate(index, { tagId })}
           className="min-w-0 flex-1"
         />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={t('designer.properties.deleteBindingIndex', { index: number })}
-          title={t('designer.properties.deleteBinding')}
-          onClick={() => onRemove(index)}
-          disabled={disabled}
-          className="h-8 w-7 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-        >
-          <Trash2 size={13} />
-        </Button>
+        <SimpleTooltip content={t('designer.properties.deleteBinding')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t('designer.properties.deleteBindingIndex', { index: number })}
+            onClick={() => onRemove(index)}
+            disabled={disabled}
+            className="h-8 w-7 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          >
+            <Trash2 size={13} />
+          </Button>
+        </SimpleTooltip>
       </div>
 
       {/* Row 2: property → direction, then the extra options */}
       <div className="flex items-center gap-1">
         <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild disabled={disabled}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              aria-label={t('designer.binding.propertyOf', { index: number })}
-              title={duplicate ? t('designer.binding.duplicateProperty') : binding.property}
-              className={cn(
-                'h-7 min-w-0 flex-1 justify-between gap-1 bg-muted/60 px-2 text-2xs font-medium text-foreground hover:bg-muted active:scale-100',
-                duplicate && 'bg-warning/10 text-warning ring-1 ring-warning/40',
-              )}
-            >
-              <span className="truncate">{propertyLabel}</span>
-              <ChevronDown size={12} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-            </Button>
-          </DropdownMenuTrigger>
+          <SimpleTooltip content={duplicate ? t('designer.binding.duplicateProperty') : binding.property}>
+            <DropdownMenuTrigger asChild disabled={disabled}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                aria-label={t('designer.binding.propertyOf', { index: number })}
+                className={cn(
+                  'h-7 min-w-0 flex-1 justify-between gap-1 bg-muted/60 px-2 text-2xs font-medium text-foreground hover:bg-muted active:scale-100',
+                  duplicate && 'bg-warning/10 text-warning ring-1 ring-warning/40',
+                )}
+              >
+                <span className="truncate">{propertyLabel}</span>
+                <ChevronDown size={12} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+          </SimpleTooltip>
           <DropdownMenuContent align="start" className="max-h-64 w-48 overflow-y-auto text-xs">
             {properties.map((prop) => (
               <DropdownMenuItem key={prop} onSelect={() => onUpdate(index, { property: prop })}>
@@ -529,57 +540,56 @@ const BindingCard = memo(function BindingCard({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <div
-          role="radiogroup"
+        <ToggleGroup
+          type="single"
+          value={mode}
+          onValueChange={(value) => value && onUpdate(index, { bindingType: value as BindingMode })}
           aria-label={t('designer.binding.modeOf', { index: number })}
-          className="flex h-7 shrink-0 items-center gap-0.5 rounded-md bg-muted/60 p-0.5"
+          className="h-7 shrink-0 gap-0.5 rounded-md bg-muted/60 p-0.5"
         >
           {modes.map(({ value, label, icon: Icon, enabled }) => {
             const active = mode === value
             const title = enabled ? label : `${label} — ${writeDisabledReason ?? ''}`
             return (
-              <Button
-                key={value}
-                type="button"
-                variant="ghost"
-                role="radio"
-                aria-checked={active}
-                aria-label={label}
-                title={title}
-                disabled={disabled || (!enabled && !active)}
-                onClick={() => onUpdate(index, { bindingType: value })}
-                className={cn(
-                  'h-6 w-7 px-0 shadow-none active:scale-100',
-                  active
-                    ? 'bg-background text-primary shadow-xs hover:bg-background hover:text-primary'
-                    : 'text-muted-foreground hover:bg-transparent hover:text-foreground',
-                )}
-              >
-                <Icon size={12} aria-hidden="true" />
-              </Button>
+              <SimpleTooltip key={value} content={title}>
+                <span className="inline-flex">
+                  <ToggleGroupItem
+                    value={value}
+                    aria-label={label}
+                    disabled={disabled || (!enabled && !active)}
+                    className={cn(
+                      'h-6 w-7 min-w-0 px-0 text-muted-foreground hover:bg-transparent hover:text-foreground',
+                      'data-[state=on]:bg-background data-[state=on]:text-primary data-[state=on]:shadow-xs data-[state=on]:hover:bg-background data-[state=on]:hover:text-primary',
+                    )}
+                  >
+                    <Icon size={12} aria-hidden="true" />
+                  </ToggleGroupItem>
+                </span>
+              </SimpleTooltip>
             )
           })}
-        </div>
+        </ToggleGroup>
 
         <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild disabled={disabled}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={t('designer.binding.moreOf', { index: number })}
-              title={t('designer.binding.moreOf', { index: number })}
-              className={cn(
-                'relative h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground',
-                transformed && 'text-primary',
-              )}
-            >
-              {transformed ? <SlidersHorizontal size={13} /> : <MoreHorizontal size={14} />}
-              {forced !== undefined && (
-                <span aria-hidden="true" className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-warning" />
-              )}
-            </Button>
-          </DropdownMenuTrigger>
+          <SimpleTooltip content={t('designer.binding.moreOf', { index: number })}>
+            <DropdownMenuTrigger asChild disabled={disabled}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t('designer.binding.moreOf', { index: number })}
+                className={cn(
+                  'relative h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground',
+                  transformed && 'text-primary',
+                )}
+              >
+                {transformed ? <SlidersHorizontal size={13} /> : <MoreHorizontal size={14} />}
+                {forced !== undefined && (
+                  <span aria-hidden="true" className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-warning" />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+          </SimpleTooltip>
           <DropdownMenuContent align="end" className="w-52 text-xs">
             <DropdownMenuItem onSelect={() => onOpenTransform(index)}>
               <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />

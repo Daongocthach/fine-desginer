@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, Play } from 'lucide-react'
+import { Play } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { Spinner } from '@/common/components/ui/spinner'
 import { Textarea } from '@/common/components/ui/textarea'
 import { PROJECT_EVENTS, SCREEN_EVENTS, WIDGET_EVENTS } from '@/features/widgets/utils/event-actions.utils'
 import { ScriptHostController, type ScriptAsset } from '../script-host/script-host'
@@ -149,7 +150,7 @@ export function ScriptTestRunPanel({
           disabled={running || !selected || !values || !args || Boolean(analysis.syntaxError)}
           onClick={() => void run()}
         >
-          {running ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+          {running ? <Spinner size={14} className="size-3.5" /> : <Play size={14} />}
           {t('scripts.testRun.run')}
         </Button>
         <p className="basis-full text-2xs text-muted-foreground">{t('scripts.testRun.hint')}</p>

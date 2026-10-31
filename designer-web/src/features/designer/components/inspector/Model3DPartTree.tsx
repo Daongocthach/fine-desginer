@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Eye, EyeOff, Link2, RotateCcw } from 'lucide
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { Model3DPart, Model3DSettings, WidgetConfig } from '@/features/widgets/types'
 import { withPartStyle } from '@/features/widgets/utils/model-3d.utils'
 import { cn } from '@/utils/cn'
@@ -79,21 +80,22 @@ function PartRow({
         ) : (
           <span className="w-6 shrink-0" />
         )}
-        <Button
-          type="button"
-          variant="ghost"
-          className={cn(
-            'h-6 min-w-0 flex-1 justify-start px-1 text-xs font-normal shadow-none',
-            hidden && 'line-through',
-          )}
-          title={name}
-          onClick={() => onHighlight(selected ? null : part.key)}
-        >
-          <span className="truncate">{name}</span>
-          {boundKeys.has(part.key) && (
-            <Link2 size={11} className="shrink-0 text-primary" aria-label={t('designer.model3d.binding.bound')} />
-          )}
-        </Button>
+        <SimpleTooltip content={name}>
+          <Button
+            type="button"
+            variant="ghost"
+            className={cn(
+              'h-6 min-w-0 flex-1 justify-start px-1 text-xs font-normal shadow-none',
+              hidden && 'line-through',
+            )}
+            onClick={() => onHighlight(selected ? null : part.key)}
+          >
+            <span className="truncate">{name}</span>
+            {boundKeys.has(part.key) && (
+              <Link2 size={11} className="shrink-0 text-primary" aria-label={t('designer.model3d.binding.bound')} />
+            )}
+          </Button>
+        </SimpleTooltip>
         <input
           type="color"
           aria-label={t('designer.model3d.viewer.partColor', { name })}

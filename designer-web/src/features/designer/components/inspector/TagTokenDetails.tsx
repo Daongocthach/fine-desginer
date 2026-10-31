@@ -2,6 +2,7 @@ import { ArrowLeftRight, Unlink } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { formatTagReading } from '@/features/widgets/utils/tag-table.utils'
 import { TOKEN_DECIMAL_OPTIONS } from '../../constants/inspector.constants'
 import { useSimulatorTagValues } from '../../hooks/useSimulatorValues'
@@ -47,9 +48,9 @@ export function TagTokenDetails({
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-foreground" title={tag?.name ?? tagId}>
-          {tag?.name ?? tagId}
-        </p>
+        <SimpleTooltip content={tag?.name ?? tagId}>
+          <p className="truncate text-sm font-semibold text-foreground">{tag?.name ?? tagId}</p>
+        </SimpleTooltip>
         {tag?.address && <p className="truncate font-mono text-3xs text-muted-foreground">{tag.address}</p>}
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-2xs">

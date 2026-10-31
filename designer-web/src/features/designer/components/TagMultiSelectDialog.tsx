@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
+import { Label } from '@/common/components/ui/label'
 import { filterTags, TAG_PICKER_MAX_RESULTS, type TagOption } from '../utils/tag-picker.utils'
 
 /** Tag shape the dialog lists (designer tags and API tags). */
@@ -115,14 +116,14 @@ function TagMultiSelectBody<T extends MultiSelectTag>({
         className="text-xs"
       />
       <div className="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
-        <label className="flex cursor-pointer items-center gap-2">
+        <Label className="flex cursor-pointer items-center gap-2 text-2xs font-normal text-inherit">
           <Checkbox
             checked={allShown ? true : shownSelected > 0 ? 'indeterminate' : false}
             disabled={items.length === 0}
             onCheckedChange={(value) => toggleShown(value === true)}
           />
           {t('designer.tagMultiSelect.selectShown', { count: items.length })}
-        </label>
+        </Label>
         <span role="status">{t('designer.tagMultiSelect.selected', { count: selected.length, max })}</span>
       </div>
       <div
@@ -137,9 +138,9 @@ function TagMultiSelectBody<T extends MultiSelectTag>({
           items.map((tag) => {
             const checked = selectedSet.has(tag.id)
             return (
-              <label
+              <Label
                 key={tag.id}
-                className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-muted/60"
+                className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-normal text-inherit hover:bg-muted/60"
               >
                 <Checkbox
                   checked={checked}
@@ -153,7 +154,7 @@ function TagMultiSelectBody<T extends MultiSelectTag>({
                     {tag.dataType}
                   </span>
                 )}
-              </label>
+              </Label>
             )
           })
         )}

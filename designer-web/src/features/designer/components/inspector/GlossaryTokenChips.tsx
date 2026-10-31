@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { findGlossaryTokens } from '@/features/projects/utils/project-glossary.utils'
 import { OPEN_GLOSSARY_TERM_EVENT } from '../../constants/text-template.constants'
@@ -17,17 +18,17 @@ export function GlossaryTokenChips({ value }: { value: string }) {
   return (
     <div className="flex min-w-0 flex-wrap gap-1">
       {keys.map((key) => (
-        <Button
-          key={key}
-          type="button"
-          variant="ghost"
-          size="xs"
-          className={cn(GLOSSARY_TOKEN_CLASS.known, 'h-5 max-w-full truncate font-mono text-2xs')}
-          title={t('designer.properties.openGlossaryTerm', { key })}
-          onClick={() => window.dispatchEvent(new CustomEvent(OPEN_GLOSSARY_TERM_EVENT, { detail: { key } }))}
-        >
-          {`{t.${key}}`}
-        </Button>
+        <SimpleTooltip key={key} content={t('designer.properties.openGlossaryTerm', { key })}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className={cn(GLOSSARY_TOKEN_CLASS.known, 'h-5 max-w-full truncate font-mono text-2xs')}
+            onClick={() => window.dispatchEvent(new CustomEvent(OPEN_GLOSSARY_TERM_EVENT, { detail: { key } }))}
+          >
+            {`{t.${key}}`}
+          </Button>
+        </SimpleTooltip>
       ))}
     </div>
   )

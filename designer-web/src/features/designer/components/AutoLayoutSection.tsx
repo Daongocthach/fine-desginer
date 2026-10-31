@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/common/components/ui/input'
+import { Label } from '@/common/components/ui/label'
 import { NumberInput } from '@/common/components/ui/number-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Switch } from '@/common/components/ui/switch'
@@ -192,14 +193,14 @@ export function AutoLayoutSection({ widget, widgets, onConfigChange }: AutoLayou
                 />
               </div>
               {layout.mode === 'flex' && (
-                <label className="flex items-center justify-between gap-2 text-foreground/80">
+                <Label className="flex items-center justify-between gap-2 text-[length:inherit] font-normal text-foreground/80">
                   <span>{t('designer.autoLayout.wrap')}</span>
                   <Switch
                     checked={layout.wrap === true}
                     onCheckedChange={(wrap) => setLayout({ wrap })}
                     aria-label={t('designer.autoLayout.wrap')}
                   />
-                </label>
+                </Label>
               )}
               <div className="grid grid-cols-4 gap-2">
                 {PADDING_SIDES.map((side) => (

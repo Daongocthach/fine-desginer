@@ -3,6 +3,8 @@ import { TableGridEditorDialog } from '../TableGridEditorDialog'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Columns3, RotateCcw } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { Card } from '@/common/components/ui/card'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import {
   columnHeaderKey,
@@ -107,17 +109,18 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
         aria-label={t('designer.tableCell.breadcrumb')}
         className="flex h-10 min-w-0 shrink-0 items-center gap-1 border-b border-border/60 bg-card px-2"
       >
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          className="h-7 min-w-0 gap-1 px-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-          title={t('designer.tableCell.backHint')}
-        >
-          <ChevronLeft size={13} aria-hidden="true" />
-          <span className="truncate">{widget.name || t('designer.palette.items.TAG_TABLE')}</span>
-        </Button>
+        <SimpleTooltip content={t('designer.tableCell.backHint')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onBack}
+            className="h-7 min-w-0 gap-1 px-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            <ChevronLeft size={13} aria-hidden="true" />
+            <span className="truncate">{widget.name || t('designer.palette.items.TAG_TABLE')}</span>
+          </Button>
+        </SimpleTooltip>
         <ChevronRight size={12} aria-hidden="true" className="shrink-0 text-muted-foreground" />
         <span aria-current="location" className="min-w-0 truncate text-sm font-bold text-foreground">
           {cellLabel}
@@ -127,19 +130,19 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
         <InspectorCardList>
           {ref && (ref.kind === 'body' || ref.kind === 'header') && (
-            <div className="rounded-lg border border-border/70 bg-card p-2">
+            <Card className="border-border/70 p-2">
               <Button type="button" className="w-full" size="sm" onClick={() => setGridOpen(true)}>
                 {t('designer.tableGrid.open')}
               </Button>
-            </div>
+            </Card>
           )}
           {!valid || !ref || !columnRef ? (
-            <div className="space-y-2 rounded-lg border border-border/70 bg-card p-4">
+            <Card className="space-y-2 border-border/70 p-4">
               <InspectorHint>{t('designer.tableCell.missing')}</InspectorHint>
               <Button type="button" variant="outline" size="sm" onClick={onBack}>
                 {t('designer.tableCell.backToTable')}
               </Button>
-            </div>
+            </Card>
           ) : (
             <>
               <DesignGroup kind="content">

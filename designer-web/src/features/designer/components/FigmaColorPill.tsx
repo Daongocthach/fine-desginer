@@ -1,5 +1,8 @@
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { Separator } from '@/common/components/ui/separator'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { FigmaIconButton } from './FigmaField'
 
@@ -48,6 +51,7 @@ export function FigmaColorPill({
   trailing,
   className,
 }: FigmaColorPillProps) {
+  const { t } = useTranslation()
   const colorInputRef = React.useRef<HTMLInputElement>(null)
   const hexValue = toHex6(color)
   const [prevColor, setPrevColor] = React.useState(color)
@@ -100,30 +104,31 @@ export function FigmaColorPill({
       {/* Pill Container */}
       <div className="flex min-w-0 flex-1 items-center rounded-lg border border-input/80 bg-field/70 pl-2 pr-2 h-8.5 transition-colors hover:border-input focus-within:border-primary focus-within:bg-field">
         {/* Color Swatch */}
-        <Button
-          type="button"
-          variant={null}
-          size={null}
-          onClick={() => colorInputRef.current?.click()}
-          className="relative size-4.5 shrink-0 cursor-pointer overflow-hidden rounded-md border border-foreground/20 bg-[repeating-conic-gradient(#cbd5e1_0_25%,#fff_0_50%)] bg-[length:8px_8px] shadow-2xs transition-transform hover:scale-105"
-          title={ariaLabel}
-          aria-label={ariaLabel ? `${ariaLabel}: #${hexValue}` : undefined}
-        >
-          {/* Colour over a checkerboard, so a transparent or translucent colour reads as such. */}
-          <span
-            aria-hidden="true"
-            className="absolute inset-0"
-            style={{ backgroundColor: '#' + hexValue, opacity: onChangeOpacity ? opacityPct / 100 : 1 }}
-          />
-          <input
-            ref={colorInputRef}
-            type="color"
-            value={'#' + hexValue}
-            onChange={(e) => onChangeColor(e.target.value)}
-            className="absolute inset-0 opacity-0 cursor-pointer pointer-events-none"
-            tabIndex={-1}
-          />
-        </Button>
+        <SimpleTooltip content={ariaLabel}>
+          <Button
+            type="button"
+            variant={null}
+            size={null}
+            onClick={() => colorInputRef.current?.click()}
+            className="relative size-4.5 shrink-0 cursor-pointer overflow-hidden rounded-md border border-foreground/20 bg-[repeating-conic-gradient(#cbd5e1_0_25%,#fff_0_50%)] bg-[length:8px_8px] shadow-2xs transition-transform hover:scale-105"
+            aria-label={ariaLabel ? `${ariaLabel}: #${hexValue}` : undefined}
+          >
+            {/* Colour over a checkerboard, so a transparent or translucent colour reads as such. */}
+            <span
+              aria-hidden="true"
+              className="absolute inset-0"
+              style={{ backgroundColor: '#' + hexValue, opacity: onChangeOpacity ? opacityPct / 100 : 1 }}
+            />
+            <input
+              ref={colorInputRef}
+              type="color"
+              value={'#' + hexValue}
+              onChange={(e) => onChangeColor(e.target.value)}
+              className="absolute inset-0 opacity-0 cursor-pointer pointer-events-none"
+              tabIndex={-1}
+            />
+          </Button>
+        </SimpleTooltip>
 
         {/* Hex Text Input */}
         <input
@@ -139,7 +144,7 @@ export function FigmaColorPill({
         {onChangeOpacity && (
           <>
             {/* Vertical Divider */}
-            <span className="mx-1 h-3.5 w-px shrink-0 bg-border/60" aria-hidden="true" />
+            <Separator orientation="vertical" className="mx-1 h-3.5 bg-border/60" />
 
             {/* Opacity % */}
             <div className="ml-auto flex shrink-0 items-center">
@@ -159,7 +164,11 @@ export function FigmaColorPill({
 
       {/* Visibility Toggle Button */}
       {onToggleHidden && (
-        <FigmaIconButton title={hidden ? 'Show' : 'Hide'} onClick={onToggleHidden} className="h-7.5 w-7">
+        <FigmaIconButton
+          title={hidden ? t('designer.inspector.fields.showPaint') : t('designer.inspector.fields.hidePaint')}
+          onClick={onToggleHidden}
+          className="h-7.5 w-7"
+        >
           {hidden ? (
             <svg
               width="13"
@@ -197,7 +206,7 @@ export function FigmaColorPill({
 
       {/* Remove Button */}
       {onRemove && (
-        <FigmaIconButton title="Remove" onClick={onRemove} className="h-7.5 w-7">
+        <FigmaIconButton title={t('designer.inspector.fields.removePaint')} onClick={onRemove} className="h-7.5 w-7">
           <svg
             width="13"
             height="13"

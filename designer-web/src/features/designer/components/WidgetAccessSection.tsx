@@ -2,6 +2,7 @@ import { ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
+import { Label } from '@/common/components/ui/label'
 import { useRuntimeRoles } from '@/features/runtime/hooks/useRuntimeAdmin'
 import { clearWidgetRoles, toggleWidgetRole, widgetAllowedRoleIds } from '@/features/runtime/utils/widget-access.utils'
 import type { DesignerWidget, WidgetConfig } from '@/features/widgets/types'
@@ -94,10 +95,13 @@ export function WidgetAccessSection({
                       onConfigChange(toggleWidgetRole(widget.config, roleIds, role.id, value === true))
                     }
                   />
-                  <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-xs">
+                  <Label
+                    htmlFor={id}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-xs font-normal text-inherit"
+                  >
                     <span className="truncate">{role.name}</span>
                     <span className="font-mono text-3xs text-muted-foreground">{role.code}</span>
-                  </label>
+                  </Label>
                 </li>
               )
             })}

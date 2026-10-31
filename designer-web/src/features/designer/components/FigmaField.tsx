@@ -2,6 +2,7 @@ import * as React from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 
 /** Number of decimal places of a finite number (handles `1e-7` notation). */
@@ -218,20 +219,21 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
         )}
       >
         {prefix && (
-          <span
-            aria-hidden="true"
-            title={disabled ? undefined : t('designer.inspector.fields.scrubHint')}
-            onPointerDown={startScrub}
-            onPointerMove={moveScrub}
-            onPointerUp={endScrub}
-            onPointerCancel={endScrub}
-            className={cn(
-              'mr-1.5 flex h-full shrink-0 touch-none select-none items-center font-mono text-2xs font-semibold text-muted-foreground',
-              !disabled && 'cursor-ew-resize hover:text-foreground',
-            )}
-          >
-            {prefix}
-          </span>
+          <SimpleTooltip content={disabled ? undefined : t('designer.inspector.fields.scrubHint')}>
+            <span
+              aria-hidden="true"
+              onPointerDown={startScrub}
+              onPointerMove={moveScrub}
+              onPointerUp={endScrub}
+              onPointerCancel={endScrub}
+              className={cn(
+                'mr-1.5 flex h-full shrink-0 touch-none select-none items-center font-mono text-2xs font-semibold text-muted-foreground',
+                !disabled && 'cursor-ew-resize hover:text-foreground',
+              )}
+            >
+              {prefix}
+            </span>
+          </SimpleTooltip>
         )}
         <input
           ref={inputRef}
@@ -307,8 +309,9 @@ export interface FigmaIconButtonProps extends React.ButtonHTMLAttributes<HTMLBut
  * Compact Figma-styled icon button for alignment, rotate, flip, and constraints.
  */
 export const FigmaIconButton = React.forwardRef<HTMLButtonElement, FigmaIconButtonProps>(
-  ({ className, active, disabled, children, ...props }, ref) => {
-    return (
+  ({ className, active, disabled, children, title, ...props }, ref) => {
+    // `title` becomes a tooltip (and the accessible name when none is given).
+    const button = (
       <Button
         ref={ref}
         type="button"
@@ -321,11 +324,13 @@ export const FigmaIconButton = React.forwardRef<HTMLButtonElement, FigmaIconButt
           active && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary font-semibold',
           className,
         )}
+        aria-label={props['aria-label'] ?? title}
         {...props}
       >
         {children}
       </Button>
     )
+    return <SimpleTooltip content={title}>{button}</SimpleTooltip>
   },
 )
 FigmaIconButton.displayName = 'FigmaIconButton'

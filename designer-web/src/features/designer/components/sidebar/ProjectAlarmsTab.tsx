@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { BellRing, CheckCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
+import { Badge } from '@/common/components/ui/badge'
+import { Button, buttonVariants } from '@/common/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
 import { PRIORITY_COLORS } from '@/features/monitoring/constants/alarm-colors.constants'
 import {
   MonitoringSourceContext,
@@ -27,9 +29,14 @@ export function ProjectAlarmsTab({
   )
 }
 
+const VIEWS = ['active', 'history'] as const
+type AlarmView = (typeof VIEWS)[number]
+
+const isAlarmView = (value: string): value is AlarmView => (VIEWS as readonly string[]).includes(value)
+
 function AlarmsPanel({ projectId, canAcknowledge }: { projectId?: string; canAcknowledge: boolean }) {
   const { t } = useTranslation()
-  const [view, setView] = useState<'active' | 'history'>('active')
+  const [view, setView] = useState<AlarmView>('active')
   const query = useAlarmEvents(
     projectId,
     { view, limit: view === 'active' ? 500 : 300 },
@@ -55,71 +62,71 @@ function AlarmsPanel({ projectId, canAcknowledge }: { projectId?: string; canAck
           {t('designer.alarmsTab.acknowledgeAll')}
         </Button>
       </div>
-      <div className="flex gap-1 border-b border-border px-3 py-1.5" role="tablist">
-        {(['active', 'history'] as const).map((item) => (
-          <Button
-            key={item}
-            type="button"
-            role="tab"
-            aria-selected={view === item}
-            size="xs"
-            variant={view === item ? 'secondary' : 'ghost'}
-            onClick={() => setView(item)}
-          >
-            {t(`designer.alarmsTab.views.${item}`)}
-          </Button>
-        ))}
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-2 text-xs">
-        {query.error ? (
-          <p role="alert" className="p-3 text-destructive">
-            {getErrorMessage(query.error, t('widgets.serverAlarms.loadError'))}
-          </p>
-        ) : rows.length === 0 ? (
-          <div className="grid h-full place-items-center p-6 text-center text-muted-foreground">
-            <div>
-              <BellRing className="mx-auto mb-2" size={22} aria-hidden="true" />
-              <p>{query.isLoading ? t('designer.alarmsTab.loading') : t('widgets.serverAlarms.empty')}</p>
-              <p className="mt-1 text-2xs">{t('designer.alarmsTab.hint')}</p>
+      <Tabs value={view} onValueChange={(next) => isAlarmView(next) && setView(next)} className="min-h-0 flex-1">
+        <TabsList className="gap-1 border-b border-border px-3 py-1.5">
+          {VIEWS.map((item) => (
+            <TabsTrigger
+              key={item}
+              value={item}
+              className={buttonVariants({ size: 'xs', variant: view === item ? 'secondary' : 'ghost' })}
+            >
+              {t(`designer.alarmsTab.views.${item}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {/* Both views share one list; the panel follows the selected tab. */}
+        <TabsContent value={view} className="min-h-0 flex-1 overflow-y-auto p-2 text-xs">
+          {query.error ? (
+            <p role="alert" className="p-3 text-destructive">
+              {getErrorMessage(query.error, t('widgets.serverAlarms.loadError'))}
+            </p>
+          ) : rows.length === 0 ? (
+            <div className="grid h-full place-items-center p-6 text-center text-muted-foreground">
+              <div>
+                <BellRing className="mx-auto mb-2" size={22} aria-hidden="true" />
+                <p>{query.isLoading ? t('designer.alarmsTab.loading') : t('widgets.serverAlarms.empty')}</p>
+                <p className="mt-1 text-2xs">{t('designer.alarmsTab.hint')}</p>
+              </div>
             </div>
-          </div>
-        ) : (
-          <ul className="space-y-1.5">
-            {rows.map((row) => (
-              <li
-                key={row.id}
-                className={cn('rounded-md border border-border p-2', row.state === 'ACTIVE' && 'border-l-4')}
-                style={row.state === 'ACTIVE' ? { borderLeftColor: PRIORITY_COLORS[row.priority] } : undefined}
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className="rounded px-1.5 text-3xs font-semibold text-primary-foreground"
-                    style={{ backgroundColor: PRIORITY_COLORS[row.priority] ?? PRIORITY_COLORS[2] }}
-                  >
-                    {t(`widgets.serverAlarms.priorities.${row.priority}`)}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate font-medium">{row.message}</span>
-                  {canAcknowledge && !row.ackedAt && (
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      className="h-6 px-2 text-3xs"
-                      onClick={() => ack.mutate([row.id])}
+          ) : (
+            <ul className="space-y-1.5">
+              {rows.map((row) => (
+                <li
+                  key={row.id}
+                  className={cn('rounded-md border border-border p-2', row.state === 'ACTIVE' && 'border-l-4')}
+                  style={row.state === 'ACTIVE' ? { borderLeftColor: PRIORITY_COLORS[row.priority] } : undefined}
+                >
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      size="sm"
+                      className="shrink-0 font-semibold"
+                      style={{ backgroundColor: PRIORITY_COLORS[row.priority] ?? PRIORITY_COLORS[2] }}
                     >
-                      {t('widgets.serverAlarms.ack')}
-                    </Button>
-                  )}
-                </div>
-                <p className="mt-1 text-2xs text-muted-foreground">
-                  <span className="font-mono">{row.tagName}</span> · {new Date(row.raisedAt).toLocaleString()} ·{' '}
-                  {t(`widgets.serverAlarms.states.${row.state}`)}
-                  {row.ackedAt && ` · ${row.ackedBy ?? ''}`}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+                      {t(`widgets.serverAlarms.priorities.${row.priority}`)}
+                    </Badge>
+                    <span className="min-w-0 flex-1 truncate font-medium">{row.message}</span>
+                    {canAcknowledge && !row.ackedAt && (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        className="h-6 px-2 text-3xs"
+                        onClick={() => ack.mutate([row.id])}
+                      >
+                        {t('widgets.serverAlarms.ack')}
+                      </Button>
+                    )}
+                  </div>
+                  <p className="mt-1 text-2xs text-muted-foreground">
+                    <span className="font-mono">{row.tagName}</span> · {new Date(row.raisedAt).toLocaleString()} ·{' '}
+                    {t(`widgets.serverAlarms.states.${row.state}`)}
+                    {row.ackedAt && ` · ${row.ackedBy ?? ''}`}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

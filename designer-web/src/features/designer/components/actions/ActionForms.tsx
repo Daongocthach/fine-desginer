@@ -6,6 +6,7 @@ import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Label } from '@/common/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { CodeAsset } from '@/features/project-code/types'
 import { parseScriptExports } from '@/features/project-code/utils/script-exports'
 import type { WidgetAction } from '@/features/widgets/types'
@@ -264,17 +265,20 @@ export function RunScriptActionForm({
             </SelectContent>
           </Select>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-sm"
-          disabled={!onOpenCode}
-          aria-label={t('scripts.actions.openCode')}
-          title={t('scripts.actions.openCode')}
-          onClick={() => onOpenCode?.(script?.id)}
-        >
-          <Code2 size={14} />
-        </Button>
+        <SimpleTooltip content={t('scripts.actions.openCode')}>
+          <span className="inline-flex">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              disabled={!onOpenCode}
+              aria-label={t('scripts.actions.openCode')}
+              onClick={() => onOpenCode?.(script?.id)}
+            >
+              <Code2 size={14} />
+            </Button>
+          </span>
+        </SimpleTooltip>
       </div>
       {scripts.length === 0 && <p className="text-2xs text-muted-foreground">{t('scripts.actions.noScripts')}</p>}
       {analysis?.syntaxError && (

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Download, RotateCcw, Unlink } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { GRID_PANEL_CARD_CLASS, GRID_SECTION_TITLE_CLASS } from '../../constants/table-grid.constants'
 import type { TableGridEditor } from '../../hooks/useTableGridEditor'
 import { ColorControl } from '../inspector/InspectorControls'
@@ -33,17 +34,18 @@ export function TableGridCellSection({ editor, projectId }: { editor: TableGridE
               className="min-w-0 flex-1"
               onChange={(tagId) => edits.bindFocused(tagId)}
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              disabled={!focusedBinding}
-              onClick={() => edits.unbindAt(focus.row, focus.column)}
-              aria-label={t('designer.tableGrid.unbind')}
-              title={t('designer.tableGrid.unbind')}
-            >
-              <Unlink size={13} />
-            </Button>
+            <SimpleTooltip content={t('designer.tableGrid.unbind')}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={!focusedBinding}
+                onClick={() => edits.unbindAt(focus.row, focus.column)}
+                aria-label={t('designer.tableGrid.unbind')}
+              >
+                <Unlink size={13} />
+              </Button>
+            </SimpleTooltip>
           </div>
         ) : (
           <Button

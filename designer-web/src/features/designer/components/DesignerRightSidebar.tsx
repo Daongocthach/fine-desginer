@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { PanelRightClose } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
 import { FOCUS_CHART_SERIES_EVENT } from '@/features/widgets/utils/chart-series.utils'
@@ -70,17 +71,18 @@ export function DesignerRightSidebar({
   }
   return (
     <aside className="relative flex h-full w-full flex-col border-l border-border bg-background">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={onClose}
-        className="absolute right-full top-1 z-30 h-9 w-7 max-md:hidden rounded-none rounded-l-md border border-r-0 border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground"
-        aria-label={t('designer.rightSidebar.close')}
-        title={t('designer.rightSidebar.close')}
-      >
-        <PanelRightClose size={15} />
-      </Button>
+      <SimpleTooltip content={t('designer.rightSidebar.close')}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          className="absolute right-full top-1 z-30 h-9 w-7 max-md:hidden rounded-none rounded-l-md border border-r-0 border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground"
+          aria-label={t('designer.rightSidebar.close')}
+        >
+          <PanelRightClose size={15} />
+        </Button>
+      </SimpleTooltip>
       <InspectorSectionsContext.Provider value={sections}>
         <Tabs
           value={effectiveTab}
@@ -96,14 +98,14 @@ export function DesignerRightSidebar({
               )}
             >
               {tabOrder.map((id) => (
-                <TabsTrigger
-                  key={id}
-                  value={id}
-                  title={labels[id]}
-                  className="relative h-full w-full rounded-none border-b-2 border-transparent px-2 py-0 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-none bg-transparent"
-                >
-                  {labels[id]}
-                </TabsTrigger>
+                <SimpleTooltip key={id} content={labels[id]}>
+                  <TabsTrigger
+                    value={id}
+                    className="relative h-full w-full rounded-none border-b-2 border-transparent px-2 py-0 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-none bg-transparent"
+                  >
+                    {labels[id]}
+                  </TabsTrigger>
+                </SimpleTooltip>
               ))}
             </TabsList>
           </div>

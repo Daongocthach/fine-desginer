@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 
 /** Drag on the handle (px) that counts as a swipe rather than a tap. */
@@ -67,56 +68,58 @@ export function DesignerBottomSheet({
     >
       <div className={cn('flex shrink-0 items-center gap-1 px-1.5 pt-1', !toolbar && 'border-b border-border pb-1')}>
         <span className="w-8 shrink-0" aria-hidden="true" />
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-7 min-w-0 flex-1 touch-none"
-          aria-label={expanded ? t('designer.mobile.collapseSheet') : t('designer.mobile.expandSheet')}
-          title={expanded ? t('designer.mobile.collapseSheet') : t('designer.mobile.expandSheet')}
-          aria-expanded={expanded}
-          onPointerDown={(event) => {
-            draggedRef.current = false
-            dragRef.current = { pointerId: event.pointerId, startY: event.clientY, moved: false }
-            event.currentTarget.setPointerCapture(event.pointerId)
-          }}
-          onPointerMove={(event) => {
-            const drag = dragRef.current
-            if (!drag || drag.pointerId !== event.pointerId) return
-            const offset = event.clientY - drag.startY
-            if (!drag.moved && Math.abs(offset) < TAP_SLOP) return
-            drag.moved = true
-            setDragOffset(offset)
-          }}
-          onPointerUp={(event) => {
-            const drag = dragRef.current
-            if (!drag || drag.pointerId !== event.pointerId) return
-            draggedRef.current = drag.moved
-            finishDrag(drag.moved ? event.clientY - drag.startY : 0)
-          }}
-          onPointerCancel={() => finishDrag(0)}
-          onClick={() => {
-            // A drag also ends in a click; only a tap (or the keyboard) toggles the height.
-            if (draggedRef.current) {
+        <SimpleTooltip content={expanded ? t('designer.mobile.collapseSheet') : t('designer.mobile.expandSheet')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 min-w-0 flex-1 touch-none"
+            aria-label={expanded ? t('designer.mobile.collapseSheet') : t('designer.mobile.expandSheet')}
+            aria-expanded={expanded}
+            onPointerDown={(event) => {
               draggedRef.current = false
-              return
-            }
-            onExpandedChange(!expanded)
-          }}
-        >
-          <span className="h-1.5 w-10 rounded-full bg-muted-foreground/40" aria-hidden="true" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-7 w-8 shrink-0 text-muted-foreground"
-          onClick={onClose}
-          aria-label={t('common.close')}
-          title={t('common.close')}
-        >
-          <X size={16} />
-        </Button>
+              dragRef.current = { pointerId: event.pointerId, startY: event.clientY, moved: false }
+              event.currentTarget.setPointerCapture(event.pointerId)
+            }}
+            onPointerMove={(event) => {
+              const drag = dragRef.current
+              if (!drag || drag.pointerId !== event.pointerId) return
+              const offset = event.clientY - drag.startY
+              if (!drag.moved && Math.abs(offset) < TAP_SLOP) return
+              drag.moved = true
+              setDragOffset(offset)
+            }}
+            onPointerUp={(event) => {
+              const drag = dragRef.current
+              if (!drag || drag.pointerId !== event.pointerId) return
+              draggedRef.current = drag.moved
+              finishDrag(drag.moved ? event.clientY - drag.startY : 0)
+            }}
+            onPointerCancel={() => finishDrag(0)}
+            onClick={() => {
+              // A drag also ends in a click; only a tap (or the keyboard) toggles the height.
+              if (draggedRef.current) {
+                draggedRef.current = false
+                return
+              }
+              onExpandedChange(!expanded)
+            }}
+          >
+            <span className="h-1.5 w-10 rounded-full bg-muted-foreground/40" aria-hidden="true" />
+          </Button>
+        </SimpleTooltip>
+        <SimpleTooltip content={t('common.close')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-8 shrink-0 text-muted-foreground"
+            onClick={onClose}
+            aria-label={t('common.close')}
+          >
+            <X size={16} />
+          </Button>
+        </SimpleTooltip>
       </div>
       {toolbar && <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border px-2">{toolbar}</div>}
       <div className="min-h-0 flex-1 overflow-hidden">{children}</div>

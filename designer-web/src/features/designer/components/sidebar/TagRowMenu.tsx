@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { BellRing, Copy, ListTree, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,18 +38,19 @@ export function TagRowMenu({
   const { t } = useTranslation()
   return (
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          className="text-muted-foreground hover:text-foreground"
-          aria-label={t('designer.dataTab.tagActions', { name })}
-          title={t('designer.dataTab.tagActions', { name })}
-        >
-          <MoreHorizontal aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
+      <SimpleTooltip content={t('designer.dataTab.tagActions', { name })}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="text-muted-foreground hover:text-foreground"
+            aria-label={t('designer.dataTab.tagActions', { name })}
+          >
+            <MoreHorizontal aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+      </SimpleTooltip>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={onMonitor}>
           <BellRing aria-hidden="true" />

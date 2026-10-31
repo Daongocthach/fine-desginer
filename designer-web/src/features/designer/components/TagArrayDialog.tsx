@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
+import { Label } from '@/common/components/ui/label'
 import { NumberInput } from '@/common/components/ui/number-input'
 import { Switch } from '@/common/components/ui/switch'
 import { toast } from '@/common/components/ui/sonner'
@@ -177,14 +178,14 @@ export function TagArrayDialog({ open, onOpenChange, projectId, template }: TagA
               <NumberInput label={t('designer.tagArray.gapY')} min={0} value={gapY} onValueChange={setGapY} unit="px" />
             </div>
             {source?.origin && (
-              <label className="flex items-center gap-2 text-sm">
+              <Label className="flex items-center gap-2 text-sm font-normal text-inherit">
                 <Switch
                   checked={replaceTemplate}
                   onCheckedChange={setReplaceTemplate}
                   aria-label={t('designer.tagArray.replaceTemplate')}
                 />
                 {t('designer.tagArray.replaceTemplate')}
-              </label>
+              </Label>
             )}
             <div className="space-y-1 text-xs" role="status">
               <p className="text-muted-foreground">

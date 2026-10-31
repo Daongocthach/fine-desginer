@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useProjectTags } from '@/features/tags/hooks'
 import type { DesignerWidget, WidgetBinding, WidgetBindingType, WidgetConfig } from '@/features/widgets/types'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
@@ -79,27 +80,30 @@ export function InlineTagBinding({
       >
         <div className="flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md border border-input/60 bg-field/40 px-2 text-xs">
           {!binding && fallback && <span className="truncate text-muted-foreground">{fallback}</span>}
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label={
-                missing
-                  ? t('designer.problems.missingTagNamed', { tag: tag?.name ?? binding?.tagId })
-                  : binding
-                    ? t('designer.inspector.token.boundTo', { property: label, tag: tag?.name ?? binding.tagId })
-                    : t('designer.inspector.token.bind', { property: label })
-              }
-              title={missing ? t('designer.problems.missingTagNamed', { tag: tag?.name ?? binding?.tagId }) : undefined}
-              className={cn(
-                TAG_TOKEN_CLASS_NAME,
-                'h-auto min-w-0 truncate p-0 hover:bg-transparent active:scale-100',
-                missing && 'text-destructive line-through decoration-destructive/70 hover:decoration-destructive',
-              )}
-            >
-              <span className="truncate">{tokenText}</span>
-            </Button>
-          </PopoverTrigger>
+          <SimpleTooltip
+            content={missing ? t('designer.problems.missingTagNamed', { tag: tag?.name ?? binding?.tagId }) : undefined}
+          >
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label={
+                  missing
+                    ? t('designer.problems.missingTagNamed', { tag: tag?.name ?? binding?.tagId })
+                    : binding
+                      ? t('designer.inspector.token.boundTo', { property: label, tag: tag?.name ?? binding.tagId })
+                      : t('designer.inspector.token.bind', { property: label })
+                }
+                className={cn(
+                  TAG_TOKEN_CLASS_NAME,
+                  'h-auto min-w-0 truncate p-0 hover:bg-transparent active:scale-100',
+                  missing && 'text-destructive line-through decoration-destructive/70 hover:decoration-destructive',
+                )}
+              >
+                <span className="truncate">{tokenText}</span>
+              </Button>
+            </PopoverTrigger>
+          </SimpleTooltip>
         </div>
         <PopoverContent className="w-72" side="left" align="start" aria-label={label}>
           {binding?.tagId && !searching ? (

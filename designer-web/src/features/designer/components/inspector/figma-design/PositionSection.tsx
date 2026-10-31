@@ -1,8 +1,9 @@
 import { FlipHorizontal, FlipVertical, RotateCw } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
-import { cn } from '@/utils/cn'
+import { Toggle } from '@/common/components/ui/toggle'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { FigmaNumberField } from '../../FigmaField'
 import { usePositionSection } from '../../../hooks/usePositionSection'
 import type { LayoutAnchorX, LayoutAnchorY } from '../../../types/auto-layout.types'
@@ -19,11 +20,22 @@ import {
 } from '../FigmaInspectorIcons'
 import type { AlignMode, PositionSectionProps } from './figma-design.types'
 
-const toggleClass = (active: boolean) =>
-  cn(
-    'h-7 flex-1 rounded-md px-0 text-muted-foreground',
-    active && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary',
+const TOOL_CLASS = 'h-7 w-full min-w-0 rounded-md px-0 text-muted-foreground'
+const FLIP_TOGGLE_CLASS = `${TOOL_CLASS} data-[state=on]:bg-primary/10 data-[state=on]:text-primary data-[state=on]:hover:bg-primary/15 data-[state=on]:hover:text-primary`
+
+/**
+ * Tooltip of a control that may be disabled: the hint sits on a wrapper,
+ * which takes the focus only while the control cannot.
+ */
+function ControlHint({ hint, disabled, children }: { hint: string; disabled: boolean; children: ReactElement }) {
+  return (
+    <SimpleTooltip content={hint}>
+      <span tabIndex={disabled ? 0 : undefined} className="flex min-w-0 flex-1">
+        {children}
+      </span>
+    </SimpleTooltip>
   )
+}
 
 /**
  * Position of a widget: align it within its parent (or the screen), X/Y in
@@ -38,6 +50,7 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
     onChange,
     onConfigChange,
   )
+  const locked = widget.locked === true
   const alignButtons: Array<{ mode: AlignMode; label: string; icon: ReactNode }> = [
     { mode: 'left', label: t('designer.properties.alignLeft'), icon: <AlignLeftIcon /> },
     { mode: 'hcenter', label: t('designer.properties.alignCenterHorizontal'), icon: <AlignCenterHIcon /> },
@@ -59,19 +72,19 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
         </span>
         <div className="grid grid-cols-6 gap-0.5 rounded-lg border border-input/70 bg-field/40 p-0.5">
           {alignButtons.map((item) => (
-            <Button
-              key={item.mode}
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              disabled={fixed}
-              onClick={() => align(item.mode)}
-              title={item.label}
-              aria-label={item.label}
-              className="h-7 w-full text-muted-foreground"
-            >
-              {item.icon}
-            </Button>
+            <ControlHint key={item.mode} hint={item.label} disabled={fixed}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={fixed}
+                onClick={() => align(item.mode)}
+                aria-label={item.label}
+                className="h-7 w-full text-muted-foreground"
+              >
+                {item.icon}
+              </Button>
+            </ControlHint>
           ))}
         </div>
       </div>
@@ -147,46 +160,45 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
             onChange={(rotation) => onChange({ rotation })}
           />
           <div className="flex h-8.5 items-center gap-0.5 rounded-lg border border-input/70 bg-field/40 p-0.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              disabled={widget.locked === true}
-              onClick={() => onChange({ rotation: ((widget.rotation || 0) + 90) % 360 })}
-              title={t('designer.properties.rotate90')}
-              aria-label={t('designer.properties.rotate90')}
-              className={toggleClass(false)}
-            >
-              <RotateCw size={13} />
-            </Button>
+            <ControlHint hint={t('designer.properties.rotate90')} disabled={locked}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={locked}
+                onClick={() => onChange({ rotation: ((widget.rotation || 0) + 90) % 360 })}
+                aria-label={t('designer.properties.rotate90')}
+                className={TOOL_CLASS}
+              >
+                <RotateCw size={13} />
+              </Button>
+            </ControlHint>
             {onConfigChange && (
               <>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  disabled={widget.locked === true}
-                  aria-pressed={flipX}
-                  onClick={() => onConfigChange({ flipX: !flipX })}
-                  title={t('designer.properties.flipHorizontal')}
-                  aria-label={t('designer.properties.flipHorizontal')}
-                  className={toggleClass(flipX)}
-                >
-                  <FlipHorizontal size={13} />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  disabled={widget.locked === true}
-                  aria-pressed={flipY}
-                  onClick={() => onConfigChange({ flipY: !flipY })}
-                  title={t('designer.properties.flipVertical')}
-                  aria-label={t('designer.properties.flipVertical')}
-                  className={toggleClass(flipY)}
-                >
-                  <FlipVertical size={13} />
-                </Button>
+                <ControlHint hint={t('designer.properties.flipHorizontal')} disabled={locked}>
+                  <Toggle
+                    size="xs"
+                    disabled={locked}
+                    pressed={flipX}
+                    onPressedChange={(next) => onConfigChange({ flipX: next })}
+                    aria-label={t('designer.properties.flipHorizontal')}
+                    className={FLIP_TOGGLE_CLASS}
+                  >
+                    <FlipHorizontal size={13} />
+                  </Toggle>
+                </ControlHint>
+                <ControlHint hint={t('designer.properties.flipVertical')} disabled={locked}>
+                  <Toggle
+                    size="xs"
+                    disabled={locked}
+                    pressed={flipY}
+                    onPressedChange={(next) => onConfigChange({ flipY: next })}
+                    aria-label={t('designer.properties.flipVertical')}
+                    className={FLIP_TOGGLE_CLASS}
+                  >
+                    <FlipVertical size={13} />
+                  </Toggle>
+                </ControlHint>
               </>
             )}
           </div>

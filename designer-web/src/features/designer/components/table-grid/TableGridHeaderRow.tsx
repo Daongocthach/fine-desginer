@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { defaultColumnAlign, tableCellKey } from '@/features/widgets/utils/tag-table.utils'
 import { cn } from '@/utils/cn'
 import { GRID_CELL_INPUT_CLASS } from '../../constants/table-grid.constants'
@@ -59,15 +60,16 @@ export function TableGridHeaderRow({ editor, view }: TableGridHeaderRowProps) {
               opacity: viewConfig.showColumnHeader === false ? 0.55 : undefined,
             }}
           >
-            <span
-              title={t('designer.tableGrid.dragColumn', { column: column.label })}
-              data-drag-grip="column"
-              onPointerDown={(event) => pointer.startReorder(event, 'column', columnIndex)}
-              className={cn(
-                'absolute left-0 top-0 z-10 h-1.5 w-full cursor-grab touch-none transition-colors hover:bg-primary/40 active:cursor-grabbing',
-                columnFocused && 'bg-primary/50',
-              )}
-            />
+            <SimpleTooltip content={t('designer.tableGrid.dragColumn', { column: column.label })}>
+              <span
+                data-drag-grip="column"
+                onPointerDown={(event) => pointer.startReorder(event, 'column', columnIndex)}
+                className={cn(
+                  'absolute left-0 top-0 z-10 h-1.5 w-full cursor-grab touch-none transition-colors hover:bg-primary/40 active:cursor-grabbing',
+                  columnFocused && 'bg-primary/50',
+                )}
+              />
+            </SimpleTooltip>
             <input
               id={inputId(-1, columnIndex)}
               value={column.label}
@@ -96,18 +98,19 @@ export function TableGridHeaderRow({ editor, view }: TableGridHeaderRowProps) {
           className="border p-0"
           style={{ borderColor: view.gridLinesColor, background: view.headerBackground }}
         >
-          <Button
-            type="button"
-            variant={null}
-            size={null}
-            onClick={() => edits.insertColumn(model.columns.length)}
-            aria-label={t('designer.tableGrid.addColumn')}
-            title={t('designer.tableGrid.addColumn')}
-            className="h-full w-full rounded-none opacity-50 transition-opacity hover:bg-primary/10 hover:text-primary hover:opacity-100"
-            style={{ color: view.headerColor }}
-          >
-            <Plus size={14} aria-hidden="true" />
-          </Button>
+          <SimpleTooltip content={t('designer.tableGrid.addColumn')}>
+            <Button
+              type="button"
+              variant={null}
+              size={null}
+              onClick={() => edits.insertColumn(model.columns.length)}
+              aria-label={t('designer.tableGrid.addColumn')}
+              className="h-full w-full rounded-none opacity-50 transition-opacity hover:bg-primary/10 hover:text-primary hover:opacity-100"
+              style={{ color: view.headerColor }}
+            >
+              <Plus size={14} aria-hidden="true" />
+            </Button>
+          </SimpleTooltip>
         </th>
       )}
     </tr>
