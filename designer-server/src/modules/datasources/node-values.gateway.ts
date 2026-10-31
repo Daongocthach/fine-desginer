@@ -1,7 +1,6 @@
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import {
-  HttpException,
   Injectable,
   Logger,
   OnApplicationBootstrap,
@@ -25,11 +24,19 @@ import {
   type OpcUaConnectionConfig,
   type OpcUaReadResult,
 } from './opc-ua-client.service';
-import type { OpcUaSubscription } from './opc-ua-subscription';
 import {
   TAG_WS_AUTH_TIMEOUT_MS,
   TAG_WS_REVALIDATE_MS,
 } from './tag-values.constants';
+import {
+  canBrowse,
+  Connection,
+  errorMessage,
+  JwtPayload,
+  rawText,
+  Watch,
+} from './node-values-protocol';
+export type { NodeValuesServerMessage } from './node-values-protocol';
 
 /** WebSocket path (below the global /api prefix); separate from the tag value socket. */
 export const NODE_VALUES_WS_PATH = '/api/datasource-nodes/ws';
@@ -37,8 +44,6 @@ export const NODE_VALUES_WS_PATH = '/api/datasource-nodes/ws';
 export const NODE_WS_CLOSE_UNAUTHORIZED = 4401;
 /** Close code when the user may not browse connections. */
 export const NODE_WS_CLOSE_FORBIDDEN = 4403;
-/** Permission needed, as for GET /projects/:projectId/datasources/:id/browse. */
-const REQUIRED_PERMISSION = 'designer.access';
 /** Changes are batched into one message this often. */
 const FLUSH_MS = 100;
 /** Without OPC UA subscriptions, watched nodes are read this often. */
@@ -46,62 +51,6 @@ const POLL_MS = 1_000;
 const HEARTBEAT_MS = 30_000;
 /** Watch messages are small (500 NodeIds); reject anything larger. */
 const MAX_PAYLOAD_BYTES = 256 * 1024;
-
-interface JwtPayload {
-  sub: string;
-  username: string;
-  role: string;
-  sid: string;
-  exp?: number;
-}
-
-export type NodeValuesServerMessage =
-  | { type: 'ready' }
-  | { type: 'values'; id: number; values: OpcUaReadResult[] }
-  | { type: 'error'; id?: number; code: string; message: string };
-
-/** The nodes one connection watches on one datasource. */
-class Watch {
-  nodeIds = new Set<string>();
-  subscription?: OpcUaSubscription;
-  pollTimer?: NodeJS.Timeout;
-  /** Last value sent per node while polling, to send changes only. */
-  lastSent = new Map<string, string>();
-  pending = new Map<string, OpcUaReadResult>();
-  flushTimer?: NodeJS.Timeout;
-  closed = false;
-
-  constructor(
-    readonly projectId: string,
-    readonly datasourceId: string,
-    readonly config: OpcUaConnectionConfig,
-    public id: number,
-  ) {}
-}
-
-class Connection {
-  user?: AuthUser;
-  payload?: JwtPayload;
-  alive = true;
-  watch?: Watch;
-  queue: Promise<void> = Promise.resolve();
-  authTimer?: NodeJS.Timeout;
-  expiryTimer?: NodeJS.Timeout;
-  revalidateTimer?: NodeJS.Timeout;
-
-  constructor(readonly socket: WebSocket) {}
-
-  send(message: NodeValuesServerMessage): void {
-    if (this.socket.readyState === WebSocket.OPEN)
-      this.socket.send(JSON.stringify(message));
-  }
-
-  clearTimers(): void {
-    clearTimeout(this.authTimer);
-    clearTimeout(this.expiryTimer);
-    clearInterval(this.revalidateTimer);
-  }
-}
 
 /**
  * Live values of raw OPC UA nodes for the connection browser:
@@ -566,35 +515,4 @@ export class NodeValuesGateway
       connection.socket.ping();
     }
   }
-}
-
-function canBrowse(user: AuthUser): boolean {
-  return (
-    user.role === Role.ADMIN ||
-    (user.permissions ?? []).includes(REQUIRED_PERMISSION)
-  );
-}
-
-function errorMessage(id: number, error: unknown): NodeValuesServerMessage {
-  if (error instanceof HttpException) {
-    const status = error.getStatus();
-    return {
-      type: 'error',
-      id,
-      code:
-        status === 404
-          ? 'NOT_FOUND'
-          : status === 400
-            ? 'BAD_REQUEST'
-            : 'UNAVAILABLE',
-      message: error.message,
-    };
-  }
-  return { type: 'error', id, code: 'INTERNAL', message: 'Request failed' };
-}
-
-function rawText(data: RawData): string {
-  if (Array.isArray(data)) return Buffer.concat(data).toString('utf8');
-  if (data instanceof ArrayBuffer) return Buffer.from(data).toString('utf8');
-  return data.toString('utf8');
 }

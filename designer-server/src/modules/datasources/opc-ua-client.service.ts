@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   BadGatewayException,
   BadRequestException,
@@ -11,14 +10,10 @@ import {
   ClientSession,
   DataType,
   MessageSecurityMode,
-  NodeClass,
   OPCUAClient,
   SecurityPolicy,
   UserIdentityInfo,
-  UserTokenType,
   resolveNodeId,
-  type DataValue,
-  type ReferenceDescription,
 } from 'node-opcua';
 import {
   OpcUaSubscription,
@@ -31,6 +26,12 @@ import {
   OPC_UA_PUBLISHING_INTERVAL_MS,
   OPC_UA_READ_CONCURRENCY,
 } from './tag-values.constants';
+import { OpcUaBrowser } from './opc-ua-browser';
+import {
+  parseOpcUaConnectionConfig,
+  poolKey,
+} from './opc-ua-connection-config';
+export { BROWSE_PAGE_DEFAULT, BROWSE_PAGE_MAX } from './opc-ua-browser';
 
 export interface OpcUaConnectionConfig {
   endpoint: string;
@@ -80,22 +81,6 @@ export interface OpcUaBrowsePage {
   loadedAt: number;
 }
 
-interface CachedChildren {
-  references: ReferenceDescription[];
-  truncated: boolean;
-  loadedAt: number;
-}
-
-/** Nodes per browse page by default, and at most. */
-export const BROWSE_PAGE_DEFAULT = 200;
-export const BROWSE_PAGE_MAX = 1_000;
-/** A browsed child list is reused for later pages this long. */
-const BROWSE_CACHE_TTL_MS = 60_000;
-/** Child lists kept at once (least recently used dropped first). */
-const BROWSE_CACHE_MAX_FOLDERS = 50;
-/** Children listed per parent node, at most. */
-const BROWSE_MAX_CHILDREN = 200_000;
-
 interface PooledSession {
   client: OPCUAClient;
   session: ClientSession;
@@ -120,14 +105,13 @@ export class OpcUaClientService implements OnModuleDestroy {
   private readonly idleTimeoutMs = 10 * 60_000;
   private readonly pool = new Map<string, Promise<PooledSession>>();
   private readonly readLimits = new WeakMap<ClientSession, Promise<number>>();
-  /** Child lists of browsed nodes, per connection and parent (see browsePage). */
-  private readonly browseCache = new Map<
-    string,
-    { children: Promise<CachedChildren>; loadedAt: number; expiresAt: number }
-  >();
   private readonly idleTimer = setInterval(
     () => this.closeIdleSessions(),
     60_000,
+  );
+  private readonly browser = new OpcUaBrowser(
+    (config, operation) => this.withSession(config, operation),
+    (session) => this.nodesPerRead(session),
   );
 
   constructor(private readonly config: ConfigService) {
@@ -135,36 +119,7 @@ export class OpcUaClientService implements OnModuleDestroy {
   }
 
   parseConfig(raw: unknown): OpcUaConnectionConfig {
-    const config = this.objectValue(raw);
-    const endpoint = this.stringValue(config.endpoint ?? config.endpointUrl);
-    if (!endpoint) {
-      throw new BadRequestException(
-        'OPC UA datasource config.endpoint must be an opc.tcp:// URL',
-      );
-    }
-    this.assertEndpointAllowed(endpoint);
-
-    const securityMode = this.securityMode(
-      this.stringValue(config.securityMode ?? config.security_mode) ?? 'None',
-    );
-    const securityPolicy = this.securityPolicy(
-      this.stringValue(config.securityPolicy ?? config.security_policy) ??
-        'None',
-    );
-    const configuredTimeout = Number(
-      config.connectionTimeoutMs ?? config.connection_timeout_ms ?? 5000,
-    );
-    const connectionTimeoutMs = Number.isFinite(configuredTimeout)
-      ? Math.min(Math.max(configuredTimeout, 1000), 60_000)
-      : 5000;
-
-    return {
-      endpoint,
-      securityMode,
-      securityPolicy,
-      connectionTimeoutMs,
-      userIdentity: this.userIdentity(config),
-    };
+    return parseOpcUaConnectionConfig(this.config, raw);
   }
 
   async testConnection(config: OpcUaConnectionConfig): Promise<void> {
@@ -307,7 +262,7 @@ export class OpcUaClientService implements OnModuleDestroy {
     config: OpcUaConnectionConfig,
     handlers: OpcUaSubscriptionHandlers,
   ): Promise<OpcUaSubscription> {
-    const key = this.poolKey(config);
+    const key = poolKey(config);
     let entry: PooledSession;
     try {
       entry = await this.acquire(key, config);
@@ -394,79 +349,12 @@ export class OpcUaClientService implements OnModuleDestroy {
       .catch(() => fallback);
   }
 
-  async browse(
+  browse(
     config: OpcUaConnectionConfig,
     parentNodeId = 'ns=0;i=85',
     recursive = false,
-  ): Promise<OpcUaBrowseResult> {
-    try {
-      resolveNodeId(parentNodeId);
-    } catch {
-      throw new BadRequestException(`Invalid OPC UA NodeId: ${parentNodeId}`);
-    }
-
-    const maxNodes = 500;
-    const maxDepth = 20;
-    return this.withSession(config, async (session) => {
-      const collected: Array<{
-        reference: ReferenceDescription;
-        path: string[];
-      }> = [];
-      const seenNodes = new Set<string>();
-      const seenParents = new Set<string>([parentNodeId]);
-      const queue: Array<{ nodeId: string; path: string[]; depth: number }> = [
-        { nodeId: parentNodeId, path: [], depth: 0 },
-      ];
-      let truncated = false;
-
-      while (queue.length > 0 && collected.length < maxNodes) {
-        const current = queue.shift()!;
-        let result = await session.browse(current.nodeId);
-
-        while (true) {
-          for (const reference of result.references ?? []) {
-            const nodeId = reference.nodeId.toString();
-            if (seenNodes.has(nodeId)) continue;
-            if (collected.length >= maxNodes) {
-              truncated = true;
-              break;
-            }
-
-            seenNodes.add(nodeId);
-            const label =
-              reference.displayName.text ?? reference.browseName.name ?? nodeId;
-            const path = [...current.path, label];
-            collected.push({ reference, path });
-
-            const browseable =
-              reference.nodeClass === NodeClass.Object ||
-              reference.nodeClass === NodeClass.View;
-            if (recursive && browseable && !seenParents.has(nodeId)) {
-              if (current.depth + 1 < maxDepth) {
-                seenParents.add(nodeId);
-                queue.push({ nodeId, path, depth: current.depth + 1 });
-              } else {
-                truncated = true;
-              }
-            }
-          }
-
-          if (!result.continuationPoint?.length) break;
-          if (collected.length >= maxNodes) {
-            await session.browseNext(result.continuationPoint, true);
-            truncated = true;
-            break;
-          }
-          result = await session.browseNext(result.continuationPoint, false);
-        }
-
-        if (!recursive) break;
-      }
-
-      if (queue.length > 0) truncated = true;
-
-      return { truncated, nodes: await this.describeNodes(session, collected) };
-    });
+  ) {
+    return this.browser.browse(config, parentNodeId, recursive);
   }
 
   /**
@@ -477,220 +365,12 @@ export class OpcUaClientService implements OnModuleDestroy {
    * Data type and access level are read only for the nodes of the page.
    * `fresherThan` (epoch ms) re-browses when the cached list is older.
    */
-  async browsePage(
+  browsePage(
     config: OpcUaConnectionConfig,
     parentNodeId: string,
-    { offset = 0, limit = BROWSE_PAGE_DEFAULT, fresherThan = 0 } = {},
-  ): Promise<OpcUaBrowsePage> {
-    try {
-      resolveNodeId(parentNodeId);
-    } catch {
-      throw new BadRequestException(`Invalid OPC UA NodeId: ${parentNodeId}`);
-    }
-    const pageSize = Math.min(BROWSE_PAGE_MAX, Math.max(1, limit));
-    return this.withSession(config, async (session) => {
-      const children = await this.cachedChildren(
-        session,
-        `${this.poolKey(config)}|${parentNodeId}`,
-        parentNodeId,
-        fresherThan,
-      );
-      const start = Math.min(Math.max(0, offset), children.references.length);
-      const end = Math.min(start + pageSize, children.references.length);
-      const page = children.references.slice(start, end).map((reference) => ({
-        reference,
-        path: [this.referenceLabel(reference)],
-      }));
-      return {
-        nodes: await this.describeNodes(session, page),
-        offset: start,
-        total: children.references.length,
-        nextOffset: end < children.references.length ? end : null,
-        truncated: children.truncated,
-        loadedAt: children.loadedAt,
-      };
-    });
-  }
-
-  /** Every direct child reference of a node, from the cache when recent enough. */
-  private cachedChildren(
-    session: ClientSession,
-    key: string,
-    parentNodeId: string,
-    fresherThan: number,
-  ): Promise<CachedChildren> {
-    const now = Date.now();
-    for (const [cachedKey, entry] of this.browseCache)
-      if (entry.expiresAt <= now) this.browseCache.delete(cachedKey);
-    const cached = this.browseCache.get(key);
-    if (cached && cached.loadedAt >= fresherThan) {
-      // Refresh recency so the LRU bound drops the folders nobody looks at.
-      this.browseCache.delete(key);
-      this.browseCache.set(key, cached);
-      return cached.children;
-    }
-
-    const loadedAt = Date.now();
-    const children = this.browseAllChildren(session, parentNodeId).then(
-      (references) => ({ ...references, loadedAt }),
-    );
-    this.browseCache.set(key, {
-      children,
-      loadedAt,
-      expiresAt: loadedAt + BROWSE_CACHE_TTL_MS,
-    });
-    while (this.browseCache.size > BROWSE_CACHE_MAX_FOLDERS)
-      this.browseCache.delete(this.browseCache.keys().next().value!);
-    // A failed browse is not cached.
-    children.catch(() => {
-      if (this.browseCache.get(key)?.children === children)
-        this.browseCache.delete(key);
-    });
-    return children;
-  }
-
-  private async browseAllChildren(
-    session: ClientSession,
-    parentNodeId: string,
-  ): Promise<{ references: ReferenceDescription[]; truncated: boolean }> {
-    const references: ReferenceDescription[] = [];
-    const seen = new Set<string>();
-    let result = await session.browse(parentNodeId);
-    while (true) {
-      for (const reference of result.references ?? []) {
-        const nodeId = reference.nodeId.toString();
-        if (seen.has(nodeId)) continue;
-        seen.add(nodeId);
-        references.push(reference);
-      }
-      if (!result.continuationPoint?.length)
-        return { references, truncated: false };
-      if (references.length >= BROWSE_MAX_CHILDREN) {
-        await session.browseNext(result.continuationPoint, true);
-        return { references, truncated: true };
-      }
-      result = await session.browseNext(result.continuationPoint, false);
-    }
-  }
-
-  private referenceLabel(reference: ReferenceDescription): string {
-    return (
-      reference.displayName.text ??
-      reference.browseName.name ??
-      reference.nodeId.toString()
-    );
-  }
-
-  /** Browse nodes with data type and access level of their variables. */
-  private async describeNodes(
-    session: ClientSession,
-    collected: Array<{ reference: ReferenceDescription; path: string[] }>,
-  ): Promise<OpcUaBrowseNode[]> {
-    const variableIndexes = collected
-      .map(({ reference }, index) =>
-        reference.nodeClass === NodeClass.Variable ? index : -1,
-      )
-      .filter((index) => index >= 0);
-    const toRead = variableIndexes.flatMap((index) => [
-      {
-        nodeId: collected[index].reference.nodeId,
-        attributeId: AttributeIds.DataType,
-      },
-      {
-        nodeId: collected[index].reference.nodeId,
-        attributeId: AttributeIds.UserAccessLevel,
-      },
-      {
-        nodeId: collected[index].reference.nodeId,
-        attributeId: AttributeIds.AccessLevel,
-      },
-    ]);
-    // In chunks the server accepts (a 1000-node page needs 3000 attributes).
-    const attributes: DataValue[] = [];
-    if (toRead.length) {
-      const chunkSize = await this.nodesPerRead(session);
-      for (let start = 0; start < toRead.length; start += chunkSize)
-        attributes.push(
-          ...(await session.read(toRead.slice(start, start + chunkSize))),
-        );
-    }
-    const variableAttributes = new Map<
-      number,
-      { dataTypeNodeId: string | null; accessLevel: number | null }
-    >();
-    variableIndexes.forEach((nodeIndex, attributeIndex) => {
-      const dataType = attributes[attributeIndex * 3];
-      const userAccess = attributes[attributeIndex * 3 + 1];
-      const access = attributes[attributeIndex * 3 + 2];
-      const userAccessLevel =
-        userAccess?.statusCode.isGood() &&
-        typeof userAccess.value?.value === 'number'
-          ? userAccess.value.value
-          : null;
-      const accessLevel =
-        access?.statusCode.isGood() && typeof access.value?.value === 'number'
-          ? access.value.value
-          : null;
-      variableAttributes.set(nodeIndex, {
-        dataTypeNodeId: dataType?.statusCode.isGood()
-          ? String(dataType.value?.value)
-          : null,
-        accessLevel: userAccessLevel ?? accessLevel,
-      });
-    });
-
-    return collected.map(({ reference, path }, index) => {
-      const variable = variableAttributes.get(index);
-      const accessLevel = variable?.accessLevel ?? null;
-      return {
-        nodeId: reference.nodeId.toString(),
-        browseName: reference.browseName.toString(),
-        displayName:
-          reference.displayName.text ?? reference.browseName.name ?? '',
-        nodeClass:
-          NodeClass[reference.nodeClass] ?? String(reference.nodeClass),
-        dataType: this.dataTypeName(variable?.dataTypeNodeId),
-        dataTypeNodeId: variable?.dataTypeNodeId ?? null,
-        accessLevel,
-        readable: accessLevel !== null && (accessLevel & 1) === 1,
-        writable: accessLevel !== null && (accessLevel & 2) === 2,
-        hasChildren:
-          reference.nodeClass === NodeClass.Object ||
-          reference.nodeClass === NodeClass.View,
-        path,
-      };
-    });
-  }
-
-  private dataTypeName(nodeId?: string | null): string | null {
-    if (!nodeId) return null;
-    const match = /^ns=0;i=(\d+)$/.exec(nodeId);
-    if (!match) return 'CUSTOM';
-    const standardTypes: Record<number, string> = {
-      1: 'BOOLEAN',
-      2: 'SBYTE',
-      3: 'BYTE',
-      4: 'INT16',
-      5: 'UINT16',
-      6: 'INT32',
-      7: 'UINT32',
-      8: 'INT64',
-      9: 'UINT64',
-      10: 'FLOAT',
-      11: 'DOUBLE',
-      12: 'STRING',
-      13: 'DATETIME',
-      14: 'GUID',
-      15: 'BYTESTRING',
-      17: 'NODEID',
-      19: 'STATUSCODE',
-      20: 'QUALIFIEDNAME',
-      21: 'LOCALIZEDTEXT',
-      22: 'EXTENSIONOBJECT',
-      23: 'DATAVALUE',
-      24: 'VARIANT',
-    };
-    return standardTypes[Number(match[1])] ?? nodeId;
+    arg2?: Parameters<OpcUaBrowser['browsePage']>[2],
+  ) {
+    return this.browser.browsePage(config, parentNodeId, arg2);
   }
 
   /** Closes every pooled session (e.g. on shutdown). */
@@ -709,7 +389,7 @@ export class OpcUaClientService implements OnModuleDestroy {
     } catch {
       return;
     }
-    await this.dispose(this.poolKey(config));
+    await this.dispose(poolKey(config));
   }
 
   /**
@@ -721,7 +401,7 @@ export class OpcUaClientService implements OnModuleDestroy {
     config: OpcUaConnectionConfig,
     operation: (session: ClientSession) => Promise<T>,
   ): Promise<T> {
-    const key = this.poolKey(config);
+    const key = poolKey(config);
     try {
       const entry = await this.acquire(key, config);
       entry.lastUsedAt = Date.now();
@@ -809,120 +489,6 @@ export class OpcUaClientService implements OnModuleDestroy {
         })
         .catch(() => undefined);
     }
-  }
-
-  /** Hash of the connection identity; credentials are never kept as map keys. */
-  private poolKey(config: OpcUaConnectionConfig): string {
-    return createHash('sha256')
-      .update(
-        JSON.stringify([
-          config.endpoint,
-          config.securityMode,
-          config.securityPolicy,
-          config.userIdentity,
-        ]),
-      )
-      .digest('hex');
-  }
-
-  private assertEndpointAllowed(endpoint: string): void {
-    let parsed: URL;
-    try {
-      parsed = new URL(endpoint);
-    } catch {
-      throw new BadRequestException(
-        'OPC UA datasource config.endpoint must be a valid URL',
-      );
-    }
-    if (parsed.protocol !== 'opc.tcp:' || !parsed.hostname) {
-      throw new BadRequestException(
-        'OPC UA datasource config.endpoint must be an opc.tcp:// URL',
-      );
-    }
-    if (parsed.username || parsed.password) {
-      throw new BadRequestException(
-        'OPC UA credentials must not be embedded in the endpoint URL',
-      );
-    }
-
-    const hostname = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
-    const allowedHosts = this.allowedHosts();
-    if (!allowedHosts.includes('*') && !allowedHosts.includes(hostname)) {
-      throw new BadRequestException('OPC UA endpoint host is not allowed');
-    }
-  }
-
-  private allowedHosts(): string[] {
-    return this.config
-      .get<string>('OPC_UA_ALLOWED_HOSTS', 'localhost,127.0.0.1,::1')
-      .split(',')
-      .map((host) =>
-        host
-          .trim()
-          .replace(/^\[|\]$/g, '')
-          .toLowerCase(),
-      )
-      .filter(Boolean);
-  }
-
-  private userIdentity(config: Record<string, unknown>): UserIdentityInfo {
-    const authentication = this.objectValue(config.authentication);
-    const type = (
-      this.stringValue(authentication.type ?? config.authenticationType) ??
-      'anonymous'
-    ).toLowerCase();
-
-    if (type === 'anonymous') return { type: UserTokenType.Anonymous };
-    if (type !== 'username') {
-      throw new BadRequestException(
-        'OPC UA authentication.type must be anonymous or username',
-      );
-    }
-
-    const userName = this.stringValue(
-      authentication.username ?? authentication.userName ?? config.username,
-    );
-    const password = this.stringValue(
-      authentication.password ?? config.password,
-    );
-    if (!userName || password === undefined) {
-      throw new BadRequestException(
-        'OPC UA username authentication requires username and password',
-      );
-    }
-    return { type: UserTokenType.UserName, userName, password };
-  }
-
-  private securityMode(value: string): MessageSecurityMode {
-    const key = value.replace(/[_\s-]/g, '').toLowerCase();
-    if (key === 'none') return MessageSecurityMode.None;
-    if (key === 'sign') return MessageSecurityMode.Sign;
-    if (key === 'signandencrypt') return MessageSecurityMode.SignAndEncrypt;
-    throw new BadRequestException(`Unsupported OPC UA security mode: ${value}`);
-  }
-
-  private securityPolicy(value: string): SecurityPolicy {
-    const policy = Object.values(SecurityPolicy).find(
-      (candidate) =>
-        candidate.toLowerCase() === value.toLowerCase() ||
-        candidate.split('#').pop()?.toLowerCase() === value.toLowerCase(),
-    );
-    if (!policy) {
-      throw new BadRequestException(
-        `Unsupported OPC UA security policy: ${value}`,
-      );
-    }
-    return policy;
-  }
-
-  private objectValue(value: unknown): Record<string, unknown> {
-    return value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
-  }
-
-  private stringValue(value: unknown): string | undefined {
-    return typeof value === 'string' ? value.trim() : undefined;
   }
 }
 

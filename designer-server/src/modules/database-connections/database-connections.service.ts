@@ -16,7 +16,6 @@ import {
   assertSavedPasswordReusable,
   normalizeTls,
   resolveConfig,
-  savedBaseOf,
 } from './database-connection-config.utils';
 import { DatabaseConnectionTestService } from './database-connection-test.service';
 import { DatabaseCredentialsService } from './database-credentials.service';
@@ -32,10 +31,8 @@ import {
 import {
   DatabaseConnectionListResponseDto,
   DatabaseConnectionResponseDto,
-  DatabaseConnectionTestResponseDto,
-  DatabaseListResponseDto,
-  DatabaseSchemaResponseDto,
 } from './dto/database-connection-response.dto';
+import { DatabaseConnectionProbe } from './database-connection-probe';
 
 function nameKeyOf(name: string): string {
   const normalized = name.normalize('NFKC').trim().toLowerCase();
@@ -90,12 +87,21 @@ function toResponse(row: {
 @Injectable()
 export class DatabaseConnectionsService {
   private readonly logger = new Logger(DatabaseConnectionsService.name);
+  private readonly probe: DatabaseConnectionProbe;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly credentials: DatabaseCredentialsService,
     private readonly tester: DatabaseConnectionTestService,
-  ) {}
+  ) {
+    this.probe = new DatabaseConnectionProbe(
+      prisma,
+      credentials,
+      tester,
+      this.logger,
+      (projectId) => this.assertProject(projectId),
+    );
+  }
 
   private async assertProject(projectId: string): Promise<void> {
     const project = await this.prisma.project.findUnique({
@@ -364,273 +370,47 @@ export class DatabaseConnectionsService {
     return { id: connectionId };
   }
 
-  async testDraft(
+  testDraft(
     projectId: string,
     dto: DraftDatabaseConnectionTestDto,
     userId?: string,
-  ): Promise<DatabaseConnectionTestResponseDto> {
-    await this.assertProject(projectId);
-    this.credentials.assertAvailable();
-
-    const config = resolveConfig(dto, dto.password);
-    return this.tester.run({
-      projectId,
-      userId,
-      mode: 'draft',
-      config,
-    });
+  ) {
+    return this.probe.testDraft(projectId, dto, userId);
   }
 
   /** Lists the databases of a draft server configuration (connection form). */
-  async listDraftDatabases(
+  listDraftDatabases(
     projectId: string,
     dto: DraftDatabaseListDto,
     userId?: string,
-  ): Promise<DatabaseListResponseDto> {
-    await this.assertProject(projectId);
-    this.credentials.assertAvailable();
-
-    const config = resolveConfig(
-      { ...dto, databaseName: dto.databaseName ?? '' },
-      dto.password,
-    );
-    return this.tester.listDatabases({
-      projectId,
-      userId,
-      mode: 'draft',
-      config,
-    });
+  ) {
+    return this.probe.listDraftDatabases(projectId, dto, userId);
   }
 
   /**
    * Lists the databases while editing a saved connection; the saved password
    * is used when none is given. Nothing is recorded on the connection.
    */
-  async listSavedDatabases(
+  listSavedDatabases(
     projectId: string,
     connectionId: string,
     dto: SavedDatabaseListDto,
     userId?: string,
-  ): Promise<DatabaseListResponseDto> {
-    this.credentials.assertAvailable();
-
-    const row = await this.prisma.projectDatabaseConnection.findFirst({
-      where: { id: connectionId, projectId },
-      select: {
-        type: true,
-        host: true,
-        port: true,
-        username: true,
-        tlsEnabled: true,
-        tlsVerifyCertificate: true,
-        connectTimeoutMs: true,
-        encryptedPassword: true,
-        encryptionVersion: true,
-      },
-    });
-    if (!row) {
-      throw new NotFoundException({
-        message: 'Database connection not found',
-        code: 'DATABASE_CONNECTION_NOT_FOUND',
-      });
-    }
-
-    const config = resolveConfig(
-      { ...dto, databaseName: dto.databaseName ?? '' },
-      dto.password ?? '',
-      savedBaseOf(row),
-    );
-    if (dto.password === undefined) {
-      assertSavedPasswordReusable(row, config);
-      config.password = this.credentials.decrypt(
-        {
-          encryptedPassword: row.encryptedPassword,
-          encryptionVersion: row.encryptionVersion,
-        },
-        { projectId, connectionId },
-      );
-    }
-    return this.tester.listDatabases({
-      projectId,
-      connectionId,
-      userId,
-      mode: 'saved',
-      config,
-    });
+  ) {
+    return this.probe.listSavedDatabases(projectId, connectionId, dto, userId);
   }
 
   /** Tables, views and columns of a saved connection's database (designer browsing). */
-  async readSchema(
-    projectId: string,
-    connectionId: string,
-    userId?: string,
-  ): Promise<DatabaseSchemaResponseDto> {
-    this.credentials.assertAvailable();
-
-    const row = await this.prisma.projectDatabaseConnection.findFirst({
-      where: { id: connectionId, projectId },
-      select: {
-        type: true,
-        host: true,
-        port: true,
-        databaseName: true,
-        username: true,
-        tlsEnabled: true,
-        tlsVerifyCertificate: true,
-        connectTimeoutMs: true,
-        encryptedPassword: true,
-        encryptionVersion: true,
-      },
-    });
-    if (!row) {
-      throw new NotFoundException({
-        message: 'Database connection not found',
-        code: 'DATABASE_CONNECTION_NOT_FOUND',
-      });
-    }
-
-    const password = this.credentials.decrypt(
-      {
-        encryptedPassword: row.encryptedPassword,
-        encryptionVersion: row.encryptionVersion,
-      },
-      { projectId, connectionId },
-    );
-    const config = resolveConfig(
-      {
-        type: row.type as CreateDatabaseConnectionDto['type'],
-        host: row.host,
-        port: row.port,
-        databaseName: row.databaseName,
-        username: row.username,
-        tlsEnabled: row.tlsEnabled,
-        tlsVerifyCertificate: row.tlsVerifyCertificate,
-        connectTimeoutMs: row.connectTimeoutMs,
-      },
-      password,
-    );
-    return this.tester.readSchema({ projectId, connectionId, userId, config });
+  readSchema(projectId: string, connectionId: string, userId?: string) {
+    return this.probe.readSchema(projectId, connectionId, userId);
   }
 
-  async testSaved(
+  testSaved(
     projectId: string,
     connectionId: string,
     dto: SavedDatabaseConnectionTestDto,
     userId?: string,
-  ): Promise<DatabaseConnectionTestResponseDto> {
-    this.credentials.assertAvailable();
-
-    const row = await this.prisma.projectDatabaseConnection.findFirst({
-      where: { id: connectionId, projectId },
-      select: {
-        id: true,
-        type: true,
-        host: true,
-        port: true,
-        databaseName: true,
-        username: true,
-        tlsEnabled: true,
-        tlsVerifyCertificate: true,
-        connectTimeoutMs: true,
-        encryptedPassword: true,
-        encryptionVersion: true,
-        configVersion: true,
-      },
-    });
-
-    if (!row) {
-      throw new NotFoundException({
-        message: 'Database connection not found',
-        code: 'DATABASE_CONNECTION_NOT_FOUND',
-      });
-    }
-
-    if (dto.override) {
-      const config = resolveConfig(
-        dto.override,
-        dto.override.password ?? '',
-        savedBaseOf({
-          tlsEnabled: row.tlsEnabled,
-          tlsVerifyCertificate: row.tlsVerifyCertificate,
-          connectTimeoutMs: row.connectTimeoutMs,
-        }),
-      );
-      if (dto.override.password === undefined) {
-        assertSavedPasswordReusable(row, config);
-        config.password = this.credentials.decrypt(
-          {
-            encryptedPassword: row.encryptedPassword,
-            encryptionVersion: row.encryptionVersion,
-          },
-          { projectId, connectionId },
-        );
-      }
-
-      return this.tester.run({
-        projectId,
-        connectionId,
-        userId,
-        mode: 'override',
-        config,
-      });
-    }
-
-    // Saved test without override
-    const password = this.credentials.decrypt(
-      {
-        encryptedPassword: row.encryptedPassword,
-        encryptionVersion: row.encryptionVersion,
-      },
-      { projectId, connectionId },
-    );
-
-    const config = resolveConfig(
-      {
-        type: row.type as CreateDatabaseConnectionDto['type'],
-        host: row.host,
-        port: row.port,
-        databaseName: row.databaseName,
-        username: row.username,
-        tlsEnabled: row.tlsEnabled,
-        tlsVerifyCertificate: row.tlsVerifyCertificate,
-        connectTimeoutMs: row.connectTimeoutMs,
-      },
-      password,
-    );
-
-    const result = await this.tester.run({
-      projectId,
-      connectionId,
-      userId,
-      mode: 'saved',
-      config,
-    });
-
-    try {
-      const updated = await this.prisma.projectDatabaseConnection.updateMany({
-        where: {
-          id: connectionId,
-          projectId,
-          configVersion: row.configVersion,
-        },
-        data: {
-          lastTestStatus: result.success ? 'SUCCESS' : 'FAILED',
-          lastTestedAt: new Date(result.testedAt),
-          lastTestDurationMs: result.durationMs,
-          lastTestErrorCode: result.errorCode ?? null,
-        },
-      });
-
-      if (updated.count === 0) {
-        this.logger.debug(
-          `Skipped updating test result for connection ${connectionId} as configVersion changed or deleted`,
-        );
-      }
-    } catch (error) {
-      this.logger.error('Failed to update saved connection test result', error);
-      throw error;
-    }
-
-    return result;
+  ) {
+    return this.probe.testSaved(projectId, connectionId, dto, userId);
   }
 }
