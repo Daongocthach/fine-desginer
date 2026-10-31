@@ -59,6 +59,7 @@ src/modules/<domain>/<domain>.module.ts  module wiring
 src/modules/<domain>/<domain>.controller.ts
 src/modules/<domain>/<domain>.service.ts
 src/modules/<domain>/dto/                validated request DTOs
+prisma.config.ts                         Prisma CLI config (schema, migrations, seed); nạp .env
 prisma/schema.prisma                     Prisma data model
 prisma/migrations/                       ordered schema migrations
 prisma/seed.ts, seed-casting-scada.ts    local seed

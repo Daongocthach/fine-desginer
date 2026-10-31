@@ -169,6 +169,9 @@ importers:
       aedes:
         specifier: 0.51.3
         version: 0.51.3(supports-color@8.1.1)
+      dotenv:
+        specifier: 16.6.1
+        version: 16.6.1
       eslint:
         specifier: ^9.35.0
         version: 9.39.5(jiti@2.7.0)(supports-color@8.1.1)

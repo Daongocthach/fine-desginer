@@ -24,9 +24,6 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "prisma db seed"
   },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
-  },
   "jest": {
     "moduleFileExtensions": [
       "js",
@@ -97,6 +94,7 @@
     "@types/yauzl": "3.4.0",
     "@types/yazl": "3.3.1",
     "aedes": "0.51.3",
+    "dotenv": "16.6.1",
     "eslint": "^9.35.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.4",
