@@ -68,7 +68,8 @@ interface DesignerHeaderProps {
   projectId?: string
   publishedAt?: string | null
   /** `conflict`: the screen was saved elsewhere and this copy can no longer be saved. */
-  saveState?: 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict' | string
+  /** `readOnly`: VIEW access, changes are not saved. */
+  saveState?: 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict' | 'readOnly' | string
   simulatorEnabled?: boolean
   simulatorStatus?: 'idle' | 'loading' | 'connected' | 'error'
   onToggleSimulator?: () => void
@@ -124,13 +125,15 @@ export function DesignerHeader({
   const isAutosaving = saveState === 'dirty' || saveState === 'saving'
   const saveFailed = saveState === 'error' || saveState === 'conflict'
   const saveStatusLabel =
-    saveState === 'conflict'
-      ? t('designerHeader.saveConflict')
-      : saveState === 'error'
-        ? t('designerHeader.saveFailed')
-        : isAutosaving
-          ? t('designerHeader.saving')
-          : t('designerHeader.saved')
+    saveState === 'readOnly'
+      ? t('designerHeader.readOnly')
+      : saveState === 'conflict'
+        ? t('designerHeader.saveConflict')
+        : saveState === 'error'
+          ? t('designerHeader.saveFailed')
+          : isAutosaving
+            ? t('designerHeader.saving')
+            : t('designerHeader.saved')
   const SaveStatusIcon = saveState === 'saved' || saveState === 'idle' ? Cloud : CloudOff
 
   const userInitials = user?.displayName

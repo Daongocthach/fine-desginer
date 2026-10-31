@@ -7,7 +7,7 @@ import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Card } from '@/common/components/ui/card'
 import { Input } from '@/common/components/ui/input'
 import { useAccessRoles, type AccessRole } from '@/features/access-control'
-import { filterUsers, useUsers } from '@/features/users'
+import { filterUsers, manageableRoleCodes, useUsers } from '@/features/users'
 import { DeleteUserDialog } from '@/features/users/components/DeleteUserDialog'
 import { UserFormDialog } from '@/features/users/components/UserFormDialog'
 import { UsersTable } from '@/features/users/components/UsersTable'
@@ -29,6 +29,10 @@ export default function UsersPage() {
   const [form, setForm] = useState<{ user: User | null } | null>(null)
   const [deletingUser, setDeletingUser] = useState<User | null>(null)
   const visibleUsers = useMemo(() => filterUsers(users, query), [query, users])
+  const roles = rolesQuery.data ?? NO_ROLES
+  // The server refuses the other roles and their accounts (UsersService).
+  const manageable = useMemo(() => manageableRoleCodes(currentUser, roles), [currentUser, roles])
+  const assignableRoles = useMemo(() => roles.filter((role) => manageable.has(role.code)), [manageable, roles])
 
   return (
     <DashboardLayout
@@ -65,6 +69,7 @@ export default function UsersPage() {
             <UsersTable
               users={visibleUsers}
               currentUserId={currentUser?.id}
+              canManage={(user) => manageable.has(user.role)}
               onEdit={(user) => setForm({ user })}
               onDelete={setDeletingUser}
             />
@@ -75,7 +80,7 @@ export default function UsersPage() {
       <UserFormDialog
         open={Boolean(form)}
         user={form?.user ?? null}
-        roles={rolesQuery.data ?? NO_ROLES}
+        roles={assignableRoles}
         onClose={() => setForm(null)}
       />
       <DeleteUserDialog user={deletingUser} onClose={() => setDeletingUser(null)} />

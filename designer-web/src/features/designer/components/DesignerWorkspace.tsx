@@ -327,6 +327,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     widgetsForSave,
     onSaved: rememberSaved,
     collaboration,
+    readOnly: project?.accessPermission === 'VIEW',
   })
   useDesignerRemoteSync(screenId, reloadLatest)
   const saveConflict = useDesignerStore(selectSaveConflict)
@@ -677,7 +678,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             onPublish={() => void publish()}
             screenName={screen?.name}
             screenId={screenId}
-            saveState={saveConflict ? 'conflict' : saveState}
+            saveState={project?.accessPermission === 'VIEW' ? 'readOnly' : saveConflict ? 'conflict' : saveState}
             simulatorEnabled={simulator.active}
             onToggleSimulator={simulator.toggle}
             onBeforePreview={flush}

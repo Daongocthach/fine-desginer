@@ -51,6 +51,8 @@ export interface ProjectScreensTabProps {
   onRefresh: () => Promise<void>
   onOpenCreateModal: () => void
   onOpenEditModal: (screen: Screen) => void
+  /** EDIT access: create, edit, duplicate and delete screens. Read-only members only open them. */
+  canEdit?: boolean
 }
 
 /** Grid/list switch: 28px icon buttons; the active one is a light grey chip. */
@@ -63,6 +65,7 @@ export function ProjectScreensTab({
   onRefresh,
   onOpenCreateModal,
   onOpenEditModal,
+  canEdit = true,
 }: ProjectScreensTabProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -122,52 +125,53 @@ export function ProjectScreensTab({
       onError: (error) => toast.error(getErrorMessage(error, t('designer.screensTab.deleteFailed'))),
     })
   }
-  const renderActions = (screen: Screen, buttonClassName?: string) => (
-    <>
-      <SimpleTooltip content={t('common.edit')}>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          className={buttonClassName}
-          onClick={() => onOpenEditModal(screen)}
-          aria-label={t('designer.screensTab.editNamed', { name: screen.name })}
-        >
-          <Pencil size={12} />
-        </Button>
-      </SimpleTooltip>
-      <SimpleTooltip content={t('designer.screensTab.duplicate')}>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          className={buttonClassName}
-          onClick={() => duplicate(screen)}
-          disabled={duplicateScreen.isPending}
-          aria-label={t('designer.screensTab.duplicateNamed', { name: screen.name })}
-        >
-          <CopyPlus size={12} />
-        </Button>
-      </SimpleTooltip>
-      <SimpleTooltip
-        content={screens.length <= 1 ? t('designer.screensTab.lastScreen') : t('designer.screensTab.delete')}
-      >
-        <span className="inline-flex">
+  const renderActions = (screen: Screen, buttonClassName?: string) =>
+    canEdit && (
+      <>
+        <SimpleTooltip content={t('common.edit')}>
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            className={cn(buttonClassName, 'text-muted-foreground hover:text-destructive')}
-            onClick={() => setScreenToDelete(screen)}
-            disabled={screens.length <= 1 || deleteScreen.isPending}
-            aria-label={t('designer.screensTab.deleteNamed', { name: screen.name })}
+            className={buttonClassName}
+            onClick={() => onOpenEditModal(screen)}
+            aria-label={t('designer.screensTab.editNamed', { name: screen.name })}
           >
-            <Trash2 size={12} />
+            <Pencil size={12} />
           </Button>
-        </span>
-      </SimpleTooltip>
-    </>
-  )
+        </SimpleTooltip>
+        <SimpleTooltip content={t('designer.screensTab.duplicate')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className={buttonClassName}
+            onClick={() => duplicate(screen)}
+            disabled={duplicateScreen.isPending}
+            aria-label={t('designer.screensTab.duplicateNamed', { name: screen.name })}
+          >
+            <CopyPlus size={12} />
+          </Button>
+        </SimpleTooltip>
+        <SimpleTooltip
+          content={screens.length <= 1 ? t('designer.screensTab.lastScreen') : t('designer.screensTab.delete')}
+        >
+          <span className="inline-flex">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className={cn(buttonClassName, 'text-muted-foreground hover:text-destructive')}
+              onClick={() => setScreenToDelete(screen)}
+              disabled={screens.length <= 1 || deleteScreen.isPending}
+              aria-label={t('designer.screensTab.deleteNamed', { name: screen.name })}
+            >
+              <Trash2 size={12} />
+            </Button>
+          </span>
+        </SimpleTooltip>
+      </>
+    )
 
   const pages = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -234,9 +238,11 @@ export function ProjectScreensTab({
       </div>
 
       <div className="shrink-0 space-y-2 border-b border-border px-4 py-3">
-        <Button variant="outline" className="w-full gap-1.5 text-xs" onClick={onOpenCreateModal}>
-          <Plus size={13} aria-hidden="true" /> {t('screens.form.submitCreate')}
-        </Button>
+        {canEdit && (
+          <Button variant="outline" className="w-full gap-1.5 text-xs" onClick={onOpenCreateModal}>
+            <Plus size={13} aria-hidden="true" /> {t('screens.form.submitCreate')}
+          </Button>
+        )}
         <div className="relative">
           <Input
             value={search}
@@ -314,9 +320,11 @@ export function ProjectScreensTab({
                         </span>
                       </Button>
                     </SimpleTooltip>
-                    <div className="absolute right-2 top-2 flex items-center gap-0.5 rounded-lg border border-border bg-card/95 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                      {renderActions(screen, 'h-6 w-6 shrink-0')}
-                    </div>
+                    {canEdit && (
+                      <div className="absolute right-2 top-2 flex items-center gap-0.5 rounded-lg border border-border bg-card/95 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                        {renderActions(screen, 'h-6 w-6 shrink-0')}
+                      </div>
+                    )}
                   </li>
                 )
               })}

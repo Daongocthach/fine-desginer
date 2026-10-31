@@ -244,6 +244,7 @@ export function DesignerProjectSidebar({
                 }}
                 onOpenCreateModal={handleOpenCreateModal}
                 onOpenEditModal={handleOpenEditModal}
+                canEdit={Boolean(project && project.accessPermission !== 'VIEW')}
               />
             ) : tab === 'communication' ? (
               <ProjectCommunicationTab projectId={projectId} />

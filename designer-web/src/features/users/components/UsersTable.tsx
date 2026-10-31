@@ -14,9 +14,11 @@ interface UsersTableProps {
   currentUserId?: string
   onEdit: (user: User) => void
   onDelete: (user: User) => void
+  /** Whether the signed-in user may edit or delete this account (see `manageableRoleCodes`). */
+  canManage?: (user: User) => boolean
 }
 
-export function UsersTable({ users, currentUserId, onEdit, onDelete }: UsersTableProps) {
+export function UsersTable({ users, currentUserId, onEdit, onDelete, canManage = () => true }: UsersTableProps) {
   const { t } = useTranslation()
   return (
     <Table className="text-left">
@@ -46,6 +48,7 @@ export function UsersTable({ users, currentUserId, onEdit, onDelete }: UsersTabl
                 <Button
                   variant="outline"
                   size="icon-sm"
+                  disabled={!canManage(user)}
                   aria-label={t('users.editAria', { username: user.username })}
                   onClick={() => onEdit(user)}
                 >
@@ -54,7 +57,7 @@ export function UsersTable({ users, currentUserId, onEdit, onDelete }: UsersTabl
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  disabled={user.id === currentUserId}
+                  disabled={user.id === currentUserId || !canManage(user)}
                   aria-label={t('users.deleteAria', { username: user.username })}
                   onClick={() => onDelete(user)}
                   className="text-destructive hover:text-destructive hover:bg-destructive/10"

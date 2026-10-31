@@ -13,17 +13,17 @@ export function projectEntryPath(project: Pick<Project, 'id' | 'defaultScreenId'
   return project.defaultScreenId ? paths.designer(project.defaultScreenId) : paths.project(project.id)
 }
 
-/** ADMIN manages every project; an ENGINEER manages projects they own or administer. */
+/**
+ * Project ADMIN access as the server computes it (`accessPermission`): system
+ * ADMINs, and members with ADMIN permission on an account that is not read-only.
+ */
 export function canManageProject(user: User | null | undefined, project: Project) {
-  if (!user) return false
-  if (user.role === ROLES.admin) return true
-  return user.role === ROLES.engineer && (project.ownerId === user.id || project.accessPermission === 'ADMIN')
+  return Boolean(user) && project.accessPermission === 'ADMIN'
 }
 
-/** Project managers, plus members granted the right to add other members. */
+/** Project managers, plus members granted the right to add other members (server `canManageMembers`). */
 export function canAddProjectMembers(user: User | null | undefined, project: Project) {
-  if (canManageProject(user, project)) return true
-  return Boolean(user && user.role !== ROLES.operator && project.canManageMembers)
+  return canManageProject(user, project) || Boolean(user && project.canManageMembers)
 }
 
 export function isOperator(user: User | null | undefined) {

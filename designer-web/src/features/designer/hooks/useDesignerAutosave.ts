@@ -37,6 +37,8 @@ interface DesignerAutosaveOptions {
   onSaved?: (locale: string | undefined, widgets: DesignerWidget[]) => void
   /** Real-time collaboration on the screen (see `useDesignerCollaboration`). */
   collaboration?: DesignerCollaboration
+  /** VIEW access: the server refuses saves, so nothing is saved nor guarded on leave. */
+  readOnly?: boolean
 }
 
 /**
@@ -55,6 +57,7 @@ export function useDesignerAutosave({
   widgetsForSave,
   onSaved,
   collaboration,
+  readOnly = false,
 }: DesignerAutosaveOptions) {
   const { t } = useTranslation()
   const store = useDesignerStoreApi()
@@ -78,6 +81,7 @@ export function useDesignerAutosave({
   }, [])
 
   const persist: () => Promise<void> = useStableCallback(async () => {
+    if (readOnly) return
     if (inFlightRef.current) {
       queuedRef.current = true
       return
@@ -163,7 +167,7 @@ export function useDesignerAutosave({
     }
     const schedule = (saveState: DesignerSaveState) => {
       cancel()
-      if (saveState !== 'dirty' && saveState !== 'error') return
+      if (readOnly || (saveState !== 'dirty' && saveState !== 'error')) return
       const delay = saveState === 'error' ? AUTOSAVE_RETRY_DELAY_MS : AUTOSAVE_DELAY_MS
       const deadline = Date.now() + delay + MAX_GESTURE_SAVE_DEFERRAL_MS
       const attempt = () => {
@@ -186,14 +190,14 @@ export function useDesignerAutosave({
       unsubscribe()
       cancel()
     }
-  }, [activePointersRef, flush, store])
+  }, [activePointersRef, flush, readOnly, store])
 
   useEffect(() => {
     collaboration?.registerFlush(flush)
     return () => collaboration?.registerFlush(null)
   }, [collaboration, flush])
 
-  useUnsavedChangesGuard(hasUnsavedChanges, flush)
+  useUnsavedChangesGuard(hasUnsavedChanges && !readOnly, flush)
 
-  return { flush, saveState, hasUnsavedChanges }
+  return { flush, saveState, hasUnsavedChanges: hasUnsavedChanges && !readOnly }
 }
