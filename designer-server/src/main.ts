@@ -9,12 +9,14 @@ import { json, urlencoded } from 'express';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { AppModule } from './app.module';
+import { APP_OPTIONS } from './app.options';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { RuntimeSiteService } from './modules/release-packages/runtime-site.service';
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    bodyParser: false,
-  });
+  const app = await NestFactory.create<NestExpressApplication>(
+    AppModule,
+    APP_OPTIONS,
+  );
   // SIGTERM/SIGINT run the destroy hooks: PLC sessions are closed and poll
   // leases released instead of waiting for their TTL on every deploy.
   app.enableShutdownHooks();
