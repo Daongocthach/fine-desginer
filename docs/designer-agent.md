@@ -70,7 +70,7 @@ Dưới `/api/designer-agent/screens/:id`:
 
 ### Phân lớp và auto layout
 
-Agent dựng màn hình theo cây: vùng (header, thân, sidebar) → thẻ (PANEL/GROUP) → widget con (`parentWidgetId`). Trong một lần gọi, `add_widgets` có thể tạo cả khung lẫn widget con: khung khai báo `ref`, widget con dùng `parentWidgetId` = `ref` đó. Khung khai báo `autoLayout` (flex/grid), widget con khai báo `layoutItem`. `update_widgets` đổi được cha và layout, nên gom được các widget đang rời rạc vào khung. Sau mỗi công cụ đề xuất, server chạy `tools/auto-layout.ts` (bản sao engine `designer-web/.../auto-layout.utils.ts`, phải sửa đồng bộ hai bản) để tính tọa độ tuyệt đối của widget con. Thẻ bồn và thẻ cảm biến của `add_equipment` cũng gắn widget con vào PANEL.
+Agent dựng màn hình theo cây: vùng (header, thân, sidebar) → thẻ (PANEL/GROUP) → widget con (`parentWidgetId`). Trong một lần gọi, `add_widgets` có thể tạo cả khung lẫn widget con: khung khai báo `ref`, widget con dùng `parentWidgetId` = `ref` đó. Khung khai báo `autoLayout` (flex/grid), widget con khai báo `layoutItem`. `update_widgets` đổi được cha và layout, nên gom được các widget đang rời rạc vào khung. Sau mỗi công cụ đề xuất, server chạy `tools/auto-layout.ts` (cùng `auto-layout-config.ts` và `auto-layout-grid.ts`; bản sao engine `designer-web/.../auto-layout.utils.ts`, phải sửa đồng bộ hai bản) để tính tọa độ tuyệt đối của widget con. Thẻ bồn và thẻ cảm biến của `add_equipment` cũng gắn widget con vào PANEL.
 
 ### Ký hiệu SCADA, đường ống và đồng hồ
 
