@@ -27,19 +27,39 @@ import { RuntimeSiteService } from './runtime-site.service';
         return {
           storage: diskStorage({
             destination: storage.incomingDir(),
-            filename: (_request, _file, callback) => callback(null, `${randomUUID()}.zip`),
+            filename: (_request, _file, callback) =>
+              callback(null, `${randomUUID()}.zip`),
           }),
           limits: { files: 1, fields: 5 },
           fileFilter: (_request, file, callback) => {
-            const zip = /\.zip$/i.test(file.originalname) || ['application/zip', 'application/x-zip-compressed'].includes(file.mimetype);
-            callback(zip ? null : new BadRequestException({ message: 'Choose a .zip project package', code: 'PACKAGE_INVALID' }), zip);
+            const zip =
+              /\.zip$/i.test(file.originalname) ||
+              ['application/zip', 'application/x-zip-compressed'].includes(
+                file.mimetype,
+              );
+            callback(
+              zip
+                ? null
+                : new BadRequestException({
+                    message: 'Choose a .zip project package',
+                    code: 'PACKAGE_INVALID',
+                  }),
+              zip,
+            );
           },
         };
       },
     }),
   ],
   controllers: [ReleaseExportController, ProjectImportController],
-  providers: [ReleaseStorage, ReleaseBuilderService, ReleaseBuildWorker, RuntimeSiteService, ReleaseExportService, ProjectImportService],
+  providers: [
+    ReleaseStorage,
+    ReleaseBuilderService,
+    ReleaseBuildWorker,
+    RuntimeSiteService,
+    ReleaseExportService,
+    ProjectImportService,
+  ],
   exports: [ReleaseStorage, RuntimeSiteService],
 })
 export class ReleasePackagesModule {}

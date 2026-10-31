@@ -1,4 +1,8 @@
-import { BadRequestException, PayloadTooLargeException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  BadRequestException,
+  PayloadTooLargeException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
@@ -6,7 +10,12 @@ import { join } from 'node:path';
 import { Transform, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import * as yauzl from 'yauzl';
-import { MANIFEST_FILE, PACKAGE_KIND, SUPPORTED_PACKAGE_FORMATS, type PackageManifest } from './package.types';
+import {
+  MANIFEST_FILE,
+  PACKAGE_KIND,
+  SUPPORTED_PACKAGE_FORMATS,
+  type PackageManifest,
+} from './package.types';
 
 export interface PackageLimits {
   maxFiles: number;
@@ -43,19 +52,38 @@ export function isSafeEntryName(name: string): boolean {
   if (name === MANIFEST_FILE) return true;
   if (!/^(dist|project)\/[A-Za-z0-9._\-/]+$/.test(name)) return false;
   const segments = name.split('/');
-  return segments.every((segment, index) => (segment === '' ? index === segments.length - 1 : !segment.startsWith('.')));
+  return segments.every((segment, index) =>
+    segment === '' ? index === segments.length - 1 : !segment.startsWith('.'),
+  );
 }
 
 function openZip(path: string): Promise<yauzl.ZipFile> {
   return new Promise((resolve, reject) =>
-    yauzl.open(path, { lazyEntries: true, autoClose: true, strictFileNames: true, validateEntrySizes: true, decodeStrings: true }, (error, zip) =>
-      error || !zip ? reject(packageError('The file is not a valid ZIP archive')) : resolve(zip),
+    yauzl.open(
+      path,
+      {
+        lazyEntries: true,
+        autoClose: true,
+        strictFileNames: true,
+        validateEntrySizes: true,
+        decodeStrings: true,
+      },
+      (error, zip) =>
+        error || !zip
+          ? reject(packageError('The file is not a valid ZIP archive'))
+          : resolve(zip),
     ),
   );
 }
 
 function openEntry(zip: yauzl.ZipFile, entry: yauzl.Entry): Promise<Readable> {
-  return new Promise((resolve, reject) => zip.openReadStream(entry, (error, stream) => (error || !stream ? reject(error ?? new Error('read failed')) : resolve(stream))));
+  return new Promise((resolve, reject) =>
+    zip.openReadStream(entry, (error, stream) =>
+      error || !stream
+        ? reject(error ?? new Error('read failed'))
+        : resolve(stream),
+    ),
+  );
 }
 
 /**
@@ -64,11 +92,18 @@ function openEntry(zip: yauzl.ZipFile, entry: yauzl.Entry): Promise<Readable> {
  * before any data is written to the database; nothing from `dist/` is
  * extracted or executed.
  */
-export async function readPackageZip(zipPath: string, filesDir: string, limits: PackageLimits): Promise<ReadPackage> {
+export async function readPackageZip(
+  zipPath: string,
+  filesDir: string,
+  limits: PackageLimits,
+): Promise<ReadPackage> {
   const zip = await openZip(zipPath);
   if (zip.entryCount > limits.maxFiles + 200) {
     zip.close();
-    throw new PayloadTooLargeException({ message: `The package has more than ${limits.maxFiles} files`, code: 'PACKAGE_TOO_MANY_FILES' });
+    throw new PayloadTooLargeException({
+      message: `The package has more than ${limits.maxFiles} files`,
+      code: 'PACKAGE_TOO_MANY_FILES',
+    });
   }
   const hashes = new Map<string, { size: number; sha256: string }>();
   const json = new Map<string, Buffer>();
@@ -93,19 +128,47 @@ export async function readPackageZip(zipPath: string, filesDir: string, limits: 
         const name = entry.fileName;
         const type = (entry.externalFileAttributes >>> 16) & S_IFMT;
         const directory = name.endsWith('/');
-        if (!isSafeEntryName(name)) throw packageError(`Unsafe or unexpected path in the package: ${name.slice(0, 120)}`, 'PACKAGE_UNSAFE_PATH');
-        if (type !== 0 && type !== S_IFREG && type !== S_IFDIR) throw packageError(`Links and special files are not allowed: ${name.slice(0, 120)}`, 'PACKAGE_UNSAFE_PATH');
-        if (entry.isEncrypted()) throw packageError('Encrypted ZIP entries are not supported');
+        if (!isSafeEntryName(name))
+          throw packageError(
+            `Unsafe or unexpected path in the package: ${name.slice(0, 120)}`,
+            'PACKAGE_UNSAFE_PATH',
+          );
+        if (type !== 0 && type !== S_IFREG && type !== S_IFDIR)
+          throw packageError(
+            `Links and special files are not allowed: ${name.slice(0, 120)}`,
+            'PACKAGE_UNSAFE_PATH',
+          );
+        if (entry.isEncrypted())
+          throw packageError('Encrypted ZIP entries are not supported');
         if (directory) return zip.readEntry();
-        if (hashes.has(name)) throw packageError(`Duplicate entry ${name.slice(0, 120)}`);
+        if (hashes.has(name))
+          throw packageError(`Duplicate entry ${name.slice(0, 120)}`);
         fileCount += 1;
-        if (fileCount > limits.maxFiles) throw new PayloadTooLargeException({ message: `The package has more than ${limits.maxFiles} files`, code: 'PACKAGE_TOO_MANY_FILES' });
-        if (entry.uncompressedSize > 1024 * 1024 && entry.uncompressedSize / Math.max(1, entry.compressedSize) > MAX_RATIO)
-          throw packageError(`Suspicious compression ratio for ${name.slice(0, 120)}`, 'PACKAGE_UNSAFE_PATH');
-        const isJson = name === MANIFEST_FILE || (/^project\/[^/]+\.json$/.test(name));
+        if (fileCount > limits.maxFiles)
+          throw new PayloadTooLargeException({
+            message: `The package has more than ${limits.maxFiles} files`,
+            code: 'PACKAGE_TOO_MANY_FILES',
+          });
+        if (
+          entry.uncompressedSize > 1024 * 1024 &&
+          entry.uncompressedSize / Math.max(1, entry.compressedSize) > MAX_RATIO
+        )
+          throw packageError(
+            `Suspicious compression ratio for ${name.slice(0, 120)}`,
+            'PACKAGE_UNSAFE_PATH',
+          );
+        const isJson =
+          name === MANIFEST_FILE || /^project\/[^/]+\.json$/.test(name);
         const isBinary = /^project\/(assets|media)\/[^/]+$/.test(name);
-        if (isJson && entry.uncompressedSize > (name === MANIFEST_FILE ? MAX_MANIFEST_BYTES : MAX_JSON_FILE_BYTES))
-          throw new PayloadTooLargeException({ message: `${name} is too large`, code: 'PACKAGE_TOO_LARGE' });
+        if (
+          isJson &&
+          entry.uncompressedSize >
+            (name === MANIFEST_FILE ? MAX_MANIFEST_BYTES : MAX_JSON_FILE_BYTES)
+        )
+          throw new PayloadTooLargeException({
+            message: `${name} is too large`,
+            code: 'PACKAGE_TOO_LARGE',
+          });
 
         const hash = createHash('sha256');
         let size = 0;
@@ -114,7 +177,12 @@ export async function readPackageZip(zipPath: string, filesDir: string, limits: 
         const meter = new Transform({
           transform(chunk: Buffer, _encoding, callback) {
             size += chunk.length;
-            if (size > entry.uncompressedSize) return callback(packageError(`Entry ${name.slice(0, 120)} is larger than declared`));
+            if (size > entry.uncompressedSize)
+              return callback(
+                packageError(
+                  `Entry ${name.slice(0, 120)} is larger than declared`,
+                ),
+              );
             hash.update(chunk);
             if (isJson) chunks.push(chunk);
             callback(null, isBinary ? chunk : undefined);
@@ -123,8 +191,15 @@ export async function readPackageZip(zipPath: string, filesDir: string, limits: 
         const stream = await openEntry(zip, entry);
         if (isBinary) {
           extracted += 1;
-          const target = join(filesDir, `${String(extracted).padStart(6, '0')}.bin`);
-          await pipeline(stream, meter, createWriteStream(target, { flags: 'wx' }));
+          const target = join(
+            filesDir,
+            `${String(extracted).padStart(6, '0')}.bin`,
+          );
+          await pipeline(
+            stream,
+            meter,
+            createWriteStream(target, { flags: 'wx' }),
+          );
           files.set(name, target);
         } else {
           meter.resume();
@@ -139,32 +214,58 @@ export async function readPackageZip(zipPath: string, filesDir: string, limits: 
   });
 
   const manifestBuffer = json.get(MANIFEST_FILE);
-  if (!manifestBuffer) throw packageError('manifest.json is missing: this is not a FINE Designer package', 'PACKAGE_INVALID');
+  if (!manifestBuffer)
+    throw packageError(
+      'manifest.json is missing: this is not a FINE Designer package',
+      'PACKAGE_INVALID',
+    );
   let manifest: PackageManifest;
   try {
     manifest = JSON.parse(manifestBuffer.toString('utf8')) as PackageManifest;
   } catch {
     throw packageError('manifest.json is not valid JSON');
   }
-  if (manifest?.kind !== PACKAGE_KIND) throw packageError('manifest.json is not a FINE Designer package manifest');
+  if (manifest?.kind !== PACKAGE_KIND)
+    throw packageError('manifest.json is not a FINE Designer package manifest');
   if (!SUPPORTED_PACKAGE_FORMATS.includes(manifest.packageFormat))
     throw new UnprocessableEntityException({
       message: `Package format ${String(manifest.packageFormat)} is not supported by this server (supported: ${SUPPORTED_PACKAGE_FORMATS.join(', ')})`,
       code: 'PACKAGE_UNSUPPORTED_VERSION',
     });
-  if (!Array.isArray(manifest.files)) throw packageError('manifest.json has no file list');
+  if (!Array.isArray(manifest.files))
+    throw packageError('manifest.json has no file list');
   // Exactly the listed files: nothing missing, nothing extra, every checksum equal.
   const listed = new Set<string>();
   for (const file of manifest.files) {
-    if (typeof file?.path !== 'string' || file.path === MANIFEST_FILE || !isSafeEntryName(file.path) || file.path.endsWith('/'))
-      throw packageError('manifest.json lists an invalid path', 'PACKAGE_UNSAFE_PATH');
+    if (
+      typeof file?.path !== 'string' ||
+      file.path === MANIFEST_FILE ||
+      !isSafeEntryName(file.path) ||
+      file.path.endsWith('/')
+    )
+      throw packageError(
+        'manifest.json lists an invalid path',
+        'PACKAGE_UNSAFE_PATH',
+      );
     listed.add(file.path);
     const actual = hashes.get(file.path);
-    if (!actual) throw packageError(`${file.path.slice(0, 120)} is missing from the package`, 'PACKAGE_CHECKSUM');
-    if (actual.size !== file.size || actual.sha256 !== file.sha256) throw packageError(`Checksum mismatch for ${file.path.slice(0, 120)}`, 'PACKAGE_CHECKSUM');
+    if (!actual)
+      throw packageError(
+        `${file.path.slice(0, 120)} is missing from the package`,
+        'PACKAGE_CHECKSUM',
+      );
+    if (actual.size !== file.size || actual.sha256 !== file.sha256)
+      throw packageError(
+        `Checksum mismatch for ${file.path.slice(0, 120)}`,
+        'PACKAGE_CHECKSUM',
+      );
   }
   for (const name of hashes.keys()) {
-    if (name !== MANIFEST_FILE && !listed.has(name)) throw packageError(`${name.slice(0, 120)} is not listed in manifest.json`, 'PACKAGE_CHECKSUM');
+    if (name !== MANIFEST_FILE && !listed.has(name))
+      throw packageError(
+        `${name.slice(0, 120)} is not listed in manifest.json`,
+        'PACKAGE_CHECKSUM',
+      );
   }
   return { manifest, json, files };
 }

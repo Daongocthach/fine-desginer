@@ -39,9 +39,23 @@ export interface PackageManifest {
   kind: typeof PACKAGE_KIND;
   packageFormat: number;
   builtAt: string;
-  release: { id: string; sequence: number; version: string; format: number; note: string | null; createdAt: string };
+  release: {
+    id: string;
+    sequence: number;
+    version: string;
+    format: number;
+    note: string | null;
+    createdAt: string;
+  };
   runtime: { name: string; version: string; buildId: string };
-  project: { id: string; name: string; code: string; screenWidth: number; screenHeight: number; screenCount: number };
+  project: {
+    id: string;
+    name: string;
+    code: string;
+    screenWidth: number;
+    screenHeight: number;
+    screenCount: number;
+  };
   /** Every file of dist/ and project/ (manifest.json excluded), sorted by path. */
   files: ManifestFile[];
 }
@@ -66,7 +80,12 @@ export interface PackageProject {
   screenHeight: number;
   defaultScreenId: string;
   /** `authMode` is no longer used; `loginScreenId` is absent in packages built before sign-in screens. */
-  runtime: { authMode: string; allowRegister: boolean; defaultRoleId: string | null; loginScreenId: string | null };
+  runtime: {
+    authMode: string;
+    allowRegister: boolean;
+    defaultRoleId: string | null;
+    loginScreenId: string | null;
+  };
 }
 
 export interface PackageScreen {

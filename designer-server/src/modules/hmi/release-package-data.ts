@@ -7,7 +7,17 @@ import {
   type ScreenDocument,
 } from '../../hmi-core';
 
-type Db = Prisma.TransactionClient | Pick<Prisma.TransactionClient, 'project' | 'tag' | 'datasource' | 'projectRuntimeRole' | 'projectAsset' | 'screen'>;
+type Db =
+  | Prisma.TransactionClient
+  | Pick<
+      Prisma.TransactionClient,
+      | 'project'
+      | 'tag'
+      | 'datasource'
+      | 'projectRuntimeRole'
+      | 'projectAsset'
+      | 'screen'
+    >;
 
 /**
  * Design data of a release that the runtime never needs but a package needs to
@@ -21,7 +31,12 @@ export interface ReleasePackageData {
   project: {
     code: string;
     description: string | null;
-    runtime: { authMode: string; allowRegister: boolean; defaultRoleId: string | null; loginScreenId?: string | null };
+    runtime: {
+      authMode: string;
+      allowRegister: boolean;
+      defaultRoleId: string | null;
+      loginScreenId?: string | null;
+    };
   };
   screens: Record<string, { description: string | null }>;
   tags: Array<{
@@ -36,14 +51,41 @@ export interface ReleasePackageData {
     config: unknown;
   }>;
   /** Connections of the exported tags: identification only, never their configuration. */
-  datasources: Array<{ id: string; name: string; type: string; externalId: string }>;
-  runtimeRoles: Array<{ id: string; code: string; name: string; description: string | null; permissions: string[]; startupScreenId: string | null; sortOrder: number }>;
-  assets: Array<{ id: string; name: string; kind: string; url: string; mimeType: string; size: number; width: number | null; height: number | null }>;
+  datasources: Array<{
+    id: string;
+    name: string;
+    type: string;
+    externalId: string;
+  }>;
+  runtimeRoles: Array<{
+    id: string;
+    code: string;
+    name: string;
+    description: string | null;
+    permissions: string[];
+    startupScreenId: string | null;
+    sortOrder: number;
+  }>;
+  assets: Array<{
+    id: string;
+    name: string;
+    kind: string;
+    url: string;
+    mimeType: string;
+    size: number;
+    width: number | null;
+    height: number | null;
+  }>;
 }
 
 interface SnapshotLike {
   format?: number;
-  screens?: Array<{ id: string; width?: number; height?: number; background?: string | null }>;
+  screens?: Array<{
+    id: string;
+    width?: number;
+    height?: number;
+    background?: string | null;
+  }>;
   documents?: Record<string, ScreenDocument>;
   widgetsByScreen?: Record<string, unknown[]>;
   assets?: Record<string, string>;
@@ -53,14 +95,22 @@ interface SnapshotLike {
  * Screen documents of a release. Format 2 stores them; format 1 (legacy widget
  * rows) is converted the same way the designer converts never-saved screens.
  */
-export function releaseDocuments(snapshotValue: unknown): Record<string, ScreenDocument> {
+export function releaseDocuments(
+  snapshotValue: unknown,
+): Record<string, ScreenDocument> {
   const snapshot = (snapshotValue ?? {}) as SnapshotLike;
   if (snapshot.format === 2 && snapshot.documents) return snapshot.documents;
   const documents: Record<string, ScreenDocument> = {};
   for (const screen of snapshot.screens ?? []) {
-    const widgets = (snapshot.widgetsByScreen?.[screen.id] ?? []) as LegacyWidget[];
+    const widgets = (snapshot.widgetsByScreen?.[screen.id] ??
+      []) as LegacyWidget[];
     documents[screen.id] = convertLegacyScreen(
-      { id: screen.id, width: screen.width ?? 1920, height: screen.height ?? 1080, background: screen.background ?? undefined },
+      {
+        id: screen.id,
+        width: screen.width ?? 1920,
+        height: screen.height ?? 1080,
+        background: screen.background ?? undefined,
+      },
       widgets,
     ).document;
   }
@@ -81,21 +131,52 @@ export function releaseReferences(snapshotValue: unknown) {
 }
 
 /** Reads the package data of a release from the project tables (inside the publish transaction when possible). */
-export async function collectPackageData(db: Db, projectId: string, snapshot: unknown): Promise<ReleasePackageData> {
+export async function collectPackageData(
+  db: Db,
+  projectId: string,
+  snapshot: unknown,
+): Promise<ReleasePackageData> {
   const { tagIds, assetIds } = releaseReferences(snapshot);
   const [project, screens, tags, roles, assets] = await Promise.all([
     db.project.findUniqueOrThrow({
       where: { id: projectId },
-      select: { code: true, description: true, runtimeAuthMode: true, runtimeAllowRegister: true, runtimeDefaultRoleId: true, runtimeLoginScreenId: true },
+      select: {
+        code: true,
+        description: true,
+        runtimeAuthMode: true,
+        runtimeAllowRegister: true,
+        runtimeDefaultRoleId: true,
+        runtimeLoginScreenId: true,
+      },
     }),
-    db.screen.findMany({ where: { projectId }, select: { id: true, description: true } }),
-    tagIds.length ? db.tag.findMany({ where: { projectId, id: { in: tagIds } }, orderBy: { name: 'asc' } }) : Promise.resolve([]),
-    db.projectRuntimeRole.findMany({ where: { projectId }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }),
-    assetIds.length ? db.projectAsset.findMany({ where: { projectId, id: { in: assetIds } }, orderBy: { createdAt: 'asc' } }) : Promise.resolve([]),
+    db.screen.findMany({
+      where: { projectId },
+      select: { id: true, description: true },
+    }),
+    tagIds.length
+      ? db.tag.findMany({
+          where: { projectId, id: { in: tagIds } },
+          orderBy: { name: 'asc' },
+        })
+      : Promise.resolve([]),
+    db.projectRuntimeRole.findMany({
+      where: { projectId },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    }),
+    assetIds.length
+      ? db.projectAsset.findMany({
+          where: { projectId, id: { in: assetIds } },
+          orderBy: { createdAt: 'asc' },
+        })
+      : Promise.resolve([]),
   ]);
   const datasourceIds = [...new Set(tags.map((tag) => tag.datasourceId))];
   const datasources = datasourceIds.length
-    ? await db.datasource.findMany({ where: { projectId, id: { in: datasourceIds } }, select: { id: true, name: true, type: true, externalId: true }, orderBy: { name: 'asc' } })
+    ? await db.datasource.findMany({
+        where: { projectId, id: { in: datasourceIds } },
+        select: { id: true, name: true, type: true, externalId: true },
+        orderBy: { name: 'asc' },
+      })
     : [];
   return {
     version: 1,
@@ -110,7 +191,9 @@ export async function collectPackageData(db: Db, projectId: string, snapshot: un
         loginScreenId: project.runtimeLoginScreenId,
       },
     },
-    screens: Object.fromEntries(screens.map((screen) => [screen.id, { description: screen.description }])),
+    screens: Object.fromEntries(
+      screens.map((screen) => [screen.id, { description: screen.description }]),
+    ),
     tags: tags.map((tag) => ({
       id: tag.id,
       datasourceId: tag.datasourceId,

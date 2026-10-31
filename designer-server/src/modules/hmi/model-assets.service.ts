@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger, UnprocessableEntityException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -7,10 +12,23 @@ import { join, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { PrismaService } from '../../database/prisma.service';
 import type { CadFormat, CadQuality } from './model-conversion';
-import { runConversionJob, type ConversionJob } from './model-conversion.worker';
+import {
+  runConversionJob,
+  type ConversionJob,
+} from './model-conversion.worker';
 import type { ConvertibleMeshFormat } from './model-mesh-conversion';
-import { convertCadNatively, NativeConverterUnavailableError } from './model-native-conversion';
-import { cadFormatOf, isValidCadFile, isValidMeshFile, meshFormatOf, MESH_FORMATS, type MeshFormat } from './model-files';
+import {
+  convertCadNatively,
+  NativeConverterUnavailableError,
+} from './model-native-conversion';
+import {
+  cadFormatOf,
+  isValidCadFile,
+  isValidMeshFile,
+  meshFormatOf,
+  MESH_FORMATS,
+  type MeshFormat,
+} from './model-files';
 import { GlbGeometry } from './model-geometry';
 import { detectJoints, type JointDetection } from './model-joints';
 import { modelPartTree, readModelParts, type ModelPart } from './model-parts';
@@ -47,27 +65,56 @@ export class ModelAssetsService {
     private readonly prisma: PrismaService,
     config: ConfigService,
   ) {
-    this.uploadRoot = resolve(__dirname, '../../..', config.get<string>('UPLOAD_DIR', 'uploads'));
-    this.converterPython = config.get<string>('CAD_CONVERTER_PYTHON', 'python3').trim();
+    this.uploadRoot = resolve(
+      __dirname,
+      '../../..',
+      config.get<string>('UPLOAD_DIR', 'uploads'),
+    );
+    this.converterPython = config
+      .get<string>('CAD_CONVERTER_PYTHON', 'python3')
+      .trim();
   }
 
-  upload(projectId: string, file: Express.Multer.File | undefined, quality: CadQuality, userId: string) {
-    return this.store(projectId, file?.originalname ?? 'model', file?.buffer, quality, userId);
+  upload(
+    projectId: string,
+    file: Express.Multer.File | undefined,
+    quality: CadQuality,
+    userId: string,
+  ) {
+    return this.store(
+      projectId,
+      file?.originalname ?? 'model',
+      file?.buffer,
+      quality,
+      userId,
+    );
   }
 
   /** Checks, converts when needed and stores a model file (whole upload or joined chunks). */
-  async store(projectId: string, originalName: string, input: Uint8Array | undefined, quality: CadQuality, userId: string) {
+  async store(
+    projectId: string,
+    originalName: string,
+    input: Uint8Array | undefined,
+    quality: CadQuality,
+    userId: string,
+  ) {
     if (!input?.length) throw new BadRequestException('Model file is required');
     const cad = cadFormatOf(originalName);
     const mesh = meshFormatOf(originalName);
-    if (!cad && !mesh) throw new BadRequestException('Supported 3D formats: GLB, STL, OBJ, STEP/STP, IGES/IGS, BREP');
+    if (!cad && !mesh)
+      throw new BadRequestException(
+        'Supported 3D formats: GLB, STL, OBJ, STEP/STP, IGES/IGS, BREP',
+      );
 
     let output: Uint8Array = input;
     let meshFormat: MeshFormat = mesh ?? 'glb';
     let format = MESH_FORMATS[meshFormat];
     let converted = Boolean(cad);
     if (mesh) {
-      if (!isValidMeshFile(mesh, input)) throw new BadRequestException(`The file is not a valid ${mesh.toUpperCase()} model`);
+      if (!isValidMeshFile(mesh, input))
+        throw new BadRequestException(
+          `The file is not a valid ${mesh.toUpperCase()} model`,
+        );
       if (mesh !== 'glb') {
         const glb = await this.convertMesh(input, mesh, baseName(originalName));
         if (glb) {
@@ -78,11 +125,16 @@ export class ModelAssetsService {
         }
       }
     } else if (cad) {
-      if (!isValidCadFile(cad, input)) throw new BadRequestException(`The file is not a valid ${cad.toUpperCase()} file`);
+      if (!isValidCadFile(cad, input))
+        throw new BadRequestException(
+          `The file is not a valid ${cad.toUpperCase()} file`,
+        );
       const started = Date.now();
       output = await this.convert(input, cad, quality, baseName(originalName));
       format = MESH_FORMATS.glb;
-      this.logger.log(`Converted ${cad.toUpperCase()} (${input.byteLength} B) to GLB (${output.byteLength} B) in ${Date.now() - started} ms`);
+      this.logger.log(
+        `Converted ${cad.toUpperCase()} (${input.byteLength} B) to GLB (${output.byteLength} B) in ${Date.now() - started} ms`,
+      );
     }
 
     const id = randomUUID();
@@ -91,12 +143,24 @@ export class ModelAssetsService {
     await mkdir(directory, { recursive: true });
     await writeFile(join(directory, fileName), output, { flag: 'wx' });
     const url = `/uploads/projects/${projectId}/assets/${fileName}`;
-    const name = originalName.replace(/[^\p{L}\p{N}._ -]/gu, '').slice(0, 200) || 'model';
+    const name =
+      originalName.replace(/[^\p{L}\p{N}._ -]/gu, '').slice(0, 200) || 'model';
     try {
       const asset = await this.prisma.projectAsset.create({
-        data: { id, projectId, name, kind: 'MODEL3D', url, mimeType: format.mimeType, size: output.byteLength, createdById: userId },
+        data: {
+          id,
+          projectId,
+          name,
+          kind: 'MODEL3D',
+          url,
+          mimeType: format.mimeType,
+          size: output.byteLength,
+          createdById: userId,
+        },
       });
-      await this.storeParts(join(directory, fileName), () => modelPartTree(meshFormat, output, name));
+      await this.storeParts(join(directory, fileName), () =>
+        modelPartTree(meshFormat, output, name),
+      );
       return { ...asset, ref: `asset:${asset.id}`, converted };
     } catch (error) {
       await unlink(join(directory, fileName)).catch(() => undefined);
@@ -109,7 +173,12 @@ export class ModelAssetsService {
    * saved next to the file on upload (`<id>.parts.json`); models stored before
    * that, or imported with a project package, get it on first use.
    */
-  async parts(projectId: string, ref: string): Promise<{ id: string; name: string; url: string; parts: ModelPart[] } | undefined> {
+  async parts(
+    projectId: string,
+    ref: string,
+  ): Promise<
+    { id: string; name: string; url: string; parts: ModelPart[] } | undefined
+  > {
     const stored = await this.modelFile(projectId, ref);
     if (!stored) return undefined;
     const { asset, file, format } = stored;
@@ -117,7 +186,11 @@ export class ModelAssetsService {
       (text) => JSON.parse(text) as ModelPart[],
       () => undefined,
     );
-    const parts = saved ?? (await this.storeParts(file, () => readModelParts(file, format, asset.name)));
+    const parts =
+      saved ??
+      (await this.storeParts(file, () =>
+        readModelParts(file, format, asset.name),
+      ));
     return parts && { ...asset, parts };
   }
 
@@ -127,12 +200,28 @@ export class ModelAssetsService {
    * themselves. `base` is the part the others hang from; by default the
    * largest end of the chain.
    */
-  async joints(projectId: string, ref: string, keys: string[], base?: string): Promise<JointDetection> {
+  async joints(
+    projectId: string,
+    ref: string,
+    keys: string[],
+    base?: string,
+  ): Promise<JointDetection> {
     const stored = await this.modelFile(projectId, ref);
-    if (!stored) throw new BadRequestException({ message: 'Model not found', code: 'MODEL_NOT_FOUND' });
-    if (stored.format !== 'glb') throw new BadRequestException({ message: 'Joints are detected on GLB models only', code: 'MODEL_JOINTS_UNSUPPORTED' });
+    if (!stored)
+      throw new BadRequestException({
+        message: 'Model not found',
+        code: 'MODEL_NOT_FOUND',
+      });
+    if (stored.format !== 'glb')
+      throw new BadRequestException({
+        message: 'Joints are detected on GLB models only',
+        code: 'MODEL_JOINTS_UNSUPPORTED',
+      });
     const tree = (await this.parts(projectId, ref))?.parts ?? [];
-    const find = (key: string, list: ModelPart[] = tree): ModelPart | undefined => {
+    const find = (
+      key: string,
+      list: ModelPart[] = tree,
+    ): ModelPart | undefined => {
       for (const part of list) {
         if (part.key === key) return part;
         if (key.startsWith(`${part.key}/`)) return find(key, part.children);
@@ -140,11 +229,25 @@ export class ModelAssetsService {
       return undefined;
     };
     const unknown = keys.filter((key) => !find(key));
-    if (unknown.length) throw new BadRequestException({ message: `Unknown parts: ${unknown.join(', ')}`, code: 'MODEL_PART_NOT_FOUND' });
-    const selected = keys.length === 1 ? find(keys[0])!.children.map((part) => part.key) : [...new Set(keys)];
-    if (selected.length < 2) throw new BadRequestException({ message: 'Pick at least two parts', code: 'MODEL_JOINTS_TOO_FEW' });
+    if (unknown.length)
+      throw new BadRequestException({
+        message: `Unknown parts: ${unknown.join(', ')}`,
+        code: 'MODEL_PART_NOT_FOUND',
+      });
+    const selected =
+      keys.length === 1
+        ? find(keys[0])!.children.map((part) => part.key)
+        : [...new Set(keys)];
+    if (selected.length < 2)
+      throw new BadRequestException({
+        message: 'Pick at least two parts',
+        code: 'MODEL_JOINTS_TOO_FEW',
+      });
     if (selected.length > MAX_JOINT_PARTS)
-      throw new BadRequestException({ message: `At most ${MAX_JOINT_PARTS} parts at a time`, code: 'MODEL_JOINTS_TOO_MANY' });
+      throw new BadRequestException({
+        message: `At most ${MAX_JOINT_PARTS} parts at a time`,
+        code: 'MODEL_JOINTS_TOO_MANY',
+      });
     let geometry: GlbGeometry;
     try {
       geometry = await GlbGeometry.read(stored.file);
@@ -154,18 +257,34 @@ export class ModelAssetsService {
         code: 'MODEL_GEOMETRY_UNREADABLE',
       });
     }
-    const parts = selected.map((key) => ({ key, triangles: geometry.triangles(key) }));
-    const triangles = parts.reduce((sum, part) => sum + part.triangles.indices.length / 3, 0);
+    const parts = selected.map((key) => ({
+      key,
+      triangles: geometry.triangles(key),
+    }));
+    const triangles = parts.reduce(
+      (sum, part) => sum + part.triangles.indices.length / 3,
+      0,
+    );
     if (triangles > MAX_JOINT_TRIANGLES)
-      throw new BadRequestException({ message: 'The parts have too many triangles; pick fewer parts', code: 'MODEL_JOINTS_TOO_LARGE' });
-    return detectJoints(parts, base && selected.includes(base) ? base : undefined);
+      throw new BadRequestException({
+        message: 'The parts have too many triangles; pick fewer parts',
+        code: 'MODEL_JOINTS_TOO_LARGE',
+      });
+    return detectJoints(
+      parts,
+      base && selected.includes(base) ? base : undefined,
+    );
   }
 
   /** Stored file of a project model, by its `/uploads/...` URL or asset id. */
   private async modelFile(projectId: string, ref: string) {
     const id = ref.replace(/^asset:/, '');
     const asset = await this.prisma.projectAsset.findFirst({
-      where: { projectId, kind: 'MODEL3D', OR: [{ url: ref }, ...(/^[0-9a-f-]{36}$/i.test(id) ? [{ id }] : [])] },
+      where: {
+        projectId,
+        kind: 'MODEL3D',
+        OR: [{ url: ref }, ...(/^[0-9a-f-]{36}$/i.test(id) ? [{ id }] : [])],
+      },
       select: { id: true, name: true, url: true },
     });
     const prefix = `/uploads/projects/${projectId}/assets/`;
@@ -173,24 +292,40 @@ export class ModelAssetsService {
     const fileName = asset.url.slice(prefix.length);
     const format = meshFormatOf(fileName);
     if (!format || fileName.includes('/')) return undefined;
-    return { asset, format, file: join(this.uploadRoot, 'projects', projectId, 'assets', fileName) };
+    return {
+      asset,
+      format,
+      file: join(this.uploadRoot, 'projects', projectId, 'assets', fileName),
+    };
   }
 
   /** A broken tree must not fail the upload: the viewer still loads the model. */
-  private async storeParts(file: string, build: () => ModelPart[] | Promise<ModelPart[]>) {
+  private async storeParts(
+    file: string,
+    build: () => ModelPart[] | Promise<ModelPart[]>,
+  ) {
     try {
       const parts = await build();
       await writeFile(partsFile(file), JSON.stringify(parts));
       return parts;
     } catch (error) {
-      this.logger.warn(`Part tree of ${file} could not be read: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(
+        `Part tree of ${file} could not be read: ${error instanceof Error ? error.message : String(error)}`,
+      );
       return undefined;
     }
   }
 
   /** Queued so only one conversion runs at a time. */
-  private convert(content: Uint8Array, format: CadFormat, quality: CadQuality, name: string): Promise<Uint8Array> {
-    return this.enqueue(() => this.runConversion(content, format, quality, name));
+  private convert(
+    content: Uint8Array,
+    format: CadFormat,
+    quality: CadQuality,
+    name: string,
+  ): Promise<Uint8Array> {
+    return this.enqueue(() =>
+      this.runConversion(content, format, quality, name),
+    );
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -203,46 +338,94 @@ export class ModelAssetsService {
    * STL/OBJ to GLB. A file the converter cannot read is kept as it was
    * uploaded (the viewer still shows STL/OBJ), so this never fails the upload.
    */
-  private async convertMesh(content: Uint8Array, format: ConvertibleMeshFormat, name: string): Promise<Uint8Array | undefined> {
+  private async convertMesh(
+    content: Uint8Array,
+    format: ConvertibleMeshFormat,
+    name: string,
+  ): Promise<Uint8Array | undefined> {
     const started = Date.now();
     try {
-      const glb = await this.enqueue(() => this.runJob({ kind: 'mesh', content, format, name }, (detail) => new Error(detail)));
-      if (!isValidMeshFile('glb', glb)) throw new Error('The converter did not produce a GLB file');
-      this.logger.log(`Converted ${format.toUpperCase()} (${content.byteLength} B) to GLB (${glb.byteLength} B) in ${Date.now() - started} ms`);
+      const glb = await this.enqueue(() =>
+        this.runJob(
+          { kind: 'mesh', content, format, name },
+          (detail) => new Error(detail),
+        ),
+      );
+      if (!isValidMeshFile('glb', glb))
+        throw new Error('The converter did not produce a GLB file');
+      this.logger.log(
+        `Converted ${format.toUpperCase()} (${content.byteLength} B) to GLB (${glb.byteLength} B) in ${Date.now() - started} ms`,
+      );
       return glb;
     } catch (error) {
-      this.logger.warn(`${format.toUpperCase()} kept as uploaded, GLB conversion failed: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(
+        `${format.toUpperCase()} kept as uploaded, GLB conversion failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
       return undefined;
     }
   }
 
-  private async runConversion(content: Uint8Array, format: CadFormat, quality: CadQuality, name: string): Promise<Uint8Array> {
+  private async runConversion(
+    content: Uint8Array,
+    format: CadFormat,
+    quality: CadQuality,
+    name: string,
+  ): Promise<Uint8Array> {
     try {
       return await this.runWasmConversion(content, format, quality, name);
     } catch (error) {
       if (format === 'brep' || !this.converterPython) throw error;
       const started = Date.now();
       try {
-        const glb = await convertCadNatively(this.converterPython, content, format, quality, NATIVE_CONVERSION_TIMEOUT_MS);
-        if (!isValidMeshFile('glb', glb)) throw new Error('The native converter did not produce a GLB file');
-        this.logger.log(`Converted ${format.toUpperCase()} with native OpenCASCADE in ${Date.now() - started} ms (WebAssembly converter failed)`);
+        const glb = await convertCadNatively(
+          this.converterPython,
+          content,
+          format,
+          quality,
+          NATIVE_CONVERSION_TIMEOUT_MS,
+        );
+        if (!isValidMeshFile('glb', glb))
+          throw new Error('The native converter did not produce a GLB file');
+        this.logger.log(
+          `Converted ${format.toUpperCase()} with native OpenCASCADE in ${Date.now() - started} ms (WebAssembly converter failed)`,
+        );
         return glb;
       } catch (nativeError) {
-        const detail = nativeError instanceof Error ? nativeError.message : String(nativeError);
-        if (nativeError instanceof NativeConverterUnavailableError) this.logger.warn(`Native CAD converter unavailable: ${detail}`);
-        else this.logger.warn(`Native CAD conversion failed after ${Date.now() - started} ms: ${detail}`);
+        const detail =
+          nativeError instanceof Error
+            ? nativeError.message
+            : String(nativeError);
+        if (nativeError instanceof NativeConverterUnavailableError)
+          this.logger.warn(`Native CAD converter unavailable: ${detail}`);
+        else
+          this.logger.warn(
+            `Native CAD conversion failed after ${Date.now() - started} ms: ${detail}`,
+          );
         // The WebAssembly error stays the answer when the fallback is missing; otherwise the native one is more telling.
-        throw nativeError instanceof NativeConverterUnavailableError ? error : conversionError(detail);
+        throw nativeError instanceof NativeConverterUnavailableError
+          ? error
+          : conversionError(detail);
       }
     }
   }
 
-  private runWasmConversion(content: Uint8Array, format: CadFormat, quality: CadQuality, name: string): Promise<Uint8Array> {
-    return this.runJob({ kind: 'cad', content, format, quality, name }, conversionError);
+  private runWasmConversion(
+    content: Uint8Array,
+    format: CadFormat,
+    quality: CadQuality,
+    name: string,
+  ): Promise<Uint8Array> {
+    return this.runJob(
+      { kind: 'cad', content, format, quality, name },
+      conversionError,
+    );
   }
 
   /** Runs a conversion in a worker thread; ts-jest (no .js worker file) converts inline. */
-  private async runJob(job: ConversionJob, failure: (detail: string) => Error): Promise<Uint8Array> {
+  private async runJob(
+    job: ConversionJob,
+    failure: (detail: string) => Error,
+  ): Promise<Uint8Array> {
     if (!existsSync(WORKER_FILE)) {
       try {
         return await runConversionJob(job);
@@ -251,27 +434,45 @@ export class ModelAssetsService {
       }
     }
     return new Promise<Uint8Array>((resolvePromise, reject) => {
-      const worker = new Worker(WORKER_FILE, { workerData: job, resourceLimits: { maxOldGenerationSizeMb: 2048 } });
+      const worker = new Worker(WORKER_FILE, {
+        workerData: job,
+        resourceLimits: { maxOldGenerationSizeMb: 2048 },
+      });
       const timer = setTimeout(() => {
         void worker.terminate();
-        reject(failure('The conversion took too long; try a lower quality or a smaller file'));
+        reject(
+          failure(
+            'The conversion took too long; try a lower quality or a smaller file',
+          ),
+        );
       }, CONVERSION_TIMEOUT_MS);
       const finish = () => {
         clearTimeout(timer);
         void worker.terminate();
       };
-      worker.once('message', (message: { ok: true; glb: Uint8Array } | { ok: false; message: string }) => {
-        finish();
-        if (message.ok) resolvePromise(message.glb);
-        else reject(failure(message.message));
-      });
+      worker.once(
+        'message',
+        (
+          message:
+            { ok: true; glb: Uint8Array } | { ok: false; message: string },
+        ) => {
+          finish();
+          if (message.ok) resolvePromise(message.glb);
+          else reject(failure(message.message));
+        },
+      );
       worker.once('error', (error) => {
         finish();
         reject(failure(error.message));
       });
       worker.once('exit', (code) => {
         clearTimeout(timer);
-        if (code !== 0) reject(failure('The converter stopped unexpectedly (the model may be too large)'));
+        if (code !== 0)
+          reject(
+            failure(
+              'The converter stopped unexpectedly (the model may be too large)',
+            ),
+          );
       });
     });
   }
@@ -286,5 +487,8 @@ function baseName(fileName: string) {
 }
 
 function conversionError(detail: string) {
-  return new UnprocessableEntityException({ message: `The CAD file could not be converted: ${detail}`, code: 'MODEL_CONVERSION_FAILED' });
+  return new UnprocessableEntityException({
+    message: `The CAD file could not be converted: ${detail}`,
+    code: 'MODEL_CONVERSION_FAILED',
+  });
 }

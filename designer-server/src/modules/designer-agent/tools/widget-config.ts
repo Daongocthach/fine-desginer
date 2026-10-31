@@ -22,7 +22,18 @@ const FONT_KEYS = ['fontSize', 'fontWeight', 'fontFamily', 'lineHeight'];
 /** Main content keys per type, beyond FRAME_KEYS. */
 export const WIDGET_CONFIG_KEYS: Record<string, string[]> = {
   HTML: ['htmlSource', 'htmlFileName', 'htmlTagRefs'],
-  MODEL_3D: ['modelUrl', 'modelName', 'modelFormat', 'upAxis', 'showGrid', 'allowOrbit', 'autoRotate', 'camera', 'parts', 'wireframe'],
+  MODEL_3D: [
+    'modelUrl',
+    'modelName',
+    'modelFormat',
+    'upAxis',
+    'showGrid',
+    'allowOrbit',
+    'autoRotate',
+    'camera',
+    'parts',
+    'wireframe',
+  ],
   PANEL: [
     'title',
     'titleIcon',

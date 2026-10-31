@@ -63,7 +63,11 @@ interface Edge {
 
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const addScaled = (a: Vec, b: Vec, s: number): Vec => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+const addScaled = (a: Vec, b: Vec, s: number): Vec => [
+  a[0] + b[0] * s,
+  a[1] + b[1] * s,
+  a[2] + b[2] * s,
+];
 
 function boxOf(triangles: PartTriangles) {
   const min: Vec = [Infinity, Infinity, Infinity];
@@ -97,16 +101,24 @@ function twoSided(a: PartFaces, b: PartFaces, size: number): Edge | undefined {
     for (const fb of b.faces) {
       const alignment = dot(fa.axis, fb.axis);
       if (Math.abs(alignment) < cos) continue;
-      if (lineOffset(fa, fb) > Math.max(COAXIAL_OFFSET * Math.min(fa.radius, fb.radius), size * 1e-4)) continue;
+      if (
+        lineOffset(fa, fb) >
+        Math.max(COAXIAL_OFFSET * Math.min(fa.radius, fb.radius), size * 1e-4)
+      )
+        continue;
       // Extents along fa's axis: the faces must touch or overlap (gap below the larger radius).
       const base = fa.center;
-      const along = (face: RoundFace, end: number) => dot(sub(addScaled(face.center, face.axis, end), base), fa.axis);
+      const along = (face: RoundFace, end: number) =>
+        dot(sub(addScaled(face.center, face.axis, end), base), fa.axis);
       const [la, ha] = fa.range;
       const lb = Math.min(along(fb, fb.range[0]), along(fb, fb.range[1]));
       const hb = Math.max(along(fb, fb.range[0]), along(fb, fb.range[1]));
       const gap = Math.max(la, lb) - Math.min(ha, hb);
       if (gap > Math.max(fa.radius, fb.radius)) continue;
-      const score = Math.min(coaxialArea(a.faces, fa), coaxialArea(b.faces, fa));
+      const score = Math.min(
+        coaxialArea(a.faces, fa),
+        coaxialArea(b.faces, fa),
+      );
       if (best && score <= best.score) continue;
       const middle = (Math.max(la, lb) + Math.min(ha, hb)) / 2;
       const axis = fa.area >= fb.area ? fa.axis : fb.axis;
@@ -135,22 +147,38 @@ function oneSided(a: PartFaces, b: PartFaces, size: number): Edge | undefined {
         const offset = sub(point, face.center);
         const along = dot(offset, face.axis);
         if (Math.abs(along - end) > tolerance) return false;
-        return Math.hypot(...addScaled(offset, face.axis, -along)) <= face.radius * 1.15;
+        return (
+          Math.hypot(...addScaled(offset, face.axis, -along)) <=
+          face.radius * 1.15
+        );
       });
       if (ring.length < 6) continue;
       const arc = coveredArc(ring, face.axis, face.center);
       if (arc < CONTACT_ARC) continue;
       const score = coaxialArea(a.faces, face) * (arc / (2 * Math.PI));
       if (best && score <= best.score) continue;
-      best = { a: a.key, b: b.key, score, axis: face.axis, pivot: addScaled(face.center, face.axis, end), radius: face.radius };
+      best = {
+        a: a.key,
+        b: b.key,
+        score,
+        axis: face.axis,
+        pivot: addScaled(face.center, face.axis, end),
+        radius: face.radius,
+      };
     }
   }
   return best;
 }
 
 /** Strongest one-sided joint between two parts, either way round. */
-function oneSidedBetween(a: PartFaces, b: PartFaces, size: number): Edge | undefined {
-  const edges = [oneSided(a, b, size), oneSided(b, a, size)].filter((edge): edge is Edge => Boolean(edge));
+function oneSidedBetween(
+  a: PartFaces,
+  b: PartFaces,
+  size: number,
+): Edge | undefined {
+  const edges = [oneSided(a, b, size), oneSided(b, a, size)].filter(
+    (edge): edge is Edge => Boolean(edge),
+  );
   return edges.sort((x, y) => y.score - x.score)[0];
 }
 
@@ -158,7 +186,8 @@ function samplePoints({ positions }: PartTriangles): Vec[] {
   const count = positions.length / 3;
   const step = Math.max(1, Math.ceil(count / MAX_POINTS));
   const points: Vec[] = [];
-  for (let i = 0; i < count; i += step) points.push([positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]]);
+  for (let i = 0; i < count; i += step)
+    points.push([positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]]);
   return points;
 }
 
@@ -167,7 +196,11 @@ function coaxialArea(faces: RoundFace[], face: RoundFace): number {
   const cos = Math.cos((COAXIAL_DEGREES * Math.PI) / 180);
   let area = 0;
   for (const other of faces)
-    if (Math.abs(dot(other.axis, face.axis)) >= cos && lineOffset(face, other) <= COAXIAL_OFFSET * Math.max(face.radius, other.radius))
+    if (
+      Math.abs(dot(other.axis, face.axis)) >= cos &&
+      lineOffset(face, other) <=
+        COAXIAL_OFFSET * Math.max(face.radius, other.radius)
+    )
       area += other.area;
   return area;
 }
@@ -223,17 +256,30 @@ function jointsFrom(root: string, tree: Map<string, Edge[]>): DetectedJoint[] {
 
 /** Distance between two boxes (0 when they overlap). */
 function boxGap(a: { min: Vec; max: Vec }, b: { min: Vec; max: Vec }): number {
-  return Math.hypot(...[0, 1, 2].map((k) => Math.max(0, a.min[k] - b.max[k], b.min[k] - a.max[k])));
+  return Math.hypot(
+    ...[0, 1, 2].map((k) =>
+      Math.max(0, a.min[k] - b.max[k], b.min[k] - a.max[k]),
+    ),
+  );
 }
 
 /** Stable sign: the largest component points the positive way. */
 function signed(axis: Vec): Vec {
-  const largest = axis.reduce((best, value, index) => (Math.abs(value) > Math.abs(axis[best]) ? index : best), 0);
+  const largest = axis.reduce(
+    (best, value, index) =>
+      Math.abs(value) > Math.abs(axis[best]) ? index : best,
+    0,
+  );
   return axis[largest] < 0 ? [-axis[0], -axis[1], -axis[2]] : axis;
 }
 
-const round = (value: number) => (value === 0 ? 0 : Number(value.toPrecision(6)));
-const roundVec = (value: Vec): Vec => [round(value[0]), round(value[1]), round(value[2])];
+const round = (value: number) =>
+  value === 0 ? 0 : Number(value.toPrecision(6));
+const roundVec = (value: Vec): Vec => [
+  round(value[0]),
+  round(value[1]),
+  round(value[2]),
+];
 
 /**
  * Joints of a set of parts (the links of a robot, a gearbox and its shafts):
@@ -242,18 +288,34 @@ const roundVec = (value: Vec): Vec => [round(value[0]), round(value[1]), round(v
  * spanning tree) are the joints. Each group hangs from `base` when it is in
  * the group, otherwise from its largest end part.
  */
-export function detectJoints(parts: JointPart[], base?: string): JointDetection {
+export function detectJoints(
+  parts: JointPart[],
+  base?: string,
+): JointDetection {
   const boxes = parts.map((part) => boxOf(part.triangles));
   const size = Math.max(
     1e-9,
-    ...boxes.map(({ min, max }) => Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2])).filter(Number.isFinite),
+    ...boxes
+      .map(({ min, max }) =>
+        Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]),
+      )
+      .filter(Number.isFinite),
   );
   const faces: PartFaces[] = parts.map((part, index) => {
     const { min, max } = boxes[index];
-    const volume = Number.isFinite(min[0]) ? (max[0] - min[0]) * (max[1] - min[1]) * (max[2] - min[2]) : 0;
+    const volume = Number.isFinite(min[0])
+      ? (max[0] - min[0]) * (max[1] - min[1]) * (max[2] - min[2])
+      : 0;
     // Tiny holes (screws, pins) and drafted castings (cones) are no joints.
-    const kept = roundFaces(part.triangles).filter((face) => face.radius >= size * 0.002 && face.taper <= MAX_TAPER);
-    return { key: part.key, faces: kept, volume, points: samplePoints(part.triangles) };
+    const kept = roundFaces(part.triangles).filter(
+      (face) => face.radius >= size * 0.002 && face.taper <= MAX_TAPER,
+    );
+    return {
+      key: part.key,
+      faces: kept,
+      volume,
+      points: samplePoints(part.triangles),
+    };
   });
   // Kruskal, strongest first: two-sided joints, then one-sided ones join what is left.
   const group = new Map(parts.map((part) => [part.key, part.key]));
@@ -275,11 +337,14 @@ export function detectJoints(parts: JointPart[], base?: string): JointDetection 
       const [ra, rb] = [find(edge.a), find(edge.b)];
       if (ra === rb) continue;
       group.set(ra, rb);
-      for (const key of [edge.a, edge.b]) tree.set(key, [...(tree.get(key) ?? []), edge]);
+      for (const key of [edge.a, edge.b])
+        tree.set(key, [...(tree.get(key) ?? []), edge]);
     }
   }
   const volumes = new Map(faces.map((part) => [part.key, part.volume]));
-  const boxOfKey = new Map(parts.map((part, index) => [part.key, boxes[index]]));
+  const boxOfKey = new Map(
+    parts.map((part, index) => [part.key, boxes[index]]),
+  );
   const groups = groupsOf(parts, tree);
   // The main group holds the base (or is the largest); the others hang from the part nearest to it.
   const main =
@@ -295,13 +360,26 @@ export function detectJoints(parts: JointPart[], base?: string): JointDetection 
       root =
         base && members.includes(base)
           ? base
-          : (ends.length ? ends : members).reduce((best, key) => ((volumes.get(key) ?? 0) > (volumes.get(best) ?? 0) ? key : best));
+          : (ends.length ? ends : members).reduce((best, key) =>
+              (volumes.get(key) ?? 0) > (volumes.get(best) ?? 0) ? key : best,
+            );
     } else {
-      const gapTo = (key: string) => Math.min(...main.map((other) => boxGap(boxOfKey.get(key)!, boxOfKey.get(other)!)));
-      root = members.reduce((best, key) => (gapTo(key) < gapTo(best) ? key : best));
+      const gapTo = (key: string) =>
+        Math.min(
+          ...main.map((other) =>
+            boxGap(boxOfKey.get(key)!, boxOfKey.get(other)!),
+          ),
+        );
+      root = members.reduce((best, key) =>
+        gapTo(key) < gapTo(best) ? key : best,
+      );
     }
     bases.push(root);
     joints.push(...jointsFrom(root, tree));
   }
-  return { bases, joints, unlinked: parts.map((part) => part.key).filter((key) => !tree.has(key)) };
+  return {
+    bases,
+    joints,
+    unlinked: parts.map((part) => part.key).filter((key) => !tree.has(key)),
+  };
 }

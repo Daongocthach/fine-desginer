@@ -50,7 +50,11 @@ export async function projectTags(
  * A tag by id or by the name the user gave (case, accents and separators
  * ignored). Never a guess: no match or several matches is an error.
  */
-export function findTag(tags: DraftTag[], ref: string, label: string): DraftTag {
+export function findTag(
+  tags: DraftTag[],
+  ref: string,
+  label: string,
+): DraftTag {
   const byId = tags.find((tag) => tag.id === ref);
   if (byId) return byId;
   const exact = tags.filter((tag) => tag.name === ref.trim());
@@ -75,4 +79,3 @@ export function findTag(tags: DraftTag[], ref: string, label: string): DraftTag 
     `${label}: không có tag "${ref}".${close.length ? ` Tên gần giống: ${close.join(', ')}.` : ''} Hỏi người dùng; không tự chọn tag khác.`,
   );
 }
-

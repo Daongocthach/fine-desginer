@@ -21,21 +21,39 @@ export class AssetsService {
     private readonly prisma: PrismaService,
     config: ConfigService,
   ) {
-    this.uploadRoot = resolve(__dirname, '../../..', config.get<string>('UPLOAD_DIR', 'uploads'));
+    this.uploadRoot = resolve(
+      __dirname,
+      '../../..',
+      config.get<string>('UPLOAD_DIR', 'uploads'),
+    );
   }
 
-  async upload(projectId: string, file: Express.Multer.File | undefined, userId: string) {
+  async upload(
+    projectId: string,
+    file: Express.Multer.File | undefined,
+    userId: string,
+  ) {
     const input = file?.buffer;
     if (!input?.length) throw new BadRequestException('Image is required');
-    if (input.byteLength > MAX_IMAGE_SIZE) throw new BadRequestException('Image must not exceed 5 MB');
+    if (input.byteLength > MAX_IMAGE_SIZE)
+      throw new BadRequestException('Image must not exceed 5 MB');
     let output: Buffer;
     let width: number | undefined;
     let height: number | undefined;
     try {
-      const image = sharp(input, { failOn: 'warning', limitInputPixels: 40_000_000 });
+      const image = sharp(input, {
+        failOn: 'warning',
+        limitInputPixels: 40_000_000,
+      });
       const metadata = await image.metadata();
-      if (!metadata.format || !ALLOWED_FORMATS.has(metadata.format)) throw new BadRequestException('Only JPEG, PNG and WebP images are supported');
-      const result = await image.rotate().webp({ quality: 86 }).toBuffer({ resolveWithObject: true });
+      if (!metadata.format || !ALLOWED_FORMATS.has(metadata.format))
+        throw new BadRequestException(
+          'Only JPEG, PNG and WebP images are supported',
+        );
+      const result = await image
+        .rotate()
+        .webp({ quality: 86 })
+        .toBuffer({ resolveWithObject: true });
       output = result.data;
       width = result.info.width;
       height = result.info.height;
@@ -49,10 +67,24 @@ export class AssetsService {
     await mkdir(directory, { recursive: true });
     await writeFile(join(directory, fileName), output, { flag: 'wx' });
     const url = `/uploads/projects/${projectId}/assets/${fileName}`;
-    const name = (file?.originalname ?? 'image').replace(/[^\p{L}\p{N}._ -]/gu, '').slice(0, 200) || 'image';
+    const name =
+      (file?.originalname ?? 'image')
+        .replace(/[^\p{L}\p{N}._ -]/gu, '')
+        .slice(0, 200) || 'image';
     try {
       return await this.prisma.projectAsset.create({
-        data: { id, projectId, name, kind: 'IMAGE', url, mimeType: 'image/webp', size: output.byteLength, width, height, createdById: userId },
+        data: {
+          id,
+          projectId,
+          name,
+          kind: 'IMAGE',
+          url,
+          mimeType: 'image/webp',
+          size: output.byteLength,
+          width,
+          height,
+          createdById: userId,
+        },
       });
     } catch (error) {
       await unlink(join(directory, fileName)).catch(() => undefined);
@@ -60,20 +92,45 @@ export class AssetsService {
     }
   }
 
-  async search(projectId: string, query: { search?: string; page?: number; pageSize?: number; kind?: string }) {
+  async search(
+    projectId: string,
+    query: { search?: string; page?: number; pageSize?: number; kind?: string },
+  ) {
     const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 30));
     const page = Math.max(1, query.page ?? 1);
-    const where = { projectId, ...(query.kind ? { kind: query.kind } : {}), ...(query.search ? { name: { contains: query.search, mode: 'insensitive' as const } } : {}) };
+    const where = {
+      projectId,
+      ...(query.kind ? { kind: query.kind } : {}),
+      ...(query.search
+        ? { name: { contains: query.search, mode: 'insensitive' as const } }
+        : {}),
+    };
     const [total, items] = await Promise.all([
       this.prisma.projectAsset.count({ where }),
-      this.prisma.projectAsset.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+      this.prisma.projectAsset.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
     ]);
-    return { total, page, pageSize, items: items.map((item) => ({ ...item, ref: `asset:${item.id}` })) };
+    return {
+      total,
+      page,
+      pageSize,
+      items: items.map((item) => ({ ...item, ref: `asset:${item.id}` })),
+    };
   }
 
-  async urls(projectId: string, ids: string[]): Promise<Record<string, string>> {
+  async urls(
+    projectId: string,
+    ids: string[],
+  ): Promise<Record<string, string>> {
     if (!ids.length) return {};
-    const rows = await this.prisma.projectAsset.findMany({ where: { projectId, id: { in: ids } }, select: { id: true, url: true } });
+    const rows = await this.prisma.projectAsset.findMany({
+      where: { projectId, id: { in: ids } },
+      select: { id: true, url: true },
+    });
     return Object.fromEntries(rows.map((row) => [row.id, row.url]));
   }
 }

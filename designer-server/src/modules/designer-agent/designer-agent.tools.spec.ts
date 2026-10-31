@@ -208,7 +208,10 @@ describe('Designer agent with tools', () => {
     if (result.kind !== 'proposal') throw new Error('proposal expected');
     expect(result.steps?.every((step) => step.ok)).toBe(true);
     const [created] = result.screenOperations ?? [];
-    expect(created).toMatchObject({ type: 'CREATE_SCREEN', name: 'statistics' });
+    expect(created).toMatchObject({
+      type: 'CREATE_SCREEN',
+      name: 'statistics',
+    });
     const widgets = result.normalizedProposal.design.widgets;
     const button = widgets.find((item) => item.name === 'Button B')!;
     expect(button.actions).toEqual([
@@ -237,8 +240,8 @@ describe('Designer agent with tools', () => {
     expect(create).toHaveBeenCalledWith({ projectId, name: 'statistics' });
     expect(saved.screenChanges.created).toBe(1);
     expect(
-      saved.design.widgets.find((item) => item.name === 'Button B')!
-        .actions![0].target,
+      saved.design.widgets.find((item) => item.name === 'Button B')!.actions![0]
+        .target,
     ).toBe(realId);
 
     screens.saveDesign.mockRejectedValueOnce(new Error('db down'));

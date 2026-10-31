@@ -10,10 +10,33 @@ export interface PartTriangles {
 }
 
 interface GltfGeometryJson {
-  nodes?: { matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }[];
-  meshes?: { primitives?: { attributes?: { POSITION?: number }; indices?: number; extensions?: Record<string, unknown> }[] }[];
-  accessors?: { bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string; normalized?: boolean }[];
-  bufferViews?: { buffer: number; byteOffset?: number; byteLength: number; byteStride?: number }[];
+  nodes?: {
+    matrix?: number[];
+    translation?: number[];
+    rotation?: number[];
+    scale?: number[];
+  }[];
+  meshes?: {
+    primitives?: {
+      attributes?: { POSITION?: number };
+      indices?: number;
+      extensions?: Record<string, unknown>;
+    }[];
+  }[];
+  accessors?: {
+    bufferView?: number;
+    byteOffset?: number;
+    componentType: number;
+    count: number;
+    type: string;
+    normalized?: boolean;
+  }[];
+  bufferViews?: {
+    buffer: number;
+    byteOffset?: number;
+    byteLength: number;
+    byteStride?: number;
+  }[];
   extensionsRequired?: string[];
 }
 
@@ -37,16 +60,24 @@ export class GlbGeometry {
     private readonly json: GltfGeometryJson,
     private readonly bin: Buffer,
   ) {
-    const unsupported = (json.extensionsRequired ?? []).filter((name) => name !== 'KHR_materials_unlit');
-    if (unsupported.length) throw new Error(`Unsupported GLB compression: ${unsupported.join(', ')}`);
+    const unsupported = (json.extensionsRequired ?? []).filter(
+      (name) => name !== 'KHR_materials_unlit',
+    );
+    if (unsupported.length)
+      throw new Error(`Unsupported GLB compression: ${unsupported.join(', ')}`);
     this.drawables = [];
     const walk = (object: PartNode, key: string, parent: Float64Array) => {
-      const node = object.node === undefined ? undefined : json.nodes?.[object.node];
+      const node =
+        object.node === undefined ? undefined : json.nodes?.[object.node];
       const matrix = node ? multiply(parent, localMatrix(node)) : parent;
       if (object.draw) this.drawables.push({ key, matrix, ...object.draw });
-      object.children.forEach((child, index) => walk(child, `${key}/${index}`, matrix));
+      object.children.forEach((child, index) =>
+        walk(child, `${key}/${index}`, matrix),
+      );
     };
-    glbObjectTree(json).forEach((root, index) => walk(root, String(index), identity()));
+    glbObjectTree(json).forEach((root, index) =>
+      walk(root, String(index), identity()),
+    );
   }
 
   static async read(file: string): Promise<GlbGeometry> {
@@ -58,8 +89,14 @@ export class GlbGeometry {
     const jsonLength = content.readUInt32LE(12);
     const binStart = 20 + jsonLength + ((4 - (jsonLength % 4)) % 4);
     let bin: Buffer = Buffer.alloc(0);
-    if (content.length >= binStart + 8 && content.readUInt32LE(binStart + 4) === GLB_BIN_CHUNK) {
-      bin = content.subarray(binStart + 8, binStart + 8 + content.readUInt32LE(binStart));
+    if (
+      content.length >= binStart + 8 &&
+      content.readUInt32LE(binStart + 4) === GLB_BIN_CHUNK
+    ) {
+      bin = content.subarray(
+        binStart + 8,
+        binStart + 8 + content.readUInt32LE(binStart),
+      );
     }
     return new GlbGeometry(json, bin);
   }
@@ -75,7 +112,8 @@ export class GlbGeometry {
     const indices: number[] = [];
     for (const drawable of this.drawables) {
       if (!inside(drawable.key, key)) continue;
-      const primitive = this.json.meshes?.[drawable.mesh]?.primitives?.[drawable.primitive];
+      const primitive =
+        this.json.meshes?.[drawable.mesh]?.primitives?.[drawable.primitive];
       if (primitive?.attributes?.POSITION === undefined) continue;
       const offset = positions.length / 3;
       const local = this.readVectors(primitive.attributes.POSITION);
@@ -89,23 +127,39 @@ export class GlbGeometry {
         );
       }
       const count = local.length / 3;
-      const index = primitive.indices === undefined ? undefined : this.readIndices(primitive.indices);
+      const index =
+        primitive.indices === undefined
+          ? undefined
+          : this.readIndices(primitive.indices);
       if (index) for (const value of index) indices.push(value + offset);
-      else for (let i = 0; i < count - (count % 3); i++) indices.push(i + offset);
+      else
+        for (let i = 0; i < count - (count % 3); i++) indices.push(i + offset);
     }
-    return { positions: Float64Array.from(positions), indices: Uint32Array.from(indices) };
+    return {
+      positions: Float64Array.from(positions),
+      indices: Uint32Array.from(indices),
+    };
   }
 
   private view(accessorIndex: number) {
     const accessor = this.json.accessors?.[accessorIndex];
-    const view = accessor?.bufferView === undefined ? undefined : this.json.bufferViews?.[accessor.bufferView];
-    if (!accessor || !view || view.buffer !== 0) throw new Error('Unsupported GLB accessor');
-    return { accessor, start: (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0), stride: view.byteStride };
+    const view =
+      accessor?.bufferView === undefined
+        ? undefined
+        : this.json.bufferViews?.[accessor.bufferView];
+    if (!accessor || !view || view.buffer !== 0)
+      throw new Error('Unsupported GLB accessor');
+    return {
+      accessor,
+      start: (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0),
+      stride: view.byteStride,
+    };
   }
 
   private readVectors(accessorIndex: number): Float32Array {
     const { accessor, start, stride } = this.view(accessorIndex);
-    if (accessor.componentType !== FLOAT || accessor.type !== 'VEC3') throw new Error('Unsupported GLB positions');
+    if (accessor.componentType !== FLOAT || accessor.type !== 'VEC3')
+      throw new Error('Unsupported GLB positions');
     const step = stride ?? 12;
     const out = new Float32Array(accessor.count * 3);
     for (let i = 0; i < accessor.count; i++) {
@@ -120,12 +174,18 @@ export class GlbGeometry {
   private readIndices(accessorIndex: number): Uint32Array {
     const { accessor, start, stride } = this.view(accessorIndex);
     const size = INDEX_SIZES[accessor.componentType];
-    if (!size || accessor.type !== 'SCALAR') throw new Error('Unsupported GLB indices');
+    if (!size || accessor.type !== 'SCALAR')
+      throw new Error('Unsupported GLB indices');
     const step = stride ?? size;
     const out = new Uint32Array(accessor.count - (accessor.count % 3));
     for (let i = 0; i < out.length; i++) {
       const at = start + i * step;
-      out[i] = size === 1 ? this.bin.readUInt8(at) : size === 2 ? this.bin.readUInt16LE(at) : this.bin.readUInt32LE(at);
+      out[i] =
+        size === 1
+          ? this.bin.readUInt8(at)
+          : size === 2
+            ? this.bin.readUInt16LE(at)
+            : this.bin.readUInt32LE(at);
     }
     return out;
   }
@@ -152,7 +212,9 @@ function multiply(a: Float64Array, b: Float64Array): Float64Array {
 }
 
 /** Node matrix, or its translation × rotation × scale. */
-function localMatrix(node: NonNullable<GltfGeometryJson['nodes']>[number]): Float64Array {
+function localMatrix(
+  node: NonNullable<GltfGeometryJson['nodes']>[number],
+): Float64Array {
   if (node.matrix?.length === 16) return Float64Array.from(node.matrix);
   const [tx, ty, tz] = node.translation ?? [0, 0, 0];
   const [x, y, z, w] = node.rotation ?? [0, 0, 0, 1];

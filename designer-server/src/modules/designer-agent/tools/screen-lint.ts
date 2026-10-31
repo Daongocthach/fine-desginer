@@ -424,8 +424,7 @@ function widgetChoice(widgets: LintWidget[]): LintIssue[] {
       !EVENT_WORDS.test(text)
     )
       fix = 'ALARM_INFO';
-    else if (type === 'TAG_TABLE' && EVENT_WORDS.test(text))
-      fix = 'ALARM_INFO';
+    else if (type === 'TAG_TABLE' && EVENT_WORDS.test(text)) fix = 'ALARM_INFO';
     else if (
       ['CHART', 'SCATTER_CHART', 'TAG_TABLE', 'DATA_TABLE'].includes(type) &&
       TREND_WORDS.test(text)

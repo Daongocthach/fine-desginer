@@ -40,7 +40,8 @@ describe('recolor_screen', () => {
         widget('a', {
           background: '#FFFFFF',
           series: [{ color: '#2563eb' }],
-          htmlSource: '<div style="color:#2563EB;border:1px solid #fff">x</div>',
+          htmlSource:
+            '<div style="color:#2563EB;border:1px solid #fff">x</div>',
         }),
         widget('b', { background: 'linear-gradient(#fff, #000)' }),
       ],
@@ -57,8 +58,7 @@ describe('recolor_screen', () => {
     expect(draft.widgets[0].config).toEqual({
       background: '#0f172a',
       series: [{ color: '#22c55e' }],
-      htmlSource:
-        '<div style="color:#22c55e;border:1px solid #0f172a">x</div>',
+      htmlSource: '<div style="color:#22c55e;border:1px solid #0f172a">x</div>',
       hmiTheme: theme,
     });
     expect(draft.widgets[1].config).toEqual({
@@ -81,15 +81,19 @@ describe('recolor_screen', () => {
       { map: { '#ffffff': '#000000' }, ids: ['card'] },
       tools,
     );
-    expect(draft.widgets.map((item) => Object.values(item.config ?? {})[0]))
-      .toEqual(['#000000', '#000000', '#ffffff']);
+    expect(
+      draft.widgets.map((item) => Object.values(item.config ?? {})[0]),
+    ).toEqual(['#000000', '#000000', '#ffffff']);
   });
 
   it('turns the default text of widgets that set no color into the new color', async () => {
     const { draft, tools } = workspace(
       [
         widget('title', { text: 'Tiêu đề' }),
-        { ...widget('label', { text: 'Nhãn', color: '#334155' }), type: 'TEXT' },
+        {
+          ...widget('label', { text: 'Nhãn', color: '#334155' }),
+          type: 'TEXT',
+        },
       ],
       fakePrisma([]),
     );
@@ -158,11 +162,7 @@ describe('recolor_screen', () => {
       [widget('a', { hmiTheme: { text: '#e2e8f0' } })],
       fakePrisma([]),
     );
-    await runTool(
-      'recolor_screen',
-      { map: { '#e2e8f0': '#0f172a' } },
-      tools,
-    );
+    await runTool('recolor_screen', { map: { '#e2e8f0': '#0f172a' } }, tools);
     // Back to the default text; borderSubtle default #e2e8f0 now draws #0f172a.
     expect(draft.widgets[0].config).toEqual({
       hmiTheme: { borderSubtle: '#0f172a' },

@@ -10,7 +10,11 @@ export type ConvertibleMeshFormat = 'stl' | 'obj';
  * Files without normals are stored without them: the viewer (GLTFLoader)
  * shades them flat, as it showed the STL/OBJ before.
  */
-export function convertMeshToGlb(format: ConvertibleMeshFormat, content: Uint8Array, name: string): Uint8Array {
+export function convertMeshToGlb(
+  format: ConvertibleMeshFormat,
+  content: Uint8Array,
+  name: string,
+): Uint8Array {
   return format === 'stl' ? stlToGlb(content, name) : objToGlb(content, name);
 }
 
@@ -23,25 +27,44 @@ export function convertMeshToGlb(format: ConvertibleMeshFormat, content: Uint8Ar
 export function stlToGlb(content: Uint8Array, name: string): Uint8Array {
   const welder = new VertexWelder();
   const triangles: number[] = [];
-  const add = (x: number, y: number, z: number) => triangles.push(welder.index(x, z, -y));
-  const view = new DataView(content.buffer, content.byteOffset, content.byteLength);
-  if (content.length >= 84 && 84 + view.getUint32(80, true) * 50 === content.length) {
+  const add = (x: number, y: number, z: number) =>
+    triangles.push(welder.index(x, z, -y));
+  const view = new DataView(
+    content.buffer,
+    content.byteOffset,
+    content.byteLength,
+  );
+  if (
+    content.length >= 84 &&
+    84 + view.getUint32(80, true) * 50 === content.length
+  ) {
     const count = view.getUint32(80, true);
     for (let triangle = 0; triangle < count; triangle++) {
       const offset = 84 + triangle * 50 + 12; // after the face normal
       for (let corner = 0; corner < 3; corner++) {
         const at = offset + corner * 12;
-        add(view.getFloat32(at, true), view.getFloat32(at + 4, true), view.getFloat32(at + 8, true));
+        add(
+          view.getFloat32(at, true),
+          view.getFloat32(at + 4, true),
+          view.getFloat32(at + 8, true),
+        );
       }
     }
   } else {
-    const text = Buffer.from(content.buffer, content.byteOffset, content.byteLength).toString('latin1');
+    const text = Buffer.from(
+      content.buffer,
+      content.byteOffset,
+      content.byteLength,
+    ).toString('latin1');
     const vertex = /vertex\s+(\S+)\s+(\S+)\s+(\S+)/g;
-    for (let match = vertex.exec(text); match; match = vertex.exec(text)) add(Number(match[1]), Number(match[2]), Number(match[3]));
+    for (let match = vertex.exec(text); match; match = vertex.exec(text))
+      add(Number(match[1]), Number(match[2]), Number(match[3]));
   }
   if (triangles.length < 3) throw new Error('The STL file has no triangles');
   const glb = new GlbBuilder();
-  const mesh = glb.mesh(name, [primitive(glb, welder.positions(), undefined, triangles)]);
+  const mesh = glb.mesh(name, [
+    primitive(glb, welder.positions(), undefined, triangles),
+  ]);
   return glb.write(undefined, glb.node({ name, mesh }));
 }
 
@@ -65,7 +88,11 @@ export function objToGlb(content: Uint8Array, name: string): Uint8Array {
   const normals: number[] = [];
   const groups: ObjGroup[] = [{ name: '', corners: [], hasAllNormals: true }];
   let declared = false;
-  const text = Buffer.from(content.buffer, content.byteOffset, content.byteLength).toString('utf8');
+  const text = Buffer.from(
+    content.buffer,
+    content.byteOffset,
+    content.byteLength,
+  ).toString('utf8');
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (line.startsWith('v ') || line.startsWith('v\t')) {
@@ -88,7 +115,11 @@ export function objToGlb(content: Uint8Array, name: string): Uint8Array {
         })
         .filter(([position]) => position >= 0);
       for (let index = 1; index + 1 < corners.length; index++) {
-        for (const [position, normal] of [corners[0], corners[index], corners[index + 1]]) {
+        for (const [position, normal] of [
+          corners[0],
+          corners[index],
+          corners[index + 1],
+        ]) {
           if (normal < 0) group.hasAllNormals = false;
           group.corners.push(position, normal);
         }
@@ -119,14 +150,30 @@ export function objToGlb(content: Uint8Array, name: string): Uint8Array {
       if (vertex === undefined) {
         vertex = groupPositions.length / 3;
         vertexOf.set(key, vertex);
-        groupPositions.push(positions[position * 3], positions[position * 3 + 1], positions[position * 3 + 2]);
-        if (normal >= 0) groupNormals.push(...unit(normals[normal * 3], normals[normal * 3 + 1], normals[normal * 3 + 2]));
+        groupPositions.push(
+          positions[position * 3],
+          positions[position * 3 + 1],
+          positions[position * 3 + 2],
+        );
+        if (normal >= 0)
+          groupNormals.push(
+            ...unit(
+              normals[normal * 3],
+              normals[normal * 3 + 1],
+              normals[normal * 3 + 2],
+            ),
+          );
       }
       triangles.push(vertex);
     }
     const nodeName = group.name || `${name}_${roots.length + 1}`;
     const mesh = glb.mesh(nodeName, [
-      primitive(glb, new Float32Array(groupPositions), group.hasAllNormals ? new Float32Array(groupNormals) : undefined, triangles),
+      primitive(
+        glb,
+        new Float32Array(groupPositions),
+        group.hasAllNormals ? new Float32Array(groupNormals) : undefined,
+        triangles,
+      ),
     ]);
     roots.push(glb.node({ name: nodeName, mesh } satisfies GltfNode));
   }
@@ -147,10 +194,19 @@ function unit(x: number, y: number, z: number): [number, number, number] {
   return [x / length, y / length, z / length];
 }
 
-function primitive(glb: GlbBuilder, positions: Float32Array, normals: Float32Array | undefined, triangles: number[]) {
+function primitive(
+  glb: GlbBuilder,
+  positions: Float32Array,
+  normals: Float32Array | undefined,
+  triangles: number[],
+) {
   const attributes: Record<string, number> = { POSITION: glb.vec3(positions) };
   if (normals) attributes.NORMAL = glb.vec3(normals);
-  return { attributes, indices: glb.indices(Uint32Array.from(triangles)), material: glb.material() };
+  return {
+    attributes,
+    indices: glb.indices(Uint32Array.from(triangles)),
+    material: glb.material(),
+  };
 }
 
 /**
@@ -171,11 +227,20 @@ class VertexWelder {
     floats[1] = y;
     floats[2] = z;
     const mask = this.table.length - 1;
-    let slot = (Math.imul(bits[0], 73856093) ^ Math.imul(bits[1], 19349663) ^ Math.imul(bits[2], 83492791)) & mask;
+    let slot =
+      (Math.imul(bits[0], 73856093) ^
+        Math.imul(bits[1], 19349663) ^
+        Math.imul(bits[2], 83492791)) &
+      mask;
     for (;;) {
       const found = this.table[slot];
       if (found < 0) break;
-      if (this.data[found * 3] === floats[0] && this.data[found * 3 + 1] === floats[1] && this.data[found * 3 + 2] === floats[2]) return found;
+      if (
+        this.data[found * 3] === floats[0] &&
+        this.data[found * 3 + 1] === floats[1] &&
+        this.data[found * 3 + 2] === floats[2]
+      )
+        return found;
       slot = (slot + 1) & mask;
     }
     const index = this.count++;
@@ -200,7 +265,11 @@ class VertexWelder {
     const { floats, bits } = this;
     for (let index = 0; index < this.count; index++) {
       floats.set(this.data.subarray(index * 3, index * 3 + 3));
-      let slot = (Math.imul(bits[0], 73856093) ^ Math.imul(bits[1], 19349663) ^ Math.imul(bits[2], 83492791)) & mask;
+      let slot =
+        (Math.imul(bits[0], 73856093) ^
+          Math.imul(bits[1], 19349663) ^
+          Math.imul(bits[2], 83492791)) &
+        mask;
       while (this.table[slot] >= 0) slot = (slot + 1) & mask;
       this.table[slot] = index;
     }

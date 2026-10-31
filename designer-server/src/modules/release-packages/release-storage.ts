@@ -15,7 +15,8 @@ export function isInside(parent: string, child: string): boolean {
   return path === '' || (!path.startsWith('..') && !isAbsolute(path));
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function assertId(value: string, name: string) {
   if (!UUID_RE.test(value)) throw new Error(`Invalid ${name}`);
@@ -38,9 +39,18 @@ export class ReleaseStorage {
   readonly uploadRoot: string;
 
   constructor(config: ConfigService) {
-    this.root = serverPath(config.get<string>('RELEASE_STORAGE_DIR', 'storage/releases'));
-    this.workDir = serverPath(config.get<string>('RELEASE_WORK_DIR', 'storage/work'));
-    this.templateDir = serverPath(config.get<string>('RUNTIME_TEMPLATE_DIR', '../designer-web/dist-runtime'));
+    this.root = serverPath(
+      config.get<string>('RELEASE_STORAGE_DIR', 'storage/releases'),
+    );
+    this.workDir = serverPath(
+      config.get<string>('RELEASE_WORK_DIR', 'storage/work'),
+    );
+    this.templateDir = serverPath(
+      config.get<string>(
+        'RUNTIME_TEMPLATE_DIR',
+        '../designer-web/dist-runtime',
+      ),
+    );
     this.uploadRoot = serverPath(config.get<string>('UPLOAD_DIR', 'uploads'));
   }
 
@@ -76,9 +86,19 @@ export class ReleaseStorage {
    * upload path (traversal, double slashes, other characters).
    */
   uploadFile(url: string): string | null {
-    if (!/^\/uploads\/[A-Za-z0-9._\-/]+$/.test(url) || url.includes('..') || url.includes('//')) return null;
-    const file = resolve(this.uploadRoot, url.slice('/uploads/'.length).split('/').join(sep));
-    return isInside(this.uploadRoot, file) && file !== this.uploadRoot ? file : null;
+    if (
+      !/^\/uploads\/[A-Za-z0-9._\-/]+$/.test(url) ||
+      url.includes('..') ||
+      url.includes('//')
+    )
+      return null;
+    const file = resolve(
+      this.uploadRoot,
+      url.slice('/uploads/'.length).split('/').join(sep),
+    );
+    return isInside(this.uploadRoot, file) && file !== this.uploadRoot
+      ? file
+      : null;
   }
 
   /** Paths in error messages and logs, without the server's directory layout. */

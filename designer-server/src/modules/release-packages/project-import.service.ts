@@ -10,7 +10,14 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Prisma, ProjectStatus, TranslationStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { sharp } from '../../common/utils/sharp';
@@ -27,8 +34,16 @@ import type { CommitProjectImportDto } from './dto/project-import.dto';
 import { parseProjectPackage } from './package-parse';
 import { packageError, readPackageZip } from './package-zip';
 import type { PackageManifest, ProjectPackage } from './package.types';
-import { remapProjectPackage, type ImportWarning } from './project-import-remap';
-import { isValidMeshFile, meshFormatOf, MESH_FORMATS, type MeshFormat } from '../hmi/model-files';
+import {
+  remapProjectPackage,
+  type ImportWarning,
+} from './project-import-remap';
+import {
+  isValidMeshFile,
+  meshFormatOf,
+  MESH_FORMATS,
+  type MeshFormat,
+} from '../hmi/model-files';
 import { ReleaseStorage } from './release-storage';
 
 const SESSION_TTL_MS = 60 * 60 * 1000;
@@ -88,11 +103,17 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
   }
 
   async inspect(zipPath: string | undefined, user: AuthUser) {
-    if (!zipPath) throw new BadRequestException({ message: 'A ZIP file is required', code: 'PACKAGE_REQUIRED' });
+    if (!zipPath)
+      throw new BadRequestException({
+        message: 'A ZIP file is required',
+        code: 'PACKAGE_REQUIRED',
+      });
     const id = randomUUID();
     const folder = join(this.storage.importsDir(), id);
     try {
-      const pkg = await readPackageZip(zipPath, join(folder, 'files'), { maxFiles: this.maxFiles });
+      const pkg = await readPackageZip(zipPath, join(folder, 'files'), {
+        maxFiles: this.maxFiles,
+      });
       const data = parseProjectPackage(pkg);
       const now = Date.now();
       const session: ImportSession = {
@@ -104,7 +125,9 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
         data,
         files: Object.fromEntries(pkg.files),
       };
-      await writeFile(join(folder, SESSION_FILE), JSON.stringify(session), { flag: 'wx' });
+      await writeFile(join(folder, SESSION_FILE), JSON.stringify(session), {
+        flag: 'wx',
+      });
       return this.preview(session);
     } catch (error) {
       await rm(folder, { recursive: true, force: true }).catch(() => undefined);
@@ -116,7 +139,10 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
 
   async cancel(importId: string, user: AuthUser) {
     await this.load(importId, user);
-    await rm(join(this.storage.importsDir(), importId), { recursive: true, force: true });
+    await rm(join(this.storage.importsDir(), importId), {
+      recursive: true,
+      force: true,
+    });
     return { id: importId, cancelled: true };
   }
 
@@ -125,35 +151,72 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
     const { data } = session;
     // The imported project is new and owns no connection yet: a package
     // connection is either created in it or left unconfigured.
-    const choices = new Map((dto.datasourceMappings ?? []).map((mapping) => [mapping.sourceId.toLowerCase(), mapping]));
+    const choices = new Map(
+      (dto.datasourceMappings ?? []).map((mapping) => [
+        mapping.sourceId.toLowerCase(),
+        mapping,
+      ]),
+    );
     const mapping = new Map<string, string | null>();
-    const created: Array<{ id: string; name: string; type: string; externalId: string }> = [];
+    const created: Array<{
+      id: string;
+      name: string;
+      type: string;
+      externalId: string;
+    }> = [];
     const usedNames = new Set<string>();
     for (const datasource of data.datasources) {
-      if (!data.tags.some((tag) => tag.datasourceId === datasource.id)) continue;
+      if (!data.tags.some((tag) => tag.datasourceId === datasource.id))
+        continue;
       const choice = choices.get(datasource.id.toLowerCase());
       if (!choice)
-        throw new BadRequestException({ message: `Choose a connection for "${datasource.name}" or leave it unconfigured`, code: 'IMPORT_MAPPING_REQUIRED' });
+        throw new BadRequestException({
+          message: `Choose a connection for "${datasource.name}" or leave it unconfigured`,
+          code: 'IMPORT_MAPPING_REQUIRED',
+        });
       if (choice.targetId)
-        throw new BadRequestException({ message: `Connection ${choice.targetId} does not exist in the imported project`, code: 'IMPORT_MAPPING_INVALID' });
+        throw new BadRequestException({
+          message: `Connection ${choice.targetId} does not exist in the imported project`,
+          code: 'IMPORT_MAPPING_INVALID',
+        });
       if (choice.createConnection !== true) {
         mapping.set(datasource.id, null);
         continue;
       }
       const id = randomUUID();
       mapping.set(datasource.id, id);
-      created.push({ id, name: uniqueConnectionName(datasource.name, usedNames), type: datasource.type.trim().toUpperCase(), externalId: datasource.externalId ?? '' });
+      created.push({
+        id,
+        name: uniqueConnectionName(datasource.name, usedNames),
+        type: datasource.type.trim().toUpperCase(),
+        externalId: datasource.externalId ?? '',
+      });
     }
     // Modbus tags carry their whole address in the package: reject tampered ones.
     const modbusSources = new Set(
-      data.datasources.filter((datasource) => isModbusType(datasource.type)).map((datasource) => datasource.id),
+      data.datasources
+        .filter((datasource) => isModbusType(datasource.type))
+        .map((datasource) => datasource.id),
     );
     for (const tag of data.tags) {
-      if (!modbusSources.has(tag.datasourceId) || mapping.get(tag.datasourceId) == null) continue;
+      if (
+        !modbusSources.has(tag.datasourceId) ||
+        mapping.get(tag.datasourceId) == null
+      )
+        continue;
       try {
-        normalizeModbusTag({ address: tag.address, dataType: tag.dataType, access: tag.access, metadata: isRecord(tag.config) ? tag.config : undefined });
+        normalizeModbusTag({
+          address: tag.address,
+          dataType: tag.dataType,
+          access: tag.access,
+          metadata: isRecord(tag.config) ? tag.config : undefined,
+        });
       } catch (error) {
-        if (error instanceof ModbusAddressError) throw packageError(`Tag "${tag.name}": ${error.message}`, 'PACKAGE_INVALID_DATA');
+        if (error instanceof ModbusAddressError)
+          throw packageError(
+            `Tag "${tag.name}": ${error.message}`,
+            'PACKAGE_INVALID_DATA',
+          );
         throw error;
       }
     }
@@ -161,36 +224,69 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
     const projectUploads = join(this.storage.uploadRoot, 'projects', projectId);
     const presetIds = new Map<string, string>();
     const urls = new Map<string, string>();
-    const writes: Array<{ path: string; source: string; model?: MeshFormat }> = [];
+    const writes: Array<{ path: string; source: string; model?: MeshFormat }> =
+      [];
     // 3D models (GLB, STL, OBJ) keep their format; every other file is an image re-encoded to WebP.
     for (const asset of data.assets) {
       const id = randomUUID();
       const model = meshFormatOf(asset.url);
       const extension = model ? MESH_FORMATS[model].extension : '.webp';
       presetIds.set(asset.id, id);
-      urls.set(asset.url, `/uploads/projects/${projectId}/assets/${id}${extension}`);
-      writes.push({ path: join(projectUploads, 'assets', `${id}${extension}`), source: asset.file, model });
+      urls.set(
+        asset.url,
+        `/uploads/projects/${projectId}/assets/${id}${extension}`,
+      );
+      writes.push({
+        path: join(projectUploads, 'assets', `${id}${extension}`),
+        source: asset.file,
+        model,
+      });
     }
     for (const item of data.media) {
       if (urls.has(item.url)) continue;
       const model = meshFormatOf(item.url);
       const name = `${randomUUID()}${model ? MESH_FORMATS[model].extension : '.webp'}`;
       urls.set(item.url, `/uploads/projects/${projectId}/imported/${name}`);
-      writes.push({ path: join(projectUploads, 'imported', name), source: item.file, model });
+      writes.push({
+        path: join(projectUploads, 'imported', name),
+        source: item.file,
+        model,
+      });
     }
-    const remapped = remapProjectPackage(data, { datasources: mapping, urls, presetIds });
+    const remapped = remapProjectPackage(data, {
+      datasources: mapping,
+      urls,
+      presetIds,
+    });
     const warnings: ImportWarning[] = [...remapped.warnings];
 
     try {
       // Files first (outside the transaction); removed again if anything fails.
-      const sizes = new Map<string, { size: number; width?: number; height?: number }>();
+      const sizes = new Map<
+        string,
+        { size: number; width?: number; height?: number }
+      >();
       for (const write of writes) {
         const file = session.files[write.source];
-        if (!file) throw packageError(`${write.source} is missing from the package`, 'PACKAGE_CHECKSUM');
-        const image = write.model ? await this.checkModel(await readFile(file), write.model, write.source) : await this.reencode(await readFile(file), write.source);
+        if (!file)
+          throw packageError(
+            `${write.source} is missing from the package`,
+            'PACKAGE_CHECKSUM',
+          );
+        const image = write.model
+          ? await this.checkModel(
+              await readFile(file),
+              write.model,
+              write.source,
+            )
+          : await this.reencode(await readFile(file), write.source);
         await mkdir(join(write.path, '..'), { recursive: true });
         await writeFile(write.path, image.data, { flag: 'wx' });
-        sizes.set(write.source, { size: image.data.length, width: image.width, height: image.height });
+        sizes.set(write.source, {
+          size: image.data.length,
+          width: image.width,
+          height: image.height,
+        });
       }
 
       const name = dto.name.trim();
@@ -200,7 +296,9 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
             data: {
               id: projectId,
               name,
-              ...(dto.code?.trim() ? { code: dto.code.trim().toUpperCase() } : {}),
+              ...(dto.code?.trim()
+                ? { code: dto.code.trim().toUpperCase() }
+                : {}),
               description: data.project.description,
               ownerId: user.id,
               status: ProjectStatus.STOPPED,
@@ -211,12 +309,21 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
               runtimeAllowRegister: false,
             },
           });
-          await tx.projectMember.create({ data: { projectId, userId: user.id, permission: 'ADMIN' } });
+          await tx.projectMember.create({
+            data: { projectId, userId: user.id, permission: 'ADMIN' },
+          });
 
-          const languages = data.languages.length ? data.languages : [{ locale: 'vi', displayName: 'Tiếng Việt', isDefault: true }];
+          const languages = data.languages.length
+            ? data.languages
+            : [{ locale: 'vi', displayName: 'Tiếng Việt', isDefault: true }];
           const hasDefault = languages.some((language) => language.isDefault);
           await tx.projectLanguage.createMany({
-            data: languages.map((language, index) => ({ projectId, locale: language.locale, displayName: language.displayName, isDefault: hasDefault ? language.isDefault : index === 0 })),
+            data: languages.map((language, index) => ({
+              projectId,
+              locale: language.locale,
+              displayName: language.displayName,
+              isDefault: hasDefault ? language.isDefault : index === 0,
+            })),
           });
 
           if (remapped.runtimeRoles.length) {
@@ -228,22 +335,44 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
                 name: role.name,
                 description: role.description,
                 permissions: role.permissions,
-                isSystem: DEFAULT_RUNTIME_ROLES.some((item) => item.code === role.code),
+                isSystem: DEFAULT_RUNTIME_ROLES.some(
+                  (item) => item.code === role.code,
+                ),
                 sortOrder: role.sortOrder,
               })),
             });
-            if (remapped.defaultRoleId) await tx.project.update({ where: { id: projectId }, data: { runtimeDefaultRoleId: remapped.defaultRoleId } });
+            if (remapped.defaultRoleId)
+              await tx.project.update({
+                where: { id: projectId },
+                data: { runtimeDefaultRoleId: remapped.defaultRoleId },
+              });
           } else {
-            await tx.projectRuntimeRole.createMany({ data: DEFAULT_RUNTIME_ROLES.map((role) => ({ projectId, ...role })) });
+            await tx.projectRuntimeRole.createMany({
+              data: DEFAULT_RUNTIME_ROLES.map((role) => ({
+                projectId,
+                ...role,
+              })),
+            });
           }
 
           if (remapped.codeAssets.length)
-            await tx.projectCodeAsset.createMany({ data: remapped.codeAssets.map((asset) => ({ id: asset.id, projectId, kind: asset.kind, name: asset.name, source: asset.source })) });
+            await tx.projectCodeAsset.createMany({
+              data: remapped.codeAssets.map((asset) => ({
+                id: asset.id,
+                projectId,
+                kind: asset.kind,
+                name: asset.name,
+                source: asset.source,
+              })),
+            });
 
           const publishedAt = new Date();
           for (const component of remapped.components) {
             if (component.kind !== 'template' && component.kind !== 'composite')
-              throw packageError(`Component "${component.name}" has an unsupported kind ${component.kind}`, 'PACKAGE_INVALID_DATA');
+              throw packageError(
+                `Component "${component.name}" has an unsupported kind ${component.kind}`,
+                'PACKAGE_INVALID_DATA',
+              );
             await tx.componentDefinition.create({
               data: {
                 id: component.id,
@@ -274,7 +403,12 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
           // Connections first: tags reference them through (project_id, datasource_id).
           if (created.length)
             await tx.datasource.createMany({
-              data: created.map((datasource) => ({ ...datasource, projectId, status: 'ACTIVE', config: {} })),
+              data: created.map((datasource) => ({
+                ...datasource,
+                projectId,
+                status: 'ACTIVE',
+                config: {},
+              })),
             });
           if (remapped.tags.length)
             await tx.tag.createMany({
@@ -307,11 +441,17 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
             })),
           });
           if (remapped.loginScreenId)
-            await tx.project.update({ where: { id: projectId }, data: { runtimeLoginScreenId: remapped.loginScreenId } });
+            await tx.project.update({
+              where: { id: projectId },
+              data: { runtimeLoginScreenId: remapped.loginScreenId },
+            });
           // Startup screens of roles once the screens exist.
           for (const role of remapped.runtimeRoles)
             if (role.startupScreenId)
-              await tx.projectRuntimeRole.update({ where: { id: role.id }, data: { startupScreenId: role.startupScreenId } });
+              await tx.projectRuntimeRole.update({
+                where: { id: role.id },
+                data: { startupScreenId: role.startupScreenId },
+              });
           // The imported project gets its own (empty) runtime account schema.
           await this.runtimeStore?.ensure(projectId, tx);
 
@@ -339,7 +479,13 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
 
           let documentWarnings = 0;
           for (const screen of remapped.screens) {
-            const issues = await this.documents.importDocument(tx, projectId, screen.id, remapped.documents[screen.id], user.id);
+            const issues = await this.documents.importDocument(
+              tx,
+              projectId,
+              screen.id,
+              remapped.documents[screen.id],
+              user.id,
+            );
             documentWarnings += issues.length;
           }
           // Event handlers after their screens; tags that were not created stay as dangling ids (like bindings).
@@ -357,7 +503,11 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
               })),
             });
           if (documentWarnings)
-            warnings.push({ code: 'DOCUMENT_WARNINGS', message: `${documentWarnings} design warnings (e.g. bindings to tags that were not created)`, params: { count: documentWarnings } });
+            warnings.push({
+              code: 'DOCUMENT_WARNINGS',
+              message: `${documentWarnings} design warnings (e.g. bindings to tags that were not created)`,
+              params: { count: documentWarnings },
+            });
 
           // Project glossary: project-wide terms, the project is new so keys cannot clash.
           if (remapped.glossary.length)
@@ -373,19 +523,45 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
           // Translations of the package win over the source texts the projection just wrote.
           if (remapped.translations.length) {
             const widgets = new Set(
-              (await tx.widget.findMany({ where: { screen: { projectId } }, select: { id: true } })).map((widget) => widget.id),
+              (
+                await tx.widget.findMany({
+                  where: { screen: { projectId } },
+                  select: { id: true },
+                })
+              ).map((widget) => widget.id),
             );
-            const rows = remapped.translations.filter((translation) => widgets.has(translation.widgetId));
+            const rows = remapped.translations.filter((translation) =>
+              widgets.has(translation.widgetId),
+            );
             if (rows.length < remapped.translations.length)
               warnings.push({
                 code: 'TRANSLATIONS_SKIPPED',
                 message: `${remapped.translations.length - rows.length} translations refer to elements without a widget`,
                 params: { count: remapped.translations.length - rows.length },
               });
-            const keys = new Set(rows.map((row) => `${row.widgetId}|${row.property}|${row.locale}`));
-            const existing = await tx.widgetTranslation.findMany({ where: { projectId }, select: { id: true, widgetId: true, property: true, locale: true } });
-            const replaced = existing.filter((row) => keys.has(`${row.widgetId}|${row.property}|${row.locale}`)).map((row) => row.id);
-            if (replaced.length) await tx.widgetTranslation.deleteMany({ where: { id: { in: replaced } } });
+            const keys = new Set(
+              rows.map(
+                (row) => `${row.widgetId}|${row.property}|${row.locale}`,
+              ),
+            );
+            const existing = await tx.widgetTranslation.findMany({
+              where: { projectId },
+              select: {
+                id: true,
+                widgetId: true,
+                property: true,
+                locale: true,
+              },
+            });
+            const replaced = existing
+              .filter((row) =>
+                keys.has(`${row.widgetId}|${row.property}|${row.locale}`),
+              )
+              .map((row) => row.id);
+            if (replaced.length)
+              await tx.widgetTranslation.deleteMany({
+                where: { id: { in: replaced } },
+              });
             await tx.widgetTranslation.createMany({
               data: rows.map((row) => ({
                 projectId,
@@ -402,32 +578,69 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
         { timeout: 120_000 },
       );
     } catch (error) {
-      await rm(projectUploads, { recursive: true, force: true }).catch(() => undefined);
+      await rm(projectUploads, { recursive: true, force: true }).catch(
+        () => undefined,
+      );
       throw error;
     }
 
-    await rm(join(this.storage.importsDir(), importId), { recursive: true, force: true }).catch(() => undefined);
-    this.logger.log(`Project ${projectId} imported from release ${session.manifest.release.version} by ${user.id}`);
-    return { project: { id: projectId, name: dto.name.trim(), status: ProjectStatus.STOPPED }, warnings };
+    await rm(join(this.storage.importsDir(), importId), {
+      recursive: true,
+      force: true,
+    }).catch(() => undefined);
+    this.logger.log(
+      `Project ${projectId} imported from release ${session.manifest.release.version} by ${user.id}`,
+    );
+    return {
+      project: {
+        id: projectId,
+        name: dto.name.trim(),
+        status: ProjectStatus.STOPPED,
+      },
+      warnings,
+    };
   }
 
   /** Same policy as model uploads: the bytes must match the format. */
-  private async checkModel(input: Buffer, format: MeshFormat, name: string): Promise<{ data: Buffer; width?: number; height?: number }> {
-    if (!isValidMeshFile(format, input)) throw packageError(`${name} is not a valid ${format.toUpperCase()} model`, 'PACKAGE_INVALID_DATA');
+  private async checkModel(
+    input: Buffer,
+    format: MeshFormat,
+    name: string,
+  ): Promise<{ data: Buffer; width?: number; height?: number }> {
+    if (!isValidMeshFile(format, input))
+      throw packageError(
+        `${name} is not a valid ${format.toUpperCase()} model`,
+        'PACKAGE_INVALID_DATA',
+      );
     return { data: input };
   }
 
   /** Same policy as uploads: only JPEG/PNG/WebP, re-encoded to WebP so no active content is stored. */
   private async reencode(input: Buffer, name: string) {
-    if (input.length > MAX_IMAGE_BYTES) throw packageError(`${name} is too large`, 'PACKAGE_INVALID_DATA');
+    if (input.length > MAX_IMAGE_BYTES)
+      throw packageError(`${name} is too large`, 'PACKAGE_INVALID_DATA');
     try {
-      const image = sharp(input, { failOn: 'warning', limitInputPixels: 40_000_000 });
+      const image = sharp(input, {
+        failOn: 'warning',
+        limitInputPixels: 40_000_000,
+      });
       const metadata = await image.metadata();
-      if (!metadata.format || !ALLOWED_IMAGE_FORMATS.has(metadata.format)) throw new Error('format');
-      const result = await image.rotate().webp({ quality: 86 }).toBuffer({ resolveWithObject: true });
-      return { data: result.data, width: result.info.width, height: result.info.height };
+      if (!metadata.format || !ALLOWED_IMAGE_FORMATS.has(metadata.format))
+        throw new Error('format');
+      const result = await image
+        .rotate()
+        .webp({ quality: 86 })
+        .toBuffer({ resolveWithObject: true });
+      return {
+        data: result.data,
+        width: result.info.width,
+        height: result.info.height,
+      };
     } catch {
-      throw packageError(`${name} is not a supported image (JPEG, PNG or WebP)`, 'PACKAGE_INVALID_DATA');
+      throw packageError(
+        `${name} is not a supported image (JPEG, PNG or WebP)`,
+        'PACKAGE_INVALID_DATA',
+      );
     }
   }
 
@@ -435,29 +648,51 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
     if (!isUuid(importId)) throw new NotFoundException('Import not found');
     let session: ImportSession;
     try {
-      session = JSON.parse(await readFile(join(this.storage.importsDir(), importId, SESSION_FILE), 'utf8')) as ImportSession;
+      session = JSON.parse(
+        await readFile(
+          join(this.storage.importsDir(), importId, SESSION_FILE),
+          'utf8',
+        ),
+      ) as ImportSession;
     } catch {
-      throw new NotFoundException('Import not found or expired; upload the package again');
+      throw new NotFoundException(
+        'Import not found or expired; upload the package again',
+      );
     }
     // Sessions are private to the user who uploaded the package.
-    if (session.userId !== user.id) throw new NotFoundException('Import not found or expired; upload the package again');
+    if (session.userId !== user.id)
+      throw new NotFoundException(
+        'Import not found or expired; upload the package again',
+      );
     if (Date.parse(session.expiresAt) < Date.now()) {
-      await rm(join(this.storage.importsDir(), importId), { recursive: true, force: true }).catch(() => undefined);
-      throw new NotFoundException('Import not found or expired; upload the package again');
+      await rm(join(this.storage.importsDir(), importId), {
+        recursive: true,
+        force: true,
+      }).catch(() => undefined);
+      throw new NotFoundException(
+        'Import not found or expired; upload the package again',
+      );
     }
     return session;
   }
 
   private async preview(session: ImportSession) {
     const { data, manifest } = session;
-    const dryRun = remapProjectPackage(data, { datasources: new Map(), urls: new Map() });
+    const dryRun = remapProjectPackage(data, {
+      datasources: new Map(),
+      urls: new Map(),
+    });
     return {
       importId: session.id,
       expiresAt: session.expiresAt,
       package: {
         packageFormat: manifest.packageFormat,
         builtAt: manifest.builtAt,
-        release: { version: manifest.release.version, createdAt: manifest.release.createdAt, note: manifest.release.note },
+        release: {
+          version: manifest.release.version,
+          createdAt: manifest.release.createdAt,
+          note: manifest.release.note,
+        },
         runtime: manifest.runtime,
       },
       project: {
@@ -479,21 +714,31 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
           id: datasource.id,
           name: datasource.name,
           type: datasource.type,
-          tagCount: data.tags.filter((tag) => tag.datasourceId === datasource.id).length,
+          tagCount: data.tags.filter(
+            (tag) => tag.datasourceId === datasource.id,
+          ).length,
         }))
         .filter((datasource) => datasource.tagCount > 0),
-      warnings: dryRun.warnings.filter((warning) => warning.code !== 'DATASOURCE_UNMAPPED'),
+      warnings: dryRun.warnings.filter(
+        (warning) => warning.code !== 'DATASOURCE_UNMAPPED',
+      ),
     };
   }
 
   /** Expired import sessions and abandoned uploads. */
   async cleanup() {
-    for (const folder of [this.storage.importsDir(), this.storage.incomingDir()]) {
+    for (const folder of [
+      this.storage.importsDir(),
+      this.storage.incomingDir(),
+    ]) {
       const entries = await readdir(folder).catch(() => [] as string[]);
       for (const entry of entries) {
         const path = join(folder, entry);
         const info = await stat(path).catch(() => null);
-        if (info && Date.now() - info.mtimeMs > SESSION_TTL_MS) await rm(path, { recursive: true, force: true }).catch(() => undefined);
+        if (info && Date.now() - info.mtimeMs > SESSION_TTL_MS)
+          await rm(path, { recursive: true, force: true }).catch(
+            () => undefined,
+          );
       }
     }
   }

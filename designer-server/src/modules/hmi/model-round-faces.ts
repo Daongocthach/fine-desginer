@@ -37,7 +37,11 @@ const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const scale = (a: Vec, s: number): Vec => [a[0] * s, a[1] * s, a[2] * s];
 const add = (a: Vec, b: Vec): Vec => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const cross = (a: Vec, b: Vec): Vec => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
 const length = (a: Vec) => Math.hypot(a[0], a[1], a[2]);
 const normalize = (a: Vec): Vec => scale(a, 1 / (length(a) || 1));
 
@@ -67,14 +71,25 @@ function meshOf(triangles: PartTriangles) {
     if (id === undefined) welded.set(key, (id = welded.size));
     ids[vertex] = id;
   }
-  const vertex = (index: number): Vec => [positions[index * 3], positions[index * 3 + 1], positions[index * 3 + 2]];
+  const vertex = (index: number): Vec => [
+    positions[index * 3],
+    positions[index * 3 + 1],
+    positions[index * 3 + 2],
+  ];
   const facets: Facet[] = [];
   const edges = new Map<string, number[]>();
   for (let triangle = 0; triangle < count; triangle++) {
-    const [a, b, c] = [0, 1, 2].map((corner) => vertex(indices[triangle * 3 + corner]));
+    const [a, b, c] = [0, 1, 2].map((corner) =>
+      vertex(indices[triangle * 3 + corner]),
+    );
     const normal = cross(sub(b, a), sub(c, a));
     const area = length(normal) / 2;
-    facets.push({ centroid: scale(add(add(a, b), c), 1 / 3), normal: area > 0 ? normalize(normal) : normal, area, corners: [a, b, c] });
+    facets.push({
+      centroid: scale(add(add(a, b), c), 1 / 3),
+      normal: area > 0 ? normalize(normal) : normal,
+      area,
+      corners: [a, b, c],
+    });
     for (let corner = 0; corner < 3; corner++) {
       const p = ids[indices[triangle * 3 + corner]];
       const q = ids[indices[triangle * 3 + ((corner + 1) % 3)]];
@@ -87,12 +102,17 @@ function meshOf(triangles: PartTriangles) {
   }
   const neighbours: number[][] = Array.from({ length: count }, () => []);
   for (const list of edges.values())
-    for (const triangle of list) for (const other of list) if (other !== triangle) neighbours[triangle].push(other);
+    for (const triangle of list)
+      for (const other of list)
+        if (other !== triangle) neighbours[triangle].push(other);
   return { facets, neighbours };
 }
 
 /** Eigenvector of the smallest eigenvalue of a symmetric 3×3 matrix (Jacobi), with the eigenvalues ascending. */
-export function smallestEigenvector(matrix: number[][]): { vector: Vec; values: Vec } {
+export function smallestEigenvector(matrix: number[][]): {
+  vector: Vec;
+  values: Vec;
+} {
   const a = matrix.map((row) => [...row]);
   const v = [
     [1, 0, 0],
@@ -108,7 +128,9 @@ export function smallestEigenvector(matrix: number[][]): { vector: Vec; values: 
     ]) {
       if (Math.abs(a[p][q]) < 1e-30) continue;
       const theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
-      const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+      const t =
+        Math.sign(theta || 1) /
+        (Math.abs(theta) + Math.sqrt(theta * theta + 1));
       const c = 1 / Math.sqrt(t * t + 1);
       const s = t * c;
       for (let k = 0; k < 3; k++) {
@@ -142,7 +164,12 @@ function solve3(m: number[][], b: number[]): Vec | undefined {
     x[0][2] * (x[1][0] * x[2][1] - x[1][1] * x[2][0]);
   const d = det(m);
   if (Math.abs(d) < 1e-30) return undefined;
-  return [0, 1, 2].map((column) => det(m.map((row, i) => row.map((value, j) => (j === column ? b[i] : value)))) / d) as Vec;
+  return [0, 1, 2].map(
+    (column) =>
+      det(
+        m.map((row, i) => row.map((value, j) => (j === column ? b[i] : value))),
+      ) / d,
+  ) as Vec;
 }
 
 interface Fit {
@@ -161,7 +188,8 @@ function fitFacets(facets: Facet[]): Fit | undefined {
   ];
   let total = 0;
   for (const { normal, area } of facets) {
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) m[i][j] += area * normal[i] * normal[j];
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++) m[i][j] += area * normal[i] * normal[j];
     total += area;
   }
   if (total <= 0) return undefined;
@@ -237,9 +265,12 @@ export function coveredArc(points: Vec[], axis: Vec, center: Vec): number {
   if (offsets.length < 2) return 0;
   const u = normalize(offsets[0]);
   const v = cross(axis, u);
-  const angles = offsets.map((offset) => Math.atan2(dot(offset, v), dot(offset, u))).sort((a, b) => a - b);
+  const angles = offsets
+    .map((offset) => Math.atan2(dot(offset, v), dot(offset, u)))
+    .sort((a, b) => a - b);
   let gap = angles[0] + 2 * Math.PI - angles[angles.length - 1];
-  for (let i = 1; i < angles.length; i++) gap = Math.max(gap, angles[i] - angles[i - 1]);
+  for (let i = 1; i < angles.length; i++)
+    gap = Math.max(gap, angles[i] - angles[i - 1]);
   return 2 * Math.PI - gap;
 }
 
@@ -268,7 +299,15 @@ function roundFaceOf(facets: Facet[]): RoundFace | undefined {
     }
     area += facet.area;
   }
-  return { axis: fit.axis, center: fit.center, radius: fit.radius, area, range: [low, high], arc, taper: fit.taper };
+  return {
+    axis: fit.axis,
+    center: fit.center,
+    radius: fit.radius,
+    area,
+    range: [low, high],
+    arc,
+    taper: fit.taper,
+  };
 }
 
 /** Every round face of a mesh: one per smooth face that lies on a cylinder. */
@@ -285,7 +324,8 @@ export function roundFaces(triangles: PartTriangles): RoundFace[] {
       const triangle = queue[head];
       for (const next of neighbours[triangle]) {
         if (visited[next] || facets[next].area <= 0) continue;
-        if (dot(facets[next].normal, facets[triangle].normal) < SMOOTH_COS) continue;
+        if (dot(facets[next].normal, facets[triangle].normal) < SMOOTH_COS)
+          continue;
         visited[next] = 1;
         region.push(facets[next]);
         queue.push(next);

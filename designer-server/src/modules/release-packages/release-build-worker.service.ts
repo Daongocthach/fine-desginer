@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { readdir, rm, stat } from 'node:fs/promises';
@@ -24,7 +29,9 @@ const STAGING_MAX_AGE_MS = 60 * 60 * 1000;
  * build itself.
  */
 @Injectable()
-export class ReleaseBuildWorker implements OnApplicationBootstrap, OnModuleDestroy {
+export class ReleaseBuildWorker
+  implements OnApplicationBootstrap, OnModuleDestroy
+{
   private readonly logger = new Logger(ReleaseBuildWorker.name);
   readonly workerId = `${hostname().slice(0, 50)}:${process.pid}:${randomUUID().slice(0, 8)}`;
   private readonly concurrency: number;
@@ -47,7 +54,8 @@ export class ReleaseBuildWorker implements OnApplicationBootstrap, OnModuleDestr
     this.concurrency = config.get<number>('RELEASE_BUILD_CONCURRENCY', 1);
     this.timeoutMs = config.get<number>('RELEASE_BUILD_TIMEOUT_MS', 120_000);
     this.maxAttempts = config.get<number>('RELEASE_BUILD_MAX_ATTEMPTS', 2);
-    this.enabled = config.get<boolean>('RELEASE_WORKER_ENABLED', true) !== false;
+    this.enabled =
+      config.get<boolean>('RELEASE_WORKER_ENABLED', true) !== false;
   }
 
   onApplicationBootstrap() {
@@ -64,7 +72,8 @@ export class ReleaseBuildWorker implements OnApplicationBootstrap, OnModuleDestr
     if (this.timer) clearInterval(this.timer);
     this.unsubscribe?.();
     // Interrupted builds keep their lease until it expires, then are retried.
-    for (const controller of this.running.values()) controller.abort(new Error('Server is shutting down'));
+    for (const controller of this.running.values())
+      controller.abort(new Error('Server is shutting down'));
   }
 
   /** Recovers expired leases and starts queued builds up to the concurrency limit. */
@@ -92,7 +101,9 @@ export class ReleaseBuildWorker implements OnApplicationBootstrap, OnModuleDestr
 
   /** Builds whose lease expired: queued again, or FAILED after the last attempt. */
   async recover() {
-    const rows = await this.prisma.$queryRaw<Array<{ id: string; project_id: string; status: string }>>`
+    const rows = await this.prisma.$queryRaw<
+      Array<{ id: string; project_id: string; status: string }>
+    >`
       UPDATE "project_publications"
       SET "status" = CASE WHEN "build_attempts" >= ${this.maxAttempts} THEN 'FAILED' ELSE 'QUEUED' END,
           "build_error" = CASE WHEN "build_attempts" >= ${this.maxAttempts}
@@ -105,8 +116,11 @@ export class ReleaseBuildWorker implements OnApplicationBootstrap, OnModuleDestr
       WHERE "status" = 'BUILDING' AND ("build_lease_until" IS NULL OR "build_lease_until" < now())
       RETURNING "id", "project_id", "status"`;
     for (const row of rows) {
-      this.logger.warn(`Release ${row.id}: build lease expired, now ${row.status}`);
-      if (row.status === 'FAILED') await this.removeRelease(row.project_id, row.id);
+      this.logger.warn(
+        `Release ${row.id}: build lease expired, now ${row.status}`,
+      );
+      if (row.status === 'FAILED')
+        await this.removeRelease(row.project_id, row.id);
     }
     return rows;
   }
@@ -135,10 +149,21 @@ export class ReleaseBuildWorker implements OnApplicationBootstrap, OnModuleDestr
 
   /** Runs one claimed build with a timeout and lease renewal. Never throws. */
   async run(id: string, controller = new AbortController()) {
-    const timeout = setTimeout(() => controller.abort(new Error(`The build took longer than ${Math.round(this.timeoutMs / 1000)} s`)), this.timeoutMs);
+    const timeout = setTimeout(
+      () =>
+        controller.abort(
+          new Error(
+            `The build took longer than ${Math.round(this.timeoutMs / 1000)} s`,
+          ),
+        ),
+      this.timeoutMs,
+    );
     const renew = setInterval(() => {
       void this.prisma.projectPublication
-        .updateMany({ where: { id, status: 'BUILDING', buildWorker: this.workerId }, data: { buildLeaseUntil: new Date(Date.now() + LEASE_MS) } })
+        .updateMany({
+          where: { id, status: 'BUILDING', buildWorker: this.workerId },
+          data: { buildLeaseUntil: new Date(Date.now() + LEASE_MS) },
+        })
         .catch(() => undefined);
     }, LEASE_MS / 3);
     try {
@@ -154,16 +179,33 @@ export class ReleaseBuildWorker implements OnApplicationBootstrap, OnModuleDestr
           createdAt: true,
           snapshot: true,
           packageData: true,
-          project: { select: { code: true, name: true, screenWidth: true, screenHeight: true } },
+          project: {
+            select: {
+              code: true,
+              name: true,
+              screenWidth: true,
+              screenHeight: true,
+            },
+          },
         },
       });
       if (!publication) return;
       const started = Date.now();
       const result = await this.builder.build(publication, controller.signal);
-      const outcome = await this.complete(publication.projectId, id, publication.sequence, result);
-      this.logger.log(`Release ${publication.version} (${id}) ${outcome} in ${Date.now() - started} ms`);
+      const outcome = await this.complete(
+        publication.projectId,
+        id,
+        publication.sequence,
+        result,
+      );
+      this.logger.log(
+        `Release ${publication.version} (${id}) ${outcome} in ${Date.now() - started} ms`,
+      );
     } catch (error) {
-      const reason = controller.signal.aborted && controller.signal.reason instanceof Error ? controller.signal.reason : error;
+      const reason =
+        controller.signal.aborted && controller.signal.reason instanceof Error
+          ? controller.signal.reason
+          : error;
       await this.fail(id, reason);
     } finally {
       clearTimeout(timeout);
@@ -177,10 +219,22 @@ export class ReleaseBuildWorker implements OnApplicationBootstrap, OnModuleDestr
    * still should (no newer publish or rollback meanwhile) and no newer
    * release is active.
    */
-  async complete(projectId: string, id: string, sequence: number, result: { runtimeVersion: string; artifactChecksum: string; artifactSize: number }) {
+  async complete(
+    projectId: string,
+    id: string,
+    sequence: number,
+    result: {
+      runtimeVersion: string;
+      artifactChecksum: string;
+      artifactSize: number;
+    },
+  ) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${projectId}))`;
-      const row = await tx.projectPublication.findFirst({ where: { id, status: 'BUILDING', buildWorker: this.workerId }, select: { activateOnReady: true } });
+      const row = await tx.projectPublication.findFirst({
+        where: { id, status: 'BUILDING', buildWorker: this.workerId },
+        select: { activateOnReady: true },
+      });
       // The lease was lost (recovered by another instance): leave the release to it.
       if (!row) return 'lost its lease';
       await tx.projectPublication.update({
@@ -197,9 +251,19 @@ export class ReleaseBuildWorker implements OnApplicationBootstrap, OnModuleDestr
         },
       });
       if (!row.activateOnReady) return 'is READY';
-      const project = await tx.project.findUnique({ where: { id: projectId }, select: { activePublication: { select: { sequence: true } } } });
-      if (project?.activePublication && project.activePublication.sequence > sequence) return 'is READY (a newer release is active)';
-      await tx.project.update({ where: { id: projectId }, data: { activePublicationId: id, publishedAt: new Date() } });
+      const project = await tx.project.findUnique({
+        where: { id: projectId },
+        select: { activePublication: { select: { sequence: true } } },
+      });
+      if (
+        project?.activePublication &&
+        project.activePublication.sequence > sequence
+      )
+        return 'is READY (a newer release is active)';
+      await tx.project.update({
+        where: { id: projectId },
+        data: { activePublicationId: id, publishedAt: new Date() },
+      });
       return 'is READY and active';
     });
   }
@@ -210,34 +274,52 @@ export class ReleaseBuildWorker implements OnApplicationBootstrap, OnModuleDestr
     try {
       const updated = await this.prisma.projectPublication.updateMany({
         where: { id, status: 'BUILDING', buildWorker: this.workerId },
-        data: { status: 'FAILED', activateOnReady: false, buildError: message, buildFinishedAt: new Date(), buildLeaseUntil: null },
+        data: {
+          status: 'FAILED',
+          activateOnReady: false,
+          buildError: message,
+          buildFinishedAt: new Date(),
+          buildLeaseUntil: null,
+        },
       });
       if (updated.count === 1) {
-        const row = await this.prisma.projectPublication.findUnique({ where: { id }, select: { projectId: true } });
+        const row = await this.prisma.projectPublication.findUnique({
+          where: { id },
+          select: { projectId: true },
+        });
         if (row) await this.removeRelease(row.projectId, id);
       }
     } catch (dbError) {
       // The lease expires and the release is retried or failed by recover().
-      this.logger.error(`Release ${id}: could not record the failure: ${this.describe(dbError)}`);
+      this.logger.error(
+        `Release ${id}: could not record the failure: ${this.describe(dbError)}`,
+      );
     }
   }
 
   /** Removes the folder of a release that is not READY (left by an interrupted commit). */
   private async removeRelease(projectId: string, id: string) {
-    await rm(this.storage.releaseDir(projectId, id), { recursive: true, force: true }).catch(() => undefined);
+    await rm(this.storage.releaseDir(projectId, id), {
+      recursive: true,
+      force: true,
+    }).catch(() => undefined);
   }
 
   /** Staging folders older than an hour belong to builds that died. */
   async cleanStaging() {
     try {
-      const projects = await readdir(this.storage.root, { withFileTypes: true }).catch(() => []);
+      const projects = await readdir(this.storage.root, {
+        withFileTypes: true,
+      }).catch(() => []);
       for (const project of projects) {
         if (!project.isDirectory()) continue;
         const folder = join(this.storage.root, project.name);
         for (const entry of await readdir(folder, { withFileTypes: true })) {
-          if (!entry.isDirectory() || !entry.name.startsWith('.staging-')) continue;
+          if (!entry.isDirectory() || !entry.name.startsWith('.staging-'))
+            continue;
           const path = join(folder, entry.name);
-          if (Date.now() - (await stat(path)).mtimeMs > STAGING_MAX_AGE_MS) await rm(path, { recursive: true, force: true });
+          if (Date.now() - (await stat(path)).mtimeMs > STAGING_MAX_AGE_MS)
+            await rm(path, { recursive: true, force: true });
         }
       }
     } catch (error) {
@@ -247,7 +329,12 @@ export class ReleaseBuildWorker implements OnApplicationBootstrap, OnModuleDestr
 
   /** Error text for the release row and logs: no stack, no server paths, bounded. */
   describe(error: unknown): string {
-    const text = error instanceof Error ? error.message : typeof error === 'string' ? error : 'Unknown build error';
+    const text =
+      error instanceof Error
+        ? error.message
+        : typeof error === 'string'
+          ? error
+          : 'Unknown build error';
     return this.storage.sanitize(text) || 'Unknown build error';
   }
 }

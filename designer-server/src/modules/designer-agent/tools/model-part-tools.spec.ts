@@ -2,13 +2,23 @@ import type { PrismaService } from '../../../database/prisma.service';
 import type { ModelPart } from '../../hmi/model-parts';
 import { AgentDraft } from './agent-draft';
 import { createToolContext, runTool } from './agent-tools';
-import { DATASOURCE_ID, PROJECT_ID, SCREEN_ID, fakePrisma, tag } from './testing/agent-fixtures';
+import {
+  DATASOURCE_ID,
+  PROJECT_ID,
+  SCREEN_ID,
+  fakePrisma,
+  tag,
+} from './testing/agent-fixtures';
 
 const SIMULATOR_ID = '00000000-0000-4000-8000-0000000000ff';
 const MOTOR_RUN = '10000000-0000-4000-8000-000000000011';
 const MODEL_URL = `/uploads/projects/${PROJECT_ID}/assets/line.glb`;
 
-const part = (key: string, name: string, children: ModelPart[] = []): ModelPart => ({
+const part = (
+  key: string,
+  name: string,
+  children: ModelPart[] = [],
+): ModelPart => ({
   key,
   name,
   isMesh: !children.length,
@@ -16,7 +26,12 @@ const part = (key: string, name: string, children: ModelPart[] = []): ModelPart 
 });
 
 const PARTS: ModelPart[] = [
-  part('0', 'Line', [part('0/0', 'Motor M1'), part('0/1', 'Fan'), part('0/2', 'Valve V1'), part('0/3', 'Valve V1')]),
+  part('0', 'Line', [
+    part('0/0', 'Motor M1'),
+    part('0/1', 'Fan'),
+    part('0/2', 'Valve V1'),
+    part('0/3', 'Valve V1'),
+  ]),
 ];
 
 function setup(options: { simulators?: number; explicitTags?: boolean } = {}) {
@@ -38,7 +53,14 @@ function setup(options: { simulators?: number; explicitTags?: boolean } = {}) {
           id: 'm3d',
           name: 'Line3D',
           type: 'MODEL_3D',
-          position: { x: 0, y: 0, width: 480, height: 360, rotation: 0, zIndex: 0 },
+          position: {
+            x: 0,
+            y: 0,
+            width: 480,
+            height: 360,
+            rotation: 0,
+            zIndex: 0,
+          },
           visible: true,
           locked: false,
           config: { modelUrl: MODEL_URL },
@@ -54,7 +76,11 @@ function setup(options: { simulators?: number; explicitTags?: boolean } = {}) {
     explicitTags: options.explicitTags,
     modelParts: (ref) => {
       lookups.push(ref);
-      return Promise.resolve(ref === MODEL_URL ? { id: 'a', name: 'line.glb', url: MODEL_URL, parts: PARTS } : undefined);
+      return Promise.resolve(
+        ref === MODEL_URL
+          ? { id: 'a', name: 'line.glb', url: MODEL_URL, parts: PARTS }
+          : undefined,
+      );
     },
   });
   return { draft, tools, lookups };
@@ -63,7 +89,11 @@ function setup(options: { simulators?: number; explicitTags?: boolean } = {}) {
 describe('model part tools', () => {
   it('lists the parts of a MODEL_3D widget with their paths', async () => {
     const { tools, lookups } = setup();
-    const result = (await runTool('inspect_model_parts', { widgetId: 'm3d', query: 'valve' }, tools)) as {
+    const result = (await runTool(
+      'inspect_model_parts',
+      { widgetId: 'm3d', query: 'valve' },
+      tools,
+    )) as {
       partCount: number;
       parts: { key: string; path?: string }[];
     };
@@ -82,7 +112,14 @@ describe('model part tools', () => {
       'bind_tags',
       {
         bindings: [
-          { widgetId: 'm3d', part: 'motor m1', property: 'spin', tag: 'M1_Run', rules: [{ op: '==', value: true, result: 120 }], defaultResult: 0 },
+          {
+            widgetId: 'm3d',
+            part: 'motor m1',
+            property: 'spin',
+            tag: 'M1_Run',
+            rules: [{ op: '==', value: true, result: 120 }],
+            defaultResult: 0,
+          },
           { widgetId: 'm3d', property: 'part_0_1_color', tag: 'M1_Run' },
           { widgetId: 'm3d', property: 'visible', tag: 'M1_Run' },
         ],
@@ -90,19 +127,50 @@ describe('model part tools', () => {
       tools,
     );
     expect(draft.widget('m3d').bindings).toEqual([
-      { tagId: MOTOR_RUN, property: 'part_0_0_spin', bindingType: 'READ', config: { rules: [{ op: '==', value: true, result: 120 }], defaultResult: 0 } },
-      { tagId: MOTOR_RUN, property: 'part_0_1_color', bindingType: 'READ', config: {} },
-      { tagId: MOTOR_RUN, property: 'visible', bindingType: 'READ', config: {} },
+      {
+        tagId: MOTOR_RUN,
+        property: 'part_0_0_spin',
+        bindingType: 'READ',
+        config: {
+          rules: [{ op: '==', value: true, result: 120 }],
+          defaultResult: 0,
+        },
+      },
+      {
+        tagId: MOTOR_RUN,
+        property: 'part_0_1_color',
+        bindingType: 'READ',
+        config: {},
+      },
+      {
+        tagId: MOTOR_RUN,
+        property: 'visible',
+        bindingType: 'READ',
+        config: {},
+      },
     ]);
   });
 
   it('refuses ambiguous, unknown and unbindable parts', async () => {
     const { tools } = setup();
-    const bind = (item: object) => runTool('bind_tags', { bindings: [{ widgetId: 'm3d', tag: 'M1_Run', ...item }] }, tools);
-    await expect(bind({ part: 'Valve V1', property: 'color' })).rejects.toThrow('Có 2 part tên "Valve V1"');
-    await expect(bind({ part: 'Pump', property: 'color' })).rejects.toThrow('Không có part "Pump"');
-    await expect(bind({ part: '0/0', property: 'speed' })).rejects.toThrow('Part chỉ gắn được');
-    await expect(bind({ property: 'spin' })).rejects.toThrow('MODEL_3D gắn tag theo part');
+    const bind = (item: object) =>
+      runTool(
+        'bind_tags',
+        { bindings: [{ widgetId: 'm3d', tag: 'M1_Run', ...item }] },
+        tools,
+      );
+    await expect(bind({ part: 'Valve V1', property: 'color' })).rejects.toThrow(
+      'Có 2 part tên "Valve V1"',
+    );
+    await expect(bind({ part: 'Pump', property: 'color' })).rejects.toThrow(
+      'Không có part "Pump"',
+    );
+    await expect(bind({ part: '0/0', property: 'speed' })).rejects.toThrow(
+      'Part chỉ gắn được',
+    );
+    await expect(bind({ property: 'spin' })).rejects.toThrow(
+      'MODEL_3D gắn tag theo part',
+    );
   });
 
   it('creates SIMULATOR tags for named parts and binds them, also in chat', async () => {
@@ -112,8 +180,18 @@ describe('model part tools', () => {
       {
         widgetId: 'm3d',
         parts: [
-          { part: 'Motor M1', property: 'spin', tagName: 'M1_Speed', simulation: { mode: 'sine', min: 0, max: 360, periodMs: 8000 } },
-          { part: '0/2', property: 'color', tagName: 'V1_Open', simulation: { mode: 'toggle', periodMs: 4000 } },
+          {
+            part: 'Motor M1',
+            property: 'spin',
+            tagName: 'M1_Speed',
+            simulation: { mode: 'sine', min: 0, max: 360, periodMs: 8000 },
+          },
+          {
+            part: '0/2',
+            property: 'color',
+            tagName: 'V1_Open',
+            simulation: { mode: 'toggle', periodMs: 4000 },
+          },
         ],
       },
       tools,
@@ -125,7 +203,11 @@ describe('model part tools', () => {
         { tag: 'V1_Open', property: 'part_0_2_color' },
       ],
     });
-    expect(draft.tagOperations.map((operation) => operation.type === 'CREATE_TAG' && operation.tag)).toEqual([
+    expect(
+      draft.tagOperations.map(
+        (operation) => operation.type === 'CREATE_TAG' && operation.tag,
+      ),
+    ).toEqual([
       {
         datasourceId: SIMULATOR_ID,
         name: 'M1_Speed',
@@ -133,7 +215,9 @@ describe('model part tools', () => {
         dataType: 'FLOAT',
         access: 'READ',
         unit: 'deg/s',
-        metadata: { simulation: { mode: 'sine', min: 0, max: 360, periodMs: 8000 } },
+        metadata: {
+          simulation: { mode: 'sine', min: 0, max: 360, periodMs: 8000 },
+        },
       },
       {
         datasourceId: SIMULATOR_ID,
@@ -148,9 +232,14 @@ describe('model part tools', () => {
     expect(speed).toMatchObject({ property: 'part_0_0_spin', config: {} });
     expect(open).toMatchObject({
       property: 'part_0_2_color',
-      config: { rules: [{ op: '==', value: true, result: '#16a34a' }], defaultResult: '#9ca3af' },
+      config: {
+        rules: [{ op: '==', value: true, result: '#16a34a' }],
+        defaultResult: '#9ca3af',
+      },
     });
-    expect(draft.pendingTags.get(open.tagId)).toMatchObject({ name: 'V1_Open' });
+    expect(draft.pendingTags.get(open.tagId)).toMatchObject({
+      name: 'V1_Open',
+    });
   });
 
   it('simulates travel along an axis with a motion time', async () => {
@@ -160,37 +249,85 @@ describe('model part tools', () => {
       {
         widgetId: 'm3d',
         parts: [
-          { part: 'Fan', property: 'move', axis: 'x', motionTime: 0.8, tagName: 'Cyl_Stroke', simulation: { mode: 'sine', min: 0, max: 30, periodMs: 6000 } },
+          {
+            part: 'Fan',
+            property: 'move',
+            axis: 'x',
+            motionTime: 0.8,
+            tagName: 'Cyl_Stroke',
+            simulation: { mode: 'sine', min: 0, max: 30, periodMs: 6000 },
+          },
         ],
       },
       tools,
     );
     const operation = draft.tagOperations[0];
-    expect(operation.type === 'CREATE_TAG' && operation.tag).toMatchObject({ dataType: 'FLOAT', unit: '%' });
+    expect(operation.type === 'CREATE_TAG' && operation.tag).toMatchObject({
+      dataType: 'FLOAT',
+      unit: '%',
+    });
     const widget = draft.widget('m3d');
     const [binding] = widget.bindings ?? [];
     expect(binding.property).toMatch(/^part_[\d_]+_move$/);
     const key = binding.property.slice(5, -5).replaceAll('_', '/');
-    expect(widget.config?.parts).toEqual({ [key]: { axis: 'x', motionTime: 0.8 } });
+    expect(widget.config?.parts).toEqual({
+      [key]: { axis: 'x', motionTime: 0.8 },
+    });
     await expect(
       runTool(
         'simulate_model_parts',
-        { widgetId: 'm3d', parts: [{ part: 'Fan', property: 'angle', axis: 'w', tagName: 'Fan_Tilt', simulation: { mode: 'constant', value: 10 } }] },
+        {
+          widgetId: 'm3d',
+          parts: [
+            {
+              part: 'Fan',
+              property: 'angle',
+              axis: 'w',
+              tagName: 'Fan_Tilt',
+              simulation: { mode: 'constant', value: 10 },
+            },
+          ],
+        },
         tools,
       ),
     ).rejects.toThrow('"axis"');
   });
 
   it('needs exactly one simulator connection unless one is named', async () => {
-    const item = { widgetId: 'm3d', parts: [{ part: 'Fan', property: 'spin', tagName: 'Fan_Speed', simulation: { mode: 'constant', value: 90 } }] };
-    await expect(runTool('simulate_model_parts', item, setup({ simulators: 0 }).tools)).rejects.toThrow('chưa có kết nối SIMULATOR');
-    await expect(runTool('simulate_model_parts', item, setup({ simulators: 2 }).tools)).rejects.toThrow('2 kết nối SIMULATOR');
+    const item = {
+      widgetId: 'm3d',
+      parts: [
+        {
+          part: 'Fan',
+          property: 'spin',
+          tagName: 'Fan_Speed',
+          simulation: { mode: 'constant', value: 90 },
+        },
+      ],
+    };
     await expect(
-      runTool('simulate_model_parts', { ...item, datasourceId: 'Sim2' }, setup({ simulators: 2 }).tools),
+      runTool('simulate_model_parts', item, setup({ simulators: 0 }).tools),
+    ).rejects.toThrow('chưa có kết nối SIMULATOR');
+    await expect(
+      runTool('simulate_model_parts', item, setup({ simulators: 2 }).tools),
+    ).rejects.toThrow('2 kết nối SIMULATOR');
+    await expect(
+      runTool(
+        'simulate_model_parts',
+        { ...item, datasourceId: 'Sim2' },
+        setup({ simulators: 2 }).tools,
+      ),
     ).resolves.toMatchObject({ datasource: 'Sim2' });
     const { draft, tools } = setup();
     await expect(
-      runTool('simulate_model_parts', { ...item, parts: [{ ...item.parts[0], simulation: { mode: 'random' } }] }, tools),
+      runTool(
+        'simulate_model_parts',
+        {
+          ...item,
+          parts: [{ ...item.parts[0], simulation: { mode: 'random' } }],
+        },
+        tools,
+      ),
     ).rejects.toThrow('"mode" phải là một trong');
     expect(draft.tagOperations).toEqual([]);
   });
@@ -199,14 +336,36 @@ describe('model part tools', () => {
     const { draft, tools } = setup();
     await runTool(
       'create_tags',
-      { tags: [{ datasourceId: SIMULATOR_ID, name: 'Level', address: 'Level', dataType: 'FLOAT', simulation: { mode: 'sawtooth', max: 100 } }] },
+      {
+        tags: [
+          {
+            datasourceId: SIMULATOR_ID,
+            name: 'Level',
+            address: 'Level',
+            dataType: 'FLOAT',
+            simulation: { mode: 'sawtooth', max: 100 },
+          },
+        ],
+      },
       tools,
     );
-    expect(draft.tagOperations[0]).toMatchObject({ tag: { metadata: { simulation: { mode: 'sawtooth', max: 100 } } } });
+    expect(draft.tagOperations[0]).toMatchObject({
+      tag: { metadata: { simulation: { mode: 'sawtooth', max: 100 } } },
+    });
     await expect(
       runTool(
         'create_tags',
-        { tags: [{ datasourceId: DATASOURCE_ID, name: 'X', address: 'X', dataType: 'FLOAT', simulation: { mode: 'sine' } }] },
+        {
+          tags: [
+            {
+              datasourceId: DATASOURCE_ID,
+              name: 'X',
+              address: 'X',
+              dataType: 'FLOAT',
+              simulation: { mode: 'sine' },
+            },
+          ],
+        },
         tools,
       ),
     ).rejects.toThrow('simulation chỉ dùng cho kết nối SIMULATOR');

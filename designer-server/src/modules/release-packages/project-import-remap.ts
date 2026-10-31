@@ -56,8 +56,10 @@ export interface RemappedProject {
   warnings: ImportWarning[];
 }
 
-const UUID_IN_TEXT_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi;
-const ASSET_REF_RE = /asset:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})/gi;
+const UUID_IN_TEXT_RE =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi;
+const ASSET_REF_RE =
+  /asset:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})/gi;
 /** Free-form code: never rewritten, only scanned for source ids and URLs. */
 // DATA_TABLE SQL is user text too: never rewritten.
 const CODE_TEXT_KEYS = new Set(['htmlSource', 'dataQuery']);
@@ -70,60 +72,99 @@ const CODE_TEXT_KEYS = new Set(['htmlSource', 'dataQuery']);
  * ids and translations. Custom code is not changed; ids or URLs of the source
  * system found in it are reported as warnings.
  */
-export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions): RemappedProject {
+export function remapProjectPackage(
+  pkg: ProjectPackage,
+  options: RemapOptions,
+): RemappedProject {
   const newId = options.newId ?? randomUUID;
   const ids = new Map<string, string>();
   const kinds = new Map<string, string>();
   const register = (id: string, kind: string) => {
     const key = id.toLowerCase();
     const known = kinds.get(key);
-    if (known && known !== kind) throw packageError(`Id ${key} is used by a ${known} and a ${kind}`, 'PACKAGE_INVALID_DATA');
-    if (known) throw packageError(`Duplicate ${kind} id ${key}`, 'PACKAGE_INVALID_DATA');
+    if (known && known !== kind)
+      throw packageError(
+        `Id ${key} is used by a ${known} and a ${kind}`,
+        'PACKAGE_INVALID_DATA',
+      );
+    if (known)
+      throw packageError(`Duplicate ${kind} id ${key}`, 'PACKAGE_INVALID_DATA');
     kinds.set(key, kind);
     ids.set(key, options.presetIds?.get(key) ?? newId());
   };
   pkg.screens.forEach((screen) => register(screen.id, 'screen'));
   for (const document of Object.values(pkg.documents)) {
-    for (const id of Object.keys(document.nodes)) if (isUuid(id)) register(id, 'node');
+    for (const id of Object.keys(document.nodes))
+      if (isUuid(id)) register(id, 'node');
   }
   pkg.components.forEach((component) => register(component.id, 'component'));
   // Unmapped tags get fresh ids too: their bindings must never point at a tag of another project.
   pkg.tags.forEach((tag) => register(tag.id, 'tag'));
   pkg.codeAssets.forEach((asset) => register(asset.id, 'code asset'));
-  (pkg.eventHandlers ?? []).forEach((handler) => register(handler.id, 'event handler'));
+  (pkg.eventHandlers ?? []).forEach((handler) =>
+    register(handler.id, 'event handler'),
+  );
   pkg.assets.forEach((asset) => register(asset.id, 'asset'));
   pkg.runtimeRoles.forEach((role) => register(role.id, 'runtime role'));
 
   const mapId = (id: string) => ids.get(id.toLowerCase()) ?? id;
-  const urlEntries = [...options.urls.entries()].sort((a, b) => b[0].length - a[0].length);
+  const urlEntries = [...options.urls.entries()].sort(
+    (a, b) => b[0].length - a[0].length,
+  );
   const remapString = (value: string): string => {
     const exact = ids.get(value.toLowerCase());
     if (exact && isUuid(value)) return exact;
     let output = value.replace(ASSET_REF_RE, (match: string, id: string) => {
       const mapped = ids.get(id.toLowerCase());
-      return mapped && kinds.get(id.toLowerCase()) === 'asset' ? `asset:${mapped}` : match;
+      return mapped && kinds.get(id.toLowerCase()) === 'asset'
+        ? `asset:${mapped}`
+        : match;
     });
-    if (output.includes('/uploads/')) for (const [from, to] of urlEntries) if (output.includes(from)) output = output.split(from).join(to);
+    if (output.includes('/uploads/'))
+      for (const [from, to] of urlEntries)
+        if (output.includes(from)) output = output.split(from).join(to);
     return output;
   };
   // TAG_TABLE connection filters: a mapped connection becomes its target, an
   // unmapped or unknown one becomes '' (all connections of the project).
-  const datasourceTargets = new Map([...options.datasources].map(([source, target]) => [source.toLowerCase(), target]));
+  const datasourceTargets = new Map(
+    [...options.datasources].map(([source, target]) => [
+      source.toLowerCase(),
+      target,
+    ]),
+  );
   const walk = (value: unknown, key?: string, depth = 0): unknown => {
-    if (depth > 60) throw packageError('Data is nested too deeply', 'PACKAGE_INVALID_DATA');
-    if (key === 'tagDatasourceId' && typeof value === 'string' && value) return datasourceTargets.get(value.toLowerCase()) ?? '';
+    if (depth > 60)
+      throw packageError('Data is nested too deeply', 'PACKAGE_INVALID_DATA');
+    if (key === 'tagDatasourceId' && typeof value === 'string' && value)
+      return datasourceTargets.get(value.toLowerCase()) ?? '';
     // Database connections (and their credentials) are not in packages: a
     // DATA_TABLE loses its connection and must be pointed at one of the target.
     if (key === 'dataConnectionId' && typeof value === 'string') return '';
     // Parameterized popup tag maps are keyed by tag id: keys are remapped too.
-    if (key === 'tagMap' && value && typeof value === 'object' && !Array.isArray(value))
+    if (
+      key === 'tagMap' &&
+      value &&
+      typeof value === 'object' &&
+      !Array.isArray(value)
+    )
       return Object.fromEntries(
-        Object.entries(value).map(([from, to]) => [remapString(from), typeof to === 'string' ? remapString(to) : to]),
+        Object.entries(value).map(([from, to]) => [
+          remapString(from),
+          typeof to === 'string' ? remapString(to) : to,
+        ]),
       );
-    if (typeof value === 'string') return key && CODE_TEXT_KEYS.has(key) ? value : remapString(value);
-    if (Array.isArray(value)) return value.map((item) => walk(item, undefined, depth + 1));
+    if (typeof value === 'string')
+      return key && CODE_TEXT_KEYS.has(key) ? value : remapString(value);
+    if (Array.isArray(value))
+      return value.map((item) => walk(item, undefined, depth + 1));
     if (value && typeof value === 'object')
-      return Object.fromEntries(Object.entries(value).map(([entryKey, item]) => [entryKey, walk(item, entryKey, depth + 1)]));
+      return Object.fromEntries(
+        Object.entries(value).map(([entryKey, item]) => [
+          entryKey,
+          walk(item, entryKey, depth + 1),
+        ]),
+      );
     return value;
   };
   const remapDocument = (document: ScreenDocument): ScreenDocument => {
@@ -138,14 +179,26 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
   // Ids and URLs of the source system inside custom code cannot be rewritten safely.
   const warnings: ImportWarning[] = [];
   const scanCode = (name: string, text: string) => {
-    const found = [...new Set([...text.matchAll(UUID_IN_TEXT_RE)].map((match) => match[0].toLowerCase()).filter((id) => kinds.has(id)))];
+    const found = [
+      ...new Set(
+        [...text.matchAll(UUID_IN_TEXT_RE)]
+          .map((match) => match[0].toLowerCase())
+          .filter((id) => kinds.has(id)),
+      ),
+    ];
     if (found.length)
       warnings.push({
         code: 'CUSTOM_CODE_ID',
         message: `Custom code "${name}" contains ids of the source project (${found.slice(0, 3).join(', ')}); they were not changed`,
-        params: { name, ids: found.slice(0, 3).join(', '), count: found.length },
+        params: {
+          name,
+          ids: found.slice(0, 3).join(', '),
+          count: found.length,
+        },
       });
-    const urls = urlEntries.map(([from]) => from).filter((url) => text.includes(url));
+    const urls = urlEntries
+      .map(([from]) => from)
+      .filter((url) => text.includes(url));
     if (urls.length)
       warnings.push({
         code: 'CUSTOM_CODE_URL',
@@ -155,16 +208,21 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
   };
   pkg.codeAssets.forEach((asset) => scanCode(asset.name, asset.source));
   for (const [screenId, document] of Object.entries(pkg.documents)) {
-    const screenName = pkg.screens.find((screen) => screen.id === screenId)?.name ?? screenId;
+    const screenName =
+      pkg.screens.find((screen) => screen.id === screenId)?.name ?? screenId;
     for (const node of Object.values(document.nodes)) {
       const html = node.props?.htmlSource;
-      if (typeof html === 'string' && html) scanCode(`${screenName} / ${node.name}`, html);
+      if (typeof html === 'string' && html)
+        scanCode(`${screenName} / ${node.name}`, html);
     }
   }
 
   const documents: Record<string, ScreenDocument> = {};
-  for (const [screenId, document] of Object.entries(pkg.documents)) documents[mapId(screenId)] = remapDocument(document);
-  const nodeIds = new Set(Object.values(documents).flatMap((document) => Object.keys(document.nodes)));
+  for (const [screenId, document] of Object.entries(pkg.documents))
+    documents[mapId(screenId)] = remapDocument(document);
+  const nodeIds = new Set(
+    Object.values(documents).flatMap((document) => Object.keys(document.nodes)),
+  );
 
   const translations: PackageTranslation[] = [];
   let skipped = 0;
@@ -174,13 +232,27 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
     else skipped += 1;
   }
   if (skipped)
-    warnings.push({ code: 'TRANSLATIONS_SKIPPED', message: `${skipped} translations refer to widgets that are not in the package`, params: { count: skipped } });
+    warnings.push({
+      code: 'TRANSLATIONS_SKIPPED',
+      message: `${skipped} translations refer to widgets that are not in the package`,
+      params: { count: skipped },
+    });
 
   const tags: PackageTag[] = [];
   for (const datasource of pkg.datasources) {
-    const datasourceTags = pkg.tags.filter((tag) => tag.datasourceId === datasource.id);
+    const datasourceTags = pkg.tags.filter(
+      (tag) => tag.datasourceId === datasource.id,
+    );
     const target = options.datasources.get(datasource.id);
-    if (target) tags.push(...datasourceTags.map((tag) => ({ ...tag, id: mapId(tag.id), datasourceId: target, config: walk(tag.config) })));
+    if (target)
+      tags.push(
+        ...datasourceTags.map((tag) => ({
+          ...tag,
+          id: mapId(tag.id),
+          datasourceId: target,
+          config: walk(tag.config),
+        })),
+      );
     else if (datasourceTags.length)
       warnings.push({
         code: 'DATASOURCE_UNMAPPED',
@@ -189,7 +261,10 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
       });
   }
 
-  if (pkg.project.runtime.authMode !== 'PROJECT' || pkg.project.runtime.allowRegister)
+  if (
+    pkg.project.runtime.authMode !== 'PROJECT' ||
+    pkg.project.runtime.allowRegister
+  )
     warnings.push({
       code: 'RUNTIME_ACCESS_RESET',
       message: `Runtime access was reset to project accounts without registration (source: ${pkg.project.runtime.authMode}); runtime accounts are never imported`,
@@ -199,14 +274,24 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
   return {
     ids,
     defaultScreenId: mapId(pkg.project.defaultScreenId),
-    screens: pkg.screens.map((screen) => ({ ...screen, id: mapId(screen.id), config: walk(screen.config) })),
+    screens: pkg.screens.map((screen) => ({
+      ...screen,
+      id: mapId(screen.id),
+      config: walk(screen.config),
+    })),
     documents,
     components: pkg.components.map((component) => ({
       ...component,
       id: mapId(component.id),
-      versions: component.versions.map((version) => ({ ...version, source: walk(version.source) })),
+      versions: component.versions.map((version) => ({
+        ...version,
+        source: walk(version.source),
+      })),
     })),
-    codeAssets: pkg.codeAssets.map((asset) => ({ ...asset, id: mapId(asset.id) })),
+    codeAssets: pkg.codeAssets.map((asset) => ({
+      ...asset,
+      id: mapId(asset.id),
+    })),
     // Targets (screens, popups, tags) and config ids (script, tags) follow the new ids.
     eventHandlers: (pkg.eventHandlers ?? []).map((handler) => ({
       ...handler,
@@ -222,11 +307,22 @@ export function remapProjectPackage(pkg: ProjectPackage, options: RemapOptions):
     runtimeRoles: pkg.runtimeRoles.map((role) => ({
       ...role,
       id: mapId(role.id),
-      startupScreenId: role.startupScreenId && ids.has(role.startupScreenId) ? mapId(role.startupScreenId) : null,
+      startupScreenId:
+        role.startupScreenId && ids.has(role.startupScreenId)
+          ? mapId(role.startupScreenId)
+          : null,
     })),
-    defaultRoleId: pkg.project.runtime.defaultRoleId ? (ids.get(pkg.project.runtime.defaultRoleId) ?? null) : null,
-    loginScreenId: pkg.project.runtime.loginScreenId ? (ids.get(pkg.project.runtime.loginScreenId) ?? null) : null,
-    assets: pkg.assets.map((asset) => ({ ...asset, id: mapId(asset.id), url: options.urls.get(asset.url) ?? asset.url })),
+    defaultRoleId: pkg.project.runtime.defaultRoleId
+      ? (ids.get(pkg.project.runtime.defaultRoleId) ?? null)
+      : null,
+    loginScreenId: pkg.project.runtime.loginScreenId
+      ? (ids.get(pkg.project.runtime.loginScreenId) ?? null)
+      : null,
+    assets: pkg.assets.map((asset) => ({
+      ...asset,
+      id: mapId(asset.id),
+      url: options.urls.get(asset.url) ?? asset.url,
+    })),
     warnings,
   };
 }

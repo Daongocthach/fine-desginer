@@ -1,9 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
-import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import {
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 import { PrismaService } from '../../database/prisma.service';
-import { collectPackageData, type ReleasePackageData } from '../hmi/release-package-data';
+import {
+  collectPackageData,
+  type ReleasePackageData,
+} from '../hmi/release-package-data';
 import {
   MANIFEST_FILE,
   PACKAGE_FORMAT,
@@ -33,7 +44,12 @@ export interface BuildablePublication {
   createdAt: Date;
   snapshot: unknown;
   packageData: unknown;
-  project: { code: string; name: string; screenWidth: number; screenHeight: number };
+  project: {
+    code: string;
+    name: string;
+    screenWidth: number;
+    screenHeight: number;
+  };
 }
 
 export interface BuildResult {
@@ -53,10 +69,16 @@ const TEMPLATE_INFO_FILE = 'runtime-build.json';
 const MAX_TEMPLATE_FILES = 5000;
 
 /** Sets the runtime meta tags and makes `./` references of the entry absolute. */
-export function renderRuntimeIndex(html: string, values: { base: string; projectId: string; releaseId: string }): string {
+export function renderRuntimeIndex(
+  html: string,
+  values: { base: string; projectId: string; releaseId: string },
+): string {
   const setMeta = (source: string, name: string, value: string) => {
-    const pattern = new RegExp(`(<meta\\s+name="${name}"\\s+content=")[^"]*(")`);
-    if (!pattern.test(source)) throw new ReleaseBuildError(`Runtime template has no ${name} meta tag`);
+    const pattern = new RegExp(
+      `(<meta\\s+name="${name}"\\s+content=")[^"]*(")`,
+    );
+    if (!pattern.test(source))
+      throw new ReleaseBuildError(`Runtime template has no ${name} meta tag`);
     return source.replace(pattern, `$1${value}$2`);
   };
   let output = setMeta(html, 'fine-runtime-base', values.base);
@@ -82,29 +104,54 @@ export class ReleaseBuilderService {
   async templateInfo(): Promise<RuntimeTemplateInfo> {
     let raw: string;
     try {
-      raw = await readFile(join(this.storage.templateDir, TEMPLATE_INFO_FILE), 'utf8');
+      raw = await readFile(
+        join(this.storage.templateDir, TEMPLATE_INFO_FILE),
+        'utf8',
+      );
       await readFile(join(this.storage.templateDir, 'index.html'), 'utf8');
     } catch {
-      throw new ReleaseBuildError('The Runtime template is not built (run "npm run build:runtime" in designer-web and set RUNTIME_TEMPLATE_DIR)');
+      throw new ReleaseBuildError(
+        'The Runtime template is not built (run "npm run build:runtime" in designer-web and set RUNTIME_TEMPLATE_DIR)',
+      );
     }
     const info = JSON.parse(raw) as Partial<RuntimeTemplateInfo>;
-    if (typeof info.version !== 'string' || typeof info.buildId !== 'string') throw new ReleaseBuildError('Invalid Runtime template build info');
-    return { name: typeof info.name === 'string' ? info.name : 'fine-runtime', version: info.version, buildId: info.buildId };
+    if (typeof info.version !== 'string' || typeof info.buildId !== 'string')
+      throw new ReleaseBuildError('Invalid Runtime template build info');
+    return {
+      name: typeof info.name === 'string' ? info.name : 'fine-runtime',
+      version: info.version,
+      buildId: info.buildId,
+    };
   }
 
-  async build(publication: BuildablePublication, signal: AbortSignal): Promise<BuildResult> {
+  async build(
+    publication: BuildablePublication,
+    signal: AbortSignal,
+  ): Promise<BuildResult> {
     const template = await this.templateInfo();
-    const runtimeVersion = `${template.version}+${template.buildId}`.slice(0, 100);
+    const runtimeVersion = `${template.version}+${template.buildId}`.slice(
+      0,
+      100,
+    );
     const { projectId, id: releaseId } = publication;
-    const staging = this.storage.stagingDir(projectId, releaseId, randomUUID().slice(0, 8));
+    const staging = this.storage.stagingDir(
+      projectId,
+      releaseId,
+      randomUUID().slice(0, 8),
+    );
     const files: ManifestFile[] = [];
     const add = async (path: string, content: Buffer | string) => {
       signal.throwIfAborted();
-      const buffer = typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
+      const buffer =
+        typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
       const target = join(staging, ...path.split('/'));
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, buffer, { flag: 'wx' });
-      files.push({ path, size: buffer.length, sha256: createHash('sha256').update(buffer).digest('hex') });
+      files.push({
+        path,
+        size: buffer.length,
+        sha256: createHash('sha256').update(buffer).digest('hex'),
+      });
     };
 
     try {
@@ -113,11 +160,23 @@ export class ReleaseBuilderService {
 
       // dist/: the Runtime template with the release's entry, config and media.
       for (const file of await this.templateFiles()) {
-        const content = await readFile(join(this.storage.templateDir, ...file.split('/')));
-        if (file === 'index.html') await add('dist/index.html', renderRuntimeIndex(content.toString('utf8'), { base, projectId, releaseId }));
+        const content = await readFile(
+          join(this.storage.templateDir, ...file.split('/')),
+        );
+        if (file === 'index.html')
+          await add(
+            'dist/index.html',
+            renderRuntimeIndex(content.toString('utf8'), {
+              base,
+              projectId,
+              releaseId,
+            }),
+          );
         else await add(`dist/${file}`, content);
       }
-      const snapshot = (publication.snapshot ?? {}) as { assets?: Record<string, string> };
+      const snapshot = (publication.snapshot ?? {}) as {
+        assets?: Record<string, string>;
+      };
       const mediaUrls = releaseMediaUrls(snapshot);
       const mediaContent = new Map<string, Buffer>();
       for (const url of mediaUrls) {
@@ -131,13 +190,28 @@ export class ReleaseBuilderService {
         version: publication.version,
         runtimeVersion,
         media: mediaUrls,
-        assets: Object.fromEntries(Object.entries(snapshot.assets ?? {}).map(([id, url]) => [`asset:${id}`, url])),
+        assets: Object.fromEntries(
+          Object.entries(snapshot.assets ?? {}).map(([id, url]) => [
+            `asset:${id}`,
+            url,
+          ]),
+        ),
       };
       await add(`dist/${RUNTIME_CONFIG_FILE}`, JSON.stringify(runtimeConfig));
 
       // project/: design data to import the release again.
-      const packageData = (publication.packageData as ReleasePackageData | null) ?? (await collectPackageData(this.prisma, projectId, publication.snapshot));
-      const { data, files: projectFiles } = buildProjectPackage(publication, publication.project, packageData);
+      const packageData =
+        (publication.packageData as ReleasePackageData | null) ??
+        (await collectPackageData(
+          this.prisma,
+          projectId,
+          publication.snapshot,
+        ));
+      const { data, files: projectFiles } = buildProjectPackage(
+        publication,
+        publication.project,
+        packageData,
+      );
       const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
       await add(PROJECT_FILES.project, json(data.project));
       await add(PROJECT_FILES.screens, json(data.screens));
@@ -153,7 +227,11 @@ export class ReleaseBuilderService {
       await add(PROJECT_FILES.runtimeRoles, json(data.runtimeRoles));
       await add(PROJECT_FILES.assets, json(data.assets));
       await add(PROJECT_FILES.media, json(data.media));
-      for (const file of projectFiles) await add(file.file, mediaContent.get(file.url) ?? (await this.readUpload(file.url)));
+      for (const file of projectFiles)
+        await add(
+          file.file,
+          mediaContent.get(file.url) ?? (await this.readUpload(file.url)),
+        );
 
       files.sort((a, b) => a.path.localeCompare(b.path));
       const manifest: PackageManifest = {
@@ -180,7 +258,9 @@ export class ReleaseBuilderService {
         files,
       };
       const manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
-      await writeFile(join(staging, MANIFEST_FILE), manifestText, { flag: 'wx' });
+      await writeFile(join(staging, MANIFEST_FILE), manifestText, {
+        flag: 'wx',
+      });
 
       await this.verify(staging, manifest, releaseId);
       signal.throwIfAborted();
@@ -192,11 +272,18 @@ export class ReleaseBuilderService {
       await rename(staging, target);
       return {
         runtimeVersion,
-        artifactChecksum: createHash('sha256').update(manifestText).digest('hex'),
-        artifactSize: files.reduce((total, file) => total + file.size, manifestText.length),
+        artifactChecksum: createHash('sha256')
+          .update(manifestText)
+          .digest('hex'),
+        artifactSize: files.reduce(
+          (total, file) => total + file.size,
+          manifestText.length,
+        ),
       };
     } catch (error) {
-      await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+      await rm(staging, { recursive: true, force: true }).catch(
+        () => undefined,
+      );
       throw error;
     }
   }
@@ -204,23 +291,36 @@ export class ReleaseBuilderService {
   /** Re-reads every file of the staging folder and checks it against the manifest. */
   async verify(folder: string, manifest: PackageManifest, releaseId: string) {
     const listed = new Set(manifest.files.map((file) => file.path));
-    if (!listed.has('dist/index.html')) throw new ReleaseBuildError('The build has no dist/index.html');
+    if (!listed.has('dist/index.html'))
+      throw new ReleaseBuildError('The build has no dist/index.html');
     for (const file of manifest.files) {
       const content = await readFile(join(folder, ...file.path.split('/')));
-      if (content.length !== file.size || createHash('sha256').update(content).digest('hex') !== file.sha256)
+      if (
+        content.length !== file.size ||
+        createHash('sha256').update(content).digest('hex') !== file.sha256
+      )
         throw new ReleaseBuildError(`Checksum mismatch for ${file.path}`);
     }
     const index = await readFile(join(folder, 'dist', 'index.html'), 'utf8');
-    if (!index.includes(`content="${releaseId}"`)) throw new ReleaseBuildError('dist/index.html is not bound to the release');
+    if (!index.includes(`content="${releaseId}"`))
+      throw new ReleaseBuildError(
+        'dist/index.html is not bound to the release',
+      );
     const actual = await this.walk(folder);
-    const unexpected = actual.filter((path) => path !== MANIFEST_FILE && !listed.has(path));
-    if (unexpected.length) throw new ReleaseBuildError(`Unexpected files in the build: ${unexpected.slice(0, 3).join(', ')}`);
+    const unexpected = actual.filter(
+      (path) => path !== MANIFEST_FILE && !listed.has(path),
+    );
+    if (unexpected.length)
+      throw new ReleaseBuildError(
+        `Unexpected files in the build: ${unexpected.slice(0, 3).join(', ')}`,
+      );
   }
 
   /** Relative paths of the template's regular files; symlinks are refused. */
   private async templateFiles(): Promise<string[]> {
     const files = await this.walk(this.storage.templateDir);
-    if (files.length > MAX_TEMPLATE_FILES) throw new ReleaseBuildError('The Runtime template has too many files');
+    if (files.length > MAX_TEMPLATE_FILES)
+      throw new ReleaseBuildError('The Runtime template has too many files');
     return files.filter((file) => file !== TEMPLATE_INFO_FILE);
   }
 
@@ -229,9 +329,13 @@ export class ReleaseBuilderService {
     const visit = async (folder: string) => {
       for (const entry of await readdir(folder, { withFileTypes: true })) {
         const path = join(folder, entry.name);
-        if (entry.isSymbolicLink()) throw new ReleaseBuildError(`Symbolic links are not allowed (${relative(root, path)})`);
+        if (entry.isSymbolicLink())
+          throw new ReleaseBuildError(
+            `Symbolic links are not allowed (${relative(root, path)})`,
+          );
         if (entry.isDirectory()) await visit(path);
-        else if (entry.isFile()) result.push(relative(root, path).split(sep).join('/'));
+        else if (entry.isFile())
+          result.push(relative(root, path).split(sep).join('/'));
       }
     };
     await visit(root);
@@ -241,13 +345,19 @@ export class ReleaseBuilderService {
   /** Content of an upload used by the release; a missing file fails the build (no URL-only assets). */
   private async readUpload(url: string): Promise<Buffer> {
     const file = this.storage.uploadFile(url);
-    if (!file) throw new ReleaseBuildError(`Invalid upload reference ${url.slice(0, 200)}`);
+    if (!file)
+      throw new ReleaseBuildError(
+        `Invalid upload reference ${url.slice(0, 200)}`,
+      );
     try {
       const stat = await lstat(file);
-      if (!stat.isFile() || !isInside(this.storage.uploadRoot, file)) throw new Error('not a file');
+      if (!stat.isFile() || !isInside(this.storage.uploadRoot, file))
+        throw new Error('not a file');
       return await readFile(file);
     } catch {
-      throw new ReleaseBuildError(`File of ${url.slice(0, 200)} is missing; upload it again and publish`);
+      throw new ReleaseBuildError(
+        `File of ${url.slice(0, 200)} is missing; upload it again and publish`,
+      );
     }
   }
 }

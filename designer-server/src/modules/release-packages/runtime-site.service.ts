@@ -15,7 +15,8 @@ const YEAR_SECONDS = 31_536_000;
  * sandboxed frames that inherit the parent's CSP, so script sources are
  * governed by the frame's own policy. Embedding and plugins stay restricted.
  */
-const RUNTIME_CSP = "frame-ancestors 'self'; object-src 'none'; base-uri 'self'";
+const RUNTIME_CSP =
+  "frame-ancestors 'self'; object-src 'none'; base-uri 'self'";
 
 /**
  * Serves the Runtime outside `/api`:
@@ -47,21 +48,40 @@ export class RuntimeSiteService {
 
   router(): Router {
     const router = Router();
-    const entry = (req: Request, res: Response) => void this.entry(req.params.projectId as string, res);
+    const entry = (req: Request, res: Response) =>
+      void this.entry(req.params.projectId as string, res);
     router.get('/runtime/:projectId', entry);
     router.get('/runtime/:projectId/{*rest}', entry);
-    router.get('/runtime-releases/:projectId/:releaseId/{*file}', (req, res) =>
-      void this.releaseFile(req.params.projectId as string, req.params.releaseId as string, (req.params.file as unknown as string[] | undefined) ?? [], res),
+    router.get(
+      '/runtime-releases/:projectId/:releaseId/{*file}',
+      (req, res) =>
+        void this.releaseFile(
+          req.params.projectId as string,
+          req.params.releaseId as string,
+          (req.params.file as unknown as string[] | undefined) ?? [],
+          res,
+        ),
     );
-    router.get('/runtime-template/{*file}', (req, res) => void this.templateFile((req.params.file as unknown as string[] | undefined) ?? [], res));
+    router.get(
+      '/runtime-template/{*file}',
+      (req, res) =>
+        void this.templateFile(
+          (req.params.file as unknown as string[] | undefined) ?? [],
+          res,
+        ),
+    );
     return router;
   }
 
   async entry(projectId: string, res: Response) {
     if (!isUuid(projectId)) return this.notFound(res);
     try {
-      const releaseId = await this.releases.activeId(projectId).catch(() => null);
-      const html = (releaseId && (await this.releaseIndex(projectId, releaseId))) || (await this.templateIndex(projectId));
+      const releaseId = await this.releases
+        .activeId(projectId)
+        .catch(() => null);
+      const html =
+        (releaseId && (await this.releaseIndex(projectId, releaseId))) ||
+        (await this.templateIndex(projectId));
       if (!html) return this.unavailable(res);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'no-store');
@@ -69,24 +89,34 @@ export class RuntimeSiteService {
       res.setHeader('X-Fine-Release', releaseId ?? 'none');
       res.status(200).send(html);
     } catch (error) {
-      this.logger.error(`Runtime entry of ${projectId} failed: ${this.storage.sanitize(String(error))}`);
+      this.logger.error(
+        `Runtime entry of ${projectId} failed: ${this.storage.sanitize(String(error))}`,
+      );
       this.unavailable(res);
     }
   }
 
   /** index.html of a READY release with a dist, or null (LEGACY, missing folder). */
-  async releaseIndex(projectId: string, releaseId: string): Promise<string | null> {
+  async releaseIndex(
+    projectId: string,
+    releaseId: string,
+  ): Promise<string | null> {
     const key = `${projectId}/${releaseId}`;
     const cached = this.indexCache.get(key);
     if (cached) return cached;
     if (!(await this.isReady(projectId, releaseId))) return null;
     try {
-      const html = await readFile(join(this.storage.distDir(projectId, releaseId), 'index.html'), 'utf8');
+      const html = await readFile(
+        join(this.storage.distDir(projectId, releaseId), 'index.html'),
+        'utf8',
+      );
       if (this.indexCache.size > 500) this.indexCache.clear();
       this.indexCache.set(key, html);
       return html;
     } catch {
-      this.logger.warn(`Release ${releaseId} is READY but its dist is missing; serving the Runtime template`);
+      this.logger.warn(
+        `Release ${releaseId} is READY but its dist is missing; serving the Runtime template`,
+      );
       return null;
     }
   }
@@ -96,17 +126,25 @@ export class RuntimeSiteService {
     const file = join(this.storage.templateDir, 'index.html');
     try {
       const { mtimeMs } = await stat(file);
-      if (!this.templateCache || this.templateCache.mtimeMs !== mtimeMs) this.templateCache = { mtimeMs, html: await readFile(file, 'utf8') };
+      if (!this.templateCache || this.templateCache.mtimeMs !== mtimeMs)
+        this.templateCache = { mtimeMs, html: await readFile(file, 'utf8') };
     } catch {
       return null;
     }
-    return renderRuntimeIndex(this.templateCache.html, { base: RUNTIME_TEMPLATE_BASE, projectId, releaseId: '' });
+    return renderRuntimeIndex(this.templateCache.html, {
+      base: RUNTIME_TEMPLATE_BASE,
+      projectId,
+      releaseId: '',
+    });
   }
 
   private async isReady(projectId: string, releaseId: string) {
     const key = `${projectId}/${releaseId}`;
     if (this.readyReleases.has(key)) return true;
-    const row = await this.prisma.projectPublication.findUnique({ where: { id: releaseId }, select: { projectId: true, status: true } });
+    const row = await this.prisma.projectPublication.findUnique({
+      where: { id: releaseId },
+      select: { projectId: true, status: true },
+    });
     // READY releases are immutable, so a positive answer can be cached.
     if (row?.projectId !== projectId || row.status !== 'READY') return false;
     if (this.readyReleases.size > 5000) this.readyReleases.clear();
@@ -114,10 +152,21 @@ export class RuntimeSiteService {
     return true;
   }
 
-  async releaseFile(projectId: string, releaseId: string, segments: string[], res: Response) {
-    if (!isUuid(projectId) || !isUuid(releaseId) || !this.safeSegments(segments)) return this.notFound(res);
+  async releaseFile(
+    projectId: string,
+    releaseId: string,
+    segments: string[],
+    res: Response,
+  ) {
+    if (
+      !isUuid(projectId) ||
+      !isUuid(releaseId) ||
+      !this.safeSegments(segments)
+    )
+      return this.notFound(res);
     try {
-      if (!(await this.isReady(projectId, releaseId))) return this.notFound(res);
+      if (!(await this.isReady(projectId, releaseId)))
+        return this.notFound(res);
     } catch {
       return this.unavailable(res);
     }
@@ -131,7 +180,12 @@ export class RuntimeSiteService {
         // Every file of a release is immutable; the entry is re-read through /runtime/.
         maxAge: entry ? 0 : YEAR_SECONDS * 1000,
         immutable: !entry,
-        headers: entry ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': RUNTIME_CSP } : undefined,
+        headers: entry
+          ? {
+              'Cache-Control': 'no-store',
+              'Content-Security-Policy': RUNTIME_CSP,
+            }
+          : undefined,
       },
       (error) => {
         if (error && !res.headersSent) this.notFound(res);
@@ -142,7 +196,8 @@ export class RuntimeSiteService {
   async templateFile(segments: string[], res: Response) {
     if (!this.safeSegments(segments)) return this.notFound(res);
     const path = segments.join('/');
-    if (path === 'runtime-build.json' || path === 'index.html') return this.notFound(res);
+    if (path === 'runtime-build.json' || path === 'index.html')
+      return this.notFound(res);
     const hashed = path.startsWith('assets/');
     res.sendFile(
       path,
@@ -163,7 +218,11 @@ export class RuntimeSiteService {
     return (
       segments.length > 0 &&
       segments.length <= 12 &&
-      segments.every((segment) => /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,200}$/.test(segment) && segment !== '..')
+      segments.every(
+        (segment) =>
+          /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,200}$/.test(segment) &&
+          segment !== '..',
+      )
     );
   }
 

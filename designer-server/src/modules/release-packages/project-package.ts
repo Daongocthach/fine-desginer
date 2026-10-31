@@ -1,6 +1,9 @@
 import { extname } from 'node:path';
 import { isUuid, type ScreenDocument } from '../../hmi-core';
-import { releaseDocuments, type ReleasePackageData } from '../hmi/release-package-data';
+import {
+  releaseDocuments,
+  type ReleasePackageData,
+} from '../hmi/release-package-data';
 import type {
   PackageAsset,
   PackageComponent,
@@ -19,25 +22,78 @@ export interface PublicationForPackage {
 }
 
 interface SnapshotShape {
-  project?: { name?: string; screenWidth?: number; screenHeight?: number; defaultScreenId?: string };
-  screens?: Array<{ id: string; name: string; type?: string; isStartup?: boolean; width: number; height: number; background?: string | null; config?: unknown }>;
+  project?: {
+    name?: string;
+    screenWidth?: number;
+    screenHeight?: number;
+    defaultScreenId?: string;
+  };
+  screens?: Array<{
+    id: string;
+    name: string;
+    type?: string;
+    isStartup?: boolean;
+    width: number;
+    height: number;
+    background?: string | null;
+    config?: unknown;
+  }>;
   documents?: Record<string, ScreenDocument>;
   widgetsByScreen?: Record<string, unknown[]>;
-  components?: Record<string, { definitionId: string; version: number; key: string; name: string; category: string; description?: string; source: { kind?: string } }>;
+  components?: Record<
+    string,
+    {
+      definitionId: string;
+      version: number;
+      key: string;
+      name: string;
+      category: string;
+      description?: string;
+      source: { kind?: string };
+    }
+  >;
   assets?: Record<string, string>;
-  languages?: Array<{ locale: string; displayName: string; isDefault: boolean }>;
-  translations?: Array<{ widgetId: string; property: string; locale: string; value: string; status: string; sourceValue?: string | null }>;
+  languages?: Array<{
+    locale: string;
+    displayName: string;
+    isDefault: boolean;
+  }>;
+  translations?: Array<{
+    widgetId: string;
+    property: string;
+    locale: string;
+    value: string;
+    status: string;
+    sourceValue?: string | null;
+  }>;
   glossary?: Array<{ key: string; texts: Record<string, string> }>;
-  codeAssets?: Array<{ id: string; kind: string; name: string; source: string }>;
-  eventHandlers?: Array<{ id: string; screenId: string | null; event: string; action: string; target: string | null; config: unknown; sortOrder?: number }>;
+  codeAssets?: Array<{
+    id: string;
+    kind: string;
+    name: string;
+    source: string;
+  }>;
+  eventHandlers?: Array<{
+    id: string;
+    screenId: string | null;
+    event: string;
+    action: string;
+    target: string | null;
+    config: unknown;
+    sortOrder?: number;
+  }>;
 }
 
 function collectUploadUrls(value: unknown, into: Set<string>, depth = 0) {
   if (depth > 40) return;
   if (typeof value === 'string') {
     for (const match of value.matchAll(UPLOAD_URL_RE)) into.add(match[0]);
-  } else if (Array.isArray(value)) value.forEach((item) => collectUploadUrls(item, into, depth + 1));
-  else if (value && typeof value === 'object') Object.values(value).forEach((item) => collectUploadUrls(item, into, depth + 1));
+  } else if (Array.isArray(value))
+    value.forEach((item) => collectUploadUrls(item, into, depth + 1));
+  else if (value && typeof value === 'object')
+    Object.values(value).forEach((item) =>
+      collectUploadUrls(item, into, depth + 1),
+    );
 }
 
 /**
@@ -47,7 +103,11 @@ function collectUploadUrls(value: unknown, into: Set<string>, depth = 0) {
  */
 export function releaseMediaUrls(snapshotValue: unknown): string[] {
   const snapshot = (snapshotValue ?? {}) as SnapshotShape;
-  const urls = new Set<string>(Object.values(snapshot.assets ?? {}).filter((url) => typeof url === 'string'));
+  const urls = new Set<string>(
+    Object.values(snapshot.assets ?? {}).filter(
+      (url) => typeof url === 'string',
+    ),
+  );
   collectUploadUrls(snapshot.screens, urls);
   collectUploadUrls(snapshot.documents, urls);
   collectUploadUrls(snapshot.widgetsByScreen, urls);
@@ -66,11 +126,18 @@ function safeExtension(url: string) {
  */
 export function buildProjectPackage(
   publication: PublicationForPackage,
-  project: { code: string; name: string; screenWidth: number; screenHeight: number },
+  project: {
+    code: string;
+    name: string;
+    screenWidth: number;
+    screenHeight: number;
+  },
   packageData: ReleasePackageData,
 ): { data: ProjectPackage; files: Array<{ url: string; file: string }> } {
   const snapshot = (publication.snapshot ?? {}) as SnapshotShape;
-  const languageLocales = new Set((snapshot.languages ?? []).map((language) => language.locale));
+  const languageLocales = new Set(
+    (snapshot.languages ?? []).map((language) => language.locale),
+  );
   const documents = releaseDocuments(snapshot);
   const screens: PackageScreen[] = (snapshot.screens ?? []).map((screen) => ({
     id: screen.id,
@@ -92,7 +159,10 @@ export function buildProjectPackage(
     screenHeight: snapshot.project?.screenHeight ?? project.screenHeight,
     defaultScreenId: snapshot.project?.defaultScreenId ?? startup?.id ?? '',
     // Package data captured before sign-in screens has no loginScreenId.
-    runtime: { ...packageData.project.runtime, loginScreenId: packageData.project.runtime.loginScreenId ?? null },
+    runtime: {
+      ...packageData.project.runtime,
+      loginScreenId: packageData.project.runtime.loginScreenId ?? null,
+    },
   };
 
   // Project components only (built-ins exist in every system), grouped by definition.
@@ -108,10 +178,12 @@ export function buildProjectPackage(
       description: record.description ?? null,
       versions: [],
     };
-    if (!entry.versions.some((version) => version.version === record.version)) entry.versions.push({ version: record.version, source: record.source });
+    if (!entry.versions.some((version) => version.version === record.version))
+      entry.versions.push({ version: record.version, source: record.source });
     components.set(record.definitionId, entry);
   }
-  for (const entry of components.values()) entry.versions.sort((a, b) => a.version - b.version);
+  for (const entry of components.values())
+    entry.versions.sort((a, b) => a.version - b.version);
 
   const files: Array<{ url: string; file: string }> = [];
   const assets: PackageAsset[] = packageData.assets.map((asset) => {
@@ -133,8 +205,15 @@ export function buildProjectPackage(
       project: packageProject,
       screens,
       documents,
-      components: [...components.values()].sort((a, b) => a.key.localeCompare(b.key)),
-      codeAssets: (snapshot.codeAssets ?? []).map((asset) => ({ id: asset.id, kind: asset.kind, name: asset.name, source: asset.source })),
+      components: [...components.values()].sort((a, b) =>
+        a.key.localeCompare(b.key),
+      ),
+      codeAssets: (snapshot.codeAssets ?? []).map((asset) => ({
+        id: asset.id,
+        kind: asset.kind,
+        name: asset.name,
+        source: asset.source,
+      })),
       eventHandlers: (snapshot.eventHandlers ?? []).map((handler) => ({
         id: handler.id,
         screenId: handler.screenId ?? null,
@@ -144,7 +223,11 @@ export function buildProjectPackage(
         config: handler.config ?? {},
         sortOrder: handler.sortOrder ?? 0,
       })),
-      languages: (snapshot.languages ?? []).map((language) => ({ locale: language.locale, displayName: language.displayName, isDefault: language.isDefault })),
+      languages: (snapshot.languages ?? []).map((language) => ({
+        locale: language.locale,
+        displayName: language.displayName,
+        isDefault: language.isDefault,
+      })),
       translations: (snapshot.translations ?? []).map((translation) => ({
         widgetId: translation.widgetId,
         property: translation.property,
@@ -157,7 +240,9 @@ export function buildProjectPackage(
       glossary: (snapshot.glossary ?? []).map((term) => ({
         key: term.key,
         texts: Object.fromEntries(
-          Object.entries(term.texts).filter(([locale]) => languageLocales.has(locale)),
+          Object.entries(term.texts).filter(([locale]) =>
+            languageLocales.has(locale),
+          ),
         ),
       })),
       tags: packageData.tags,

@@ -14,7 +14,8 @@ export function normalizeHex(color: string): string {
 }
 
 /** Top-level config keys holding a text color (`color` of TEXT, `labelColor`, ...). */
-const TEXT_COLOR_KEY = /^(color|(text|label|title|value|font|unit|subtitle|caption|header)Color)$/i;
+const TEXT_COLOR_KEY =
+  /^(color|(text|label|title|value|font|unit|subtitle|caption|header)Color)$/i;
 
 /** Text tokens of the HMI theme; they follow `textMap` like text color keys. */
 const TEXT_TOKENS = new Set(['text', 'textSecondary', 'textMuted']);
@@ -75,7 +76,11 @@ function recolorConfig(
   return Object.fromEntries(
     Object.entries(config).map(([key, value]) => [
       key,
-      recolorValue(value, TEXT_COLOR_KEY.test(key) ? textFirst : maps.map, hits),
+      recolorValue(
+        value,
+        TEXT_COLOR_KEY.test(key) ? textFirst : maps.map,
+        hits,
+      ),
     ]),
   );
 }
@@ -175,7 +180,7 @@ export const THEME_TOOLS: AgentTool[] = [
       if (ids.length) {
         const scope = new Set(ids.map((id) => draft.widget(id).id!));
         // Children of a chosen container change with it.
-        for (let grew = true; grew; ) {
+        for (let grew = true; grew;) {
           grew = false;
           for (const widget of draft.widgets)
             if (

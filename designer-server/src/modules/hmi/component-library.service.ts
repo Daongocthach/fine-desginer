@@ -75,20 +75,46 @@ export class ComponentLibraryService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Validates a source and runs render checks over sample and edge states. */
-  validateSource(projectId: string, source: ComponentSource, resolverRecords: ComponentVersionRecord[] = []): ValidationReport {
+  validateSource(
+    projectId: string,
+    source: ComponentSource,
+    resolverRecords: ComponentVersionRecord[] = [],
+  ): ValidationReport {
     source = migrateEquipmentDocument(source);
     void projectId;
-    const issues = validateComponentSource(source, { resolver: createResolver(resolverRecords) });
-    const renderChecks = issues.some((issue) => issue.severity === 'error') ? [] : checkComponentRender(source);
+    const issues = validateComponentSource(source, {
+      resolver: createResolver(resolverRecords),
+    });
+    const renderChecks = issues.some((issue) => issue.severity === 'error')
+      ? []
+      : checkComponentRender(source);
     for (const state of renderChecks) {
-      if (!state.ok) issues.push({ path: `render.${state.name}`, message: state.warnings.join('; ') || 'Render failed', severity: 'error' });
+      if (!state.ok)
+        issues.push({
+          path: `render.${state.name}`,
+          message: state.warnings.join('; ') || 'Render failed',
+          severity: 'error',
+        });
     }
-    return { valid: !issues.some((issue) => issue.severity === 'error'), issues, renderChecks };
+    return {
+      valid: !issues.some((issue) => issue.severity === 'error'),
+      issues,
+      renderChecks,
+    };
   }
 
-  async list(projectId: string, query: { search?: string; category?: string; includeArchived?: boolean } = {}): Promise<ComponentSummary[]> {
+  async list(
+    projectId: string,
+    query: {
+      search?: string;
+      category?: string;
+      includeArchived?: boolean;
+    } = {},
+  ): Promise<ComponentSummary[]> {
     const search = query.search?.trim().toLowerCase();
-    const builtins: ComponentSummary[] = BUILTIN_COMPONENTS.filter((record) => record.category !== 'legacy').map((record) => ({
+    const builtins: ComponentSummary[] = BUILTIN_COMPONENTS.filter(
+      (record) => record.category !== 'legacy',
+    ).map((record) => ({
       id: record.definitionId,
       key: record.key,
       name: record.name,
@@ -105,14 +131,27 @@ export class ComponentLibraryService {
       updatedAt: null,
     }));
     const definitions = await this.prisma.componentDefinition.findMany({
-      where: { projectId, ...(query.includeArchived ? {} : { archived: false }) },
-      include: { versions: { select: { version: true, status: true, source: true }, orderBy: { version: 'desc' } } },
+      where: {
+        projectId,
+        ...(query.includeArchived ? {} : { archived: false }),
+      },
+      include: {
+        versions: {
+          select: { version: true, status: true, source: true },
+          orderBy: { version: 'desc' },
+        },
+      },
       orderBy: [{ category: 'asc' }, { name: 'asc' }],
     });
     const project: ComponentSummary[] = definitions.map((definition) => {
-      const published = definition.versions.find((version) => version.status === 'PUBLISHED');
-      const draft = definition.versions.find((version) => version.status === 'DRAFT');
-      const latestSource = (definition.versions[0]?.source ?? {}) as unknown as ComponentSource;
+      const published = definition.versions.find(
+        (version) => version.status === 'PUBLISHED',
+      );
+      const draft = definition.versions.find(
+        (version) => version.status === 'DRAFT',
+      );
+      const latestSource = (definition.versions[0]?.source ??
+        {}) as unknown as ComponentSource;
       return {
         id: definition.id,
         key: definition.key,
@@ -133,13 +172,21 @@ export class ComponentLibraryService {
     return [...builtins, ...project].filter((item) => {
       if (query.category && item.category !== query.category) return false;
       if (!search) return true;
-      return [item.name, item.key, item.description ?? '', item.category, ...item.keywords].some((text) => text.toLowerCase().includes(search));
+      return [
+        item.name,
+        item.key,
+        item.description ?? '',
+        item.category,
+        ...item.keywords,
+      ].some((text) => text.toLowerCase().includes(search));
     });
   }
 
   async get(projectId: string, id: string) {
     if (isBuiltinId(id)) {
-      const versions = BUILTIN_COMPONENTS.filter((record) => record.definitionId === id);
+      const versions = BUILTIN_COMPONENTS.filter(
+        (record) => record.definitionId === id,
+      );
       if (!versions.length) throw new NotFoundException('Component not found');
       const first = versions[0];
       return {
@@ -152,7 +199,13 @@ export class ComponentLibraryService {
         builtin: true,
         archived: false,
         origin: 'BUILTIN',
-        versions: versions.map((record) => ({ version: record.version, status: record.status, source: record.source, publishedAt: null, createdAt: null })),
+        versions: versions.map((record) => ({
+          version: record.version,
+          status: record.status,
+          source: record.source,
+          publishedAt: null,
+          createdAt: null,
+        })),
       };
     }
     if (!isUuid(id)) throw new BadRequestException('Invalid component id');
@@ -186,7 +239,11 @@ export class ComponentLibraryService {
    * project definitions only when they belong to `projectId`. Nested
    * references of composite components are resolved too.
    */
-  async resolve(projectId: string, refs: ComponentRef[], db: Db = this.prisma): Promise<{ records: ComponentVersionRecord[]; missing: ComponentRef[] }> {
+  async resolve(
+    projectId: string,
+    refs: ComponentRef[],
+    db: Db = this.prisma,
+  ): Promise<{ records: ComponentVersionRecord[]; missing: ComponentRef[] }> {
     const records = new Map<string, ComponentVersionRecord>();
     const missing: ComponentRef[] = [];
     let pending = refs;
@@ -200,30 +257,46 @@ export class ComponentLibraryService {
           const record = createResolver()(ref);
           if (record) records.set(key, record);
           else missing.push(ref);
-        } else if (isUuid(ref.id) && Number.isInteger(ref.version)) projectRefs.push(ref);
+        } else if (isUuid(ref.id) && Number.isInteger(ref.version))
+          projectRefs.push(ref);
         else missing.push(ref);
       }
       if (projectRefs.length) {
         const rows = await db.componentVersion.findMany({
           where: {
-            OR: projectRefs.map((ref) => ({ definitionId: ref.id, version: ref.version })),
+            OR: projectRefs.map((ref) => ({
+              definitionId: ref.id,
+              version: ref.version,
+            })),
             definition: { projectId },
           },
           include: { definition: true },
         });
-        const found = new Set(rows.map((row) => `${row.definitionId}@${row.version}`));
-        for (const ref of projectRefs) if (!found.has(`${ref.id}@${ref.version}`)) missing.push(ref);
+        const found = new Set(
+          rows.map((row) => `${row.definitionId}@${row.version}`),
+        );
+        for (const ref of projectRefs)
+          if (!found.has(`${ref.id}@${ref.version}`)) missing.push(ref);
         for (const row of rows) {
           const record = this.toRecord(row);
           records.set(`${row.definitionId}@${row.version}`, record);
           if (record.source.kind === 'composite') {
-            for (const node of Object.values(record.source.nodes)) if (node.component) next.push(node.component);
+            for (const node of Object.values(record.source.nodes))
+              if (node.component) next.push(node.component);
           }
         }
       }
       for (const record of records.values()) {
-        if (record.source.kind === 'composite' && isBuiltinId(record.definitionId)) {
-          for (const node of Object.values(record.source.nodes)) if (node.component && !records.has(`${node.component.id}@${node.component.version}`)) next.push(node.component);
+        if (
+          record.source.kind === 'composite' &&
+          isBuiltinId(record.definitionId)
+        ) {
+          for (const node of Object.values(record.source.nodes))
+            if (
+              node.component &&
+              !records.has(`${node.component.id}@${node.component.version}`)
+            )
+              next.push(node.component);
         }
       }
       pending = next;
@@ -231,7 +304,18 @@ export class ComponentLibraryService {
     return { records: [...records.values()], missing };
   }
 
-  toRecord(row: { definitionId: string; version: number; status: string; source: Prisma.JsonValue; definition: { key: string; name: string; category: string; description: string | null } }): ComponentVersionRecord {
+  toRecord(row: {
+    definitionId: string;
+    version: number;
+    status: string;
+    source: Prisma.JsonValue;
+    definition: {
+      key: string;
+      name: string;
+      category: string;
+      description: string | null;
+    };
+  }): ComponentVersionRecord {
     return {
       definitionId: row.definitionId,
       version: row.version,
@@ -240,27 +324,57 @@ export class ComponentLibraryService {
       name: row.definition.name,
       category: row.definition.category,
       description: row.definition.description ?? undefined,
-      source: migrateEquipmentDocument(row.source as unknown as ComponentSource),
+      source: migrateEquipmentDocument(
+        row.source as unknown as ComponentSource,
+      ),
     };
   }
 
-  private async dependencies(projectId: string, source: ComponentSource, db: Db) {
+  private async dependencies(
+    projectId: string,
+    source: ComponentSource,
+    db: Db,
+  ) {
     source = migrateEquipmentDocument(source);
     if (source.kind !== 'composite') return [];
     const refs = Object.values(source.nodes ?? {})
       .map((node) => node.component)
       .filter((ref): ref is ComponentRef => Boolean(ref));
     const { records, missing } = await this.resolve(projectId, refs, db);
-    if (missing.length) throw invalid('Composite references unknown components', missing.map((ref) => ({ path: 'nodes', message: `${ref.id}@${ref.version} not found`, severity: 'error' as const })));
+    if (missing.length)
+      throw invalid(
+        'Composite references unknown components',
+        missing.map((ref) => ({
+          path: 'nodes',
+          message: `${ref.id}@${ref.version} not found`,
+          severity: 'error' as const,
+        })),
+      );
     return records;
   }
 
-  async create(projectId: string, input: CreateComponentInput, user: AuthUser, db: Db = this.prisma) {
+  async create(
+    projectId: string,
+    input: CreateComponentInput,
+    user: AuthUser,
+    db: Db = this.prisma,
+  ) {
     input = { ...input, source: migrateEquipmentDocument(input.source) };
-    if (!hasPermission(user, 'components.manage')) throw new ForbiddenException('Missing permission components.manage');
-    if (!COMPONENT_KEY_RE.test(input.key)) throw new BadRequestException('key must be lower-case letters, digits and dashes (e.g. "cooling-fan")');
-    if (input.source?.kind !== 'template' && input.source?.kind !== 'composite') throw new BadRequestException('Only template and composite components can be created');
-    const report = this.validateSource(projectId, input.source, await this.dependencies(projectId, input.source, db));
+    if (!hasPermission(user, 'components.manage'))
+      throw new ForbiddenException('Missing permission components.manage');
+    if (!COMPONENT_KEY_RE.test(input.key))
+      throw new BadRequestException(
+        'key must be lower-case letters, digits and dashes (e.g. "cooling-fan")',
+      );
+    if (input.source?.kind !== 'template' && input.source?.kind !== 'composite')
+      throw new BadRequestException(
+        'Only template and composite components can be created',
+      );
+    const report = this.validateSource(
+      projectId,
+      input.source,
+      await this.dependencies(projectId, input.source, db),
+    );
     if (!report.valid) throw invalid('Component is invalid', report.issues);
     try {
       const definition = await db.componentDefinition.create({
@@ -286,46 +400,97 @@ export class ComponentLibraryService {
       });
       return { id: definition.id, version: 1, report };
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
-        throw new ConflictException(`A component with key "${input.key}" already exists in this project`);
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      )
+        throw new ConflictException(
+          `A component with key "${input.key}" already exists in this project`,
+        );
       throw error;
     }
   }
 
   /** Saves the draft source. Creates draft `latest + 1` when only published versions exist. */
-  async saveDraft(projectId: string, id: string, input: { source: ComponentSource; name?: string; description?: string; category?: string; baseVersion?: number }, user: AuthUser) {
+  async saveDraft(
+    projectId: string,
+    id: string,
+    input: {
+      source: ComponentSource;
+      name?: string;
+      description?: string;
+      category?: string;
+      baseVersion?: number;
+    },
+    user: AuthUser,
+  ) {
     input = { ...input, source: migrateEquipmentDocument(input.source) };
-    if (!hasPermission(user, 'components.manage')) throw new ForbiddenException('Missing permission components.manage');
-    if (!isUuid(id)) throw new BadRequestException('Built-in components cannot be edited; duplicate them into the project');
+    if (!hasPermission(user, 'components.manage'))
+      throw new ForbiddenException('Missing permission components.manage');
+    if (!isUuid(id))
+      throw new BadRequestException(
+        'Built-in components cannot be edited; duplicate them into the project',
+      );
     return this.prisma.$transaction(async (tx) => {
-      const definition = await tx.componentDefinition.findFirst({ where: { id, projectId }, include: { versions: { orderBy: { version: 'desc' } } } });
+      const definition = await tx.componentDefinition.findFirst({
+        where: { id, projectId },
+        include: { versions: { orderBy: { version: 'desc' } } },
+      });
       if (!definition) throw new NotFoundException('Component not found');
-      if (input.source?.kind !== definition.kind) throw new BadRequestException('Component kind cannot change');
-      const report = this.validateSource(projectId, input.source, await this.dependencies(projectId, input.source, tx));
+      if (input.source?.kind !== definition.kind)
+        throw new BadRequestException('Component kind cannot change');
+      const report = this.validateSource(
+        projectId,
+        input.source,
+        await this.dependencies(projectId, input.source, tx),
+      );
       if (!report.valid) throw invalid('Component is invalid', report.issues);
-      const draft = definition.versions.find((version) => version.status === 'DRAFT');
+      const draft = definition.versions.find(
+        (version) => version.status === 'DRAFT',
+      );
       const latest = definition.versions[0]?.version ?? 0;
-      if (input.baseVersion !== undefined && draft && draft.version !== input.baseVersion)
-        throw new ConflictException('The draft changed meanwhile; reload the component');
+      if (
+        input.baseVersion !== undefined &&
+        draft &&
+        draft.version !== input.baseVersion
+      )
+        throw new ConflictException(
+          'The draft changed meanwhile; reload the component',
+        );
       let version: number;
       if (draft) {
         const updated = await tx.componentVersion.updateMany({
           where: { id: draft.id, status: 'DRAFT', checksum: draft.checksum },
-          data: { source: input.source as unknown as Prisma.InputJsonValue, checksum: checksum(input.source) },
+          data: {
+            source: input.source as unknown as Prisma.InputJsonValue,
+            checksum: checksum(input.source),
+          },
         });
-        if (updated.count !== 1) throw new ConflictException('The draft changed meanwhile; reload the component');
+        if (updated.count !== 1)
+          throw new ConflictException(
+            'The draft changed meanwhile; reload the component',
+          );
         version = draft.version;
       } else {
         version = latest + 1;
         await tx.componentVersion.create({
-          data: { definitionId: id, version, status: 'DRAFT', source: input.source as unknown as Prisma.InputJsonValue, checksum: checksum(input.source), createdById: user.id },
+          data: {
+            definitionId: id,
+            version,
+            status: 'DRAFT',
+            source: input.source as unknown as Prisma.InputJsonValue,
+            checksum: checksum(input.source),
+            createdById: user.id,
+          },
         });
       }
       await tx.componentDefinition.update({
         where: { id },
         data: {
           ...(input.name ? { name: input.name.trim() } : {}),
-          ...(input.description !== undefined ? { description: input.description.trim() || null } : {}),
+          ...(input.description !== undefined
+            ? { description: input.description.trim() || null }
+            : {}),
           ...(input.category ? { category: input.category.trim() } : {}),
         },
       });
@@ -333,43 +498,94 @@ export class ComponentLibraryService {
     });
   }
 
-  async publish(projectId: string, id: string, version: number, user: AuthUser, db?: Prisma.TransactionClient) {
-    if (!hasPermission(user, 'components.publish')) throw new ForbiddenException('Missing permission components.publish');
+  async publish(
+    projectId: string,
+    id: string,
+    version: number,
+    user: AuthUser,
+    db?: Prisma.TransactionClient,
+  ) {
+    if (!hasPermission(user, 'components.publish'))
+      throw new ForbiddenException('Missing permission components.publish');
     const run = async (tx: Prisma.TransactionClient) => {
-      const row = await tx.componentVersion.findFirst({ where: { definitionId: id, version, definition: { projectId } }, include: { definition: true } });
+      const row = await tx.componentVersion.findFirst({
+        where: { definitionId: id, version, definition: { projectId } },
+        include: { definition: true },
+      });
       if (!row) throw new NotFoundException('Component version not found');
-      if (row.status === 'PUBLISHED') return { id, version, status: 'PUBLISHED' as const };
-      const source = migrateEquipmentDocument(row.source as unknown as ComponentSource);
-      const report = this.validateSource(projectId, source, await this.dependencies(projectId, source, tx));
+      if (row.status === 'PUBLISHED')
+        return { id, version, status: 'PUBLISHED' as const };
+      const source = migrateEquipmentDocument(
+        row.source as unknown as ComponentSource,
+      );
+      const report = this.validateSource(
+        projectId,
+        source,
+        await this.dependencies(projectId, source, tx),
+      );
       if (!report.valid) throw invalid('Component is invalid', report.issues);
       if (source.kind === 'composite') {
-        const { records } = await this.resolve(projectId, Object.values(source.nodes).map((node) => node.component).filter((ref): ref is ComponentRef => Boolean(ref)), tx);
+        const { records } = await this.resolve(
+          projectId,
+          Object.values(source.nodes)
+            .map((node) => node.component)
+            .filter((ref): ref is ComponentRef => Boolean(ref)),
+          tx,
+        );
         const drafts = records.filter((record) => record.status === 'DRAFT');
-        if (drafts.length) throw new BadRequestException(`Publish the components it uses first: ${drafts.map((record) => record.name).join(', ')}`);
+        if (drafts.length)
+          throw new BadRequestException(
+            `Publish the components it uses first: ${drafts.map((record) => record.name).join(', ')}`,
+          );
       }
-      await tx.componentVersion.update({ where: { id: row.id }, data: { status: 'PUBLISHED', publishedAt: new Date(), publishedById: user.id } });
+      await tx.componentVersion.update({
+        where: { id: row.id },
+        data: {
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
+          publishedById: user.id,
+        },
+      });
       return { id, version, status: 'PUBLISHED' as const };
     };
     return db ? run(db) : this.prisma.$transaction(run);
   }
 
-  async setArchived(projectId: string, id: string, archived: boolean, user: AuthUser) {
-    if (!hasPermission(user, 'components.manage')) throw new ForbiddenException('Missing permission components.manage');
-    const result = await this.prisma.componentDefinition.updateMany({ where: { id, projectId }, data: { archived } });
+  async setArchived(
+    projectId: string,
+    id: string,
+    archived: boolean,
+    user: AuthUser,
+  ) {
+    if (!hasPermission(user, 'components.manage'))
+      throw new ForbiddenException('Missing permission components.manage');
+    const result = await this.prisma.componentDefinition.updateMany({
+      where: { id, projectId },
+      data: { archived },
+    });
     if (result.count !== 1) throw new NotFoundException('Component not found');
     return { id, archived };
   }
 
   /** Number of instances per version across the project's draft documents. */
   async usage(projectId: string, id: string) {
-    const documents = await this.prisma.screenDocumentRow.findMany({ where: { screen: { projectId } }, select: { screenId: true, document: true } });
+    const documents = await this.prisma.screenDocumentRow.findMany({
+      where: { screen: { projectId } },
+      select: { screenId: true, document: true },
+    });
     const byVersion: Record<number, number> = {};
     const screens = new Set<string>();
     for (const row of documents) {
-      const nodes = (row.document as { nodes?: Record<string, { component?: ComponentRef }> }).nodes ?? {};
+      const nodes =
+        (
+          row.document as {
+            nodes?: Record<string, { component?: ComponentRef }>;
+          }
+        ).nodes ?? {};
       for (const node of Object.values(nodes)) {
         if (node.component?.id !== id) continue;
-        byVersion[node.component.version] = (byVersion[node.component.version] ?? 0) + 1;
+        byVersion[node.component.version] =
+          (byVersion[node.component.version] ?? 0) + 1;
         screens.add(row.screenId);
       }
     }

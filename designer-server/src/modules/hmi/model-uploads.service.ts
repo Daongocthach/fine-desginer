@@ -70,7 +70,13 @@ export class ModelUploadsService implements OnModuleInit, OnModuleDestroy {
     private readonly projectChanges: ProjectChangeEvents,
     config: ConfigService,
   ) {
-    this.tempRoot = resolve(__dirname, '../../..', config.get<string>('UPLOAD_DIR', 'uploads'), 'tmp', 'model-uploads');
+    this.tempRoot = resolve(
+      __dirname,
+      '../../..',
+      config.get<string>('UPLOAD_DIR', 'uploads'),
+      'tmp',
+      'model-uploads',
+    );
   }
 
   /** Sessions live in memory: chunks left by a previous run can never complete. */
@@ -82,18 +88,40 @@ export class ModelUploadsService implements OnModuleInit, OnModuleDestroy {
     await Promise.all([...this.sessions.keys()].map((id) => this.drop(id)));
   }
 
-  async start(projectId: string, fileName: string, size: number, userId: string) {
+  async start(
+    projectId: string,
+    fileName: string,
+    size: number,
+    userId: string,
+  ) {
     await this.dropExpired();
     if (!cadFormatOf(fileName) && !meshFormatOf(fileName)) {
-      throw new BadRequestException('Supported 3D formats: GLB, STL, OBJ, STEP/STP, IGES/IGS, BREP');
+      throw new BadRequestException(
+        'Supported 3D formats: GLB, STL, OBJ, STEP/STP, IGES/IGS, BREP',
+      );
     }
-    if (size > MODEL_UPLOAD_MAX_SIZE) throw new BadRequestException(`The model must not exceed ${MODEL_UPLOAD_MAX_SIZE / 1024 / 1024} MB`);
-    const open = [...this.sessions.values()].filter((session) => !session.result && !session.error);
-    if (open.filter((session) => session.userId === userId).length >= MODEL_UPLOADS_PER_USER) {
-      throw new ConflictException(`At most ${MODEL_UPLOADS_PER_USER} model uploads at a time; wait for the others to finish`);
+    if (size > MODEL_UPLOAD_MAX_SIZE)
+      throw new BadRequestException(
+        `The model must not exceed ${MODEL_UPLOAD_MAX_SIZE / 1024 / 1024} MB`,
+      );
+    const open = [...this.sessions.values()].filter(
+      (session) => !session.result && !session.error,
+    );
+    if (
+      open.filter((session) => session.userId === userId).length >=
+      MODEL_UPLOADS_PER_USER
+    ) {
+      throw new ConflictException(
+        `At most ${MODEL_UPLOADS_PER_USER} model uploads at a time; wait for the others to finish`,
+      );
     }
-    if (open.reduce((total, session) => total + session.size, 0) + size > MODEL_UPLOADS_TOTAL_SIZE) {
-      throw new ConflictException('Too many model uploads are in progress; try again later');
+    if (
+      open.reduce((total, session) => total + session.size, 0) + size >
+      MODEL_UPLOADS_TOTAL_SIZE
+    ) {
+      throw new ConflictException(
+        'Too many model uploads are in progress; try again later',
+      );
     }
     const uploadId = randomUUID();
     const directory = join(this.tempRoot, uploadId);
@@ -112,36 +140,60 @@ export class ModelUploadsService implements OnModuleInit, OnModuleDestroy {
     return { uploadId, chunkSize: MODEL_UPLOAD_CHUNK_SIZE, chunkCount };
   }
 
-  async putChunk(projectId: string, uploadId: string, index: number, chunk: Uint8Array | undefined, userId: string) {
+  async putChunk(
+    projectId: string,
+    uploadId: string,
+    index: number,
+    chunk: Uint8Array | undefined,
+    userId: string,
+  ) {
     const session = this.session(projectId, uploadId, userId);
-    if (session.processing) throw new ConflictException('The upload is already complete');
-    if (!Number.isInteger(index) || index < 0 || index >= session.chunkCount) throw new BadRequestException('Invalid chunk index');
-    const expected = index === session.chunkCount - 1 ? session.size - index * MODEL_UPLOAD_CHUNK_SIZE : MODEL_UPLOAD_CHUNK_SIZE;
-    if (chunk?.length !== expected) throw new BadRequestException(`Chunk ${index} must be ${expected} bytes`);
+    if (session.processing)
+      throw new ConflictException('The upload is already complete');
+    if (!Number.isInteger(index) || index < 0 || index >= session.chunkCount)
+      throw new BadRequestException('Invalid chunk index');
+    const expected =
+      index === session.chunkCount - 1
+        ? session.size - index * MODEL_UPLOAD_CHUNK_SIZE
+        : MODEL_UPLOAD_CHUNK_SIZE;
+    if (chunk?.length !== expected)
+      throw new BadRequestException(`Chunk ${index} must be ${expected} bytes`);
     await writeFile(join(session.directory, `${index}.part`), chunk);
     session.received.add(index);
     session.expiresAt = Date.now() + UPLOAD_TTL_MS;
   }
 
   /** Starts storing the joined file; repeated calls report the same upload. */
-  complete(projectId: string, uploadId: string, quality: CadQuality, userId: string): ModelUploadStatus {
+  complete(
+    projectId: string,
+    uploadId: string,
+    quality: CadQuality,
+    userId: string,
+  ): ModelUploadStatus {
     const session = this.session(projectId, uploadId, userId);
     if (session.received.size !== session.chunkCount) {
-      throw new BadRequestException(`Missing chunks: ${session.chunkCount - session.received.size} of ${session.chunkCount}`);
+      throw new BadRequestException(
+        `Missing chunks: ${session.chunkCount - session.received.size} of ${session.chunkCount}`,
+      );
     }
     session.processing ??= this.process(session, quality);
     return this.statusOf(session);
   }
 
   /** Progress of a completed upload: the stored asset, or the error the upload failed with. */
-  status(projectId: string, uploadId: string, userId: string): ModelUploadStatus {
+  status(
+    projectId: string,
+    uploadId: string,
+    userId: string,
+  ): ModelUploadStatus {
     return this.statusOf(this.session(projectId, uploadId, userId));
   }
 
   private statusOf(session: UploadSession): ModelUploadStatus {
     if (session.error) throw session.error;
     if (session.result) return { status: 'done', asset: session.result };
-    if (!session.processing) throw new ConflictException('The upload has not been completed');
+    if (!session.processing)
+      throw new ConflictException('The upload has not been completed');
     return { status: 'processing' };
   }
 
@@ -149,15 +201,33 @@ export class ModelUploadsService implements OnModuleInit, OnModuleDestroy {
     const started = Date.now();
     try {
       const chunks: Buffer[] = [];
-      for (let index = 0; index < session.chunkCount; index++) chunks.push(await readFile(join(session.directory, `${index}.part`)));
+      for (let index = 0; index < session.chunkCount; index++)
+        chunks.push(await readFile(join(session.directory, `${index}.part`)));
       const content = Buffer.concat(chunks, session.size);
       chunks.length = 0;
-      session.result = await this.modelAssets.store(session.projectId, session.fileName, content, quality, session.userId);
-      this.projectChanges.emit({ projectId: session.projectId, scope: 'library' });
+      session.result = await this.modelAssets.store(
+        session.projectId,
+        session.fileName,
+        content,
+        quality,
+        session.userId,
+      );
+      this.projectChanges.emit({
+        projectId: session.projectId,
+        scope: 'library',
+      });
     } catch (error) {
-      const message = error instanceof HttpException ? JSON.stringify(error.getResponse()) : String(error);
-      this.logger.warn(`Model upload ${session.fileName} (${session.size} B) failed after ${Date.now() - started} ms: ${message}`);
-      session.error = error instanceof HttpException ? error : new InternalServerErrorException('The model could not be stored');
+      const message =
+        error instanceof HttpException
+          ? JSON.stringify(error.getResponse())
+          : String(error);
+      this.logger.warn(
+        `Model upload ${session.fileName} (${session.size} B) failed after ${Date.now() - started} ms: ${message}`,
+      );
+      session.error =
+        error instanceof HttpException
+          ? error
+          : new InternalServerErrorException('The model could not be stored');
     } finally {
       session.expiresAt = Date.now() + UPLOAD_TTL_MS;
       await rm(session.directory, { recursive: true, force: true });
@@ -166,8 +236,16 @@ export class ModelUploadsService implements OnModuleInit, OnModuleDestroy {
 
   private session(projectId: string, uploadId: string, userId: string) {
     const session = this.sessions.get(uploadId);
-    const expired = session && session.expiresAt < Date.now() && !(session.processing && !session.result && !session.error);
-    if (!session || session.projectId !== projectId || session.userId !== userId || expired) {
+    const expired =
+      session &&
+      session.expiresAt < Date.now() &&
+      !(session.processing && !session.result && !session.error);
+    if (
+      !session ||
+      session.projectId !== projectId ||
+      session.userId !== userId ||
+      expired
+    ) {
       throw new NotFoundException('Upload not found or expired');
     }
     return session;
@@ -176,7 +254,11 @@ export class ModelUploadsService implements OnModuleInit, OnModuleDestroy {
   private async dropExpired() {
     const now = Date.now();
     // A file still being stored is kept until it finishes.
-    const expired = [...this.sessions].filter(([, session]) => session.expiresAt < now && (!session.processing || session.result || session.error));
+    const expired = [...this.sessions].filter(
+      ([, session]) =>
+        session.expiresAt < now &&
+        (!session.processing || session.result || session.error),
+    );
     await Promise.all(expired.map(([id]) => this.drop(id)));
   }
 

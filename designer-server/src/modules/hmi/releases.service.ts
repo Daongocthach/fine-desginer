@@ -1,21 +1,48 @@
 import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { Prisma } from '@prisma/client';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
-import { actionTagReferences, collectReferences, convertLegacyScreen, framePopupInstanceRows, popupInstanceRows, runScriptTarget, scriptFunctionNames, scriptImportGraph, type ComponentVersionRecord, type Issue, type LegacyWidget, type ScreenDocument } from '../../hmi-core';
-import { ComponentLibraryService, hasPermission } from './component-library.service';
+import {
+  actionTagReferences,
+  collectReferences,
+  convertLegacyScreen,
+  framePopupInstanceRows,
+  popupInstanceRows,
+  runScriptTarget,
+  scriptFunctionNames,
+  scriptImportGraph,
+  type ComponentVersionRecord,
+  type Issue,
+  type LegacyWidget,
+  type ScreenDocument,
+} from '../../hmi-core';
+import {
+  ComponentLibraryService,
+  hasPermission,
+} from './component-library.service';
 import { DocumentsService } from './documents.service';
 import { invalid } from './hmi-errors';
 import { ReleaseBuildSignal } from './release-build-signal';
 import { collectPackageData } from './release-package-data';
-import { buildRuntimeAccessPolicy, type RuntimeAccessPolicy } from '../runtime/runtime-access-policy';
+import {
+  buildRuntimeAccessPolicy,
+  type RuntimeAccessPolicy,
+} from '../runtime/runtime-access-policy';
 import { allowedRoleIds } from '../runtime/widget-access';
 
 export const RELEASE_FORMAT = 2;
 
-export type ReleaseStatus = 'QUEUED' | 'BUILDING' | 'READY' | 'FAILED' | 'LEGACY';
+export type ReleaseStatus =
+  'QUEUED' | 'BUILDING' | 'READY' | 'FAILED' | 'LEGACY';
 /** Releases runtime may serve; LEGACY ones are served with the shared Runtime template. */
 export const SERVABLE_STATUSES: string[] = ['READY', 'LEGACY'];
 export const PENDING_STATUSES: string[] = ['QUEUED', 'BUILDING'];
@@ -39,7 +66,9 @@ export const RELEASE_SELECT = {
   runtimeVersion: true,
   artifactSize: true,
 } satisfies Prisma.ProjectPublicationSelect;
-type ReleaseRow = Prisma.ProjectPublicationGetPayload<{ select: typeof RELEASE_SELECT }>;
+type ReleaseRow = Prisma.ProjectPublicationGetPayload<{
+  select: typeof RELEASE_SELECT;
+}>;
 
 /** What runtime receives: the snapshot, without the package data used for export. */
 const PUBLIC_RELEASE_SELECT = {
@@ -56,8 +85,24 @@ const PUBLIC_RELEASE_SELECT = {
 
 export interface ReleaseSnapshotV2 {
   format: 2;
-  project: { id: string; name: string; screenWidth: number; screenHeight: number; defaultScreenId: string };
-  screens: Array<{ id: string; projectId: string; type: string; name: string; isStartup: boolean; width: number; height: number; background: string | null; config: Prisma.JsonValue }>;
+  project: {
+    id: string;
+    name: string;
+    screenWidth: number;
+    screenHeight: number;
+    defaultScreenId: string;
+  };
+  screens: Array<{
+    id: string;
+    projectId: string;
+    type: string;
+    name: string;
+    isStartup: boolean;
+    width: number;
+    height: number;
+    background: string | null;
+    config: Prisma.JsonValue;
+  }>;
   documents: Record<string, ScreenDocument>;
   /** Exactly the component versions the documents reference (immutable copies). */
   components: Record<string, ComponentVersionRecord>;
@@ -99,7 +144,11 @@ export class ReleasesService {
    * build needs, then queues the build. The release becomes active only when
    * its dist is READY (see ReleaseBuildWorker).
    */
-  async publish(projectId: string, user: AuthUser, options: { publishDraftComponents?: boolean; note?: string } = {}) {
+  async publish(
+    projectId: string,
+    user: AuthUser,
+    options: { publishDraftComponents?: boolean; note?: string } = {},
+  ) {
     const release = await this.prisma.$transaction(
       async (tx) => {
         // Serialize publishes of one project.
@@ -108,32 +157,68 @@ export class ReleasesService {
           where: { id: projectId },
           include: {
             screens: { orderBy: [{ isStartup: 'desc' }, { createdAt: 'asc' }] },
-            languages: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] },
+            languages: {
+              orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+            },
             codeAssets: { orderBy: { createdAt: 'asc' } },
-            eventHandlers: { orderBy: [{ event: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }] },
+            eventHandlers: {
+              orderBy: [
+                { event: 'asc' },
+                { sortOrder: 'asc' },
+                { createdAt: 'asc' },
+              ],
+            },
           },
         });
         const startup = project.screens.find((screen) => screen.isStartup);
-        if (!startup) throw new BadRequestException('Project must have a startup screen before publishing');
+        if (!startup)
+          throw new BadRequestException(
+            'Project must have a startup screen before publishing',
+          );
 
         const documents: Record<string, ScreenDocument> = {};
-        for (const screen of project.screens) documents[screen.id] = (await this.documents.load(screen.id, tx)).document;
+        for (const screen of project.screens)
+          documents[screen.id] = (
+            await this.documents.load(screen.id, tx)
+          ).document;
 
         // Draft components used by documents: publish them first (if allowed) or refuse.
-        const refs = Object.values(documents).flatMap((document) => collectReferences(document.nodes).components);
+        const refs = Object.values(documents).flatMap(
+          (document) => collectReferences(document.nodes).components,
+        );
         const resolved = await this.components.resolve(projectId, refs, tx);
-        const drafts = resolved.records.filter((record) => record.status === 'DRAFT');
+        const drafts = resolved.records.filter(
+          (record) => record.status === 'DRAFT',
+        );
         if (drafts.length) {
           if (!options.publishDraftComponents) {
             throw invalid(
               'Screens use draft components; publish them or enable "publish draft components"',
-              drafts.map((record) => ({ path: 'components', message: `${record.name} v${record.version} is a draft`, severity: 'error' as const })),
+              drafts.map((record) => ({
+                path: 'components',
+                message: `${record.name} v${record.version} is a draft`,
+                severity: 'error' as const,
+              })),
             );
           }
-          if (!hasPermission(user, 'components.publish')) throw new ForbiddenException('Missing permission components.publish to publish draft components');
+          if (!hasPermission(user, 'components.publish'))
+            throw new ForbiddenException(
+              'Missing permission components.publish to publish draft components',
+            );
           // Leaf components first so composites see published dependencies.
-          const ordered = [...drafts].sort((a, b) => Number(a.source.kind === 'composite') - Number(b.source.kind === 'composite'));
-          for (const record of ordered) await this.components.publish(projectId, record.definitionId, record.version, user, tx);
+          const ordered = [...drafts].sort(
+            (a, b) =>
+              Number(a.source.kind === 'composite') -
+              Number(b.source.kind === 'composite'),
+          );
+          for (const record of ordered)
+            await this.components.publish(
+              projectId,
+              record.definitionId,
+              record.version,
+              user,
+              tx,
+            );
         }
 
         const issues: Issue[] = [];
@@ -142,17 +227,36 @@ export class ReleasesService {
         const assetIds = new Set<string>();
         for (const screen of project.screens) {
           const document = documents[screen.id];
-          const checked = await this.documents.check(projectId, { ...document, revision: 0 }, tx, { forRelease: true });
-          for (const issue of checked.issues) if (issue.severity === 'error') issues.push({ ...issue, path: `${screen.name}: ${issue.path}` });
-          for (const record of checked.records) components[`${record.definitionId}@${record.version}`] = { ...record, status: 'PUBLISHED' };
+          const checked = await this.documents.check(
+            projectId,
+            { ...document, revision: 0 },
+            tx,
+            { forRelease: true },
+          );
+          for (const issue of checked.issues)
+            if (issue.severity === 'error')
+              issues.push({ ...issue, path: `${screen.name}: ${issue.path}` });
+          for (const record of checked.records)
+            components[`${record.definitionId}@${record.version}`] = {
+              ...record,
+              status: 'PUBLISHED',
+            };
           const references = collectReferences(document.nodes);
           references.writableTagIds.forEach((id) => writable.add(id));
           references.assetIds.forEach((id) => assetIds.add(id));
         }
         // Screen / project event handlers: scripts must exist and export the function.
-        issues.push(...releaseHandlerIssues(project.eventHandlers, project.codeAssets, project.screens));
+        issues.push(
+          ...releaseHandlerIssues(
+            project.eventHandlers,
+            project.codeAssets,
+            project.screens,
+          ),
+        );
         // Viewers who may not open a screen are sent to the sign-in screen: it must be open to everyone.
-        const loginScreen = project.screens.find((screen) => screen.id === project.runtimeLoginScreenId);
+        const loginScreen = project.screens.find(
+          (screen) => screen.id === project.runtimeLoginScreenId,
+        );
         if (loginScreen && allowedRoleIds(loginScreen.config) !== undefined)
           issues.push({
             path: 'runtimeAccess.loginScreenId',
@@ -161,38 +265,104 @@ export class ReleasesService {
           });
         const handlerReferences = actionTagReferences(project.eventHandlers);
         handlerReferences.writableTagIds.forEach((id) => writable.add(id));
-        if (issues.length) throw invalid('The project cannot be published', issues);
+        if (issues.length)
+          throw invalid('The project cannot be published', issues);
         const assets = assetIds.size
-          ? Object.fromEntries((await tx.projectAsset.findMany({ where: { projectId, id: { in: [...assetIds] } }, select: { id: true, url: true } })).map((row) => [row.id, row.url]))
+          ? Object.fromEntries(
+              (
+                await tx.projectAsset.findMany({
+                  where: { projectId, id: { in: [...assetIds] } },
+                  select: { id: true, url: true },
+                })
+              ).map((row) => [row.id, row.url]),
+            )
           : {};
-        const translations = await tx.widgetTranslation.findMany({ where: { projectId } });
-        const glossary = await tx.projectGlossaryTerm.findMany({ where: { projectId }, orderBy: [{ sortOrder: 'asc' }, { key: 'asc' }] });
+        const translations = await tx.widgetTranslation.findMany({
+          where: { projectId },
+        });
+        const glossary = await tx.projectGlossaryTerm.findMany({
+          where: { projectId },
+          orderBy: [{ sortOrder: 'asc' }, { key: 'asc' }],
+        });
         // Compatibility for the legacy runtime page, which renders widget rows.
         const widgetRows = await tx.widget.findMany({
           where: { screen: { projectId } },
-          include: { definition: { select: { type: true, name: true, category: true, icon: true } }, bindings: true, actions: true },
+          include: {
+            definition: {
+              select: { type: true, name: true, category: true, icon: true },
+            },
+            bindings: true,
+            actions: true,
+          },
           orderBy: [{ zIndex: 'asc' }, { createdAt: 'asc' }],
         });
-        const widgetsByScreen: Record<string, unknown[]> = Object.fromEntries(project.screens.map((screen) => [screen.id, []]));
-        for (const row of widgetRows) widgetsByScreen[row.screenId]?.push(JSON.parse(JSON.stringify(migrateRetiredEquipment({ ...row, config: (row.config ?? {}) as Record<string, unknown> }))));
+        const widgetsByScreen: Record<string, unknown[]> = Object.fromEntries(
+          project.screens.map((screen) => [screen.id, []]),
+        );
+        for (const row of widgetRows)
+          widgetsByScreen[row.screenId]?.push(
+            JSON.parse(
+              JSON.stringify(
+                migrateRetiredEquipment({
+                  ...row,
+                  config: (row.config ?? {}) as Record<string, unknown>,
+                }),
+              ),
+            ),
+          );
         // Parameterized popups write the tags their openers pass as well.
         for (const screen of project.screens) {
-          const instances = popupInstanceRows((widgetsByScreen[screen.id] ?? []) as LegacyWidget[]);
+          const instances = popupInstanceRows(
+            (widgetsByScreen[screen.id] ?? []) as LegacyWidget[],
+          );
           if (!instances.length) continue;
-          const { document } = convertLegacyScreen({ id: screen.id, width: screen.width || 1, height: screen.height || 1 }, instances);
-          collectReferences(document.nodes).writableTagIds.forEach((id) => writable.add(id));
+          const { document } = convertLegacyScreen(
+            {
+              id: screen.id,
+              width: screen.width || 1,
+              height: screen.height || 1,
+            },
+            instances,
+          );
+          collectReferences(document.nodes).writableTagIds.forEach((id) =>
+            writable.add(id),
+          );
         }
         // …including popups of a master screen opened from the screens it frames.
-        for (const [screenId, rows] of Object.entries(framePopupInstanceRows(project.screens, widgetsByScreen as Record<string, LegacyWidget[]>))) {
+        for (const [screenId, rows] of Object.entries(
+          framePopupInstanceRows(
+            project.screens,
+            widgetsByScreen as Record<string, LegacyWidget[]>,
+          ),
+        )) {
           const screen = project.screens.find((item) => item.id === screenId);
-          const { document } = convertLegacyScreen({ id: screenId, width: screen?.width || 1, height: screen?.height || 1 }, rows);
-          collectReferences(document.nodes).writableTagIds.forEach((id) => writable.add(id));
+          const { document } = convertLegacyScreen(
+            {
+              id: screenId,
+              width: screen?.width || 1,
+              height: screen?.height || 1,
+            },
+            rows,
+          );
+          collectReferences(document.nodes).writableTagIds.forEach((id) =>
+            writable.add(id),
+          );
         }
-        const latest = await tx.projectPublication.findFirst({ where: { projectId }, orderBy: { sequence: 'desc' }, select: { sequence: true } });
+        const latest = await tx.projectPublication.findFirst({
+          where: { projectId },
+          orderBy: { sequence: 'desc' },
+          select: { sequence: true },
+        });
         const sequence = (latest?.sequence ?? 0) + 1;
         const snapshot: ReleaseSnapshotV2 = {
           format: 2,
-          project: { id: project.id, name: project.name, screenWidth: project.screenWidth, screenHeight: project.screenHeight, defaultScreenId: startup.id },
+          project: {
+            id: project.id,
+            name: project.name,
+            screenWidth: project.screenWidth,
+            screenHeight: project.screenHeight,
+            defaultScreenId: startup.id,
+          },
           screens: project.screens.map((screen) => ({
             id: screen.id,
             // Runtime checks that screens and popups belong to the project and are of the right type.
@@ -212,10 +382,23 @@ export class ReleasesService {
           widgetsByScreen,
           languages: JSON.parse(JSON.stringify(project.languages)) as unknown[],
           translations: JSON.parse(JSON.stringify(translations)) as unknown[],
-          glossary: glossary.map((term) => ({ key: term.key, texts: term.texts })) as unknown[],
+          glossary: glossary.map((term) => ({
+            key: term.key,
+            texts: term.texts,
+          })) as unknown[],
           // Only the code the release runs: referenced scripts/HTML and the scripts they import.
-          codeAssets: JSON.parse(JSON.stringify(releaseCodeAssets(project.codeAssets, widgetRows, project.eventHandlers))) as unknown[],
-          eventHandlers: JSON.parse(JSON.stringify(project.eventHandlers)) as unknown[],
+          codeAssets: JSON.parse(
+            JSON.stringify(
+              releaseCodeAssets(
+                project.codeAssets,
+                widgetRows,
+                project.eventHandlers,
+              ),
+            ),
+          ) as unknown[],
+          eventHandlers: JSON.parse(
+            JSON.stringify(project.eventHandlers),
+          ) as unknown[],
           runtimeAccess: await buildRuntimeAccessPolicy(tx, projectId),
         };
         // Everything the build and the package need is fixed here, in the same
@@ -224,7 +407,11 @@ export class ReleasesService {
         const createdAt = new Date();
         // A newer publish supersedes older pending builds: they may still finish but never activate.
         await tx.projectPublication.updateMany({
-          where: { projectId, status: { in: PENDING_STATUSES }, activateOnReady: true },
+          where: {
+            projectId,
+            status: { in: PENDING_STATUSES },
+            activateOnReady: true,
+          },
           data: { activateOnReady: false },
         });
         const publication = await tx.projectPublication.create({
@@ -247,17 +434,30 @@ export class ReleasesService {
         // Runtime keeps serving the current release until this build is READY.
         return publication;
       },
-      { timeout: 60_000, isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      {
+        timeout: 60_000,
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      },
     );
     this.signal.notify();
-    this.audit?.log({ action: 'release.publish', projectId, userId: user.id, actor: user.username, target: release.id, detail: { version: release.version, note: options.note } });
+    this.audit?.log({
+      action: 'release.publish',
+      projectId,
+      userId: user.id,
+      actor: user.username,
+      target: release.id,
+      detail: { version: release.version, note: options.note },
+    });
     return this.toRelease(release, false);
   }
 
   /** Release (= build job) of a project. */
   async get(projectId: string, releaseId: string) {
     const [release, activeId] = await Promise.all([
-      this.prisma.projectPublication.findFirst({ where: { id: releaseId, projectId }, select: RELEASE_SELECT }),
+      this.prisma.projectPublication.findFirst({
+        where: { id: releaseId, projectId },
+        select: RELEASE_SELECT,
+      }),
       this.activeId(projectId),
     ]);
     if (!release) throw new NotFoundException('Release not found');
@@ -271,12 +471,20 @@ export class ReleasesService {
   async rebuild(projectId: string, releaseId: string) {
     const release = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${projectId}))`;
-      const current = await tx.projectPublication.findFirst({ where: { id: releaseId, projectId }, select: { id: true, status: true, sequence: true } });
+      const current = await tx.projectPublication.findFirst({
+        where: { id: releaseId, projectId },
+        select: { id: true, status: true, sequence: true },
+      });
       if (!current) throw new NotFoundException('Release not found');
       if (current.status !== 'LEGACY' && current.status !== 'FAILED')
-        throw new ConflictException({ message: `A ${current.status} release cannot be built again`, code: 'RELEASE_NOT_REBUILDABLE' });
+        throw new ConflictException({
+          message: `A ${current.status} release cannot be built again`,
+          code: 'RELEASE_NOT_REBUILDABLE',
+        });
       // A failed latest publish activates once built; an older or legacy release only gets its dist.
-      const newer = await tx.projectPublication.count({ where: { projectId, sequence: { gt: current.sequence } } });
+      const newer = await tx.projectPublication.count({
+        where: { projectId, sequence: { gt: current.sequence } },
+      });
       return tx.projectPublication.update({
         where: { id: releaseId },
         data: {
@@ -294,13 +502,17 @@ export class ReleasesService {
       });
     });
     this.signal.notify();
-    return this.toRelease(release, release.id === (await this.activeId(projectId)));
+    return this.toRelease(
+      release,
+      release.id === (await this.activeId(projectId)),
+    );
   }
 
   private toRelease(release: ReleaseRow, active: boolean) {
     return {
       ...release,
-      artifactSize: release.artifactSize === null ? null : Number(release.artifactSize),
+      artifactSize:
+        release.artifactSize === null ? null : Number(release.artifactSize),
       active,
       exportable: release.status === 'READY',
     };
@@ -308,7 +520,10 @@ export class ReleasesService {
 
   /** Id of the release runtime serves: the activated one, else the latest servable release. */
   async activeId(projectId: string): Promise<string | null> {
-    const project = await this.prisma.project.findUnique({ where: { id: projectId }, select: { activePublicationId: true } });
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { activePublicationId: true },
+    });
     if (!project) throw new NotFoundException('Project not found');
     if (project.activePublicationId) return project.activePublicationId;
     const latest = await this.prisma.projectPublication.findFirst({
@@ -322,9 +537,16 @@ export class ReleasesService {
   async list(projectId: string) {
     const [activeId, releases] = await Promise.all([
       this.activeId(projectId),
-      this.prisma.projectPublication.findMany({ where: { projectId }, orderBy: { sequence: 'desc' }, select: RELEASE_SELECT, take: 100 }),
+      this.prisma.projectPublication.findMany({
+        where: { projectId },
+        orderBy: { sequence: 'desc' },
+        select: RELEASE_SELECT,
+        take: 100,
+      }),
     ]);
-    return releases.map((release) => this.toRelease(release, release.id === activeId));
+    return releases.map((release) =>
+      this.toRelease(release, release.id === activeId),
+    );
   }
 
   /**
@@ -335,35 +557,84 @@ export class ReleasesService {
   async activate(projectId: string, releaseId: string) {
     const release = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${projectId}))`;
-      const found = await tx.projectPublication.findFirst({ where: { id: releaseId, projectId }, select: { id: true, version: true, status: true } });
+      const found = await tx.projectPublication.findFirst({
+        where: { id: releaseId, projectId },
+        select: { id: true, version: true, status: true },
+      });
       if (!found) throw new NotFoundException('Release not found');
       if (!SERVABLE_STATUSES.includes(found.status))
-        throw new ConflictException({ message: `Only a READY release can be activated (this one is ${found.status})`, code: 'RELEASE_NOT_READY' });
-      await tx.projectPublication.updateMany({ where: { projectId, status: { in: PENDING_STATUSES } }, data: { activateOnReady: false } });
-      await tx.project.update({ where: { id: projectId }, data: { activePublicationId: found.id } });
+        throw new ConflictException({
+          message: `Only a READY release can be activated (this one is ${found.status})`,
+          code: 'RELEASE_NOT_READY',
+        });
+      await tx.projectPublication.updateMany({
+        where: { projectId, status: { in: PENDING_STATUSES } },
+        data: { activateOnReady: false },
+      });
+      await tx.project.update({
+        where: { id: projectId },
+        data: { activePublicationId: found.id },
+      });
       return found;
     });
-    this.audit?.log({ action: 'release.activate', projectId, target: release.id, detail: { version: release.version } });
-    return { id: release.id, version: release.version, status: release.status, active: true };
+    this.audit?.log({
+      action: 'release.activate',
+      projectId,
+      target: release.id,
+      detail: { version: release.version },
+    });
+    return {
+      id: release.id,
+      version: release.version,
+      status: release.status,
+      active: true,
+    };
   }
 
   /** The release served to runtime: the activated one, or the latest servable one. */
   async active(projectId: string) {
     const id = await this.activeId(projectId);
-    const publication = id ? await this.prisma.projectPublication.findUnique({ where: { id }, select: PUBLIC_RELEASE_SELECT }) : null;
-    if (!publication) throw new BadRequestException('Project has not been published');
-    return { ...publication, snapshot: await this.withScreenOwnership(publication.projectId, publication.snapshot) };
+    const publication = id
+      ? await this.prisma.projectPublication.findUnique({
+          where: { id },
+          select: PUBLIC_RELEASE_SELECT,
+        })
+      : null;
+    if (!publication)
+      throw new BadRequestException('Project has not been published');
+    return {
+      ...publication,
+      snapshot: await this.withScreenOwnership(
+        publication.projectId,
+        publication.snapshot,
+      ),
+    };
   }
 
   /**
    * Early format-2 releases stored screens without `projectId`/`type`, which
    * runtime needs to accept the screen and its popups. Fill them in when serving.
    */
-  private async withScreenOwnership(projectId: string, snapshot: Prisma.JsonValue): Promise<Prisma.JsonValue> {
-    const value = snapshot as { screens?: Array<Record<string, unknown>> } | null;
-    if (!value || !Array.isArray(value.screens) || value.screens.every((screen) => screen.projectId && screen.type)) return snapshot;
-    const ids = value.screens.map((screen) => screen.id).filter((id): id is string => typeof id === 'string');
-    const rows = await this.prisma.screen.findMany({ where: { projectId, id: { in: ids } }, select: { id: true, type: true } });
+  private async withScreenOwnership(
+    projectId: string,
+    snapshot: Prisma.JsonValue,
+  ): Promise<Prisma.JsonValue> {
+    const value = snapshot as {
+      screens?: Array<Record<string, unknown>>;
+    } | null;
+    if (
+      !value ||
+      !Array.isArray(value.screens) ||
+      value.screens.every((screen) => screen.projectId && screen.type)
+    )
+      return snapshot;
+    const ids = value.screens
+      .map((screen) => screen.id)
+      .filter((id): id is string => typeof id === 'string');
+    const rows = await this.prisma.screen.findMany({
+      where: { projectId, id: { in: ids } },
+      select: { id: true, type: true },
+    });
     const typeById = new Map(rows.map((row) => [row.id, row.type]));
     return {
       ...value,
@@ -383,14 +654,23 @@ export class ReleasesService {
     if (cached) return cached;
     const snapshot = publication.snapshot as Record<string, unknown>;
     let ids: Set<string>;
-    if (snapshot.format === 2) ids = new Set((snapshot.writableTagIds as string[] | undefined) ?? []);
+    if (snapshot.format === 2)
+      ids = new Set((snapshot.writableTagIds as string[] | undefined) ?? []);
     else {
       // Format 1 (legacy widgets): derive the same set through the converter.
       ids = new Set();
-      const widgetsByScreen = (snapshot.widgetsByScreen ?? {}) as Record<string, LegacyWidget[]>;
+      const widgetsByScreen = (snapshot.widgetsByScreen ?? {}) as Record<
+        string,
+        LegacyWidget[]
+      >;
       for (const [screenId, widgets] of Object.entries(widgetsByScreen)) {
-        const { document } = convertLegacyScreen({ id: screenId, width: 1, height: 1 }, widgets);
-        collectReferences(document.nodes).writableTagIds.forEach((id) => ids.add(id));
+        const { document } = convertLegacyScreen(
+          { id: screenId, width: 1, height: 1 },
+          widgets,
+        );
+        collectReferences(document.nodes).writableTagIds.forEach((id) =>
+          ids.add(id),
+        );
       }
     }
     if (this.writableCache.size > 200) this.writableCache.clear();
@@ -408,13 +688,17 @@ type CodeAssetRow = { id: string; kind: string; name: string; source: string };
  */
 export function releaseCodeAssets<T extends CodeAssetRow>(
   assets: readonly T[],
-  widgets: ReadonlyArray<{ config: unknown; actions?: ReadonlyArray<{ action: string; config: unknown }> }>,
+  widgets: ReadonlyArray<{
+    config: unknown;
+    actions?: ReadonlyArray<{ action: string; config: unknown }>;
+  }>,
   handlers: ReadonlyArray<{ action: string; config: unknown }>,
 ): T[] {
   const used = new Set<string>();
   for (const widget of widgets) {
     const config = (widget.config ?? {}) as Record<string, unknown>;
-    for (const key of ['scriptAssetId', 'htmlAssetId']) if (typeof config[key] === 'string') used.add(config[key] as string);
+    for (const key of ['scriptAssetId', 'htmlAssetId'])
+      if (typeof config[key] === 'string') used.add(config[key] as string);
     for (const action of widget.actions ?? []) {
       const target = runScriptTarget(action);
       if (target) used.add(target.assetId);
@@ -429,31 +713,54 @@ export function releaseCodeAssets<T extends CodeAssetRow>(
   const queue = [...used];
   while (queue.length) {
     const id = queue.pop()!;
-    for (const next of edges.get(id) ?? []) if (!used.has(next)) {
-      used.add(next);
-      queue.push(next);
-    }
+    for (const next of edges.get(id) ?? [])
+      if (!used.has(next)) {
+        used.add(next);
+        queue.push(next);
+      }
   }
   return assets.filter((asset) => used.has(asset.id));
 }
 
 /** Publish errors of screen / project event handlers calling scripts. */
 export function releaseHandlerIssues(
-  handlers: ReadonlyArray<{ id: string; screenId: string | null; event: string; action: string; config: unknown }>,
+  handlers: ReadonlyArray<{
+    id: string;
+    screenId: string | null;
+    event: string;
+    action: string;
+    config: unknown;
+  }>,
   assets: readonly CodeAssetRow[],
   screens: ReadonlyArray<{ id: string; name: string }>,
 ): Issue[] {
   const issues: Issue[] = [];
-  const scripts = new Map(assets.filter((asset) => asset.kind === 'SCRIPT').map((asset) => [asset.id, asset]));
+  const scripts = new Map(
+    assets
+      .filter((asset) => asset.kind === 'SCRIPT')
+      .map((asset) => [asset.id, asset]),
+  );
   for (const handler of handlers) {
     const target = runScriptTarget(handler);
     if (!target) continue;
-    const scope = handler.screenId ? (screens.find((screen) => screen.id === handler.screenId)?.name ?? handler.screenId) : 'Project';
+    const scope = handler.screenId
+      ? (screens.find((screen) => screen.id === handler.screenId)?.name ??
+        handler.screenId)
+      : 'Project';
     const path = `${scope}: event handler ${handler.event}`;
     const asset = scripts.get(target.assetId);
-    if (!asset) issues.push({ path, message: `Script ${target.assetId} is not a script of this project`, severity: 'error' });
+    if (!asset)
+      issues.push({
+        path,
+        message: `Script ${target.assetId} is not a script of this project`,
+        severity: 'error',
+      });
     else if (!scriptFunctionNames(asset.source).includes(target.function))
-      issues.push({ path, message: `Script "${asset.name}" does not export a function "${target.function}"`, severity: 'error' });
+      issues.push({
+        path,
+        message: `Script "${asset.name}" does not export a function "${target.function}"`,
+        severity: 'error',
+      });
   }
   return issues;
 }

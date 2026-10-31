@@ -5,7 +5,12 @@ import { join, resolve } from 'node:path';
 import type { CadFormat, CadQuality } from './model-conversion';
 
 /** scripts/cad-to-glb.py, from both src/ (tests) and dist/. */
-export const NATIVE_CONVERTER_SCRIPT = resolve(__dirname, '../../..', 'scripts', 'cad-to-glb.py');
+export const NATIVE_CONVERTER_SCRIPT = resolve(
+  __dirname,
+  '../../..',
+  'scripts',
+  'cad-to-glb.py',
+);
 
 /**
  * Meshing tolerances of the native converter, in the CAD file's length unit
@@ -40,7 +45,18 @@ export async function convertCadNatively(
     const output = join(directory, 'model.glb');
     await writeFile(input, content);
     const tolerance = TOLERANCE[quality];
-    await run(python, [script, format, input, output, String(tolerance.linear), String(tolerance.angular)], timeoutMs);
+    await run(
+      python,
+      [
+        script,
+        format,
+        input,
+        output,
+        String(tolerance.linear),
+        String(tolerance.angular),
+      ],
+      timeoutMs,
+    );
     return await readFile(output);
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -57,15 +73,30 @@ function run(command: string, args: string[], timeoutMs: number) {
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
     child.once('error', (error: NodeJS.ErrnoException) => {
       clearTimeout(timer);
-      reject(error.code === 'ENOENT' ? new NativeConverterUnavailableError(`${command} not found`) : error);
+      reject(
+        error.code === 'ENOENT'
+          ? new NativeConverterUnavailableError(`${command} not found`)
+          : error,
+      );
     });
     child.once('close', (code, signal) => {
       clearTimeout(timer);
       const detail = stderr.trim().split('\n').pop() ?? '';
       if (code === 0) resolvePromise();
-      else if (code === 2) reject(new NativeConverterUnavailableError(detail || 'cascadio is not installed'));
-      else if (signal === 'SIGKILL') reject(new Error('The conversion took too long or ran out of memory'));
-      else reject(new Error(detail || `The converter exited with code ${code ?? signal}`));
+      else if (code === 2)
+        reject(
+          new NativeConverterUnavailableError(
+            detail || 'cascadio is not installed',
+          ),
+        );
+      else if (signal === 'SIGKILL')
+        reject(new Error('The conversion took too long or ran out of memory'));
+      else
+        reject(
+          new Error(
+            detail || `The converter exited with code ${code ?? signal}`,
+          ),
+        );
     });
   });
 }

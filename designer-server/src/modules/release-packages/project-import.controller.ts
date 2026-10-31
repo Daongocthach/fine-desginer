@@ -11,7 +11,13 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
@@ -35,10 +41,19 @@ export class ProjectImportController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Upload and inspect a project package (ZIP)' })
   @ApiConsumes('multipart/form-data')
-  @ApiBody({ schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
   // Storage and count limits come from MulterModule; the package size is not limited.
   @UseInterceptors(FileInterceptor('file'))
-  inspect(@UploadedFile() file: Express.Multer.File | undefined, @CurrentUser() user: AuthUser) {
+  inspect(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
     return this.imports.inspect(file?.path, user);
   }
 
@@ -47,12 +62,19 @@ export class ProjectImportController {
   @HttpCode(201)
   @UseGuards(UserThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  commit(@Param('importId', ParseUUIDPipe) importId: string, @Body() dto: CommitProjectImportDto, @CurrentUser() user: AuthUser) {
+  commit(
+    @Param('importId', ParseUUIDPipe) importId: string,
+    @Body() dto: CommitProjectImportDto,
+    @CurrentUser() user: AuthUser,
+  ) {
     return this.imports.commit(importId, dto, user);
   }
 
   @Delete(':importId')
-  cancel(@Param('importId', ParseUUIDPipe) importId: string, @CurrentUser() user: AuthUser) {
+  cancel(
+    @Param('importId', ParseUUIDPipe) importId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
     return this.imports.cancel(importId, user);
   }
 }
