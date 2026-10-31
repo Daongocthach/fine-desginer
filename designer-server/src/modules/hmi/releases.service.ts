@@ -1,4 +1,3 @@
-import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
 import {
   BadRequestException,
   ConflictException,
@@ -15,11 +14,6 @@ import {
   actionTagReferences,
   collectReferences,
   convertLegacyScreen,
-  framePopupInstanceRows,
-  popupInstanceRows,
-  runScriptTarget,
-  scriptFunctionNames,
-  scriptImportGraph,
   type ComponentVersionRecord,
   type Issue,
   type LegacyWidget,
@@ -33,11 +27,11 @@ import { DocumentsService } from './documents.service';
 import { invalid } from './hmi-errors';
 import { ReleaseBuildSignal } from './release-build-signal';
 import { collectPackageData } from './release-package-data';
-import {
-  buildRuntimeAccessPolicy,
-  type RuntimeAccessPolicy,
-} from '../runtime/runtime-access-policy';
 import { allowedRoleIds } from '../runtime/widget-access';
+import { releaseHandlerIssues } from './release-code-assets';
+import { buildReleaseSnapshot } from './release-snapshot';
+export type { ReleaseSnapshotV2 } from './release-snapshot';
+export { releaseCodeAssets, releaseHandlerIssues } from './release-code-assets';
 
 export const RELEASE_FORMAT = 2;
 
@@ -82,44 +76,6 @@ const PUBLIC_RELEASE_SELECT = {
   createdAt: true,
   snapshot: true,
 } satisfies Prisma.ProjectPublicationSelect;
-
-export interface ReleaseSnapshotV2 {
-  format: 2;
-  project: {
-    id: string;
-    name: string;
-    screenWidth: number;
-    screenHeight: number;
-    defaultScreenId: string;
-  };
-  screens: Array<{
-    id: string;
-    projectId: string;
-    type: string;
-    name: string;
-    isStartup: boolean;
-    width: number;
-    height: number;
-    background: string | null;
-    config: Prisma.JsonValue;
-  }>;
-  documents: Record<string, ScreenDocument>;
-  /** Exactly the component versions the documents reference (immutable copies). */
-  components: Record<string, ComponentVersionRecord>;
-  assets: Record<string, string>;
-  writableTagIds: string[];
-  /** Legacy runtime compatibility (widget rows per screen); not used by the document renderer. */
-  widgetsByScreen: Record<string, unknown[]>;
-  languages: unknown[];
-  translations: unknown[];
-  /** Project glossary (absent in releases published before it). */
-  glossary?: unknown[];
-  codeAssets: unknown[];
-  /** Screen- and project-level event handlers (absent in releases published before them). */
-  eventHandlers?: unknown[];
-  /** Runtime roles, permissions, registration and token rules (absent in releases published before them). */
-  runtimeAccess?: RuntimeAccessPolicy;
-}
 
 /**
  * Releases: immutable snapshots of every screen document plus the exact
@@ -277,130 +233,15 @@ export class ReleasesService {
               ).map((row) => [row.id, row.url]),
             )
           : {};
-        const translations = await tx.widgetTranslation.findMany({
-          where: { projectId },
-        });
-        const glossary = await tx.projectGlossaryTerm.findMany({
-          where: { projectId },
-          orderBy: [{ sortOrder: 'asc' }, { key: 'asc' }],
-        });
-        // Compatibility for the legacy runtime page, which renders widget rows.
-        const widgetRows = await tx.widget.findMany({
-          where: { screen: { projectId } },
-          include: {
-            definition: {
-              select: { type: true, name: true, category: true, icon: true },
-            },
-            bindings: true,
-            actions: true,
-          },
-          orderBy: [{ zIndex: 'asc' }, { createdAt: 'asc' }],
-        });
-        const widgetsByScreen: Record<string, unknown[]> = Object.fromEntries(
-          project.screens.map((screen) => [screen.id, []]),
-        );
-        for (const row of widgetRows)
-          widgetsByScreen[row.screenId]?.push(
-            JSON.parse(
-              JSON.stringify(
-                migrateRetiredEquipment({
-                  ...row,
-                  config: (row.config ?? {}) as Record<string, unknown>,
-                }),
-              ),
-            ),
-          );
-        // Parameterized popups write the tags their openers pass as well.
-        for (const screen of project.screens) {
-          const instances = popupInstanceRows(
-            (widgetsByScreen[screen.id] ?? []) as LegacyWidget[],
-          );
-          if (!instances.length) continue;
-          const { document } = convertLegacyScreen(
-            {
-              id: screen.id,
-              width: screen.width || 1,
-              height: screen.height || 1,
-            },
-            instances,
-          );
-          collectReferences(document.nodes).writableTagIds.forEach((id) =>
-            writable.add(id),
-          );
-        }
-        // …including popups of a master screen opened from the screens it frames.
-        for (const [screenId, rows] of Object.entries(
-          framePopupInstanceRows(
-            project.screens,
-            widgetsByScreen as Record<string, LegacyWidget[]>,
-          ),
-        )) {
-          const screen = project.screens.find((item) => item.id === screenId);
-          const { document } = convertLegacyScreen(
-            {
-              id: screenId,
-              width: screen?.width || 1,
-              height: screen?.height || 1,
-            },
-            rows,
-          );
-          collectReferences(document.nodes).writableTagIds.forEach((id) =>
-            writable.add(id),
-          );
-        }
-        const latest = await tx.projectPublication.findFirst({
-          where: { projectId },
-          orderBy: { sequence: 'desc' },
-          select: { sequence: true },
-        });
-        const sequence = (latest?.sequence ?? 0) + 1;
-        const snapshot: ReleaseSnapshotV2 = {
-          format: 2,
-          project: {
-            id: project.id,
-            name: project.name,
-            screenWidth: project.screenWidth,
-            screenHeight: project.screenHeight,
-            defaultScreenId: startup.id,
-          },
-          screens: project.screens.map((screen) => ({
-            id: screen.id,
-            // Runtime checks that screens and popups belong to the project and are of the right type.
-            projectId: screen.projectId,
-            type: screen.type,
-            name: screen.name,
-            isStartup: screen.isStartup,
-            width: screen.width,
-            height: screen.height,
-            background: screen.background,
-            config: screen.config,
-          })),
+        const { sequence, snapshot } = await buildReleaseSnapshot(tx, {
+          projectId,
+          project,
+          startup,
           documents,
           components,
           assets,
-          writableTagIds: [...writable].sort(),
-          widgetsByScreen,
-          languages: JSON.parse(JSON.stringify(project.languages)) as unknown[],
-          translations: JSON.parse(JSON.stringify(translations)) as unknown[],
-          glossary: glossary.map((term) => ({
-            key: term.key,
-            texts: term.texts,
-          })) as unknown[],
-          // Only the code the release runs: referenced scripts/HTML and the scripts they import.
-          codeAssets: JSON.parse(
-            JSON.stringify(
-              releaseCodeAssets(
-                project.codeAssets,
-                widgetRows,
-                project.eventHandlers,
-              ),
-            ),
-          ) as unknown[],
-          eventHandlers: JSON.parse(
-            JSON.stringify(project.eventHandlers),
-          ) as unknown[],
-          runtimeAccess: await buildRuntimeAccessPolicy(tx, projectId),
-        };
+          writable,
+        });
         // Everything the build and the package need is fixed here, in the same
         // transaction as the snapshot; the build never reads the draft.
         const packageData = await collectPackageData(tx, projectId, snapshot);
@@ -677,90 +518,4 @@ export class ReleasesService {
     this.writableCache.set(publication.id, ids);
     return ids;
   }
-}
-
-type CodeAssetRow = { id: string; kind: string; name: string; source: string };
-
-/**
- * Code assets a release needs: scripts called by RUN_SCRIPT (widget actions,
- * event handlers, legacy `scriptAssetId`), linked legacy HTML, and every
- * script they import (directly or not).
- */
-export function releaseCodeAssets<T extends CodeAssetRow>(
-  assets: readonly T[],
-  widgets: ReadonlyArray<{
-    config: unknown;
-    actions?: ReadonlyArray<{ action: string; config: unknown }>;
-  }>,
-  handlers: ReadonlyArray<{ action: string; config: unknown }>,
-): T[] {
-  const used = new Set<string>();
-  for (const widget of widgets) {
-    const config = (widget.config ?? {}) as Record<string, unknown>;
-    for (const key of ['scriptAssetId', 'htmlAssetId'])
-      if (typeof config[key] === 'string') used.add(config[key] as string);
-    for (const action of widget.actions ?? []) {
-      const target = runScriptTarget(action);
-      if (target) used.add(target.assetId);
-    }
-  }
-  for (const handler of handlers) {
-    const target = runScriptTarget(handler);
-    if (target) used.add(target.assetId);
-  }
-  const scripts = assets.filter((asset) => asset.kind === 'SCRIPT');
-  const { edges } = scriptImportGraph(scripts);
-  const queue = [...used];
-  while (queue.length) {
-    const id = queue.pop()!;
-    for (const next of edges.get(id) ?? [])
-      if (!used.has(next)) {
-        used.add(next);
-        queue.push(next);
-      }
-  }
-  return assets.filter((asset) => used.has(asset.id));
-}
-
-/** Publish errors of screen / project event handlers calling scripts. */
-export function releaseHandlerIssues(
-  handlers: ReadonlyArray<{
-    id: string;
-    screenId: string | null;
-    event: string;
-    action: string;
-    config: unknown;
-  }>,
-  assets: readonly CodeAssetRow[],
-  screens: ReadonlyArray<{ id: string; name: string }>,
-): Issue[] {
-  const issues: Issue[] = [];
-  const scripts = new Map(
-    assets
-      .filter((asset) => asset.kind === 'SCRIPT')
-      .map((asset) => [asset.id, asset]),
-  );
-  for (const handler of handlers) {
-    const target = runScriptTarget(handler);
-    if (!target) continue;
-    const scope = handler.screenId
-      ? (screens.find((screen) => screen.id === handler.screenId)?.name ??
-        handler.screenId)
-      : 'Project';
-    const path = `${scope}: event handler ${handler.event}`;
-    const asset = scripts.get(target.assetId);
-    if (!asset)
-      issues.push({
-        path,
-        message: `Script ${target.assetId} is not a script of this project`,
-        severity: 'error',
-      });
-    else if (!scriptFunctionNames(asset.source).includes(target.function))
-      issues.push({
-        path,
-        message: `Script "${asset.name}" does not export a function "${target.function}"`,
-        severity: 'error',
-      });
-  }
-  return issues;
 }
