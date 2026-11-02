@@ -102,7 +102,7 @@ function ProjectForm({ project, presetIndex, onClose }: Omit<ProjectFormDialogPr
         <DialogTitle>
           {savedProject ? t('projects.createModal.editTitle') : t('projects.createModal.createTitle')}
         </DialogTitle>
-        <DialogDescription>{t('projects.createModal.subtitle')}</DialogDescription>
+        <DialogDescription className="sr-only">{t('projects.createModal.subtitle')}</DialogDescription>
       </DialogHeader>
 
       <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>

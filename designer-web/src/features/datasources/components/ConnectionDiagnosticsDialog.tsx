@@ -120,7 +120,7 @@ export function ConnectionDiagnosticsButton({ projectId }: { projectId: string }
         <DialogContent className="max-h-[92dvh] w-[960px] max-w-[calc(100vw-1.5rem)] overflow-y-auto p-5 sm:p-6">
           <DialogHeader>
             <DialogTitle>{t('connections.diagnostics.title')}</DialogTitle>
-            <DialogDescription>{t('connections.diagnostics.description')}</DialogDescription>
+            <DialogDescription className="sr-only">{t('connections.diagnostics.description')}</DialogDescription>
           </DialogHeader>
           {query.isError ? (
             <p role="alert" className="text-sm text-destructive">

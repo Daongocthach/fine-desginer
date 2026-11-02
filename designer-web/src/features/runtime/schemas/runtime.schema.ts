@@ -46,6 +46,9 @@ export const runtimeUserCreateSchema = z.object({
   password: secretText(RUNTIME_PASSWORD_MAX_LENGTH, RUNTIME_PASSWORD_MIN_LENGTH),
   roleId: z.string().min(1, validationMessage('validation.required')),
 })
+export const runtimeUserEditSchema = runtimeUserCreateSchema.extend({
+  password: z.union([z.literal(''), secretText(RUNTIME_PASSWORD_MAX_LENGTH, RUNTIME_PASSWORD_MIN_LENGTH)]),
+})
 export type RuntimeUserCreateFormValues = z.input<typeof runtimeUserCreateSchema>
 
 export const runtimeRoleCreateSchema = z.object({

@@ -49,7 +49,7 @@ export function RuntimeAccountsDialog({ projectId, viewerKey, currentUserId, onC
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t('runtime.accounts.title')}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             {canManage ? t('runtime.accounts.manageDescription') : t('runtime.accounts.viewDescription')}
           </DialogDescription>
         </DialogHeader>

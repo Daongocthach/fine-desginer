@@ -100,7 +100,7 @@ function TagMultiSelectBody<T extends MultiSelectTag>({
     <>
       <DialogHeader>
         <DialogTitle className="text-base">{title}</DialogTitle>
-        {description && <DialogDescription>{description}</DialogDescription>}
+        {description && <DialogDescription className="sr-only">{description}</DialogDescription>}
       </DialogHeader>
       <Input
         autoFocus

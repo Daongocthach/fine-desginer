@@ -73,7 +73,7 @@ function RenameTagForm({ projectId, tag, onClose }: { projectId: string; tag: Re
     <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
       <DialogHeader>
         <DialogTitle>{t('designer.dataTab.renameDialog.title')}</DialogTitle>
-        <DialogDescription>{t('designer.dataTab.renameDialog.description')}</DialogDescription>
+        <DialogDescription className="sr-only">{t('designer.dataTab.renameDialog.description')}</DialogDescription>
       </DialogHeader>
 
       <FormErrorAlert message={errors.root?.server?.message} className="p-2.5 text-xs" />

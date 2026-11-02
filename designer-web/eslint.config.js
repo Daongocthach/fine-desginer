@@ -88,7 +88,6 @@ const LEGACY_LONG_FILES = [
   'src/features/designer/utils/auto-layout.utils.ts',
   'src/features/designer/utils/smart-guides.utils.ts',
   'src/features/project-code/components/CodeEditorDialog.tsx',
-  'src/features/projects/components/localization/GlossaryPanel.tsx',
   'src/features/widgets/components/DashboardWidgets.tsx',
   'src/features/widgets/components/DataWidgets.tsx',
   'src/features/widgets/components/LineChartWidget.tsx',

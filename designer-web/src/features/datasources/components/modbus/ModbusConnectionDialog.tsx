@@ -178,7 +178,7 @@ function ConnectionForm({
       <form onSubmit={(event) => void onSubmit(event)} noValidate>
         <DialogHeader>
           <DialogTitle>{editing ? t('modbus.form.editTitle') : t('modbus.form.createTitle')}</DialogTitle>
-          <DialogDescription>{t('modbus.form.description')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('modbus.form.description')}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-5">

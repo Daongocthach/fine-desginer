@@ -111,7 +111,7 @@ export function ShortcutsDialog({ open, onOpenChange }: ShortcutsDialogProps) {
       <DialogContent className="max-h-[min(720px,calc(100dvh-32px))] w-[min(760px,calc(100vw-32px))] max-w-none overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t('designer.shortcuts.title')}</DialogTitle>
-          <DialogDescription>{t('designer.shortcuts.description')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('designer.shortcuts.description')}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-5 sm:grid-cols-2">
           {SHORTCUT_GROUPS.map((group) => (

@@ -608,7 +608,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
 
   /** Header navigation: dialogs open on top; a tab opens the sidebar, and its active tab closes it again. */
   const selectProjectNav = (id: ProjectSidebarTab) => {
-    if (id === 'languages' || id === 'access') {
+    if (id === 'languages') {
       setProjectDialogRequest((current) => ({ id: (current?.id ?? 0) + 1, dialog: id }))
       return
     }

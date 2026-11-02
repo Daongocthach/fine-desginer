@@ -35,7 +35,7 @@ export function ProjectRuntimeAccessPanel({ projectId, canManage, onClose }: Pro
           </Button>
         </SimpleTooltip>
       </header>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
         {!canManage && (
           <Alert role="note" className="bg-muted/50 p-3 text-muted-foreground">
             <AlertDescription>{t('runtime.access.readOnly')}</AlertDescription>
@@ -46,6 +46,8 @@ export function ProjectRuntimeAccessPanel({ projectId, canManage, onClose }: Pro
           <p role="alert" className="text-sm text-destructive">
             {getErrorMessage(rolesQuery.error, t('runtime.access.loadError'))}
           </p>
+        ) : rolesQuery.isPending ? (
+          <p role="status">{t('runtime.access.loading')}</p>
         ) : (
           <RuntimeRolesSection projectId={projectId} roles={roles} canManage={canManage} />
         )}

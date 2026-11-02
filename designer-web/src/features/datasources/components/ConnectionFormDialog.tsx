@@ -147,7 +147,7 @@ function ConnectionForm({
               ? t('connections.form.editTitle', { protocol: protocolInfo.label })
               : t('connections.form.createTitle', { protocol: protocolInfo.label })}
           </DialogTitle>
-          <DialogDescription>{t('connections.form.description')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('connections.form.description')}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-5">

@@ -113,7 +113,6 @@ export function WidgetAccessSection({
                 ? t(`${texts}.nobody`)
                 : t(`${texts}.restricted`, { count: visibleCount, total: roles.length })}
           </p>
-          <p className="text-2xs leading-relaxed text-muted-foreground">{t(`${texts}.hint`)}</p>
         </>
       )}
     </section>

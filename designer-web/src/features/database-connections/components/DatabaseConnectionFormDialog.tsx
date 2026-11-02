@@ -386,7 +386,6 @@ function DatabaseConnectionForm({
                 {...register('host')}
                 aria-invalid={Boolean(errors.host)}
               />
-              <p className="text-xs text-muted-foreground">{t('databaseConnections.form.hostHint')}</p>
               {errors.host && <p className="text-xs text-destructive">{fieldError(errors.host)}</p>}
             </div>
 
@@ -572,7 +571,6 @@ function DatabaseConnectionForm({
               <div className="flex items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <Label htmlFor="db-tls">{t('databaseConnections.form.tls')}</Label>
-                  <p className="text-xs text-muted-foreground">{t('databaseConnections.form.tlsHint')}</p>
                 </div>
                 <Controller
                   control={control}
@@ -701,7 +699,7 @@ export function DatabaseConnectionFormDialog({
           <DialogTitle>
             {connection ? t('databaseConnections.form.editTitle') : t('databaseConnections.form.createTitle')}
           </DialogTitle>
-          <DialogDescription>{t('databaseConnections.form.description')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('databaseConnections.form.description')}</DialogDescription>
         </DialogHeader>
 
         {open && (

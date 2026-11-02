@@ -112,7 +112,7 @@ export function BulkBindingDialog({ open, onOpenChange, projectId }: BulkBinding
       <DialogContent className="max-h-[min(780px,calc(100dvh-32px))] w-[min(860px,calc(100vw-32px))] max-w-none overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t('designer.bulkBinding.title')}</DialogTitle>
-          <DialogDescription>{t('designer.bulkBinding.description')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('designer.bulkBinding.description')}</DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-3 sm:grid-cols-3">
@@ -150,7 +150,6 @@ export function BulkBindingDialog({ open, onOpenChange, projectId }: BulkBinding
           </Select>
           <Input
             label={t('designer.bulkBinding.tagFilter')}
-            hint={t('designer.bulkBinding.tagFilterHint')}
             error={filtered.error ? t('designer.bulkBinding.invalidPattern') : undefined}
             placeholder="Tag0 · /^Area_A\\./"
             value={pattern}
@@ -167,13 +166,7 @@ export function BulkBindingDialog({ open, onOpenChange, projectId }: BulkBinding
               <SelectItem value="list">{t('designer.bulkBinding.tagOrderList')}</SelectItem>
             </SelectContent>
           </Select>
-          <NumberInput
-            label={t('designer.bulkBinding.skip')}
-            hint={t('designer.bulkBinding.skipHint')}
-            min={0}
-            value={offset}
-            onValueChange={setOffset}
-          />
+          <NumberInput label={t('designer.bulkBinding.skip')} min={0} value={offset} onValueChange={setOffset} />
         </div>
         <Label className="flex items-center gap-2 font-normal leading-normal">
           <Switch checked={rename} onCheckedChange={setRename} aria-label={t('designer.bulkBinding.rename')} />

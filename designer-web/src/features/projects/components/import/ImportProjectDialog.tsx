@@ -112,7 +112,7 @@ function ImportFlow({ onClose }: { onClose: () => void }) {
     <DialogContent className="max-w-lg">
       <DialogHeader>
         <DialogTitle>{t('projects.import.title')}</DialogTitle>
-        <DialogDescription>{t('projects.import.description')}</DialogDescription>
+        <DialogDescription className="sr-only">{t('projects.import.description')}</DialogDescription>
       </DialogHeader>
       <form
         className="space-y-4"
@@ -126,7 +126,6 @@ function ImportFlow({ onClose }: { onClose: () => void }) {
           type="file"
           accept=".zip,application/zip"
           label={t('projects.import.fileLabel')}
-          hint={t('projects.import.fileHint')}
           required
           error={fileError}
           onChange={(event) => {
@@ -189,7 +188,7 @@ function ImportReview({
     <DialogContent className="max-w-2xl">
       <DialogHeader>
         <DialogTitle>{t('projects.import.title')}</DialogTitle>
-        <DialogDescription>{t('projects.import.description')}</DialogDescription>
+        <DialogDescription className="sr-only">{t('projects.import.description')}</DialogDescription>
       </DialogHeader>
       <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
         <section aria-labelledby="import-package" className="rounded-xl border bg-muted/30 p-3 text-sm">
@@ -234,7 +233,6 @@ function ImportReview({
           />
           <Input
             label={t('projects.import.codeLabel')}
-            hint={t('projects.import.codeHint')}
             maxLength={PROJECT_CODE_MAX_LENGTH}
             className="font-mono"
             error={fieldError(errors.code)}

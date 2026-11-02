@@ -71,7 +71,7 @@ function RoleForm({ onClose }: { onClose: () => void }) {
       <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
         <DialogHeader>
           <DialogTitle>{t('roles.roleDialog.title')}</DialogTitle>
-          <DialogDescription>{t('roles.roleDialog.description')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('roles.roleDialog.description')}</DialogDescription>
         </DialogHeader>
         <Input
           label={t('roles.fields.code')}

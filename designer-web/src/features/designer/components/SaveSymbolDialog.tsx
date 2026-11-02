@@ -72,7 +72,7 @@ export function SaveSymbolDialog({ open, onOpenChange, projectId }: SaveSymbolDi
       <DialogContent className="w-[min(480px,calc(100vw-32px))]">
         <DialogHeader>
           <DialogTitle>{t('designer.symbols.saveTitle')}</DialogTitle>
-          <DialogDescription>{t('designer.symbols.saveDescription')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('designer.symbols.saveDescription')}</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"
@@ -94,7 +94,6 @@ export function SaveSymbolDialog({ open, onOpenChange, projectId }: SaveSymbolDi
           <Input
             enableSymbols
             label={t('designer.symbols.category')}
-            hint={t('designer.symbols.categoryHint')}
             maxLength={100}
             value={category}
             onChange={(event) => setCategory(event.target.value)}
@@ -107,7 +106,6 @@ export function SaveSymbolDialog({ open, onOpenChange, projectId }: SaveSymbolDi
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
-          <p className="text-2xs text-muted-foreground">{t('designer.symbols.slotHint')}</p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t('common.cancel')}

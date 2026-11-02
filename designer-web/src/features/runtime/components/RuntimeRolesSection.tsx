@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
-import { Checkbox } from '@/common/components/ui/checkbox'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
@@ -13,7 +12,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useProjectScreens } from '@/features/screens/hooks'
 import { getErrorMessage } from '@/services/api'
-import { RUNTIME_PERMISSIONS } from '../constants/runtime.constants'
 import { useCreateRuntimeRole, useDeleteRuntimeRole, useUpdateRuntimeRole } from '../hooks/useRuntimeAdmin'
 import {
   RUNTIME_ROLE_CODE_MAX_LENGTH,
@@ -21,7 +19,7 @@ import {
   runtimeRoleCreateSchema,
   type RuntimeRoleCreateFormValues,
 } from '../schemas/runtime.schema'
-import type { RuntimePermission, RuntimeRole, RuntimeRolePayload } from '../types/runtime.types'
+import type { RuntimeRole, RuntimeRolePayload } from '../types/runtime.types'
 
 const PROJECT_STARTUP = '__project__'
 
@@ -48,12 +46,6 @@ export function RuntimeRolesSection({ projectId, roles, canManage }: RuntimeRole
       { roleId: role.id, payload },
       { onError: (error) => toast.error(getErrorMessage(error, t('runtime.access.saveFailed'))) },
     )
-  const togglePermission = (role: RuntimeRole, permission: RuntimePermission, checked: boolean) =>
-    save(role, {
-      permissions: RUNTIME_PERMISSIONS.filter((code) =>
-        code === permission ? checked : role.permissions.includes(code),
-      ),
-    })
   const remove = (role: RuntimeRole) =>
     deleteRole.mutate(role.id, {
       onSuccess: () => toast.success(t('runtime.access.roleDeleted', { name: role.name })),
@@ -70,15 +62,6 @@ export function RuntimeRolesSection({ projectId, roles, canManage }: RuntimeRole
             <TableRow>
               <TableHead className="min-w-36">{t('runtime.access.role')}</TableHead>
               <TableHead className="min-w-40">{t('runtime.access.startupScreen')}</TableHead>
-              {RUNTIME_PERMISSIONS.map((permission) => (
-                <TableHead key={permission} className="text-center">
-                  <SimpleTooltip content={t(`runtime.permissions.${permission}.hint`)}>
-                    <span tabIndex={0} className="cursor-help">
-                      {t(`runtime.permissions.${permission}.label`)}
-                    </span>
-                  </SimpleTooltip>
-                </TableHead>
-              ))}
               <TableHead className="text-right">{t('runtime.access.accounts')}</TableHead>
               {canManage && (
                 <TableHead>
@@ -116,19 +99,6 @@ export function RuntimeRolesSection({ projectId, roles, canManage }: RuntimeRole
                     </SelectContent>
                   </Select>
                 </TableCell>
-                {RUNTIME_PERMISSIONS.map((permission) => (
-                  <TableCell key={permission} className="text-center">
-                    <Checkbox
-                      checked={role.permissions.includes(permission)}
-                      onCheckedChange={(value) => togglePermission(role, permission, value === true)}
-                      disabled={disabled}
-                      aria-label={t('runtime.access.permissionOf', {
-                        permission: t(`runtime.permissions.${permission}.label`),
-                        name: role.name,
-                      })}
-                    />
-                  </TableCell>
-                ))}
                 <TableCell className="text-right">
                   <Badge variant="outline" size="sm">
                     {role.userCount}
@@ -167,15 +137,6 @@ export function RuntimeRolesSection({ projectId, roles, canManage }: RuntimeRole
           </TableBody>
         </Table>
       </div>
-      <ul className="space-y-0.5 text-2xs leading-relaxed text-muted-foreground">
-        {RUNTIME_PERMISSIONS.map((permission) => (
-          <li key={permission}>
-            <span className="font-medium text-foreground">{t(`runtime.permissions.${permission}.label`)}</span>
-            {': '}
-            {t(`runtime.permissions.${permission}.hint`)}
-          </li>
-        ))}
-      </ul>
       {canManage && <CreateRoleForm projectId={projectId} />}
     </section>
   )

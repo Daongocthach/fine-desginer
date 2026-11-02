@@ -8,7 +8,6 @@ import {
   type ScreenScaleMode,
 } from '@/features/runtime/utils/runtime-stage.utils'
 import { InspectorSection } from './InspectorSection'
-import { WidgetAccessSection } from './WidgetAccessSection'
 
 const NO_MASTER = '__none__'
 
@@ -22,7 +21,7 @@ interface ScreenRuntimeSectionProps {
 /**
  * Screen settings for operation: the master (frame) screen drawn below this
  * screen (shared header, menu, alarm bar), how the screen fills the window at
- * runtime and the runtime roles that may open it.
+ * runtime.
  */
 export function ScreenRuntimeSection({ projectId, screenId, config = {}, onChange }: ScreenRuntimeSectionProps) {
   const { t } = useTranslation()
@@ -80,14 +79,6 @@ export function ScreenRuntimeSection({ projectId, screenId, config = {}, onChang
             ))}
           </SelectContent>
         </Select>
-        {screenId && (
-          <WidgetAccessSection
-            subject="screen"
-            projectId={projectId}
-            widget={{ id: screenId, config }}
-            onConfigChange={(patch) => set('access', patch.access)}
-          />
-        )}
       </div>
     </InspectorSection>
   )

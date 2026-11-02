@@ -28,11 +28,12 @@ export async function uploadModelAsset(
   file: File,
   quality: Model3DQuality = 'medium',
   onProgress?: (sent: number) => void,
+  signal?: AbortSignal,
 ): Promise<ModelAsset> {
   const { begin, end } = useModelUploadStore.getState()
   begin()
   try {
-    return await sendModel(projectId, file, quality, onProgress)
+    return await sendModel(projectId, file, quality, onProgress, signal)
   } finally {
     end()
   }
@@ -56,41 +57,54 @@ export function detectModelJoints(
   })
 }
 
-async function sendModel(projectId: string, file: File, quality: Model3DQuality, onProgress?: (sent: number) => void) {
+async function sendModel(
+  projectId: string,
+  file: File,
+  quality: Model3DQuality,
+  onProgress?: (sent: number) => void,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted()
+  const options = signal ? [{ signal }] : []
   const base = `/projects/${encodeURIComponent(projectId)}/assets/models`
   if (file.size <= SINGLE_UPLOAD_MAX_SIZE) {
     const body = new FormData()
     body.append('model', file)
     body.append('quality', quality)
-    return api.post<ModelAsset>(base, body)
+    return api.post<ModelAsset>(base, body, ...options)
   }
 
-  const session = await api.post<ModelUploadSession>(`${base}/uploads`, { fileName: file.name, size: file.size })
+  const session = await api.post<ModelUploadSession>(
+    `${base}/uploads`,
+    { fileName: file.name, size: file.size },
+    ...options,
+  )
   const uploadPath = `${base}/uploads/${encodeURIComponent(session.uploadId)}`
   onProgress?.(0)
   for (let index = 0; index < session.chunkCount; index++) {
+    signal?.throwIfAborted()
     const chunk = file.slice(index * session.chunkSize, (index + 1) * session.chunkSize)
     await withRetry(() => {
       const body = new FormData()
       body.append('chunk', chunk, file.name)
-      return api.put<null>(`${uploadPath}/chunks/${index}`, body)
+      return api.put<null>(`${uploadPath}/chunks/${index}`, body, ...options)
     })
     onProgress?.((index + 1) / session.chunkCount)
   }
   // Storing (and converting) can outlast the proxy's request timeout, so the server answers at once and is polled.
   // complete is idempotent on the server, so it can be retried too.
-  let state = await withRetry(() => api.post<ModelUploadStatus>(`${uploadPath}/complete`, { quality }))
+  let state = await withRetry(() => api.post<ModelUploadStatus>(`${uploadPath}/complete`, { quality }, ...options))
   while (state.status === 'processing') {
-    await new Promise((resolve) => setTimeout(resolve, STATUS_POLL_MS))
-    state = await getUploadStatus(uploadPath)
+    await waitForStatus(signal)
+    state = await getUploadStatus(uploadPath, signal)
   }
   return state.asset
 }
 
 /** One status check; a transient proxy error (502, dropped connection) is checked again. */
-async function getUploadStatus(uploadPath: string): Promise<ModelUploadStatus> {
+async function getUploadStatus(uploadPath: string, signal?: AbortSignal): Promise<ModelUploadStatus> {
   try {
-    return await api.get<ModelUploadStatus>(uploadPath)
+    return await api.get<ModelUploadStatus>(uploadPath, ...(signal ? [{ signal }] : []))
   } catch (error) {
     if (isTransient(error)) return { status: 'processing' }
     throw error
@@ -112,4 +126,20 @@ async function withRetry<T>(send: () => Promise<T>): Promise<T> {
       if (!isTransient(error) || attempt >= REQUEST_ATTEMPTS) throw error
     }
   }
+}
+
+/** Abort also stops the polling delay immediately. */
+function waitForStatus(signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted()
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(signal?.reason)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, STATUS_POLL_MS)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
 }

@@ -95,7 +95,6 @@ export function DesignerProjectSidebar({
   const [editing, setEditing] = useState<Screen | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [localizationOpen, setLocalizationOpen] = useState(false)
-  const [accessOpen, setAccessOpen] = useState(false)
   const localizationCloseGuardRef = useRef(true)
   const [glossaryFocus, setGlossaryFocus] = useState<GlossaryFocusRequest | null>(null)
   const designerStore = useDesignerStoreApi()
@@ -109,7 +108,6 @@ export function DesignerProjectSidebar({
   if (panelIntent && handledIntentKey !== location.key) {
     setHandledIntentKey(location.key)
     if (panelIntent === 'languages') setLocalizationOpen(true)
-    else if (panelIntent === 'access') setAccessOpen(true)
   }
 
   // The header navigation asks for a dialog the same way: open it once per request.
@@ -117,14 +115,13 @@ export function DesignerProjectSidebar({
   if (dialogRequest && handledDialogRequestId !== dialogRequest.id) {
     setHandledDialogRequestId(dialogRequest.id)
     if (dialogRequest.dialog === 'languages') setLocalizationOpen(true)
-    else setAccessOpen(true)
   }
 
   useEffect(() => {
     const intent = readProjectPanelIntent(location.state)
     if (!intent) return
     // The tag manager is a sidebar tab, not a dialog.
-    if (intent === 'tags') onShowTab?.('tags')
+    if (intent === 'tags' || intent === 'access') onShowTab?.(intent)
     navigate(location.pathname + location.search, {
       replace: true,
       state: null,
@@ -262,6 +259,12 @@ export function DesignerProjectSidebar({
                 projectId={projectId}
                 canAcknowledge={Boolean(project && project.accessPermission !== 'VIEW')}
               />
+            ) : tab === 'access' ? (
+              <ProjectRuntimeAccessPanel
+                projectId={projectId}
+                canManage={project?.accessPermission === 'ADMIN'}
+                onClose={onClose}
+              />
             ) : tab === 'languages' ? (
               designerPanel
             ) : tab === 'settings' && project ? (
@@ -307,20 +310,6 @@ export function DesignerProjectSidebar({
             focusRequest={glossaryFocus}
             onAttachKey={attachGlossaryKey}
             attachDisabledReason={attachDisabledReason}
-          />
-        </DialogContent>
-      </Dialog>
-      <Dialog open={accessOpen} onOpenChange={setAccessOpen}>
-        <DialogContent
-          showCloseButton={false}
-          className="flex h-[min(820px,calc(100dvh-32px))] w-[min(880px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-xl"
-        >
-          <DialogTitle className="sr-only">{t('runtime.access.title')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('runtime.access.dialogDescription')}</DialogDescription>
-          <ProjectRuntimeAccessPanel
-            projectId={projectId}
-            canManage={project?.accessPermission === 'ADMIN'}
-            onClose={() => setAccessOpen(false)}
           />
         </DialogContent>
       </Dialog>

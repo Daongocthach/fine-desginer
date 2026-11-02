@@ -94,7 +94,9 @@ function ReleasesContent({ project }: { project: Project }) {
           <History size={18} aria-hidden="true" />
           {t('projects.releases.title')}
         </DialogTitle>
-        <DialogDescription>{t('projects.releases.description', { name: project.name })}</DialogDescription>
+        <DialogDescription className="sr-only">
+          {t('projects.releases.description', { name: project.name })}
+        </DialogDescription>
       </DialogHeader>
 
       {releasesQuery.isError && (

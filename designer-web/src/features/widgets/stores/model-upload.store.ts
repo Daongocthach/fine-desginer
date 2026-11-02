@@ -3,6 +3,7 @@ import { create } from 'zustand'
 /** Upload of the model of one MODEL_3D widget, kept while its inspector is closed. */
 export interface WidgetModelUpload {
   /** Share sent (0–1) of a chunked upload; `undefined` for a single request. */
+  cancel?: () => void
   progress?: number
   /** CAD file: the server converts it once it is sent. */
   cad: boolean

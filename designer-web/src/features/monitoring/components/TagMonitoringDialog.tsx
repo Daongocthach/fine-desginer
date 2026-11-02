@@ -43,7 +43,7 @@ export function TagMonitoringDialog({ projectId, tag, canEdit, onClose }: TagMon
       <DialogContent className="flex max-h-[88dvh] max-w-3xl flex-col gap-3 overflow-hidden">
         <DialogHeader>
           <DialogTitle>{t('monitoring.tagDialog.title', { name: tag?.name ?? '' })}</DialogTitle>
-          <DialogDescription>{t('monitoring.tagDialog.description')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('monitoring.tagDialog.description')}</DialogDescription>
         </DialogHeader>
         {query.error ? (
           <p role="alert" className="text-sm text-destructive">
@@ -122,7 +122,6 @@ function MonitoringForm({
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="font-medium">{t('monitoring.tagDialog.history')}</p>
-              <p className="text-xs text-muted-foreground">{t('monitoring.tagDialog.historyHint')}</p>
             </div>
             <Switch
               checked={historyEnabled}

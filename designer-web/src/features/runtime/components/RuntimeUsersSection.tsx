@@ -1,9 +1,6 @@
 import { useState } from 'react'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { Check, History, KeyRound, Lock, LockOpen, Plus, Trash2 } from 'lucide-react'
-import { Controller, useForm } from 'react-hook-form'
+import { Check, Pencil, History, KeyRound, Lock, LockOpen, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,31 +14,21 @@ import {
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
-import { Input } from '@/common/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
 import { getErrorMessage } from '@/services/api'
 import { formatDateParts } from '@/utils/date.utils'
 import {
-  useCreateRuntimeUser,
   useDeleteRuntimeUser,
-  useRuntimeOrganization,
   useRuntimeUserEvents,
   useRuntimeUsers,
   useUpdateRuntimeUser,
 } from '../hooks/useRuntimeAdmin'
-import {
-  RUNTIME_EMPLOYEE_CODE_MAX_LENGTH,
-  RUNTIME_ORGANIZATION_MAX_LENGTH,
-  RUNTIME_PASSWORD_MAX_LENGTH,
-  RUNTIME_PASSWORD_MIN_LENGTH,
-  runtimeUserCreateSchema,
-  type RuntimeUserCreateFormValues,
-} from '../schemas/runtime.schema'
 import type { RuntimeRole, RuntimeUser, RuntimeUserUpdatePayload } from '../types/runtime.types'
 import { RuntimePasswordDialog } from './RuntimePasswordDialog'
 import { RuntimeUserStatusBadge } from './RuntimeUserStatusBadge'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
+
+import { RuntimeUserForm } from './RuntimeUserForm'
 
 export interface RuntimeUsersSectionProps {
   projectId: string
@@ -58,6 +45,7 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
   const usersQuery = useRuntimeUsers(projectId)
   const updateUser = useUpdateRuntimeUser(projectId)
   const deleteUser = useDeleteRuntimeUser(projectId)
+  const [editor, setEditor] = useState<RuntimeUser | 'new' | null>(null)
   const [passwordUser, setPasswordUser] = useState<RuntimeUser | null>(null)
   const [historyUser, setHistoryUser] = useState<RuntimeUser | null>(null)
   const [deletingUser, setDeletingUser] = useState<RuntimeUser | null>(null)
@@ -95,7 +83,24 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
           </Badge>
         )}
       </div>
-      <CreateUserForm projectId={projectId} roles={roles} />
+      {editor && (
+        <Dialog open onOpenChange={(open) => !open && setEditor(null)}>
+          <DialogContent className="max-w-lg max-h-[calc(100dvh-32px)] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{t(editor === 'new' ? 'runtime.access.addUser' : 'common.edit')}</DialogTitle>
+              <DialogDescription>
+                {editor === 'new' ? t('runtime.access.usersTitle') : editor.employeeCode}
+              </DialogDescription>
+            </DialogHeader>
+            <RuntimeUserForm
+              projectId={projectId}
+              roles={roles}
+              user={editor === 'new' ? undefined : editor}
+              onSaved={() => setEditor(null)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
 
       {usersQuery.isError ? (
         <p role="alert" className="text-sm text-destructive">
@@ -125,24 +130,17 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
                   </p>
                 </div>
                 <RuntimeUserStatusBadge status={user.status} />
-                <div className="w-40">
-                  <Select
-                    value={user.roleId}
-                    onValueChange={(roleId) => update(user, { roleId }, 'runtime.access.userUpdated')}
-                    disabled={updateUser.isPending}
-                  >
-                    <SelectTrigger aria-label={t('runtime.access.roleOf', { name })} className="h-8 text-xs">
-                      <SelectValue placeholder={t('runtime.access.unknownRole')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {roles.map((role) => (
-                        <SelectItem key={role.id} value={role.id}>
-                          {role.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <Badge variant="outline">
+                  {roles.find((role) => role.id === user.roleId)?.name ?? t('runtime.access.unknownRole')}
+                </Badge>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`${t('common.edit')} ${name}`}
+                  onClick={() => setEditor(user)}
+                >
+                  <Pencil size={14} />
+                </Button>
                 {user.status === 'ACTIVE' ? (
                   <SimpleTooltip content={t('runtime.access.lockUser', { name })}>
                     <Button
@@ -219,6 +217,11 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
         </ul>
       )}
 
+      <Button size="sm" onClick={() => setEditor('new')}>
+        <Plus size={14} aria-hidden="true" />
+        {t('common.add')}
+      </Button>
+
       {passwordUser && (
         <RuntimePasswordDialog
           name={passwordUser.employeeCode}
@@ -257,120 +260,6 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
         </AlertDialogContent>
       </AlertDialog>
     </section>
-  )
-}
-
-function CreateUserForm({ projectId, roles }: { projectId: string; roles: RuntimeRole[] }) {
-  const { t } = useTranslation()
-  const fieldError = useFieldError()
-  const createUser = useCreateRuntimeUser(projectId)
-  const organization = useRuntimeOrganization(projectId).data
-  const listId = `runtime-org-${projectId}`
-  const {
-    control,
-    register,
-    handleSubmit,
-    reset,
-    setError,
-    formState: { errors, isSubmitting },
-  } = useForm<RuntimeUserCreateFormValues>({
-    resolver: zodResolver(runtimeUserCreateSchema),
-    defaultValues: { employeeCode: '', department: '', workshop: '', password: '', roleId: roles[0]?.id ?? '' },
-  })
-
-  const onSubmit = handleSubmit(async (values) => {
-    try {
-      const user = await createUser.mutateAsync({
-        employeeCode: values.employeeCode.trim(),
-        department: values.department?.trim() || null,
-        workshop: values.workshop?.trim() || null,
-        password: values.password,
-        roleId: values.roleId,
-      })
-      toast.success(t('runtime.access.userCreated', { name: user.employeeCode }))
-      reset({ employeeCode: '', department: '', workshop: '', password: '', roleId: values.roleId })
-    } catch (error) {
-      setError('root.server', { message: getErrorMessage(error, t('runtime.access.saveFailed')) })
-    }
-  })
-
-  return (
-    <form className="space-y-2" onSubmit={(event) => void onSubmit(event)} noValidate>
-      <FormErrorAlert message={errors.root?.server?.message} />
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Input
-          label={t('runtime.auth.employeeCode')}
-          maxLength={RUNTIME_EMPLOYEE_CODE_MAX_LENGTH}
-          autoComplete="off"
-          required
-          className="uppercase"
-          error={fieldError(errors.employeeCode)}
-          {...register('employeeCode')}
-        />
-        <Input
-          label={t('runtime.auth.password')}
-          type="password"
-          autoComplete="new-password"
-          maxLength={RUNTIME_PASSWORD_MAX_LENGTH}
-          required
-          hint={t('runtime.access.passwordHint', { min: RUNTIME_PASSWORD_MIN_LENGTH })}
-          error={fieldError(errors.password)}
-          {...register('password')}
-        />
-        <Input
-          enableSymbols
-          label={t('runtime.auth.department')}
-          maxLength={RUNTIME_ORGANIZATION_MAX_LENGTH}
-          autoComplete="off"
-          list={`${listId}-departments`}
-          error={fieldError(errors.department)}
-          {...register('department')}
-        />
-        <Input
-          enableSymbols
-          label={t('runtime.auth.workshop')}
-          maxLength={RUNTIME_ORGANIZATION_MAX_LENGTH}
-          autoComplete="off"
-          list={`${listId}-workshops`}
-          error={fieldError(errors.workshop)}
-          {...register('workshop')}
-        />
-        <Controller
-          control={control}
-          name="roleId"
-          render={({ field }) => (
-            <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger label={t('runtime.access.role')} required error={fieldError(errors.roleId)}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {roles.map((role) => (
-                  <SelectItem key={role.id} value={role.id}>
-                    {role.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        />
-      </div>
-      <datalist id={`${listId}-departments`}>
-        {organization?.departments.map((value) => (
-          <option key={value} value={value} />
-        ))}
-      </datalist>
-      <datalist id={`${listId}-workshops`}>
-        {organization?.workshops.map((value) => (
-          <option key={value} value={value} />
-        ))}
-      </datalist>
-      <div className="flex justify-end">
-        <Button type="submit" size="sm" className="gap-1.5" disabled={isSubmitting || roles.length === 0}>
-          <Plus size={14} aria-hidden="true" />
-          {t('runtime.access.addUser')}
-        </Button>
-      </div>
-    </form>
   )
 }
 

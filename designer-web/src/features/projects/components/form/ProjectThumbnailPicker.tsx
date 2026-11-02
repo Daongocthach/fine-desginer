@@ -25,11 +25,7 @@ export function ProjectThumbnailPicker({ value, onChange, image }: ProjectThumbn
   const uploadedPreview = image.previewUrl || (value.startsWith('/uploads/') ? resolveApiAssetUrl(value) : '')
 
   return (
-    <FormField
-      label={t('projects.createModal.imageLabel')}
-      hint={t('projects.createModal.imageUploadHint')}
-      error={image.errorKey ? t(image.errorKey) : undefined}
-    >
+    <FormField label={t('projects.createModal.imageLabel')} error={image.errorKey ? t(image.errorKey) : undefined}>
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
         <SimpleTooltip content={t('projects.createModal.imageUploadTitle')}>
           <Button

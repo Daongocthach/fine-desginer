@@ -87,7 +87,7 @@ function AccessTokenCreateForm({ serverUrl, onClose }: Omit<AccessTokenCreateDia
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t('settings.accessTokens.createdTitle')}</DialogTitle>
-          <DialogDescription>{t('settings.accessTokens.createdDescription')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('settings.accessTokens.createdDescription')}</DialogDescription>
         </DialogHeader>
         <Alert variant="warning" className="rounded-xl border-warning/25 p-3 leading-5">
           <TriangleAlert aria-hidden="true" />
@@ -108,7 +108,7 @@ function AccessTokenCreateForm({ serverUrl, onClose }: Omit<AccessTokenCreateDia
       <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
         <DialogHeader>
           <DialogTitle>{t('settings.accessTokens.createTitle')}</DialogTitle>
-          <DialogDescription>{t('settings.accessTokens.createDescription')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('settings.accessTokens.createDescription')}</DialogDescription>
         </DialogHeader>
         <Input
           enableSymbols
@@ -124,7 +124,6 @@ function AccessTokenCreateForm({ serverUrl, onClose }: Omit<AccessTokenCreateDia
             control={control}
             name="scope"
             label={t('settings.accessTokens.scopeLabel')}
-            hint={t('settings.accessTokens.scopeHint')}
             options={scopeOptions}
           />
           <FormSelect

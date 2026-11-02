@@ -88,7 +88,7 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
         <DialogTitle className="text-base font-semibold text-foreground">
           {t('designer.palette.iconDialog.pipeTitle')}
         </DialogTitle>
-        <DialogDescription className="mt-0.5 text-xs text-muted-foreground">
+        <DialogDescription className="sr-only">
           {mode === 'replace'
             ? t('designer.palette.iconDialog.replaceDescription')
             : t('designer.palette.iconDialog.pipeDescription')}
@@ -145,7 +145,6 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
               swatchClassName="h-8 w-8"
             />
           </div>
-          <p className="px-1 text-xs text-muted-foreground">{t('designer.palette.iconDialog.pipeHint')}</p>
         </aside>
 
         <main className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">

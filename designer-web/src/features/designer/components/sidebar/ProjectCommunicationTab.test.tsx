@@ -147,4 +147,21 @@ describe('ProjectCommunicationTab with Modbus TCP', () => {
     expect(await screen.findByText('Đọc Modbus thành công')).toBeInTheDocument()
     expect(datasourceServices.testModbusConnection).toHaveBeenCalledWith('p1', 'modbus-1', {})
   })
+
+  it('hides protocols without connections and offers the supported ones from the header "+"', async () => {
+    const user = userEvent.setup()
+    renderTab()
+    await screen.findByText('PLC Mitsubishi - Line 01')
+    expect(screen.queryByRole('button', { name: 'MQTT' })).not.toBeInTheDocument()
+
+    await user.click(await screen.findByRole('button', { name: 'Thêm kết nối' }))
+    const items = await screen.findAllByRole('menuitem')
+    expect(items.map((item) => item.textContent)).toEqual([
+      expect.stringContaining('OPC UA'),
+      expect.stringContaining('Modbus'),
+      expect.stringContaining('MQTT'),
+    ])
+    await user.click(items[2])
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
 })

@@ -86,7 +86,7 @@ function UserForm({ user, roles, onClose }: Omit<UserFormDialogProps, 'open'>) {
       <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
         <DialogHeader>
           <DialogTitle>{editing ? t('users.modal.editTitle') : t('users.modal.createTitle')}</DialogTitle>
-          <DialogDescription>{t('users.modal.subtitle')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('users.modal.subtitle')}</DialogDescription>
         </DialogHeader>
         <Input
           enableSymbols

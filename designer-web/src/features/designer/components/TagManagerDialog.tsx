@@ -29,9 +29,7 @@ export function TagManagerDialog({
         className="flex h-[min(820px,calc(100dvh-32px))] w-[min(760px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-xl p-0"
       >
         <DialogTitle className="sr-only">{t('designer.sidebar.tagManagerDialogTitle')}</DialogTitle>
-        <DialogDescription
-          className={description ? 'shrink-0 border-b border-border px-6 py-2 text-xs text-primary' : 'sr-only'}
-        >
+        <DialogDescription className="sr-only">
           {description ?? t('designer.sidebar.tagManagerDialogDescription')}
         </DialogDescription>
         <DesignerProvider key={projectId} initial={{}}>

@@ -72,6 +72,30 @@ describe('uploadModelAsset', () => {
     }
   })
 
+  it('stops polling immediately when cancelled during conversion', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.mocked(api.post)
+        .mockResolvedValueOnce({ uploadId: 'u1', chunkSize: 32 * MB, chunkCount: 2 })
+        .mockResolvedValueOnce({ status: 'processing' })
+      vi.mocked(api.put).mockResolvedValue(null)
+      const controller = new AbortController()
+      const upload = uploadModelAsset('p1', fileOf(40 * MB), 'medium', undefined, controller.signal)
+      const assertion = expect(upload).rejects.toThrow()
+      await vi.advanceTimersByTimeAsync(0)
+      controller.abort()
+      await assertion
+      await vi.runAllTimersAsync()
+      expect(api.get).not.toHaveBeenCalled()
+      expect(useModelUploadStore.getState().activeUploads).toBe(0)
+      expect(api.put).toHaveBeenCalledWith(`${uploadPath}/chunks/0`, expect.any(FormData), {
+        signal: controller.signal,
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('stops on the error of a failed conversion', async () => {
     vi.useFakeTimers()
     try {

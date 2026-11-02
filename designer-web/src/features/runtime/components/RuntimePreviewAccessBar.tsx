@@ -155,7 +155,7 @@ function PreviewLoginDialog({
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>{t('runtime.preview.testAccountTitle')}</DialogTitle>
-          <DialogDescription>{t('runtime.preview.testAccountDescription')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('runtime.preview.testAccountDescription')}</DialogDescription>
         </DialogHeader>
         <form className="space-y-3" onSubmit={(event) => void onSubmit(event)} noValidate>
           <FormErrorAlert message={errors.root?.server?.message} />

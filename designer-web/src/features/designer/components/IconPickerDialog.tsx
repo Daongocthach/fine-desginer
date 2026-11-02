@@ -301,7 +301,7 @@ function IconPickerBody({
         <DialogTitle className="text-base font-semibold text-foreground">
           {scada ? t('designer.palette.iconDialog.scadaTitle') : t('designer.palette.iconDialog.title')}
         </DialogTitle>
-        <DialogDescription className="mt-0.5 text-xs text-muted-foreground">
+        <DialogDescription className="sr-only">
           {mode === 'replace'
             ? t('designer.palette.iconDialog.replaceDescription')
             : scada
@@ -312,11 +312,7 @@ function IconPickerBody({
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
         <aside className="w-full shrink-0 space-y-4 overflow-y-auto border-b border-border/80 bg-muted/30 p-4 md:w-72 md:border-r md:border-b-0">
-          {scada ? (
-            <div className="space-y-3 rounded-lg border border-border/80 bg-background p-4 text-xs text-muted-foreground shadow-xs">
-              <p>{t('designer.palette.iconDialog.scadaHint')}</p>
-            </div>
-          ) : (
+          {!scada && (
             <div className="space-y-3.5 rounded-lg border border-border/80 bg-background p-4 shadow-xs">
               <div className="flex items-center justify-between border-b border-border/40 pb-1">
                 <span className="text-sm font-semibold text-foreground">

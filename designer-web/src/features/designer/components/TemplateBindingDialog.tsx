@@ -96,7 +96,7 @@ function TemplateBindingForm({
           <Link2 size={16} className="text-primary" aria-hidden="true" />
           {t('designer.templateBinding.title', { name: request.name })}
         </DialogTitle>
-        <DialogDescription>{t('designer.templateBinding.description')}</DialogDescription>
+        <DialogDescription className="sr-only">{t('designer.templateBinding.description')}</DialogDescription>
       </DialogHeader>
 
       <div className="space-y-2">

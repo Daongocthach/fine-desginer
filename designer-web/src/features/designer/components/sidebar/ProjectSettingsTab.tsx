@@ -77,11 +77,6 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
     >
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
         <h2 className="truncate text-sm font-semibold">{t('designer.projectSettings.title')}</h2>
-        {canSave && (
-          <Button type="submit" size="xs" disabled={saveDisabled}>
-            {isSubmitting ? t('common.saving') : t('designer.projectSettings.save')}
-          </Button>
-        )}
       </div>
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">

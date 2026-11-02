@@ -1,12 +1,9 @@
 import { useState } from 'react'
-import { ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { NumberInput } from '@/common/components/ui/number-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
 import { Switch } from '@/common/components/ui/switch'
-import { paths } from '@/constants/routes'
 import { useProjectScreens } from '@/features/screens/hooks'
 import { getErrorMessage } from '@/services/api'
 import { RUNTIME_ACCESS_TOKEN_TTL_MINUTES, RUNTIME_REFRESH_TOKEN_TTL_DAYS } from '../constants/runtime.constants'
@@ -56,16 +53,7 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
   const disabled = !canManage || update.isPending
   return (
     <section className="space-y-4 rounded-xl border border-border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">{t('runtime.access.settingsTitle')}</h3>
-        <Button asChild variant="outline" size="sm" className="gap-1.5">
-          <a href={paths.runtime(projectId)} target="_blank" rel="noreferrer">
-            <ExternalLink size={14} aria-hidden="true" />
-            {t('runtime.access.openRuntime')}
-          </a>
-        </Button>
-      </div>
-
+      <h3 className="text-sm font-semibold">{t('runtime.access.settingsTitle')}</h3>
       <Select
         value={settings.loginScreenId ?? NO_LOGIN_SCREEN}
         onValueChange={(value) => save({ loginScreenId: value === NO_LOGIN_SCREEN ? null : value })}

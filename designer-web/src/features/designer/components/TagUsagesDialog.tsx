@@ -151,7 +151,7 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
       <DialogContent className="flex max-h-[85dvh] max-w-2xl flex-col gap-3 overflow-hidden">
         <DialogHeader>
           <DialogTitle>{t('designer.tagUsages.title')}</DialogTitle>
-          <DialogDescription>{t('designer.tagUsages.description')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('designer.tagUsages.description')}</DialogDescription>
         </DialogHeader>
         <Tabs
           value={view}

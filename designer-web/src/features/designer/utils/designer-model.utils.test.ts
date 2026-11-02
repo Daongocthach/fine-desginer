@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { DesignerWidget, ModelAsset } from '@/features/widgets/types'
 import { useModelUploadStore } from '@/features/widgets/stores/model-upload.store'
-import { modelFileProblem, modelWidgetAt, placeModelFiles, uploadWidgetModel } from './designer-model.utils'
+import {
+  canPreviewModelFile,
+  formatModelFileSize,
+  modelFileProblem,
+  modelWidgetAt,
+  placeModelFiles,
+  uploadWidgetModel,
+} from './designer-model.utils'
 
 vi.mock('@/common/components/ui/sonner', () => ({
-  toast: { loading: vi.fn(() => 'toast'), success: vi.fn(), error: vi.fn() },
+  toast: { loading: vi.fn(() => 'toast'), success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
 }))
 
 const t = (key: string) => key
@@ -86,7 +93,7 @@ describe('placeModelFiles', () => {
       actions,
       upload,
     })
-    expect(upload).toHaveBeenCalledWith('p', expect.any(File), 'medium', expect.any(Function))
+    expect(upload).toHaveBeenCalledWith('p', expect.any(File), 'medium', expect.any(Function), expect.any(AbortSignal))
     expect(actions.updateWidgetConfig).toHaveBeenCalledWith(
       'target',
       expect.objectContaining({
@@ -149,11 +156,40 @@ describe('uploadWidgetModel', () => {
       upload,
     })
     // Readable without the inspector that started it.
-    expect(useModelUploadStore.getState().widgetUploads.w1).toEqual({ cad: true, progress: 0.5 })
+    expect(useModelUploadStore.getState().widgetUploads.w1).toEqual({
+      cad: true,
+      progress: 0.5,
+      cancel: expect.any(Function),
+    })
     finish(asset('part.step'))
     await done
     expect(onUploaded).toHaveBeenCalledWith(asset('part.step'))
     expect(useModelUploadStore.getState().widgetUploads.w1).toBeUndefined()
+  })
+
+  it('cancels an upload and ignores its late result', async () => {
+    let finish!: (value: ModelAsset) => void
+    const onUploaded = vi.fn()
+    const upload = vi.fn(
+      () =>
+        new Promise<ModelAsset>((resolve) => {
+          finish = resolve
+        }),
+    )
+    const done = uploadWidgetModel({
+      projectId: 'p',
+      widgetId: 'cancelled',
+      file: new File(['x'], 'part.glb'),
+      quality: 'medium',
+      t,
+      onUploaded,
+      upload,
+    })
+    useModelUploadStore.getState().widgetUploads.cancelled.cancel?.()
+    expect(useModelUploadStore.getState().widgetUploads.cancelled).toBeUndefined()
+    finish(asset('part.glb'))
+    await done
+    expect(onUploaded).not.toHaveBeenCalled()
   })
 
   it('keeps the error of a failed upload for the widget', async () => {
@@ -169,5 +205,24 @@ describe('uploadWidgetModel', () => {
     })
     expect(onUploaded).not.toHaveBeenCalled()
     expect(useModelUploadStore.getState().widgetUploads.w2).toEqual({ cad: false, error: 'offline' })
+  })
+})
+
+describe('canPreviewModelFile', () => {
+  it('previews mesh files and leaves CAD files to the server', () => {
+    expect(canPreviewModelFile(new File([''], 'pump.glb'))).toBe(true)
+    expect(canPreviewModelFile(new File([''], 'Pump.STL'))).toBe(true)
+    expect(canPreviewModelFile(new File([''], 'pump.obj'))).toBe(true)
+    expect(canPreviewModelFile(new File([''], 'pump.step'))).toBe(false)
+    expect(canPreviewModelFile(new File([''], 'pump.iges'))).toBe(false)
+    expect(canPreviewModelFile(new File([''], 'pump.txt'))).toBe(false)
+  })
+})
+
+describe('formatModelFileSize', () => {
+  it('uses KB below 1 MB and MB above', () => {
+    expect(formatModelFileSize(200)).toBe('1 KB')
+    expect(formatModelFileSize(300 * 1024)).toBe('300 KB')
+    expect(formatModelFileSize(12.34 * 1024 * 1024)).toBe('12.3 MB')
   })
 })

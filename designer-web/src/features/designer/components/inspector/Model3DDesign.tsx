@@ -15,11 +15,13 @@ import {
   MODEL_FILE_ACCEPT,
 } from '@/features/widgets/utils/model-3d.utils'
 import { hasShadowEffect } from '../../utils/inspector.utils'
-import { modelFileProblem, uploadWidgetModel } from '../../utils/designer-model.utils'
+import { useModelPreviewFile } from '../../hooks/useModelPreviewFile'
+import { canPreviewModelFile, modelFileProblem, uploadWidgetModel } from '../../utils/designer-model.utils'
 import { InspectorSection } from '../InspectorSection'
 import { DesignGroup } from './DesignGroup'
 import { InspectorHint, SelectControl, ToggleControl } from './InspectorControls'
 import { Model3DPlacementControls } from './Model3DPlacementControls'
+import { Model3DPreviewDialog } from './Model3DPreviewDialog'
 
 interface Model3DDesignProps {
   widget: DesignerWidget
@@ -32,8 +34,8 @@ interface Model3DDesignProps {
 }
 
 /**
- * Design tab of a MODEL_3D widget: upload (CAD files are converted by the
- * server), model orientation, ground and display options. Parts, joints and
+ * Design tab of a MODEL_3D widget: upload (GLB/STL/OBJ previewed first, CAD
+ * files converted by the server), model orientation, ground and display options. Parts, joints and
  * their tags are on the Data tab (`Model3DPartsPanel`).
  */
 export function Model3DDesign({
@@ -53,6 +55,7 @@ export function Model3DDesign({
   const uploading = Boolean(upload && !upload.error)
   const [quality, setQuality] = useState<Model3DQuality>('medium')
   const [fileError, setFileError] = useState('')
+  const modelPreview = useModelPreviewFile()
   const error = fileError || upload?.error || ''
   // Part bindings name parts of the current model; another model has other parts.
   const dropPartBindings = () => {
@@ -60,13 +63,19 @@ export function Model3DDesign({
     if (kept.length !== (widget.bindings ?? []).length) onChange({ bindings: kept })
   }
 
-  const uploadFile = (file?: File) => {
+  const pickFile = (file?: File) => {
     if (inputRef.current) inputRef.current.value = ''
     if (!file || !projectId) return
     const problem = modelFileProblem(file)
     setFileError(problem ? t(problem) : '')
     if (upload?.error) setWidgetUpload(widget.id, undefined)
     if (problem) return
+    if (canPreviewModelFile(file)) modelPreview.open(file)
+    else uploadFile(file)
+  }
+
+  const uploadFile = (file: File) => {
+    if (!projectId) return
     void uploadWidgetModel({
       projectId,
       widgetId: widget.id,
@@ -105,7 +114,7 @@ export function Model3DDesign({
             type="file"
             accept={MODEL_FILE_ACCEPT}
             className="hidden"
-            onChange={(event) => uploadFile(event.target.files?.[0])}
+            onChange={(event) => pickFile(event.target.files?.[0])}
           />
           <SelectControl
             label={t('designer.model3d.quality')}
@@ -128,6 +137,11 @@ export function Model3DDesign({
                 : t(upload.cad ? 'designer.model3d.converting' : 'designer.model3d.uploading')
               : t(settings.modelUrl ? 'designer.model3d.replace' : 'designer.model3d.upload')}
           </Button>
+          {uploading && upload?.cancel && (
+            <Button type="button" variant="outline" size="xs" className="w-full" onClick={upload.cancel}>
+              {t('common.cancel')}
+            </Button>
+          )}
           {settings.modelUrl && (
             <Button
               type="button"
@@ -150,7 +164,6 @@ export function Model3DDesign({
             </Button>
           )}
           <FormErrorAlert message={error} />
-          <InspectorHint>{t('designer.model3d.formats')}</InspectorHint>
         </InspectorSection>
         <InspectorSection id="design.model3dDisplay" title={t('designer.model3d.sectionDisplay')}>
           <Model3DPlacementControls settings={settings} onConfigChange={onConfigChange} />
@@ -184,6 +197,14 @@ export function Model3DDesign({
           )}
         </InspectorSection>
       </DesignGroup>
+      <Model3DPreviewDialog
+        preview={modelPreview.preview}
+        onCancel={modelPreview.close}
+        onConfirm={(file) => {
+          modelPreview.close()
+          uploadFile(file)
+        }}
+      />
       <DesignGroup kind="layout">{layout}</DesignGroup>
       {appearance}
       <DesignGroup kind="effects" configured={hasShadowEffect(widget.config)}>

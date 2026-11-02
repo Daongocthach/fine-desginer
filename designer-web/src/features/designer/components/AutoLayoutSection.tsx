@@ -214,9 +214,7 @@ export function AutoLayoutSection({ widget, widgets, onConfigChange }: AutoLayou
                 ))}
               </div>
             </>
-          ) : (
-            <p className="text-xs text-muted-foreground">{t('designer.autoLayout.noneHint')}</p>
-          )}
+          ) : null}
         </section>
       )}
       {showItem && (
@@ -224,9 +222,6 @@ export function AutoLayoutSection({ widget, widgets, onConfigChange }: AutoLayou
           <h4 className="border-t border-border pt-3 text-2xs font-medium text-muted-foreground">
             {t('designer.autoLayout.itemTitle')}
           </h4>
-          <p className="text-xs text-muted-foreground">
-            {parentLayout ? t('designer.autoLayout.itemHintFlow') : t('designer.autoLayout.itemHintFree')}
-          </p>
           <div className="grid grid-cols-2 gap-2">
             {sizeSelect('width')}
             {sizeSelect('height')}

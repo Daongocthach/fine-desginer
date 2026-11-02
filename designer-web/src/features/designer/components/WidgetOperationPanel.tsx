@@ -178,7 +178,6 @@ export function WidgetOperationPanel({
         {!rolesQuery.isLoading && !rolesQuery.isError && roles.length === 0 && (
           <div className="space-y-1 text-xs text-muted-foreground">
             <p className="font-medium text-foreground">{t('designer.operation.noRuntimeRoles')}</p>
-            <p>{t('designer.operation.noRuntimeRolesHint')}</p>
           </div>
         )}
         {roles.length > 0 && (

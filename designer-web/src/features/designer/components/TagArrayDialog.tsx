@@ -131,7 +131,7 @@ export function TagArrayDialog({ open, onOpenChange, projectId, template }: TagA
       <DialogContent className="max-h-[min(780px,calc(100dvh-32px))] w-[min(760px,calc(100vw-32px))] max-w-none overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t('designer.tagArray.title')}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             {t('designer.tagArray.description', { placeholders: TAG_PLACEHOLDERS.join(' ') })}
           </DialogDescription>
         </DialogHeader>
@@ -152,7 +152,6 @@ export function TagArrayDialog({ open, onOpenChange, projectId, template }: TagA
             <div className="grid gap-3 sm:grid-cols-3">
               <Input
                 label={t('designer.bulkBinding.tagFilter')}
-                hint={t('designer.bulkBinding.tagFilterHint')}
                 error={tags.error ? t('designer.bulkBinding.invalidPattern') : undefined}
                 placeholder="Tag0 · /^Area_A\\./"
                 value={pattern}

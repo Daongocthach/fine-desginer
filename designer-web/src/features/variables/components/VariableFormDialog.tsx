@@ -68,9 +68,7 @@ export function VariableFormDialog({ projectId, variable, onOpenChange }: Variab
             <DialogTitle className="text-base font-semibold tracking-tight text-foreground">
               {variable ? t('variables.form.editTitle') : t('variables.form.createTitle')}
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
-              {t('variables.form.description')}
-            </DialogDescription>
+            <DialogDescription className="sr-only">{t('variables.form.description')}</DialogDescription>
           </DialogHeader>
 
           <Input
@@ -87,7 +85,6 @@ export function VariableFormDialog({ projectId, variable, onOpenChange }: Variab
               setServerError(null)
             }}
             onBlur={() => setTouched(true)}
-            hint={t('variables.form.nameHint')}
             error={touched && nameError ? t(`variables.form.nameError.${nameError}`) : undefined}
           />
 

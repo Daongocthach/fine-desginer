@@ -30,6 +30,17 @@ export function modelFileProblem(file: File): string | undefined {
   return undefined
 }
 
+/** GLB, STL and OBJ open in the browser before upload; CAD files only after the server converts them. */
+export function canPreviewModelFile(file: File): boolean {
+  return isModelFileName(file.name) && !isCadFileName(file.name)
+}
+
+/** File size for people: KB below 1 MB, MB above. */
+export function formatModelFileSize(bytes: number): string {
+  const megabytes = bytes / (1024 * 1024)
+  return megabytes < 1 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${megabytes.toFixed(1)} MB`
+}
+
 /**
  * Uploads one model file with a loading toast (CAD files say they are being
  * converted). Resolves with the asset, or `undefined` after showing the error.
@@ -47,22 +58,34 @@ export async function uploadModelWithToast(
     return undefined
   }
   const cad = isCadFileName(file.name)
-  const toastId = toast.loading(t(cad ? 'designer.model3d.converting' : 'designer.model3d.uploading'))
+  const controller = new AbortController()
+  const cancel = { label: t('common.cancel'), onClick: () => controller.abort() }
+  const toastId = toast.loading(t(cad ? 'designer.model3d.converting' : 'designer.model3d.uploading'), { cancel })
   try {
-    const asset = await upload(projectId, file, quality, (sent) => {
-      const message =
-        sent < 1
-          ? t('designer.model3d.uploadingProgress', { percent: Math.round(sent * 100) })
-          : t(cad ? 'designer.model3d.converting' : 'designer.model3d.uploading')
-      toast.loading(message, { id: toastId })
-    })
+    const asset = await upload(
+      projectId,
+      file,
+      quality,
+      (sent) => {
+        const message =
+          sent < 1
+            ? t('designer.model3d.uploadingProgress', { percent: Math.round(sent * 100) })
+            : t(cad ? 'designer.model3d.converting' : 'designer.model3d.uploading')
+        toast.loading(message, { id: toastId, cancel })
+      },
+      controller.signal,
+    )
+    if (controller.signal.aborted) return undefined
     toast.success(t(cad ? 'designer.model3d.converted' : 'designer.model3d.uploaded', { name: file.name }), {
       id: toastId,
     })
     return asset
   } catch (error) {
+    if (controller.signal.aborted) return undefined
     toast.error(getErrorMessage(error, t('designer.model3d.uploadFailed')), { id: toastId })
     return undefined
+  } finally {
+    if (controller.signal.aborted) toast.dismiss(toastId)
   }
 }
 
@@ -91,13 +114,29 @@ export async function uploadWidgetModel({
 }): Promise<void> {
   const { setWidgetUpload } = useModelUploadStore.getState()
   const cad = isCadFileName(file.name)
-  setWidgetUpload(widgetId, { cad })
+  useModelUploadStore.getState().widgetUploads[widgetId]?.cancel?.()
+  const controller = new AbortController()
+  const cancel = () => {
+    controller.abort()
+    setWidgetUpload(widgetId, undefined)
+  }
+  setWidgetUpload(widgetId, { cad, cancel })
   try {
-    const asset = await upload(projectId, file, quality, (progress) => setWidgetUpload(widgetId, { cad, progress }))
+    const asset = await upload(
+      projectId,
+      file,
+      quality,
+      (progress) => {
+        if (!controller.signal.aborted) setWidgetUpload(widgetId, { cad, progress, cancel })
+      },
+      controller.signal,
+    )
+    if (controller.signal.aborted) return
     setWidgetUpload(widgetId, undefined)
     onUploaded(asset)
     toast.success(t(asset.converted ? 'designer.model3d.converted' : 'designer.model3d.uploaded', { name: file.name }))
   } catch (error) {
+    if (controller.signal.aborted) return
     const message = getErrorMessage(error, t('designer.model3d.uploadFailed'))
     setWidgetUpload(widgetId, { cad, error: message })
     toast.error(message)
