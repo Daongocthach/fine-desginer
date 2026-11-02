@@ -4,14 +4,34 @@
     {
       "name": "web-preview",
       "runtimeExecutable": "sh",
-      "runtimeArgs": ["-c", "cd designer-web && npx vite preview --port 4173 --strictPort"],
+      "runtimeArgs": [
+        "-c",
+        "cd designer-web && npx vite preview --port 4173 --strictPort"
+      ],
       "port": 4173
     },
     {
       "name": "docs-static",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "5600", "--bind", "0.0.0.0", "--directory", "docs"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5600",
+        "--bind",
+        "0.0.0.0",
+        "--directory",
+        "docs"
+      ],
       "port": 5600
+    },
+    {
+      "name": "server",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd designer-server && node dist/main.js"
+      ],
+      "port": 3000
     }
   ]
 }
