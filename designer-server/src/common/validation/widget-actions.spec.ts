@@ -112,7 +112,7 @@ describe('normalizeAction', () => {
       },
       'widget',
     ],
-    [{ event: 'TAG_CHANGE', action: 'CLOSE_POPUP', config: {} }, 'project'],
+    [{ event: 'RUNTIME_START', action: 'CLOSE_POPUP' }, 'screen'],
   ] as const)('rejects %j (%s)', (action, scope) => {
     expect(() => normalizeAction(action, scope)).toThrow(BadRequestException);
   });

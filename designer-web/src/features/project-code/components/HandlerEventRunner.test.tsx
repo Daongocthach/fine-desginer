@@ -2,8 +2,7 @@ import { act } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import type { EventHandler } from '@/features/event-handlers/types'
-import type { TagValueSnapshot } from '@/features/tags/types'
-import { ProjectEventRunner, ScreenEventRunner } from './HandlerEventRunner'
+import { ScreenEventRunner } from './HandlerEventRunner'
 
 const handler = (event: string, action: string, extra: Partial<EventHandler> = {}): EventHandler => ({
   id: `${event}-${action}`,
@@ -75,41 +74,5 @@ describe('ScreenEventRunner', () => {
     expect(onNavigate).not.toHaveBeenCalled()
     unmount()
     await vi.waitFor(() => expect(onNavigate).toHaveBeenCalledWith('screen-b'))
-  })
-})
-
-describe('ProjectEventRunner', () => {
-  it('runs RUNTIME_START once and TAG_CHANGE when a watched tag changes', async () => {
-    const onOpenPopup = vi.fn()
-    const onClosePopup = vi.fn()
-    const handlers = [
-      handler('RUNTIME_START', 'OPEN_POPUP', { screenId: null, target: 'welcome' }),
-      handler('TAG_CHANGE', 'CLOSE_POPUP', { screenId: null, config: { tagIds: ['t1'], debounceMs: 0 } }),
-    ]
-    const value = (v: number): TagValueSnapshot => ({
-      t1: { value: v, quality: 'Good', timestamp: 't', datasourceId: 'd' },
-    })
-    const { rerender } = renderWithProviders(
-      <ProjectEventRunner
-        handlers={handlers}
-        projectName="P"
-        values={value(1)}
-        onOpenPopup={onOpenPopup}
-        onClosePopup={onClosePopup}
-      />,
-    )
-    await vi.waitFor(() => expect(onOpenPopup).toHaveBeenCalledTimes(1))
-    expect(onClosePopup).not.toHaveBeenCalled()
-    rerender(
-      <ProjectEventRunner
-        handlers={handlers}
-        projectName="P"
-        values={value(2)}
-        onOpenPopup={onOpenPopup}
-        onClosePopup={onClosePopup}
-      />,
-    )
-    await vi.waitFor(() => expect(onClosePopup).toHaveBeenCalledTimes(1))
-    expect(onOpenPopup).toHaveBeenCalledTimes(1)
   })
 })

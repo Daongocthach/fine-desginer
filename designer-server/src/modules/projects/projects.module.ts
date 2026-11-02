@@ -2,9 +2,11 @@ import { Module } from '@nestjs/common';
 import { DatasourcesModule } from '../datasources/datasources.module';
 import { DesignerAgentModule } from '../designer-agent/designer-agent.module';
 import { HmiModule } from '../hmi/hmi.module';
+import { StartupScriptsModule } from '../startup-scripts/startup-scripts.module';
 import { ProjectCodeController } from './project-code.controller';
 import { ProjectCodeService } from './project-code.service';
 import { ProjectImagesService } from './project-images.service';
+import { ProjectStartupService } from './project-startup.service';
 import { ProjectLocalizationController } from './project-localization.controller';
 import { ProjectLocalizationService } from './project-localization.service';
 import { ProjectSymbolsController } from './project-symbols.controller';
@@ -15,7 +17,12 @@ import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
 
 @Module({
-  imports: [DatasourcesModule, DesignerAgentModule, HmiModule],
+  imports: [
+    DatasourcesModule,
+    DesignerAgentModule,
+    HmiModule,
+    StartupScriptsModule,
+  ],
   controllers: [
     ProjectsController,
     ProjectCodeController,
@@ -27,6 +34,7 @@ import { ProjectsService } from './projects.service';
     ProjectsService,
     ProjectImagesService,
     ProjectCodeService,
+    ProjectStartupService,
     ProjectLocalizationService,
     ProjectSymbolsService,
     ProjectTagReplaceService,

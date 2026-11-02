@@ -10,7 +10,7 @@ users ─ auth_sessions ─ refresh_tokens
   ├─ projects ─ project_members ─ users
   │    ├─ project_languages / project_glossary_terms
   │    ├─ screens ─ screen_documents
-  │    │    ├─ event_handlers (screen_id; null = cấp dự án)
+  │    │    ├─ event_handlers (screen_id; null = sự kiện dự án cũ, đã bỏ)
   │    │    ├─ widgets ─ widget_bindings ─ tags ─ datasources (theo project)
   │    │    │    ├─ widget_actions
   │    │    │    └─ widget_translations ─ project_languages
@@ -67,6 +67,7 @@ Mỗi hàng mô tả phía chứa FK → model được tham chiếu. Nullable c
 | `event_handlers`                 | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 | `event_handlers`                 | `screenId` (screen)                         | `screens` → `id`                          | Có       | Cascade           |
 | `project_code_assets`            | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
+| `projects`                       | `startupScriptId` (startupScript)           | `project_code_assets` → `id`              | Có       | SetNull           |
 | `project_symbols`                | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 | `screen_documents`               | `screenId` (screen)                         | `screens` → `id`                          | Không    | Cascade           |
 | `component_definitions`          | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |

@@ -5,7 +5,6 @@ import { useEventHandlers } from '@/features/event-handlers/hooks'
 import { ScriptConsolePanel } from '@/features/project-code/components/ScriptConsolePanel'
 import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
 import type { ScriptHostController } from '@/features/project-code/script-host/script-host'
-import { useProject } from '@/features/projects/hooks'
 import { writeTagValue } from '@/features/tags/services/tag.service'
 import { readProjectVariable } from '@/features/variables'
 import type { TagWriteValue } from '@/features/widgets/types'
@@ -131,10 +130,9 @@ export default function PreviewPage() {
   )
   // Same query as RuntimePopupDialog, so the popup screen's widgets are fetched once.
   const popupWidgetsQuery = useScreenWidgets(activePopupIsWidget ? undefined : popups.activeId)
-  const projectQuery = useProject(screen?.projectId)
   const handlersQuery = useEventHandlers(screen?.projectId)
   const activeHandlers = useMemo(
-    () => (handlersQuery.data ?? []).filter((handler) => !handler.screenId || handler.screenId === screenId),
+    () => (handlersQuery.data ?? []).filter((handler) => handler.screenId === screenId),
     [handlersQuery.data, screenId],
   )
   const visibleTagIds = useMemo(
@@ -179,7 +177,6 @@ export default function PreviewPage() {
     [previewProjectId, writeVariable],
   )
   const [consoleOpen, setConsoleOpen] = useState(false)
-  const [projectHost, setProjectHost] = useState<ScriptHostController | null>(null)
   const [screenHost, setScreenHost] = useState<ScriptHostController | null>(null)
   const tagValuesQuery = useTagValues(screen?.projectId, {
     mode: 'live',
@@ -294,7 +291,6 @@ export default function PreviewPage() {
                     <LiveDataStaleProvider stale={stale}>
                       <ScriptRuntime
                         projectId={screen.projectId}
-                        projectName={projectQuery.data?.name ?? ''}
                         screen={{ id: screen.id, name: screen.name }}
                         handlers={activeHandlers}
                         writers={scriptWriters}
@@ -304,7 +300,6 @@ export default function PreviewPage() {
                         onClosePopup={popups.close}
                         onWriteTag={writeTag}
                         showErrors={!consoleOpen}
-                        onProjectHost={setProjectHost}
                         onScreenHost={setScreenHost}
                       >
                         <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
@@ -369,7 +364,7 @@ export default function PreviewPage() {
                           <div className="fixed bottom-2 right-2 z-50 flex flex-col items-end gap-2">
                             {consoleOpen && (
                               <ScriptConsolePanel
-                                hosts={[screenHost, projectHost]}
+                                hosts={[screenHost]}
                                 className="h-64 w-[min(720px,calc(100vw-1rem))] rounded-xl border shadow-xl"
                               />
                             )}

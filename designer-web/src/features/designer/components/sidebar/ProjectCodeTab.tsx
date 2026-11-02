@@ -14,6 +14,7 @@ import { useProjectCode } from '@/features/project-code/hooks/useProjectCode'
 import type { CodeAsset, CodeUsage } from '@/features/project-code/types'
 import { preloadCodeEditor } from '@/features/project-code/utils/code-editor-loader.utils'
 import { CodeEditorDialog } from '@/features/project-code/components/CodeEditorDialog'
+import { StartupScriptCard } from '@/features/project-code/components/StartupScriptCard'
 import { buildScriptTree, type ScriptFileInfo, type ScriptFolder } from '@/features/project-code/utils/code-tree.utils'
 
 /**
@@ -47,7 +48,8 @@ export function ProjectCodeTab({
   const legacyHtml = (query.data ?? []).filter(
     (item) => item.kind === 'HTML' && item.name.toLowerCase().includes(search.toLowerCase()),
   )
-  const hasScripts = (query.data ?? []).some((item) => item.kind === 'SCRIPT')
+  const scripts = useMemo(() => (query.data ?? []).filter((item) => item.kind === 'SCRIPT'), [query.data])
+  const hasScripts = scripts.length > 0
 
   function close() {
     setSelected(undefined)
@@ -113,17 +115,23 @@ export function ProjectCodeTab({
           <AlertDescription>{t('designer.codeTab.linkedNotFound')}</AlertDescription>
         </Alert>
       )}
+      {query.data && hasScripts && (
+        <StartupScriptCard
+          projectId={projectId}
+          scripts={scripts}
+          canEdit={canEdit}
+          projectRunning={project.data?.status === 'RUNNING'}
+        />
+      )}
       <section aria-label={t('scripts.codeTab.scripts')} className="space-y-1">
         {query.data && !hasScripts && <p className="text-xs text-muted-foreground">{t('designer.codeTab.empty')}</p>}
         <FolderView folder={tree} depth={0} onOpen={open} onOpenUsage={openUsage} />
-        <p className="pt-1 text-2xs text-muted-foreground">{t('scripts.codeTab.foldersHint')}</p>
       </section>
       {legacyHtml.length > 0 && (
         <details className="rounded-lg border border-border/70 p-2 text-xs">
           <summary className="cursor-pointer font-semibold">
             {t('scripts.codeTab.legacyHtml', { count: legacyHtml.length })}
           </summary>
-          <p className="my-2 text-2xs text-muted-foreground">{t('scripts.codeTab.legacyHtmlHint')}</p>
           <ul className="space-y-1.5">
             {legacyHtml.map((item) => (
               <li key={item.id} className="flex items-center gap-1.5">
@@ -267,8 +275,8 @@ function ScriptFileItem({
                   disabled={!usage.screenId}
                   onClick={() => onOpenUsage(usage)}
                 >
-                  {usage.kind === 'project'
-                    ? t('scripts.usage.project')
+                  {usage.kind === 'startup'
+                    ? t('scripts.usage.startup')
                     : `${usage.screenName ?? ''}${usage.widgetName ? ` › ${usage.widgetName}` : ''}`}
                   {usage.event ? ` · ${t(`scripts.events.${usage.event}`, usage.event)}` : ''}
                   {usage.function ? ` → ${usage.function}()` : ''}

@@ -278,9 +278,9 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
   )
   // Only the tags of the visible screen and popup screen are polled.
   const eventHandlers = snapshot?.eventHandlers ?? NO_HANDLERS
-  // Handlers of this screen and of the project read their tags too.
+  // Handlers of this screen read their tags too.
   const activeHandlers = useMemo(
-    () => eventHandlers.filter((handler) => !handler.screenId || handler.screenId === activeScreenId),
+    () => eventHandlers.filter((handler) => handler.screenId === activeScreenId),
     [activeScreenId, eventHandlers],
   )
   const visibleTagIds = useMemo(
@@ -454,7 +454,6 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
                     <LiveDataStaleProvider stale={stale}>
                       <ScriptRuntime
                         projectId={project.id}
-                        projectName={snapshot.project.name}
                         screen={{ id: screen.id, name: screen.name }}
                         handlers={activeHandlers}
                         writers={scriptWriters}

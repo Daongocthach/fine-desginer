@@ -5,12 +5,12 @@ import { Button } from '@/common/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Spinner } from '@/common/components/ui/spinner'
 import { Textarea } from '@/common/components/ui/textarea'
-import { PROJECT_EVENTS, SCREEN_EVENTS, WIDGET_EVENTS } from '@/features/widgets/utils/event-actions.utils'
+import { SCREEN_EVENTS, WIDGET_EVENTS } from '@/features/widgets/utils/event-actions.utils'
 import { ScriptHostController, type ScriptAsset } from '../script-host/script-host'
 import { parseScriptExports } from '../utils/script-exports'
 import { ScriptConsolePanel } from './ScriptConsolePanel'
 
-const TEST_EVENTS = [...new Set([...WIDGET_EVENTS, ...SCREEN_EVENTS, ...PROJECT_EVENTS])]
+const TEST_EVENTS = [...new Set([...WIDGET_EVENTS, ...SCREEN_EVENTS])]
 
 function parseJsonObject(text: string): Record<string, unknown> | undefined {
   if (!text.trim()) return {}

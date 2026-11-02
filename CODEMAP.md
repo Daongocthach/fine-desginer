@@ -23,6 +23,7 @@ Bản đồ ngắn để tìm đúng chỗ mà không cần quét cả repo. `W`
 | --- | --- | --- |
 | Dự án (CRUD, ảnh, symbol, localization, tag usages) | `W/features/projects` | `S/modules/projects` |
 | Code/script dự án | `W/features/project-code` (`script-host/`) | `S/modules/projects/project-code.*`, `S/hmi-core/script-*.ts` |
+| Script khởi động (server chạy khi dự án khởi động) | `W/features/project-code/components/StartupScriptCard.tsx`, `hooks/useProjectStartup.ts` | `S/modules/startup-scripts/` (sandbox QuickJS), `S/modules/projects/project-startup.service.ts` |
 | Màn hình, cộng tác realtime | `W/features/screens` | `S/modules/screens` (`screen-collaboration.gateway.ts`, `screen-document-sync.ts`) |
 | Mô hình tài liệu HMI (binding, expr, template, layout) | — | `S/hmi-core/` |
 | Asset, 3D model, thư viện component | `W/features/widgets/components/model-3d` | `S/modules/hmi` (`model-*.ts`, `assets.service.ts`) |

@@ -154,8 +154,12 @@ model Project {
   tags            Tag[]
   screens         Screen[]
   codeAssets      ProjectCodeAsset[]
-  /// Screen-level (screenId set) and project-level (screenId null) event handlers.
+  /// Screen event handlers. Rows with a null screenId were project-level events, now retired.
   eventHandlers   EventHandler[]
+  /// Script function the server runs once when the project starts (the current saved code, not a release).
+  startupScriptId String?             @map("startup_script_id") @db.Uuid
+  startupScript   ProjectCodeAsset?   @relation("ProjectStartupScript", fields: [startupScriptId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  startupFunction String?             @map("startup_function") @db.VarChar(100)
   symbols         ProjectSymbol[]
   languages       ProjectLanguage[]
   glossaryTerms   ProjectGlossaryTerm[]
@@ -492,9 +496,9 @@ model WidgetAction {
   @@map("widget_actions")
 }
 
-/// Event of a screen (SCREEN_OPEN, SCREEN_CLOSE, TIMER) or of the project
-/// (RUNTIME_START, TAG_CHANGE; screenId null) running one action of an ordered
-/// chain. Same action model as widget_actions.
+/// Event of a screen (SCREEN_OPEN, SCREEN_CLOSE, TIMER) running one action of
+/// an ordered chain. Same action model as widget_actions. screenId stays
+/// nullable for the retired project-level events; the API requires it.
 model EventHandler {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   projectId String   @map("project_id") @db.Uuid
@@ -522,6 +526,8 @@ model ProjectCodeAsset {
   source    String
   revision  Int      @default(1)
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Project whose startup function this script holds.
+  startupOf Project[] @relation("ProjectStartupScript")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

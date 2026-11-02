@@ -5521,8 +5521,7 @@ export const vi = {
       PART_CLICK: 'Khi bấm vào chi tiết 3D',
       SCREEN_OPEN: 'Khi mở màn hình',
       SCREEN_CLOSE: 'Khi đóng màn hình',
-      RUNTIME_START: 'Khi runtime khởi động',
-      TAG_CHANGE: 'Khi tag thay đổi',
+      PROJECT_START: 'Khi dự án khởi động',
     },
     actionTypes: {
       NAVIGATE_SCREEN: 'Mở màn hình',
@@ -5553,7 +5552,6 @@ export const vi = {
       remove: 'Xoá hành động',
       watchTags: 'Chỉ theo dõi các tag',
       watchTagsHint: 'Để trống: chạy khi bất kỳ giá trị binding nào thay đổi.',
-      tagChangeHint: 'Chọn ít nhất một tag cần theo dõi.',
       debounce: 'Chờ ổn định (ms)',
       interval: 'Chu kỳ (ms, tối thiểu 1000)',
       scriptFile: 'File script',
@@ -5605,7 +5603,7 @@ export const vi = {
       moveIntoWidgetHint: 'Mở widget đang dùng file này; mở HTML của widget sẽ chép nội dung vào widget.',
     },
     usage: {
-      project: 'Dự án',
+      startup: 'Chạy khi dự án khởi động',
       screen: 'màn hình',
     },
     save: {
@@ -5666,15 +5664,33 @@ export const vi = {
       unsaved: 'Có thay đổi chưa lưu',
       screenTitle: 'Sự kiện màn hình',
       screenHint: 'Chạy khi mở/đóng màn hình hoặc theo chu kỳ. Chọn một widget để sửa sự kiện của widget.',
-      projectTitle: 'Sự kiện dự án',
-      projectWarning:
-        'Sự kiện dự án chạy trên MỖI máy đang mở runtime: 3 máy đang mở thì TAG_CHANGE chạy 3 lần. Hãy viết script ghi idempotent.',
     },
     template: {
       logMessage: 'Đã chạy',
       writeTagComment: 'Ghi tag (thêm tag vào "Tag script được ghi" của hành động):',
       setVarComment: 'Ghi biến nội bộ:',
       widgetComment: 'Điều khiển widget theo tên (ẩn/hiện, màu, khóa...):',
+    },
+    startup: {
+      title: 'Chạy khi dự án khởi động',
+      script: 'File script',
+      function: 'Hàm',
+      off: 'Không chạy',
+      hint: 'Server chạy hàm này một lần mỗi khi dự án khởi động, kể cả khi không ai mở runtime.',
+      noFunctions: 'File này chưa export hàm nào.',
+      saveFailed: 'Không lưu được cài đặt khởi động.',
+      runAgain: 'Chạy lại',
+      runNeedsRunning: 'Khởi động dự án để chạy script.',
+      runFailed: 'Không chạy được script khởi động.',
+      lastRun: '{{name}} · {{time}}',
+      logs_one: 'Nhật ký ({{count}} dòng)',
+      logs_other: 'Nhật ký ({{count}} dòng)',
+      status: {
+        RUNNING: 'Đang chạy',
+        DONE: 'Đã xong',
+        FAILED: 'Lỗi',
+        STOPPED: 'Đã dừng',
+      },
     },
   },
 }

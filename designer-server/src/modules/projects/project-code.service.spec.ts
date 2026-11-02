@@ -35,10 +35,13 @@ describe('ProjectCodeService', () => {
   };
   const widget = { findMany: jest.fn() };
   const eventHandler = { findMany: jest.fn() };
+  const project = { findUnique: jest.fn(), updateMany: jest.fn() };
   const service = new ProjectCodeService({
     projectCodeAsset: code,
     widget,
     eventHandler,
+    project,
+    $transaction: jest.fn((steps: unknown[]) => Promise.all(steps)),
   } as unknown as PrismaService);
   const widgetUsing = (
     actions: unknown[],
@@ -68,6 +71,7 @@ describe('ProjectCodeService', () => {
     code.findMany.mockResolvedValue([asset]);
     widget.findMany.mockResolvedValue([]);
     eventHandler.findMany.mockResolvedValue([]);
+    project.findUnique.mockResolvedValue(null);
   });
 
   it('lists actual widget usages in a project', async () => {
@@ -92,7 +96,7 @@ describe('ProjectCodeService', () => {
     });
   });
 
-  it('counts RUN_SCRIPT actions, legacy keys and event handlers as usages', async () => {
+  it('counts RUN_SCRIPT actions, legacy keys, event handlers and the startup function as usages', async () => {
     code.findMany.mockResolvedValue([script]);
     widget.findMany.mockResolvedValue([
       widgetUsing(
@@ -113,15 +117,11 @@ describe('ProjectCodeService', () => {
         screenId: 's',
         screen: { name: 'Main' },
       },
-      {
-        id: 'p',
-        event: 'RUNTIME_START',
-        action: 'RUN_SCRIPT',
-        config: { assetId: script.id, function: 'main' },
-        screenId: null,
-        screen: null,
-      },
     ]);
+    project.findUnique.mockResolvedValue({
+      startupScriptId: script.id,
+      startupFunction: 'main',
+    });
     const [result] = await service.list('project');
     expect(
       result.usages.map(
@@ -132,7 +132,7 @@ describe('ProjectCodeService', () => {
       'widget:CLICK:main',
       'widget:LOAD:stop',
       'screen:TIMER:main',
-      'project:RUNTIME_START:main',
+      'startup:PROJECT_START:main',
     ]);
   });
 

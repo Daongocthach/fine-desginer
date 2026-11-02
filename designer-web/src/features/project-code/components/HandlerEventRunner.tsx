@@ -4,12 +4,7 @@ import type { EventHandler } from '@/features/event-handlers/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import type { TagWriter, WidgetAction } from '@/features/widgets/types'
 import { createEventQueue, runActionChain } from '@/features/widgets/utils/action-chain.utils'
-import {
-  actionsForEvent,
-  DEFAULT_VALUE_CHANGE_DEBOUNCE_MS,
-  eventOptionsOf,
-  MIN_TIMER_INTERVAL_MS,
-} from '@/features/widgets/utils/event-actions.utils'
+import { actionsForEvent, eventOptionsOf, MIN_TIMER_INTERVAL_MS } from '@/features/widgets/utils/event-actions.utils'
 import { executeEventAction, type ActionEventData } from '@/features/widgets/utils/execute-action.utils'
 import { useScriptHost } from '../script-host/script-host.context'
 
@@ -92,45 +87,5 @@ export function ScreenEventRunner({
     const id = setInterval(() => run('TIMER', timer), intervalMs)
     return () => clearInterval(id)
   }, [intervalMs, run, timer, visible])
-  return null
-}
-
-/**
- * Project events: RUNTIME_START once per runtime session, TAG_CHANGE when one
- * of its tags changes (debounced). They run in the project's script host, on
- * every client that has the runtime open.
- */
-export function ProjectEventRunner({
-  handlers,
-  projectName,
-  ...callbacks
-}: { handlers: readonly EventHandler[]; projectName: string } & HandlerCallbacks) {
-  const run = useHandlerExecutor(projectName, callbacks)
-  const start = useMemo(() => actionsForEvent(handlers, 'RUNTIME_START'), [handlers])
-  const tagChange = useMemo(() => actionsForEvent(handlers, 'TAG_CHANGE'), [handlers])
-  const started = useRef(false)
-  useEffect(() => {
-    if (started.current || !start.length) return
-    started.current = true
-    run('RUNTIME_START', start)
-  }, [run, start])
-  const options = useMemo(() => eventOptionsOf(tagChange), [tagChange])
-  const watched = JSON.stringify((options.tagIds ?? []).map((tagId) => callbacks.values?.[tagId]?.value ?? null))
-  const previous = useRef<string | undefined>(undefined)
-  useEffect(() => {
-    if (!tagChange.length || !options.tagIds?.length) return
-    const before = previous.current
-    previous.current = watched
-    if (before === undefined || before === watched) return
-    const oldValues = JSON.parse(before) as unknown[]
-    const nowValues = JSON.parse(watched) as unknown[]
-    const index = nowValues.findIndex((value, i) => JSON.stringify(value) !== JSON.stringify(oldValues[i]))
-    const tagId = index >= 0 ? options.tagIds[index] : undefined
-    const timer = setTimeout(
-      () => run('TAG_CHANGE', tagChange, { tagId, value: index >= 0 ? nowValues[index] : undefined }),
-      options.debounceMs ?? DEFAULT_VALUE_CHANGE_DEBOUNCE_MS,
-    )
-    return () => clearTimeout(timer)
-  }, [options, run, tagChange, watched])
   return null
 }

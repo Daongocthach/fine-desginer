@@ -373,7 +373,8 @@ export function buildRoleView(
       ),
     ),
     eventHandlers: (all.eventHandlers ?? []).filter(
-      (handler) => !handler.screenId || allowedScreenIds.has(handler.screenId),
+      // Project-level handlers of older releases are retired.
+      (handler) => !!handler.screenId && allowedScreenIds.has(handler.screenId),
     ),
   };
   const loginScreenId =

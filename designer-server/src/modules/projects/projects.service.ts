@@ -15,6 +15,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { DatasourcesService } from '../datasources/datasources.service';
 import { DEFAULT_RUNTIME_ROLES } from '../runtime/runtime.constants';
 import { RuntimeStoreService } from '../runtime-store/runtime-store.service';
+import { StartupScriptsService } from '../startup-scripts/startup-scripts.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import {
   ProjectTagPageQueryDto,
@@ -33,6 +34,7 @@ export class ProjectsService {
     @Optional() private readonly datasources?: DatasourcesService,
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly runtimeStore?: RuntimeStoreService,
+    @Optional() private readonly startupScripts?: StartupScriptsService,
   ) {}
 
   async findAll(user: AuthUser) {
@@ -145,6 +147,14 @@ export class ProjectsService {
 
   async update(id: string, dto: UpdateProjectDto, user: AuthUser) {
     try {
+      const previousStatus = dto.status
+        ? (
+            await this.prisma.project.findUniqueOrThrow({
+              where: { id },
+              select: { status: true },
+            })
+          ).status
+        : undefined;
       const previousThumbnailUrl =
         dto.thumbnailUrl === undefined
           ? null
@@ -190,6 +200,9 @@ export class ProjectsService {
       ) {
         await this.projectImages.remove(previousThumbnailUrl, id);
       }
+      // Starting the project runs its startup script; stopping it stops a run in progress.
+      if (dto.status && dto.status !== previousStatus)
+        this.startupScripts?.statusChanged(id, dto.status);
       if (dto.status)
         this.audit?.log({
           action: 'project.status',
@@ -248,6 +261,7 @@ export class ProjectsService {
       await this.runtimeStore?.drop(id, tx);
       return project;
     });
+    this.startupScripts?.stop(id);
     await this.projectImages.remove(deleted.thumbnailUrl, id);
     await this.datasources?.releaseConnections(connections, id);
     return deleted;

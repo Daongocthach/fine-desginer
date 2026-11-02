@@ -48,7 +48,7 @@ Có **36 model** trong schema hiện tại.
 | `ProjectGlossaryTerm`        | `project_glossary_terms`         | Từ điển dự án: khóa dùng chung `{t.key}` trong nội dung widget, texts theo locale (JSONB). |
 | `WidgetBinding`              | `widget_bindings`                | Binding widget property với tag.                                                 |
 | `WidgetAction`               | `widget_actions`                 | Chuỗi hành động theo sự kiện của widget; target là chuỗi, không phải foreign key. |
-| `EventHandler`               | `event_handlers`                 | Chuỗi hành động theo sự kiện của màn hình (screen_id) hoặc dự án (screen_id null). |
+| `EventHandler`               | `event_handlers`                 | Chuỗi hành động theo sự kiện của màn hình (screen_id).                            |
 | `ProjectCodeAsset`           | `project_code_assets`            | HTML/SCRIPT dùng chung trong project, quản lý revision.                          |
 | `ProjectSymbol`              | `project_symbols`                | Symbol widget có thể tái sử dụng trong editor hiện hành.                         |
 | `ScreenDocumentRow`          | `screen_documents`               | Document JSON của screen; revision dùng optimistic concurrency ở API document.   |
@@ -218,6 +218,8 @@ Dự án, owner, trạng thái, kích thước màn hình, active release và ru
 | `runtimeDefaultRoleId` | `runtime_default_role_id` | `String?`       | `@map("runtime_default_role_id") @db.Uuid`                                                                                               |
 | `runtimeAccessTokenTtlMinutes` | `runtime_access_token_ttl_minutes` | `Int` | `@default(15) @map("runtime_access_token_ttl_minutes")` (1–1440)                                                                      |
 | `runtimeRefreshTokenTtlDays` | `runtime_refresh_token_ttl_days` | `Int`   | `@default(7) @map("runtime_refresh_token_ttl_days")` (1–365)                                                                             |
+| `startupScriptId`      | `startup_script_id`       | `String?`       | `@map("startup_script_id") @db.Uuid`; FK `project_code_assets.id`, `ON DELETE SET NULL`. Script khởi động server chạy khi dự án khởi động |
+| `startupFunction`      | `startup_function`        | `String?`       | `@map("startup_function") @db.VarChar(100)`; hàm export của script khởi động                                                          |
 | `createdAt`            | `created_at`              | `DateTime`      | `@default(now()) @map("created_at") @db.Timestamptz(6)`                                                                                  |
 | `updatedAt`            | `updated_at`              | `DateTime`      | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)`                                                                       |
 
@@ -564,7 +566,7 @@ Khóa/index khai báo trong Prisma:
 
 ## EventHandler — event_handlers
 
-Chuỗi hành động theo sự kiện không gắn với widget: màn hình (`screen_id` có giá trị; `SCREEN_OPEN`, `SCREEN_CLOSE`, `TIMER` với `config.intervalMs ≥ 1000`) hoặc dự án (`screen_id` null; `RUNTIME_START`, `TAG_CHANGE` với `config.tagIds`). Cùng mô hình hành động với `widget_actions`. Snapshot release lưu bảng này trong `eventHandlers`.
+Chuỗi hành động theo sự kiện của màn hình (`SCREEN_OPEN`, `SCREEN_CLOSE`, `TIMER` với `config.intervalMs ≥ 1000`). `screen_id` vẫn nullable vì sự kiện cấp dự án cũ; migration 046 xóa các dòng đó và API bắt buộc `screenId`. Cùng mô hình hành động với `widget_actions`. Snapshot release lưu bảng này trong `eventHandlers`.
 
 | Field Prisma | Cột SQL       | Kiểu       | Khai báo                                                           |
 | ------------ | ------------- | ---------- | ------------------------------------------------------------------ |

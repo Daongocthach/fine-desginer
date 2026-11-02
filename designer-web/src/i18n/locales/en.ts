@@ -5535,8 +5535,7 @@ export const en: TranslationResource = {
       PART_CLICK: 'When a 3D part is clicked',
       SCREEN_OPEN: 'On screen open',
       SCREEN_CLOSE: 'On screen close',
-      RUNTIME_START: 'On runtime start',
-      TAG_CHANGE: 'On tag change',
+      PROJECT_START: 'On project start',
     },
     actionTypes: {
       NAVIGATE_SCREEN: 'Open screen',
@@ -5568,7 +5567,6 @@ export const en: TranslationResource = {
       remove: 'Remove action',
       watchTags: 'Only watch these tags',
       watchTagsHint: 'Empty: runs when any bound value changes.',
-      tagChangeHint: 'Choose at least one tag to watch.',
       debounce: 'Settle time (ms)',
       interval: 'Interval (ms, at least 1000)',
       scriptFile: 'Script file',
@@ -5621,7 +5619,7 @@ export const en: TranslationResource = {
       moveIntoWidgetHint: 'Opens a widget using this file; opening the widget HTML copies the content into the widget.',
     },
     usage: {
-      project: 'Project',
+      startup: 'Runs when the project starts',
       screen: 'screen',
     },
     save: {
@@ -5682,15 +5680,33 @@ export const en: TranslationResource = {
       unsaved: 'Unsaved changes',
       screenTitle: 'Screen events',
       screenHint: 'Run when the screen opens or closes, or on an interval. Select a widget to edit its own events.',
-      projectTitle: 'Project events',
-      projectWarning:
-        'Project events run on EVERY client that has the runtime open: with 3 open clients a TAG_CHANGE runs 3 times. Write idempotent scripts.',
     },
     template: {
       logMessage: 'Ran',
       writeTagComment: 'Write a tag (add it to "Tags the script may write" of the action):',
       setVarComment: 'Write an internal variable:',
       widgetComment: 'Control a widget by name (show/hide, colors, disable...):',
+    },
+    startup: {
+      title: 'Run when the project starts',
+      script: 'Script file',
+      function: 'Function',
+      off: 'Do not run',
+      hint: 'The server runs this function once each time the project starts, even when no runtime is open.',
+      noFunctions: 'This file does not export any function.',
+      saveFailed: 'Could not save the startup setting.',
+      runAgain: 'Run again',
+      runNeedsRunning: 'Start the project to run the script.',
+      runFailed: 'Could not run the startup script.',
+      lastRun: '{{name}} · {{time}}',
+      logs_one: 'Log ({{count}} line)',
+      logs_other: 'Log ({{count}} lines)',
+      status: {
+        RUNNING: 'Running',
+        DONE: 'Done',
+        FAILED: 'Failed',
+        STOPPED: 'Stopped',
+      },
     },
   },
 }

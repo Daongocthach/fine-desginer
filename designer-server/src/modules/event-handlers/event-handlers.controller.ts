@@ -28,23 +28,13 @@ export class EventHandlersController {
 
   @Get()
   @ProjectAccess(ProjectPermission.VIEW, 'project')
-  @ApiQuery({
-    name: 'screenId',
-    required: false,
-    description: 'A screen id, or "project" for project-level handlers',
-  })
+  @ApiQuery({ name: 'screenId', required: false, format: 'uuid' })
   list(
     @Param('projectId', ParseUUIDPipe) projectId: string,
-    @Query('screenId') screenId?: string,
+    @Query('screenId', new ParseUUIDPipe({ optional: true }))
+    screenId?: string,
   ) {
-    return this.service.list(
-      projectId,
-      screenId === undefined
-        ? undefined
-        : screenId === 'project'
-          ? null
-          : screenId,
-    );
+    return this.service.list(projectId, screenId);
   }
 
   @Post()

@@ -128,9 +128,9 @@ const MONACO_SURFACES: Record<'vs-dark' | 'light', { background: string; foregro
 const SYNTAX_MARKER_OWNER = 'fine-syntax'
 const SAVE_MARKER_OWNER = 'fine-save'
 
-/** "Pump 1 (Main)", "Main (screen)", "Project": where a usage is, for confirmations. */
+/** "Pump 1 (Main)", "Main (screen)", "Project start": where a usage is, for confirmations. */
 function usageLabel(usage: CodeUsage, t: TFunction): string {
-  const what = usage.kind === 'project' ? t('scripts.usage.project') : usage.widgetName || usage.screenName || ''
+  const what = usage.kind === 'startup' ? t('scripts.usage.startup') : usage.widgetName || usage.screenName || ''
   const where =
     usage.kind === 'widget' && usage.screenName
       ? ` (${usage.screenName})`
@@ -541,7 +541,7 @@ export function CodeEditorDialog({
                         <span className="text-3xs text-muted-foreground">
                           {u.screenName
                             ? t('codeEditor.usageScreen', { name: u.screenName })
-                            : t('scripts.usage.project')}
+                            : t('scripts.usage.startup')}
                           {u.event ? ` · ${t(`scripts.events.${u.event}`, u.event)}` : ''}
                         </span>
                       </DropdownMenuItem>

@@ -92,6 +92,14 @@ function failure(error: unknown): { status: string; error: string } {
   return { status, error: error instanceof Error ? error.message : status };
 }
 
+/**
+ * Server-side writer: the project's startup script. Its writes are not
+ * limited to the tags the published screens write.
+ */
+export interface TagWriteOptions {
+  source?: 'startup-script';
+}
+
 /** Tag access values that allow writing from widgets. */
 const WRITABLE_ACCESS = new Set(['WRITE', 'READ_WRITE']);
 
@@ -149,12 +157,14 @@ export class TagWriteService {
     projectId: string,
     write: VariableWrite,
     userId?: string,
+    options: TagWriteOptions = {},
   ): Promise<TagWriteResult> {
     const tagId = await this.variableId(projectId, write.name);
     return this.write(
       projectId,
       { tagId, value: write.value, consumer: write.consumer },
       userId,
+      options,
     );
   }
 
@@ -162,8 +172,9 @@ export class TagWriteService {
     projectId: string,
     dto: WriteTagValueDto,
     userId?: string,
+    options: TagWriteOptions = {},
   ): Promise<TagWriteResult> {
-    const prepared = await this.prepare(projectId, [dto]);
+    const prepared = await this.prepare(projectId, [dto], options);
     const write = prepared[0];
     if ('error' in write) throw write.error;
     if (write.internal)
@@ -175,7 +186,7 @@ export class TagWriteService {
         userId,
       );
     const status = await write.driver.write!(write.tag, write.value);
-    this.audited(projectId, userId, write, status);
+    this.audited(projectId, userId, write, status, options.source);
     if (status !== 'Good')
       throw new ConflictException(
         `OPC UA server rejected the write: ${status}`,
@@ -256,6 +267,7 @@ export class TagWriteService {
   private async prepare(
     projectId: string,
     dtos: WriteTagValueDto[],
+    options: TagWriteOptions = {},
   ): Promise<PreparedWrite[]> {
     const ids = [...new Set(dtos.map((dto) => dto.tagId))];
     const select = {
@@ -315,7 +327,7 @@ export class TagWriteService {
         if (blocked) throw new ConflictException(blocked);
         // Runtime writes are limited to tags the active release writes (write
         // actions and write bindings); a client cannot write arbitrary tags.
-        if (consumer === 'runtime' && this.releases) {
+        if (consumer === 'runtime' && !options.source && this.releases) {
           releaseWritable ??= await this.releases.writableTagIds(projectId);
           if (!releaseWritable.has(tag.id))
             throw new ForbiddenException(
@@ -336,9 +348,10 @@ export class TagWriteService {
     userId: string | undefined,
     write: DeviceWrite,
     status: string,
+    source?: TagWriteOptions['source'],
   ): void {
     this.logger.log(
-      `Tag write project=${projectId} tag=${write.tag.id} user=${userId ?? 'unknown'} status=${status}`,
+      `Tag write project=${projectId} tag=${write.tag.id} user=${userId ?? source ?? 'unknown'} status=${status}`,
     );
     this.audit?.log({
       action: 'tag.write',
@@ -350,6 +363,7 @@ export class TagWriteService {
         status,
         consumer: write.consumer,
         address: write.tag.address,
+        ...(source ? { source } : {}),
       },
     });
   }

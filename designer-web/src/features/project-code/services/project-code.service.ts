@@ -1,5 +1,5 @@
 import { api } from '@/services/api'
-import type { CodeAsset, CodeInput } from '../types'
+import type { CodeAsset, CodeInput, ProjectStartup } from '../types'
 
 const base = (projectId: string) => `/projects/${projectId}/code`
 
@@ -23,4 +23,19 @@ export function updateProjectCode(
 /** `force` deletes code that widgets, handlers or other scripts still use (409 otherwise). */
 export function deleteProjectCode(projectId: string, id: string, force = false) {
   return api.delete<{ id: string }>(`${base(projectId)}/${id}${force ? '?force=true' : ''}`)
+}
+
+/** Startup function of the project and its last run on the server. */
+export function getProjectStartup(projectId: string, signal?: AbortSignal) {
+  return api.get<ProjectStartup>(`${base(projectId)}/startup`, { signal })
+}
+
+/** Sets the startup function, or turns it off with nulls; it runs at the next project start. */
+export function updateProjectStartup(projectId: string, input: { scriptId: string | null; function: string | null }) {
+  return api.put<ProjectStartup>(`${base(projectId)}/startup`, input)
+}
+
+/** Runs the startup function again now (409 unless the project is running). */
+export function runProjectStartup(projectId: string) {
+  return api.post<ProjectStartup>(`${base(projectId)}/startup/run`)
 }

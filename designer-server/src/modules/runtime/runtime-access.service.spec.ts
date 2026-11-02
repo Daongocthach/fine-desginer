@@ -467,6 +467,8 @@ describe('screen access', () => {
     },
     eventHandlers: [
       { screenId: ADMIN_SCREEN, event: 'OPEN', actions: [] },
+      { screenId: MAIN, event: 'SCREEN_OPEN', actions: [] },
+      // Retired project-level handler of an older release.
       { screenId: null, event: 'START', actions: [] },
     ],
     runtimeAccess: { mode: 'PROJECT' },
@@ -489,7 +491,7 @@ describe('screen access', () => {
       [LINE, MAIN].sort(),
     );
     expect(view.eventHandlers).toEqual([
-      expect.objectContaining({ screenId: null }),
+      expect.objectContaining({ screenId: MAIN }),
     ]);
     const tags = buildRoleView('release', snapshot, VIEWER).readableTagIds;
     expect(tags.has(TAG_READ)).toBe(true);

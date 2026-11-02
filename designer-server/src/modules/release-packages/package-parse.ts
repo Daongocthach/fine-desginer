@@ -269,33 +269,36 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
     pkg.json.has(P.eventHandlers)
       ? array(P.eventHandlers, readJson(pkg, P.eventHandlers), 5000)
       : []
-  ).map((raw) => {
-    if (!isObject(raw)) fail(P.eventHandlers, 'items must be objects');
-    const screenId =
-      raw.screenId === null || raw.screenId === undefined
-        ? null
-        : uuid(P.eventHandlers, raw.screenId, 'screenId');
-    if (screenId && !screenIds.has(screenId))
-      fail(P.eventHandlers, `screen ${screenId} is not in the package`);
-    if (
-      raw.config !== undefined &&
-      raw.config !== null &&
-      !isObject(raw.config)
-    )
-      fail(P.eventHandlers, 'config must be an object');
-    return {
-      id: uuid(P.eventHandlers, raw.id, 'id'),
-      screenId,
-      event: str(P.eventHandlers, raw.event, 'event', 50),
-      action: str(P.eventHandlers, raw.action, 'action', 100),
-      target: nullableStr(P.eventHandlers, raw.target, 'target', 255),
-      config: (raw.config ?? {}) as unknown,
-      sortOrder:
-        raw.sortOrder === undefined
-          ? 0
-          : int(P.eventHandlers, raw.sortOrder, 'sortOrder', 0, 1000),
-    };
-  });
+  )
+    .map((raw) => {
+      if (!isObject(raw)) fail(P.eventHandlers, 'items must be objects');
+      const screenId =
+        raw.screenId === null || raw.screenId === undefined
+          ? null
+          : uuid(P.eventHandlers, raw.screenId, 'screenId');
+      if (screenId && !screenIds.has(screenId))
+        fail(P.eventHandlers, `screen ${screenId} is not in the package`);
+      if (
+        raw.config !== undefined &&
+        raw.config !== null &&
+        !isObject(raw.config)
+      )
+        fail(P.eventHandlers, 'config must be an object');
+      return {
+        id: uuid(P.eventHandlers, raw.id, 'id'),
+        screenId,
+        event: str(P.eventHandlers, raw.event, 'event', 50),
+        action: str(P.eventHandlers, raw.action, 'action', 100),
+        target: nullableStr(P.eventHandlers, raw.target, 'target', 255),
+        config: (raw.config ?? {}) as unknown,
+        sortOrder:
+          raw.sortOrder === undefined
+            ? 0
+            : int(P.eventHandlers, raw.sortOrder, 'sortOrder', 0, 1000),
+      };
+    })
+    // Project-level handlers (no screen) of older packages are retired.
+    .filter((handler) => handler.screenId !== null);
   unique(
     P.eventHandlers,
     eventHandlers,

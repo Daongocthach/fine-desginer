@@ -12,11 +12,10 @@ import {
   MaxLength,
   Min,
   MinLength,
-  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
-/** One action of the chain of a screen or project event. */
+/** One action of the chain of a screen event. */
 export class EventHandlerDto {
   @ApiPropertyOptional({
     format: 'uuid',
@@ -28,8 +27,7 @@ export class EventHandlerDto {
 
   @ApiProperty({
     example: 'TIMER',
-    description:
-      'Screen: SCREEN_OPEN, SCREEN_CLOSE, TIMER. Project: RUNTIME_START, TAG_CHANGE.',
+    description: 'SCREEN_OPEN, SCREEN_CLOSE, TIMER',
   })
   @IsString()
   @MinLength(1)
@@ -55,7 +53,7 @@ export class EventHandlerDto {
   @ApiPropertyOptional({
     type: Object,
     description:
-      'RUN_SCRIPT: { assetId, function, args? }; TIMER: { intervalMs }; TAG_CHANGE: { tagIds }',
+      'RUN_SCRIPT: { assetId, function, args? }; TIMER: { intervalMs }',
   })
   @IsOptional()
   @IsObject()
@@ -70,24 +68,16 @@ export class EventHandlerDto {
 }
 
 export class CreateEventHandlerDto extends EventHandlerDto {
-  @ApiPropertyOptional({
-    format: 'uuid',
-    nullable: true,
-    description: 'Screen of the handler; null or missing for a project handler',
-  })
-  @IsOptional()
-  @ValidateIf((dto: CreateEventHandlerDto) => dto.screenId !== null)
+  @ApiProperty({ format: 'uuid', description: 'Screen of the handler' })
   @IsUUID()
-  screenId?: string | null;
+  screenId: string;
 }
 
-/** Replaces every handler of one scope (a screen, or the project when `screenId` is null). */
+/** Replaces every handler of one screen. */
 export class ReplaceEventHandlersDto {
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
-  @IsOptional()
-  @ValidateIf((dto: ReplaceEventHandlersDto) => dto.screenId !== null)
+  @ApiProperty({ format: 'uuid' })
   @IsUUID()
-  screenId?: string | null;
+  screenId: string;
 
   @ApiProperty({ type: [EventHandlerDto] })
   @IsArray()

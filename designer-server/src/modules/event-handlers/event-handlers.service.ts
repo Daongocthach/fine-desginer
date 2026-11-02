@@ -9,7 +9,6 @@ import {
   normalizeAction,
   sameScriptReference,
   withSortOrder,
-  type ActionScope,
 } from '../../common/validation/widget-actions';
 import { PrismaService } from '../../database/prisma.service';
 import {
@@ -27,36 +26,28 @@ const ORDER: Prisma.EventHandlerOrderByWithRelationInput[] = [
 ];
 
 /**
- * Screen-level (SCREEN_OPEN, SCREEN_CLOSE, TIMER) and project-level
- * (RUNTIME_START, TAG_CHANGE) event handlers: the same ordered action chains
- * as widget actions, for events that belong to no widget.
+ * Screen event handlers (SCREEN_OPEN, SCREEN_CLOSE, TIMER): the same ordered
+ * action chains as widget actions, for events that belong to no widget.
+ * Project-level handlers (screenId null) are retired; the server runs the
+ * project's startup script instead.
  */
 @Injectable()
 export class EventHandlersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Handlers of the project; `screenId` narrows to a screen, `null` to the project scope. */
-  list(projectId: string, screenId?: string | null) {
+  /** Screen handlers of the project; `screenId` narrows to one screen. */
+  list(projectId: string, screenId?: string) {
     return this.prisma.eventHandler.findMany({
-      where: {
-        projectId,
-        ...(screenId === undefined ? {} : { screenId }),
-      },
+      where: { projectId, screenId: screenId ?? { not: null } },
       orderBy: ORDER,
     });
   }
 
   async create(projectId: string, dto: CreateEventHandlerDto) {
-    const screenId = dto.screenId ?? null;
+    const { screenId } = dto;
     return this.prisma.$transaction(async (tx) => {
       await this.assertScreen(tx, projectId, screenId);
-      const normalized = await this.check(
-        tx,
-        projectId,
-        screenId,
-        [dto],
-        new Map(),
-      );
+      const normalized = await this.check(tx, projectId, [dto], new Map());
       const count = await tx.eventHandler.count({
         where: { projectId, screenId, event: normalized[0].event },
       });
@@ -74,13 +65,12 @@ export class EventHandlersService {
   async update(projectId: string, id: string, dto: EventHandlerDto) {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.eventHandler.findFirst({
-        where: { id, projectId },
+        where: { id, projectId, screenId: { not: null } },
       });
       if (!current) throw new NotFoundException('Event handler not found');
       const normalized = await this.check(
         tx,
         projectId,
-        current.screenId,
         [{ ...dto, id }],
         new Map([[id, current]]),
       );
@@ -102,9 +92,9 @@ export class EventHandlersService {
     return { id };
   }
 
-  /** Replaces the handlers of one scope in one transaction (the inspector saves the whole list). */
+  /** Replaces the handlers of one screen in one transaction (the inspector saves the whole list). */
   async replace(projectId: string, dto: ReplaceEventHandlersDto) {
-    const screenId = dto.screenId ?? null;
+    const { screenId } = dto;
     return this.prisma.$transaction(async (tx) => {
       await this.assertScreen(tx, projectId, screenId);
       const previous = await tx.eventHandler.findMany({
@@ -114,7 +104,6 @@ export class EventHandlersService {
         await this.check(
           tx,
           projectId,
-          screenId,
           dto.handlers,
           new Map(previous.map((row) => [row.id, row])),
         ),
@@ -137,12 +126,7 @@ export class EventHandlersService {
     });
   }
 
-  private async assertScreen(
-    tx: Tx,
-    projectId: string,
-    screenId: string | null,
-  ) {
-    if (!screenId) return;
+  private async assertScreen(tx: Tx, projectId: string, screenId: string) {
     const screen = await tx.screen.findFirst({
       where: { id: screenId, projectId },
       select: { id: true },
@@ -156,11 +140,9 @@ export class EventHandlersService {
   private async check(
     tx: Tx,
     projectId: string,
-    screenId: string | null,
     handlers: readonly EventHandlerDto[],
     previous: ReadonlyMap<string, { action: string; config: unknown }>,
   ) {
-    const scope: ActionScope = screenId ? 'screen' : 'project';
     const ids = new Set<string>();
     const normalized = handlers.map((handler, index) => {
       if (handler.id) {
@@ -171,7 +153,7 @@ export class EventHandlersService {
         ids.add(handler.id);
       }
       return {
-        ...normalizeAction(handler, scope, `Event handler ${index + 1}`),
+        ...normalizeAction(handler, 'screen', `Event handler ${index + 1}`),
         id: handler.id,
         sortOrder: handler.sortOrder,
         label: `Event handler ${index + 1}`,

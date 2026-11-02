@@ -1,5 +1,5 @@
 /**
- * One event model for widgets, screens and the project: an event runs an
+ * One event model for widgets and screens: an event runs an
  * ordered chain of actions, and running a script is one of them (RUN_SCRIPT).
  *
  * Copy of designer-server/src/hmi-core/script-actions.ts (same rules); both
@@ -10,7 +10,6 @@ import type { DesignerWidget, WidgetAction } from '../types'
 /** PART_CLICK: a part of the widget was clicked (MODEL_3D); the action's `config.partKey` names the part. */
 export const WIDGET_EVENTS = ['CLICK', 'LOAD', 'VALUE_CHANGE', 'INPUT_CHANGE', 'TIMER', 'PART_CLICK'] as const
 export const SCREEN_EVENTS = ['SCREEN_OPEN', 'SCREEN_CLOSE', 'TIMER'] as const
-export const PROJECT_EVENTS = ['RUNTIME_START', 'TAG_CHANGE'] as const
 export const ACTION_TYPES = [
   'NAVIGATE_SCREEN',
   'OPEN_POPUP',
@@ -26,8 +25,7 @@ export const ACTION_TYPES = [
 
 export type WidgetEvent = (typeof WIDGET_EVENTS)[number]
 export type ScreenEvent = (typeof SCREEN_EVENTS)[number]
-export type ProjectEvent = (typeof PROJECT_EVENTS)[number]
-export type AnyEvent = WidgetEvent | ScreenEvent | ProjectEvent
+export type AnyEvent = WidgetEvent | ScreenEvent
 export type EventActionType = (typeof ACTION_TYPES)[number]
 
 /** Events a widget can have in the designer (TIMER belongs to screens). */
@@ -77,7 +75,7 @@ export interface RunScriptConfig {
 
 /** Event options stored on the actions of the event (the first action of the chain wins). */
 export interface EventOptions {
-  /** VALUE_CHANGE / TAG_CHANGE: tags to watch; empty = every binding (VALUE_CHANGE). */
+  /** VALUE_CHANGE: tags to watch; empty = every binding. */
   tagIds?: string[]
   debounceMs?: number
   /** TIMER */
@@ -220,12 +218,7 @@ export function scriptTagIds(actions: readonly WidgetAction[] | undefined): stri
   return [...ids]
 }
 
-/** Tags screen/project handlers need on the page: TAG_CHANGE watches and script tags. */
+/** Tags screen handlers need on the page: the tags their scripts read and write. */
 export function handlerTagIds(handlers: readonly WidgetAction[] | undefined): string[] {
-  const ids = new Set(scriptTagIds(handlers))
-  for (const handler of handlers ?? []) {
-    if (normalizeEventName(handler.event) !== 'TAG_CHANGE') continue
-    for (const id of eventOptionsOf([handler]).tagIds ?? []) ids.add(id)
-  }
-  return [...ids]
+  return scriptTagIds(handlers)
 }

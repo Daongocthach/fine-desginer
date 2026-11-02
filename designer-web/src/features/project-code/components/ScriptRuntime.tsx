@@ -4,7 +4,7 @@ import type { EventHandler } from '@/features/event-handlers/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import type { TagWriter } from '@/features/widgets/types'
 import type { ScriptHostBridge, ScriptHostController } from '../script-host/script-host'
-import { ProjectEventRunner, ScreenEventRunner } from './HandlerEventRunner'
+import { ScreenEventRunner } from './HandlerEventRunner'
 import { ScriptHost } from './ScriptHost'
 
 /** Server writers scripts use (`ctx.writeTag`, `ctx.getVar`, `ctx.setVar`); they reject with the server error. */
@@ -17,13 +17,12 @@ export interface ScriptWriters {
 const NO_HANDLERS: EventHandler[] = []
 
 /**
- * Scripts of a running screen (preview and runtime): a project-level host for
- * RUNTIME_START / TAG_CHANGE that lives for the whole session, and a host per
- * screen for widget actions, SCREEN_OPEN / SCREEN_CLOSE and TIMER.
+ * Scripts of a running screen (preview and runtime): a host per screen for
+ * widget actions, SCREEN_OPEN / SCREEN_CLOSE and TIMER. Work that runs once
+ * when the project starts is the project's startup script, run by the server.
  */
 export function ScriptRuntime({
   projectId,
-  projectName,
   screen,
   handlers = NO_HANDLERS,
   writers,
@@ -33,12 +32,10 @@ export function ScriptRuntime({
   onClosePopup,
   onWriteTag,
   showErrors = true,
-  onProjectHost,
   onScreenHost,
   children,
 }: {
   projectId?: string
-  projectName: string
   screen: { id: string; name: string }
   handlers?: readonly EventHandler[]
   writers: ScriptWriters | null
@@ -49,7 +46,6 @@ export function ScriptRuntime({
   /** Tag writer of the page (WRITE_TAG actions of handlers). */
   onWriteTag?: TagWriter
   showErrors?: boolean
-  onProjectHost?: (host: ScriptHostController) => void
   onScreenHost?: (host: ScriptHostController) => void
   children: ReactNode
 }) {
@@ -85,32 +81,20 @@ export function ScriptRuntime({
     () => handlers.filter((handler) => handler.screenId === screen.id),
     [handlers, screen.id],
   )
-  const projectHandlers = useMemo(() => handlers.filter((handler) => !handler.screenId), [handlers])
   const callbacks = { values, onNavigate, onOpenPopup, onClosePopup, onWriteTag }
   return (
     <ScriptHost
+      key={screen.id}
       projectId={projectId}
-      screen={{ id: `project:${projectId ?? ''}`, name: projectName }}
+      screen={screen}
       bridge={bridge}
       showErrors={showErrors}
-      onReady={onProjectHost}
+      onReady={onScreenHost}
     >
-      {projectHandlers.length > 0 && (
-        <ProjectEventRunner handlers={projectHandlers} projectName={projectName} {...callbacks} />
+      {screenHandlers.length > 0 && (
+        <ScreenEventRunner key={screen.id} handlers={screenHandlers} screenName={screen.name} {...callbacks} />
       )}
-      <ScriptHost
-        key={screen.id}
-        projectId={projectId}
-        screen={screen}
-        bridge={bridge}
-        showErrors={showErrors}
-        onReady={onScreenHost}
-      >
-        {screenHandlers.length > 0 && (
-          <ScreenEventRunner key={screen.id} handlers={screenHandlers} screenName={screen.name} {...callbacks} />
-        )}
-        {children}
-      </ScriptHost>
+      {children}
     </ScriptHost>
   )
 }

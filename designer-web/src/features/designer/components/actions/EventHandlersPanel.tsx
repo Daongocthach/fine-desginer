@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, Save } from 'lucide-react'
-import { Alert, AlertDescription } from '@/common/components/ui/alert'
+import { Save } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
 import { useEventHandlers, useReplaceEventHandlers } from '@/features/event-handlers/hooks'
@@ -11,15 +10,14 @@ import { useProjectScreens } from '@/features/screens/hooks'
 import { useProjectTags } from '@/features/tags/hooks'
 import type { WidgetAction } from '@/features/widgets/types'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
-import { PROJECT_EVENTS, SCREEN_EVENTS } from '@/features/widgets/utils/event-actions.utils'
+import { SCREEN_EVENTS } from '@/features/widgets/utils/event-actions.utils'
 import { getErrorMessage } from '@/services/api'
 import { EventActionsEditor } from './EventActionsEditor'
 
 const WRITABLE_ACCESS = new Set(['WRITE', 'READ_WRITE'])
 
 /**
- * Events of a screen (`screenId`: SCREEN_OPEN, SCREEN_CLOSE, TIMER) or of the
- * project (`screenId` null: RUNTIME_START, TAG_CHANGE). Edits are a draft
+ * Events of a screen (SCREEN_OPEN, SCREEN_CLOSE, TIMER). Edits are a draft
  * saved together, so a chain is never stored half reordered.
  */
 export function EventHandlersPanel({
@@ -30,7 +28,7 @@ export function EventHandlersPanel({
   onOpenCode,
 }: {
   projectId: string
-  screenId: string | null
+  screenId: string
   canEdit?: boolean
   /** Popups of the screen (OPEN_POPUP targets). */
   popups?: ReadonlyArray<{ id: string; name: string }>
@@ -39,7 +37,7 @@ export function EventHandlersPanel({
   const { t } = useTranslation()
   const query = useEventHandlers(projectId)
   const handlers = useMemo(
-    () => (query.data ?? []).filter((handler) => (handler.screenId ?? null) === screenId),
+    () => (query.data ?? []).filter((handler) => handler.screenId === screenId),
     [query.data, screenId],
   )
   if (query.isPending)
@@ -57,7 +55,7 @@ export function EventHandlersPanel({
   return (
     <HandlersDraft
       // A new server state (save, another editor) restarts the draft.
-      key={`${screenId ?? 'project'}:${query.dataUpdatedAt}`}
+      key={`${screenId}:${query.dataUpdatedAt}`}
       projectId={projectId}
       screenId={screenId}
       initial={handlers}
@@ -77,7 +75,7 @@ function HandlersDraft({
   onOpenCode,
 }: {
   projectId: string
-  screenId: string | null
+  screenId: string
   initial: EventHandler[]
   canEdit: boolean
   popups: ReadonlyArray<{ id: string; name: string }>
@@ -118,19 +116,9 @@ function HandlersDraft({
 
   return (
     <div className="space-y-3">
-      {screenId === null && (
-        <Alert
-          variant="warning"
-          role="status"
-          className="gap-x-1.5 p-2 text-2xs has-[>svg]:grid-cols-[0.8125rem_1fr] [&>svg]:size-[13px]"
-        >
-          <AlertTriangle aria-hidden="true" />
-          <AlertDescription className="text-2xs">{t('scripts.handlers.projectWarning')}</AlertDescription>
-        </Alert>
-      )}
       <EventActionsEditor
         actions={draft}
-        events={screenId ? SCREEN_EVENTS : PROJECT_EVENTS}
+        events={SCREEN_EVENTS}
         onChange={(next) => {
           setDraft(next)
           setDirty(true)
@@ -155,7 +143,6 @@ function HandlersDraft({
           {save.isPending ? t('common.saving') : t('scripts.handlers.save')}
         </Button>
       </div>
-      <p className="text-2xs text-muted-foreground">{t('scripts.actions.runtimeOnlyHint')}</p>
     </div>
   )
 }

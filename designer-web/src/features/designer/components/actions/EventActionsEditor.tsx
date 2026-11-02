@@ -218,15 +218,6 @@ function EventChain({
           />
         </div>
       )}
-      {event === 'TAG_CHANGE' && (
-        <TagListField
-          label={t('scripts.actions.watchTags')}
-          hint={t('scripts.actions.tagChangeHint')}
-          tags={tags}
-          value={options.tagIds ?? []}
-          onChange={(ids) => setOptions({ tagIds: ids.length ? ids : undefined })}
-        />
-      )}
       {event === 'TIMER' && chain.length > 0 && (
         <NumberInput
           label={t('scripts.actions.interval')}

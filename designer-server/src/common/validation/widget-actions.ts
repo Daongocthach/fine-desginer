@@ -8,14 +8,13 @@ import {
   parseScriptExports,
   popupTagMapOf,
   popupTagMapProblem,
-  PROJECT_EVENTS,
   runScriptTarget,
   SCREEN_EVENTS,
   WIDGET_EVENTS,
   type ActionLike,
 } from '../../hmi-core';
 
-export type ActionScope = 'widget' | 'screen' | 'project';
+export type ActionScope = 'widget' | 'screen';
 
 export const MAX_ACTIONS_PER_SOURCE = 50;
 export const MAX_SCRIPT_TAGS = 100;
@@ -30,7 +29,6 @@ const FUNCTION_NAME_RE = /^[A-Za-z_$][\w$]{0,99}$/;
 const EVENTS_BY_SCOPE: Record<ActionScope, readonly string[]> = {
   widget: WIDGET_EVENTS,
   screen: SCREEN_EVENTS,
-  project: PROJECT_EVENTS,
 };
 
 export interface NormalizedAction {
@@ -162,13 +160,6 @@ export function normalizeAction(
   if (event === 'VALUE_CHANGE') {
     const tagIds = uuidArray(config.tagIds, 'tagIds', label);
     if (tagIds) config.tagIds = tagIds;
-    integer(config.debounceMs, 'debounceMs', label, 0, MAX_DEBOUNCE_MS);
-  }
-  if (event === 'TAG_CHANGE') {
-    const tagIds = uuidArray(config.tagIds, 'tagIds', label);
-    if (!tagIds?.length)
-      throw new BadRequestException(`${label}: TAG_CHANGE needs config.tagIds`);
-    config.tagIds = tagIds;
     integer(config.debounceMs, 'debounceMs', label, 0, MAX_DEBOUNCE_MS);
   }
   if (event === 'TIMER') {

@@ -5456,8 +5456,7 @@ export const zh: TranslationResource = {
       PART_CLICK: '点击 3D 零件时',
       SCREEN_OPEN: '打开画面时',
       SCREEN_CLOSE: '关闭画面时',
-      RUNTIME_START: '运行时启动时',
-      TAG_CHANGE: '标签变化时',
+      PROJECT_START: '项目启动时',
     },
     actionTypes: {
       NAVIGATE_SCREEN: '打开画面',
@@ -5488,7 +5487,6 @@ export const zh: TranslationResource = {
       remove: '删除动作',
       watchTags: '只监视这些标签',
       watchTagsHint: '留空：任一绑定值变化时运行。',
-      tagChangeHint: '至少选择一个要监视的标签。',
       debounce: '稳定等待 (ms)',
       interval: '周期 (ms，至少 1000)',
       scriptFile: '脚本文件',
@@ -5540,7 +5538,7 @@ export const zh: TranslationResource = {
       moveIntoWidgetHint: '打开使用此文件的组件；打开组件的 HTML 会把内容复制到组件中。',
     },
     usage: {
-      project: '项目',
+      startup: '项目启动时运行',
       screen: '画面',
     },
     save: {
@@ -5601,15 +5599,33 @@ export const zh: TranslationResource = {
       unsaved: '有未保存的更改',
       screenTitle: '画面事件',
       screenHint: '在画面打开/关闭时或按周期运行。选择组件可编辑组件自己的事件。',
-      projectTitle: '项目事件',
-      projectWarning:
-        '项目事件在每个打开运行时的客户端上运行：3 个客户端打开时 TAG_CHANGE 会运行 3 次。请编写幂等的脚本。',
     },
     template: {
       logMessage: '已运行',
       writeTagComment: '写入标签（将其加入动作的“脚本可写入的标签”）：',
       setVarComment: '写入内部变量：',
       widgetComment: '按名称控制控件（显示/隐藏、颜色、禁用…）：',
+    },
+    startup: {
+      title: '项目启动时运行',
+      script: '脚本文件',
+      function: '函数',
+      off: '不运行',
+      hint: '每次项目启动时，服务器运行此函数一次，即使没有打开运行时。',
+      noFunctions: '该文件没有导出任何函数。',
+      saveFailed: '无法保存启动设置。',
+      runAgain: '重新运行',
+      runNeedsRunning: '请先启动项目再运行脚本。',
+      runFailed: '无法运行启动脚本。',
+      lastRun: '{{name}} · {{time}}',
+      logs_one: '日志（{{count}} 行）',
+      logs_other: '日志（{{count}} 行）',
+      status: {
+        RUNNING: '运行中',
+        DONE: '已完成',
+        FAILED: '失败',
+        STOPPED: '已停止',
+      },
     },
   },
 }

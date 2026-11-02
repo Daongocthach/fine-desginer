@@ -101,20 +101,21 @@ describe('EventHandlersService', () => {
     ).rejects.toThrow('intervalMs');
     await expect(
       service.replace(PROJECT, {
-        screenId: null,
+        screenId: SCREEN,
         handlers: [
           {
-            event: 'RUNTIME_START',
+            event: 'SCREEN_OPEN',
             action: 'RUN_SCRIPT',
             config: { assetId: ASSET, function: 'nope' },
           },
         ],
       }),
     ).rejects.toThrow('does not export');
+    // Project-level events are retired.
     await expect(
       service.replace(PROJECT, {
-        screenId: null,
-        handlers: [{ event: 'SCREEN_OPEN', action: 'CLOSE_POPUP' }],
+        screenId: SCREEN,
+        handlers: [{ event: 'RUNTIME_START', action: 'CLOSE_POPUP' }],
       }),
     ).rejects.toThrow(BadRequestException);
     tx.screen.findFirst.mockResolvedValue(null);
@@ -124,22 +125,19 @@ describe('EventHandlersService', () => {
     expect(tx.eventHandler.createMany).not.toHaveBeenCalled();
   });
 
-  it('creates a project handler at the end of its chain', async () => {
+  it('creates a screen handler at the end of its chain', async () => {
     tx.eventHandler.count.mockResolvedValue(2);
     await service.create(PROJECT, {
-      event: 'TAG_CHANGE',
+      screenId: SCREEN,
+      event: 'SCREEN_OPEN',
       action: 'RUN_SCRIPT',
-      config: {
-        tagIds: ['e0000000-0000-4000-8000-000000000001'],
-        assetId: ASSET,
-        function: 'tick',
-      },
+      config: { assetId: ASSET, function: 'tick' },
     });
     expect(tx.eventHandler.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         projectId: PROJECT,
-        screenId: null,
-        event: 'TAG_CHANGE',
+        screenId: SCREEN,
+        event: 'SCREEN_OPEN',
         action: 'RUN_SCRIPT',
         sortOrder: 2,
       }),
@@ -150,7 +148,7 @@ describe('EventHandlersService', () => {
     tx.eventHandler.findFirst.mockResolvedValue(null);
     await expect(
       service.update(PROJECT, 'h', {
-        event: 'RUNTIME_START',
+        event: 'SCREEN_OPEN',
         action: 'CLOSE_POPUP',
       }),
     ).rejects.toThrow(NotFoundException);

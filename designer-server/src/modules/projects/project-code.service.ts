@@ -19,13 +19,13 @@ import {
 
 /** Where a code asset is used. */
 export interface CodeUsage {
-  /** `widget`: a widget action or legacy widget key; `screen` / `project`: an event handler. */
-  kind: 'widget' | 'screen' | 'project';
+  /** `widget`: a widget action or legacy widget key; `screen`: a screen event handler; `startup`: the project's startup function. */
+  kind: 'widget' | 'screen' | 'startup';
   widgetId: string | null;
   widgetName: string | null;
   screenId: string | null;
   screenName: string | null;
-  /** Event handler id (screen / project usages). */
+  /** Event handler id (screen usages). */
   handlerId?: string;
   /** Event that runs the function (`CLICK`, `TIMER`...); legacy keys report their converted event. */
   event: string | null;
@@ -65,11 +65,11 @@ export class ProjectCodeService {
 
   /**
    * Usages of every code asset of a project: RUN_SCRIPT widget actions,
-   * screen/project event handlers, and the legacy widget keys
-   * (`scriptAssetId`, `htmlAssetId`) of widgets not migrated yet.
+   * screen event handlers, the project's startup function, and the legacy
+   * widget keys (`scriptAssetId`, `htmlAssetId`) of widgets not migrated yet.
    */
   async usages(projectId: string): Promise<Map<string, CodeUsage[]>> {
-    const [widgets, handlers] = await Promise.all([
+    const [widgets, handlers, project] = await Promise.all([
       this.prisma.widget.findMany({
         where: { screen: { projectId } },
         select: {
@@ -85,7 +85,7 @@ export class ProjectCodeService {
         },
       }),
       this.prisma.eventHandler.findMany({
-        where: { projectId, action: 'RUN_SCRIPT' },
+        where: { projectId, action: 'RUN_SCRIPT', screenId: { not: null } },
         select: {
           id: true,
           event: true,
@@ -94,6 +94,10 @@ export class ProjectCodeService {
           screenId: true,
           screen: { select: { name: true } },
         },
+      }),
+      this.prisma.project.findUnique({
+        where: { id: projectId },
+        select: { startupScriptId: true, startupFunction: true },
       }),
     ]);
     const result = new Map<string, CodeUsage[]>();
@@ -134,7 +138,7 @@ export class ProjectCodeService {
       const target = runScriptTarget(handler);
       if (!target) continue;
       add(target.assetId, {
-        kind: handler.screenId ? 'screen' : 'project',
+        kind: 'screen',
         widgetId: null,
         widgetName: null,
         screenId: handler.screenId,
@@ -144,6 +148,16 @@ export class ProjectCodeService {
         function: target.function,
       });
     }
+    if (project?.startupScriptId && project.startupFunction)
+      add(project.startupScriptId, {
+        kind: 'startup',
+        widgetId: null,
+        widgetName: null,
+        screenId: null,
+        screenName: null,
+        event: 'PROJECT_START',
+        function: project.startupFunction,
+      });
     return result;
   }
 
@@ -188,6 +202,20 @@ export class ProjectCodeService {
         throw new ConflictException(
           'Code was changed by another editor. Reload before saving.',
         );
+      // A forced save that drops the startup function turns the startup script off.
+      if (dto.kind === 'SCRIPT')
+        await this.prisma.project.updateMany({
+          where: {
+            id: projectId,
+            startupScriptId: id,
+            startupFunction: {
+              notIn: parseScriptExports(dto.source).functions.map(
+                (fn) => fn.name,
+              ),
+            },
+          },
+          data: { startupScriptId: null, startupFunction: null },
+        });
       return this.prisma.projectCodeAsset.findUniqueOrThrow({ where: { id } });
     } catch (error) {
       this.rethrow(error);
@@ -208,7 +236,7 @@ export class ProjectCodeService {
       if (usages.length || importers.length)
         throw new ConflictException({
           message: usages.length
-            ? 'This code is used by widgets or event handlers. Delete it anyway with force.'
+            ? 'This code is used by widgets, event handlers or the startup script. Delete it anyway with force.'
             : 'Other scripts import this script. Delete it anyway with force.',
           code: SCRIPT_IN_USE,
           usages,
@@ -216,9 +244,15 @@ export class ProjectCodeService {
         });
     }
     try {
-      await this.prisma.projectCodeAsset.deleteMany({
-        where: { id, projectId },
-      });
+      await this.prisma.$transaction([
+        this.prisma.project.updateMany({
+          where: { id: projectId, startupScriptId: id },
+          data: { startupScriptId: null, startupFunction: null },
+        }),
+        this.prisma.projectCodeAsset.deleteMany({
+          where: { id, projectId },
+        }),
+      ]);
     } catch (error) {
       this.rethrow(error);
     }

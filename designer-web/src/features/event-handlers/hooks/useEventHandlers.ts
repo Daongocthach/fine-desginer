@@ -4,7 +4,7 @@ import { eventHandlerKeys } from '../event-handlers.keys'
 import { listEventHandlers, replaceEventHandlers } from '../services'
 import type { EventHandler, EventHandlerInput } from '../types'
 
-/** Screen and project event handlers of a project (designer API). */
+/** Screen event handlers of a project (designer API). */
 export function useEventHandlers(projectId?: string) {
   return useQuery({
     queryKey: eventHandlerKeys.project(projectId ?? ''),
@@ -13,11 +13,11 @@ export function useEventHandlers(projectId?: string) {
   })
 }
 
-/** Saves the whole chain list of one scope (a screen, or the project with `screenId: null`). */
+/** Saves the whole chain list of one screen. */
 export function useReplaceEventHandlers(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ screenId, handlers }: { screenId: string | null; handlers: EventHandlerInput[] }) =>
+    mutationFn: ({ screenId, handlers }: { screenId: string; handlers: EventHandlerInput[] }) =>
       replaceEventHandlers(projectId, screenId, handlers),
     onSuccess: (saved, { screenId }) => {
       queryClient.setQueryData<EventHandler[]>(eventHandlerKeys.project(projectId), (current) => [

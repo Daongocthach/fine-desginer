@@ -89,6 +89,7 @@ import { TagWriteService } from './tag-write.service';
     DatasourcesService,
     InternalVariableStore,
     TagValueStore,
+    TagWriteService,
   ],
 })
 export class DatasourcesModule {}
