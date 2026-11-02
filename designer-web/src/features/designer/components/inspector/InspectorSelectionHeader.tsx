@@ -38,7 +38,6 @@ import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../..
 import { groupChanges, ungroupChanges } from '../../utils/widget-arrange.utils'
 import { copiedStyle, copyStyle, useHasCopiedStyle } from '../../utils/style-clipboard.utils'
 import { isPlaceholderWidgetName, widgetTypeLabel } from '../../utils/widget-display.utils'
-import { WidgetTypeIcon } from '../WidgetTypeIcon'
 import type { WidgetConfig } from '@/features/widgets/types'
 
 /**
@@ -97,14 +96,6 @@ export function InspectorSelectionHeader({
   return (
     <>
       <HeaderFrame>
-        <SimpleTooltip content={typeLabel}>
-          <span
-            aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-          >
-            <WidgetTypeIcon type={type} size={16} />
-          </span>
-        </SimpleTooltip>
         <div className="flex min-w-0 flex-1 flex-col justify-center leading-none">
           <NameField
             // A new widget starts a fresh draft.
@@ -255,7 +246,7 @@ function PasteStyleMenuItem({ onPaste }: { onPaste: (style: WidgetConfig) => voi
 
 function HeaderFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card pl-4 pr-2">
+    <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3">
       {children}
     </div>
   )

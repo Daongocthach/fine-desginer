@@ -6,14 +6,13 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/co
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { useInspectorSection } from '../hooks/useInspectorSections'
-import { INSPECTOR_BLOCK_TITLE_CLASS } from './inspector/inspector-styles'
+import { INSPECTOR_BLOCK_TITLE_CLASS, INSPECTOR_SECTION_TITLE_CLASS } from './inspector/inspector-styles'
 
 interface InspectorSectionProps {
   /** Key of the remembered open/closed state, e.g. `operation.data`. */
   id: string
   title: string
   ariaLabel?: string
-  icon?: ReactNode
   /** Short status shown next to the title (count, summary, dot); stays visible while collapsed. */
   meta?: ReactNode
   /** Action element displayed on the right of the header row (e.g. an Add button). */
@@ -55,7 +54,6 @@ export function InspectorSection({
   id,
   title,
   ariaLabel,
-  icon,
   meta,
   action,
   defaultOpen = true,
@@ -93,7 +91,7 @@ export function InspectorSection({
         aria-labelledby={headingId}
         className={cn(
           nested
-            ? 'rounded-lg border border-border/70 bg-muted/20'
+            ? 'rounded-lg border border-border/70 bg-card'
             : card
               ? 'overflow-hidden rounded-lg border border-border bg-card text-card-foreground'
               : 'border-b border-border last:border-b-0',
@@ -106,7 +104,7 @@ export function InspectorSection({
               ? 'h-7 rounded-lg px-2'
               : card
                 ? cn('h-11 pr-2 hover:bg-accent/60 dark:hover:bg-accent/50', open && 'border-b border-border/60')
-                : 'h-9 bg-muted/60 pr-2 hover:bg-accent dark:bg-muted/40 dark:hover:bg-accent/70',
+                : 'h-11 bg-card pr-2 hover:bg-accent/60',
           )}
         >
           <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">
@@ -117,13 +115,17 @@ export function InspectorSection({
                 aria-label={ariaLabel}
                 className={cn(
                   'flex h-full w-full min-w-0 items-center justify-between gap-1.5 text-left text-foreground',
-                  'font-semibold',
+                  nested ? 'font-semibold' : INSPECTOR_SECTION_TITLE_CLASS,
                   'hover:bg-transparent hover:text-foreground active:scale-100',
                   'focus-visible:ring-inset focus-visible:ring-offset-0',
                   nested ? 'px-0 text-xs' : 'rounded-none py-0 pl-3.5 pr-1.5 text-sm tracking-normal',
                 )}
               >
                 <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate">{title}</span>
+                </span>
+                <span className="flex min-w-0 shrink items-center gap-1.5 font-normal">
+                  {meta}
                   <ChevronRight
                     size={14}
                     aria-hidden="true"
@@ -132,10 +134,7 @@ export function InspectorSection({
                       open && 'rotate-90',
                     )}
                   />
-                  {icon}
-                  <span className="truncate">{title}</span>
                 </span>
-                <span className="flex min-w-0 shrink items-center gap-1.5 font-normal">{meta}</span>
               </Button>
             </CollapsibleTrigger>
           </h3>
@@ -282,12 +281,12 @@ export function InspectorHeader({
   actions?: ReactNode
 }) {
   return (
-    <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-3">
+    <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3">
       <div className="min-w-0">
         <SimpleTooltip content={title}>
-          <p className="truncate text-sm font-bold text-foreground">{title}</p>
+          <p className={cn('truncate', INSPECTOR_SECTION_TITLE_CLASS)}>{title}</p>
         </SimpleTooltip>
-        {subtitle && <p className="truncate font-mono text-3xs text-primary">{subtitle}</p>}
+        {subtitle && <p className="truncate text-2xs text-muted-foreground">{subtitle}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
     </div>

@@ -1,5 +1,5 @@
+import { INSPECTOR_SECTION_TITLE_CLASS } from './inspector/inspector-styles'
 import { useId, type ReactNode } from 'react'
-import { Box, Code2, Database, MousePointerClick, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
@@ -12,7 +12,13 @@ import { getErrorMessage } from '@/services/api'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import { DataBindingPanel } from './DataBindingPanel'
 import { Model3DPartsPanel } from './inspector/Model3DPartsPanel'
-import { InspectorDot, InspectorSection, InspectorSubsection, InspectorToggle } from './InspectorSection'
+import {
+  InspectorCardList,
+  InspectorDot,
+  InspectorSection,
+  InspectorSubsection,
+  InspectorToggle,
+} from './InspectorSection'
 import { Input } from '@/common/components/ui/input'
 import { STRICT_DATA_TYPES } from '../constants/inspector.constants'
 import { TextTemplateField } from './text-template/TextTemplateField'
@@ -70,10 +76,10 @@ export function WidgetOperationPanel({
     ) : null
 
   return (
-    <div className="space-y-5 p-3.5">
+    <InspectorCardList>
       {/* 1. Data binding */}
       {htmlWidget && (
-        <OperationSection icon={<Database size={14} />} title={t('designer.operation.dataBinding')}>
+        <OperationSection title={t('designer.operation.dataBinding')}>
           <WidgetCodePanel
             embedded
             projectId={projectId}
@@ -84,7 +90,7 @@ export function WidgetOperationPanel({
         </OperationSection>
       )}
       {type === 'MODEL_3D' && (
-        <OperationSection icon={<Box size={14} />} title={t('designer.model3d.canvas.section')}>
+        <OperationSection title={t('designer.model3d.canvas.section')}>
           <Model3DPartsPanel
             widget={widget}
             widgets={widgets}
@@ -98,7 +104,7 @@ export function WidgetOperationPanel({
       )}
       {/* Tables read their rows themselves (tag list, database query). */}
       {type !== 'TAG_TABLE' && type !== 'DATA_TABLE' && showBindings && (
-        <OperationSection icon={<Database size={14} />} title={t('designer.operation.dataBinding')}>
+        <OperationSection title={t('designer.operation.dataBinding')}>
           {/* Same text template input as on the Design tab */}
           {!htmlWidget && <TextTemplateField widget={widget} projectId={projectId} />}
 
@@ -136,7 +142,6 @@ export function WidgetOperationPanel({
       {/* 2. Events: shown directly, the click action is the main setting of most controls. */}
       {showEvents && (
         <OperationSection
-          icon={<MousePointerClick size={14} />}
           title={t('designer.operation.events')}
           meta={clickAction?.action ? <InspectorDot label={currentEventLabel} /> : undefined}
         >
@@ -154,7 +159,6 @@ export function WidgetOperationPanel({
 
       {/* 3. Access */}
       <OperationSection
-        icon={<ShieldCheck size={14} />}
         title={t('designer.operation.access')}
         action={
           roles.length > 0 || allowed !== undefined ? (
@@ -210,7 +214,7 @@ export function WidgetOperationPanel({
         <InspectorSection
           id="operation.code"
           title={t('designer.inspector.groups.code')}
-          icon={<Code2 size={13} aria-hidden="true" className="shrink-0" />}
+
           defaultOpen={false}
           meta={hasCode ? <InspectorDot label={t('designer.inspector.codeLinked')} /> : null}
         >
@@ -223,19 +227,17 @@ export function WidgetOperationPanel({
           />
         </InspectorSection>
       )}
-    </div>
+    </InspectorCardList>
   )
 }
 
-/** Titled block of the Data tab: icon, title, optional status and action on the right. */
+/** Card group of the Operation tab, matching the Design tab typography and spacing. */
 function OperationSection({
-  icon,
   title,
   meta,
   action,
   children,
 }: {
-  icon: ReactNode
   title: string
   meta?: ReactNode
   action?: ReactNode
@@ -245,22 +247,16 @@ function OperationSection({
   return (
     <section
       aria-labelledby={headingId}
-      className="space-y-2.5 border-t border-border/60 pt-4 first:border-t-0 first:pt-0"
+      className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground"
     >
-      <div className="flex min-h-6 items-center justify-between gap-2">
-        <h3 id={headingId} className="m-0 flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
-          <span
-            aria-hidden="true"
-            className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"
-          >
-            {icon}
-          </span>
+      <div className="flex h-11 items-center justify-between gap-2 border-b border-border/60 pr-2 pl-3.5">
+        <h3 id={headingId} className={`m-0 flex min-w-0 items-center gap-2 ${INSPECTOR_SECTION_TITLE_CLASS}`}>
           <span className="truncate">{title}</span>
           {meta}
         </h3>
         {action}
       </div>
-      {children}
+      <div className="space-y-3 px-3.5 pt-3 pb-4">{children}</div>
     </section>
   )
 }
