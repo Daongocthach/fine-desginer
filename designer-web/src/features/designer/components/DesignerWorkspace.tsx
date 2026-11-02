@@ -74,7 +74,7 @@ import { McpDraftNotice } from './McpDraftNotice'
 import { DesignerInspector } from './DesignerInspector'
 import { DesignerMobileTabBar, type DesignerMobileTab } from './DesignerMobileTabBar'
 import { DesignerHeader } from './DesignerHeader'
-import { DesignerProjectSidebar, type ProjectDialogRequest, type ProjectSidebarTab } from './DesignerProjectSidebar'
+import { DesignerProjectSidebar, type ProjectSidebarTab } from './DesignerProjectSidebar'
 import type { RightSidebarTab } from '../types'
 import { ProjectNavBar } from './sidebar/ProjectNavBar'
 import { extractImageFiles, uploadAndCreateImageWidgets } from '../utils/designer-image.utils'
@@ -604,14 +604,8 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     [setLeftSidebarOpen, setSidebarMode],
   )
 
-  const [projectDialogRequest, setProjectDialogRequest] = useState<ProjectDialogRequest | null>(null)
-
-  /** Header navigation: dialogs open on top; a tab opens the sidebar, and its active tab closes it again. */
+  /** Header navigation opens the sidebar; selecting its active tab closes it again. */
   const selectProjectNav = (id: ProjectSidebarTab) => {
-    if (id === 'languages') {
-      setProjectDialogRequest((current) => ({ id: (current?.id ?? 0) + 1, dialog: id }))
-      return
-    }
     const active = sidebarMode === id || (id === 'widgets' && sidebarMode === 'components')
     if (leftSidebarOpen && active) {
       setLeftSidebarOpen(false)
@@ -747,7 +741,6 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
               openCodeAssetId={openCodeAssetId}
               onCloseCodeAsset={() => setOpenCodeAssetId(undefined)}
               tab={sidebarMode}
-              dialogRequest={projectDialogRequest}
               onShowTab={showSidebarTab}
               onClose={() => setLeftSidebarOpen(false)}
               onProjectLoaded={handleProjectLoaded}

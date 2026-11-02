@@ -1,3 +1,4 @@
+import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
 import { useState } from 'react'
 import { BellRing, CheckCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -47,9 +48,9 @@ function AlarmsPanel({ projectId, canAcknowledge }: { projectId?: string; canAck
   const unacked = rows.filter((row) => !row.ackedAt).length
   return (
     <div className="flex h-full flex-col bg-background">
-      <div className="flex h-12 items-center justify-between gap-2 border-b border-border bg-muted/30 px-3.5">
+      <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold">{t('designer.alarmsTab.title')}</h2>
+          <SidebarPanelTitle>{t('designer.alarmsTab.title')}</SidebarPanelTitle>
         </div>
         <Button
           size="sm"

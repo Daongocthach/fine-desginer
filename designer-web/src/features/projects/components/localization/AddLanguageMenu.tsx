@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/common/components/ui/dropdown-menu'
 import { Input } from '@/common/components/ui/input'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { WORLD_LANGUAGES } from '../../constants'
 import { languageDisplayName } from '../../utils/project-localization.utils'
 import { CustomLanguageForm } from './CustomLanguageForm'
 
 interface AddLanguageMenuProps {
+  iconOnly?: boolean
   /** Lower-case locales already used by the project. */
   existingLocales: ReadonlySet<string>
   disabled: boolean
@@ -19,7 +21,7 @@ interface AddLanguageMenuProps {
 }
 
 /** Adds a project language from the world language list or from a custom locale. */
-export function AddLanguageMenu({ existingLocales, disabled, pending, onAdd }: AddLanguageMenuProps) {
+export function AddLanguageMenu({ existingLocales, disabled, pending, onAdd, iconOnly = false }: AddLanguageMenuProps) {
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -56,18 +58,23 @@ export function AddLanguageMenu({ existingLocales, disabled, pending, onAdd }: A
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={disabled}
-          className="h-9 gap-1.5 border-input bg-field text-xs font-semibold text-foreground shadow-xs hover:border-foreground/20 hover:bg-field-hover active:scale-[0.98]"
-        >
-          <Plus size={14} aria-hidden="true" />
-          <span>{t('localization.addLanguage')}</span>
-        </Button>
-      </DropdownMenuTrigger>
+      <SimpleTooltip content={t('localization.addLanguage')}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant={iconOnly ? 'ghost' : 'outline'}
+            size={iconOnly ? 'icon-sm' : 'sm'}
+            aria-label={t('localization.addLanguage')}
+            disabled={disabled}
+            className={
+              iconOnly ? 'shrink-0 text-muted-foreground hover:text-foreground' : 'gap-1.5 text-xs font-semibold'
+            }
+          >
+            <Plus size={14} aria-hidden="true" />
+            {!iconOnly && <span>{t('localization.addLanguage')}</span>}
+          </Button>
+        </DropdownMenuTrigger>
+      </SimpleTooltip>
 
       <DropdownMenuContent align="end" className="w-80 rounded-xl border border-border bg-popover p-2.5 shadow-xl">
         {showCustomForm ? (

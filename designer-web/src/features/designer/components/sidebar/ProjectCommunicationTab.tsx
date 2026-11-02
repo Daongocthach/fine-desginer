@@ -1,3 +1,4 @@
+import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -227,24 +228,24 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
   return (
     <div className="flex h-full flex-col bg-background">
       {/* Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-3.5">
+      <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate text-sm font-semibold text-foreground">{t('designer.sidebar.communication')}</h2>
+          <SidebarPanelTitle>{t('designer.sidebar.communication')}</SidebarPanelTitle>
           <Badge variant="secondary" shape="pill" size="sm" className="px-2 py-0.5 text-muted-foreground tabular-nums">
             {totalClients}
           </Badge>
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-1">
           {canManageConnections && <AddConnectionMenu onSelect={openCreateConnection} />}
           <ConnectionDiagnosticsButton projectId={projectId} />
           <SimpleTooltip content={t('designer.communicationTab.refresh')}>
             <Button
               type="button"
-              size="icon-xs"
+              size="icon-sm"
               variant="ghost"
               onClick={() => void Promise.all([datasourcesQuery.refetch(), connectionStatusesQuery.refetch()])}
               disabled={loading}
-              className="size-7 text-muted-foreground hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground"
               aria-label={t('designer.communicationTab.refresh')}
             >
               <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
@@ -317,15 +318,15 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
       />
 
       {/* Search */}
-      <div className="shrink-0 border-b border-border p-2.5">
+      <div className="shrink-0 px-3 pt-2.5 pb-2">
         <div className="relative">
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('designer.communicationTab.searchPlaceholder')}
             aria-label={t('designer.communicationTab.searchLabel')}
-            startIcon={<Search size={13} />}
-            className="h-8 pr-8 pl-8 text-xs"
+            startIcon={<Search size={14} className="text-muted-foreground" />}
+            className="pr-8"
           />
           {search && (
             <Button
@@ -343,7 +344,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
       </div>
 
       {/* Connections grouped by protocol */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2 [padding-bottom:max(2rem,env(safe-area-inset-bottom,0px)+1rem)]">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 [padding-bottom:max(2rem,env(safe-area-inset-bottom,0px)+1rem)]">
         {datasourcesQuery.isError ? (
           <div className="py-8 text-center text-xs text-destructive" role="alert">
             {getErrorMessage(datasourcesQuery.error, t('designer.communicationTab.loadError'))}
@@ -362,7 +363,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
 
               return (
                 <Collapsible key={group.id} asChild open={!isCollapsed} onOpenChange={() => toggleGroup(group.id)}>
-                  <Card className="p-1.5 select-none">
+                  <Card className="gap-0 border-0 p-0 shadow-none select-none">
                     {/* Protocol header */}
                     <div className="flex h-8 items-center gap-1 rounded-lg pr-1 hover:bg-accent/50">
                       <CollapsibleTrigger asChild>
@@ -379,7 +380,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                           <span className="truncate">{group.name}</span>
                         </Button>
                       </CollapsibleTrigger>
-                      <span className="shrink-0 text-3xs font-medium text-muted-foreground tabular-nums">
+                      <span className="shrink-0 text-2xs font-semibold text-muted-foreground tabular-nums">
                         {group.items.length}
                       </span>
                       {canManageConnections && (

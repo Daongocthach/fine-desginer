@@ -1,6 +1,7 @@
+import { SidebarPanelTitle, SidebarAddButton } from '@/common/components/ui/sidebar-panel'
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronRight, Plus, RefreshCw, Search, Variable, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, RefreshCw, Search, Variable, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
@@ -207,9 +208,9 @@ export function ProjectDataTab({
   return (
     <div className="flex h-full min-h-0 flex-col bg-background text-foreground select-none">
       {/* Header */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+      <header className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate text-sm font-semibold text-foreground">{t('designer.dataTab.title')}</h2>
+          <SidebarPanelTitle>{t('designer.dataTab.title')}</SidebarPanelTitle>
           <Badge variant="secondary" shape="pill" size="sm" className="px-2 py-0.5 text-muted-foreground tabular-nums">
             {(summary?.total ?? 0).toLocaleString()}
           </Badge>
@@ -230,18 +231,7 @@ export function ProjectDataTab({
             </Button>
           </SimpleTooltip>
           {canEdit && (
-            <SimpleTooltip content={t('variables.add')}>
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                onClick={() => setVariableForm({ variable: null })}
-                className="text-muted-foreground hover:text-foreground"
-                aria-label={t('variables.add')}
-              >
-                <Plus className="size-4" aria-hidden="true" />
-              </Button>
-            </SimpleTooltip>
+            <SidebarAddButton label={t('variables.add')} onClick={() => setVariableForm({ variable: null })} />
           )}
           {onClose && (
             <Button

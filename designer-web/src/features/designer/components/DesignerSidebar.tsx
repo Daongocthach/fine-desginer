@@ -1,3 +1,4 @@
+import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
 import {
   useCallback,
   useLayoutEffect,
@@ -564,12 +565,12 @@ export function DesignerSidebar({
 
         {showWidgetPanel ? (
           <WidgetPanelRoot asTabPanel={!hideModeTabs}>
-            <div className="shrink-0 border-b border-border">
-              <div className="flex h-12 items-center gap-2 border-b border-border px-4">
-                <p className="text-sm font-semibold text-foreground">{t('designer.sidebar.widgetList')}</p>
+            <div className="shrink-0">
+              <div className="flex min-h-13 shrink-0 items-center gap-2 border-b border-border px-3 py-2.5">
+                <SidebarPanelTitle>{t('designer.sidebar.widgetList')}</SidebarPanelTitle>
               </div>
 
-              <div className="relative px-4 py-3">
+              <div className="relative px-3 pt-2.5 pb-2">
                 <Input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
@@ -577,7 +578,7 @@ export function DesignerSidebar({
                   aria-label={t('designer.sidebar.findWidgets')}
                   startIcon={<Search size={14} />}
                   disabled={disabled}
-                  className="pl-8 pr-8 text-xs"
+                  className="pr-8"
                 />
                 {search && (
                   <Button
@@ -586,7 +587,7 @@ export function DesignerSidebar({
                     size="icon-xs"
                     onClick={() => setSearch('')}
                     aria-label={t('designer.sidebar.clearSearch')}
-                    className="absolute right-5 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    className="absolute right-4 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   >
                     <X size={13} aria-hidden="true" />
                   </Button>

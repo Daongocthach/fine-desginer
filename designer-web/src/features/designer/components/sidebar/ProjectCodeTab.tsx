@@ -1,5 +1,6 @@
+import { SidebarPanelTitle, SidebarAddButton } from '@/common/components/ui/sidebar-panel'
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronRight, FileCode2, Folder, Plus, Search } from 'lucide-react'
+import { ChevronRight, FileCode2, Folder, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
@@ -70,95 +71,95 @@ export function ProjectCodeTab({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto bg-background p-3 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))] text-foreground">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="truncate text-sm font-semibold">{t('designer.codeTab.title')}</h2>
-        <SimpleTooltip content={t('scripts.codeTab.addScript')}>
-          <span className="inline-flex">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('scripts.codeTab.addScript')}
-              disabled={!canEdit}
-              onClick={() => {
-                onCloseAsset?.()
-                setSelected(undefined)
-                setNewKind('SCRIPT')
-              }}
-            >
-              <Plus size={16} />
-            </Button>
-          </span>
-        </SimpleTooltip>
-      </div>
-      <Input
-        aria-label={t('designer.codeTab.searchLabel')}
-        placeholder={t('scripts.codeTab.searchPlaceholder')}
-        startIcon={<Search size={14} />}
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="h-8 pl-8 text-xs"
-      />
-      {query.isPending && <p role="status">{t('designer.codeTab.loading')}</p>}
-      {query.error && (
-        <Alert variant="destructive" className="rounded-md p-2.5">
-          <AlertDescription>
-            <p>{query.error.message}</p>
-            <Button variant="outline" size="xs" className="mt-2" onClick={() => void query.refetch()}>
-              {t('localization.retry')}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-      {openAssetId && query.data && !requested && (
-        <Alert variant="destructive" className="rounded-md p-2">
-          <AlertDescription>{t('designer.codeTab.linkedNotFound')}</AlertDescription>
-        </Alert>
-      )}
-      {query.data && hasScripts && (
-        <StartupScriptCard
-          projectId={projectId}
-          scripts={scripts}
-          canEdit={canEdit}
-          projectRunning={project.data?.status === 'RUNNING'}
+    <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
+      <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+        <SidebarPanelTitle>{t('designer.codeTab.title')}</SidebarPanelTitle>
+        <SidebarAddButton
+          label={t('scripts.codeTab.addScript')}
+          disabled={!canEdit}
+          onClick={() => {
+            onCloseAsset?.()
+            setSelected(undefined)
+            setNewKind('SCRIPT')
+          }}
         />
-      )}
-      <section aria-label={t('scripts.codeTab.scripts')} className="space-y-1">
-        {query.data && !hasScripts && <p className="text-xs text-muted-foreground">{t('designer.codeTab.empty')}</p>}
-        <FolderView folder={tree} depth={0} onOpen={open} onOpenUsage={openUsage} />
-      </section>
-      {legacyHtml.length > 0 && (
-        <details className="rounded-lg border border-border/70 p-2 text-xs">
-          <summary className="cursor-pointer font-semibold">
-            {t('scripts.codeTab.legacyHtml', { count: legacyHtml.length })}
-          </summary>
-          <ul className="space-y-1.5">
-            {legacyHtml.map((item) => (
-              <li key={item.id} className="flex items-center gap-1.5">
-                <Button variant="outline" size="xs" className="min-w-0 flex-1 justify-start" onClick={() => open(item)}>
-                  <FileCode2 size={13} className="text-warning" />
-                  <span className="truncate font-mono">{item.name}</span>
-                </Button>
-                <SimpleTooltip content={t('scripts.codeTab.moveIntoWidgetHint')}>
-                  <span className="inline-flex">
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      disabled={!item.usages.some((usage) => usage.screenId)}
-                      onClick={() => {
-                        const usage = item.usages.find((entry) => entry.screenId)
-                        if (usage) openUsage(usage)
-                      }}
-                    >
-                      {t('scripts.codeTab.moveIntoWidget')}
-                    </Button>
-                  </span>
-                </SimpleTooltip>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      </div>
+      <div className="shrink-0 px-3 pt-2.5 pb-2">
+        <Input
+          aria-label={t('designer.codeTab.searchLabel')}
+          placeholder={t('scripts.codeTab.searchPlaceholder')}
+          startIcon={<Search size={14} />}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pb-8">
+        {query.isPending && <p role="status">{t('designer.codeTab.loading')}</p>}
+        {query.error && (
+          <Alert variant="destructive" className="rounded-md p-2.5">
+            <AlertDescription>
+              <p>{query.error.message}</p>
+              <Button variant="outline" size="xs" className="mt-2" onClick={() => void query.refetch()}>
+                {t('localization.retry')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+        {openAssetId && query.data && !requested && (
+          <Alert variant="destructive" className="rounded-md p-2">
+            <AlertDescription>{t('designer.codeTab.linkedNotFound')}</AlertDescription>
+          </Alert>
+        )}
+        {query.data && hasScripts && (
+          <StartupScriptCard
+            projectId={projectId}
+            scripts={scripts}
+            canEdit={canEdit}
+            projectRunning={project.data?.status === 'RUNNING'}
+          />
+        )}
+        <section aria-label={t('scripts.codeTab.scripts')} className="space-y-1">
+          {query.data && !hasScripts && <p className="text-xs text-muted-foreground">{t('designer.codeTab.empty')}</p>}
+          <FolderView folder={tree} depth={0} onOpen={open} onOpenUsage={openUsage} />
+        </section>
+        {legacyHtml.length > 0 && (
+          <details className="rounded-lg border border-border/70 p-2 text-xs">
+            <summary className="cursor-pointer font-semibold">
+              {t('scripts.codeTab.legacyHtml', { count: legacyHtml.length })}
+            </summary>
+            <ul className="space-y-1.5">
+              {legacyHtml.map((item) => (
+                <li key={item.id} className="flex items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    className="min-w-0 flex-1 justify-start"
+                    onClick={() => open(item)}
+                  >
+                    <FileCode2 size={13} className="text-warning" />
+                    <span className="truncate font-mono">{item.name}</span>
+                  </Button>
+                  <SimpleTooltip content={t('scripts.codeTab.moveIntoWidgetHint')}>
+                    <span className="inline-flex">
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        disabled={!item.usages.some((usage) => usage.screenId)}
+                        onClick={() => {
+                          const usage = item.usages.find((entry) => entry.screenId)
+                          if (usage) openUsage(usage)
+                        }}
+                      >
+                        {t('scripts.codeTab.moveIntoWidget')}
+                      </Button>
+                    </span>
+                  </SimpleTooltip>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
       {(asset || newKind) && (
         <CodeEditorDialog
           key={asset?.id ?? newKind}

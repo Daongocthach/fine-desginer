@@ -1,3 +1,4 @@
+import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
 import { useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Maximize2, MoreVertical, Plus, Search, X } from 'lucide-react'
@@ -91,14 +92,16 @@ export function ProjectTemplatesTab({
 
   return (
     <div className="flex h-full flex-col bg-card">
-      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
-        <h2 className="text-base font-semibold text-foreground">{t('designer.templatesTab.title')}</h2>
-        <Badge variant="secondary" shape="pill" className="text-2xs text-muted-foreground tabular-nums">
-          {LAYOUT_TEMPLATES.length}
-        </Badge>
+      <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <SidebarPanelTitle>{t('designer.templatesTab.title')}</SidebarPanelTitle>
+          <Badge variant="secondary" shape="pill" size="sm" className="px-2 py-0.5 text-muted-foreground tabular-nums">
+            {LAYOUT_TEMPLATES.length}
+          </Badge>
+        </div>
       </div>
 
-      <div className="shrink-0 border-b border-border px-4 py-3">
+      <div className="shrink-0 px-3 pt-2.5 pb-2">
         <div className="relative">
           <Input
             value={search}
@@ -106,7 +109,7 @@ export function ProjectTemplatesTab({
             placeholder={t('designer.templatesTab.searchPlaceholder')}
             aria-label={t('designer.templatesTab.searchPlaceholder')}
             startIcon={<Search size={15} />}
-            className="pr-8 text-xs"
+            className="pr-8"
           />
           {search && (
             <Button
@@ -123,7 +126,7 @@ export function ProjectTemplatesTab({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 pb-8">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-2 pb-8">
         {groups.length === 0 ? (
           <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-2xs text-muted-foreground">
             {t('designer.templatesTab.noMatch')}
@@ -133,7 +136,7 @@ export function ProjectTemplatesTab({
             <section key={group.id} aria-label={group.title} className="space-y-2">
               <div
                 hidden={groups.length < 2}
-                className="sticky top-0 z-10 -mx-4 flex items-center gap-2 bg-card/90 px-4 py-1 text-xs font-semibold text-foreground backdrop-blur"
+                className="sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-card/90 px-3 py-1 text-xs font-semibold text-foreground backdrop-blur"
               >
                 <span>{group.title}</span>
                 <span className="ml-auto font-mono font-medium text-muted-foreground">{group.items.length}</span>

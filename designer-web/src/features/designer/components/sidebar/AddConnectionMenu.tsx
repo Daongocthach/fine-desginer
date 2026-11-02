@@ -28,12 +28,12 @@ export function AddConnectionMenu({ onSelect }: { onSelect: (protocol: Connectio
         <DropdownMenuTrigger asChild>
           <Button
             type="button"
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
-            className="size-7 text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground"
             aria-label={label}
           >
-            <Plus size={14} />
+            <Plus className="size-4" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
       </SimpleTooltip>

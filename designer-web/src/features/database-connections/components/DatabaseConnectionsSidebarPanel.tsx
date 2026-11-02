@@ -1,5 +1,6 @@
+import { SidebarPanelTitle, SidebarAddButton } from '@/common/components/ui/sidebar-panel'
 import { useState } from 'react'
-import { Plus, RefreshCw, Search, X } from 'lucide-react'
+import { RefreshCw, Search, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
@@ -37,9 +38,9 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
   return (
     <div className="flex h-full flex-col bg-background">
       {/* Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-3.5">
+      <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate text-sm font-semibold">{t('databaseConnections.title')}</h2>
+          <SidebarPanelTitle>{t('databaseConnections.title')}</SidebarPanelTitle>
           <Badge variant="secondary" shape="pill" size="sm" className="px-2 py-0.5 text-muted-foreground tabular-nums">
             {total}
           </Badge>
@@ -48,40 +49,32 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
           <SimpleTooltip content={t('databaseConnections.refresh')}>
             <Button
               type="button"
-              size="icon-xs"
+              size="icon-sm"
               variant="ghost"
               onClick={() => void query.refetch()}
               disabled={refreshing}
-              className="size-7 text-muted-foreground hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground"
               aria-label={t('databaseConnections.refresh')}
             >
               <RefreshCw size={13} className={cn(refreshing && 'animate-spin')} />
             </Button>
           </SimpleTooltip>
           {canManage && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setFormState({ connection: null })}
-              className="h-7 gap-1 px-2 text-xs"
-            >
-              <Plus className="size-3.5" />
-              <span>{t('databaseConnections.add')}</span>
-            </Button>
+            <SidebarAddButton label={t('databaseConnections.add')} onClick={() => setFormState({ connection: null })} />
           )}
         </div>
       </div>
 
       {/* Search */}
-      <div className="shrink-0 border-b border-border p-2.5">
+      <div className="shrink-0 px-3 pt-2.5 pb-2">
         <div className="relative">
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t('databaseConnections.searchPlaceholder')}
             aria-label={t('databaseConnections.sidebar.searchLabel')}
-            startIcon={<Search size={13} />}
-            className="h-8 pl-8 pr-8 text-xs"
+            startIcon={<Search size={14} className="text-muted-foreground" />}
+            className="pr-8"
           />
           {search && (
             <Button

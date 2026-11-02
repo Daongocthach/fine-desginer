@@ -4089,6 +4089,7 @@ export const vi = {
     backToProjects: 'Về danh sách dự án',
   },
   localization: {
+    editTranslations: 'Sửa bảng dịch',
     glossary: {
       title: 'Từ điển dự án',
       actions: 'Thao tác',

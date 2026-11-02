@@ -4099,6 +4099,7 @@ export const en: TranslationResource = {
     backToProjects: 'Back to projects',
   },
   localization: {
+    editTranslations: 'Edit translations',
     glossary: {
       title: 'Project glossary',
       actions: 'Actions',

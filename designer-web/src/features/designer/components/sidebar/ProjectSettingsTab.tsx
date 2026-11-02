@@ -1,3 +1,4 @@
+import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
@@ -75,8 +76,8 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
       onSubmit={(event) => void onSubmit(event)}
       noValidate
     >
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-        <h2 className="truncate text-sm font-semibold">{t('designer.projectSettings.title')}</h2>
+      <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+        <SidebarPanelTitle>{t('designer.projectSettings.title')}</SidebarPanelTitle>
       </div>
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">

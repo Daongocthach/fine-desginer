@@ -4035,6 +4035,7 @@ export const zh: TranslationResource = {
     backToProjects: '返回项目列表',
   },
   localization: {
+    editTranslations: '编辑翻译表',
     glossary: {
       title: '项目词典',
       actions: '操作',

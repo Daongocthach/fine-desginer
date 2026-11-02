@@ -33,6 +33,7 @@ import { ProjectDataTab } from './sidebar/ProjectDataTab'
 import { TagWatchPanel } from './sidebar/TagWatchPanel'
 import { ProjectCodeTab } from './sidebar/ProjectCodeTab'
 import { ProjectAlarmsTab } from './sidebar/ProjectAlarmsTab'
+import { ProjectLanguagesTab } from './sidebar/ProjectLanguagesTab'
 import { ProjectSettingsTab } from './sidebar/ProjectSettingsTab'
 
 import type { ProjectSidebarTab } from '../types/designer.types'
@@ -107,7 +108,6 @@ export function DesignerProjectSidebar({
   const [handledIntentKey, setHandledIntentKey] = useState<string | null>(null)
   if (panelIntent && handledIntentKey !== location.key) {
     setHandledIntentKey(location.key)
-    if (panelIntent === 'languages') setLocalizationOpen(true)
   }
 
   // The header navigation asks for a dialog the same way: open it once per request.
@@ -121,7 +121,7 @@ export function DesignerProjectSidebar({
     const intent = readProjectPanelIntent(location.state)
     if (!intent) return
     // The tag manager is a sidebar tab, not a dialog.
-    if (intent === 'tags' || intent === 'access') onShowTab?.(intent)
+    if (intent === 'tags' || intent === 'access' || intent === 'languages') onShowTab?.(intent)
     navigate(location.pathname + location.search, {
       replace: true,
       state: null,
@@ -266,7 +266,11 @@ export function DesignerProjectSidebar({
                 onClose={onClose}
               />
             ) : tab === 'languages' ? (
-              designerPanel
+              <ProjectLanguagesTab
+                projectId={projectId}
+                canEdit={Boolean(project && project.accessPermission !== 'VIEW') && !localizationWriteDisabled}
+                onEditTranslations={() => setLocalizationOpen(true)}
+              />
             ) : tab === 'settings' && project ? (
               <ProjectSettingsTab
                 project={project}

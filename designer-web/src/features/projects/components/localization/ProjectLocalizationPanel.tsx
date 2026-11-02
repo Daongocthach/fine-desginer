@@ -1,4 +1,4 @@
-import { useMemo, type MutableRefObject } from 'react'
+import { type MutableRefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Spinner } from '@/common/components/ui/spinner'
@@ -6,7 +6,6 @@ import { getErrorMessage } from '@/services/api'
 import { useProjectLanguageActions } from '../../hooks/useProjectLanguageActions'
 import { useProjectLanguages } from '../../hooks/useProjectLocalization'
 import type { ProjectLanguage } from '../../types'
-import { AddLanguageMenu } from './AddLanguageMenu'
 import { GlossaryPanel, type GlossaryFocusRequest } from './GlossaryPanel'
 
 const NO_LANGUAGES: ProjectLanguage[] = []
@@ -40,10 +39,6 @@ export function ProjectLocalizationPanel({
   const languagesQuery = useProjectLanguages(projectId)
   const languages = languagesQuery.data ?? NO_LANGUAGES
   const actions = useProjectLanguageActions(projectId, languages, canEdit)
-  const existingLocales = useMemo(
-    () => new Set(languages.map((language) => language.locale.toLowerCase())),
-    [languages],
-  )
 
   if (languagesQuery.isLoading) {
     return (
@@ -81,14 +76,6 @@ export function ProjectLocalizationPanel({
       focusRequest={focusRequest}
       onAttachKey={onAttachKey}
       attachDisabledReason={attachDisabledReason}
-      toolbarEnd={
-        <AddLanguageMenu
-          existingLocales={existingLocales}
-          disabled={!canEdit || actions.languagesPending}
-          pending={actions.languagesPending}
-          onAdd={actions.addLanguage}
-        />
-      }
       languagesPending={actions.languagesPending}
       onSetDefaultLanguage={(language) => void actions.setDefaultLanguage(language.locale, language.displayName)}
       onRemoveLanguage={(language) => void actions.removeLanguage(language.locale, language.displayName)}

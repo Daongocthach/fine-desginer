@@ -1,4 +1,5 @@
-import { ShieldCheck, X } from 'lucide-react'
+import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
+import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
@@ -24,11 +25,8 @@ export function ProjectRuntimeAccessPanel({ projectId, canManage, onClose }: Pro
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-5">
-        <h2 className="flex items-center gap-2 text-base font-semibold">
-          <ShieldCheck size={18} className="text-primary" aria-hidden="true" />
-          {t('runtime.access.title')}
-        </h2>
+      <header className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+        <SidebarPanelTitle>{t('runtime.access.title')}</SidebarPanelTitle>
         <SimpleTooltip content={t('common.close')}>
           <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('common.close')}>
             <X size={16} />
