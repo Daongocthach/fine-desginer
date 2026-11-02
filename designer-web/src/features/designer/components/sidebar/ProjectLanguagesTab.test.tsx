@@ -5,6 +5,15 @@ import { ProjectLanguagesTab } from './ProjectLanguagesTab'
 const { setDefaultLanguage } = vi.hoisted(() => ({ setDefaultLanguage: vi.fn() }))
 
 vi.mock('@/features/projects/hooks/useProjectLocalization', () => ({
+  useProjectGlossary: () => ({
+    data: [
+      { key: 'start', texts: { vi: 'Khởi động', en: 'Start' } },
+      { key: 'stop', texts: { vi: 'Dừng', en: '  ' } },
+      { key: 'pause', texts: { vi: '', en: 'Pause' } },
+      { key: 'ready', texts: { vi: 'Sẵn sàng' } },
+    ],
+    error: null,
+  }),
   useProjectLanguages: () => ({
     data: [
       { locale: 'vi', displayName: 'Tiếng Việt', isDefault: true },
@@ -24,6 +33,8 @@ describe('ProjectLanguagesTab', () => {
     render(<ProjectLanguagesTab projectId="project-1" canEdit onEditTranslations={onEditTranslations} />)
     expect(screen.getByText('Tiếng Việt')).toBeInTheDocument()
     expect(screen.getByText('English')).toBeInTheDocument()
+    expect(screen.getByText('3 từ')).toBeInTheDocument()
+    expect(screen.getByText('2 từ')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Tiếng Việt' })).toBeChecked()
     fireEvent.click(screen.getByRole('radio', { name: 'English' }))
     expect(setDefaultLanguage).toHaveBeenCalledWith('en', 'English')

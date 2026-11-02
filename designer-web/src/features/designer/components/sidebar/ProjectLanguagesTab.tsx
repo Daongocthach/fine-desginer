@@ -8,7 +8,7 @@ import { Button } from '@/common/components/ui/button'
 import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
 import { Spinner } from '@/common/components/ui/spinner'
 import { AddLanguageMenu } from '@/features/projects/components/localization/AddLanguageMenu'
-import { useProjectLanguages } from '@/features/projects/hooks/useProjectLocalization'
+import { useProjectGlossary, useProjectLanguages } from '@/features/projects/hooks/useProjectLocalization'
 import { useProjectLanguageActions } from '@/features/projects/hooks/useProjectLanguageActions'
 import { getErrorMessage } from '@/services/api'
 
@@ -21,6 +21,7 @@ interface ProjectLanguagesTabProps {
 export function ProjectLanguagesTab({ projectId, canEdit, onEditTranslations }: ProjectLanguagesTabProps) {
   const { t } = useTranslation()
   const query = useProjectLanguages(projectId)
+  const glossaryQuery = useProjectGlossary(projectId)
   const languages = query.data ?? []
   const actions = useProjectLanguageActions(projectId, languages, canEdit)
 
@@ -42,6 +43,16 @@ export function ProjectLanguagesTab({ projectId, canEdit, onEditTranslations }: 
         />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 pb-8">
+        {glossaryQuery.error && (
+          <div role="alert" className="mb-2 space-y-2">
+            <p className="text-destructive">
+              {getErrorMessage(glossaryQuery.error, t('localization.glossary.loadError'))}
+            </p>
+            <Button variant="outline" size="sm" onClick={() => void glossaryQuery.refetch()}>
+              {t('localization.retry')}
+            </Button>
+          </div>
+        )}
         {query.isLoading ? (
           <div role="status" className="flex items-center gap-2 text-muted-foreground">
             <Spinner />
@@ -75,7 +86,17 @@ export function ProjectLanguagesTab({ projectId, canEdit, onEditTranslations }: 
                 )}
               >
                 <RadioGroupItem value={language.locale} aria-label={language.displayName} />
-                <span className="min-w-0 flex-1 truncate text-xs font-medium">{language.displayName}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-medium">{language.displayName}</span>
+                  <span className="block text-2xs font-normal text-muted-foreground tabular-nums">
+                    {glossaryQuery.data
+                      ? t('localization.glossary.termCount', {
+                          count: glossaryQuery.data.filter((term) => Boolean(term.texts[language.locale]?.trim()))
+                            .length,
+                        })
+                      : '—'}
+                  </span>
+                </span>
                 <span className="text-2xs font-normal text-muted-foreground">{language.locale}</span>
                 {language.isDefault && (
                   <Badge variant="secondary" size="sm">
