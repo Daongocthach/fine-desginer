@@ -9,7 +9,7 @@ import { useProjectTags } from '@/features/tags/hooks'
 import { getErrorMessage } from '@/services/api'
 import { cn } from '@/utils/cn'
 import { useOpcUaBrowser } from '../hooks/useOpcUaBrowser'
-import { OPC_UA_NODE_VALUES_REFRESH_MS, useOpcUaNodeValues } from '../hooks/useOpcUaNodeValues'
+import { useOpcUaNodeValues } from '../hooks/useOpcUaNodeValues'
 import type { Datasource, OpcUaBrowseNode } from '../types'
 import { isImportableVariable, isVariableNode, ROOT_NODE_KEY, ROOT_OBJECTS_NODE } from '../utils/opc-ua.utils'
 import { CreateTagFromNodeButton } from './opc-ua/CreateTagFromNodeButton'
@@ -66,13 +66,12 @@ function OpcUaBrowser({
   )
   const rootLoading = browser.loadingNodeIds.has(ROOT_NODE_KEY)
 
-  // Values are read only for the variables on screen (reported by the virtualized
-  // tree), plus the selected one.
-  const [visibleIds, setVisibleIds] = useState<string[]>([])
-  const readIds = useMemo(() => {
-    const selectedId = isVariableNode(selectedNode) && selectedNode.readable !== false ? [selectedNode.nodeId] : []
-    return [...new Set([...selectedId, ...visibleIds])]
-  }, [selectedNode, visibleIds])
+  // Values are read only for the selected variable, when its details are open.
+  const showDetails = isVariableNode(selectedNode)
+  const readIds = useMemo(
+    () => (showDetails && selectedNode.readable !== false ? [selectedNode.nodeId] : []),
+    [selectedNode, showDetails],
+  )
   const nodeValues = useOpcUaNodeValues(projectId, datasource.id, readIds)
   const valueError = nodeValues.error ? getErrorMessage(nodeValues.error, t('ioBrowser.readError')) : undefined
 
@@ -136,7 +135,6 @@ function OpcUaBrowser({
             onToggleObjects={() => setObjectsExpanded((expanded) => !expanded)}
             selectedNodeId={selectedNode.nodeId}
             linkedNodeIds={linkedNodeIds}
-            values={nodeValues.values}
             renderNodeAction={(node) =>
               canCreateTag &&
               !tagsQuery.isPending &&
@@ -152,23 +150,17 @@ function OpcUaBrowser({
               ) : null
             }
             onSelect={setSelectedNode}
-            onVisibleVariablesChange={setVisibleIds}
           />
-          <div className="flex shrink-0 items-center gap-1.5 border-t border-border/70 px-5 py-2.5 text-2xs text-muted-foreground">
-            {!browser.error && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" />}
-            {nodeValues.transport === 'push'
-              ? t('ioBrowser.livePush')
-              : t('ioBrowser.liveRefresh', { seconds: OPC_UA_NODE_VALUES_REFRESH_MS / 1000 })}
-          </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto bg-background p-6">
-          <OpcUaNodeDetails
-            node={selectedNode}
-            showValue
-            value={nodeValues.values.get(selectedNode.nodeId)}
-            valueError={valueError}
-          />
+          {showDetails && (
+            <OpcUaNodeDetails
+              node={selectedNode}
+              value={nodeValues.values.get(selectedNode.nodeId)}
+              valueError={valueError}
+            />
+          )}
         </div>
       </div>
     </>

@@ -1,17 +1,12 @@
-import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { useVirtualRows } from '@/hooks'
 import { cn } from '@/utils/cn'
-import type { OpcUaBrowseNode, OpcUaNodeValue } from '../../types'
+import type { OpcUaBrowseNode } from '../../types'
 import { buildTreeRows, type OpcUaTreeData, type OpcUaTreeRow } from '../../utils/opc-ua-tree.utils'
-import {
-  formatNodeValue,
-  isVariableNode,
-  nodeDisplayName,
-  ROOT_NODE_KEY,
-  ROOT_OBJECTS_NODE,
-} from '../../utils/opc-ua.utils'
+import { nodeDisplayName, ROOT_NODE_KEY, ROOT_OBJECTS_NODE } from '../../utils/opc-ua.utils'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Spinner } from '@/common/components/ui/spinner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
@@ -30,11 +25,7 @@ interface OpcUaTreeProps {
   selectedNodeId?: string
   /** IDs of OPC UA nodes that already have a project tag. */
   linkedNodeIds: ReadonlySet<string>
-  /** Current values of variables, shown next to their name. */
-  values?: ReadonlyMap<string, OpcUaNodeValue>
   onSelect: (node: OpcUaBrowseNode) => void
-  /** Readable variables in (and near) the viewport, for reading their values. */
-  onVisibleVariablesChange?: (nodeIds: string[]) => void
   renderNodeAction?: (node: OpcUaBrowseNode) => ReactNode
   className?: string
 }
@@ -74,24 +65,6 @@ function ExpandButton({
   )
 }
 
-/** Value of a variable next to its name; the status code when the read was not good. */
-function ValueBadge({ entry }: { entry?: OpcUaNodeValue }) {
-  if (!entry) return null
-  const good = entry.quality.startsWith('Good')
-  return (
-    <SimpleTooltip content={good ? formatNodeValue(entry.value, 2_000) : entry.quality}>
-      <span
-        className={cn(
-          'ml-2 max-w-[45%] shrink-0 truncate font-mono text-2xs tabular-nums',
-          good ? 'text-foreground/80' : 'text-warning',
-        )}
-      >
-        {good ? formatNodeValue(entry.value, 40) : entry.quality}
-      </span>
-    </SimpleTooltip>
-  )
-}
-
 const indent = (depth: number) => 8 + depth * 16
 
 /**
@@ -106,10 +79,8 @@ export function OpcUaTree({
   onToggleObjects,
   selectedNodeId,
   linkedNodeIds,
-  values,
   onSelect,
   renderNodeAction,
-  onVisibleVariablesChange,
   className,
 }: OpcUaTreeProps) {
   const { t } = useTranslation()
@@ -141,17 +112,6 @@ export function OpcUaTree({
   useEffect(() => {
     if (pendingPages) for (const parentKey of pendingPages.split('\n')) loadMore(parentKey)
   }, [loadMore, pendingPages])
-
-  const visibleVariables = visibleRows
-    .flatMap((row) =>
-      row.kind === 'node' && isVariableNode(row.node) && row.node.readable !== false ? [row.node.nodeId] : [],
-    )
-    .join('\n')
-  const reportVisible = useCallback(
-    (ids: string) => onVisibleVariablesChange?.(ids ? ids.split('\n') : []),
-    [onVisibleVariablesChange],
-  )
-  useEffect(() => reportVisible(visibleVariables), [reportVisible, visibleVariables])
 
   const renderRow = (row: OpcUaTreeRow) => {
     if (row.kind === 'objects') {
@@ -242,14 +202,13 @@ export function OpcUaTree({
           <SimpleTooltip content={name}>
             <span className={cn('min-w-0 flex-1 truncate', selected ? 'text-primary' : 'text-foreground')}>{name}</span>
           </SimpleTooltip>
-          <ValueBadge entry={values?.get(node.nodeId)} />
           {renderNodeAction?.(node)}
           {linkedNodeIds.has(node.nodeId) && (
             <SimpleTooltip content={t('ioBrowser.linkedTagSuccess')}>
-              <span className="flex items-center gap-1 text-2xs font-medium text-success shrink-0 ml-auto pr-1">
-                <Check size={12} aria-hidden="true" />
-                <span className="sr-only">{t('ioBrowser.linkedTagSuccess')}</span>
-              </span>
+              <Badge variant="active" shape="pill" size="sm" className="ml-auto h-5 shrink-0 gap-1 px-2">
+                <Check className="size-3" aria-hidden="true" />
+                {t('ioBrowser.linkedTag')}
+              </Badge>
             </SimpleTooltip>
           )}
         </div>

@@ -111,23 +111,29 @@ beforeEach(() => {
 })
 
 describe('OpcUaBrowserDialog (read-only)', () => {
-  it('shows the values the connection returns, without a create-tag form', async () => {
+  it('reads a value only for the selected variable, without a create-tag form', async () => {
     renderWithProviders(
       <OpcUaBrowserDialog datasource={datasource} projectId="p1" canCreateTag={false} onClose={() => {}} />,
     )
     const tree = await screen.findByRole('tree')
-    await waitFor(() => expect(within(tree).getByText('21.5')).toBeInTheDocument())
-    expect(within(tree).getByText('BadNodeIdUnknown')).toBeInTheDocument()
-    // Pushed over the node value socket; nothing is polled over HTTP.
-    expect(fakeSocket.watched.at(-1)).toEqual(['ns=2;s=Running', 'ns=2;s=Temperature'])
-    expect(readOpcUaNodes).not.toHaveBeenCalled()
-    expect(screen.getByText('Giá trị được kết nối đẩy về ngay khi thay đổi.')).toBeInTheDocument()
+    await within(tree).findByText('Temperature')
+    // The Objects folder is selected: no details, nothing is read.
+    expect(screen.queryByText('Giá trị hiện tại')).not.toBeInTheDocument()
+    expect(within(tree).queryByText('21.5')).not.toBeInTheDocument()
+    expect(fakeSocket.watched.flat()).toEqual([])
 
     fireEvent.click(within(tree).getByText('Temperature'))
-    expect(screen.getByText('Giá trị hiện tại')).toBeInTheDocument()
+    expect(await screen.findByText('Giá trị hiện tại')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Giá trị')).toHaveTextContent('21.5'))
     expect(screen.getByText('Good')).toBeInTheDocument()
-    expect(screen.queryByText('Tạo tag dự án')).not.toBeInTheDocument()
+    expect(screen.getByText('DOUBLE')).toBeInTheDocument()
+    // Pushed over the node value socket; nothing is polled over HTTP.
+    expect(fakeSocket.watched.at(-1)).toEqual(['ns=2;s=Temperature'])
+    expect(readOpcUaNodes).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'Tạo tag' })).not.toBeInTheDocument()
+
+    fireEvent.click(within(tree).getByText('Load'))
+    expect(screen.queryByText('Giá trị hiện tại')).not.toBeInTheDocument()
   })
 
   it('polls over HTTP while the socket is unavailable', async () => {
@@ -136,16 +142,11 @@ describe('OpcUaBrowserDialog (read-only)', () => {
       <OpcUaBrowserDialog datasource={datasource} projectId="p1" canCreateTag={false} onClose={() => {}} />,
     )
     const tree = await screen.findByRole('tree')
+    fireEvent.click(await within(tree).findByText('Temperature'))
     await waitFor(() =>
-      expect(readOpcUaNodes).toHaveBeenCalledWith(
-        'p1',
-        'ds-1',
-        ['ns=2;s=Running', 'ns=2;s=Temperature'],
-        expect.anything(),
-      ),
+      expect(readOpcUaNodes).toHaveBeenCalledWith('p1', 'ds-1', ['ns=2;s=Temperature'], expect.anything()),
     )
-    await waitFor(() => expect(within(tree).getByText('21.5')).toBeInTheDocument())
-    expect(screen.getByText('Giá trị đọc trực tiếp từ kết nối, cập nhật mỗi 2 giây.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Giá trị')).toHaveTextContent('21.5'))
   })
 
   it('creates a tag from its row and keeps the details pane read-only', async () => {
@@ -153,10 +154,8 @@ describe('OpcUaBrowserDialog (read-only)', () => {
     const tree = await screen.findByRole('tree')
     const row = (await within(tree).findByText('Temperature')).closest('[role="treeitem"]') as HTMLElement
     const add = await within(row).findByRole('button', { name: 'Tạo tag' })
-    fireEvent.click(within(row).getByText('Temperature'))
-    expect(screen.queryByText('Tạo tag dự án')).not.toBeInTheDocument()
     fireEvent.click(add)
-    const form = await screen.findByRole('dialog', { name: 'Tạo tag dự án' })
+    const form = await screen.findByRole('dialog', { name: 'Tạo tag' })
     expect(within(form).getByLabelText('Tên tag')).toHaveValue('Temperature')
     fireEvent.click(within(form).getByRole('button', { name: 'Tạo tag' }))
     await waitFor(() =>
@@ -176,7 +175,7 @@ describe('OpcUaBrowserDialog (read-only)', () => {
     vi.mocked(listProjectTags).mockResolvedValue([{ datasourceId: 'ds-1', externalId: 'ns=2;s=Temperature' }] as never)
     renderWithProviders(<OpcUaBrowserDialog datasource={datasource} projectId="p1" canCreateTag onClose={() => {}} />)
     const tree = await screen.findByRole('tree')
-    await waitFor(() => expect(within(tree).getByText('Đã liên kết biến này thành tag dự án')).toBeInTheDocument())
+    await waitFor(() => expect(within(tree).getByText('Đã có tag')).toBeInTheDocument())
     const row = within(tree).getByText('Temperature').closest('[role="treeitem"]') as HTMLElement
     expect(within(row).queryByRole('button', { name: 'Tạo tag' })).not.toBeInTheDocument()
     const other = within(tree).getByText('Running').closest('[role="treeitem"]') as HTMLElement
@@ -212,8 +211,5 @@ describe('OpcUaBrowserDialog (read-only)', () => {
     // Row 213 exists only once the second page has arrived.
     await within(tree).findByText('Load.Tag210')
     expect(within(tree).getAllByRole('treeitem').length).toBeLessThan(60)
-    // Only the rows in view are watched.
-    await waitFor(() => expect(fakeSocket.watched.at(-1)?.some((id) => id.endsWith('Tag210'))).toBe(true))
-    expect(fakeSocket.watched.at(-1)!.length).toBeLessThan(60)
   })
 })

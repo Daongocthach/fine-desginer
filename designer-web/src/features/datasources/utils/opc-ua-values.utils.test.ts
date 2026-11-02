@@ -17,6 +17,7 @@ describe('formatNodeValue', () => {
     expect(formatNodeValue(null)).toBe('—')
     expect(formatNodeValue(42)).toBe('42')
     expect(formatNodeValue(0.1 + 0.2)).toBe('0.3')
+    expect(formatNodeValue(3.14159)).toBe('3.14')
     expect(formatNodeValue(true)).toBe('true')
     expect(formatNodeValue([1, 2])).toBe('[1,2]')
     expect(formatNodeValue('x'.repeat(100), 10)).toBe(`${'x'.repeat(9)}…`)
