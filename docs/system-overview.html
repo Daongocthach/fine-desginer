@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FINE Designer · Tổng quan hệ thống</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--fg:#09090b;--muted:#f4f4f5;--muted-fg:#71717a;--text:#3f3f46;--border:#e4e4e7;--accent:#2563eb;--accent-soft:#eff6ff;--radius:6px;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.6;color:var(--fg);background:var(--bg)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg)}
+header,main{max-width:1000px;margin:auto;padding:0 32px}header{padding-top:40px}
+h1{font-size:28px;font-weight:600;letter-spacing:-.8px;margin:8px 0}h2{font-size:20px;font-weight:600;letter-spacing:-.4px;margin:0 0 6px}h3{font-size:14px;font-weight:600;margin:20px 0 8px}
+p{margin:6px 0 14px;color:var(--text)}.muted{color:var(--muted-fg);font-size:13px}.eyebrow{font-size:13px;color:var(--muted-fg)}
+a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--muted-fg)}
+nav{display:flex;gap:20px;flex-wrap:wrap;margin-top:20px;border-bottom:1px solid var(--border)}nav a{padding:10px 0;text-decoration:none;color:var(--muted-fg);font-size:13px}nav a:hover{color:var(--fg)}
+section{margin:44px 0;scroll-margin-top:16px}main{padding-bottom:48px}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;background:var(--muted);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.table-wrap{overflow-x:auto;margin:10px 0}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--border)}th{color:var(--muted-fg);font-weight:500}th:first-child,td:first-child{padding-left:0}td{color:var(--text)}td strong{color:var(--fg);font-weight:600}
+.y{color:var(--accent);font-weight:600}.n{color:var(--muted-fg)}
+.diagram{border:1px solid var(--border);border-radius:var(--radius);padding:12px;margin:12px 0}.diagram svg{display:block;width:100%;height:auto}
+.diagram .box{fill:var(--bg);stroke:var(--border)}.diagram .hl{fill:var(--accent-soft);stroke:var(--accent)}.diagram .zone{fill:none;stroke:var(--muted-fg);stroke-dasharray:4 4}
+.diagram .t{fill:var(--fg);font-size:13px;font-weight:600}.diagram .s{fill:var(--muted-fg);font-size:11px}.diagram .ln{stroke:var(--muted-fg);fill:none}.diagram .mk{fill:var(--muted-fg)}
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:8px 0}ol.steps li{counter-increment:s;position:relative;padding:6px 0 6px 34px;color:var(--text)}ol.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:22px;height:22px;border-radius:50%;background:var(--muted);color:var(--fg);font-size:12px;font-weight:600;display:grid;place-items:center}ol.steps li strong{color:var(--fg)}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 6px}.flow span{border:1px solid var(--border);border-radius:var(--radius);padding:5px 10px;font-size:12px;color:var(--text);background:var(--bg)}.flow i{font-style:normal;color:var(--muted-fg)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.card{border:1px solid var(--border);border-radius:var(--radius);padding:16px}.card h3{margin-top:0}.card ul{margin:6px 0 0;padding-left:18px;color:var(--text);font-size:13px}.card li{margin:3px 0}
+footer{border-top:1px solid var(--border);padding-top:16px;color:var(--muted-fg);font-size:12px}
+@media(max-width:760px){header,main{padding:0 16px}header{padding-top:24px}h1{font-size:24px}.cards{grid-template-columns:1fr}nav{gap:14px}}
+@media print{nav{display:none}section{margin:24px 0}.card,.diagram{break-inside:avoid}}
+.step{margin:22px 0}.step h3{display:flex;align-items:center;gap:10px;margin:0 0 6px}.num{width:22px;height:22px;border-radius:50%;background:var(--muted);font-size:12px;display:grid;place-items:center;flex-shrink:0}.step>p{margin:4px 0 8px 32px}.step>.cmd,.step>.flow{margin-left:32px}
+.cmd{position:relative;margin:8px 0;border:1px solid var(--border);border-radius:var(--radius);background:#fff}.cmd pre{margin:0;padding:12px 80px 12px 14px;overflow-x:auto;line-height:1.7}.cmd code{background:none;padding:0;font-size:12.5px;color:var(--fg);white-space:pre;overflow-wrap:normal}.cmd button{position:absolute;top:8px;right:8px;height:28px;padding:0 10px;font:inherit;font-size:12px;font-weight:500;border:1px solid var(--border);border-radius:var(--radius);background:#fff;color:var(--fg);cursor:pointer}.cmd button:hover{background:var(--muted)}
+@media(max-width:760px){.step>p,.step>.cmd,.step>.flow{margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">FINE Designer · Cẩm nang bàn giao</div>
+  <h1>Tổng quan hệ thống</h1>
+  <p>Web SCADA/HMI: thiết kế màn hình, kết nối PLC, publish release, người vận hành dùng Runtime. Mỗi xưởng chạy một site độc lập trên LAN, offline (AI cần dịch vụ riêng).</p>
+  <nav>
+    <a href="#kien-truc">Kiến trúc</a><a href="#tinh-nang">Tính năng</a><a href="#phan-quyen">Phân quyền</a><a href="#trien-khai">Triển khai</a><a href="#api">API</a><a href="#design">Flow trang Design</a>
+  </nav>
+</header>
+<main>
+
+<section id="kien-truc">
+  <h2>1. Kiến trúc</h2>
+  <p>3 container Docker trên một máy chủ Linux tại xưởng. Trình duyệt chỉ nói chuyện với <code>web</code>; chỉ <code>server</code> kết nối PLC và database.</p>
+  <div class="diagram">
+    <svg viewBox="0 0 900 330" role="img" aria-label="Sơ đồ kiến trúc FINE Designer">
+      <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker></defs>
+      <rect class="box" x="10" y="120" width="160" height="80" rx="6"/>
+      <text class="t" x="90" y="152" text-anchor="middle">Trình duyệt</text>
+      <text class="s" x="90" y="172" text-anchor="middle">Designer · Runtime</text>
+      <rect class="zone" x="210" y="20" width="470" height="290" rx="8"/>
+      <text class="s" x="225" y="40">Máy chủ xưởng · Docker Compose</text>
+      <rect class="box" x="230" y="120" width="130" height="80" rx="6"/>
+      <text class="t" x="295" y="150" text-anchor="middle">web</text>
+      <text class="s" x="295" y="168" text-anchor="middle">nginx · React SPA</text>
+      <text class="s" x="295" y="184" text-anchor="middle">TLS, proxy /api</text>
+      <rect class="hl" x="395" y="105" width="140" height="110" rx="6"/>
+      <text class="t" x="465" y="135" text-anchor="middle">server</text>
+      <text class="s" x="465" y="153" text-anchor="middle">NestJS · REST + WS</text>
+      <text class="s" x="465" y="169" text-anchor="middle">collector, alarm</text>
+      <text class="s" x="465" y="185" text-anchor="middle">release build, AI agent</text>
+      <text class="s" x="465" y="201" text-anchor="middle">tag live trong RAM</text>
+      <rect class="box" x="395" y="245" width="140" height="52" rx="6"/>
+      <text class="t" x="465" y="267" text-anchor="middle">postgres 17</text>
+      <text class="s" x="465" y="284" text-anchor="middle">metadata · proj_&lt;id&gt;</text>
+      <rect class="box" x="560" y="245" width="105" height="52" rx="6"/>
+      <text class="t" x="612" y="267" text-anchor="middle">storage</text>
+      <text class="s" x="612" y="284" text-anchor="middle">uploads, release</text>
+      <rect class="box" x="720" y="60" width="170" height="80" rx="6"/>
+      <text class="t" x="805" y="90" text-anchor="middle">Mạng OT</text>
+      <text class="s" x="805" y="108" text-anchor="middle">OPC UA · Modbus</text>
+      <text class="s" x="805" y="124" text-anchor="middle">TCP / RTU</text>
+      <rect class="box" x="720" y="180" width="170" height="80" rx="6"/>
+      <text class="t" x="805" y="210" text-anchor="middle">Dịch vụ tùy chọn</text>
+      <text class="s" x="805" y="228" text-anchor="middle">MQTT broker · DB ngoài</text>
+      <text class="s" x="805" y="244" text-anchor="middle">AI gateway</text>
+      <path class="ln" d="M170 160H226" marker-end="url(#a)" marker-start="url(#a)"/>
+      <text class="s" x="198" y="150" text-anchor="middle">HTTPS</text>
+      <path class="ln" d="M360 160H391" marker-end="url(#a)" marker-start="url(#a)"/>
+      <path class="ln" d="M465 215V241" marker-end="url(#a)" marker-start="url(#a)"/>
+      <path class="ln" d="M535 200L590 241" marker-end="url(#a)" marker-start="url(#a)"/>
+      <path class="ln" d="M535 135L716 100" marker-end="url(#a)" marker-start="url(#a)"/>
+      <path class="ln" d="M535 180L716 220" marker-end="url(#a)" marker-start="url(#a)"/>
+    </svg>
+  </div>
+  <p class="muted">Dữ liệu: PostgreSQL (dự án, màn hình, tag, quyền, alarm, lịch sử, audit, tài khoản runtime trong schema <code>proj_&lt;id&gt;</code>) · RAM server (giá trị tag live, job AI, mất khi restart) · storage (ảnh, model 3D, release) · <code>.env</code> (secret, khóa mã hóa). Backup cần cả DB, storage và <code>.env</code>.</p>
+</section>
+
+<section id="tinh-nang">
+  <h2>2. Danh sách tính năng</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Nhóm</th><th>Làm được gì</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Dự án</strong></td><td>Tạo/sửa/xóa dự án, thành viên, ảnh đại diện, export/import gói dự án.</td></tr>
+      <tr><td><strong>Thiết kế màn hình</strong></td><td>Canvas kéo thả, layer, inspector, undo/redo, autosave, nhiều người sửa cùng lúc.</td></tr>
+      <tr><td><strong>Widget &amp; symbol</strong></td><td>Nút, đồng hồ, biểu đồ, bảng, symbol SCADA (bơm, van, bồn, ống), model 3D/CAD có binding chuyển động.</td></tr>
+      <tr><td><strong>Tag &amp; biến nội bộ</strong></td><td>Tag nối dữ liệu thiết bị với widget; biến nội bộ lưu giá trị trong DB; gắn tag hàng loạt.</td></tr>
+      <tr><td><strong>Kết nối thiết bị</strong></td><td>OPC UA (browse/đọc/ghi), Modbus TCP/RTU, MQTT; công cụ chẩn đoán kết nối.</td></tr>
+      <tr><td><strong>Database ngoài</strong></td><td>PostgreSQL / MySQL / SQL Server, truy vấn <code>SELECT</code> hiển thị lên bảng dữ liệu.</td></tr>
+      <tr><td><strong>Alarm, lịch sử, audit</strong></td><td>Cảnh báo theo tag, xác nhận alarm, lưu lịch sử giá trị, nhật ký thao tác.</td></tr>
+      <tr><td><strong>Sự kiện &amp; script</strong></td><td>Action khi click/thay đổi (ghi tag, mở màn hình…), code HTML/script dự án.</td></tr>
+      <tr><td><strong>Đa ngôn ngữ</strong></td><td>Từ điển dự án theo khóa <code>{t.khoa}</code>, dịch tay hoặc bằng AI, đổi ngôn ngữ khi chạy.</td></tr>
+      <tr><td><strong>Preview, release, Runtime</strong></td><td>Xem bản nháp; publish thành release bất biến; activate/rollback; Runtime có tài khoản và màn hình đăng nhập riêng.</td></tr>
+      <tr><td><strong>AI Agent</strong></td><td>Lệnh nhanh <code>/…</code> (không cần AI) và chat tự do để dựng/sửa màn hình, xem trước rồi mới áp dụng.</td></tr>
+      <tr><td><strong>MCP</strong></td><td>Cho Claude Code/VS Code thao tác thiết kế qua access token.</td></tr>
+      <tr><td><strong>Quản trị hệ thống</strong></td><td>Người dùng, vai trò, quyền hệ thống, kiểm tra sức khỏe, script cài/backup/nâng cấp site.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="phan-quyen">
+  <h2>3. Phân quyền</h2>
+  <p>Ba lớp độc lập. Quyền được kiểm tra ở server; giao diện chỉ ẩn/hiện theo cùng quy tắc.</p>
+
+  <h3>Lớp 1 · Vai trò hệ thống (tài khoản Designer)</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Vai trò</th><th>Ý nghĩa</th></tr></thead>
+    <tbody>
+      <tr><td><strong>ADMIN</strong></td><td>Toàn quyền, vào mọi dự án không cần là thành viên; quản lý người dùng, vai trò, thư viện widget.</td></tr>
+      <tr><td><strong>ENGINEER</strong></td><td>Có <code>designer.access</code> và <code>projects.create</code>: tạo dự án, sửa dự án được mời theo quyền dự án.</td></tr>
+      <tr><td><strong>OPERATOR</strong>, <strong>VIEWER</strong></td><td>Tài khoản chỉ đọc: dù được mời với quyền nào cũng chỉ còn <code>VIEW</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Quyền hệ thống khác: <code>users.view</code>, <code>users.manage</code>, <code>roles.manage</code>, <code>components.manage</code>, <code>components.publish</code>, <code>widgets.manage_catalog</code>. Vai trò tùy chỉnh thiếu <code>designer.access</code> cũng bị coi là chỉ đọc.</p>
+
+  <h3>Lớp 2 · Quyền trong dự án (thành viên)</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Việc</th><th>VIEW</th><th>EDIT</th><th>ADMIN</th></tr></thead>
+    <tbody>
+      <tr><td>Xem màn hình, tag, kết nối, alarm, preview</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+      <tr><td>Sửa màn hình, widget, tag, biến, code, bản dịch; dùng AI Agent</td><td class="n">–</td><td class="y">✓</td><td class="y">✓</td></tr>
+      <tr><td>Thêm/sửa kết nối PLC, ghi thử tag, xác nhận alarm</td><td class="n">–</td><td class="y">✓</td><td class="y">✓</td></tr>
+      <tr><td>Sửa/xóa dự án, quản lý thành viên</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td></tr>
+      <tr><td>Publish, activate/rollback, export release</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td></tr>
+      <tr><td>Cấu hình Runtime (role, tài khoản), kết nối DB ngoài, audit dự án</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Cờ <code>canManageMembers</code> cho thành viên (không phải tài khoản chỉ đọc) được mời thêm người mà không cần ADMIN; đổi quyền và xóa thành viên vẫn cần ADMIN.</p>
+
+  <h3>Lớp 3 · Tài khoản Runtime (người vận hành)</h3>
+  <p>Tách hẳn khỏi Designer: tài khoản riêng từng dự án (mã nhân viên, bộ phận, xưởng) trong schema <code>proj_&lt;id&gt;</code>. Role runtime có quyền <code>tags.write</code>, <code>alarms.ack</code>, <code>users.view</code>, <code>users.manage</code> và màn hình mở đầu. Màn hình/widget giới hạn theo role. Quy tắc role đi theo release (có hiệu lực sau publish); thay đổi tài khoản có hiệu lực ngay. Tài khoản Designer không đăng nhập được Runtime.</p>
+</section>
+
+<section id="trien-khai">
+  <h2>4. Triển khai</h2>
+  <p>Làm lần lượt từ trên xuống. Mỗi bước có lệnh sẵn, bấm <strong>Copy</strong> rồi dán vào terminal. Chữ trong <code>&lt;…&gt;</code> là chỗ cần thay.</p>
+
+  <div class="step">
+    <h3><span class="num">1</span>Đóng gói tại văn phòng</h3>
+    <p>Máy có Internet và Docker, chạy ở thư mục gốc repo. Kết quả nằm trong <code>deploy/site/out/</code>, chép file <code>.tar.gz</code> và <code>.sha256</code> vào USB.</p>
+    <div class="cmd"><button type="button">Copy</button><pre><code>deploy/site/scripts/package.sh --version 1.4.0 --platform linux/amd64</code></pre></div>
+    <p class="muted">Máy chủ xưởng là ARM thì đổi thành <code>linux/arm64</code>.</p>
+  </div>
+
+  <div class="step">
+    <h3><span class="num">2</span>Chuẩn bị máy chủ xưởng</h3>
+    <p>Linux, tối thiểu 4 GB RAM (8 GB nếu dùng file CAD), 40 GB ổ trống, đã cài Docker và Docker Compose. Kiểm tra nhanh:</p>
+    <div class="cmd"><button type="button">Copy</button><pre><code>docker --version &amp;&amp; docker compose version &amp;&amp; free -h &amp;&amp; df -h /</code></pre></div>
+  </div>
+
+  <div class="step">
+    <h3><span class="num">3</span>Cài đặt</h3>
+    <p>Script sẽ hỏi tên xưởng, IP truy cập, IP các PLC; tự tạo mật khẩu, chứng chỉ HTTPS và tài khoản quản trị đầu tiên.</p>
+    <div class="cmd"><button type="button">Copy</button><pre><code>sha256sum -c fine-designer-site-1.4.0-amd64.tar.gz.sha256
+tar -xzf fine-designer-site-1.4.0-amd64.tar.gz
+cd fine-designer-site-1.4.0-amd64
+sudo ./scripts/install.sh</code></pre></div>
+    <p class="muted">Xong thì mở trình duyệt vào <code>https://&lt;ip-máy-chủ&gt;</code> và đăng nhập bằng tài khoản vừa tạo.</p>
+  </div>
+
+  <div class="step">
+    <h3><span class="num">4</span>Kiểm tra kết nối PLC</h3>
+    <p>Thử đúng cổng của PLC (502 là Modbus, 4840 là OPC UA). Không dùng ping vì nhiều xưởng chặn ping.</p>
+    <div class="cmd"><button type="button">Copy</button><pre><code>sudo /opt/fine-designer/scripts/check-plc.sh &lt;ip-plc&gt; 502 4840</code></pre></div>
+  </div>
+
+  <div class="step">
+    <h3><span class="num">5</span>Đưa dự án vào và chạy</h3>
+    <p>Làm trên giao diện web, không cần lệnh:</p>
+    <div class="flow"><span>Import gói dự án</span><i>→</i><span>Sửa kết nối sang PLC của xưởng</span><i>→</i><span>Tạo tài khoản Runtime</span><i>→</i><span>Publish</span><i>→</i><span>Chuyển RUNNING</span></div>
+  </div>
+
+  <div class="step">
+    <h3><span class="num">6</span>Đặt lịch backup hằng đêm</h3>
+    <p>Backup lúc 2 giờ 15 sáng mỗi ngày. Nhớ chép thêm <code>/opt/fine-designer/.env</code> và thư mục <code>backups/</code> ra USB hoặc ổ khác.</p>
+    <div class="cmd"><button type="button">Copy</button><pre><code>echo '15 2 * * * root /opt/fine-designer/scripts/backup.sh &gt;&gt; /var/log/fine-backup.log 2&gt;&amp;1' | sudo tee /etc/cron.d/fine-backup</code></pre></div>
+  </div>
+
+  <div class="step">
+    <h3><span class="num">7</span>Gắn AI Agent (không bắt buộc)</h3>
+    <p>Cần một AI gateway trong mạng nội bộ (ví dụ 9Router). Không gắn thì các lệnh nhanh <code>/…</code> vẫn dùng được. Sửa 3 dòng trong file cấu hình rồi khởi động lại server:</p>
+    <div class="cmd"><button type="button">Copy</button><pre><code>cd /opt/fine-designer
+sudo nano .env
+# Sửa 3 dòng:
+#   AI_BASE_URL="http://&lt;ip-gateway&gt;:20128/v1"
+#   AI_API_KEY="&lt;key&gt;"
+#   AI_MODEL=""
+sudo docker compose up -d server</code></pre></div>
+    <p class="muted">Không ghi <code>127.0.0.1</code>: trong container địa chỉ đó là chính container. Kiểm tra bằng cách chat thử trong panel Trợ lý.</p>
+    <p>Muốn dùng Claude Code: vào <em>Cài đặt → Token truy cập (MCP)</em> tạo token, rồi chạy trên máy cá nhân:</p>
+    <div class="cmd"><button type="button">Copy</button><pre><code>claude mcp add --transport http fine-designer https://&lt;ip-máy-chủ&gt;/api/mcp --header "Authorization: Bearer &lt;TOKEN&gt;"</code></pre></div>
+  </div>
+
+  <h3>Lệnh hay dùng sau khi cài</h3>
+  <div class="cmd"><button type="button">Copy</button><pre><code>cd /opt/fine-designer
+sudo docker compose ps                          # xem trạng thái
+sudo docker compose logs -f --tail 200 server   # xem log
+sudo docker compose restart server web          # khởi động lại
+sudo ./scripts/backup.sh                        # backup ngay
+sudo ./scripts/restore.sh backups/&lt;tên-backup&gt;  # khôi phục
+sudo ./scripts/diagnostics.sh                   # gói chẩn đoán gửi hỗ trợ</code></pre></div>
+  <p class="muted">Nâng cấp: giải nén gói mới rồi chạy <code>sudo ./scripts/upgrade.sh</code> (tự backup, lỗi thì tự quay lại). Chi tiết: <a href="site-deployment.md">site-deployment.md</a>.</p>
+</section>
+
+<section id="api">
+  <h2>5. Các API</h2>
+  <p>Tất cả dưới <code>/api</code>, cần JWT trừ khi ghi “công khai”. Quyền dự án là mức tối thiểu cho thao tác đọc → ghi.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Nhóm</th><th>Đường dẫn</th><th>Quyền</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Xác thực</strong></td><td><code>auth</code> (login, refresh, logout, register)</td><td>Công khai</td></tr>
+      <tr><td><strong>Người dùng &amp; vai trò</strong></td><td><code>users</code>, <code>roles</code>, <code>permissions</code></td><td><code>users.manage</code> / <code>roles.manage</code></td></tr>
+      <tr><td><strong>Dự án</strong></td><td><code>projects</code>, <code>projects/:id/publish</code>, <code>project-imports</code></td><td>VIEW → ADMIN; tạo/import cần <code>projects.create</code></td></tr>
+      <tr><td><strong>Thành viên</strong></td><td><code>projects/:projectId/members</code></td><td>VIEW → ADMIN</td></tr>
+      <tr><td><strong>Màn hình, widget</strong></td><td><code>screens</code>, <code>widgets</code>, <code>projects/:projectId/event-handlers</code></td><td>VIEW → EDIT</td></tr>
+      <tr><td><strong>Tag, biến</strong></td><td><code>tags</code>, <code>projects/:projectId/{variables, tag-usages, tag-values}</code></td><td>VIEW → EDIT</td></tr>
+      <tr><td><strong>Kết nối thiết bị</strong></td><td><code>projects/:projectId/datasources</code></td><td>VIEW → EDIT + <code>designer.access</code></td></tr>
+      <tr><td><strong>DB ngoài</strong></td><td><code>projects/:projectId/database-connections</code></td><td>VIEW → ADMIN</td></tr>
+      <tr><td><strong>Code, symbol, đa ngôn ngữ</strong></td><td><code>projects/:projectId/{code, symbols, languages, glossary, translations}</code></td><td>VIEW → EDIT</td></tr>
+      <tr><td><strong>Asset, release</strong></td><td><code>projects/:projectId/{assets, components, releases}</code></td><td>VIEW → ADMIN (activate, export)</td></tr>
+      <tr><td><strong>Alarm, giám sát</strong></td><td><code>projects/:projectId/{alarms, monitoring, tag-history}</code>, audit</td><td>VIEW → EDIT (ack); audit ADMIN</td></tr>
+      <tr><td><strong>Quản trị Runtime</strong></td><td><code>projects/:projectId/runtime/{settings, roles, users}</code></td><td>VIEW → ADMIN</td></tr>
+      <tr><td><strong>Runtime (người vận hành)</strong></td><td><code>runtime/:projectId/{auth, access, accounts, tag-values}</code></td><td>Công khai + token runtime</td></tr>
+      <tr><td><strong>AI Agent</strong></td><td><code>designer-agent/screens/:id/{chat, conversations, apply}</code></td><td>VIEW → EDIT</td></tr>
+      <tr><td><strong>MCP</strong></td><td><code>mcp</code>, <code>mcp-drafts/screens</code>, <code>access-tokens</code></td><td>Access token; nháp cần EDIT</td></tr>
+      <tr><td><strong>Thư viện &amp; hệ thống</strong></td><td><code>widget-definitions</code>, <code>health</code></td><td><code>widgets.manage_catalog</code>; health công khai</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Realtime qua WebSocket: cộng tác màn hình và giá trị tag live. Danh sách đầy đủ từng endpoint: Swagger của server.</p>
+</section>
+
+<section id="design">
+  <h2>6. Flow ở trang Design</h2>
+  <div class="cards">
+    <div class="card">
+      <h3>Người tham gia &amp; cộng tác</h3>
+      <div class="flow"><span>ADMIN dự án mời</span><i>→</i><span>Gán VIEW/EDIT/ADMIN</span><i>→</i><span>Mở màn hình</span><i>→</i><span>Sửa cùng nhau</span></div>
+      <ul>
+        <li>Thấy ai đang mở, con trỏ và vùng chọn của họ (WebSocket).</li>
+        <li>Autosave có version; trùng sửa thì báo xung đột thay vì ghi đè.</li>
+        <li>VIEW chỉ xem; tài khoản OPERATOR/VIEWER luôn chỉ xem.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>AI Agent</h3>
+      <div class="flow"><span>Gõ lệnh / chat</span><i>→</i><span>Agent gọi công cụ</span><i>→</i><span>Xem trước đề xuất</span><i>→</i><span>Áp dụng</span></div>
+      <ul>
+        <li>Lệnh nhanh <code>/kiemtra</code>, <code>/gantag</code>, <code>/xep</code>… chạy không cần AI.</li>
+        <li>Chat chỉ gắn tag người dùng nêu tên, không tự đoán.</li>
+        <li>Tạo màn hình, gắn nút mở màn hình, dịch màn hình; không ghi PLC, không publish.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Dịch ngôn ngữ</h3>
+      <div class="flow"><span>Chọn ngôn ngữ dự án</span><i>→</i><span>Chữ thành <code>{t.khoa}</code></span><i>→</i><span>Dịch tay / AI</span><i>→</i><span>Publish</span></div>
+      <ul>
+        <li>Từ điển dự án lưu bản dịch theo khóa và ngôn ngữ.</li>
+        <li>Trạng thái: nguồn, AI, sửa tay, cũ (khi chữ gốc đổi).</li>
+        <li>Đổi ngôn ngữ xem trước ngay trên canvas; Runtime dùng bản đi kèm release.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Thiết kế → vận hành</h3>
+      <div class="flow"><span>Bản nháp</span><i>→</i><span>Preview</span><i>→</i><span>Publish</span><i>→</i><span>Activate</span><i>→</i><span>Runtime</span></div>
+      <ul>
+        <li>Publish (ADMIN) tạo snapshot bất biến, build nền; bản cũ vẫn chạy tới khi bản mới READY.</li>
+        <li>Activate một release cũ để rollback.</li>
+        <li>Publish không tự chuyển dự án sang RUNNING.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>Đối chiếu source ngày 31/10/2026. Khi tài liệu khác code, code là chuẩn. Đọc thêm: <a href="hmi-architecture.md">kiến trúc HMI</a> · <a href="designer-agent.md">designer agent</a> · <a href="releases-runtime.md">release &amp; runtime</a> · <a href="site-deployment.md">triển khai site</a> · <a href="../CODEMAP.md">CODEMAP</a></footer>
+</main>
+<script>
+document.querySelectorAll('.cmd button').forEach(function(b){b.addEventListener('click',function(){var t=b.parentElement.querySelector('code').innerText;var done=function(){b.textContent='Đã copy';setTimeout(function(){b.textContent='Copy'},1500)};if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done)}else{var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(e){}a.remove()}})});
+</script>
+</body>
+</html>

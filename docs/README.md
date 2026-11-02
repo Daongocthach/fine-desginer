@@ -22,6 +22,10 @@
 | Quan hệ và cascade                    | [ERD](../database/docs/erd.md)                                |
 | Server OPC UA thử nghiệm              | [Simulator README](../opcua-simulator/README.md)              |
 
+## Tổng quan cho người mới và triển khai xưởng
+
+Mở [cẩm nang HTML tổng hợp](system-overview.html): accordion các nhóm tính năng, sơ đồ FE–BE–PostgreSQL–Docker, vị trí lưu dữ liệu và checklist chuẩn bị/cài đặt/nghiệm thu/bàn giao xưởng mới. Trang chạy offline, có tìm kiếm và in/lưu PDF; checklist không lưu sau khi tải lại trang.
+
 ## Cách duy trì
 
 Ưu tiên source và config khi có mâu thuẫn. Đọc route/controller, DTO, service và consumer trước khi mô tả một tính năng là hoàn chỉnh. Phân biệt rõ UI đã nối API, API chỉ có ở backend, placeholder và đề xuất.
