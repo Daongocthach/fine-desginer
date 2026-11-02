@@ -52,6 +52,7 @@ const MAX_JOINT_TRIANGLES = 2_000_000;
  * memory, so large STEP/IGES assemblies come back without geometry. Those are
  * converted again by native OpenCASCADE (scripts/cad-to-glb.py, Python +
  * cascadio) when CAD_CONVERTER_PYTHON points to an interpreter that has it.
+ * Files from CAD_NATIVE_FIRST_MB on go to the native converter first.
  */
 @Injectable()
 export class ModelAssetsService {
@@ -59,6 +60,8 @@ export class ModelAssetsService {
   private readonly uploadRoot: string;
   /** Interpreter of the native fallback; empty disables it. */
   private readonly converterPython: string;
+  /** STEP/IGES files from this size (bytes) go to the native converter first. */
+  private readonly nativeFirstSize: number;
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -73,6 +76,13 @@ export class ModelAssetsService {
     this.converterPython = config
       .get<string>('CAD_CONVERTER_PYTHON', 'python3')
       .trim();
+    const nativeFirstMb = Number(
+      config.get<string>('CAD_NATIVE_FIRST_MB', '64'),
+    );
+    this.nativeFirstSize =
+      Number.isFinite(nativeFirstMb) && nativeFirstMb >= 0
+        ? nativeFirstMb * 1024 * 1024
+        : 64 * 1024 * 1024;
   }
 
   upload(
@@ -371,41 +381,63 @@ export class ModelAssetsService {
     quality: CadQuality,
     name: string,
   ): Promise<Uint8Array> {
+    const native = format === 'brep' ? '' : this.converterPython;
+    // Large files skip the WebAssembly try: it fails on them anyway, after minutes at its 2 GB cap.
+    if (native && content.byteLength >= this.nativeFirstSize) {
+      try {
+        return await this.runNativeConversion(native, content, format, quality);
+      } catch (error) {
+        if (!(error instanceof NativeConverterUnavailableError)) throw error;
+        return this.runWasmConversion(content, format, quality, name);
+      }
+    }
     try {
       return await this.runWasmConversion(content, format, quality, name);
     } catch (error) {
-      if (format === 'brep' || !this.converterPython) throw error;
-      const started = Date.now();
+      if (!native) throw error;
       try {
-        const glb = await convertCadNatively(
-          this.converterPython,
-          content,
-          format,
-          quality,
-          NATIVE_CONVERSION_TIMEOUT_MS,
-        );
-        if (!isValidMeshFile('glb', glb))
-          throw new Error('The native converter did not produce a GLB file');
-        this.logger.log(
-          `Converted ${format.toUpperCase()} with native OpenCASCADE in ${Date.now() - started} ms (WebAssembly converter failed)`,
-        );
-        return glb;
+        return await this.runNativeConversion(native, content, format, quality);
       } catch (nativeError) {
-        const detail =
-          nativeError instanceof Error
-            ? nativeError.message
-            : String(nativeError);
-        if (nativeError instanceof NativeConverterUnavailableError)
-          this.logger.warn(`Native CAD converter unavailable: ${detail}`);
-        else
-          this.logger.warn(
-            `Native CAD conversion failed after ${Date.now() - started} ms: ${detail}`,
-          );
         // The WebAssembly error stays the answer when the fallback is missing; otherwise the native one is more telling.
         throw nativeError instanceof NativeConverterUnavailableError
           ? error
-          : conversionError(detail);
+          : nativeError;
       }
+    }
+  }
+
+  /** Native OpenCASCADE conversion; throws NativeConverterUnavailableError when it is not installed. */
+  private async runNativeConversion(
+    python: string,
+    content: Uint8Array,
+    format: Exclude<CadFormat, 'brep'>,
+    quality: CadQuality,
+  ): Promise<Uint8Array> {
+    const started = Date.now();
+    try {
+      const glb = await convertCadNatively(
+        python,
+        content,
+        format,
+        quality,
+        NATIVE_CONVERSION_TIMEOUT_MS,
+      );
+      if (!isValidMeshFile('glb', glb))
+        throw new Error('The native converter did not produce a GLB file');
+      this.logger.log(
+        `Converted ${format.toUpperCase()} with native OpenCASCADE in ${Date.now() - started} ms`,
+      );
+      return glb;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      if (error instanceof NativeConverterUnavailableError) {
+        this.logger.warn(`Native CAD converter unavailable: ${detail}`);
+        throw error;
+      }
+      this.logger.warn(
+        `Native CAD conversion failed after ${Date.now() - started} ms: ${detail}`,
+      );
+      throw conversionError(detail);
     }
   }
 
