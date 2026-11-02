@@ -8,7 +8,7 @@ import {
   MIN_BLINK_PERIOD_MS,
   withPartStyle,
 } from '@/features/widgets/utils/model-3d.utils'
-import { ColorControl, InspectorHint, NumberControl } from './InspectorControls'
+import { ColorControl, NumberControl } from './InspectorControls'
 
 interface Model3DPartLookProps {
   part: Model3DPart
@@ -64,7 +64,6 @@ export function Model3DPartLook({ part, settings, onConfigChange }: Model3DPartL
         unit="ms"
         onChange={(blinkPeriodMs) => setStyle({ blinkPeriodMs })}
       />
-      <InspectorHint>{t('designer.model3d.look.hint')}</InspectorHint>
     </div>
   )
 }

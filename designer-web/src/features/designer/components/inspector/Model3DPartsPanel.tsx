@@ -142,7 +142,6 @@ export function Model3DPartsPanel({
 
   return (
     <div className="space-y-3">
-      <InspectorHint>{t('designer.model3d.canvas.hint')}</InspectorHint>
       <div className="flex flex-wrap gap-1">
         {VIEWS.map((view) => (
           <Button

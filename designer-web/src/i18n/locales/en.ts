@@ -795,7 +795,6 @@ export const en: TranslationResource = {
       name: 'Screen name',
       namePlaceholder: 'e.g. 005 - Motor monitoring',
       resolution: 'Resolution',
-      resolutionProjectHint: 'Screen size is configured in Project Settings.',
       resolutionGroups: {
         desktop: 'Desktop / HMI',
         tablet: 'Tablet',
@@ -806,9 +805,6 @@ export const en: TranslationResource = {
       background: 'Background color',
       backgroundPicker: 'Pick the screen background color',
       rootScreen: 'Set as root screen',
-      rootScreenHint:
-        'The first screen shown when the project runs. A project has only one root screen; choosing this one replaces the current root. Every screen can be a navigation target.',
-      rootScreenCurrentHint: "This is the project's root screen. To change it, set another screen as root.",
       saveError: 'Could not save the screen.',
       submitCreate: 'Create screen',
     },
@@ -1697,21 +1693,13 @@ export const en: TranslationResource = {
     templatesTab: {
       title: 'Layout templates',
       searchPlaceholder: 'Search layout templates',
-      hint: 'Click a template to preview it, or drag it straight onto the screen.',
       noMatch: 'No matching template.',
-      fullScreen: 'Full screen',
-      sections: 'Layout sections',
       pumpTank: 'Pump & Tank System',
       previewNamed: 'Preview {{name}}',
-      fullScreenInfo:
-        'The template covers the {{width}}×{{height}} screen and re-arranges itself when the screen size changes. It is added on top of the existing widgets.',
-      sectionInfo:
-        'The template goes into the selected container (or the middle of the screen) and follows that container’s layout.',
       insert: 'Insert into screen',
       groups: {
         frame: 'App frame',
       },
-      sampleNote: 'Previews use sample data; at runtime values show “—” until tags are bound.',
       sizeLabel: '{{width}} × {{height}} px',
       insertQuick: 'Insert',
       widgets: '{{count}} widgets',
@@ -1721,9 +1709,6 @@ export const en: TranslationResource = {
       headerSubtitle: 'FinePro Automation',
       connectionPlaceholder: 'Not bound',
       operator: 'Operator',
-      theme: 'Template theme',
-      light: 'Light',
-      dark: 'Dark',
       shellHint: 'Add your widgets to this content area.',
       items: {
         appHeader: {
@@ -4812,30 +4797,18 @@ export const en: TranslationResource = {
       saveFailed: 'Could not save the change.',
       settingsSaved: 'Sign-in settings saved.',
       settingsTitle: 'Sign-in',
-      settingsDescription:
-        "The project's sign-in screen. The runtime has its own accounts, separate from designer accounts.",
       openRuntime: 'Open runtime',
       loginScreen: 'Sign-in screen',
       noLoginScreen: 'None',
-      loginScreenHint:
-        'Anyone opens the runtime and sees the screens not restricted to roles. Viewers who are not signed in or may not open a screen are sent to this screen (your own design: "Sign-in field" inputs and a button with the Sign in action), then back to the screen they asked for. This screen must be open to every role.',
       allowRegister: 'Allow self-registration',
-      allowRegisterHint: 'Show a register button on the runtime sign-in screen.',
       requireApproval: 'Approve self-registered accounts',
-      requireApprovalHint: 'New accounts must be approved before they can sign in.',
       accessTokenTtl: 'Access token lifetime',
-      accessTokenTtlHint: 'Short-lived; renewed automatically while signed in.',
       refreshTokenTtl: 'Sign-in lifetime (refresh token)',
-      refreshTokenTtlHint: 'No new sign-in while it is valid; each use extends it.',
       minutes: 'min',
       days: 'days',
-      appliesOnPublish:
-        'Sign-in screen, roles and permissions apply to the runtime once published. Account changes apply at once.',
       defaultRole: 'Role of self-registered accounts',
       firstRole: 'First role in the list',
       rolesTitle: 'Roles',
-      rolesDescription:
-        'Each role has its own permissions and start screen. Show or hide screens and widgets per role in their properties.',
       roleName: 'Role name',
       roleCode: 'Role code',
       addRole: 'Add role',
@@ -4851,7 +4824,6 @@ export const en: TranslationResource = {
       permissionOf: '{{permission}}: {{name}}',
       systemRole: 'Default roles cannot be deleted.',
       usersTitle: 'Operator accounts',
-      usersDescription: 'Stored in the project’s own database; changes apply at once.',
       unknownRole: 'Unknown role',
       createdAt: 'Created {{date}}',
       history: 'Sign-in history of {{name}}',

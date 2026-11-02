@@ -56,11 +56,8 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
   const disabled = !canManage || update.isPending
   return (
     <section className="space-y-4 rounded-xl border border-border p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-semibold">{t('runtime.access.settingsTitle')}</h3>
-          <p className="text-xs text-muted-foreground">{t('runtime.access.settingsDescription')}</p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{t('runtime.access.settingsTitle')}</h3>
         <Button asChild variant="outline" size="sm" className="gap-1.5">
           <a href={paths.runtime(projectId)} target="_blank" rel="noreferrer">
             <ExternalLink size={14} aria-hidden="true" />
@@ -86,12 +83,10 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
           ))}
         </SelectContent>
       </Select>
-      <p className="text-xs leading-relaxed text-muted-foreground">{t('runtime.access.loginScreenHint')}</p>
 
       <SwitchRow
         id="runtime-allow-register"
         label={t('runtime.access.allowRegister')}
-        hint={t('runtime.access.allowRegisterHint')}
         checked={settings.allowRegister}
         disabled={disabled}
         onChange={(allowRegister) => save({ allowRegister })}
@@ -101,7 +96,6 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
           <SwitchRow
             id="runtime-require-approval"
             label={t('runtime.access.requireApproval')}
-            hint={t('runtime.access.requireApprovalHint')}
             checked={settings.requireApproval}
             disabled={disabled}
             onChange={(requireApproval) => save({ requireApproval })}
@@ -130,7 +124,6 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
         <TtlField
           key={`access:${settings.accessTokenTtlMinutes}`}
           label={t('runtime.access.accessTokenTtl')}
-          hint={t('runtime.access.accessTokenTtlHint')}
           unit={t('runtime.access.minutes')}
           range={RUNTIME_ACCESS_TOKEN_TTL_MINUTES}
           value={settings.accessTokenTtlMinutes}
@@ -140,7 +133,6 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
         <TtlField
           key={`refresh:${settings.refreshTokenTtlDays}`}
           label={t('runtime.access.refreshTokenTtl')}
-          hint={t('runtime.access.refreshTokenTtlHint')}
           unit={t('runtime.access.days')}
           range={RUNTIME_REFRESH_TOKEN_TTL_DAYS}
           value={settings.refreshTokenTtlDays}
@@ -148,9 +140,6 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
           onSave={(refreshTokenTtlDays) => save({ refreshTokenTtlDays })}
         />
       </div>
-      <p role="note" className="text-2xs leading-relaxed text-muted-foreground">
-        {t('runtime.access.appliesOnPublish')}
-      </p>
     </section>
   )
 }
@@ -158,26 +147,21 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
 function SwitchRow({
   id,
   label,
-  hint,
   checked,
   disabled,
   onChange,
 }: {
   id: string
   label: string
-  hint: string
   checked: boolean
   disabled: boolean
   onChange: (checked: boolean) => void
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <div>
-        <p id={id} className="text-sm font-medium">
-          {label}
-        </p>
-        <p className="text-xs text-muted-foreground">{hint}</p>
-      </div>
+      <p id={id} className="text-sm font-medium">
+        {label}
+      </p>
       <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-labelledby={id} />
     </div>
   )
@@ -186,7 +170,6 @@ function SwitchRow({
 /** Whole number within `range`, saved when the field loses focus. */
 function TtlField({
   label,
-  hint,
   unit,
   range,
   value,
@@ -194,7 +177,6 @@ function TtlField({
   onSave,
 }: {
   label: string
-  hint: string
   unit: string
   range: { min: number; max: number }
   value: number
@@ -210,7 +192,6 @@ function TtlField({
   return (
     <NumberInput
       label={label}
-      hint={hint}
       unit={unit}
       min={range.min}
       max={range.max}

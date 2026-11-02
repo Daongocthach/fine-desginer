@@ -16,7 +16,6 @@ import { projectSettingsSchema, type ProjectSettingsFormValues } from '@/feature
 import type { Project } from '@/features/projects/types'
 import { toProjectSettingsPayload, toProjectSettingsValues } from '@/features/projects/utils'
 import { getErrorMessage } from '@/services/api'
-import { EventHandlersPanel } from '../actions/EventHandlersPanel'
 import { ProjectResolutionTable } from './ProjectResolutionTable'
 
 export interface ProjectSettingsTabProps {
@@ -123,7 +122,6 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
                 </h3>
                 <span className="text-xs text-muted-foreground tabular-nums">{aspectRatio}:1</span>
               </div>
-              <p className="text-xs text-muted-foreground">{t('designer.projectSettings.resolutionHint')}</p>
             </div>
 
             <ProjectResolutionTable width={width} height={height} onSelect={applyPreset} />
@@ -156,14 +154,6 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
             {isSubmitting ? t('designer.projectSettings.savingAll') : t('designer.projectSettings.saveAll')}
           </Button>
         )}
-
-        {/* Saved on its own (not part of the settings form above). */}
-        <section aria-labelledby="project-events-title" className="space-y-3 border-t border-border pt-4">
-          <h3 id="project-events-title" className="text-xs font-semibold">
-            {t('scripts.handlers.projectTitle')}
-          </h3>
-          <EventHandlersPanel projectId={project.id} screenId={null} canEdit={project.accessPermission !== 'VIEW'} />
-        </section>
       </div>
     </form>
   )

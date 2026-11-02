@@ -41,9 +41,6 @@ export function InputDesign({ widget, onConfigChange, onChange, projectId, layou
               }
             />
           )}
-          {type === 'INPUT' && isAuthField && (
-            <p className="text-2xs leading-relaxed text-muted-foreground">{t('designer.inspector.authField.hint')}</p>
-          )}
           {type === 'INPUT' && !isAuthField && (
             <SegmentedControl
               label={t('designer.inspector.fields.inputType')}

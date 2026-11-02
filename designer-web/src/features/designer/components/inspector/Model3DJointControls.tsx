@@ -240,7 +240,6 @@ export function Model3DJointControls({
           </Button>
         )}
       </div>
-      <InspectorHint>{t('designer.model3d.joint.hint')}</InspectorHint>
     </div>
   )
 }

@@ -1,30 +1,17 @@
 import { useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Maximize2, Moon, MoreVertical, Plus, Search, Sun, X } from 'lucide-react'
-import { Alert, AlertDescription } from '@/common/components/ui/alert'
+import { Maximize2, MoreVertical, Plus, Search, X } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/common/components/ui/dropdown-menu'
 import { Input } from '@/common/components/ui/input'
-import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import {
   LAYOUT_TEMPLATE_GROUPS,
@@ -36,8 +23,10 @@ import {
   layoutTemplateSize,
 } from '../../constants/layout-templates.constants'
 import { DESIGNER_WIDGET_MIME, SYMBOL_PALETTE_TYPE } from '../../constants/palette.constants'
-import { cn } from '@/utils/cn'
 import { LayoutTemplatePreview } from '../LayoutTemplatePreview'
+
+/** Templates are inserted in their reference look (navy frame around white panels). */
+const TEMPLATE_THEME: LayoutTemplateTheme = 'light'
 
 interface ProjectTemplatesTabProps {
   screenWidth: number
@@ -59,9 +48,6 @@ export function ProjectTemplatesTab({
   disabled = false,
 }: ProjectTemplatesTabProps) {
   const { t } = useTranslation()
-  // Light is the reference look (navy frame around white panels); each card keeps its own choice.
-  const [themeChoices, setThemes] = useState<Partial<Record<LayoutTemplateKey, LayoutTemplateTheme>>>({})
-  const themeOf = (key: LayoutTemplateKey): LayoutTemplateTheme => themeChoices[key] ?? 'light'
   const [search, setSearch] = useState('')
   const [previewKey, setPreviewKey] = useState<LayoutTemplateKey | null>(null)
   const preview = LAYOUT_TEMPLATES.find((template) => template.key === previewKey) ?? null
@@ -90,7 +76,7 @@ export function ProjectTemplatesTab({
     const payload = JSON.stringify({
       type: SYMBOL_PALETTE_TYPE,
       label: t(`designer.templates.items.${template.key}.name`),
-      symbolId: `${TEMPLATE_SYMBOL_PREFIX}${template.key}:${themeOf(template.key)}`,
+      symbolId: `${TEMPLATE_SYMBOL_PREFIX}${template.key}:${TEMPLATE_THEME}`,
       defaultSize: sizeOf(template),
     })
     event.dataTransfer.setData(DESIGNER_WIDGET_MIME, payload)
@@ -99,39 +85,9 @@ export function ProjectTemplatesTab({
   }
 
   const insert = (key: LayoutTemplateKey) => {
-    onInsert(key, themeOf(key))
+    onInsert(key, TEMPLATE_THEME)
     setPreviewKey(null)
   }
-
-  const themeControl = (key: LayoutTemplateKey, compact = false) => (
-    <ToggleGroup
-      type="single"
-      size="xs"
-      value={themeOf(key)}
-      onValueChange={(value) => value && setThemes((current) => ({ ...current, [key]: value as LayoutTemplateTheme }))}
-      aria-label={t('designer.templates.theme')}
-      className="flex shrink-0 gap-0.5 rounded-lg border border-input bg-field p-0.5"
-    >
-      {(['light', 'dark'] as const).map((theme) => {
-        const Icon = theme === 'light' ? Sun : Moon
-        return (
-          <SimpleTooltip key={theme} content={t(`designer.templates.${theme}`)}>
-            <ToggleGroupItem
-              value={theme}
-              aria-label={t(`designer.templates.${theme}`)}
-              className={cn(
-                'gap-2 px-2.5 data-[state=on]:border data-[state=on]:border-border data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground',
-                compact && 'h-6 px-1.5',
-              )}
-            >
-              <Icon size={12} aria-hidden="true" />
-              {!compact && t(`designer.templates.${theme}`)}
-            </ToggleGroupItem>
-          </SimpleTooltip>
-        )
-      })}
-    </ToggleGroup>
-  )
 
   return (
     <div className="flex h-full flex-col bg-card">
@@ -165,7 +121,6 @@ export function ProjectTemplatesTab({
             </Button>
           )}
         </div>
-        <p className="mt-2 px-0.5 text-2xs leading-snug text-muted-foreground">{t('designer.templatesTab.hint')}</p>
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 pb-8">
@@ -217,61 +172,33 @@ export function ProjectTemplatesTab({
                               <Plus size={14} aria-hidden="true" />
                               {t('designer.templatesTab.insert')}
                             </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuLabel className="text-2xs text-muted-foreground">
-                              {t('designer.templates.theme')}
-                            </DropdownMenuLabel>
-                            <DropdownMenuRadioGroup
-                              value={themeOf(template.key)}
-                              onValueChange={(value) =>
-                                setThemes((current) => ({ ...current, [template.key]: value as LayoutTemplateTheme }))
-                              }
-                            >
-                              <DropdownMenuRadioItem value="light">
-                                {t('designer.templates.light')}
-                              </DropdownMenuRadioItem>
-                              <DropdownMenuRadioItem value="dark">{t('designer.templates.dark')}</DropdownMenuRadioItem>
-                            </DropdownMenuRadioGroup>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
                       {/* The live thumbnail contains widget buttons, so the card button is an overlay, not its parent. */}
-                      <div
-                        className={cn(
-                          'relative flex h-24 items-center overflow-hidden rounded-md px-2',
-                          themeOf(template.key) === 'dark' ? 'bg-black/90' : 'bg-muted',
-                        )}
-                      >
+                      <div className="relative flex h-36 items-center justify-center overflow-hidden rounded-md bg-muted px-2">
                         <LayoutTemplatePreview
                           templateKey={template.key}
-                          theme={themeOf(template.key)}
+                          theme={TEMPLATE_THEME}
                           size={size}
-                          maxHeight={84}
+                          maxHeight={132}
                         />
-                        <SimpleTooltip content={t(`designer.templates.items.${template.key}.description`)}>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            draggable={!disabled}
-                            disabled={disabled}
-                            onDragStart={(event) => handleDragStart(event, template)}
-                            onClick={() => setPreviewKey(template.key)}
-                            aria-label={t('designer.templatesTab.previewNamed', { name })}
-                            className="absolute inset-0 h-full w-full items-center justify-center rounded-none p-0 opacity-0 transition hover:bg-black/35 hover:opacity-100 focus-visible:bg-black/35 focus-visible:opacity-100"
-                          >
-                            <span className="flex items-center gap-1.5 rounded-full bg-card/95 px-3 py-1 text-2xs font-semibold text-foreground shadow">
-                              <Maximize2 size={12} aria-hidden="true" />
-                              {t('designer.templatesTab.previewNamed', { name: '' }).trim()}
-                            </span>
-                          </Button>
-                        </SimpleTooltip>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          draggable={!disabled}
+                          disabled={disabled}
+                          onDragStart={(event) => handleDragStart(event, template)}
+                          onClick={() => setPreviewKey(template.key)}
+                          aria-label={t('designer.templatesTab.previewNamed', { name })}
+                          className="absolute inset-0 h-full w-full items-end justify-end rounded-none p-2 hover:bg-black/10 focus-visible:bg-black/10"
+                        >
+                          <span className="flex items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-1 text-2xs font-semibold text-foreground shadow-sm">
+                            <Maximize2 size={12} aria-hidden="true" />
+                            {t('designer.templatesTab.previewNamed', { name: '' }).trim()}
+                          </span>
+                        </Button>
                       </div>
-                      <p className="mt-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground">
-                        {t(`designer.templates.items.${template.key}.description`)}
-                      </p>
-                      <p className="mt-1 text-2xs tabular-nums text-muted-foreground">
-                        {t('designer.templatesTab.sizeLabel', size)}
-                      </p>
                     </Card>
                   )
                 })}
@@ -282,39 +209,23 @@ export function ProjectTemplatesTab({
       </div>
 
       <Dialog open={Boolean(preview)} onOpenChange={(open) => !open && setPreviewKey(null)}>
-        <DialogContent className="flex max-h-[calc(100dvh-32px)] w-[min(1100px,calc(100vw-32px))] max-w-none flex-col gap-4">
+        <DialogContent
+          aria-describedby={undefined}
+          className="flex max-h-[calc(100dvh-32px)] w-[min(1600px,calc(100vw-32px))] max-w-none flex-col gap-4 sm:max-w-none"
+        >
           {preview && (
             <>
               <DialogHeader>
-                <div className="flex flex-wrap items-center gap-2">
-                  <DialogTitle>{t(`designer.templates.items.${preview.key}.name`)}</DialogTitle>
-                  <Badge variant="outline" size="sm">
-                    {preview.fullScreen ? t('designer.templatesTab.fullScreen') : t('designer.templatesTab.sections')}
-                  </Badge>
-                </div>
-                <DialogDescription>{t(`designer.templates.items.${preview.key}.description`)}</DialogDescription>
+                <DialogTitle>{t(`designer.templates.items.${preview.key}.name`)}</DialogTitle>
               </DialogHeader>
-              {themeControl(preview.key)}
-              <div className="min-h-0 overflow-auto rounded-lg bg-muted p-3">
+              <div className="flex min-h-0 justify-center overflow-auto rounded-lg bg-muted p-3">
                 <LayoutTemplatePreview
                   templateKey={preview.key}
-                  theme={themeOf(preview.key)}
+                  theme={TEMPLATE_THEME}
                   size={sizeOf(preview)}
-                  maxHeight={600}
+                  maxHeight={760}
                 />
               </div>
-              <Alert variant="warning" role="status" className="border-transparent px-3 py-2">
-                <AlertDescription className="flex items-start gap-2">
-                  <span className="mt-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
-                  {t('designer.templatesTab.sampleNote')}
-                </AlertDescription>
-              </Alert>
-              <p className="flex items-start gap-2 text-xs text-muted-foreground">
-                <Maximize2 size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-                {preview.fullScreen
-                  ? t('designer.templatesTab.fullScreenInfo', { width: screenWidth, height: screenHeight })
-                  : t('designer.templatesTab.sectionInfo')}
-              </p>
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setPreviewKey(null)}>
                   {t('common.cancel')}

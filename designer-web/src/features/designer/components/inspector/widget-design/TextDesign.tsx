@@ -24,11 +24,6 @@ export function TextDesign({ widget, widgets, onChange, onConfigChange, projectI
           ]}
           onChange={(textSource) => onConfigChange({ textSource: textSource === 'static' ? undefined : textSource })}
         />
-        {widget.config.textSource === 'authMessage' && (
-          <p className="text-2xs leading-relaxed text-muted-foreground">
-            {t('designer.properties.textSourceAuthMessageHint')}
-          </p>
-        )}
         {widget.config.textSource !== 'viewer' && widget.config.textSource !== 'authMessage' && (
           <TextTemplateField widget={widget} projectId={projectId} />
         )}

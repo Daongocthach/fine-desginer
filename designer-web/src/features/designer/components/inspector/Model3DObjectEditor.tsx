@@ -12,7 +12,7 @@ import type {
 } from '@/features/widgets/types'
 import { MODEL_3D_OBJECT_PROPERTIES, objectBindingProperty } from '@/features/widgets/utils/model-3d-objects.utils'
 import { InlineTagBinding } from './InlineTagBinding'
-import { ColorControl, InspectorHint, NumberControl, SegmentedControl, TextControl } from './InspectorControls'
+import { ColorControl, NumberControl, SegmentedControl, TextControl } from './InspectorControls'
 
 interface Model3DObjectEditorProps {
   widget: DesignerWidget
@@ -198,7 +198,6 @@ export function Model3DObjectEditor({
           onBindingsChange={onBindingsChange}
         />
       ))}
-      <InspectorHint>{t('designer.model3d.objects.hint')}</InspectorHint>
     </div>
   )
 }

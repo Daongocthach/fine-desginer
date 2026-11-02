@@ -13,7 +13,6 @@ import type { Model3DObject, Model3DObjectKind } from '@/features/widgets/types'
 import { objectSelectionKey } from '@/features/widgets/utils/model-3d-objects.utils'
 import { MODEL_FILE_ACCEPT } from '@/features/widgets/utils/model-3d.utils'
 import { cn } from '@/utils/cn'
-import { InspectorHint } from './InspectorControls'
 
 const KIND_ICONS: Record<Model3DObjectKind, ReactNode> = {
   box: <Box size={12} aria-hidden="true" />,
@@ -80,7 +79,7 @@ export function Model3DObjectsPanel({
           }}
         />
       </div>
-      {objects.length ? (
+      {objects.length > 0 && (
         <ul className="space-y-0.5">
           {objects.map((object) => {
             const key = objectSelectionKey(object.id)
@@ -105,8 +104,6 @@ export function Model3DObjectsPanel({
             )
           })}
         </ul>
-      ) : (
-        <InspectorHint>{t('designer.model3d.objects.empty')}</InspectorHint>
       )}
     </div>
   )

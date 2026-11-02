@@ -2,7 +2,7 @@ import { RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import type { Model3DSettings, Model3DUpAxis, WidgetConfig } from '@/features/widgets/types'
-import { InspectorHint, NumberControl, SegmentedControl } from './InspectorControls'
+import { NumberControl, SegmentedControl } from './InspectorControls'
 
 interface Props {
   settings: Model3DSettings
@@ -25,7 +25,6 @@ export function Model3DPlacementControls({ settings, onConfigChange }: Props) {
         options={(['X', 'Y', 'Z'] as const).map((value) => ({ value, label: value }))}
         onChange={(upAxis) => onConfigChange({ upAxis, camera: undefined })}
       />
-      <InspectorHint>{t('designer.model3d.orientationHint')}</InspectorHint>
       <div className="space-y-2">
         {(['X', 'Y', 'Z'] as const).map((axis, index) => (
           <NumberControl
@@ -48,7 +47,6 @@ export function Model3DPlacementControls({ settings, onConfigChange }: Props) {
       </div>
       <div className="space-y-2 border-t border-border pt-3">
         <p className="text-xs font-semibold">{t('designer.model3d.groundPosition')}</p>
-        <InspectorHint>{t('designer.model3d.groundHint')}</InspectorHint>
         {(['X', 'Y', 'Z'] as const).map((axis, index) => (
           <NumberControl
             key={axis}

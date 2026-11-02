@@ -63,10 +63,7 @@ export function RuntimeRolesSection({ projectId, roles, canManage }: RuntimeRole
   const disabled = !canManage || updateRole.isPending
   return (
     <section className="space-y-3 rounded-xl border border-border p-4">
-      <div>
-        <h3 className="text-sm font-semibold">{t('runtime.access.rolesTitle')}</h3>
-        <p className="text-xs text-muted-foreground">{t('runtime.access.rolesDescription')}</p>
-      </div>
+      <h3 className="text-sm font-semibold">{t('runtime.access.rolesTitle')}</h3>
       <div className="overflow-x-auto rounded-lg border border-border">
         <Table className="text-xs">
           <TableHeader>

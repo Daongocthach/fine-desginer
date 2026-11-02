@@ -23,7 +23,7 @@ import {
   withLabel,
 } from '@/features/widgets/utils/model-3d-labels.utils'
 import { InlineTagBinding } from './InlineTagBinding'
-import { ColorControl, InspectorHint, NumberControl, TextControl } from './InspectorControls'
+import { ColorControl, NumberControl, TextControl } from './InspectorControls'
 
 interface Model3DPartLabelsProps {
   widget: DesignerWidget
@@ -86,7 +86,6 @@ export function Model3DPartLabels({
         <Plus size={12} aria-hidden="true" />
         {t('designer.model3d.label.add')}
       </Button>
-      <InspectorHint>{t('designer.model3d.label.hint')}</InspectorHint>
     </div>
   )
 }

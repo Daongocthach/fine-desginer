@@ -151,7 +151,6 @@ export function Model3DDesign({
           )}
           <FormErrorAlert message={error} />
           <InspectorHint>{t('designer.model3d.formats')}</InspectorHint>
-          {settings.modelUrl && <InspectorHint>{t('designer.model3d.canvas.hint')}</InspectorHint>}
         </InspectorSection>
         <InspectorSection id="design.model3dDisplay" title={t('designer.model3d.sectionDisplay')}>
           <Model3DPlacementControls settings={settings} onConfigChange={onConfigChange} />

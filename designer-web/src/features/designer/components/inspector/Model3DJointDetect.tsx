@@ -5,7 +5,6 @@ import { Spinner } from '@/common/components/ui/spinner'
 import type { Model3DPart, Model3DSettings, WidgetConfig } from '@/features/widgets/types'
 import { siblingPartKeys } from '@/features/widgets/utils/model-3d.utils'
 import { useModel3DJointDetection } from '../../hooks/useModel3DJointDetection'
-import { InspectorHint } from './InspectorControls'
 
 interface Model3DJointDetectProps {
   projectId?: string
@@ -54,7 +53,6 @@ export function Model3DJointDetect({ projectId, part, tree, settings, onConfigCh
           </Button>
         )}
       </div>
-      <InspectorHint>{t('designer.model3d.joint.detectHint')}</InspectorHint>
     </div>
   )
 }

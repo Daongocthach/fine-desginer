@@ -4,7 +4,7 @@ import type { DesignerWidget, Model3DPart, Model3DSettings, WidgetAction, Widget
 import { normalizeEventName, partClickActions, actionPartKey } from '@/features/widgets/utils/event-actions.utils'
 import { MAX_TOOLTIP_LENGTH, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
 import { WidgetActionsPanel } from '../WidgetActionsPanel'
-import { InspectorHint, TextControl } from './InspectorControls'
+import { TextControl } from './InspectorControls'
 
 const PART_EVENTS = ['PART_CLICK'] as const
 
@@ -74,7 +74,6 @@ export function Model3DPartInteraction({
         onChange={changeActions}
         onOpenCode={onOpenCode}
       />
-      <InspectorHint>{t('designer.model3d.interaction.hint')}</InspectorHint>
     </div>
   )
 }

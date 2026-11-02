@@ -6,14 +6,7 @@ import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
 import { ColorInput } from '@/common/components/ui/color-input'
 import { Label } from '@/common/components/ui/label'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Textarea } from '@/common/components/ui/textarea'
@@ -40,7 +33,7 @@ interface ScreenFormDialogProps {
 export function ScreenFormDialog({ open, onOpenChange, screenToEdit, ...props }: ScreenFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg border-border bg-card p-6 text-foreground">
+      <DialogContent aria-describedby={undefined} className="max-w-lg border-border bg-card p-6 text-foreground">
         {open && (
           <ScreenForm
             key={screenToEdit?.id || 'new-screen'}
@@ -92,7 +85,6 @@ function ScreenForm({
         <DialogTitle className="text-lg font-bold tracking-tight text-foreground">
           {isEdit ? t('screens.form.editTitle') : t('screens.form.createTitle')}
         </DialogTitle>
-        <DialogDescription className="text-xs text-muted-foreground">{t('screens.form.description')}</DialogDescription>
       </DialogHeader>
 
       <FormErrorAlert message={errors.root?.server?.message} className="p-2.5 text-xs" />
@@ -111,12 +103,7 @@ function ScreenForm({
         name="resolutionName"
         render={({ field: { value, ref } }) => (
           <Select value={value} disabled>
-            <SelectTrigger
-              ref={ref}
-              disabled
-              hint={t('screens.form.resolutionProjectHint')}
-              label={t('screens.form.resolution')}
-            >
+            <SelectTrigger ref={ref} disabled label={t('screens.form.resolution')}>
               <SelectValue>{value}</SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -159,7 +146,7 @@ function ScreenForm({
         render={({ field: { value, onChange, ref } }) => (
           <Label
             className={cn(
-              'flex items-start gap-3 rounded-xl border border-border bg-card p-3 text-[length:inherit] font-normal text-inherit',
+              'flex items-center gap-3 rounded-xl border border-border bg-card p-3 text-[length:inherit] font-normal text-inherit',
               isCurrentRoot ? 'cursor-default' : 'cursor-pointer',
             )}
           >
@@ -168,14 +155,8 @@ function ScreenForm({
               checked={value}
               disabled={isCurrentRoot}
               onCheckedChange={(checked) => onChange(checked === true)}
-              className="mt-0.5"
             />
-            <span className="space-y-0.5">
-              <span className="block text-xs font-semibold text-foreground">{t('screens.form.rootScreen')}</span>
-              <span className="block text-2xs leading-relaxed text-muted-foreground">
-                {t(isCurrentRoot ? 'screens.form.rootScreenCurrentHint' : 'screens.form.rootScreenHint')}
-              </span>
-            </span>
+            <span className="text-xs font-semibold text-foreground">{t('screens.form.rootScreen')}</span>
           </Label>
         )}
       />

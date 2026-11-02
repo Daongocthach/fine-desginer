@@ -87,16 +87,13 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
 
   return (
     <section className="space-y-3 rounded-xl border border-border p-4">
-      <div>
-        <div className="flex items-center gap-2">
-          <h3 className="text-sm font-semibold">{t('runtime.access.usersTitle')}</h3>
-          {pending > 0 && (
-            <Badge variant="warning" size="sm">
-              {t('runtime.access.pendingCount', { count: pending })}
-            </Badge>
-          )}
-        </div>
-        <p className="text-xs text-muted-foreground">{t('runtime.access.usersDescription')}</p>
+      <div className="flex items-center gap-2">
+        <h3 className="text-sm font-semibold">{t('runtime.access.usersTitle')}</h3>
+        {pending > 0 && (
+          <Badge variant="warning" size="sm">
+            {t('runtime.access.pendingCount', { count: pending })}
+          </Badge>
+        )}
       </div>
       <CreateUserForm projectId={projectId} roles={roles} />
 

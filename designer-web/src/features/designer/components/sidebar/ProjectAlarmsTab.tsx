@@ -85,7 +85,6 @@ function AlarmsPanel({ projectId, canAcknowledge }: { projectId?: string; canAck
               <div>
                 <BellRing className="mx-auto mb-2" size={22} aria-hidden="true" />
                 <p>{query.isLoading ? t('designer.alarmsTab.loading') : t('widgets.serverAlarms.empty')}</p>
-                <p className="mt-1 text-2xs">{t('designer.alarmsTab.hint')}</p>
               </div>
             </div>
           ) : (

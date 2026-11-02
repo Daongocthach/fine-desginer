@@ -76,7 +76,6 @@ export function Model3DPartBindings({
               onConfigChange({ parts: withPartStyle(settings.parts, part.key, { motionTime }) })
             }
           />
-          <InspectorHint>{t('designer.model3d.binding.hint')}</InspectorHint>
         </>
       ) : (
         <InspectorHint>{t('designer.model3d.binding.tooDeep')}</InspectorHint>

@@ -122,7 +122,6 @@ export function WidgetActionsPanel({
           {t('designer.properties.loadScreensError')}
         </p>
       )}
-      <p className="text-2xs text-muted-foreground">{t('scripts.actions.runtimeOnlyHint')}</p>
     </section>
   )
 }

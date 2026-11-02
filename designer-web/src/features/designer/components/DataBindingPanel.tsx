@@ -309,9 +309,6 @@ export function DataBindingPanel({
             <Link2 size={15} aria-hidden="true" />
           </span>
           <p className="text-xs font-semibold text-foreground">{t('designer.binding.emptyTitle')}</p>
-          {!loading && tags.length === 0 && (
-            <p className="max-w-56 text-2xs leading-relaxed text-muted-foreground">{t('designer.binding.noTags')}</p>
-          )}
         </div>
       ) : pageEntries.length === 0 ? (
         <p className="py-4 text-center text-xs text-muted-foreground">{t('designer.properties.noMatchingTags')}</p>

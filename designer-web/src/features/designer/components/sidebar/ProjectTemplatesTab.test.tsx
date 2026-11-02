@@ -14,7 +14,7 @@ describe('ProjectTemplatesTab', () => {
     expect(onInsert).not.toHaveBeenCalled()
 
     const dialog = view.getByRole('dialog')
-    expect(within(dialog).getByText(/1920×1080/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: 'Menu trái' })).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Chèn vào màn hình' }))
     expect(onInsert).toHaveBeenCalledWith('leftSidebar', 'light')
     expect(view.queryByRole('dialog')).not.toBeInTheDocument()
@@ -27,20 +27,12 @@ describe('ProjectTemplatesTab', () => {
       view.getAllByRole('button', { name: /^Xem trước / }).map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Xem trước Header SCADA'])
   })
-  it('includes the selected theme in drag payloads and keeps each card independent', async () => {
+  it('drags templates in their light theme', () => {
     renderWithProviders(<ProjectTemplatesTab screenWidth={1280} screenHeight={720} onInsert={vi.fn()} />)
-    // Cards follow the gallery order: header, left menu, right menu; the theme is chosen in each card's menu.
-    const openMenu = (index: number) =>
-      fireEvent.keyDown(view.getAllByRole('button', { name: 'Thao tác' })[index], { key: 'Enter' })
-    openMenu(1)
-    fireEvent.click(await view.findByRole('menuitemradio', { name: 'Dark' }))
-    openMenu(0)
-    expect(await view.findByRole('menuitemradio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true')
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     const setData = vi.fn()
     fireEvent.dragStart(view.getByRole('button', { name: 'Xem trước Menu trái' }), {
       dataTransfer: { setData, effectAllowed: '' },
     })
-    expect(JSON.parse(setData.mock.calls[0][1]).symbolId).toBe('template:leftSidebar:dark')
+    expect(JSON.parse(setData.mock.calls[0][1]).symbolId).toBe('template:leftSidebar:light')
   })
 })
