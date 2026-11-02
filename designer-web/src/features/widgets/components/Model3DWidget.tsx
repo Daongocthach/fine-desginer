@@ -5,7 +5,7 @@ import { toast } from '@/common/components/ui/sonner'
 import { resolveApiAssetUrl } from '@/services/api'
 import { useModel3DPartInteraction } from '../hooks/useModel3DPartInteraction'
 import { selectionOf, useModel3DEditorStore } from '../stores/model-3d-editor.store'
-import type { Model3DPart, Model3DPick, WidgetComponentProps } from '../types'
+import type { Model3DCamera, Model3DPart, Model3DPick, WidgetComponentProps } from '../types'
 import type { Model3DViewportHandle } from './model-3d/Model3DViewport'
 import { labelBoundValues } from '../utils/model-3d-labels.utils'
 import { objectBoundValues, selectedObjectId } from '../utils/model-3d-objects.utils'
@@ -63,6 +63,11 @@ export function Model3DWidget({ widget, runtime, values, onPartClick }: WidgetCo
       if (!runtime) useModel3DEditorStore.getState().setTree(widgetId, tree)
     },
     [runtime, widgetId],
+  )
+  // The view the designer leaves after orbiting is the widget's saved camera.
+  const onCameraChange = useCallback(
+    (camera: Model3DCamera) => useModel3DEditorStore.getState().changeCamera(widgetId, camera),
+    [widgetId],
   )
   const onReady = useCallback(
     (handle: Model3DViewportHandle | null) => {
@@ -143,6 +148,7 @@ export function Model3DWidget({ widget, runtime, values, onPartClick }: WidgetCo
           onObjectChange={
             editing ? (id, change) => useModel3DEditorStore.getState().changeObject(widgetId, id, change) : undefined
           }
+          onCameraChange={editing ? onCameraChange : undefined}
           onPartsChange={onPartsChange}
           onReady={onReady}
         />

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { Model3DViewportHandle } from '../components/model-3d/Model3DViewport'
 import type { GizmoMode } from '../components/model-3d/model-3d-gizmo'
 import type {
+  Model3DCamera,
   Model3DJointTest,
   Model3DObject,
   Model3DPart,
@@ -33,9 +34,13 @@ interface Model3DEditorState {
   gizmoMode: GizmoMode
   /** Object moved with the gizmo on the canvas, applied by the Data tab (it owns the widget config). */
   pendingObjectChange: { widgetId: string; id: string; change: ObjectChange } | null
+  /** Camera left by orbiting a model on the canvas, saved by the canvas (it owns the widget config). */
+  pendingCamera: { widgetId: string; camera: Model3DCamera } | null
   setGizmoMode: (mode: GizmoMode) => void
   changeObject: (widgetId: string, id: string, change: ObjectChange) => void
   clearPendingObjectChange: () => void
+  changeCamera: (widgetId: string, camera: Model3DCamera) => void
+  clearPendingCamera: () => void
   setTree: (widgetId: string, tree: Model3DPart[]) => void
   setHandle: (widgetId: string, handle: Model3DViewportHandle | null) => void
   setInteractive: (widgetId: string | null) => void
@@ -63,9 +68,12 @@ export const useModel3DEditorStore = create<Model3DEditorState>()((set) => ({
   pendingPivot: null,
   gizmoMode: 'translate',
   pendingObjectChange: null,
+  pendingCamera: null,
   setGizmoMode: (gizmoMode) => set({ gizmoMode }),
   changeObject: (widgetId, id, change) => set({ pendingObjectChange: { widgetId, id, change } }),
   clearPendingObjectChange: () => set({ pendingObjectChange: null }),
+  changeCamera: (widgetId, camera) => set({ pendingCamera: { widgetId, camera } }),
+  clearPendingCamera: () => set({ pendingCamera: null }),
   setTree: (widgetId, tree) => set((state) => ({ trees: { ...state.trees, [widgetId]: tree } })),
   setHandle: (widgetId, handle) =>
     set((state) => {

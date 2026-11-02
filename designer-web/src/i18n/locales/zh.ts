@@ -995,6 +995,17 @@ export const zh: TranslationResource = {
         offset: '偏移 {{axis}}',
         hint: '标签位于零件顶部，始终面向观看者并随零件运动。将变量绑定到"数值"可显示实时值；在"文字颜色（变量）"中使用规则可按状态着色。偏移以模型单位计，Y 轴向上。',
       },
+      mock: {
+        title: '示例运动（无需变量）',
+        spin: '持续旋转',
+        angle: '来回摆动',
+        move: '来回平移',
+        from: '从',
+        to: '到',
+        period: '周期',
+        blink: '闪烁',
+        hint: '在画布、预览和运行时直接运行，用于演示，无需变量。同一属性绑定真实变量时以变量值为准。旋转和平移沿“关节”中设置的轴和中心。',
+      },
       look: {
         title: '外观：{{name}}',
         color: '零件颜色',
@@ -1082,8 +1093,6 @@ export const zh: TranslationResource = {
       dropReplaced: '已替换 {{name}} 的模型',
       viewer: {
         fit: '适应窗口',
-        saveView: '保存此视角',
-        viewSaved: '已保存默认视角',
         parts: '零件',
         partsEmpty: '模型没有零件',
         hidePart: '隐藏 {{name}}',

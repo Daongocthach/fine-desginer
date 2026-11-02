@@ -1007,6 +1007,17 @@ export const vi = {
         offset: 'Lệch {{axis}}',
         hint: 'Nhãn nằm trên đỉnh chi tiết, luôn quay về phía người xem và đi theo chuyển động của chi tiết. Gắn tag vào "Giá trị" để hiện giá trị trực tiếp; dùng quy tắc ở "Màu chữ (tag)" để đổi màu theo trạng thái. Lệch tính theo đơn vị mô hình, trục Y hướng lên.',
       },
+      mock: {
+        title: 'Chuyển động mẫu (không cần tag)',
+        spin: 'Quay liên tục',
+        angle: 'Xoay qua lại',
+        move: 'Tịnh tiến qua lại',
+        from: 'Từ',
+        to: 'Đến',
+        period: 'Chu kỳ',
+        blink: 'Nhấp nháy',
+        hint: 'Chạy ngay trên canvas, preview và runtime để demo, không cần tag. Khi chi tiết được gắn tag thật cho cùng thuộc tính, giá trị tag được ưu tiên. Xoay và tịnh tiến theo trục, tâm khớp ở mục Khớp.',
+      },
       look: {
         title: 'Hiển thị: {{name}}',
         color: 'Màu chi tiết',
@@ -1095,8 +1106,6 @@ export const vi = {
       dropReplaced: 'Đã thay mô hình của {{name}}',
       viewer: {
         fit: 'Vừa khung',
-        saveView: 'Lưu góc nhìn này',
-        viewSaved: 'Đã lưu góc nhìn mặc định',
         parts: 'Chi tiết',
         partsEmpty: 'Mô hình không có chi tiết nào',
         hidePart: 'Ẩn {{name}}',

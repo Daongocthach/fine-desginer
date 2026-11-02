@@ -1,8 +1,8 @@
-import { Maximize, RotateCcw, Save } from 'lucide-react'
+import { Maximize, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from '@/common/components/ui/sonner'
 import { Button } from '@/common/components/ui/button'
+import type { Model3DViewportHandle } from '@/features/widgets/components/model-3d/Model3DViewport'
 import { selectionOf, useModel3DEditorStore } from '@/features/widgets/stores/model-3d-editor.store'
 import type {
   DesignerWidget,
@@ -25,6 +25,7 @@ import { Model3DPartBindings } from './Model3DPartBindings'
 import { Model3DPartInteraction } from './Model3DPartInteraction'
 import { Model3DPartLabels } from './Model3DPartLabels'
 import { Model3DPartLook } from './Model3DPartLook'
+import { Model3DPartMock } from './Model3DPartMock'
 import { PartList } from './Model3DPartTree'
 
 const VIEWS: readonly Model3DView[] = ['iso', 'front', 'back', 'left', 'right', 'top']
@@ -126,10 +127,11 @@ export function Model3DPartsPanel({
     onConfigChange({ parts: withPartStyle(parts, pendingPivot.key, patch) })
   }, [clearPendingPivot, onConfigChange, partsKey, pendingPivot, widgetId])
 
-  const saveView = () => {
+  // Preset views and fit are saved at once, like an orbit on the canvas.
+  const moveCamera = (move: (viewport: Model3DViewportHandle) => void) => {
     if (!handle) return
+    move(handle)
     onConfigChange({ camera: handle.getCamera() })
-    toast.success(t('designer.model3d.viewer.viewSaved'))
   }
 
   if (!settings.modelUrl)
@@ -151,7 +153,7 @@ export function Model3DPartsPanel({
             variant="outline"
             className="h-6 px-2"
             disabled={!handle}
-            onClick={() => handle?.setView(view)}
+            onClick={() => moveCamera((camera) => camera.setView(view))}
           >
             {t(`designer.model3d.viewer.views.${view}`)}
           </Button>
@@ -162,14 +164,10 @@ export function Model3DPartsPanel({
           variant="outline"
           className="h-6 px-2"
           disabled={!handle}
-          onClick={() => handle?.fit()}
+          onClick={() => moveCamera((camera) => camera.fit())}
         >
           <Maximize size={12} aria-hidden="true" />
           {t('designer.model3d.viewer.fit')}
-        </Button>
-        <Button type="button" size="xs" className="h-6 px-2" disabled={!handle} onClick={saveView}>
-          <Save size={12} aria-hidden="true" />
-          {t('designer.model3d.viewer.saveView')}
         </Button>
       </div>
       <div className="rounded-lg border border-border">
@@ -208,6 +206,7 @@ export function Model3DPartsPanel({
       {selectedObject ? null : selectedPart ? (
         <div className="overflow-hidden rounded-lg border border-border [&>div:first-child]:border-t-0">
           <Model3DPartLook part={selectedPart} settings={settings} onConfigChange={onConfigChange} />
+          <Model3DPartMock part={selectedPart} settings={settings} onConfigChange={onConfigChange} />
           <Model3DJointControls
             key={`joint-${selectedPart.key}`}
             part={selectedPart}

@@ -1009,6 +1009,17 @@ export const en: TranslationResource = {
         offset: 'Offset {{axis}}',
         hint: 'The label sits on top of the part, faces the viewer and follows the part as it moves. Bind a tag to "Value" to show its live value; use rules on "Text colour (tag)" to colour it by state. Offsets are in model units, Y up.',
       },
+      mock: {
+        title: 'Sample motion (no tags)',
+        spin: 'Spin',
+        angle: 'Swing angle',
+        move: 'Travel back and forth',
+        from: 'From',
+        to: 'To',
+        period: 'Period',
+        blink: 'Blink',
+        hint: 'Runs on the canvas, in preview and at runtime for demos, without tags. A real tag bound to the same property wins. Turning and travel follow the axis and joint origin set under Joint.',
+      },
       look: {
         title: 'Look: {{name}}',
         color: 'Part colour',
@@ -1097,8 +1108,6 @@ export const en: TranslationResource = {
       dropReplaced: 'Replaced the model of {{name}}',
       viewer: {
         fit: 'Fit',
-        saveView: 'Save this view',
-        viewSaved: 'Default view saved',
         parts: 'Parts',
         partsEmpty: 'The model has no parts',
         hidePart: 'Hide {{name}}',

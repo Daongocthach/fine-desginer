@@ -59,8 +59,14 @@ export interface Model3DViewportProps {
   onReady?: (handle: Model3DViewportHandle | null) => void
 }
 
-/** Outcome of the last finished load; a different `url` than the current one means loading. */
-type LoadResult = { url: string; status: 'ready' } | { url: string; status: 'error'; message: string }
+/**
+ * Outcome of the last finished load; a different `url` or scene than the current one
+ * means loading (a new scene, e.g. leaving edit mode, loads the model again).
+ */
+type LoadResult = { scene: Model3DScene; url: string } & (
+  | { status: 'ready' }
+  | { status: 'error'; message: string }
+)
 
 /**
  * three.js view of a MODEL_3D widget: grid, axes and the model with the saved
@@ -135,9 +141,10 @@ export function Model3DViewport({
   useEffect(() => {
     mergeKeys.current = mergeStatic
   }, [mergeStatic])
-  const loadedUrl = result?.status === 'ready' && result.url === url ? url : undefined
-  const loading = Boolean(scene && url && result?.url !== url)
-  const failed = result?.status === 'error' && result.url === url
+  const current = result?.scene === scene && result?.url === url ? result : null
+  const loadedUrl = current?.status === 'ready' ? url : undefined
+  const loading = Boolean(scene && url && !current)
+  const failed = current?.status === 'error'
 
   useEffect(() => {
     if (!scene) return
@@ -152,12 +159,12 @@ export function Model3DViewport({
       .then((tree) => {
         if (!active) return
         if (mergeKeys.current) scene.mergeStatic(mergeKeys.current)
-        setResult({ url, status: 'ready' })
+        setResult({ scene, url, status: 'ready' })
         partsChanged(tree)
       })
       .catch((error: unknown) => {
         if (!active) return
-        setResult({ url, status: 'error', message: error instanceof Error ? error.message : String(error) })
+        setResult({ scene, url, status: 'error', message: error instanceof Error ? error.message : String(error) })
         partsChanged([])
       })
     return () => {

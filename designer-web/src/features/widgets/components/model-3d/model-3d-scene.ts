@@ -1,9 +1,7 @@
 import {
-  AxesHelper,
   Box3,
   BoxHelper,
   DirectionalLight,
-  GridHelper,
   Group,
   HemisphereLight,
   Mesh,
@@ -37,6 +35,7 @@ import type {
 } from '../../types'
 import { ModelRig } from './model-3d-joints'
 import { disposeObject, loadModelFile, materialsOf } from './model-3d-loaders'
+import { hasMockSwing, withMockValues } from '../../utils/model-3d-mock.utils'
 import { ObjectGizmo, type GizmoMode } from './model-3d-gizmo'
 import { ModelLabels } from './model-3d-labels'
 import { mergeStaticMeshes } from './model-3d-merge'
@@ -47,6 +46,7 @@ import { hasActivePartBelow } from '../../utils/model-3d.utils'
 import { applyLook, partLook, updateBlinking, type BlinkingMaterial } from './model-3d-looks'
 import { PartMotion } from './model-3d-motion'
 import { groundPosition, modelOrientation } from './model-3d-placement'
+import { gridObjects, niceSize } from './model-3d-grid'
 
 const VIEW_DIRECTIONS: Record<Model3DView, [number, number, number]> = {
   front: [0, 0, 1],
@@ -64,13 +64,6 @@ const EMPTY_SIZE = 2
 /** Whether the browser can draw WebGL 2 (old HMI panels and test DOMs cannot). */
 export function supportsWebGL(): boolean {
   return typeof window !== 'undefined' && typeof window.WebGL2RenderingContext !== 'undefined'
-}
-
-/** Rounds up to 1, 2 or 5 × 10^n, so the grid has whole-number cells. */
-function niceSize(value: number) {
-  const power = 10 ** Math.floor(Math.log10(value))
-  const step = [1, 2, 5, 10].find((candidate) => candidate * power >= value) ?? 10
-  return step * power
 }
 
 export interface Model3DSceneOptions {
@@ -143,6 +136,8 @@ export class Model3DScene {
   private gridOffset: Model3DSettings['gridOffset'] = [0, 0, 0]
   private wireframe = false
   private autoRotate = false
+  /** The user stopped orbiting; the camera is reported once damping settles. */
+  private cameraSettling = false
   private frame = 0
   private loadToken = 0
   private disposed = false
@@ -180,7 +175,13 @@ export class Model3DScene {
       controls.dampingFactor = 0.12
       controls.screenSpacePanning = true
       controls.addEventListener('change', () => this.requestRender())
-      controls.addEventListener('end', () => options.onCameraChange?.(this.getCamera()))
+      // Damping keeps moving the camera after the input ends: reported now (the
+      // editor may close at once) and again where it settles.
+      controls.addEventListener('end', () => {
+        options.onCameraChange?.(this.getCamera())
+        this.cameraSettling = true
+        this.requestRender()
+      })
       this.controls = controls
     }
     if (options.interactive && options.onObjectChange)
@@ -332,13 +333,14 @@ export class Model3DScene {
     this.model.traverse((object) => {
       object.visible = true
     })
-    const keys = [...new Set([...Object.keys(this.staticParts), ...Object.keys(this.boundParts)])].sort(
+    const values = this.partValues()
+    const keys = [...new Set([...Object.keys(this.staticParts), ...Object.keys(values)])].sort(
       (a, b) => a.split('/').length - b.split('/').length,
     )
     for (const key of keys) {
       const object = this.rig.object(key)
       if (!object) continue
-      const bound = this.boundParts[key] ?? {}
+      const bound = values[key] ?? {}
       const visible = bound.visible ?? this.staticParts[key]?.visible
       if (visible === false) object.visible = false
       const look = partLook(this.staticParts[key], bound)
@@ -350,9 +352,13 @@ export class Model3DScene {
 
   /** Poses the driven parts after `delta` seconds (see `PartMotion`). */
   private applyMotion(delta: number) {
-    this.moving = this.motion.update(this.boundParts, this.staticParts, this.modelSize, delta)
+    const moving = this.motion.update(this.partValues(), this.staticParts, this.modelSize, delta)
+    this.moving = moving || hasMockSwing(this.staticParts)
     this.requestRender()
   }
+
+  /** Bound values over the parts' tag-free sample motion at this moment. */
+  private partValues = () => withMockValues(this.staticParts, this.boundParts, performance.now() / 1000)
 
   /** Outlines one part (designer part list); `null` clears it. */
   setHighlight(key: string | null) {
@@ -532,13 +538,7 @@ export class Model3DScene {
   private buildGrid(size: number) {
     this.grid.children.forEach((child) => disposeObject(child))
     this.grid.clear()
-    const grid = new GridHelper(size, 20, 0x64748b, 0x94a3b8)
-    const gridMaterial = grid.material as Material
-    gridMaterial.transparent = true
-    gridMaterial.opacity = 0.45
-    const axes = new AxesHelper(size / 10)
-    axes.position.y = size / 2000
-    this.grid.add(grid, axes)
+    this.grid.add(...gridObjects(size))
   }
 
   private fitDistance() {
@@ -579,6 +579,10 @@ export class Model3DScene {
     // Damping and auto-rotate keep moving after the input stops.
     const moving = this.controls?.update() ?? false
     if (this.controls) this.target.copy(this.controls.target)
+    if (this.cameraSettling && !moving) {
+      this.cameraSettling = false
+      this.options.onCameraChange?.(this.getCamera())
+    }
     const now = performance.now()
     const animating = this.moving
     // Frame gaps (hidden tab) are capped so a part does not jump.

@@ -63,6 +63,16 @@ export function useCanvasEditState(
     return () => useModel3DEditorStore.getState().setInteractive(null)
   }, [editedModelId])
 
+  // Orbiting a 3D model on the canvas saves the view it ends on (no separate save step).
+  const pendingCamera = useModel3DEditorStore((state) => state.pendingCamera)
+  useEffect(() => {
+    if (!pendingCamera) return
+    useModel3DEditorStore.getState().clearPendingCamera()
+    const widget = widgets.find((item) => item.id === pendingCamera.widgetId)
+    if (!widget || JSON.stringify(widget.config.camera) === JSON.stringify(pendingCamera.camera)) return
+    actions.updateWidgetConfig(widget.id, { camera: pendingCamera.camera })
+  }, [actions, pendingCamera, widgets])
+
   useEffect(() => {
     if (!contextMenu) return
     const close = () => setContextMenu(null)
