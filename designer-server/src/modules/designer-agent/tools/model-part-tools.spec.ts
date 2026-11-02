@@ -370,4 +370,65 @@ describe('model part tools', () => {
       ),
     ).rejects.toThrow('simulation chỉ dùng cho kết nối SIMULATOR');
   });
+
+  describe('mock_model_parts', () => {
+    it('writes tag-free sample motion without creating tags', async () => {
+      const { draft, tools } = setup();
+      await runTool(
+        'mock_model_parts',
+        {
+          widgetId: 'm3d',
+          parts: [
+            { part: 'Motor M1', spin: 180 },
+            {
+              part: '0/2',
+              angle: { max: 90, period: 4 },
+              axis: 'x',
+              blink: true,
+            },
+          ],
+        },
+        tools,
+      );
+      expect(draft.widget('m3d').config?.parts).toEqual({
+        '0/0': { mock: { spin: 180 } },
+        '0/2': {
+          axis: 'x',
+          mock: { angle: { min: 0, max: 90, period: 4 }, blink: true },
+        },
+      });
+      expect(draft.widget('m3d').bindings).toEqual([]);
+    });
+
+    it('clears sample motion and rejects bad items as a whole', async () => {
+      const { draft, tools } = setup();
+      await runTool(
+        'mock_model_parts',
+        { widgetId: 'm3d', parts: [{ part: 'Fan', spin: 90 }] },
+        tools,
+      );
+      await expect(
+        runTool(
+          'mock_model_parts',
+          {
+            widgetId: 'm3d',
+            parts: [
+              { part: 'Fan', clear: true },
+              { part: 'Motor M1', move: { min: 5, max: 5, period: 2 } },
+            ],
+          },
+          tools,
+        ),
+      ).rejects.toThrow('parts[1]');
+      expect(draft.widget('m3d').config?.parts).toEqual({
+        '0/1': { mock: { spin: 90 } },
+      });
+      await runTool(
+        'mock_model_parts',
+        { widgetId: 'm3d', parts: [{ part: 'Fan', clear: true }] },
+        tools,
+      );
+      expect(draft.widget('m3d').config?.parts).toEqual({});
+    });
+  });
 });
