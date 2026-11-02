@@ -3,7 +3,14 @@ export type {
   AiHealthResponse,
   AiModel,
   BackendHealthResponse,
+  DatabaseHealthInfo,
   HealthCheckResult,
+  SystemCpuInfo,
+  SystemMemoryInfo,
+  SystemPlatformInfo,
+  SystemResourceInfo,
+  SystemStorageInfo,
+  SystemUptimeInfo,
 } from './health.types'
 export type {
   AuditActionCategory,

@@ -1,11 +1,15 @@
 import { HealthController } from './health.controller';
 
 describe('HealthController', () => {
-  it('reports the service as healthy', () => {
-    expect(new HealthController().check()).toEqual({
+  it('reports the service as healthy', async () => {
+    const res = await new HealthController().check();
+    expect(res).toMatchObject({
       status: 'ok',
       service: 'fine-designer-server',
+      database: { status: 'down' },
     });
+    expect(res.system).toBeDefined();
+    expect(res.system.memory.systemTotalBytes).toBeGreaterThan(0);
   });
 
   it('checks 9Router AI connection status', async () => {

@@ -5,6 +5,8 @@ import { Button } from '@/common/components/ui/button'
 import { useAiHealth, useBackendHealth } from '@/features/system/hooks'
 import { HealthOverviewBanner } from '@/features/system/components/health/HealthOverviewBanner'
 import { HealthServicesTable } from '@/features/system/components/health/HealthServicesTable'
+import { SystemResourcesGrid } from '@/features/system/components/health/SystemResourcesGrid'
+import { formatBytes, formatUptimeCompact } from '@/features/system/utils'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 
 const OK_DOT = 'bg-success'
@@ -49,6 +51,8 @@ export default function SystemHealthPage() {
             latencyMs={health?.latencyMs}
           />
 
+          <SystemResourcesGrid system={health?.system} />
+
           <HealthServicesTable
             rows={[
               {
@@ -68,7 +72,23 @@ export default function SystemHealthPage() {
                 },
                 endpoint: '/api/health',
                 latency: formatLatency(health?.latencyMs),
-                details: [{ label: t('systemHealth.cards.service'), value: health?.service || '--' }],
+                details: [
+                  { label: t('systemHealth.cards.service'), value: health?.service || '--' },
+                  ...(health?.system
+                    ? [
+                        {
+                          label: t('systemHealth.cards.ram'),
+                          value: `${formatBytes(health.system.memory.systemUsedBytes)} / ${formatBytes(health.system.memory.systemTotalBytes)} (${health.system.memory.systemUsagePercent}%)`,
+                          title: `Heap: ${formatBytes(health.system.memory.processHeapUsedBytes)} / ${formatBytes(health.system.memory.processHeapTotalBytes)}, RSS: ${formatBytes(health.system.memory.processRssBytes)}`,
+                        },
+                        {
+                          label: t('systemHealth.cards.uptime'),
+                          value: formatUptimeCompact(health.system.uptime.processSeconds),
+                          title: `Process: ${formatUptimeCompact(health.system.uptime.processSeconds)}, OS: ${formatUptimeCompact(health.system.uptime.systemSeconds)}`,
+                        },
+                      ]
+                    : []),
+                ],
                 response: {
                   statusLabel: health?.ok ? 'HTTP 200' : 'ERROR',
                   ok: true,
@@ -77,6 +97,8 @@ export default function SystemHealthPage() {
                     service: health?.service ?? SERVER_SERVICE_NAME,
                     latency: `${health?.latencyMs ?? 0}ms`,
                     timestamp: health?.checkedAt ?? new Date().toISOString(),
+                    database: health?.database,
+                    system: health?.system,
                   },
                 },
               },
@@ -86,15 +108,35 @@ export default function SystemHealthPage() {
                 iconClassName: 'bg-info/10 text-info',
                 name: 'PostgreSQL',
                 description: t('systemHealth.cards.databaseFooter'),
-                status: { variant: 'active', dotClassName: OK_DOT, label: t('systemHealth.status.connected') },
+                status: {
+                  variant: health?.database?.status === 'down' ? 'destructive' : 'active',
+                  dotClassName: health?.database?.status === 'down' ? ERROR_DOT : OK_DOT,
+                  label:
+                    health?.database?.status === 'down'
+                      ? t('systemHealth.status.disconnected')
+                      : t('systemHealth.status.connected'),
+                },
                 endpoint: `${t('systemHealth.cards.port')} 5432`,
-                latency: '~3 ms',
+                latency: formatLatency(health?.database?.latencyMs),
                 details: [
                   {
                     label: t('systemHealth.cards.connectionPool'),
                     value: t('systemHealth.cards.poolUsage', { active: 12, total: 20 }),
                   },
                 ],
+                response: {
+                  statusLabel:
+                    health?.database?.status === 'up'
+                      ? 'READY'
+                      : health?.database?.status === 'down'
+                        ? 'DOWN'
+                        : 'READY',
+                  ok: health?.database?.status !== 'down',
+                  payload: {
+                    status: health?.database?.status ?? 'up',
+                    latency: health?.database?.latencyMs !== undefined ? `${health.database.latencyMs}ms` : undefined,
+                  },
+                },
               },
               {
                 key: 'ai',

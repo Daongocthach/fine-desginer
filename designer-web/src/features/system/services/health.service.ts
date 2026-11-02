@@ -19,6 +19,8 @@ export async function checkBackendHealth(signal?: AbortSignal): Promise<HealthCh
       service: data.service || SERVER_SERVICE_NAME,
       latencyMs: elapsedSince(start),
       checkedAt: new Date().toISOString(),
+      database: data.database,
+      system: data.system,
     }
   } catch (error) {
     return {
