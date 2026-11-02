@@ -178,10 +178,17 @@ describe('ModelAssetsService', () => {
   });
 
   /** CAD_CONVERTER_PYTHON '' turns the native fallback off. */
-  const createService = (relativeDir: string, converterPython: string) => {
+  const createService = (
+    relativeDir: string,
+    converterPython: string,
+    nativeFirstMb?: string,
+  ) => {
     const settings: Record<string, string> = {
       UPLOAD_DIR: relativeDir,
       CAD_CONVERTER_PYTHON: converterPython,
+      ...(nativeFirstMb === undefined
+        ? {}
+        : { CAD_NATIVE_FIRST_MB: nativeFirstMb }),
     };
     const config = {
       get: (key: string, fallback?: string) => settings[key] ?? fallback,
@@ -317,6 +324,77 @@ describe('ModelAssetsService', () => {
         converted: true,
         mimeType: 'model/gltf-binary',
         size: glb.length,
+      });
+    });
+
+    describe('large files', () => {
+      const wasm = () =>
+        jest.spyOn(
+          ModelAssetsService.prototype as unknown as {
+            runWasmConversion: () => Promise<Uint8Array>;
+          },
+          'runWasmConversion',
+        );
+      afterEach(() => jest.restoreAllMocks());
+
+      it('go to the native converter without the WebAssembly try', async () => {
+        const spy = wasm();
+        const glb = Buffer.from(occtResultToGlb(ASSEMBLY, 'as1'));
+        await writeFile(join(uploadDir, 'native.glb'), glb);
+        const python = await fakePython(
+          `cp "${join(uploadDir, 'native.glb')}" "$4"`,
+        );
+        const asset = await createService(relativeDir(), python, '0').upload(
+          projectId,
+          file('big.stp', Buffer.from(STEP_HEADER)),
+          'medium',
+          'u',
+        );
+        expect(asset).toMatchObject({ converted: true, size: glb.length });
+        expect(spy).not.toHaveBeenCalled();
+      });
+
+      it('fall back to WebAssembly when the native converter is missing', async () => {
+        const spy = wasm();
+        await expect(
+          createService(
+            relativeDir(),
+            join(uploadDir, 'missing-python'),
+            '0',
+          ).upload(
+            projectId,
+            file('big.stp', Buffer.from(STEP_HEADER)),
+            'low',
+            'u',
+          ),
+        ).rejects.toMatchObject({
+          response: {
+            message:
+              'The CAD file could not be converted: The CAD file contains no readable geometry',
+          },
+        });
+        expect(spy).toHaveBeenCalledTimes(1);
+      });
+
+      it('do not retry WebAssembly after a native failure', async () => {
+        const spy = wasm();
+        const python = await fakePython(
+          'echo "RuntimeError: bad shell" >&2; exit 1',
+        );
+        await expect(
+          createService(relativeDir(), python, '0').upload(
+            projectId,
+            file('big.stp', Buffer.from(STEP_HEADER)),
+            'low',
+            'u',
+          ),
+        ).rejects.toMatchObject({
+          response: {
+            message:
+              'The CAD file could not be converted: RuntimeError: bad shell',
+          },
+        });
+        expect(spy).not.toHaveBeenCalled();
       });
     });
 

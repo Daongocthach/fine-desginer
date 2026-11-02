@@ -381,11 +381,13 @@ export class ModelAssetsService {
     quality: CadQuality,
     name: string,
   ): Promise<Uint8Array> {
-    const native = format === 'brep' ? '' : this.converterPython;
+    const python = this.converterPython;
+    if (format === 'brep' || !python)
+      return this.runWasmConversion(content, format, quality, name);
     // Large files skip the WebAssembly try: it fails on them anyway, after minutes at its 2 GB cap.
-    if (native && content.byteLength >= this.nativeFirstSize) {
+    if (content.byteLength >= this.nativeFirstSize) {
       try {
-        return await this.runNativeConversion(native, content, format, quality);
+        return await this.runNativeConversion(python, content, format, quality);
       } catch (error) {
         if (!(error instanceof NativeConverterUnavailableError)) throw error;
         return this.runWasmConversion(content, format, quality, name);
@@ -394,9 +396,8 @@ export class ModelAssetsService {
     try {
       return await this.runWasmConversion(content, format, quality, name);
     } catch (error) {
-      if (!native) throw error;
       try {
-        return await this.runNativeConversion(native, content, format, quality);
+        return await this.runNativeConversion(python, content, format, quality);
       } catch (nativeError) {
         // The WebAssembly error stays the answer when the fallback is missing; otherwise the native one is more telling.
         throw nativeError instanceof NativeConverterUnavailableError
