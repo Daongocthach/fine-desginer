@@ -375,7 +375,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                 <Collapsible key={group.id} asChild open={!isCollapsed} onOpenChange={() => toggleGroup(group.id)}>
                   <Card className="p-1.5 select-none">
                     {/* Protocol header */}
-                    <div className="flex h-8 items-center gap-1 rounded-lg pr-1 hover:bg-muted/50">
+                    <div className="flex h-8 items-center gap-1 rounded-lg pr-1 hover:bg-accent/50">
                       <CollapsibleTrigger asChild>
                         <Button
                           type="button"
@@ -437,7 +437,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                                 key={item.id}
                                 className={cn(
                                   'group relative flex items-center rounded-lg transition-colors',
-                                  isSelected ? 'bg-primary/10' : 'hover:bg-muted/60',
+                                  isSelected ? 'bg-primary/10' : 'hover:bg-accent/60',
                                 )}
                               >
                                 <Button

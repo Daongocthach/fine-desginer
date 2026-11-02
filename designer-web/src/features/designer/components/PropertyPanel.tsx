@@ -112,7 +112,7 @@ export function PropertyPanel({
                     variant="outline"
                     size="icon"
                     onClick={() => toast.info(t('designer.properties.chooseImageHint'))}
-                    className="h-8.5 w-8.5 shrink-0 border border-input/80 bg-field/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                    className="h-8.5 w-8.5 shrink-0 border border-input/80 bg-field/70 text-muted-foreground hover:bg-accent/60 hover:text-foreground"
                     aria-label={t('designer.properties.backgroundImage')}
                   >
                     <ImageIcon size={14} aria-hidden="true" />

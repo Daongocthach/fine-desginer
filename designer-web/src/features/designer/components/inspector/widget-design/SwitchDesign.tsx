@@ -21,7 +21,7 @@ export function SwitchDesign({ widget, onConfigChange, onChange, projectId, layo
             enableSymbols
             label={t('designer.properties.label')}
             value={configString(config, 'label')}
-            placeholder={t('designer.properties.noLabel', 'Không có nhãn')}
+            placeholder={t('designer.properties.noLabel')}
             onChange={(label) => onConfigChange({ label })}
           />
         </Section>

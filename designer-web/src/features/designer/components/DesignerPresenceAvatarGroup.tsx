@@ -63,7 +63,7 @@ export function DesignerPresenceAvatarGroup({ users, maxVisible = 3 }: DesignerP
         </div>
         <div className="max-h-60 space-y-1 overflow-y-auto">
           {people.map((person) => (
-            <div key={person.presenceId} className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted">
+            <div key={person.presenceId} className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent">
               <span
                 className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
                 style={person.avatarStyle}

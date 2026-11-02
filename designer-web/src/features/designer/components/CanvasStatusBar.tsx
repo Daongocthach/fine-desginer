@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Magnet, Maximize2, Minus, Plus, Ruler } from 'lucide-react'
+import { Maximize2, Minus, Plus } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Label } from '@/common/components/ui/label'
 import { Separator } from '@/common/components/ui/separator'
@@ -60,14 +60,12 @@ export function CanvasStatusBar({
         </span>
         <SimpleTooltip content={t('designer.canvas.smartGuidesToggle')}>
           <Label className="flex shrink-0 items-center gap-2 text-[length:inherit] font-normal text-foreground/80 max-md:hidden">
-            <Magnet size={15} className="text-muted-foreground" aria-hidden="true" />
             {t('designer.canvas.smartGuides')}
             <Switch size="sm" checked={smartGuides} onCheckedChange={onSmartGuidesChange} />
           </Label>
         </SimpleTooltip>
         <SimpleTooltip content={t('designer.tools.rulersToggle')}>
           <Label className="flex shrink-0 items-center gap-2 text-[length:inherit] font-normal text-foreground/80 max-md:hidden">
-            <Ruler size={15} className="text-muted-foreground" aria-hidden="true" />
             {t('designer.tools.rulers')}
             <Switch size="sm" checked={showRulers} onCheckedChange={onRulersChange} />
           </Label>

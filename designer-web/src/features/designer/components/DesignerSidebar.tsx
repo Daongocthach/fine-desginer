@@ -539,7 +539,7 @@ export function DesignerSidebar({
                 'h-auto flex-1 gap-1.5 rounded-none border-b-2 py-2.5 text-xs font-semibold active:scale-100',
                 mode === 'widgets' || mode === 'components'
                   ? 'border-primary bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary'
-                  : 'border-transparent text-foreground/80 hover:bg-muted hover:text-foreground',
+                  : 'border-transparent text-foreground/80 hover:bg-accent hover:text-foreground',
               )}
             >
               <Blocks size={14} aria-hidden="true" />
@@ -553,7 +553,7 @@ export function DesignerSidebar({
                   size="icon-xs"
                   onClick={onClose}
                   aria-label={t('designer.sidebar.collapseSidebar')}
-                  className="shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="shrink-0 text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                   <PanelLeftClose size={15} aria-hidden="true" />
                 </Button>
@@ -626,7 +626,7 @@ export function DesignerSidebar({
                           type="button"
                           variant="ghost"
                           onClick={() => toggleCategory(category)}
-                          className="h-8 w-full justify-start gap-1.5 px-1 text-left font-normal hover:bg-muted/70 active:scale-100"
+                          className="h-8 w-full justify-start gap-1.5 px-1 text-left font-normal hover:bg-accent/70 active:scale-100"
                         >
                           <span className="flex size-4.5 items-center justify-center text-muted-foreground">
                             {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
@@ -705,7 +705,7 @@ export function DesignerSidebar({
                                       onPointerUp={(event) => finishPointerInteraction(event)}
                                       onPointerCancel={(event) => finishPointerInteraction(event, true)}
                                       onClick={() => handleWidgetClick(localizedItem)}
-                                      className="relative ml-5 h-8 w-[calc(100%-20px)] touch-pan-y cursor-grab justify-start gap-2 px-1.5 text-left font-normal hover:bg-muted active:scale-100 active:cursor-grabbing disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-50"
+                                      className="relative ml-5 h-8 w-[calc(100%-20px)] touch-pan-y cursor-grab justify-start gap-2 px-1.5 text-left font-normal hover:bg-accent active:scale-100 active:cursor-grabbing disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-50"
                                     >
                                       <span className="pointer-events-none flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-input/60 bg-muted/40 overflow-hidden text-foreground/80 transition-colors group-hover/item:border-primary/40 group-hover/item:bg-primary/5">
                                         <WidgetVisualPreview item={item} />

@@ -2,6 +2,7 @@ import type { TranslationResource } from './vi'
 
 export const zh: TranslationResource = {
   common: {
+    you: '你',
     insertSymbol: '插入符号',
     save: '保存',
     cancel: '取消',

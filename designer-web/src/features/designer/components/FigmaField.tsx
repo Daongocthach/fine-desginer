@@ -320,7 +320,7 @@ export const FigmaIconButton = React.forwardRef<HTMLButtonElement, FigmaIconButt
         disabled={disabled}
         className={cn(
           'shrink-0 text-muted-foreground transition-all',
-          'hover:bg-muted/80 hover:text-foreground active:scale-95 disabled:pointer-events-none disabled:opacity-30',
+          'hover:bg-accent/80 hover:text-foreground active:scale-95 disabled:pointer-events-none disabled:opacity-30',
           active && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary font-semibold',
           className,
         )}

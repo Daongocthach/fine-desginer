@@ -517,7 +517,7 @@ const BindingCard = memo(function BindingCard({
                 size="xs"
                 aria-label={t('designer.binding.propertyOf', { index: number })}
                 className={cn(
-                  'h-7 min-w-0 flex-1 justify-between gap-1 bg-muted/60 px-2 text-2xs font-medium text-foreground hover:bg-muted active:scale-100',
+                  'h-7 min-w-0 flex-1 justify-between gap-1 bg-muted/60 px-2 text-2xs font-medium text-foreground hover:bg-accent active:scale-100',
                   duplicate && 'bg-warning/10 text-warning ring-1 ring-warning/40',
                 )}
               >

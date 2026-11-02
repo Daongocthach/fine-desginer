@@ -61,7 +61,7 @@ function PartRow({
         ref={rowRef}
         className={cn(
           'flex h-7 items-center gap-0.5 rounded-md pr-1 text-xs',
-          selected ? 'bg-primary/10 text-primary' : 'hover:bg-muted',
+          selected ? 'bg-primary/10 text-primary' : 'hover:bg-accent',
           hidden && 'text-muted-foreground',
         )}
         style={{ paddingLeft: depth * 12 }}

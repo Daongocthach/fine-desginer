@@ -288,7 +288,7 @@ export function ProjectScreensTab({
                       'group relative min-w-0 rounded-lg border p-1.5 transition-colors',
                       active
                         ? 'border-primary/30 bg-primary/10 ring-1 ring-primary/30'
-                        : 'border-border hover:border-muted-foreground/30 hover:bg-muted',
+                        : 'border-border hover:border-muted-foreground/30 hover:bg-accent',
                     )}
                   >
                     <SimpleTooltip content={screen.name}>
@@ -321,7 +321,7 @@ export function ProjectScreensTab({
                       </Button>
                     </SimpleTooltip>
                     {canEdit && (
-                      <div className="absolute right-2 top-2 flex items-center gap-0.5 rounded-lg border border-border bg-card/95 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                      <div className="absolute right-2 top-2 flex items-center gap-0.5 rounded-lg border border-border bg-card/95 p-0.5 opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                         {renderActions(screen, 'h-6 w-6 shrink-0')}
                       </div>
                     )}
@@ -337,7 +337,9 @@ export function ProjectScreensTab({
                   key={screen.id}
                   className={cn(
                     'group flex items-center gap-1 rounded-md border border-transparent pr-1 transition-colors',
-                    active ? 'border-primary/30 bg-primary/10 text-foreground' : 'text-foreground/80 hover:bg-muted/70',
+                    active
+                      ? 'border-primary/30 bg-primary/10 text-foreground'
+                      : 'text-foreground/80 hover:bg-accent/70',
                   )}
                 >
                   <SimpleTooltip content={screen.name}>

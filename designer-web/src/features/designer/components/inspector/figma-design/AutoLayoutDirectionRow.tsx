@@ -10,7 +10,7 @@ import { FlexColumnIcon, FlexRowIcon, FlexWrapIcon, GridLayoutIcon, ReverseDirec
 
 /** Look of a direction item; matches the former active / inactive button classes. */
 const DIRECTION_ITEM_CLASS =
-  'h-7 min-w-0 flex-1 border border-transparent text-muted-foreground transition-all hover:bg-muted/60 hover:text-foreground data-[state=on]:border-primary/25 data-[state=on]:bg-primary/10 data-[state=on]:font-semibold data-[state=on]:text-primary data-[state=on]:hover:bg-primary/10 data-[state=on]:hover:text-primary'
+  'h-7 min-w-0 flex-1 border border-transparent text-muted-foreground transition-all hover:bg-accent/60 hover:text-foreground data-[state=on]:border-primary/25 data-[state=on]:bg-primary/10 data-[state=on]:font-semibold data-[state=on]:text-primary data-[state=on]:hover:bg-primary/10 data-[state=on]:hover:text-primary'
 
 interface AutoLayoutDirectionRowProps {
   mode: AutoLayoutConfig['mode']
@@ -86,7 +86,7 @@ export function AutoLayoutDirectionRow({ mode, direction, wrap, setLayout }: Aut
             pressed={wrap}
             onPressedChange={(next) => setLayout({ wrap: next })}
             aria-label={t('designer.inspector.fields.wrapChildren')}
-            className="w-8 shrink-0 border border-input/70 bg-field/50 p-0 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+            className="w-8 shrink-0 border border-input/70 bg-field/50 p-0 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
           >
             <ReverseDirectionIcon />
           </Toggle>

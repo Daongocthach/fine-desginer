@@ -126,7 +126,7 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
               variant="ghost"
               disabled={!usage.screenId}
               onClick={() => openUsage(usage)}
-              className="h-auto w-full justify-start gap-2 whitespace-normal rounded-none px-3 py-2 text-left text-xs font-normal hover:bg-muted/60 hover:text-foreground active:scale-100 disabled:cursor-default disabled:opacity-100 disabled:hover:bg-transparent"
+              className="h-auto w-full justify-start gap-2 whitespace-normal rounded-none px-3 py-2 text-left text-xs font-normal hover:bg-accent/60 hover:text-foreground active:scale-100 disabled:cursor-default disabled:opacity-100 disabled:hover:bg-transparent"
             >
               <Badge variant="secondary" className="shrink-0 text-3xs">
                 {t(`designer.tagUsages.kinds.${usage.kind}`, usage.kind)}

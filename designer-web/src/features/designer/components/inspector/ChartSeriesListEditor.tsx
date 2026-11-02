@@ -467,7 +467,7 @@ function SeriesColorButton({
             variant="ghost"
             size="icon-xs"
             aria-label={label}
-            className="h-8.5 w-7 shrink-0 p-0 hover:bg-muted/60"
+            className="h-8.5 w-7 shrink-0 p-0 hover:bg-accent/60"
           >
             <span
               className="size-4.5 rounded-md border border-foreground/20 shadow-2xs"
@@ -487,7 +487,7 @@ function SeriesColorButton({
                 aria-label={swatch}
                 onClick={() => onChange(swatch)}
                 className={cn(
-                  'size-5 rounded-md border border-black/10 p-0 transition-transform hover:scale-110',
+                  'size-5 rounded-md border border-border p-0 transition-transform hover:scale-110',
                   swatch.toLowerCase() === color.toLowerCase() &&
                     'ring-2 ring-primary ring-offset-1 ring-offset-background',
                 )}

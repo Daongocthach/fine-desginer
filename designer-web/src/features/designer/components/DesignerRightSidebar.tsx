@@ -77,7 +77,7 @@ export function DesignerRightSidebar({
           variant="ghost"
           size="icon"
           onClick={onClose}
-          className="absolute right-full top-1 z-30 h-9 w-7 max-md:hidden rounded-none rounded-l-md border border-r-0 border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground"
+          className="absolute right-full top-1 z-30 h-9 w-7 max-md:hidden rounded-none rounded-l-md border border-r-0 border-border bg-background/95 text-muted-foreground transition-all hover:w-8 hover:bg-accent hover:text-foreground"
           aria-label={t('designer.rightSidebar.close')}
         >
           <PanelRightClose size={15} />
@@ -98,14 +98,13 @@ export function DesignerRightSidebar({
               )}
             >
               {tabOrder.map((id) => (
-                <SimpleTooltip key={id} content={labels[id]}>
-                  <TabsTrigger
-                    value={id}
-                    className="relative h-full w-full rounded-none border-b-2 border-transparent px-2 py-0 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-none bg-transparent"
-                  >
-                    {labels[id]}
-                  </TabsTrigger>
-                </SimpleTooltip>
+                <TabsTrigger
+                  key={id}
+                  value={id}
+                  className="relative h-full w-full rounded-none border-b-2 border-transparent px-2 py-0 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-none bg-transparent"
+                >
+                  {labels[id]}
+                </TabsTrigger>
               ))}
             </TabsList>
           </div>

@@ -398,7 +398,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
           onClick={(e) => selectFromRow(widget.id, e)}
           className={cn(
             'group relative flex h-8 items-center justify-between gap-1 rounded-md pl-1 pr-1 text-left transition-colors cursor-pointer',
-            isSelected ? 'bg-primary/12 text-foreground' : 'text-foreground hover:bg-muted',
+            isSelected ? 'bg-primary/12 text-foreground' : 'text-foreground hover:bg-accent',
             isDragging && 'opacity-40',
             dropTarget?.id === widget.id &&
               dropTarget.edge === 'before' &&
@@ -567,7 +567,7 @@ export function DesignerLayersPanel({ onZoomToWidget }: DesignerLayersPanelProps
 
   const renderScreenRow = () => (
     <div
-      className="group relative flex h-8 w-full cursor-pointer items-center justify-between gap-1 rounded-md pl-1 pr-2 text-left text-foreground transition-colors hover:bg-muted"
+      className="group relative flex h-8 w-full cursor-pointer items-center justify-between gap-1 rounded-md pl-1 pr-2 text-left text-foreground transition-colors hover:bg-accent"
       onClick={actions.clearSelection}
     >
       <div className="flex min-w-0 flex-1 items-center gap-1.5">

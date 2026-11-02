@@ -362,7 +362,7 @@ export function ProjectDataTab({
                     }
                     aria-expanded={!collapsed}
                     aria-label={t('designer.dataTab.connectionGroup', { name })}
-                    className="flex h-full w-full items-center justify-start gap-1.5 rounded-lg px-2 text-left hover:bg-muted/60"
+                    className="flex h-full w-full items-center justify-start gap-1.5 rounded-lg px-2 text-left hover:bg-accent/60"
                   >
                     {collapsed ? (
                       <ChevronRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -408,7 +408,7 @@ export function ProjectDataTab({
                     onDragStart={(event) => startTagDrag(event, [tag.id])}
                     title={t('designer.tools.dragTagHint')}
                     className={cn(
-                      'grid h-full w-full cursor-grab items-center border-b border-border/60 pl-7 text-xs hover:rounded-lg hover:bg-muted/60',
+                      'grid h-full w-full cursor-grab items-center border-b border-border/60 pl-7 text-xs hover:rounded-lg hover:bg-accent/60',
                       ROW_GRID,
                       onPickTag ? 'pr-28' : 'pr-8',
                     )}

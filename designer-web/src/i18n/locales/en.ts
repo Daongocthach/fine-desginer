@@ -2,6 +2,7 @@ import type { TranslationResource } from './vi'
 
 export const en: TranslationResource = {
   common: {
+    you: 'You',
     insertSymbol: 'Insert symbol',
     save: 'Save',
     cancel: 'Cancel',

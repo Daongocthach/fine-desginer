@@ -216,7 +216,7 @@ export function DesignerProjectSidebar({
           variant="ghost"
           size="icon"
           onClick={onClose}
-          className="absolute left-full top-1 z-30 h-9 w-7 max-md:hidden rounded-none rounded-r-md border border-l-0 border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground"
+          className="absolute left-full top-1 z-30 h-9 w-7 max-md:hidden rounded-none rounded-r-md border border-l-0 border-border bg-background/95 text-muted-foreground transition-all hover:w-8 hover:bg-accent hover:text-foreground"
           aria-label={t('designer.sidebar.collapseSidebar')}
         >
           <PanelLeftClose size={15} />

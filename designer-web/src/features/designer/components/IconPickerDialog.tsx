@@ -282,7 +282,7 @@ function IconPickerBody({
           'h-7 w-full justify-between px-2.5 text-xs font-normal',
           active
             ? 'bg-primary font-semibold text-primary-foreground hover:bg-primary hover:text-primary-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground'
-            : 'text-foreground/80 hover:bg-muted',
+            : 'text-foreground/80 hover:bg-accent',
         )}
       >
         <span className="truncate">{label}</span>

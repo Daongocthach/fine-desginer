@@ -59,7 +59,7 @@ const ThumbnailFrame = memo(function ThumbnailFrame({
       <div
         ref={boxRef}
         aria-hidden="true"
-        className="pointer-events-none relative w-full select-none overflow-hidden rounded-md border border-black/10 shadow-sm"
+        className="pointer-events-none relative w-full select-none overflow-hidden rounded-md border border-border"
         style={{ aspectRatio: `${safeWidth} / ${safeHeight}`, backgroundColor: background || '#ffffff' }}
       >
         {scale > 0 && widgets && widgets.length > 0 && (

@@ -191,9 +191,9 @@ export function ProjectTemplatesTab({
                           onDragStart={(event) => handleDragStart(event, template)}
                           onClick={() => setPreviewKey(template.key)}
                           aria-label={t('designer.templatesTab.previewNamed', { name })}
-                          className="absolute inset-0 h-full w-full items-end justify-end rounded-none p-2 hover:bg-black/10 focus-visible:bg-black/10"
+                          className="absolute inset-0 h-full w-full items-end justify-end rounded-none p-2 hover:bg-foreground/10 focus-visible:bg-foreground/10"
                         >
-                          <span className="flex items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-1 text-2xs font-semibold text-foreground shadow-sm">
+                          <span className="flex items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-1 text-2xs font-semibold text-foreground">
                             <Maximize2 size={12} aria-hidden="true" />
                             {t('designer.templatesTab.previewNamed', { name: '' }).trim()}
                           </span>

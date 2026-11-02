@@ -191,7 +191,7 @@ export function DesignerHeader({
                   'h-9 gap-2 px-3 font-medium transition-all shadow-none',
                   simulatorEnabled
                     ? 'border-success bg-success text-success-foreground hover:bg-success/90 hover:border-success/90 data-[state=on]:border-success data-[state=on]:bg-success data-[state=on]:text-success-foreground'
-                    : 'border-border bg-card text-foreground/80 hover:border-muted-foreground/30 hover:bg-muted hover:text-foreground',
+                    : 'border-border bg-card text-foreground/80 hover:border-muted-foreground/30 hover:bg-accent hover:text-foreground',
                 )}
                 aria-label={simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
               >
@@ -294,7 +294,7 @@ export function DesignerHeader({
                 type="button"
                 variant="ghost"
                 className={cn(
-                  'h-11 shrink-0 gap-0 rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors',
+                  'h-11 shrink-0 gap-0 rounded-full hover:bg-accent focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors',
                   collaborators.length > 0 ? 'px-1.5 py-0' : 'p-0.5 w-11',
                 )}
                 aria-label={
@@ -357,7 +357,7 @@ export function DesignerHeader({
                   >
                     {getRoleLabel(t, user?.role || 'ADMIN')}
                   </Badge>
-                  <span className="text-3xs text-muted-foreground truncate">({t('common.you', 'Bạn')})</span>
+                  <span className="text-3xs text-muted-foreground truncate">({t('common.you')})</span>
                 </div>
               </div>
             </div>
@@ -380,7 +380,7 @@ export function DesignerHeader({
                     return (
                       <div
                         key={person.id}
-                        className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-xs hover:bg-muted/70 transition-colors"
+                        className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-xs hover:bg-accent/70 transition-colors"
                       >
                         <span
                           className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-3xs font-semibold"
@@ -417,7 +417,7 @@ export function DesignerHeader({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-9 w-9 text-foreground/80 hover:bg-muted hover:text-foreground transition-colors"
+                className="h-9 w-9 text-foreground/80 hover:bg-accent hover:text-foreground transition-colors"
                 aria-label={t('designerHeader.optionsMenu')}
               >
                 <Grip size={18} />

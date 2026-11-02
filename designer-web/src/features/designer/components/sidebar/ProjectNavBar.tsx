@@ -78,7 +78,7 @@ export function ProjectNavBar({ isItemActive, onSelect }: ProjectNavBarProps) {
                   className={cn(
                     'relative shrink-0 gap-2 rounded-b-none px-3 text-muted-foreground transition-colors duration-150 hover:bg-accent/70 hover:text-foreground',
                     "after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:content-[''] after:transition-colors",
-                    'data-[state=on]:bg-primary/8 data-[state=on]:text-primary data-[state=on]:after:bg-primary data-[state=on]:hover:bg-primary/10 data-[state=on]:hover:text-primary',
+                    'aria-pressed:bg-primary/8 aria-pressed:text-primary aria-pressed:after:bg-primary aria-pressed:hover:bg-primary/10 aria-pressed:hover:text-primary',
                   )}
                 >
                   <Icon size={16} aria-hidden="true" />

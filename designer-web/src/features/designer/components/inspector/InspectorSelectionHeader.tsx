@@ -325,7 +325,7 @@ function SelectionMenu({ onSaveSymbol, extraItems }: { onSaveSymbol?: () => void
             variant="ghost"
             size="icon-xs"
             aria-label={t('designer.inspector.header.more')}
-            className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+            className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors"
           >
             <MoreHorizontal size={15} />
           </Button>

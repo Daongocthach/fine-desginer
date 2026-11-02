@@ -105,8 +105,8 @@ export function InspectorSection({
             nested
               ? 'h-7 rounded-lg px-2'
               : card
-                ? cn('h-11 pr-2 hover:bg-muted/60 dark:hover:bg-muted/50', open && 'border-b border-border/60')
-                : 'h-9 bg-muted/60 pr-2 hover:bg-muted dark:bg-muted/40 dark:hover:bg-muted/70',
+                ? cn('h-11 pr-2 hover:bg-accent/60 dark:hover:bg-accent/50', open && 'border-b border-border/60')
+                : 'h-9 bg-muted/60 pr-2 hover:bg-accent dark:bg-muted/40 dark:hover:bg-accent/70',
           )}
         >
           <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">

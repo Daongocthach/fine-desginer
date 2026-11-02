@@ -64,7 +64,7 @@ export function TableGridTagsPanel({ editor, projectId }: { editor: TableGridEdi
                     }}
                     onClick={() => edits.bindFocused(tag.id, true)}
                     className={cn(
-                      'h-auto w-full cursor-grab justify-start gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-normal transition-colors hover:bg-muted active:scale-100 active:cursor-grabbing',
+                      'h-auto w-full cursor-grab justify-start gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-normal transition-colors hover:bg-accent active:scale-100 active:cursor-grabbing',
                       current && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary',
                     )}
                   >

@@ -60,7 +60,7 @@ export function AutoLayoutPaddingRow({
               size="icon-sm"
               onClick={() => setIndividualPadding(true)}
               aria-label={t('designer.inspector.fields.individualPadding')}
-              className="h-8.5 w-8.5 shrink-0 border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors active:scale-100"
+              className="h-8.5 w-8.5 shrink-0 border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors active:scale-100"
             >
               <IndividualSidesIcon />
             </Button>

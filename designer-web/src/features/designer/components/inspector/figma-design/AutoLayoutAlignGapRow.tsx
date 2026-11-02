@@ -49,7 +49,7 @@ export function AutoLayoutAlignGapRow({
                   <ToggleGroupItem
                     value={`${r}-${c}`}
                     aria-label={cellLabel}
-                    className="h-auto min-w-0 rounded border border-transparent p-0 text-muted-foreground/60 transition-all hover:bg-muted/60 hover:text-foreground data-[state=on]:border-primary/40 data-[state=on]:bg-primary/15 data-[state=on]:text-primary data-[state=on]:hover:bg-primary/15 data-[state=on]:hover:text-primary"
+                    className="h-auto min-w-0 rounded border border-transparent p-0 text-muted-foreground/60 transition-all hover:bg-accent/60 hover:text-foreground data-[state=on]:border-primary/40 data-[state=on]:bg-primary/15 data-[state=on]:text-primary data-[state=on]:hover:bg-primary/15 data-[state=on]:hover:text-primary"
                   >
                     {active ? (
                       <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor">

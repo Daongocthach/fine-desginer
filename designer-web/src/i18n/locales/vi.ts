@@ -1,5 +1,6 @@
 export const vi = {
   common: {
+    you: 'Bạn',
     insertSymbol: 'Chèn ký hiệu',
     save: 'Lưu',
     cancel: 'Hủy',

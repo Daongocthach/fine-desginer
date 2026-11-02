@@ -130,7 +130,7 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
                   'h-auto rounded-full px-2 py-0.5 text-3xs font-medium transition-colors shrink-0',
                   active
                     ? 'bg-primary text-primary-foreground shadow-2xs'
-                    : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground',
+                    : 'bg-muted/70 text-muted-foreground hover:bg-accent hover:text-foreground',
                 )}
               >
                 {chip.label}
