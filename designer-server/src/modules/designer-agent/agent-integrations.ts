@@ -79,6 +79,21 @@ export class AgentIntegrations {
     };
   }
 
+  /** Project models by name with their size, for laying out scenes; resolved lazily. */
+  modelLibrary(projectId: string): AgentToolContext['modelLibrary'] {
+    const moduleRef = this.moduleRef;
+    if (!moduleRef) return undefined;
+    const service = async () => {
+      const { ModelAssetsService } =
+        await import('../hmi/model-assets.service');
+      return moduleRef.get(ModelAssetsService, { strict: false });
+    };
+    return {
+      describe: async (ref) => (await service()).describe(projectId, ref),
+      names: async () => (await service()).names(projectId),
+    };
+  }
+
   browser(projectId: string): AgentToolContext['browse'] {
     const moduleRef = this.moduleRef;
     if (!moduleRef) return undefined;

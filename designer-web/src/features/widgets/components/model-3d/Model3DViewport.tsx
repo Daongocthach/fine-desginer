@@ -63,10 +63,7 @@ export interface Model3DViewportProps {
  * Outcome of the last finished load; a different `url` or scene than the current one
  * means loading (a new scene, e.g. leaving edit mode, loads the model again).
  */
-type LoadResult = { scene: Model3DScene; url: string } & (
-  | { status: 'ready' }
-  | { status: 'error'; message: string }
-)
+type LoadResult = { scene: Model3DScene; url: string } & ({ status: 'ready' } | { status: 'error'; message: string })
 
 /**
  * three.js view of a MODEL_3D widget: grid, axes and the model with the saved

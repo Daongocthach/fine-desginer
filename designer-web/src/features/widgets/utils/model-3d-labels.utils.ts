@@ -3,7 +3,8 @@ import type { Model3DLabel, Model3DLabelValues, Model3DVector, WidgetConfig } fr
 /** Label identifiers are short so binding names stay identifiers (`label_<id>_value`). */
 const LABEL_ID_RE = /^[a-z][a-z0-9]{0,11}$/
 const LABEL_BINDING_RE = /^label_([a-z][a-z0-9]{0,11})_(value|color)$/
-const PART_KEY_RE = /^\d+(\/\d+)*$/
+/** A model part key (`0/2`) or a scene object (`obj:<id>`). */
+const PART_KEY_RE = /^(\d+(\/\d+)*|obj:[a-z][a-z0-9]{0,11})$/
 
 export const DEFAULT_LABEL_FONT_SIZE = 12
 export const MIN_LABEL_FONT_SIZE = 8

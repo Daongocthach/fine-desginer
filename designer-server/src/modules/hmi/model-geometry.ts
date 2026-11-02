@@ -30,6 +30,8 @@ interface GltfGeometryJson {
     count: number;
     type: string;
     normalized?: boolean;
+    min?: number[];
+    max?: number[];
   }[];
   bufferViews?: {
     buffer: number;
@@ -46,6 +48,12 @@ interface Drawable {
   matrix: Float64Array;
   mesh: number;
   primitive: number;
+}
+
+/** Axis-aligned box in model coordinates. */
+export interface ModelBounds {
+  min: [number, number, number];
+  max: [number, number, number];
 }
 
 const GLB_BIN_CHUNK = 0x004e4942;
@@ -106,6 +114,43 @@ export class GlbGeometry {
     return this.drawables.some((drawable) => inside(drawable.key, key));
   }
 
+  /**
+   * Box around everything the model draws, in model coordinates: the corners
+   * of each primitive's position range, through its world matrix (a little
+   * loose for rotated parts, exact enough to size and place the model).
+   */
+  bounds(): ModelBounds | undefined {
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (const drawable of this.drawables) {
+      const primitive =
+        this.json.meshes?.[drawable.mesh]?.primitives?.[drawable.primitive];
+      const index = primitive?.attributes?.POSITION;
+      if (index === undefined) continue;
+      const range = this.positionRange(index);
+      if (!range) continue;
+      const m = drawable.matrix;
+      for (const x of [range.min[0], range.max[0]])
+        for (const y of [range.min[1], range.max[1]])
+          for (const z of [range.min[2], range.max[2]]) {
+            const point = [
+              m[0] * x + m[4] * y + m[8] * z + m[12],
+              m[1] * x + m[5] * y + m[9] * z + m[13],
+              m[2] * x + m[6] * y + m[10] * z + m[14],
+            ];
+            for (let axis = 0; axis < 3; axis++) {
+              min[axis] = Math.min(min[axis], point[axis]);
+              max[axis] = Math.max(max[axis], point[axis]);
+            }
+          }
+    }
+    if (!Number.isFinite(min[0])) return undefined;
+    return {
+      min: min as ModelBounds['min'],
+      max: max as ModelBounds['max'],
+    };
+  }
+
   /** Triangles of a part and everything below it, in model coordinates. */
   triangles(key: string): PartTriangles {
     const positions: number[] = [];
@@ -139,6 +184,22 @@ export class GlbGeometry {
       positions: Float64Array.from(positions),
       indices: Uint32Array.from(indices),
     };
+  }
+
+  /** Position range of an accessor: its declared min/max, else read from the data. */
+  private positionRange(accessorIndex: number) {
+    const accessor = this.json.accessors?.[accessorIndex];
+    if (accessor?.min?.length === 3 && accessor.max?.length === 3)
+      return { min: accessor.min, max: accessor.max };
+    const values = this.readVectors(accessorIndex);
+    if (!values.length) return undefined;
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < values.length; i++) {
+      min[i % 3] = Math.min(min[i % 3], values[i]);
+      max[i % 3] = Math.max(max[i % 3], values[i]);
+    }
+    return { min, max };
   }
 
   private view(accessorIndex: number) {

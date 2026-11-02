@@ -3,6 +3,7 @@ import type { AgentDraft } from './agent-draft';
 import type { AgentDatabase } from './data-table';
 import type { AgentTranslator } from './glossary';
 import type { ModelJointsLookup } from './model-joint-tools';
+import type { ModelLibrary } from './model-layout-tools';
 import type { ModelPartsLookup } from './model-part-tools';
 import type { ToolArgs } from './tool-args';
 
@@ -43,6 +44,8 @@ export interface AgentToolContext {
   modelParts?: ModelPartsLookup;
   /** Joints between parts of project 3D models; absent when the model module is unavailable. */
   modelJoints?: ModelJointsLookup;
+  /** Project 3D models by name, with their size; absent when the model module is unavailable. */
+  modelLibrary?: ModelLibrary;
 }
 
 export interface AgentTool {

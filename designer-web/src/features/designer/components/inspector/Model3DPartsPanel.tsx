@@ -13,7 +13,7 @@ import type {
   WidgetBinding,
   WidgetConfig,
 } from '@/features/widgets/types'
-import { selectedObjectId } from '@/features/widgets/utils/model-3d-objects.utils'
+import { objectSelectionKey, selectedObjectId } from '@/features/widgets/utils/model-3d-objects.utils'
 import { boundPartKeys, model3DSettings, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
 import { InspectorHint } from './InspectorControls'
 import { Model3DJointControls } from './Model3DJointControls'
@@ -108,6 +108,19 @@ export function Model3DPartsPanel({
             projectId={projectId}
             onUpdate={(patch) => sceneObjects.update(selectedObject.id, patch)}
             onRemove={() => sceneObjects.remove(selectedObject.id)}
+            onBindingsChange={onBindingsChange}
+          />
+          <Model3DPartLabels
+            widget={widget}
+            part={{
+              key: objectSelectionKey(selectedObject.id),
+              name: selectedObject.name ?? selectedObject.id,
+              isMesh: true,
+              children: [],
+            }}
+            settings={settings}
+            projectId={projectId}
+            onConfigChange={onConfigChange}
             onBindingsChange={onBindingsChange}
           />
         </div>

@@ -29,7 +29,7 @@ import {
   MESH_FORMATS,
   type MeshFormat,
 } from './model-files';
-import { GlbGeometry } from './model-geometry';
+import { GlbGeometry, type ModelBounds } from './model-geometry';
 import { detectJoints, type JointDetection } from './model-joints';
 import { modelPartTree, readModelParts, type ModelPart } from './model-parts';
 
@@ -284,6 +284,45 @@ export class ModelAssetsService {
       parts,
       base && selected.includes(base) ? base : undefined,
     );
+  }
+
+  /**
+   * A project model by its `/uploads/...` URL, asset id or file name, with the
+   * box it fills (GLB only; `undefined` when the geometry cannot be read).
+   */
+  async describe(
+    projectId: string,
+    ref: string,
+  ): Promise<
+    | { name: string; url: string; format: MeshFormat; bounds?: ModelBounds }
+    | undefined
+  > {
+    const named = await this.prisma.projectAsset.findFirst({
+      where: { projectId, kind: 'MODEL3D', name: ref },
+      orderBy: { createdAt: 'desc' },
+      select: { url: true },
+    });
+    const stored = await this.modelFile(projectId, named?.url ?? ref);
+    if (!stored) return undefined;
+    const { asset, file, format } = stored;
+    let bounds: ModelBounds | undefined;
+    if (format === 'glb')
+      bounds = await GlbGeometry.read(file).then(
+        (geometry) => geometry.bounds(),
+        () => undefined,
+      );
+    return { name: asset.name, url: asset.url, format, bounds };
+  }
+
+  /** File names of the project's 3D models, newest first. */
+  async names(projectId: string): Promise<string[]> {
+    const assets = await this.prisma.projectAsset.findMany({
+      where: { projectId, kind: 'MODEL3D' },
+      orderBy: { createdAt: 'desc' },
+      select: { name: true },
+      take: 100,
+    });
+    return assets.map((asset) => asset.name);
   }
 
   /** Stored file of a project model, by its `/uploads/...` URL or asset id. */

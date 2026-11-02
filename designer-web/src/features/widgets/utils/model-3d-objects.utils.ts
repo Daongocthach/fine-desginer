@@ -156,6 +156,36 @@ export function objectBoundValues(values: WidgetConfig | undefined): Record<stri
   return objects
 }
 
+/**
+ * Box around the objects (rotation ignored; a loaded model counts as its
+ * place), to frame a scene that has no main model: centre, largest side and
+ * bounding radius, rounded so small edits do not move the view.
+ */
+export function objectsExtent(objects: readonly Model3DObject[]) {
+  if (!objects.length) return undefined
+  const min = [Infinity, Infinity, Infinity]
+  const max = [-Infinity, -Infinity, -Infinity]
+  for (const { kind, position, size } of objects) {
+    const round = kind === 'cylinder' || kind === 'sphere'
+    const half = kind === 'model' ? 0 : Math.max(size[0], round ? size[0] : size[2]) / 2
+    const height = kind === 'model' ? 0 : kind === 'sphere' ? size[0] : size[1]
+    const bottom = kind === 'conveyor' ? 0 : -height / 2
+    const low = [position[0] - half, position[1] + bottom, position[2] - half]
+    const high = [position[0] + half, position[1] + bottom + height, position[2] + half]
+    for (let axis = 0; axis < 3; axis++) {
+      min[axis] = Math.min(min[axis], low[axis])
+      max[axis] = Math.max(max[axis], high[axis])
+    }
+  }
+  const fixed = (value: number) => Number(value.toFixed(3))
+  const sides = [0, 1, 2].map((axis) => max[axis] - min[axis])
+  return {
+    center: [0, 1, 2].map((axis) => fixed((min[axis] + max[axis]) / 2)) as Model3DVector,
+    size: fixed(Math.max(...sides)),
+    radius: fixed(Math.max(Math.hypot(...sides) / 2, 0.5)),
+  }
+}
+
 export function objectSelectionKey(id: string): string {
   return `${OBJECT_SELECTION_PREFIX}${id}`
 }

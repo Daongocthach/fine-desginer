@@ -23,6 +23,15 @@ describe('model 3D labels', () => {
     expect(readLabels('nope')).toEqual([])
   })
 
+  it('pins labels on scene objects too', () => {
+    expect(
+      readLabels([
+        { id: 'ly1', part: 'obj:ly1' },
+        { id: 'l2', part: 'obj:Bad' },
+      ]),
+    ).toEqual([{ id: 'ly1', part: 'obj:ly1' }])
+  })
+
   it('adds, changes and removes labels with free ids', () => {
     let labels = withLabel([], nextLabelId([]), { part: '0' })
     labels = withLabel(labels, nextLabelId(labels), { part: '1', text: 'Fan' })

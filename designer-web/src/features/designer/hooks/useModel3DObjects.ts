@@ -16,6 +16,7 @@ import {
   parseObjectBindingProperty,
   withObject,
 } from '@/features/widgets/utils/model-3d-objects.utils'
+import { parseLabelBindingProperty } from '@/features/widgets/utils/model-3d-labels.utils'
 import { modelFormatOf, model3DSettings } from '@/features/widgets/utils/model-3d.utils'
 import { uploadModelWithToast } from '../utils/designer-model.utils'
 
@@ -63,10 +64,20 @@ export function useModel3DObjects(
   const update = (id: string, patch: Partial<Model3DObject>) =>
     onConfigChange({ objects: withObject(objects, id, patch) })
 
+  /** Removes the object with its labels and the tag bindings of both. */
   const remove = (id: string) => {
-    onConfigChange({ objects: withObject(objects, id, null) })
+    const labels = model3DSettings(widget.config).labels
+    const dropped = new Set(labels.filter((label) => label.part === objectSelectionKey(id)).map((label) => label.id))
+    onConfigChange({
+      objects: withObject(objects, id, null),
+      ...(dropped.size ? { labels: labels.filter((label) => !dropped.has(label.id)) } : {}),
+    })
     const bindings = widget.bindings ?? []
-    const kept = bindings.filter((binding) => parseObjectBindingProperty(binding.property)?.id !== id)
+    const kept = bindings.filter(
+      (binding) =>
+        parseObjectBindingProperty(binding.property)?.id !== id &&
+        !dropped.has(parseLabelBindingProperty(binding.property)?.id ?? ''),
+    )
     if (kept.length !== bindings.length) onBindingsChange(kept)
     useModel3DEditorStore.getState().select(widget.id, null)
   }

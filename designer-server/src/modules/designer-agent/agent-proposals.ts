@@ -213,6 +213,7 @@ export class AgentProposals {
       explicitTags,
       modelParts: this.integrations.modelParts(context.screen.projectId),
       modelJoints: this.integrations.modelJoints(context.screen.projectId),
+      modelLibrary: this.integrations.modelLibrary(context.screen.projectId),
     });
     return { context, base, draft, tools };
   }

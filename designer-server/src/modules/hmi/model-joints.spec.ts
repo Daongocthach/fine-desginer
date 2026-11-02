@@ -219,5 +219,13 @@ describe('GlbGeometry', () => {
       shaft.indices.length + 36,
     );
     expect(roundFaces(geometry.triangles('0'))).toHaveLength(1);
+    // Shaft (radius 0.1, z 0..1) and unit box, turned and moved like above.
+    const bounds = geometry.bounds()!;
+    [-0.1, 1, -0.1].forEach((value, axis) =>
+      expect(bounds.min[axis]).toBeCloseTo(value),
+    );
+    [1, 2, 1].forEach((value, axis) =>
+      expect(bounds.max[axis]).toBeCloseTo(value),
+    );
   });
 });

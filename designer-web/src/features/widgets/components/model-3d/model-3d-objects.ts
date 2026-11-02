@@ -129,8 +129,11 @@ export class SceneObjects {
   private lastTime = 0
   private disposed = false
 
-  /** `changed` asks for a render (a model object finished loading). */
-  constructor(private readonly changed: () => void) {}
+  /** `changed` asks for a render; `loaded`: a model object finished loading (labels follow its size). */
+  constructor(
+    private readonly changed: () => void,
+    private readonly loaded: () => void = () => undefined,
+  ) {}
 
   set(objects: readonly Model3DObject[]) {
     const wanted = new Map(objects.map((object) => [object.id, object]))
@@ -226,7 +229,7 @@ export class SceneObjects {
           frame.add(model)
           this.remember(entry)
           this.applyValues()
-          this.changed()
+          this.loaded()
         })
         .catch(() => undefined)
     }

@@ -9,6 +9,7 @@ import { COMPOSE_TOOLS } from './compose-tools';
 import { type AgentDatabase } from './data-table';
 import { type AgentTranslator } from './glossary';
 import { MODEL_JOINT_TOOLS, type ModelJointsLookup } from './model-joint-tools';
+import { MODEL_LAYOUT_TOOLS, type ModelLibrary } from './model-layout-tools';
 import { MODEL_MOCK_TOOLS } from './model-mock-tools';
 import { MODEL_PART_TOOLS, type ModelPartsLookup } from './model-part-tools';
 import { projectTags } from './project-tags';
@@ -39,6 +40,7 @@ const tools: AgentTool[] = [
 tools.push(...MODEL_PART_TOOLS);
 tools.push(...MODEL_JOINT_TOOLS);
 tools.push(...MODEL_MOCK_TOOLS);
+tools.push(...MODEL_LAYOUT_TOOLS);
 
 export const AGENT_TOOLS: ReadonlyMap<string, AgentTool> = new Map(
   tools.map((tool) => [tool.name, tool]),
@@ -142,6 +144,7 @@ export function createToolContext(
     explicitTags?: boolean;
     modelParts?: ModelPartsLookup;
     modelJoints?: ModelJointsLookup;
+    modelLibrary?: ModelLibrary;
   } = {},
 ): AgentToolContext {
   const cache = new Map<string, unknown>();
@@ -157,5 +160,6 @@ export function createToolContext(
     explicitTags: options.explicitTags,
     modelParts: options.modelParts,
     modelJoints: options.modelJoints,
+    modelLibrary: options.modelLibrary,
   };
 }

@@ -1,5 +1,15 @@
-import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
-import type { Model3DSettings } from '../../types'
+import { Euler, MathUtils, Quaternion, Vector3, type PerspectiveCamera } from 'three'
+import type { Model3DSettings, Model3DView } from '../../types'
+
+/** Direction from the target to the camera of each preset view. */
+export const VIEW_DIRECTIONS: Record<Model3DView, [number, number, number]> = {
+  front: [0, 0, 1],
+  back: [0, 0, -1],
+  left: [-1, 0, 0],
+  right: [1, 0, 0],
+  top: [0, 1, 0.0001],
+  iso: [1, 0.8, 1],
+}
 
 /** Convert the file's up axis first, then rotate in the viewer's world axes. */
 export function modelOrientation(upAxis: Model3DSettings['upAxis'], rotation: Model3DSettings['modelRotation']) {
@@ -12,4 +22,12 @@ export function modelOrientation(upAxis: Model3DSettings['upAxis'], rotation: Mo
 /** Percentages keep controls usable for both metre and millimetre models. */
 export function groundPosition(offset: Model3DSettings['gridOffset'], modelSize: number) {
   return new Vector3(...offset).multiplyScalar(modelSize / 100)
+}
+
+/** Camera distance at which a sphere of `radius` fills the view (with a margin). */
+export function fitDistance(camera: PerspectiveCamera, radius: number) {
+  const fov = (camera.fov * Math.PI) / 180
+  const aspect = Math.max(camera.aspect, 0.3)
+  const horizontal = 2 * Math.atan(Math.tan(fov / 2) * aspect)
+  return (radius / Math.sin(Math.min(fov, horizontal) / 2)) * 1.2
 }

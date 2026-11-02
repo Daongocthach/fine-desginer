@@ -41,21 +41,12 @@ import { ModelLabels } from './model-3d-labels'
 import { mergeStaticMeshes } from './model-3d-merge'
 import { objectTransform, SceneObjects } from './model-3d-objects'
 import { ScenePointer } from './model-3d-pointer'
-import { objectSelectionKey, selectedObjectId } from '../../utils/model-3d-objects.utils'
+import { objectSelectionKey, objectsExtent, selectedObjectId } from '../../utils/model-3d-objects.utils'
 import { hasActivePartBelow } from '../../utils/model-3d.utils'
 import { applyLook, partLook, updateBlinking, type BlinkingMaterial } from './model-3d-looks'
 import { PartMotion } from './model-3d-motion'
-import { groundPosition, modelOrientation } from './model-3d-placement'
+import { fitDistance, groundPosition, modelOrientation, VIEW_DIRECTIONS } from './model-3d-placement'
 import { gridObjects, niceSize } from './model-3d-grid'
-
-const VIEW_DIRECTIONS: Record<Model3DView, [number, number, number]> = {
-  front: [0, 0, 1],
-  back: [0, 0, -1],
-  left: [-1, 0, 0],
-  right: [1, 0, 0],
-  top: [0, 1, 0.0001],
-  iso: [1, 0.8, 1],
-}
 
 const HIGHLIGHT_COLOR = 0xf59e0b
 /** Grid and empty-scene size in model units (metres for converted CAD files). */
@@ -114,8 +105,14 @@ export class Model3DScene {
   /** Clicks and hovering on the canvas. */
   private readonly pointer: ScenePointer
   /** Objects added next to the model (primitives, other models, conveyors). */
-  private readonly objects = new SceneObjects(() => this.requestRender())
+  private readonly objects = new SceneObjects(
+    () => this.requestRender(),
+    () => this.setLabels(this.labelConfig),
+  )
   private objectConfigs: Model3DObject[] = []
+  /** Objects frame the view while no model is loaded; refit when their box changes. */
+  private objectsFrame = ''
+  private savedCamera = false
   /** Move/rotate/scale handles on the selected object (designer only). */
   private readonly gizmo?: ObjectGizmo
   private gizmoTarget: { id: string | null; mode: GizmoMode } = { id: null, mode: 'translate' }
@@ -294,13 +291,15 @@ export class Model3DScene {
     this.fitCylinder = fitCylinder
   }
 
-  /** Labels pinned above parts; placed with the parts at rest. */
+  /** Labels pinned above parts and scene objects; placed with the parts at rest. */
   setLabels(labels: Model3DLabel[]) {
     this.labelConfig = labels
-    if (!this.model) return
     this.motion.rest()
     this.scene.updateMatrixWorld(true)
-    this.labels.build(labels, (key) => this.rig.object(key))
+    this.labels.build(labels, (key) => {
+      const objectId = selectedObjectId(key)
+      return objectId ? this.objects.object(objectId) : this.rig.object(key)
+    })
     this.applyMotion(0)
   }
 
@@ -378,7 +377,7 @@ export class Model3DScene {
 
   setView(view: Model3DView) {
     const direction = new Vector3(...VIEW_DIRECTIONS[view]).normalize()
-    this.camera.position.copy(this.target).addScaledVector(direction, this.fitDistance())
+    this.camera.position.copy(this.target).addScaledVector(direction, fitDistance(this.camera, this.radius))
     this.camera.lookAt(this.target)
     this.syncControls()
   }
@@ -387,7 +386,7 @@ export class Model3DScene {
   fit() {
     const direction = this.camera.position.clone().sub(this.target)
     if (direction.lengthSq() === 0) direction.set(1, 0.8, 1)
-    this.camera.position.copy(this.target).addScaledVector(direction.normalize(), this.fitDistance())
+    this.camera.position.copy(this.target).addScaledVector(direction.normalize(), fitDistance(this.camera, this.radius))
     this.camera.lookAt(this.target)
     this.syncControls()
   }
@@ -400,6 +399,7 @@ export class Model3DScene {
 
   /** Applies a saved camera, or the iso view when none is saved. */
   setCamera(camera: Model3DCamera | undefined) {
+    this.savedCamera = Boolean(camera)
     if (!camera) {
       this.setView('iso')
       return
@@ -463,6 +463,12 @@ export class Model3DScene {
     this.objectConfigs = objects
     this.objects.set(objects)
     this.setGizmo(this.gizmoTarget.id, this.gizmoTarget.mode)
+    this.setLabels(this.labelConfig)
+    const frame = this.model ? '' : JSON.stringify(objectsExtent(objects) ?? null)
+    if (frame === this.objectsFrame) return
+    this.objectsFrame = frame
+    this.layout()
+    if (!this.savedCamera) this.setView('iso')
   }
 
   setObjectValues(values: Record<string, Model3DObjectValues>) {
@@ -519,8 +525,10 @@ export class Model3DScene {
         this.target.set(0, (box.max.y - box.min.y) / 2, 0)
       }
     } else {
-      this.radius = EMPTY_SIZE / 2
-      this.target.set(0, 0, 0)
+      const extent = objectsExtent(this.objectConfigs)
+      this.radius = extent?.radius ?? EMPTY_SIZE / 2
+      size = extent?.size ?? EMPTY_SIZE
+      this.target.set(...(extent?.center ?? [0, 0, 0]))
     }
     this.modelSize = size
     this.buildGrid(niceSize(size * 1.5))
@@ -539,13 +547,6 @@ export class Model3DScene {
     this.grid.children.forEach((child) => disposeObject(child))
     this.grid.clear()
     this.grid.add(...gridObjects(size))
-  }
-
-  private fitDistance() {
-    const fov = (this.camera.fov * Math.PI) / 180
-    const aspect = Math.max(this.camera.aspect, 0.3)
-    const horizontal = 2 * Math.atan(Math.tan(fov / 2) * aspect)
-    return (this.radius / Math.sin(Math.min(fov, horizontal) / 2)) * 1.2
   }
 
   private syncControls() {

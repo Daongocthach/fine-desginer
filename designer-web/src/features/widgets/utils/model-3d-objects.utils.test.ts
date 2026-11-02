@@ -3,6 +3,7 @@ import {
   nextObjectId,
   objectBoundValues,
   objectSelectionKey,
+  objectsExtent,
   parseObjectBindingProperty,
   readObjects,
   selectedObjectId,
@@ -38,6 +39,19 @@ describe('model 3D scene objects', () => {
     objects = withObject(objects, 'o1', { position: [1, 2, 3] })
     expect(objects[0].position).toEqual([1, 2, 3])
     expect(withObject(objects, 'o1', null).map((object) => object.id)).toEqual(['o2'])
+  })
+
+  it('measures the objects that frame a scene without a model', () => {
+    expect(objectsExtent([])).toBeUndefined()
+    const extent = objectsExtent(
+      readObjects([
+        { id: 'o1', kind: 'box', position: [-4, 1, 0], size: [2, 2, 2] },
+        { id: 'o2', kind: 'conveyor', position: [4, 0, 1], size: [3, 0.8, 1] },
+        { id: 'o3', kind: 'model', url: '/uploads/robot.glb', position: [0, 0, -3] },
+      ]),
+    )
+    // x -5..5.5, y 0..2, z -3..2.5.
+    expect(extent).toEqual({ center: [0.25, 1, -0.25], size: 10.5, radius: 6.01 })
   })
 
   it('reads object bindings and selection keys', () => {
