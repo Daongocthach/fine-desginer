@@ -1,5 +1,5 @@
 import { SymbolPicker } from '@/common/components/ui/symbol-picker'
-import { Info, Link2, MoreHorizontal, TriangleAlert } from 'lucide-react'
+import { Link2, MoreHorizontal, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/utils/cn'
@@ -43,7 +43,6 @@ import {
   INSERT_GLOSSARY_TOKEN_EVENT,
   OPEN_GLOSSARY_TERM_EVENT,
   type GlossaryTokenRequest,
-  type TextTemplateSampleId,
 } from '../../constants/text-template.constants'
 import { withGlossaryToken } from '../../utils/glossary-token.utils'
 import { useInspectorSection } from '../../hooks/useInspectorSections'
@@ -57,20 +56,17 @@ import {
   replaceSourceRange,
   setPlaceholderDecimals,
   staticTextConfig,
-  textTemplateSampleAlias,
   type LegacyConversionChange,
 } from '../../utils/text-template-field.utils'
 import { TagTokenDetails } from '../inspector/TagTokenDetails'
 import { TagManagerDialog } from '../TagManagerDialog'
 import { TagSearchCommand } from './TagSearchCommand'
 import { TextTemplateEditor, type TextTemplateEditorHandle, type TextTemplateRange } from './TextTemplateEditor'
-import { TextTemplateHelp } from './TextTemplateHelp'
 
 type PopoverState =
   | { kind: 'token'; alias?: string; from: number; to: number; mode?: 'details' | 'search' }
   /** `range` is fixed when the popover opens: the caret if the editor had focus, else the end. */
   | { kind: 'insert'; range: TextTemplateRange }
-  | { kind: 'help' }
   | null
 
 /** Tag manager popup: insert a new variable at `range`, or link the tag of `alias`. */
@@ -142,7 +138,6 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const buttonsRef = useRef<HTMLDivElement>(null)
   const insertButtonRef = useRef<HTMLButtonElement>(null)
-  const helpButtonRef = useRef<HTMLButtonElement>(null)
   const sessionRef = useRef(0)
   const pendingCursorRef = useRef<number | null>(null)
   const [popover, setPopover] = useState<PopoverState>(null)
@@ -167,7 +162,6 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
       const fallback = hostRef.current?.getBoundingClientRect() ?? new DOMRect()
       if (current?.kind === 'token') return editorRef.current?.rangeRect(current) ?? fallback
       if (current?.kind === 'insert') return insertButtonRef.current?.getBoundingClientRect() ?? fallback
-      if (current?.kind === 'help') return helpButtonRef.current?.getBoundingClientRect() ?? fallback
       return fallback
     },
   })
@@ -292,22 +286,6 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
     commit(setTemplateVariable({ ...base, source: result.source }, alias, tag.id), result.cursor)
   }
 
-  const insertSample = (syntax: string, id: TextTemplateSampleId) => {
-    const alias = textTemplateSampleAlias(id)
-    const range = insertionRange()
-    const result = replaceSourceRange(source, range.from, range.to, syntax)
-    if (!result) {
-      setNotice(t('designer.textTemplate.issues.tooLong', { max: TEXT_TEMPLATE_MAX_SOURCE_LENGTH }))
-      setPopover(null)
-      return
-    }
-    commit({ ...base, source: result.source }, result.cursor)
-    const from = result.cursor - syntax.length
-    // An unlinked sample alias goes straight to tag selection (replacing the help popover).
-    if (boundAliases.has(alias)) setPopover(null)
-    else chooseTagFor(alias, from, result.cursor)
-  }
-
   const linkAlias = (alias: string, tag: Pick<TagOption, 'id'>) => {
     commit(setTemplateVariable(base, alias, tag.id))
     setPopover(null)
@@ -344,8 +322,6 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
     [projectId],
   )
 
-  const toggleHelp = () => setPopover((current) => (current?.kind === 'help' ? null : { kind: 'help' }))
-
   const changeDecimals = (decimals: number | null) => {
     if (popover?.kind !== 'token') return
     const next = setPlaceholderDecimals(source, popover.from, decimals)
@@ -364,9 +340,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
   const listedIssues = issues.slice(0, MAX_LISTED_ISSUES)
 
   let popoverContent: ReactNode = null
-  if (popover?.kind === 'help') {
-    popoverContent = <TextTemplateHelp onInsert={insertSample} />
-  } else if (popover?.kind === 'insert') {
+  if (popover?.kind === 'insert') {
     popoverContent = (
       <TagSearchCommand
         tags={tags}
@@ -442,46 +416,23 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
 
   return (
     <div className="group/template flex min-w-0 flex-col gap-2">
-      <div className="flex h-6 items-center justify-between gap-2">
+      <div className="text-template-toolbar flex h-6 items-center justify-between gap-2">
         <span id={labelId} className="text-2xs text-muted-foreground select-none">
           {t('designer.textTemplate.content')}
         </span>
         <div ref={buttonsRef} className="ml-auto flex items-center gap-0.5">
-          <SimpleTooltip content={t('designer.textTemplate.help')}>
-            <Button
-              ref={helpButtonRef}
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              // Help is shown only while the field is hovered or focused, like the symbol picker.
-              className="opacity-0 transition-opacity group-hover/template:opacity-100 group-focus-within/template:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
-              aria-label={t('designer.textTemplate.help')}
-              aria-haspopup="dialog"
-              aria-expanded={popover?.kind === 'help'}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={toggleHelp}
-            >
-              <Info className="size-3.5" aria-hidden="true" />
-            </Button>
-          </SimpleTooltip>
-          <SimpleTooltip content={t('designer.textTemplate.addVariableLabel')}>
-            <Button
-              ref={insertButtonRef}
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="h-6 px-1.5 font-mono text-2xs font-semibold text-primary hover:text-primary"
-              aria-label={t('designer.textTemplate.addVariableLabel')}
-              aria-haspopup="dialog"
-              aria-expanded={popover?.kind === 'insert'}
-              disabled={documentLocked}
-              // Keeps the editor focus and caret, which decide where the variable goes.
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={toggleInsert}
-            >
-              <span aria-hidden="true">{'{+}'}</span>
-            </Button>
-          </SimpleTooltip>
+          <SymbolPicker
+            inline
+            disabled={documentLocked}
+            onRestoreFocus={() => editorRef.current?.focus()}
+            onInsert={(symbol) => {
+              const range = insertionRange()
+              const result = replaceSourceRange(source, range.from, range.to, symbol)
+              if (result) commit({ ...base, source: result.source }, result.cursor)
+              else setNotice(t('designer.textTemplate.issues.tooLong', { max: TEXT_TEMPLATE_MAX_SOURCE_LENGTH }))
+            }}
+          />
+
           {template && (
             <DropdownMenu modal={false}>
               <SimpleTooltip content={t('designer.textTemplate.moreActions')}>
@@ -509,20 +460,28 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
         <div
           ref={hostRef}
           className={cn(
-            'group/symbol relative min-w-0 rounded-lg pr-8 transition-all duration-300',
+            'group/symbol relative min-w-0 rounded-lg transition-all duration-300',
             highlighted && 'ring-2 ring-primary/80 ring-offset-2 ring-offset-background bg-primary/5',
           )}
         >
-          <SymbolPicker
-            disabled={documentLocked}
-            onRestoreFocus={() => editorRef.current?.focus()}
-            onInsert={(symbol) => {
-              const range = insertionRange()
-              const result = replaceSourceRange(source, range.from, range.to, symbol)
-              if (result) commit({ ...base, source: result.source }, result.cursor)
-              else setNotice(t('designer.textTemplate.issues.tooLong', { max: TEXT_TEMPLATE_MAX_SOURCE_LENGTH }))
-            }}
-          />
+          <SimpleTooltip content={t('designer.textTemplate.addVariableLabel')}>
+            <Button
+              ref={insertButtonRef}
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="absolute right-1 top-1/2 z-10 h-6 -translate-y-1/2 px-1.5 font-mono text-2xs font-semibold text-primary hover:text-primary"
+              aria-label={t('designer.textTemplate.addVariableLabel')}
+              aria-haspopup="dialog"
+              aria-expanded={popover?.kind === 'insert'}
+              disabled={documentLocked}
+              // Keeps the editor focus and caret, which decide where the variable goes.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={toggleInsert}
+            >
+              <span aria-hidden="true">{'{+}'}</span>
+            </Button>
+          </SimpleTooltip>
           <TextTemplateEditor
             ref={editorRef}
             value={source}
@@ -547,20 +506,20 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
         </div>
         <PopoverContent
           className={cn(
-            popover?.kind === 'help' ? 'w-[420px]' : 'w-[380px]',
+            'w-[380px]',
             'p-3.5 shadow-xl rounded-lg border border-border/80 bg-popover text-popover-foreground',
           )}
           side="bottom"
           aria-label={
-            popover?.kind === 'help'
-              ? t('designer.textTemplate.helpTitle')
-              : popover?.kind === 'insert'
-                ? t('designer.textTemplate.addVariableLabel')
-                : t('designer.textTemplate.variable', { alias: tokenAlias ?? '' })
+            popover?.kind === 'insert'
+              ? t('designer.textTemplate.addVariableLabel')
+              : t('designer.textTemplate.variable', { alias: tokenAlias ?? '' })
           }
           onInteractOutside={(event) => {
-            // The header buttons toggle the popover themselves.
-            if (buttonsRef.current?.contains(event.target as Node)) event.preventDefault()
+            // The header and {+} buttons toggle the popover themselves.
+            const target = event.target as Node
+            if (buttonsRef.current?.contains(target) || insertButtonRef.current?.contains(target))
+              event.preventDefault()
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()

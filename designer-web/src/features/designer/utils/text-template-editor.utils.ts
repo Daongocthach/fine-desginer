@@ -185,6 +185,7 @@ export const textTemplateEditorTheme = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.5', maxHeight: '12rem', overflowY: 'auto' },
   '.cm-content': { padding: '6px 0', caretColor: 'currentColor', minHeight: '2.75rem' },
-  '.cm-line': { padding: '0 10px' },
+  // Leave room for the tag insertion button at the right edge of the field.
+  '.cm-line': { padding: '0 38px 0 10px' },
   '.cm-placeholder': { color: 'var(--muted-foreground)' },
 })

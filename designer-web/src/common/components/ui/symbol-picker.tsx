@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Omega } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from './button'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
@@ -34,9 +35,11 @@ export function SymbolPicker({
   onInsert,
   onRestoreFocus,
   disabled,
+  inline = false,
 }: {
   onInsert: (symbol: string) => void
   onRestoreFocus: () => void
+  inline?: boolean
   disabled?: boolean
 }) {
   const { t } = useTranslation()
@@ -52,9 +55,13 @@ export function SymbolPicker({
           aria-label={t('common.insertSymbol')}
           title={t('common.insertSymbol')}
           onMouseDown={(event) => event.preventDefault()}
-          className="absolute right-0.5 top-1/2 h-6 w-6 -translate-y-1/2 rounded-lg text-muted-foreground opacity-0 group-hover/symbol:opacity-100 group-focus-within/symbol:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+          className={
+            inline
+              ? 'h-7 w-7 shrink-0'
+              : 'absolute right-0.5 top-1/2 h-6 w-6 -translate-y-1/2 rounded-lg text-muted-foreground opacity-0 group-hover/symbol:opacity-100 group-focus-within/symbol:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100'
+          }
         >
-          <span aria-hidden="true">Ω</span>
+          <Omega size={16} strokeWidth={1.75} aria-hidden="true" />
         </Button>
       </PopoverTrigger>
       <PopoverContent

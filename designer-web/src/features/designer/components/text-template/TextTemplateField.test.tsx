@@ -328,32 +328,19 @@ describe('TextTemplateField', () => {
     expect(document.querySelector('[data-template-token="invalid"]')?.className).toContain('decoration-wavy')
   })
 
-  it('copies help samples without editing, reports clipboard failures and inserts samples', async () => {
+  it('opens the visible symbol toolbar and inserts a symbol into the text', async () => {
     const user = userEvent.setup()
-    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'))
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    const { editor, widgetConfig } = setup(textWidget({ text: 'A' }))
-    await user.click(screen.getByRole('button', { name: 'Trợ giúp cú pháp biến' }))
-    await user.click(await screen.findByRole('button', { name: 'Copy mẫu Số chữ số thập phân' }))
-    expect(writeText).toHaveBeenCalledWith('{{temp | fixed:1}}')
-    expect(await screen.findByText('Đã copy', { selector: 'button' })).toBeInTheDocument()
-    expect(editor().state.doc.toString()).toBe('A')
-    expect(widgetConfig().textTemplate).toBeUndefined()
-    await user.click(screen.getByRole('button', { name: 'Copy mẫu Giá trị khi mất dữ liệu' }))
-    expect(await screen.findByText('Không copy được', { selector: 'button' })).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('Trình duyệt không cho phép truy cập clipboard')
+    const { widgetConfig } = setup(textWidget({ text: 'A' }))
+    await user.click(screen.getByRole('button', { name: 'Chèn ký hiệu' }))
+    await user.click(screen.getByRole('button', { name: /^Ω$/ }))
+    expect(widgetConfig().textTemplate).toMatchObject({ source: 'AΩ' })
+  })
 
-    // "Insert" puts the sample at the end and, its alias being unlinked, opens tag selection instead of the help.
-    await user.click(screen.getByRole('button', { name: 'Chèn mẫu Số chữ số thập phân' }))
-    expect(widgetConfig().textTemplate).toMatchObject({ source: 'A{{temp | fixed:1}}', variables: [] })
-    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
-    const manager = screen.getByRole('dialog', { name: 'Quản lý tag' })
-    expect(within(manager).getByText('Biến: temp')).toBeInTheDocument()
-    await user.click(within(manager).getByText('Nhiệt độ lò'))
-    expect(widgetConfig().textTemplate).toMatchObject({
-      source: 'A{{temp | fixed:1}}',
-      variables: [{ alias: 'temp', tagId: 'tag-oven' }],
-    })
+  it('has no syntax help and keeps the {+} button inside the field', () => {
+    setup(textWidget({ text: 'A' }))
+    expect(screen.queryByRole('button', { name: 'Trợ giúp cú pháp biến' })).not.toBeInTheDocument()
+    const insert = screen.getByRole('button', { name: 'Chèn biến từ tag' })
+    expect(insert.closest('.group\\/symbol')).not.toBeNull()
   })
 
   it('pastes plain text only and groups typing of one focus session into one undo step', () => {
