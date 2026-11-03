@@ -1746,6 +1746,16 @@ export const en: TranslationResource = {
       operator: 'Operator',
       shellHint: 'Add your widgets to this content area.',
       items: {
+        plantSidebarLight: {
+          name: 'Plant sidebar · Light content',
+          description:
+            'Light plant sidebar with a dark-lettered Finepro logo, nested menu and empty light content area.',
+        },
+        plantSidebarDark: {
+          name: 'Plant sidebar · Black content',
+          description:
+            'Dark Finepro sidebar with a nested plant menu, sample account and connection labels. Empty black content area without a header.',
+        },
         appShell: {
           name: 'Header + Left sidebar',
           description:

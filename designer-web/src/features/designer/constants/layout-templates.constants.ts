@@ -5,7 +5,8 @@ export const TEMPLATE_SYMBOL_PREFIX = 'template:'
 export const LAYOUT_TEMPLATE_PART_KEYS = ['appHeader', 'leftSidebar'] as const
 export type LayoutTemplatePartKey = (typeof LAYOUT_TEMPLATE_PART_KEYS)[number]
 /** `appShell` combines the header and the left menu in one template; `appShellLight` is its white (light mode) frame. */
-export type LayoutTemplateKey = 'appShell' | 'appShellLight' | LayoutTemplatePartKey
+export type LayoutTemplateKey =
+  'appShell' | 'appShellLight' | 'plantSidebarDark' | 'plantSidebarLight' | LayoutTemplatePartKey
 export type LayoutTemplateTheme = 'light' | 'dark'
 /** Gallery group: the app frame (header and menus). */
 export type LayoutTemplateGroup = 'frame'
@@ -19,6 +20,20 @@ export interface LayoutTemplateMeta {
   size: { width: number; height: number }
 }
 export const LAYOUT_TEMPLATES: readonly LayoutTemplateMeta[] = [
+  {
+    key: 'plantSidebarDark',
+    icon: PanelsTopLeft,
+    group: 'frame',
+    fullScreen: true,
+    size: { width: 1680, height: 945 },
+  },
+  {
+    key: 'plantSidebarLight',
+    icon: PanelsTopLeft,
+    group: 'frame',
+    fullScreen: true,
+    size: { width: 1680, height: 945 },
+  },
   { key: 'appShell', icon: PanelsTopLeft, group: 'frame', fullScreen: true, size: { width: 1680, height: 945 } },
   { key: 'appShellLight', icon: PanelsTopLeft, group: 'frame', fullScreen: true, size: { width: 1680, height: 945 } },
 ]

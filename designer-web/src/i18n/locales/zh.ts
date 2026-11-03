@@ -1719,6 +1719,14 @@ export const zh: TranslationResource = {
       operator: '操作员',
       shellHint: '在此内容区域添加组件。',
       items: {
+        plantSidebarLight: {
+          name: '工厂侧栏 · 浅色内容区',
+          description: '浅色工厂侧栏，搭配深色文字 Finepro 标志、分层菜单和留空的浅色内容区。',
+        },
+        plantSidebarDark: {
+          name: '工厂侧栏 · 黑色内容区',
+          description: '深色 Finepro 侧栏，包含分层工厂菜单、示例账户和连接标签。无顶部栏，黑色内容区留空。',
+        },
         appShell: {
           name: '页眉 + 左侧栏',
           description: '页眉（徽标、系统名称、语言、时钟、操作员）和左侧菜单。每部分都是独立的块，可删除不需要的部分。',

@@ -7,6 +7,7 @@ import {
   type LayoutTemplatePartKey,
   type LayoutTemplateTheme,
 } from '../constants/layout-templates.constants'
+import { buildPlantSidebar } from './plant-sidebar-template.utils'
 import { applyAutoLayout } from './auto-layout.utils'
 import { buildScadaHeader, buildScadaSidebar, scadaPalette, type ScadaChrome } from './scada-templates.utils'
 import { defaultBindingProperty } from './binding.utils'
@@ -15,7 +16,7 @@ import type { TemplateNode } from './template-nodes.utils'
 
 /** Root node of a template, drawn for `size` (full-screen templates: the screen size). */
 function buildRoot(
-  key: LayoutTemplatePartKey,
+  key: LayoutTemplatePartKey | 'plantSidebarDark' | 'plantSidebarLight',
   t: TFunction,
   theme: LayoutTemplateTheme,
   size: { width: number; height: number },
@@ -23,6 +24,10 @@ function buildRoot(
 ): TemplateNode {
   const p = scadaPalette(theme, chrome)
   switch (key) {
+    case 'plantSidebarDark':
+      return buildPlantSidebar(t, size, 'dark')
+    case 'plantSidebarLight':
+      return buildPlantSidebar(t, size, 'light')
     case 'appHeader':
       return buildScadaHeader(t, p, size.width)
     case 'leftSidebar':
@@ -83,7 +88,7 @@ function buildAppShell(
 }
 
 function buildPart(
-  key: LayoutTemplatePartKey,
+  key: LayoutTemplatePartKey | 'plantSidebarDark' | 'plantSidebarLight',
   t: TFunction,
   size: { width: number; height: number },
   theme: LayoutTemplateTheme,

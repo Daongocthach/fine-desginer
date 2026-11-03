@@ -1742,6 +1742,16 @@ export const vi = {
       operator: 'Người vận hành',
       shellHint: 'Thêm widget của bạn vào vùng nội dung này.',
       items: {
+        plantSidebarLight: {
+          name: 'Sidebar nhà máy · Nền sáng',
+          description:
+            'Bố cục sidebar nhà máy nền sáng, logo Finepro chữ tối, menu phân cấp và vùng nội dung trống nền sáng.',
+        },
+        plantSidebarDark: {
+          name: 'Sidebar nhà máy · Nền đen',
+          description:
+            'Sidebar tối với logo Finepro, menu nhà máy phân cấp, tài khoản và trạng thái mẫu. Vùng nội dung trống nền đen, không có header.',
+        },
         appShell: {
           name: 'Header + Left sidebar',
           description:
