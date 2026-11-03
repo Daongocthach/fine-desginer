@@ -51,6 +51,14 @@ export function TextWidget({ widget, value, runtime }: WidgetComponentProps) {
     } else {
       textContent = t('widgets.viewer.placeholder', 'Người vận hành')
     }
+  } else if (config.textSource === 'viewerRole') {
+    if (viewerContext) {
+      textContent = viewerContext.role || '—'
+    } else if (runtime) {
+      textContent = '—'
+    } else {
+      textContent = t('widgets.viewerRole.placeholder', 'ROLE')
+    }
   } else {
     // A bound number shows with the widget's decimals (default 2).
     textContent =

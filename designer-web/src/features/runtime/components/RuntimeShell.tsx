@@ -214,8 +214,9 @@ interface RuntimeViewProps {
  */
 function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManageAccounts }: RuntimeViewProps) {
   const viewerName = user?.employeeCode ?? null
+  const viewerRole = user?.role?.code ?? null
 
-  const viewerContextValue = useMemo(() => ({ name: viewerName }), [viewerName])
+  const viewerContextValue = useMemo(() => ({ name: viewerName, role: viewerRole }), [viewerName, viewerRole])
 
   const { t } = useTranslation()
   const { screenId } = useParams<{ screenId?: string }>()

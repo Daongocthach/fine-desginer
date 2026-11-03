@@ -228,6 +228,7 @@ export default function PreviewPage() {
         previewViewer.kind === 'account'
           ? previewViewer.user.employeeCode
           : currentUser?.displayName || currentUser?.username || null,
+      role: previewViewer.kind === 'account' ? (previewViewer.user.role?.code ?? null) : null,
     }),
     [currentUser, previewViewer],
   )
