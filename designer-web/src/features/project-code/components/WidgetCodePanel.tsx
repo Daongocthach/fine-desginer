@@ -91,9 +91,6 @@ export function WidgetCodePanel({
             </SimpleTooltip>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          {linkedHtml ? t('designer.properties.htmlLinkedLegacyHint') : t('designer.properties.htmlCodeHint')}
-        </p>
       </div>
 
       {inlineHtml && <HtmlTagRefsList html={inlineHtml} config={config} tags={tagsQuery.data} onChange={onChange} />}
