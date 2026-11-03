@@ -47,11 +47,10 @@ function renderDesign(config: Record<string, unknown> = {}) {
   renderWithProviders(
     <DataTableDesign
       widget={widget(config)}
+      widgets={[widget(config)]}
+      onChange={vi.fn()}
       projectId="project-1"
       onConfigChange={onConfigChange}
-      layout={null}
-      appearance={null}
-      effects={null}
     />,
   )
   return { onConfigChange }

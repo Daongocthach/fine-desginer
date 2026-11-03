@@ -154,7 +154,13 @@ describe('DesignerRightSidebar', () => {
     fireEvent.click(tab('Dữ liệu'))
     act(() => store().getState().actions.select(['A']))
     fireEvent.click(tab('Thiết kế'))
-    expect(screen.getByRole('heading', { name: 'Kiểu chữ' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      'Nội dung',
+      'Kiểu chữ',
+      'Căn chỉnh & đoạn văn',
+      'Kích thước & vị trí',
+      'Nâng cao',
+    ])
     expect(screen.getByRole('button', { name: 'Nâng cao' })).toHaveAttribute('aria-expanded', 'true')
   })
 

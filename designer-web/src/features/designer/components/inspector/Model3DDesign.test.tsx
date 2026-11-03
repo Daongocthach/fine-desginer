@@ -38,15 +38,7 @@ const widget: DesignerWidget = {
 
 function renderDesign() {
   renderWithProviders(
-    <Model3DDesign
-      widget={widget}
-      projectId="p1"
-      onChange={vi.fn()}
-      onConfigChange={vi.fn()}
-      layout={null}
-      appearance={null}
-      effects={null}
-    />,
+    <Model3DDesign widget={widget} widgets={[widget]} projectId="p1" onChange={vi.fn()} onConfigChange={vi.fn()} />,
   )
   return document.querySelector<HTMLInputElement>('input[type="file"]')!
 }

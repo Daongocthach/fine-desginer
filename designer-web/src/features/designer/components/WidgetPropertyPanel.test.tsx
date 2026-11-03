@@ -81,12 +81,14 @@ function renderPanel(tab: 'design' | 'operation', widget = makeWidget(), project
 
 const headingNames = (level: 3 | 4) =>
   screen.queryAllByRole('heading', { level }).map((heading) => heading.textContent?.replace(/\d+.*$/, '').trim())
-/** Main groups (collapsible). */
+/** Main sections, excluding the collapsed Advanced section. */
 const groupNames = () => headingNames(3).filter((title) => title !== 'Nâng cao')
 /** Titled blocks inside the open groups. */
 const blockNames = () => headingNames(4)
 
-const ALL_GROUPS = ['Nội dung', 'Bố cục', 'Kiểu dáng', 'Hiệu ứng và nâng cao']
+const BUTTON_GROUPS = ['Nội dung', 'Hành động', 'Kiểu chữ', 'Căn chỉnh & đoạn văn', 'Kích thước & vị trí']
+const SELECTION_GROUPS = ['Nội dung', 'Tùy chọn', 'Dữ liệu', 'Kích thước & vị trí']
+const openAdvanced = () => fireEvent.click(screen.getByRole('button', { name: 'Nâng cao' }))
 /** TEXT has only a basic and a collapsed advanced group. */
 const TEXT_GROUPS = ['Nội dung', 'Kiểu chữ', 'Căn chỉnh & đoạn văn', 'Kích thước & vị trí']
 
@@ -128,8 +130,7 @@ describe('WidgetPropertyPanel — Design', () => {
 
   it('flips with a real mirror and aligns within the screen size', () => {
     const { onChange, onConfigChange } = renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
-    const advanced = document.querySelector('[data-inspector-section="design.position.advanced"]') as HTMLElement
-    fireEvent.click(within(advanced).getByRole('button', { name: 'Nâng cao' }))
+    openAdvanced()
     fireEvent.click(screen.getByRole('button', { name: 'Lật ngang' }))
     expect(onConfigChange).toHaveBeenCalledWith({ flipX: true })
     expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ rotation: expect.anything() }))
@@ -140,15 +141,13 @@ describe('WidgetPropertyPanel — Design', () => {
 
   it('reveals optional style controls only when Advanced is opened', () => {
     renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
-    const style = document.querySelector('[data-inspector-section="design.styleGroup"]') as HTMLElement
-    expect(within(style).queryByText('Kiểu có sẵn')).not.toBeInTheDocument()
-    expect(within(style).queryByText('Viền')).not.toBeInTheDocument()
-    const advanced = document.querySelector('[data-inspector-section="design.style.advanced"]') as HTMLElement
-    fireEvent.click(within(advanced).getByRole('button', { name: 'Nâng cao' }))
-    expect(within(style).getByText('Kiểu có sẵn')).toBeInTheDocument()
-    expect(within(style).getByRole('heading', { name: 'Viền' })).toBeInTheDocument()
-    fireEvent.click(within(advanced).getByRole('button', { name: 'Nâng cao' }))
-    expect(within(style).queryByText('Viền')).not.toBeInTheDocument()
+    expect(screen.queryByText('Kiểu có sẵn')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Viền')).not.toBeInTheDocument()
+    openAdvanced()
+    expect(screen.getByText('Kiểu có sẵn')).toBeInTheDocument()
+    expect(screen.getByLabelText('Viền')).toBeInTheDocument()
+    openAdvanced()
+    expect(screen.queryByLabelText('Viền')).not.toBeInTheDocument()
   })
 
   it('edits the content of TEXT widgets with the text template field', () => {
@@ -159,29 +158,35 @@ describe('WidgetPropertyPanel — Design', () => {
 
   it('keeps the click action in Design and the disabled option under Advanced for buttons', () => {
     const { onChange, onConfigChange } = renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
-    expect(groupNames()).toEqual(ALL_GROUPS)
-    expect(blockNames()).toEqual(['Hành động', 'Vị trí', 'Kích thước', 'Kiểu chữ', 'Giao diện', 'Tô màu'])
+    expect(groupNames()).toEqual(BUTTON_GROUPS)
+    expect(blockNames()).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'actions-panel' }))
     expect(onChange).toHaveBeenCalledWith({ actions: [{ event: 'click', action: 'close-popup' }] })
     expect(screen.queryByRole('switch', { name: 'Vô hiệu hóa' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Hiệu ứng và nâng cao' }))
-    expect(blockNames()).toContain('Nâng cao')
+    openAdvanced()
     fireEvent.click(screen.getByRole('switch', { name: 'Vô hiệu hóa' }))
     expect(onConfigChange).toHaveBeenCalledWith({ disabled: true })
   })
 
-  it('collapses Effects & advanced by default and marks it when it holds settings', () => {
+  it('collapses Advanced by default without a status marker', () => {
     renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
-    const effects = screen.getByRole('button', { name: 'Hiệu ứng và nâng cao' })
+    const effects = screen.getByRole('button', { name: 'Nâng cao' })
     expect(effects).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('Đã có cấu hình')).not.toBeInTheDocument()
   })
 
-  it('shows a configured marker on the collapsed Effects & advanced group', () => {
-    renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go', shadowSize: 'md' } }))
-    const effects = screen.getByRole('button', { name: /Hiệu ứng và nâng cao/ })
-    expect(effects).toHaveAttribute('aria-expanded', 'false')
-    expect(within(effects).getByText('Đã có cấu hình')).toBeInTheDocument()
+  it('keeps configured shadow accessible inside collapsed Advanced', () => {
+    const { onConfigChange } = renderPanel(
+      'design',
+      makeWidget({ type: 'BUTTON', config: { text: 'Go', shadowSize: 'md' } }),
+    )
+    expect(screen.getByRole('button', { name: 'Nâng cao' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('radiogroup', { name: 'Đổ bóng' })).not.toBeInTheDocument()
+    openAdvanced()
+    const shadows = screen.getByRole('radiogroup', { name: 'Đổ bóng' })
+    expect(within(shadows).getByRole('radio', { checked: true })).toHaveTextContent('Vừa')
+    fireEvent.click(within(shadows).getByRole('radio', { name: 'Không' }))
+    expect(onConfigChange).toHaveBeenLastCalledWith({ shadowSize: 'none' })
   })
 
   it('marks the collapsed advanced group of a TEXT widget only when its frame is styled', () => {
@@ -199,32 +204,30 @@ describe('WidgetPropertyPanel — Design', () => {
 
   it('keeps the main groups open and advanced details collapsed', () => {
     renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
-    expect(groupNames()).toEqual(ALL_GROUPS)
+    expect(groupNames()).toEqual(BUTTON_GROUPS)
     const disclosureButtons = screen
       .getAllByRole('button')
       .filter((button) => button.hasAttribute('aria-expanded') && button.closest('h3'))
-    expect(
-      disclosureButtons.filter((button) => button.textContent !== 'Nâng cao').map((button) => button.textContent),
-    ).toEqual(['Hiệu ứng và nâng cao'])
-    expect(screen.getByRole('button', { name: /Hiệu ứng và nâng cao/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(disclosureButtons.map((button) => button.textContent)).toEqual(['Nâng cao'])
+    expect(screen.getByRole('button', { name: 'Nâng cao' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('shows only the sections a widget uses', () => {
     renderPanel('design', makeWidget({ type: 'PANEL', config: {} }))
-    expect(groupNames()).toEqual(ALL_GROUPS)
-    expect(blockNames()).toEqual(['Vị trí', 'Bố cục tự động', 'Giao diện', 'Tô màu'])
+    expect(groupNames()).toEqual(['Nội dung', 'Kích thước & vị trí'])
+    expect(blockNames()).toEqual(['Bố cục tự động'])
   })
 
   it('shows modern Figma container sections for GROUP widgets', () => {
     renderPanel('design', makeWidget({ type: 'GROUP', config: {} }))
-    expect(groupNames()).toEqual(['Bố cục', 'Kiểu dáng', 'Hiệu ứng và nâng cao'])
-    expect(blockNames()).toEqual(['Vị trí', 'Bố cục tự động', 'Giao diện', 'Tô màu'])
+    expect(groupNames()).toEqual(['Kích thước & vị trí'])
+    expect(blockNames()).toEqual(['Bố cục tự động'])
   })
 
   it('puts the image source first for IMAGE widgets', () => {
     renderPanel('design', makeWidget({ type: 'IMAGE', config: {} }))
-    expect(groupNames()).toEqual(ALL_GROUPS)
-    expect(blockNames()[0]).toBe('Hình ảnh')
+    expect(groupNames()).toEqual(['Hình ảnh', 'Ảnh theo trạng thái', 'Kích thước & vị trí'])
+    expect(blockNames()).toEqual([])
   })
 
   it('edits the options of a select inline', () => {
@@ -246,22 +249,17 @@ describe('WidgetPropertyPanel — Design', () => {
   it('renders only the table editor entry, layout and appearance of a table in Design', () => {
     renderPanel('design', makeWidget({ type: 'TAG_TABLE', config: {} }))
     expect(screen.getByText('tag-table-editor')).toBeInTheDocument()
-    expect(groupNames()).toEqual(ALL_GROUPS)
-    expect(blockNames()).toEqual(['Vị trí', 'Kích thước', 'Giao diện', 'Tô màu'])
+    expect(groupNames()).toEqual(['Bảng', 'Kích thước & vị trí'])
+    expect(blockNames()).toEqual([])
   })
 
   it('renders identical property sections for RADIO and CHECKBOX widgets', () => {
     const radio = renderPanel('design', makeWidget({ type: 'RADIO', config: { label: 'Radio 1' } }))
-    expect(groupNames()).toEqual(ALL_GROUPS)
+    expect(groupNames()).toEqual(SELECTION_GROUPS)
     const radioSections = blockNames()
-    expect(radioSections).toEqual(['Tùy chọn', 'Dữ liệu', 'Vị trí', 'Kích thước', 'Giao diện'])
+    expect(radioSections).toEqual([])
 
-    fireEvent.click(
-      within(document.querySelector('[data-inspector-section="design.style.advanced"]') as HTMLElement).getByRole(
-        'button',
-        { name: 'Nâng cao' },
-      ),
-    )
+    openAdvanced()
 
     // Radio controls check
     expect(screen.getByLabelText('Nhãn')).toHaveValue('Radio 1')
@@ -290,17 +288,12 @@ describe('WidgetPropertyPanel — Design', () => {
 
   it('renders identical property sections for CHECKBOX widgets', () => {
     const checkbox = renderPanel('design', makeWidget({ type: 'CHECKBOX', config: { label: 'Check 1' } }))
-    expect(groupNames()).toEqual(ALL_GROUPS)
+    expect(groupNames()).toEqual(SELECTION_GROUPS)
     const checkboxSections = blockNames()
 
-    expect(checkboxSections).toEqual(['Tùy chọn', 'Dữ liệu', 'Vị trí', 'Kích thước', 'Giao diện'])
+    expect(checkboxSections).toEqual([])
 
-    fireEvent.click(
-      within(document.querySelector('[data-inspector-section="design.style.advanced"]') as HTMLElement).getByRole(
-        'button',
-        { name: 'Nâng cao' },
-      ),
-    )
+    openAdvanced()
     expect(screen.getByLabelText('Nhãn')).toHaveValue('Check 1')
     expect(screen.getByLabelText('Kích cỡ')).toBeInTheDocument()
     expect(screen.getByLabelText('Màu chọn')).toBeInTheDocument()
@@ -371,6 +364,7 @@ describe('WidgetPropertyPanel — Operation', () => {
 describe('WidgetPropertyPanel — write safety', () => {
   it('turns on the confirmation of a switch and edits its message', () => {
     const off = renderPanel('design', makeWidget({ type: 'SWITCH', config: {} }))
+    openAdvanced()
     expect(screen.queryByLabelText('Nội dung xác nhận')).toBeNull()
     fireEvent.click(screen.getByRole('switch', { name: 'Yêu cầu xác nhận' }))
     expect(off.onConfigChange).toHaveBeenCalledWith({ confirm: true })
@@ -378,6 +372,7 @@ describe('WidgetPropertyPanel — write safety', () => {
 
   it('edits the confirmation message when confirmation is on', () => {
     const { onConfigChange } = renderPanel('design', makeWidget({ type: 'SELECT', config: { confirm: true } }))
+    openAdvanced()
     const message = screen.getByLabelText('Nội dung xác nhận')
     fireEvent.change(message, { target: { value: 'Đổi chế độ?' } })
     fireEvent.blur(message)
@@ -386,11 +381,13 @@ describe('WidgetPropertyPanel — write safety', () => {
 
   it('hides the confirmation of momentary buttons', () => {
     renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Jog', behavior: 'momentary' } }))
+    openAdvanced()
     expect(screen.queryByRole('switch', { name: 'Yêu cầu xác nhận' })).toBeNull()
   })
 
   it('shows the confirmation of click buttons', () => {
     renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Start' } }))
+    openAdvanced()
     expect(screen.getByRole('switch', { name: 'Yêu cầu xác nhận' })).toBeInTheDocument()
   })
 

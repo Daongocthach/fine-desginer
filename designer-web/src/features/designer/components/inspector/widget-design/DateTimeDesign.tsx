@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { DATE_TIME_FORMAT_PRESETS, DEFAULT_DATE_TIME_FORMAT } from '@/features/widgets/utils/date-time-widget.utils'
-import { configNumber, configString } from '../../../utils/inspector.utils'
-import { InspectorSection } from '../../InspectorSection'
-import { DesignGroup } from '../DesignGroup'
-import { ColorControl, NumberControl, SelectControl, TextControl, ToggleControl } from '../InspectorControls'
-import { StandardEffectsGroup, StandardLayoutGroup, StandardStyleGroup } from '../StandardGroups'
+import { configString } from '../../../utils/inspector.utils'
+import { SelectControl, TextControl } from '../InspectorControls'
+import { GeometrySection } from './GeometrySection'
+import { AdvancedStyleSection } from './AdvancedStyleSection'
+import { TextStyleSections } from './TextStyleSections'
+import { AdvancedGeometryFields, Section } from './DesignFields'
 import type { TypeDesignProps } from './widget-design.types'
 
 export function DateTimeDesign({ widget, widgets, onChange, onConfigChange }: TypeDesignProps) {
@@ -18,7 +19,7 @@ export function DateTimeDesign({ widget, widgets, onChange, onConfigChange }: Ty
 
   return (
     <>
-      <DesignGroup kind="content">
+      <Section flat hideTitle id="content" title={t('designer.inspector.groups.content')}>
         <SelectControl
           label={t('designer.properties.timeSource')}
           value={timeSource}
@@ -92,42 +93,23 @@ export function DateTimeDesign({ widget, widgets, onChange, onConfigChange }: Ty
           ]}
           onChange={(align) => onConfigChange({ textAlign: align })}
         />
-      </DesignGroup>
+      </Section>
 
-      <StandardLayoutGroup widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
-
-      <StandardStyleGroup
-        widget={widget}
-        onChange={onChange}
-        onConfigChange={onConfigChange}
-        typography={
-          <InspectorSection id="dateTimeTypography" title={t('designer.properties.typography')}>
-            <NumberControl
-              label={t('designer.properties.fontSize')}
-              value={configNumber(config, 'fontSize', 14)}
-              min={9}
-              max={72}
-              unit="px"
-              onChange={(fontSize) => onConfigChange({ fontSize })}
-            />
-            <ColorControl
-              alpha
-              label={t('designer.properties.textColor')}
-              value={typeof config.textColor === 'string' ? config.textColor : undefined}
-              fallback="#334155"
-              onChange={(textColor) => onConfigChange({ textColor })}
-              onClear={() => onConfigChange({ textColor: undefined })}
-            />
-            <ToggleControl
-              label={t('designer.properties.bold')}
-              value={config.bold === true}
-              onChange={(bold) => onConfigChange({ bold })}
-            />
-          </InspectorSection>
+      <TextStyleSections
+        config={{ ...config, fontWeight: config.bold === true ? 700 : 400 }}
+        onConfigChange={({ fontWeight, ...patch }) =>
+          onConfigChange(typeof fontWeight !== 'number' ? patch : { ...patch, bold: fontWeight >= 700 })
         }
+        colorKey="textColor"
+        colorFallback="#334155"
+        sizeFallback={14}
+        paragraph={false}
+        decoration={false}
       />
-
-      <StandardEffectsGroup widget={widget} onConfigChange={onConfigChange} />
+      <GeometrySection ratioLock widget={widget} widgets={widgets} onChange={onChange} />
+      <AdvancedStyleSection widget={widget} onChange={onChange} onConfigChange={onConfigChange}>
+        <AdvancedGeometryFields widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
+      </AdvancedStyleSection>
     </>
   )
 }

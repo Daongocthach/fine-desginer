@@ -3,6 +3,7 @@ import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widge
 import type { TextStyle } from '@/features/widgets/utils/text-style.utils'
 
 export interface PositionSectionProps {
+  advancedOnly?: boolean
   widget: DesignerWidget
   widgets: DesignerWidget[]
   onChange: (patch: WidgetPatch) => void

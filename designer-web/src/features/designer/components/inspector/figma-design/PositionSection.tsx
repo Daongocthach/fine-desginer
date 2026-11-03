@@ -42,7 +42,13 @@ function ControlHint({ hint, disabled, children }: { hint: string; disabled: boo
  * screen pixels, rotation and flip. Children of an auto-layout container are
  * placed by the layout, and locked widgets cannot move.
  */
-export function PositionSection({ widget, widgets, onChange, onConfigChange }: PositionSectionProps) {
+export function PositionSection({
+  widget,
+  widgets,
+  onChange,
+  onConfigChange,
+  advancedOnly = false,
+}: PositionSectionProps) {
   const { t } = useTranslation()
   const { parent, managedByLayout, fixed, flipX, flipY, layoutItem, setAnchor, align } = usePositionSection(
     widget,
@@ -67,34 +73,36 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
       ariaLabel={`${t('designer.inspector.groups.position')} - ${t('designer.inspector.groups.layout')}`}
     >
       {/* X / Y (and rotation below) are named by their prefix and accessible name: no extra label row. */}
-      <div>
-        <div className={INSPECTOR_PAIR_CLASS}>
-          <FigmaNumberField
-            prefix="X"
-            ariaLabel={t('designer.properties.positionX')}
-            value={widget.x}
-            step={0.1}
-            unit="px"
-            disabled={fixed}
-            onChange={(x) => onChange({ x })}
-          />
-          <FigmaNumberField
-            prefix="Y"
-            ariaLabel={t('designer.properties.positionY')}
-            value={widget.y}
-            step={0.1}
-            unit="px"
-            disabled={fixed}
-            onChange={(y) => onChange({ y })}
-          />
+      {!advancedOnly && (
+        <div>
+          <div className={INSPECTOR_PAIR_CLASS}>
+            <FigmaNumberField
+              prefix="X"
+              ariaLabel={t('designer.properties.positionX')}
+              value={widget.x}
+              step={0.1}
+              unit="px"
+              disabled={fixed}
+              onChange={(x) => onChange({ x })}
+            />
+            <FigmaNumberField
+              prefix="Y"
+              ariaLabel={t('designer.properties.positionY')}
+              value={widget.y}
+              step={0.1}
+              unit="px"
+              disabled={fixed}
+              onChange={(y) => onChange({ y })}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       <InspectorSection
         id="design.position.advanced"
         title={t('designer.inspector.groups.advanced')}
-        level="nested"
-        defaultOpen={false}
+        level={advancedOnly ? 'group' : 'nested'}
+        defaultOpen={advancedOnly}
       >
         <div>
           <span className={INSPECTOR_LABEL_CLASS}>

@@ -150,13 +150,3 @@ export function StandardEffectsGroup({
     </DesignGroup>
   )
 }
-
-/** Rarely used settings (collapsed by default). */
-export function AdvancedSection({ children }: { children: ReactNode }) {
-  const { t } = useTranslation()
-  return (
-    <InspectorSection id="design.advanced" title={t('designer.inspector.groups.advanced')} defaultOpen={false}>
-      {children}
-    </InspectorSection>
-  )
-}

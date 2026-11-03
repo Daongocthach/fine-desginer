@@ -1,27 +1,27 @@
-import { hasShadowEffect } from '../../../utils/inspector.utils'
+import { useTranslation } from 'react-i18next'
 import { TagTableEditor } from '../../TagTableEditor'
-import { DesignGroup } from '../DesignGroup'
-import { StandardStyleGroup } from '../StandardGroups'
+import { AdvancedStyleSection } from './AdvancedStyleSection'
+import { AdvancedGeometryFields, Section } from './DesignFields'
+import { GeometrySection } from './GeometrySection'
 import type { TypeDesignProps } from './widget-design.types'
 
-export function TableDesign({ widget, onChange, onConfigChange, projectId, layout, effects }: TypeDesignProps) {
-  const config = widget.config
+export function TableDesign({ widget, widgets, onChange, onConfigChange, projectId }: TypeDesignProps) {
+  const { t } = useTranslation()
   return (
     <>
-      <DesignGroup kind="content">
+      <Section flat hideTitle id="content" title={t('designer.inspector.groups.table')}>
         <TagTableEditor widget={widget} projectId={projectId} onChange={onChange} />
-      </DesignGroup>
-      <DesignGroup kind="layout">{layout}</DesignGroup>
-      <StandardStyleGroup
+      </Section>
+      <GeometrySection ratioLock widget={widget} widgets={widgets} onChange={onChange} />
+      <AdvancedStyleSection
         widget={widget}
         onChange={onChange}
         onConfigChange={onConfigChange}
         fill={{ unsetColor: '#ffffff' }}
         radius={{ fallback: 0 }}
-      />
-      <DesignGroup kind="effects" configured={hasShadowEffect(config)}>
-        {effects}
-      </DesignGroup>
+      >
+        <AdvancedGeometryFields widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
+      </AdvancedStyleSection>
     </>
   )
 }

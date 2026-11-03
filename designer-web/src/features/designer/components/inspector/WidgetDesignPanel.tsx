@@ -1,9 +1,8 @@
-import type { ReactNode } from 'react'
-import { DesignGroup } from './DesignGroup'
 import { DataTableDesign } from './DataTableDesign'
 import { Model3DDesign } from './Model3DDesign'
-import { EffectsSection } from './FigmaDesignSections'
-import { LayoutBlocks, StandardStyleGroup } from './StandardGroups'
+import { GeometrySection } from './widget-design/GeometrySection'
+import { AdvancedStyleSection } from './widget-design/AdvancedStyleSection'
+import { AdvancedGeometryFields } from './widget-design/DesignFields'
 import type { WidgetDesignPanelProps } from './widget-design/widget-design.types'
 import { AlarmListDesign } from './widget-design/AlarmListDesign'
 import { ButtonDesign } from './widget-design/ButtonDesign'
@@ -21,55 +20,46 @@ import { TextDesign } from './widget-design/TextDesign'
 
 export type { WidgetDesignPanelProps } from './widget-design/widget-design.types'
 
-/**
- * Design tab of one widget in four main groups (`DesignGroup`):
- * Content → Layout → Style → Effects & advanced (collapsed). Shared sections
- * render as titled blocks of their group, and each widget type only shows the
- * groups, blocks and rows it really uses.
- */
+/** Routes widgets to flat Content/type sections, Geometry, then collapsed Advanced. */
 export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
   const { widget, widgets, onChange, onConfigChange } = props
   const type = widget.type.toUpperCase()
-  const layout = (extra?: ReactNode) => (
-    <LayoutBlocks widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} extra={extra} />
-  )
-  const effects = <EffectsSection widget={widget} onConfigChange={onConfigChange} />
   switch (type) {
     case 'PANEL':
     case 'GROUP':
     case 'FRAME':
     case 'CONTAINER':
-      return <PanelDesign {...props} layout={layout()} effects={effects} />
+      return <PanelDesign {...props} />
     case 'ICON':
-      return <IconDesign {...props} layout={layout()} effects={effects} />
+      return <IconDesign {...props} />
     case 'TEXT':
-      return <TextDesign {...props} layout={layout()} effects={effects} />
+      return <TextDesign {...props} />
     case 'IMAGE':
-      return <ImageDesign {...props} layout={layout()} effects={effects} />
+      return <ImageDesign {...props} />
     case 'BUTTON':
     case 'PUSH_BUTTON':
-      return <ButtonDesign {...props} layout={layout()} effects={effects} />
+      return <ButtonDesign {...props} />
     case 'SWITCH':
-      return <SwitchDesign {...props} layout={layout()} effects={effects} />
+      return <SwitchDesign {...props} />
     case 'INPUT':
     case 'SELECT':
-      return <InputDesign {...props} layout={layout()} effects={effects} />
+      return <InputDesign {...props} />
     case 'RADIO':
     case 'CHECKBOX':
-      return <SelectionControlDesign {...props} layout={layout()} effects={effects} />
+      return <SelectionControlDesign {...props} />
     case 'PROGRESS_BAR':
-      return <ProgressDesign {...props} layout={layout()} effects={effects} />
+      return <ProgressDesign {...props} />
     case 'CHART':
     case 'REALTIME_TREND':
     case 'AREA_CHART':
     case 'PIE_CHART':
     case 'DONUT_CHART':
     case 'SCATTER_CHART':
-      return <ChartDesign {...props} layout={layout()} effects={effects} />
+      return <ChartDesign {...props} />
     case 'TAG_TABLE':
-      return <TableDesign {...props} layout={layout()} effects={effects} />
+      return <TableDesign {...props} />
     case 'ALARM_LIST':
-      return <AlarmListDesign {...props} layout={layout()} effects={effects} />
+      return <AlarmListDesign {...props} />
     case 'DATA_TABLE':
       return props.projectId ? (
         <DataTableDesign
@@ -77,23 +67,30 @@ export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
           widget={widget}
           projectId={props.projectId}
           onConfigChange={onConfigChange}
-          layout={layout()}
-          appearance={
-            <StandardStyleGroup
-              widget={widget}
-              onChange={onChange}
-              onConfigChange={onConfigChange}
-              fill={{ unsetColor: '#ffffff' }}
-              radius={{ fallback: 0 }}
-            />
-          }
-          effects={effects}
+          widgets={widgets}
+          onChange={onChange}
         />
       ) : (
-        <DesignGroup kind="layout">{layout()}</DesignGroup>
+        <>
+          <GeometrySection ratioLock widget={widget} widgets={widgets} onChange={onChange} />
+          <AdvancedStyleSection
+            widget={widget}
+            onChange={onChange}
+            onConfigChange={onConfigChange}
+            fill={{ unsetColor: '#ffffff' }}
+            radius={{ fallback: 0 }}
+          >
+            <AdvancedGeometryFields
+              widget={widget}
+              widgets={widgets}
+              onChange={onChange}
+              onConfigChange={onConfigChange}
+            />
+          </AdvancedStyleSection>
+        </>
       )
     case 'DATETIME':
-      return <DateTimeDesign {...props} layout={layout()} effects={effects} />
+      return <DateTimeDesign {...props} />
     case 'MODEL_3D':
       return (
         <Model3DDesign
@@ -101,17 +98,7 @@ export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
           projectId={props.projectId}
           onChange={onChange}
           onConfigChange={onConfigChange}
-          layout={layout()}
-          appearance={
-            <StandardStyleGroup
-              widget={widget}
-              onChange={onChange}
-              onConfigChange={onConfigChange}
-              fill={{ unsetColor: 'transparent' }}
-              radius={{ fallback: 0 }}
-            />
-          }
-          effects={effects}
+          widgets={widgets}
         />
       )
     default:

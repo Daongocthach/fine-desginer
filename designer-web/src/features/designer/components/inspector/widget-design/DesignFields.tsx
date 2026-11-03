@@ -1,8 +1,10 @@
+import { PositionSection } from '../FigmaDesignSections'
+import type { TypeDesignProps } from './widget-design.types'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WidgetConfig } from '@/features/widgets/types'
 import { configString } from '../../../utils/inspector.utils'
-import { InspectorSection } from '../../InspectorSection'
+import { InspectorFlatSection, InspectorSection } from '../../InspectorSection'
 import { ColorControl, TextControl, ToggleControl } from '../InspectorControls'
 
 /** "Require confirmation" switch and its message, for controls that write tags. */
@@ -66,12 +68,22 @@ export function Section({
   title,
   children,
   defaultOpen,
+  flat = false,
+  hideTitle = false,
 }: {
   id: string
   title: string
   children: ReactNode
   defaultOpen?: boolean
+  flat?: boolean
+  hideTitle?: boolean
 }) {
+  if (flat)
+    return (
+      <InspectorFlatSection id={`design.${id}`} title={title} hideTitle={hideTitle}>
+        {children}
+      </InspectorFlatSection>
+    )
   return (
     <InspectorSection id={`design.${id}`} title={title} defaultOpen={defaultOpen}>
       {children}
@@ -100,5 +112,25 @@ export function StateRow({
       <ColorControl label={t('designer.properties.color')} value={color} onChange={onColor} />
       <TextControl enableSymbols label={t('designer.properties.label')} value={label} onChange={onLabel} />
     </div>
+  )
+}
+
+/** Preserves alignment, anchors, rotation, flips  without repeating W/H/X/Y. */
+export function AdvancedGeometryFields({
+  widget,
+  widgets,
+  onChange,
+  onConfigChange,
+}: Pick<TypeDesignProps, 'widget' | 'widgets' | 'onChange' | 'onConfigChange'>) {
+  return (
+    <>
+      <PositionSection
+        widget={widget}
+        widgets={widgets}
+        onChange={onChange}
+        onConfigChange={onConfigChange}
+        advancedOnly
+      />
+    </>
   )
 }

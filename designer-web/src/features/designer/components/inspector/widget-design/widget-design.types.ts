@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 
 export interface WidgetDesignPanelProps {
@@ -11,7 +10,4 @@ export interface WidgetDesignPanelProps {
   projectId?: string
 }
 
-export interface TypeDesignProps extends WidgetDesignPanelProps {
-  layout: ReactNode
-  effects: ReactNode
-}
+export type TypeDesignProps = WidgetDesignPanelProps
