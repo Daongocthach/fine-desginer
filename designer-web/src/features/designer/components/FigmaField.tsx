@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
+import { Popover, PopoverAnchor } from '@/common/components/ui/popover'
+import { NumberFieldPresets } from './NumberFieldPresets'
+import { numberFieldPresets } from '../utils/number-field-presets.utils'
 
 /** Number of decimal places of a finite number (handles `1e-7` notation). */
 const decimalsOf = (n: number): number => {
@@ -31,6 +34,7 @@ export interface FigmaNumberFieldProps {
   className?: string
   disabled?: boolean
   placeholder?: string
+  presets?: readonly number[]
 }
 
 /**
@@ -52,10 +56,14 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
       className,
       disabled,
       placeholder,
+      presets,
     },
     ref,
   ) => {
     const { t } = useTranslation()
+    const [presetsOpen, setPresetsOpen] = React.useState(false)
+    const presetsId = React.useId()
+    const suggestions = (presets ?? numberFieldPresets(unit, prefix)).filter((item) => item >= min && item <= max)
     const inputRef = React.useRef<HTMLInputElement>(null)
     React.useImperativeHandle(ref, () => inputRef.current as HTMLInputElement)
     // Value when the field got focus, restored by Esc.
@@ -117,6 +125,7 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
       } else if (e.key === 'Enter') {
         e.currentTarget.blur()
       } else if (e.key === 'Escape') {
+        setPresetsOpen(false)
         const original = focusValueRef.current
         const num = typeof original === 'number' ? original : parseFloat(String(original))
         textRef.current = String(original ?? 0)
@@ -210,92 +219,117 @@ export const FigmaNumberField = React.forwardRef<HTMLInputElement, FigmaNumberFi
     const fieldLabel = ariaLabel || label || (typeof prefix === 'string' ? prefix : undefined)
 
     return (
-      <div
-        className={cn(
-          'group relative flex h-8.5 w-full items-center overflow-hidden rounded-lg border border-input/80 bg-field/70 pl-2.5 pr-0 text-xs transition-colors',
-          'hover:border-input focus-within:border-primary focus-within:bg-field',
-          disabled && 'cursor-not-allowed opacity-50 hover:border-input/80 hover:bg-field/70',
-          className,
-        )}
-      >
-        {prefix && (
-          <SimpleTooltip content={disabled ? undefined : t('designer.inspector.fields.scrubHint')}>
-            <span
-              aria-hidden="true"
-              onPointerDown={startScrub}
-              onPointerMove={moveScrub}
-              onPointerUp={endScrub}
-              onPointerCancel={endScrub}
-              className={cn(
-                'mr-1.5 flex h-full shrink-0 touch-none select-none items-center font-mono text-2xs font-semibold text-muted-foreground',
-                !disabled && 'cursor-ew-resize hover:text-foreground',
-              )}
-            >
-              {prefix}
-            </span>
-          </SimpleTooltip>
-        )}
-        <input
-          ref={inputRef}
-          type="number"
-          aria-label={fieldLabel}
-          disabled={disabled}
-          min={min}
-          max={max}
-          step={step ?? 0.1}
-          value={isControlled ? text : undefined}
-          defaultValue={!isControlled ? value : undefined}
-          onChange={handleChange}
-          onFocus={() => {
-            focusValueRef.current = value
+      <Popover open={presetsOpen && !disabled} onOpenChange={setPresetsOpen}>
+        <PopoverAnchor asChild>
+          <div
+            className={cn(
+              'group relative flex h-8.5 w-full items-center overflow-hidden rounded-lg border border-input/80 bg-field/70 pl-2.5 pr-0 text-xs transition-colors',
+              'hover:border-input focus-within:border-primary focus-within:bg-field',
+              disabled && 'cursor-not-allowed opacity-50 hover:border-input/80 hover:bg-field/70',
+              className,
+            )}
+          >
+            {prefix && (
+              <SimpleTooltip content={disabled ? undefined : t('designer.inspector.fields.scrubHint')}>
+                <span
+                  aria-hidden="true"
+                  onPointerDown={startScrub}
+                  onPointerMove={moveScrub}
+                  onPointerUp={endScrub}
+                  onPointerCancel={endScrub}
+                  className={cn(
+                    'mr-1.5 flex h-full shrink-0 touch-none select-none items-center font-mono text-2xs font-semibold text-muted-foreground',
+                    !disabled && 'cursor-ew-resize hover:text-foreground',
+                  )}
+                >
+                  {prefix}
+                </span>
+              </SimpleTooltip>
+            )}
+            <input
+              ref={inputRef}
+              type="number"
+              aria-label={fieldLabel}
+              disabled={disabled}
+              min={min}
+              max={max}
+              step={step ?? 0.1}
+              value={isControlled ? text : undefined}
+              defaultValue={!isControlled ? value : undefined}
+              onChange={handleChange}
+              aria-controls={presetsOpen ? presetsId : undefined}
+              aria-haspopup="listbox"
+              onClick={() => setPresetsOpen(suggestions.length > 0)}
+              onFocus={() => {
+                focusValueRef.current = value
+                setPresetsOpen(suggestions.length > 0)
+              }}
+              onBlur={handleBlur}
+              onKeyDown={handleKeyDown}
+              placeholder={placeholder}
+              className="h-full w-full min-w-0 bg-transparent font-mono text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            />
+            {unit && (
+              <span className="mr-1 shrink-0 select-none font-mono text-3xs text-muted-foreground/70">{unit}</span>
+            )}
+            <div className="flex h-full w-5 shrink-0 flex-col border-l border-input/70">
+              <Button
+                type="button"
+                variant="ghost"
+                size={null}
+                disabled={!canIncrement}
+                onMouseDown={(e) => {
+                  if (e.button !== 0) return
+                  e.preventDefault()
+                  const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
+                  startTimer(() => handleIncrement(mult))
+                }}
+                onClick={(event) => {
+                  if (event.detail === 0) handleIncrement()
+                }}
+                onMouseUp={stopTimer}
+                onMouseLeave={stopTimer}
+                className="h-auto flex-1 rounded-none p-0 text-muted-foreground/70 active:scale-100 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+                aria-label={t('designer.inspector.fields.increase')}
+              >
+                <ChevronUp size={10} strokeWidth={2.5} />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size={null}
+                disabled={!canDecrement}
+                onMouseDown={(e) => {
+                  if (e.button !== 0) return
+                  e.preventDefault()
+                  const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
+                  startTimer(() => handleDecrement(mult))
+                }}
+                onClick={(event) => {
+                  if (event.detail === 0) handleDecrement()
+                }}
+                onMouseUp={stopTimer}
+                onMouseLeave={stopTimer}
+                className="h-auto flex-1 rounded-none border-t p-0 active:scale-100 border-input/70 text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+                aria-label={t('designer.inspector.fields.decrease')}
+              >
+                <ChevronDown size={10} strokeWidth={2.5} />
+              </Button>
+            </div>
+          </div>
+        </PopoverAnchor>
+        <NumberFieldPresets
+          id={presetsId}
+          label={fieldLabel ?? ''}
+          values={suggestions}
+          value={numericValue}
+          unit={unit}
+          onSelect={(next) => {
+            commit(next)
+            setPresetsOpen(false)
           }}
-          onBlur={handleBlur}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          className="h-full w-full min-w-0 bg-transparent font-mono text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
-        {unit && <span className="mr-1 shrink-0 select-none font-mono text-3xs text-muted-foreground/70">{unit}</span>}
-        <div className="flex h-full w-4.5 shrink-0 flex-col border-l border-input/70 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-          <Button
-            type="button"
-            variant="ghost"
-            size={null}
-            tabIndex={-1}
-            disabled={!canIncrement}
-            onMouseDown={(e) => {
-              if (e.button !== 0) return
-              e.preventDefault()
-              const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
-              startTimer(() => handleIncrement(mult))
-            }}
-            onMouseUp={stopTimer}
-            onMouseLeave={stopTimer}
-            className="h-auto flex-1 rounded-none p-0 text-muted-foreground/70 active:scale-100 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-            aria-label={t('designer.inspector.fields.increase')}
-          >
-            <ChevronUp size={10} strokeWidth={2.5} />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size={null}
-            tabIndex={-1}
-            disabled={!canDecrement}
-            onMouseDown={(e) => {
-              if (e.button !== 0) return
-              e.preventDefault()
-              const mult = e.shiftKey ? 10 : e.altKey || e.ctrlKey ? 0.1 : 1
-              startTimer(() => handleDecrement(mult))
-            }}
-            onMouseUp={stopTimer}
-            onMouseLeave={stopTimer}
-            className="h-auto flex-1 rounded-none border-t p-0 active:scale-100 border-input/70 text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/10 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-            aria-label={t('designer.inspector.fields.decrease')}
-          >
-            <ChevronDown size={10} strokeWidth={2.5} />
-          </Button>
-        </div>
-      </div>
+      </Popover>
     )
   },
 )

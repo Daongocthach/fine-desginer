@@ -2943,6 +2943,7 @@ export const zh: TranslationResource = {
       },
       resetValue: '重置{{name}}',
       configured: '已有配置',
+      numberPresets: '{{name}} – 建议值',
       fontSizePresets: '{{name}} – 预设',
       stroke: {
         style: '线条样式',

@@ -2981,6 +2981,7 @@ export const vi = {
       },
       resetValue: 'Đặt lại {{name}}',
       configured: 'Đã có cấu hình',
+      numberPresets: '{{name}} – giá trị gợi ý',
       fontSizePresets: '{{name}} – cỡ có sẵn',
       stroke: {
         style: 'Kiểu nét',

@@ -2985,6 +2985,7 @@ export const en: TranslationResource = {
       },
       resetValue: 'Reset {{name}}',
       configured: 'Has settings',
+      numberPresets: '{{name}} – suggested values',
       fontSizePresets: '{{name}} – presets',
       stroke: {
         style: 'Stroke style',

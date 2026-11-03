@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { FigmaNumberField } from './FigmaField'
 
@@ -98,5 +99,42 @@ describe('FigmaNumberField', () => {
     const increaseBtn = screen.getByRole('button', { name: 'Tăng giá trị' })
     fireEvent.mouseDown(increaseBtn, { button: 0, shiftKey: true })
     expect(onChange).toHaveBeenCalledWith(60)
+  })
+  it('opens suggestions on focus and commits a preset through the normal update callback', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<FigmaNumberField ariaLabel="Cao dòng" value={120} unit="%" min={50} max={400} onChange={onChange} />)
+    await user.click(screen.getByRole('spinbutton', { name: 'Cao dòng' }))
+    expect(screen.getByRole('listbox', { name: 'Cao dòng – giá trị gợi ý' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: '25 %' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('option', { name: '150 %' }))
+    expect(onChange).toHaveBeenLastCalledWith(150)
+    expect(screen.getByRole('spinbutton')).toHaveValue(150)
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('keeps custom input and always-visible steppers usable with suggestions open', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<FigmaNumberField ariaLabel="Giãn chữ" value={0} step={0.5} onChange={onChange} />)
+    const input = screen.getByRole('spinbutton')
+    await user.click(input)
+    fireEvent.change(input, { target: { value: '2.5' } })
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Tăng giá trị' }), { button: 0 })
+    fireEvent.mouseUp(screen.getByRole('button', { name: 'Tăng giá trị' }))
+    expect(onChange).toHaveBeenLastCalledWith(3)
+    expect(screen.getByRole('button', { name: 'Tăng giá trị' }).parentElement?.className).not.toContain('opacity-0')
+  })
+
+  it('supports keyboard stepper activation and does not open suggestions while disabled', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const { rerender } = render(<FigmaNumberField prefix="W" value={100} onChange={onChange} />)
+    screen.getByRole('button', { name: 'Tăng giá trị' }).focus()
+    await user.keyboard('{Enter}')
+    expect(onChange).toHaveBeenLastCalledWith(101)
+    rerender(<FigmaNumberField prefix="W" value={100} disabled onChange={onChange} />)
+    await user.click(screen.getByRole('spinbutton'))
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 })
