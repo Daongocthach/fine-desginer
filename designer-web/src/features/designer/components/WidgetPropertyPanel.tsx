@@ -1,7 +1,6 @@
 import { HMI_COLORS } from '@/features/widgets/constants/hmi-colors.constants'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { cn } from '@/utils/cn'
 import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import type { InspectorTab } from '../types'
 import { InspectorCardList, InspectorSection, InspectorToggle } from './InspectorSection'
@@ -54,15 +53,10 @@ export function WidgetPropertyPanel({ tab, onOpenCode, ...props }: WidgetPropert
   const { widget, onChange } = props
   const type = widget.type.toUpperCase()
   return (
-    <div
-      className={cn(
-        'flex h-full min-h-0 w-full select-none flex-col text-xs text-foreground',
-        tab === 'design' ? 'bg-muted dark:bg-background' : 'bg-background',
-      )}
-    >
+    <div className="flex h-full min-h-0 w-full select-none flex-col bg-background text-xs text-foreground">
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
         {tab === 'design' ? (
-          <InspectorCardList>
+          <InspectorCardList flat>
             {CONTEXTUAL_DESIGN_TYPES.has(type) ? <WidgetDesignPanel {...props} /> : <LegacyDesignPanel {...props} />}
           </InspectorCardList>
         ) : (

@@ -111,10 +111,10 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
   const allLocked = selected.every((widget) => widget.locked)
 
   return (
-    <div className="flex h-full min-h-0 w-full select-none flex-col bg-muted text-xs text-foreground dark:bg-background">
+    <div className="flex h-full min-h-0 w-full select-none flex-col bg-background text-xs text-foreground">
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
-        <InspectorCardList>
-          <div className="flex flex-wrap gap-1 px-1 pt-1">
+        <InspectorCardList flat>
+          <div className="flex flex-wrap gap-1 border-b border-border px-3.5 py-3">
             {typeCounts.map(([type, count]) => (
               <Badge key={type} variant="secondary" size="sm" className="font-mono text-3xs">
                 {type} × {count}

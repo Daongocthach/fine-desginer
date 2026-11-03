@@ -32,12 +32,15 @@ const InspectorCardsContext = createContext(false)
 /**
  * Grey surface of a sidebar tab on which each top-level group is a separate
  * white card (`bg-card`). In dark theme the surface is the darker page
- * background so the cards still stand out.
+ * background so the cards still stand out. Set `flat` for a continuous surface
+ * with dividers between groups instead of cards.
  */
-export function InspectorCardList({ children }: { children: ReactNode }) {
+export function InspectorCardList({ children, flat = false }: { children: ReactNode; flat?: boolean }) {
   return (
-    <InspectorCardsContext.Provider value={true}>
-      <div className="min-h-full space-y-2 bg-muted p-2 dark:bg-background">{children}</div>
+    <InspectorCardsContext.Provider value={!flat}>
+      <div className={flat ? 'min-h-full bg-background' : 'min-h-full space-y-2 bg-muted p-2 dark:bg-background'}>
+        {children}
+      </div>
     </InspectorCardsContext.Provider>
   )
 }
@@ -91,7 +94,9 @@ export function InspectorSection({
         aria-labelledby={headingId}
         className={cn(
           nested
-            ? 'rounded-lg border border-border/70 bg-card'
+            ? asCards
+              ? 'rounded-lg border border-border/70 bg-card'
+              : 'border-t border-border/60 pt-2'
             : card
               ? 'overflow-hidden rounded-lg border border-border bg-card text-card-foreground'
               : 'border-b border-border last:border-b-0',
@@ -104,7 +109,7 @@ export function InspectorSection({
               ? 'h-7 rounded-lg px-2'
               : card
                 ? cn('h-11 pr-2 hover:bg-accent/60 dark:hover:bg-accent/50', open && 'border-b border-border/60')
-                : 'h-11 bg-card pr-2 hover:bg-accent/60',
+                : 'h-11 pr-2 hover:bg-accent/60',
           )}
         >
           <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">
