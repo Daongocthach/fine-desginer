@@ -70,7 +70,7 @@ export function configBoolean(config: WidgetConfig, key: string, fallback: boole
  * Main groups of the Design tab. `frame` is the collapsed style group of
  * widgets whose own style (e.g. typography of a text) comes first.
  */
-export type DesignGroupKind = 'content' | 'layout' | 'style' | 'frame' | 'effects'
+export type DesignGroupKind = 'content' | 'layout' | 'style' | 'frame' | 'effects' | 'basic' | 'advanced'
 
 /** Whether the widget frame has a visible fill, stroke, corner radius or reduced opacity. */
 export function hasFrameStyle(config: WidgetConfig): boolean {

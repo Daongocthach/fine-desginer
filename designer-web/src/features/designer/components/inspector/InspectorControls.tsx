@@ -1,15 +1,10 @@
-import { ChevronDown, RotateCcw } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
+import { RotateCcw } from 'lucide-react'
+import { useContext, useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { joinColor, splitColor } from './color-value.utils'
 import { INSPECTOR_FIELD_CLASS, INSPECTOR_ROW_LABEL_CLASS } from './inspector-styles'
+import { InspectorStackedLabels } from './inspector-label-layout'
 import { Button } from '@/common/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/common/components/ui/dropdown-menu'
 import { INSPECTOR_FONT_SIZES } from '../../constants/inspector.constants'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
@@ -47,16 +42,23 @@ export function PropRow({
   children: ReactNode
   className?: string
 }) {
+  const stacked = useContext(InspectorStackedLabels)
   return (
     <div className={cn('@container min-w-0', className)}>
-      <div className="flex min-w-0 flex-col gap-1 @min-[13rem]:flex-row @min-[13rem]:items-center @min-[13rem]:gap-2">
+      <div
+        className={cn(
+          'flex min-w-0 flex-col gap-1',
+          !stacked && '@min-[13rem]:flex-row @min-[13rem]:items-center @min-[13rem]:gap-2',
+        )}
+      >
         {label && (
           <SimpleTooltip content={label} side="left">
             <span
               id={labelId}
               className={cn(
                 ROW_LABEL_CLASS_NAME,
-                '@min-[13rem]:line-clamp-2 @min-[13rem]:w-[34%] @min-[13rem]:shrink-0 @min-[13rem]:whitespace-normal @min-[13rem]:leading-tight',
+                !stacked &&
+                  '@min-[13rem]:line-clamp-2 @min-[13rem]:w-[34%] @min-[13rem]:shrink-0 @min-[13rem]:whitespace-normal @min-[13rem]:leading-tight',
               )}
             >
               {label}
@@ -314,7 +316,6 @@ export function FontSizeControl({
   min?: number
   max?: number
 }) {
-  const { t } = useTranslation()
   return (
     <PropRow label={label}>
       <FigmaNumberField
@@ -323,31 +324,10 @@ export function FontSizeControl({
         min={min}
         max={max}
         unit="px"
+        presets={INSPECTOR_FONT_SIZES}
         onChange={onChange}
         className="min-w-0 flex-1"
       />
-      <DropdownMenu>
-        <SimpleTooltip content={t('designer.inspector.fontSizePresets', { name: label })}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-xs"
-              aria-label={t('designer.inspector.fontSizePresets', { name: label })}
-              className="h-8.5 w-8 shrink-0 border-input/80 bg-field/70 text-muted-foreground"
-            >
-              <ChevronDown size={13} />
-            </Button>
-          </DropdownMenuTrigger>
-        </SimpleTooltip>
-        <DropdownMenuContent align="end" className="max-h-64 min-w-20 overflow-y-auto text-xs">
-          {INSPECTOR_FONT_SIZES.map((size) => (
-            <DropdownMenuItem key={size} onSelect={() => onChange(size)} className={value === size ? 'font-bold' : ''}>
-              {size} px
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
     </PropRow>
   )
 }

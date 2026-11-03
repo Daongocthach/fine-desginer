@@ -150,14 +150,12 @@ describe('DesignerRightSidebar', () => {
     expect(screen.getByRole('textbox', { name: 'draft' })).toBeInTheDocument()
 
     fireEvent.click(tab('Thiết kế'))
-    fireEvent.click(screen.getByRole('button', { name: 'Kiểu chữ' }))
-    fireEvent.click(screen.getByRole('button', { name: /Hiệu ứng và nâng cao/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Nâng cao' }))
     fireEvent.click(tab('Dữ liệu'))
     act(() => store().getState().actions.select(['A']))
     fireEvent.click(tab('Thiết kế'))
-    expect(screen.getByRole('button', { name: 'Kiểu chữ' })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('button', { name: /Hiệu ứng và nâng cao/ })).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('button', { name: /Bố cục/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('heading', { name: 'Kiểu chữ' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nâng cao' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('keeps bulk editing in Design and asks for one widget in Operation', () => {

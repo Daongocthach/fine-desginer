@@ -9,7 +9,24 @@ import { INSPECTOR_FIELD_CLASS, INSPECTOR_LABEL_CLASS, INSPECTOR_PAIR_CLASS } fr
 import { BORDER_STYLES } from './figma-design.constants'
 import type { StrokeSectionProps } from './figma-design.types'
 
-export function StrokeSection({ widget, onConfigChange }: StrokeSectionProps) {
+export function StrokeSection(props: StrokeSectionProps) {
+  const { t } = useTranslation()
+  const config = props.widget.config
+  const borderColor = typeof config.borderColor === 'string' ? config.borderColor : undefined
+  const borderWidth = configNumber(config, 'borderWidth', borderColor ? 1 : 0)
+  return (
+    <InspectorSection
+      id="design.stroke"
+      title={t('designer.inspector.groups.stroke')}
+      defaultOpen={borderWidth > 0 && config.strokeHidden !== true}
+    >
+      <StrokeFields {...props} />
+    </InspectorSection>
+  )
+}
+
+/** Border colour, width and style, without the section around them. */
+export function StrokeFields({ widget, onConfigChange }: StrokeSectionProps) {
   const { t } = useTranslation()
   const config = widget.config
   const borderColor = typeof config.borderColor === 'string' ? config.borderColor : undefined
@@ -17,11 +34,7 @@ export function StrokeSection({ widget, onConfigChange }: StrokeSectionProps) {
   const borderStyle = configString(config, 'borderStyle', 'solid')
   const styleLabel = t('designer.inspector.fields.borderStyle')
   return (
-    <InspectorSection
-      id="design.stroke"
-      title={t('designer.inspector.groups.stroke')}
-      defaultOpen={borderWidth > 0 && config.strokeHidden !== true}
-    >
+    <>
       <ColorControl
         alpha
         label={t('designer.inspector.fields.border')}
@@ -61,6 +74,6 @@ export function StrokeSection({ widget, onConfigChange }: StrokeSectionProps) {
           </Select>
         </div>
       </div>
-    </InspectorSection>
+    </>
   )
 }

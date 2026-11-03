@@ -87,18 +87,32 @@ const groupNames = () => headingNames(3).filter((title) => title !== 'Nâng cao'
 const blockNames = () => headingNames(4)
 
 const ALL_GROUPS = ['Nội dung', 'Bố cục', 'Kiểu dáng', 'Hiệu ứng và nâng cao']
-/** TEXT puts its typography first and collapses the frame style. */
-const TEXT_GROUPS = ['Nội dung', 'Kiểu chữ', 'Bố cục', 'Khung', 'Hiệu ứng và nâng cao']
+/** TEXT has only a basic and a collapsed advanced group. */
+const TEXT_GROUPS = ['Nội dung', 'Kiểu chữ', 'Căn chỉnh & đoạn văn', 'Kích thước & vị trí']
 
 describe('WidgetPropertyPanel — Design', () => {
-  it('orders Content, Typography, Layout, Frame and Effects for TEXT widgets', () => {
+  it('organizes TEXT into four visible sections and collapsed Advanced without font selection', () => {
     renderPanel('design')
     expect(groupNames()).toEqual(TEXT_GROUPS)
-    expect(blockNames()).toEqual(['Vị trí', 'Kích thước'])
-    expect(screen.getByRole('button', { name: 'Khung' })).toHaveAttribute('aria-expanded', 'false')
+    expect(blockNames()).toEqual([])
+    expect(screen.getByRole('button', { name: 'Nâng cao' })).toHaveAttribute('aria-expanded', 'false')
+    for (const label of ['Cỡ chữ', 'Cao dòng', 'Giãn chữ', 'Tràn dòng', 'X', 'Y']) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument()
+    }
+    expect(screen.queryByLabelText('Phông chữ')).not.toBeInTheDocument()
+    expect(screen.queryByText('Nguồn nội dung')).not.toBeInTheDocument()
+    expect(screen.queryByText('Kiểu có sẵn')).not.toBeInTheDocument()
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Lớp/)).not.toBeInTheDocument()
     expect(screen.queryByText('binding-panel')).not.toBeInTheDocument()
+  })
+
+  it('uses existing property patches for bold and both alignment axes', () => {
+    const { onConfigChange } = renderPanel('design')
+    fireEvent.click(screen.getByRole('button', { name: 'Chữ in đậm' }))
+    expect(onConfigChange).toHaveBeenLastCalledWith({ fontWeight: 700 })
+    fireEvent.click(screen.getByRole('radio', { name: 'Căn trái' }))
+    expect(onConfigChange).toHaveBeenLastCalledWith({ align: 'left' })
   })
 
   it('sends geometry edits through onChange and content edits through onConfigChange', () => {
@@ -170,14 +184,17 @@ describe('WidgetPropertyPanel — Design', () => {
     expect(within(effects).getByText('Đã có cấu hình')).toBeInTheDocument()
   })
 
-  it('marks the collapsed Frame group of a TEXT widget only when its frame is styled', () => {
+  it('marks the collapsed advanced group of a TEXT widget only when its frame is styled', () => {
     renderPanel('design', makeWidget({ config: { text: 'Hi', background: 'transparent' } }))
     expect(screen.queryByText('Đã có cấu hình')).not.toBeInTheDocument()
   })
 
-  it('shows a configured marker on the Frame group of a TEXT widget with a fill', () => {
+  it('keeps TEXT advanced settings accessible without a status marker', () => {
     renderPanel('design', makeWidget({ config: { text: 'Hi', background: '#FF0000' } }))
-    expect(within(screen.getByRole('button', { name: /Khung/ })).getByText('Đã có cấu hình')).toBeInTheDocument()
+    const advanced = screen.getByRole('button', { name: 'Nâng cao' })
+    expect(within(advanced).queryByText('Đã có cấu hình')).not.toBeInTheDocument()
+    fireEvent.click(advanced)
+    expect(screen.getByLabelText('Màu nền')).toBeInTheDocument()
   })
 
   it('keeps the main groups open and advanced details collapsed', () => {

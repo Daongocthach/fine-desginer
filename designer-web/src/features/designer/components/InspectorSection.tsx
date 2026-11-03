@@ -12,6 +12,7 @@ interface InspectorSectionProps {
   /** Key of the remembered open/closed state, e.g. `operation.data`. */
   id: string
   title: string
+  emphasis?: boolean
   ariaLabel?: string
   /** Short status shown next to the title (count, summary, dot); stays visible while collapsed. */
   meta?: ReactNode
@@ -57,6 +58,7 @@ export function InspectorSection({
   id,
   title,
   ariaLabel,
+  emphasis = false,
   meta,
   action,
   defaultOpen = true,
@@ -127,7 +129,7 @@ export function InspectorSection({
                 )}
               >
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate">{title}</span>
+                  <span className={cn('truncate', emphasis && 'font-bold text-primary')}>{title}</span>
                 </span>
                 <span className="flex min-w-0 shrink items-center gap-1.5 font-normal">
                   {meta}

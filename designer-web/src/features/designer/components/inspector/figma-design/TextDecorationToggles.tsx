@@ -1,4 +1,4 @@
-import { Italic, Strikethrough, Underline } from 'lucide-react'
+import { Bold, Italic, Strikethrough, Underline } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Toggle } from '@/common/components/ui/toggle'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
@@ -9,6 +9,8 @@ import { PropRow } from '../InspectorControls'
  * text editor toolbar) instead of a switch row each.
  */
 export function TextDecorationToggles({
+  bold,
+  onBoldChange,
   italic,
   onItalicChange,
   underline,
@@ -16,6 +18,8 @@ export function TextDecorationToggles({
   strikethrough,
   onStrikethroughChange,
 }: {
+  bold?: boolean
+  onBoldChange?: (value: boolean) => void
   italic: boolean
   onItalicChange: (value: boolean) => void
   underline?: boolean
@@ -25,6 +29,17 @@ export function TextDecorationToggles({
 }) {
   const { t } = useTranslation()
   const items = [
+    ...(onBoldChange
+      ? [
+          {
+            key: 'bold',
+            label: t('designer.properties.bold'),
+            icon: Bold,
+            value: Boolean(bold),
+            onChange: onBoldChange,
+          },
+        ]
+      : []),
     {
       key: 'italic',
       label: t('designer.inspector.fields.italic'),

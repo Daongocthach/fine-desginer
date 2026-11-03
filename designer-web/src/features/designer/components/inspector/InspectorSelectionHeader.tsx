@@ -17,7 +17,7 @@ import {
   Trash2,
   Ungroup,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { createElement, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@/common/components/ui/button'
@@ -37,7 +37,7 @@ import { useDesignerCommands } from '../../hooks/useDesignerCommands'
 import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../../stores/designer.store'
 import { groupChanges, ungroupChanges } from '../../utils/widget-arrange.utils'
 import { copiedStyle, copyStyle, useHasCopiedStyle } from '../../utils/style-clipboard.utils'
-import { isPlaceholderWidgetName, widgetTypeLabel } from '../../utils/widget-display.utils'
+import { isPlaceholderWidgetName, widgetTypeIcon, widgetTypeLabel } from '../../utils/widget-display.utils'
 import type { WidgetConfig } from '@/features/widgets/types'
 
 /**
@@ -95,7 +95,10 @@ export function InspectorSelectionHeader({
 
   return (
     <>
-      <HeaderFrame>
+      <HeaderFrame textInspector={type === 'TEXT'}>
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          {createElement(widgetTypeIcon(type), { size: 18, 'aria-hidden': true })}
+        </span>
         <div className="flex min-w-0 flex-1 flex-col justify-center leading-none">
           <NameField
             // A new widget starts a fresh draft.
@@ -105,7 +108,7 @@ export function InspectorSelectionHeader({
             label={t('designer.inspector.header.widgetName')}
             onCommit={(name) => actions.updateWidget(widget.id, { name: name.trim() || undefined })}
           />
-          {ownName && ownName !== typeLabel && (
+          {(type === 'TEXT' || (ownName && ownName !== typeLabel)) && (
             <span className="truncate px-1 -ml-1 text-3xs font-medium text-muted-foreground">{typeLabel}</span>
           )}
         </div>
@@ -244,9 +247,11 @@ function PasteStyleMenuItem({ onPaste }: { onPaste: (style: WidgetConfig) => voi
   )
 }
 
-function HeaderFrame({ children }: { children: ReactNode }) {
+function HeaderFrame({ children, textInspector = false }: { children: ReactNode; textInspector?: boolean }) {
   return (
-    <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3">
+    <div
+      className={`${textInspector ? 'text-inspector-header ' : ''}flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3`}
+    >
       {children}
     </div>
   )
