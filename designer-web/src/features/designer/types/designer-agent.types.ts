@@ -204,6 +204,8 @@ export interface AgentStoredMessage {
   error: string | null
   model: string | null
   imageNames: string[]
+  /** Widgets selected on the canvas when the user sent the message. */
+  selection?: string[]
   readyToDesign: boolean
   designPrompt: string | null
   planId: string | null

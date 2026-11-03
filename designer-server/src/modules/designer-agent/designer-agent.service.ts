@@ -92,6 +92,7 @@ export class DesignerAgentService {
           mode: dto.mode === 'auto' ? 'design' : dto.mode,
           prompt: dto.prompt,
           imageNames: dto.imageNames ?? [],
+          selection: dto.selection ?? [],
         },
       );
     } catch (error) {
@@ -333,6 +334,7 @@ export class DesignerAgentService {
           mode: dto.mode === 'auto' ? 'design' : dto.mode,
           prompt: dto.prompt,
           imageNames: dto.imageNames ?? [],
+          selection: dto.selection ?? [],
         });
       started = true;
       const history = await this.conversations.history(

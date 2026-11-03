@@ -755,6 +755,7 @@ Tin nhắn, proposal, plan, trạng thái apply; imageNames chỉ giữ tên ả
 | `error`          | `error`           | `String?`   | `@db.VarChar(2000)`                                     |
 | `model`          | `model`           | `String?`   | `@db.VarChar(200)`                                      |
 | `imageNames`     | `image_names`     | `Json`      | `@default("[]") @map("image_names")`                    |
+| `selection`      | `selection`       | `Json`      | `@default("[]")`; id widget đang chọn khi gửi tin nhắn   |
 | `readyToDesign`  | `ready_to_design` | `Boolean`   | `@default(false) @map("ready_to_design")`               |
 | `designPrompt`   | `design_prompt`   | `String?`   | `@map("design_prompt")`                                 |
 | `planId`         | `plan_id`         | `String?`   | `@unique @map("plan_id") @db.Uuid`                      |

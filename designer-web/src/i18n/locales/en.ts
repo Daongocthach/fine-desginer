@@ -3109,6 +3109,8 @@ export const en: TranslationResource = {
       removeSelection: 'Deselect {{name}}',
       clearSelection: 'Deselect all',
       selectionMore: '+{{count}} more',
+      selectWidget: 'Select {{name}} on the screen',
+      deletedWidgets: '{{count}} deleted widget(s)',
       removeFromQueue: 'Remove from queue',
       copyMessage: 'Copy message',
       messageCopied: 'Message copied',

@@ -61,6 +61,7 @@ import { AgentSettingsDialog } from './AgentSettingsDialog'
 import { AgentProposalDialog } from './AgentProposalDialog'
 import { AgentConversationList } from './AgentConversationList'
 import { AgentImagePreviewDialog, type AgentImagePreview } from './AgentImagePreviewDialog'
+import { AgentMessageWidgets } from './AgentMessageWidgets'
 import { cn } from '@/utils/cn'
 import { copyText } from '@/features/settings/utils/clipboard'
 import { widgetDisplayName } from '../utils/widget-display.utils'
@@ -83,6 +84,7 @@ interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   imageNames: string[]
+  selection: string[]
   status?: MessageStatus
   error?: string
   stored?: AgentStoredMessage
@@ -115,6 +117,7 @@ function storedMessage(message: AgentStoredMessage): ChatMessage {
     role: message.role === 'USER' ? 'user' : 'assistant',
     content: message.content,
     imageNames: message.imageNames,
+    selection: message.selection ?? [],
     status: message.role === 'USER' ? STORED_STATUS[message.status] : undefined,
     error: message.error ?? undefined,
     stored: message,
@@ -122,7 +125,15 @@ function storedMessage(message: AgentStoredMessage): ChatMessage {
 }
 
 function localMessage(task: AgentTask, status: MessageStatus, error?: string): ChatMessage {
-  return { id: task.id, role: 'user', content: task.content, imageNames: task.imageNames, status, error }
+  return {
+    id: task.id,
+    role: 'user',
+    content: task.content,
+    imageNames: task.imageNames,
+    selection: task.selection ?? [],
+    status,
+    error,
+  }
 }
 
 export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelProps) {
@@ -710,6 +721,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                             <ImagePlus size={11} aria-hidden="true" /> {name}
                           </p>
                         ))}
+                      {message.selection.length > 0 && <AgentMessageWidgets widgetIds={message.selection} />}
                       {message.status && (
                         <div className="mt-1.5 flex items-center justify-end gap-1 text-3xs opacity-80">
                           {message.status === 'queued' && <Clock3 size={10} aria-hidden="true" />}

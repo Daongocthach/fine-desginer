@@ -3104,6 +3104,8 @@ export const vi = {
       removeSelection: 'Bỏ chọn {{name}}',
       clearSelection: 'Bỏ chọn tất cả',
       selectionMore: '+{{count}} nữa',
+      selectWidget: 'Chọn {{name}} trên màn hình',
+      deletedWidgets: '{{count}} widget đã xóa',
       removeFromQueue: 'Xóa khỏi hàng đợi',
       copyMessage: 'Sao chép tin nhắn',
       messageCopied: 'Đã sao chép tin nhắn',

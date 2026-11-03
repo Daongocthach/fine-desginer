@@ -3067,6 +3067,8 @@ export const zh: TranslationResource = {
       removeSelection: '取消选择 {{name}}',
       clearSelection: '全部取消选择',
       selectionMore: '还有 {{count}} 个',
+      selectWidget: '在画面上选择 {{name}}',
+      deletedWidgets: '{{count}} 个已删除的控件',
       removeFromQueue: '从队列中移除',
       copyMessage: '复制消息',
       messageCopied: '已复制消息',

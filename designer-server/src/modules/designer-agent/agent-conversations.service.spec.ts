@@ -77,6 +77,7 @@ describe('AgentConversationsService', () => {
       mode: 'discuss',
       prompt,
       imageNames: ['a.png'],
+      selection: [requestId],
     });
     expect(prisma.agentMessage.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -84,6 +85,7 @@ describe('AgentConversationsService', () => {
         role: 'USER',
         status: 'RUNNING',
         imageNames: ['a.png'],
+        selection: [requestId],
       }),
     });
     const title = (
@@ -103,6 +105,7 @@ describe('AgentConversationsService', () => {
       mode: 'discuss' as const,
       prompt: 'x',
       imageNames: [],
+      selection: [],
     };
     prisma.agentMessage.count.mockResolvedValueOnce(MAX_CONVERSATION_MESSAGES);
     await expect(service.startTurn(owner, turn)).rejects.toThrow(

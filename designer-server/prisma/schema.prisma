@@ -663,6 +663,8 @@ model AgentMessage {
   model          String?           @db.VarChar(200)
   /// File names only; image data is never stored.
   imageNames     Json              @default("[]") @map("image_names")
+  /// Ids of the widgets selected on the canvas when the user sent the message.
+  selection      Json              @default("[]")
   readyToDesign  Boolean           @default(false) @map("ready_to_design")
   /// User request the approved plan designs, sent back with "start design".
   designPrompt   String?           @map("design_prompt")

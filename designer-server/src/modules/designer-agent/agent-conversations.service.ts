@@ -110,6 +110,7 @@ export class AgentConversationsService {
       mode: 'discuss' | 'design';
       prompt: string;
       imageNames: string[];
+      selection: string[];
     },
   ) {
     const conversation = await this.assertOwned(owner, input.conversationId);
@@ -131,6 +132,7 @@ export class AgentConversationsService {
             content: input.prompt,
             status: 'RUNNING',
             imageNames: input.imageNames,
+            selection: input.selection,
           },
         }),
         this.prisma.agentConversation.update({
