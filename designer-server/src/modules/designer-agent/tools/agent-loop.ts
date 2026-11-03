@@ -39,6 +39,7 @@ const MUST_FIX_RULES = new Set([
   'missing-pipes',
   'widget-choice',
   'out-of-bounds',
+  'empty-3d',
 ]);
 
 export interface AgentStep {

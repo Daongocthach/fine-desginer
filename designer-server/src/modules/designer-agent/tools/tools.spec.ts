@@ -682,6 +682,27 @@ describe('agent tools', () => {
     expect(choices[2].message).toContain('REALTIME_TREND');
   });
 
+  it('flags 3D viewers left without a model or objects', () => {
+    const report = lintScreen(
+      {
+        screen: { name: 'Main' },
+        widgets: [
+          widget('m1', 'Layout 3D', 'MODEL_3D', 0, 0, { config: {} }),
+          widget('m2', 'Line', 'MODEL_3D', 0, 0, {
+            config: { objects: [{ id: 'ly1' }] },
+          }),
+          widget('m3', 'Robot', 'MODEL_3D', 0, 0, {
+            config: { modelUrl: '/uploads/robot.glb' },
+          }),
+        ],
+      } as never,
+      { width: 1920, height: 1080 },
+    );
+    const empty = report.issues.filter((issue) => issue.rule === 'empty-3d');
+    expect(empty.map((issue) => issue.widgetIds[0])).toEqual(['m1']);
+    expect(empty[0].message).toContain('layout_model_scene');
+  });
+
   it('turns guessing and tag management off in chat, keeps explicit binding', async () => {
     const { draft, tools } = workspace([], fakePrisma(TAGS));
     tools.explicitTags = true;

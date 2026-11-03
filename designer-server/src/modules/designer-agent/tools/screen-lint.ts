@@ -300,7 +300,11 @@ export function lintScreen(
         widgetIds: ids,
       });
 
-  issues.push(...missingPipes(widgets), ...widgetChoice(widgets));
+  issues.push(
+    ...missingPipes(widgets),
+    ...widgetChoice(widgets),
+    ...emptyModels(widgets),
+  );
 
   const counts = { error: 0, warning: 0, info: 0 };
   for (const issue of issues) counts[issue.severity] += 1;
@@ -439,4 +443,23 @@ function widgetChoice(widgets: LintWidget[]): LintIssue[] {
       });
   }
   return issues;
+}
+
+/** 3D viewers with neither a model nor scene objects: an empty dark box. */
+function emptyModels(widgets: LintWidget[]): LintIssue[] {
+  return widgets
+    .filter((widget) => {
+      const config = widget.config ?? {};
+      return (
+        widget.type.toUpperCase() === 'MODEL_3D' &&
+        !config.modelUrl &&
+        !(Array.isArray(config.objects) && config.objects.length)
+      );
+    })
+    .map((widget) => ({
+      rule: 'empty-3d',
+      severity: 'warning' as const,
+      message: `"${widget.name}" là khung 3D trống (không model, không vật): dựng cảnh bằng layout_model_scene (từ ảnh layout, không cần model) hoặc gắn model đã upload; chỉ để trống khi người dùng muốn tự upload sau.`,
+      widgetIds: [widget.id!],
+    }));
 }
