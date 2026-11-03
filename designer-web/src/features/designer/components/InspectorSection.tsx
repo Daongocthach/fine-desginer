@@ -170,6 +170,41 @@ export function InspectorSection({
 }
 
 /**
+ * Always-open main section of the widget inspector (`WidgetInspectorStyle`):
+ * a padded block with its title above the fields. Shared sections passed as
+ * children render as its titled blocks, as inside a collapsible group.
+ */
+export function InspectorFlatSection({
+  id,
+  title,
+  hideTitle = false,
+  children,
+}: {
+  id?: string
+  title: string
+  /** Keeps the title for screen readers only, when the first field already names the section. */
+  hideTitle?: boolean
+  children: ReactNode
+}) {
+  const headingId = useId()
+  return (
+    <section
+      id={id ? `inspector-section-${id}` : undefined}
+      data-inspector-section={id}
+      aria-labelledby={headingId}
+      className="widget-inspector-section"
+    >
+      <h3 id={headingId} className={hideTitle ? 'sr-only' : undefined}>
+        {title}
+      </h3>
+      <div className="space-y-3">
+        <InspectorGroupContext.Provider value={title}>{children}</InspectorGroupContext.Provider>
+      </div>
+    </section>
+  )
+}
+
+/**
  * Titled, always-open block of a group (e.g. "Position" inside "Layout").
  * Blocks are separated by a thin divider; the title is lighter than the group
  * header but stronger than field labels. Without a title (same as the group)

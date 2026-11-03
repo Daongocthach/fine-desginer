@@ -1,0 +1,114 @@
+/* Shared look of the widget inspector (Design tab and selection header), see `WidgetInspectorStyle`.
+   Local tokens only; canvas and application typography stay unchanged. Dark theme keeps the app tokens. */
+:root:not(.dark) .widget-inspector-header,
+:root:not(.dark) .widget-inspector {
+  --primary: #635beb;
+  --primary-foreground: #fff;
+  --background: #fff;
+  --card: #fff;
+  --field: #fff;
+  --foreground: #202124;
+  --muted-foreground: #858b98;
+  --border: #e5e7eb;
+  --input: #e5e7eb;
+  --muted: #f5f5f8;
+  --accent: #f7f7fa;
+  --ring: #635beb;
+}
+.widget-inspector-header,
+.widget-inspector {
+  --inspector-selected: color-mix(in srgb, var(--primary) 10%, var(--background));
+  background: var(--background);
+  color: var(--foreground);
+  container-type: inline-size;
+}
+.widget-inspector .widget-inspector-section {
+  padding: 20px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.widget-inspector .widget-inspector-section:first-child {
+  padding-top: 16px;
+}
+.widget-inspector .widget-inspector-section > h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.widget-inspector span.text-2xs,
+.widget-inspector span.text-3xs {
+  font-size: 12px;
+}
+.widget-inspector .text-template-toolbar {
+  height: 32px;
+}
+.widget-inspector .text-template-toolbar > span {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.widget-inspector input,
+.widget-inspector [role='combobox'] {
+  font-size: 13px;
+}
+.widget-inspector .h-8\.5 {
+  height: 36px;
+  background: var(--field);
+}
+.widget-inspector [role='group'],
+.widget-inspector [data-slot='toggle-group'] {
+  min-height: 36px;
+}
+.widget-inspector [data-slot='toggle'] {
+  height: 32px;
+  min-width: 32px;
+  box-shadow: none;
+}
+.widget-inspector [data-state='on'] {
+  background: var(--inspector-selected);
+  color: var(--primary);
+}
+.widget-inspector .cm-editor {
+  background: var(--field);
+  border-radius: 8px;
+}
+.widget-inspector .cm-content {
+  min-height: 44px;
+  font-size: 13px;
+}
+.widget-inspector > section[data-inspector-section]:not(.widget-inspector-section) h3 {
+  margin: 0;
+}
+@container (max-width: 260px) {
+  .widget-inspector .grid-cols-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.widget-inspector .widget-inspector-section .flex-col.gap-1 {
+  gap: 6px;
+}
+.widget-inspector .mb-1 {
+  margin-bottom: 6px;
+}
+.widget-inspector [role='radio'] {
+  height: 32px;
+}
+
+.widget-inspector button[aria-pressed] {
+  height: 32px;
+  min-width: 32px;
+  box-shadow: none;
+}
+.widget-inspector button[aria-pressed='true'],
+.widget-inspector [role='radio'][aria-checked='true'] {
+  background: var(--inspector-selected);
+  color: var(--primary);
+}
+.widget-inspector-header button {
+  width: 32px;
+  height: 32px;
+}
+.widget-inspector-header input {
+  color: var(--foreground);
+}

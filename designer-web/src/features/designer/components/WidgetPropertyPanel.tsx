@@ -18,6 +18,7 @@ import { ScreenTargetSelect } from './inspector/ScreenTargetSelect'
 import { DesignGroup } from './inspector/DesignGroup'
 import { IconControl } from './inspector/IconControl'
 import { WidgetDesignPanel } from './inspector/WidgetDesignPanel'
+import { WidgetInspectorStyle } from './inspector/WidgetInspectorStyle'
 import { CONTEXTUAL_DESIGN_TYPES } from '../utils/inspector.utils'
 import { WidgetOperationPanel } from './WidgetOperationPanel'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
@@ -57,7 +58,9 @@ export function WidgetPropertyPanel({ tab, onOpenCode, ...props }: WidgetPropert
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
         {tab === 'design' ? (
           <InspectorCardList flat>
-            {CONTEXTUAL_DESIGN_TYPES.has(type) ? <WidgetDesignPanel {...props} /> : <LegacyDesignPanel {...props} />}
+            <WidgetInspectorStyle>
+              {CONTEXTUAL_DESIGN_TYPES.has(type) ? <WidgetDesignPanel {...props} /> : <LegacyDesignPanel {...props} />}
+            </WidgetInspectorStyle>
           </InspectorCardList>
         ) : (
           <WidgetOperationPanel

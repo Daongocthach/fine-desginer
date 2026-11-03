@@ -199,12 +199,14 @@ describe('WidgetPropertyPanel — Design', () => {
 
   it('keeps the main groups open and advanced details collapsed', () => {
     renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
+    expect(groupNames()).toEqual(ALL_GROUPS)
     const disclosureButtons = screen
       .getAllByRole('button')
       .filter((button) => button.hasAttribute('aria-expanded') && button.closest('h3'))
     expect(
       disclosureButtons.filter((button) => button.textContent !== 'Nâng cao').map((button) => button.textContent),
-    ).toEqual(ALL_GROUPS)
+    ).toEqual(['Hiệu ứng và nâng cao'])
+    expect(screen.getByRole('button', { name: /Hiệu ứng và nâng cao/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('shows only the sections a widget uses', () => {

@@ -39,6 +39,8 @@ import { groupChanges, ungroupChanges } from '../../utils/widget-arrange.utils'
 import { copiedStyle, copyStyle, useHasCopiedStyle } from '../../utils/style-clipboard.utils'
 import { isPlaceholderWidgetName, widgetTypeIcon, widgetTypeLabel } from '../../utils/widget-display.utils'
 import type { WidgetConfig } from '@/features/widgets/types'
+import { cn } from '@/utils/cn'
+import { WIDGET_INSPECTOR_HEADER_CLASS } from './WidgetInspectorStyle'
 
 /**
  * Identity row on top of the right sidebar: what is selected, with its quick
@@ -95,7 +97,7 @@ export function InspectorSelectionHeader({
 
   return (
     <>
-      <HeaderFrame textInspector={type === 'TEXT'}>
+      <HeaderFrame>
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           {createElement(widgetTypeIcon(type), { size: 18, 'aria-hidden': true })}
         </span>
@@ -108,9 +110,7 @@ export function InspectorSelectionHeader({
             label={t('designer.inspector.header.widgetName')}
             onCommit={(name) => actions.updateWidget(widget.id, { name: name.trim() || undefined })}
           />
-          {(type === 'TEXT' || (ownName && ownName !== typeLabel)) && (
-            <span className="truncate px-1 -ml-1 text-3xs font-medium text-muted-foreground">{typeLabel}</span>
-          )}
+          <span className="truncate px-1 -ml-1 text-3xs font-medium text-muted-foreground">{typeLabel}</span>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {/* Shortcuts to the Data tab (kept for keyboard and assistive technology users). */}
@@ -247,10 +247,13 @@ function PasteStyleMenuItem({ onPaste }: { onPaste: (style: WidgetConfig) => voi
   )
 }
 
-function HeaderFrame({ children, textInspector = false }: { children: ReactNode; textInspector?: boolean }) {
+function HeaderFrame({ children }: { children: ReactNode }) {
   return (
     <div
-      className={`${textInspector ? 'text-inspector-header ' : ''}flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3`}
+      className={cn(
+        WIDGET_INSPECTOR_HEADER_CLASS,
+        'flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3',
+      )}
     >
       {children}
     </div>
