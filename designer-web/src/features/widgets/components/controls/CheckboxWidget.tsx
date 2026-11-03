@@ -33,7 +33,7 @@ export function CheckboxWidget({ widget, value, onValueChange, writePending }: W
   return (
     <div
       className={withRuntimeControl(
-        `flex h-full w-full items-center justify-start ${hasLabel ? 'gap-2 px-2' : 'px-2'} text-sm text-hmi-text-secondary${disabledClass(config)}`,
+        `flex h-full w-full items-center justify-start ${hasLabel ? 'gap-2 pr-2' : ''} text-sm text-hmi-text-secondary${disabledClass(config)}`,
         Boolean(onValueChange),
         writePending,
       )}

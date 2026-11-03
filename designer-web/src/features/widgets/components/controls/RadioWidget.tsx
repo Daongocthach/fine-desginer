@@ -33,7 +33,7 @@ export function RadioWidget(props: WidgetComponentProps) {
   return (
     <div
       className={withRuntimeControl(
-        `flex h-full w-full items-center justify-start ${hasLabel ? 'gap-2 px-2' : 'px-2'} text-sm text-hmi-text-secondary `,
+        `flex h-full w-full items-center justify-start ${hasLabel ? 'gap-2 pr-2' : ''} text-sm text-hmi-text-secondary `,
         Boolean(onValueChange),
         writePending,
       )}
