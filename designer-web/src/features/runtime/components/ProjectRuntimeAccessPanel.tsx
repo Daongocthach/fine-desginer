@@ -1,9 +1,6 @@
 import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
-import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
-import { Button } from '@/common/components/ui/button'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { getErrorMessage } from '@/services/api'
 import { useRuntimeRoles } from '../hooks/useRuntimeAdmin'
 import { RuntimeRolesSection } from './RuntimeRolesSection'
@@ -14,11 +11,10 @@ export interface ProjectRuntimeAccessPanelProps {
   projectId: string
   /** Project ADMIN: may change settings, roles and accounts. */
   canManage: boolean
-  onClose: () => void
 }
 
 /** Runtime sign-in of a project: mode, roles and runtime accounts. */
-export function ProjectRuntimeAccessPanel({ projectId, canManage, onClose }: ProjectRuntimeAccessPanelProps) {
+export function ProjectRuntimeAccessPanel({ projectId, canManage }: ProjectRuntimeAccessPanelProps) {
   const { t } = useTranslation()
   const rolesQuery = useRuntimeRoles(projectId)
   const roles = rolesQuery.data ?? []
@@ -27,13 +23,8 @@ export function ProjectRuntimeAccessPanel({ projectId, canManage, onClose }: Pro
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <SidebarPanelTitle>{t('runtime.access.title')}</SidebarPanelTitle>
-        <SimpleTooltip content={t('common.close')}>
-          <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('common.close')}>
-            <X size={16} />
-          </Button>
-        </SimpleTooltip>
       </header>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 [&>*+*]:border-t [&>*+*]:border-border [&>*+*]:pt-4">
         {!canManage && (
           <Alert role="note" className="bg-muted/50 p-3 text-muted-foreground">
             <AlertDescription>{t('runtime.access.readOnly')}</AlertDescription>

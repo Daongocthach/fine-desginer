@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Check, Pencil, History, KeyRound, Lock, LockOpen, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -12,7 +11,7 @@ import {
   AlertDialogTitle,
 } from '@/common/components/ui/alert-dialog'
 import { Badge } from '@/common/components/ui/badge'
-import { Button } from '@/common/components/ui/button'
+import { SidebarAddButton } from '@/common/components/ui/sidebar-panel'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { toast } from '@/common/components/ui/sonner'
 import { getErrorMessage } from '@/services/api'
@@ -25,10 +24,9 @@ import {
 } from '../hooks/useRuntimeAdmin'
 import type { RuntimeRole, RuntimeUser, RuntimeUserUpdatePayload } from '../types/runtime.types'
 import { RuntimePasswordDialog } from './RuntimePasswordDialog'
-import { RuntimeUserStatusBadge } from './RuntimeUserStatusBadge'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
-
+import { RuntimeSectionHeader } from './RuntimeSectionHeader'
 import { RuntimeUserForm } from './RuntimeUserForm'
+import { RuntimeUserRow } from './RuntimeUserRow'
 
 export interface RuntimeUsersSectionProps {
   projectId: string
@@ -41,7 +39,7 @@ export interface RuntimeUsersSectionProps {
  * Changes apply at once.
  */
 export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const usersQuery = useRuntimeUsers(projectId)
   const updateUser = useUpdateRuntimeUser(projectId)
   const deleteUser = useDeleteRuntimeUser(projectId)
@@ -74,15 +72,18 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
   }
 
   return (
-    <section className="space-y-3 rounded-xl border border-border p-4">
-      <div className="flex items-center gap-2">
-        <h3 className="text-sm font-semibold">{t('runtime.access.usersTitle')}</h3>
-        {pending > 0 && (
-          <Badge variant="warning" size="sm">
-            {t('runtime.access.pendingCount', { count: pending })}
-          </Badge>
-        )}
-      </div>
+    <section className="space-y-3">
+      <RuntimeSectionHeader
+        title={t('runtime.access.usersTitle')}
+        badge={
+          pending > 0 && (
+            <Badge variant="warning" size="sm">
+              {t('runtime.access.pendingCount', { count: pending })}
+            </Badge>
+          )
+        }
+        action={<SidebarAddButton label={t('runtime.access.addUser')} onClick={() => setEditor('new')} />}
+      />
       {editor && (
         <Dialog open onOpenChange={(open) => !open && setEditor(null)}>
           <DialogContent className="max-w-lg max-h-[calc(100dvh-32px)] overflow-y-auto">
@@ -111,116 +112,36 @@ export function RuntimeUsersSection({ projectId, roles }: RuntimeUsersSectionPro
           {t('runtime.access.loading')}
         </p>
       ) : users.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+        <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
           {t('runtime.access.noUsers')}
         </p>
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
-          {users.map((user) => {
-            const name = user.employeeCode
-            const created = formatDateParts(user.createdAt, i18n.language)
-            return (
-              <li key={user.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-mono font-medium">{name}</p>
-                  <p className="truncate text-2xs text-muted-foreground">
-                    {[user.department, user.workshop].filter(Boolean).join(' · ') || '—'}
-                    {' · '}
-                    {t('runtime.access.createdAt', { date: created.date })}
-                  </p>
-                </div>
-                <RuntimeUserStatusBadge status={user.status} />
-                <Badge variant="outline">
-                  {roles.find((role) => role.id === user.roleId)?.name ?? t('runtime.access.unknownRole')}
-                </Badge>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`${t('common.edit')} ${name}`}
-                  onClick={() => setEditor(user)}
-                >
-                  <Pencil size={14} />
-                </Button>
-                {user.status === 'ACTIVE' ? (
-                  <SimpleTooltip content={t('runtime.access.lockUser', { name })}>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      disabled={updateUser.isPending}
-                      onClick={() => update(user, { status: 'LOCKED' }, 'runtime.access.userLocked')}
-                      aria-label={t('runtime.access.lockUser', { name })}
-                    >
-                      <Lock size={14} />
-                    </Button>
-                  </SimpleTooltip>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    className="gap-1"
-                    disabled={updateUser.isPending}
-                    onClick={() =>
-                      update(
-                        user,
-                        { status: 'ACTIVE' },
-                        user.status === 'PENDING' ? 'runtime.access.userApproved' : 'runtime.access.userUnlocked',
-                      )
-                    }
-                  >
-                    {user.status === 'PENDING' ? (
-                      <Check size={13} aria-hidden="true" />
-                    ) : (
-                      <LockOpen size={13} aria-hidden="true" />
-                    )}
-                    {user.status === 'PENDING' ? t('runtime.access.approve') : t('runtime.access.unlock')}
-                  </Button>
-                )}
-                <SimpleTooltip content={t('runtime.access.history', { name })}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => setHistoryUser(user)}
-                    aria-label={t('runtime.access.history', { name })}
-                  >
-                    <History size={14} />
-                  </Button>
-                </SimpleTooltip>
-                <SimpleTooltip content={t('runtime.access.resetPassword', { name })}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => setPasswordUser(user)}
-                    aria-label={t('runtime.access.resetPassword', { name })}
-                  >
-                    <KeyRound size={14} />
-                  </Button>
-                </SimpleTooltip>
-                <SimpleTooltip content={t('runtime.access.deleteUser', { name })}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    onClick={() => setDeletingUser(user)}
-                    aria-label={t('runtime.access.deleteUser', { name })}
-                  >
-                    <Trash2 size={14} />
-                  </Button>
-                </SimpleTooltip>
-              </li>
-            )
-          })}
+          {users.map((user) => (
+            <RuntimeUserRow
+              key={user.id}
+              user={user}
+              roles={roles}
+              busy={updateUser.isPending}
+              onStatus={(status) =>
+                update(
+                  user,
+                  { status },
+                  status === 'LOCKED'
+                    ? 'runtime.access.userLocked'
+                    : user.status === 'PENDING'
+                      ? 'runtime.access.userApproved'
+                      : 'runtime.access.userUnlocked',
+                )
+              }
+              onEdit={() => setEditor(user)}
+              onHistory={() => setHistoryUser(user)}
+              onResetPassword={() => setPasswordUser(user)}
+              onDelete={() => setDeletingUser(user)}
+            />
+          ))}
         </ul>
       )}
-
-      <Button size="sm" onClick={() => setEditor('new')}>
-        <Plus size={14} aria-hidden="true" />
-        {t('common.add')}
-      </Button>
 
       {passwordUser && (
         <RuntimePasswordDialog

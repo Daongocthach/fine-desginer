@@ -14,7 +14,7 @@ vi.mock('./RuntimeUsersSection', () => ({ RuntimeUsersSection: () => <div data-t
 
 describe('ProjectRuntimeAccessPanel', () => {
   it('shows all sections vertically without sidebar tabs', () => {
-    renderWithProviders(<ProjectRuntimeAccessPanel projectId="project" canManage onClose={vi.fn()} />)
+    renderWithProviders(<ProjectRuntimeAccessPanel projectId="project" canManage />)
     const sections = screen.getAllByTestId('settings')
     expect(sections).toHaveLength(1)
     const roles = screen.getByTestId('roles')
@@ -22,10 +22,11 @@ describe('ProjectRuntimeAccessPanel', () => {
     expect(sections[0].compareDocumentPosition(roles) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(roles.compareDocumentPosition(users) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('keeps account administration hidden for read-only project members', () => {
-    renderWithProviders(<ProjectRuntimeAccessPanel projectId="project" canManage={false} onClose={vi.fn()} />)
+    renderWithProviders(<ProjectRuntimeAccessPanel projectId="project" canManage={false} />)
     expect(screen.queryByTestId('users')).not.toBeInTheDocument()
   })
 })

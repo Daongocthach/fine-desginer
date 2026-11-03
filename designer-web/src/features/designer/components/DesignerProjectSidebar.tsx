@@ -260,11 +260,7 @@ export function DesignerProjectSidebar({
                 canAcknowledge={Boolean(project && project.accessPermission !== 'VIEW')}
               />
             ) : tab === 'access' ? (
-              <ProjectRuntimeAccessPanel
-                projectId={projectId}
-                canManage={project?.accessPermission === 'ADMIN'}
-                onClose={onClose}
-              />
+              <ProjectRuntimeAccessPanel projectId={projectId} canManage={project?.accessPermission === 'ADMIN'} />
             ) : tab === 'languages' ? (
               <ProjectLanguagesTab
                 projectId={projectId}

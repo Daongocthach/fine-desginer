@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
 import { NumberInput } from '@/common/components/ui/number-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
@@ -9,6 +11,7 @@ import { getErrorMessage } from '@/services/api'
 import { RUNTIME_ACCESS_TOKEN_TTL_MINUTES, RUNTIME_REFRESH_TOKEN_TTL_DAYS } from '../constants/runtime.constants'
 import { useRuntimeSettings, useUpdateRuntimeSettings } from '../hooks/useRuntimeAdmin'
 import type { RuntimeRole, RuntimeSettingsPayload } from '../types/runtime.types'
+import { RuntimeSectionHeader } from './RuntimeSectionHeader'
 
 const FIRST_ROLE = '__first__'
 const NO_LOGIN_SCREEN = '__none__'
@@ -52,14 +55,14 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
 
   const disabled = !canManage || update.isPending
   return (
-    <section className="space-y-4 rounded-xl border border-border p-4">
-      <h3 className="text-sm font-semibold">{t('runtime.access.settingsTitle')}</h3>
+    <section className="space-y-3">
+      <RuntimeSectionHeader title={t('runtime.access.settingsTitle')} />
       <Select
         value={settings.loginScreenId ?? NO_LOGIN_SCREEN}
         onValueChange={(value) => save({ loginScreenId: value === NO_LOGIN_SCREEN ? null : value })}
         disabled={disabled}
       >
-        <SelectTrigger label={t('runtime.access.loginScreen')}>
+        <SelectTrigger label={t('runtime.access.loginScreen')} className="h-8 text-xs">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -80,7 +83,7 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
         onChange={(allowRegister) => save({ allowRegister })}
       />
       {settings.allowRegister && (
-        <>
+        <div className="space-y-3 border-l-2 border-border pl-3">
           <SwitchRow
             id="runtime-require-approval"
             label={t('runtime.access.requireApproval')}
@@ -93,7 +96,7 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
             onValueChange={(value) => save({ defaultRoleId: value === FIRST_ROLE ? null : value })}
             disabled={disabled}
           >
-            <SelectTrigger label={t('runtime.access.defaultRole')}>
+            <SelectTrigger label={t('runtime.access.defaultRole')} className="h-8 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -105,29 +108,39 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
               ))}
             </SelectContent>
           </Select>
-        </>
+        </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <TtlField
-          key={`access:${settings.accessTokenTtlMinutes}`}
-          label={t('runtime.access.accessTokenTtl')}
-          unit={t('runtime.access.minutes')}
-          range={RUNTIME_ACCESS_TOKEN_TTL_MINUTES}
-          value={settings.accessTokenTtlMinutes}
-          disabled={disabled}
-          onSave={(accessTokenTtlMinutes) => save({ accessTokenTtlMinutes })}
-        />
-        <TtlField
-          key={`refresh:${settings.refreshTokenTtlDays}`}
-          label={t('runtime.access.refreshTokenTtl')}
-          unit={t('runtime.access.days')}
-          range={RUNTIME_REFRESH_TOKEN_TTL_DAYS}
-          value={settings.refreshTokenTtlDays}
-          disabled={disabled}
-          onSave={(refreshTokenTtlDays) => save({ refreshTokenTtlDays })}
-        />
-      </div>
+      <Collapsible>
+        <CollapsibleTrigger className="group flex w-full items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+          <ChevronRight size={14} className="transition-transform group-data-[state=open]:rotate-90" aria-hidden="true" />
+          {t('runtime.access.sessionSettings')}
+          <span className="ml-auto font-normal tabular-nums">
+            {settings.accessTokenTtlMinutes} {t('runtime.access.minutes')} · {settings.refreshTokenTtlDays}{' '}
+            {t('runtime.access.days')}
+          </span>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-3 pt-3">
+          <TtlField
+            key={`access:${settings.accessTokenTtlMinutes}`}
+            label={t('runtime.access.accessTokenTtl')}
+            unit={t('runtime.access.minutes')}
+            range={RUNTIME_ACCESS_TOKEN_TTL_MINUTES}
+            value={settings.accessTokenTtlMinutes}
+            disabled={disabled}
+            onSave={(accessTokenTtlMinutes) => save({ accessTokenTtlMinutes })}
+          />
+          <TtlField
+            key={`refresh:${settings.refreshTokenTtlDays}`}
+            label={t('runtime.access.refreshTokenTtl')}
+            unit={t('runtime.access.days')}
+            range={RUNTIME_REFRESH_TOKEN_TTL_DAYS}
+            value={settings.refreshTokenTtlDays}
+            disabled={disabled}
+            onSave={(refreshTokenTtlDays) => save({ refreshTokenTtlDays })}
+          />
+        </CollapsibleContent>
+      </Collapsible>
     </section>
   )
 }
@@ -147,7 +160,7 @@ function SwitchRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <p id={id} className="text-sm font-medium">
+      <p id={id} className="text-xs font-medium">
         {label}
       </p>
       <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-labelledby={id} />
