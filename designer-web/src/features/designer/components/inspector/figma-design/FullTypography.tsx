@@ -84,23 +84,26 @@ export function FullTypography({
         </div>
       </div>
 
-      <div className={INSPECTOR_PAIR_CLASS}>
-        {!hideAlign && (
+      <div>
+        <span className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.textAlign')}</span>
+        <div className={INSPECTOR_PAIR_CLASS}>
+          {!hideAlign && (
+            <SegmentedControl
+              label={t('designer.properties.textAlign')}
+              value={style.align}
+              options={alignOptions}
+              hideLabel
+              onChange={(align) => onConfigChange({ align })}
+            />
+          )}
           <SegmentedControl
-            label={t('designer.properties.textAlign')}
-            value={style.align}
-            options={alignOptions}
+            label={t('designer.inspector.fields.verticalAlign')}
+            value={style.verticalAlign}
+            options={verticalOptions}
             hideLabel
-            onChange={(align) => onConfigChange({ align })}
+            onChange={(verticalAlign) => onConfigChange({ verticalAlign })}
           />
-        )}
-        <SegmentedControl
-          label={t('designer.inspector.fields.verticalAlign')}
-          value={style.verticalAlign}
-          options={verticalOptions}
-          hideLabel
-          onChange={(verticalAlign) => onConfigChange({ verticalAlign })}
-        />
+        </div>
       </div>
 
       <ColorControl
@@ -124,7 +127,7 @@ export function FullTypography({
           onConfigChange({ textDecoration: textDecorationValue(style.underline, strikethrough), strikethrough })
         }
       />
-      <div className="space-y-1">
+      <div className={INSPECTOR_PAIR_CLASS}>
         <ToggleControl
           label={t('designer.inspector.fields.wrap')}
           value={style.wrap}
