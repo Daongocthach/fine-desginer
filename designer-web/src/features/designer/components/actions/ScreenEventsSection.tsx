@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Zap } from 'lucide-react'
 import { useProject } from '@/features/projects/hooks'
 import { useDesignerStore } from '../../stores/designer.store'
 import { selectWidgets } from '../../stores/designer.selectors'
@@ -24,8 +23,8 @@ export function ScreenEventsSection({
   return (
     <section aria-labelledby="screen-events-title" className="space-y-3 p-3 text-xs">
       <div className="space-y-1">
-        <h3 id="screen-events-title" className="flex items-center gap-1.5 text-sm font-semibold">
-          <Zap size={14} aria-hidden="true" /> {t('scripts.handlers.screenTitle')}
+        <h3 id="screen-events-title" className="text-sm font-semibold">
+          {t('scripts.handlers.screenTitle')}
         </h3>
       </div>
       {projectId ? (

@@ -30,7 +30,6 @@ import { toast } from '@/common/components/ui/sonner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
 import { AddConnectionMenu } from './AddConnectionMenu'
-import { ConnectionDiagnosticsButton } from '@/features/datasources/components/ConnectionDiagnosticsDialog'
 import { ConnectionFormDialog } from '@/features/datasources/components/ConnectionFormDialog'
 import type { ConnectionProtocol } from '@/features/datasources/constants'
 import { DeleteConnectionDialog } from '@/features/datasources/components/DeleteConnectionDialog'
@@ -237,7 +236,6 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {canManageConnections && <AddConnectionMenu onSelect={openCreateConnection} />}
-          <ConnectionDiagnosticsButton projectId={projectId} />
           <SimpleTooltip content={t('designer.communicationTab.refresh')}>
             <Button
               type="button"

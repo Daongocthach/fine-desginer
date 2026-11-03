@@ -1,5 +1,6 @@
 import {
   Bot,
+  Blocks,
   Code2,
   Database,
   Languages,
@@ -7,7 +8,6 @@ import {
   Link2,
   Monitor,
   Network,
-  Puzzle,
   Settings,
   Tags,
   type LucideIcon,
@@ -42,7 +42,7 @@ export const PROJECT_NAV_ITEMS: readonly ProjectNavItemDef[] = [
   },
   {
     id: 'widgets',
-    icon: Puzzle,
+    icon: Blocks,
     kind: 'tab',
     labelKey: 'designer.sidebar.widgetsLabel',
     menuLabelKey: 'designer.sidebar.menu.widgets',
