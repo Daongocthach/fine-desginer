@@ -10,8 +10,6 @@ import {
   AlignLeftIcon,
   AlignRightIcon,
   AlignTopIcon,
-  LetterSpacingIcon,
-  LineHeightIcon,
 } from '../FigmaInspectorIcons'
 import { ColorControl, FontSizeControl, SegmentedControl, ToggleControl } from '../InspectorControls'
 import { INSPECTOR_LABEL_CLASS, INSPECTOR_PAIR_CLASS } from '../inspector-styles'
@@ -28,6 +26,7 @@ export function FullTypography({
   id = 'design.typography',
   title,
   hideAlign = false,
+  presets,
 }: TypographySectionProps) {
   const { t } = useTranslation()
   const style = resolveTextStyle(config, fallback)
@@ -53,35 +52,6 @@ export function FullTypography({
           max={400}
           onChange={(fontSize) => onConfigChange({ fontSize })}
         />
-      </div>
-
-      <div className={INSPECTOR_PAIR_CLASS}>
-        <div>
-          <span className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.lineHeight')}</span>
-          <FigmaNumberField
-            prefix={<LineHeightIcon />}
-            ariaLabel={t('designer.inspector.fields.lineHeight')}
-            value={Math.round(style.lineHeight * 100)}
-            min={50}
-            max={400}
-            step={5}
-            unit="%"
-            onChange={(value) => onConfigChange({ lineHeight: value / 100 })}
-          />
-        </div>
-        <div>
-          <span className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.letterSpacing')}</span>
-          <FigmaNumberField
-            prefix={<LetterSpacingIcon />}
-            ariaLabel={t('designer.inspector.fields.letterSpacing')}
-            value={style.letterSpacing}
-            min={-20}
-            max={100}
-            step={0.5}
-            unit="px"
-            onChange={(letterSpacing) => onConfigChange({ letterSpacing })}
-          />
-        </div>
       </div>
 
       <div>
@@ -127,18 +97,53 @@ export function FullTypography({
           onConfigChange({ textDecoration: textDecorationValue(style.underline, strikethrough), strikethrough })
         }
       />
-      <div className={INSPECTOR_PAIR_CLASS}>
-        <ToggleControl
-          label={t('designer.inspector.fields.wrap')}
-          value={style.wrap}
-          onChange={(wrap) => onConfigChange({ wrap })}
-        />
-        <ToggleControl
-          label={t('designer.inspector.fields.ellipsis')}
-          value={style.ellipsis}
-          onChange={(ellipsis) => onConfigChange({ textOverflow: ellipsis ? 'ellipsis' : 'clip' })}
-        />
-      </div>
+      <InspectorSection
+        id={`${id}.advanced`}
+        title={t('designer.inspector.groups.advanced')}
+        level="nested"
+        defaultOpen={false}
+      >
+        {presets}
+        <div className={INSPECTOR_PAIR_CLASS}>
+          <div>
+            <span className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.lineHeight')}</span>
+            <FigmaNumberField
+              ariaLabel={t('designer.inspector.fields.lineHeight')}
+              value={Math.round(style.lineHeight * 100)}
+              min={50}
+              max={400}
+              step={5}
+              unit="%"
+              onChange={(value) => onConfigChange({ lineHeight: value / 100 })}
+            />
+          </div>
+          <div>
+            <span className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.fields.letterSpacing')}</span>
+            <FigmaNumberField
+              ariaLabel={t('designer.inspector.fields.letterSpacing')}
+              value={style.letterSpacing}
+              min={-20}
+              max={100}
+              step={0.5}
+              unit="px"
+              onChange={(letterSpacing) => onConfigChange({ letterSpacing })}
+            />
+          </div>
+        </div>
+
+        <div className={INSPECTOR_PAIR_CLASS}>
+          <ToggleControl
+            label={t('designer.inspector.fields.wrap')}
+            value={style.wrap}
+            onChange={(wrap) => onConfigChange({ wrap })}
+          />
+          <ToggleControl
+            label={t('designer.inspector.fields.ellipsis')}
+            value={style.ellipsis}
+            onChange={(ellipsis) => onConfigChange({ textOverflow: ellipsis ? 'ellipsis' : 'clip' })}
+          />
+        </div>
+      </InspectorSection>
     </InspectorSection>
   )
 }

@@ -2893,6 +2893,7 @@ export const en: TranslationResource = {
         effects: 'Effects',
         style: 'Style',
         effectsAdvanced: 'Effects & advanced',
+        frame: 'Frame',
         selectionColors: 'Selection colors',
         advanced: 'Advanced',
         image: 'Image',

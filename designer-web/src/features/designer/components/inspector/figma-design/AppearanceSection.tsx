@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next'
 import { FigmaNumberField } from '../../FigmaField'
 import { configNumber } from '../../../utils/inspector.utils'
 import { InspectorSection } from '../../InspectorSection'
-import { CornerRadiusIcon, OpacityCheckerIcon } from '../FigmaInspectorIcons'
 import { INSPECTOR_LABEL_CLASS, INSPECTOR_PAIR_CLASS } from '../inspector-styles'
 import type { AppearanceSectionProps } from './figma-design.types'
 
@@ -23,7 +22,6 @@ export function AppearanceSection({ widget, onConfigChange, radius, opacity }: A
           <div>
             <span className={INSPECTOR_LABEL_CLASS}>{t('designer.properties.opacity')}</span>
             <FigmaNumberField
-              prefix={<OpacityCheckerIcon />}
               ariaLabel={t('designer.properties.opacity')}
               value={opacityPct}
               min={0}
@@ -37,7 +35,6 @@ export function AppearanceSection({ widget, onConfigChange, radius, opacity }: A
           <div>
             <span className={INSPECTOR_LABEL_CLASS}>{t('designer.properties.cornerRadius')}</span>
             <FigmaNumberField
-              prefix={<CornerRadiusIcon />}
               ariaLabel={t('designer.properties.cornerRadius')}
               value={radiusValue}
               min={0}

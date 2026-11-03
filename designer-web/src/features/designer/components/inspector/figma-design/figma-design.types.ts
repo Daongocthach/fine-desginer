@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import type { TextStyle } from '@/features/widgets/utils/text-style.utils'
 
@@ -49,6 +50,8 @@ export interface TypographySectionProps {
   title?: string
   /** `full`: hides the horizontal alignment row (a table column aligns all its cells at once). */
   hideAlign?: boolean
+  /** `full`: one-click text styles (`<StylePresets />`), shown first in Advanced. */
+  presets?: ReactNode
   /** `basic`: config key of the text colour (`textColor` for most widgets). */
   colorKey?: string
   /** `basic`: colour the widget draws while the key is not set. */

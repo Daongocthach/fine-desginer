@@ -12,6 +12,7 @@ const GROUP_IDS: Record<DesignGroupKind, string> = {
   content: 'design.content',
   layout: 'design.layoutGroup',
   style: 'design.styleGroup',
+  frame: 'design.frameGroup',
   effects: 'design.effectsGroup',
 }
 
@@ -19,6 +20,7 @@ const GROUP_TITLE_KEYS = {
   content: 'designer.inspector.groups.content',
   layout: 'designer.inspector.groups.layout',
   style: 'designer.inspector.groups.style',
+  frame: 'designer.inspector.groups.frame',
   effects: 'designer.inspector.groups.effectsAdvanced',
 } as const satisfies Record<DesignGroupKind, string>
 
@@ -26,8 +28,8 @@ const GROUP_TITLE_KEYS = {
  * One of the main groups of the Design tab, always in the order
  * Content → Layout → Style → Effects & advanced. The shared sections passed as
  * children (Position, Fill, Stroke…) render as titled blocks of the group.
- * Effects & advanced starts collapsed and shows a dot when something in it is
- * configured. A group without children is not rendered.
+ * Frame and Effects & advanced start collapsed and show a dot when something
+ * in them is configured. A group without children is not rendered.
  */
 export function DesignGroup({
   kind,
@@ -45,7 +47,7 @@ export function DesignGroup({
     <InspectorSection
       id={GROUP_IDS[kind]}
       title={t(GROUP_TITLE_KEYS[kind])}
-      defaultOpen={kind !== 'effects'}
+      defaultOpen={kind !== 'effects' && kind !== 'frame'}
       meta={configured ? <InspectorDot label={t('designer.inspector.configured')} /> : undefined}
     >
       {children}

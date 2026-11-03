@@ -2854,6 +2854,7 @@ export const zh: TranslationResource = {
         effects: '效果',
         style: '样式',
         effectsAdvanced: '效果与高级',
+        frame: '框架',
         selectionColors: '选择颜色',
         advanced: '高级',
         image: '图像',

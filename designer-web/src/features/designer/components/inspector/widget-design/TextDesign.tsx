@@ -28,14 +28,14 @@ export function TextDesign({ widget, widgets, onChange, onConfigChange, projectI
           <TextTemplateField widget={widget} projectId={projectId} />
         )}
       </DesignGroup>
-      <StandardLayoutGroup widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
-      <StandardStyleGroup
-        widget={widget}
-        onChange={onChange}
+      {/* Typography is what a text is styled with, so it comes right after Content; the frame is rarely styled. */}
+      <TypographySection
+        config={widget.config}
         onConfigChange={onConfigChange}
         presets={<StylePresets presets={TEXT_STYLE_PRESETS} onConfigChange={onConfigChange} />}
-        typography={<TypographySection config={widget.config} onConfigChange={onConfigChange} />}
       />
+      <StandardLayoutGroup widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
+      <StandardStyleGroup kind="frame" widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
       <StandardEffectsGroup widget={widget} onConfigChange={onConfigChange} />
     </>
   )

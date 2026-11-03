@@ -66,29 +66,6 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
       title={t('designer.inspector.groups.position')}
       ariaLabel={`${t('designer.inspector.groups.position')} - ${t('designer.inspector.groups.layout')}`}
     >
-      <div>
-        <span className={INSPECTOR_LABEL_CLASS}>
-          {parent ? t('designer.inspector.alignInParent') : t('designer.inspector.alignInScreen')}
-        </span>
-        <div className="grid grid-cols-6 gap-0.5 rounded-lg border border-input/70 bg-field/40 p-0.5">
-          {alignButtons.map((item) => (
-            <ControlHint key={item.mode} hint={item.label} disabled={fixed}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                disabled={fixed}
-                onClick={() => align(item.mode)}
-                aria-label={item.label}
-                className="h-7 w-full text-muted-foreground"
-              >
-                {item.icon}
-              </Button>
-            </ControlHint>
-          ))}
-        </div>
-      </div>
-
       {/* X / Y (and rotation below) are named by their prefix and accessible name: no extra label row. */}
       <div>
         <div className={INSPECTOR_PAIR_CLASS}>
@@ -113,97 +90,127 @@ export function PositionSection({ widget, widgets, onChange, onConfigChange }: P
         </div>
       </div>
 
-      {parent && !managedByLayout && onConfigChange && (
+      <InspectorSection
+        id="design.position.advanced"
+        title={t('designer.inspector.groups.advanced')}
+        level="nested"
+        defaultOpen={false}
+      >
         <div>
-          <span className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.anchor.label')}</span>
-          <div className={INSPECTOR_PAIR_CLASS}>
-            <CompactSelect<'' | LayoutAnchorX>
-              label={t('designer.inspector.anchor.horizontal')}
-              value={layoutItem.anchorX ?? ''}
-              disabled={widget.locked === true}
-              options={[
-                { value: '', label: t('designer.inspector.anchor.none') },
-                { value: 'left', label: t('designer.inspector.anchor.left') },
-                { value: 'center', label: t('designer.inspector.anchor.center') },
-                { value: 'right', label: t('designer.inspector.anchor.right') },
-                { value: 'stretch', label: t('designer.inspector.anchor.stretchX') },
-              ]}
-              onChange={(anchorX) => setAnchor('anchorX', anchorX)}
-            />
-            <CompactSelect<'' | LayoutAnchorY>
-              label={t('designer.inspector.anchor.vertical')}
-              value={layoutItem.anchorY ?? ''}
-              disabled={widget.locked === true}
-              options={[
-                { value: '', label: t('designer.inspector.anchor.none') },
-                { value: 'top', label: t('designer.inspector.anchor.top') },
-                { value: 'center', label: t('designer.inspector.anchor.center') },
-                { value: 'bottom', label: t('designer.inspector.anchor.bottom') },
-                { value: 'stretch', label: t('designer.inspector.anchor.stretchY') },
-              ]}
-              onChange={(anchorY) => setAnchor('anchorY', anchorY)}
-            />
+          <span className={INSPECTOR_LABEL_CLASS}>
+            {parent ? t('designer.inspector.alignInParent') : t('designer.inspector.alignInScreen')}
+          </span>
+          <div className="grid grid-cols-6 gap-0.5 rounded-lg border border-input/70 bg-field/40 p-0.5">
+            {alignButtons.map((item) => (
+              <ControlHint key={item.mode} hint={item.label} disabled={fixed}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={fixed}
+                  onClick={() => align(item.mode)}
+                  aria-label={item.label}
+                  className="h-7 w-full text-muted-foreground"
+                >
+                  {item.icon}
+                </Button>
+              </ControlHint>
+            ))}
           </div>
         </div>
-      )}
 
-      <div>
-        <div className={INSPECTOR_PAIR_CLASS}>
-          <FigmaNumberField
-            prefix="∠"
-            ariaLabel={t('designer.properties.rotation')}
-            value={widget.rotation || 0}
-            min={-360}
-            max={360}
-            unit="°"
-            disabled={widget.locked === true}
-            onChange={(rotation) => onChange({ rotation })}
-          />
-          <div className="flex h-8.5 items-center gap-0.5 rounded-lg border border-input/70 bg-field/40 p-0.5">
-            <ControlHint hint={t('designer.properties.rotate90')} disabled={locked}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                disabled={locked}
-                onClick={() => onChange({ rotation: ((widget.rotation || 0) + 90) % 360 })}
-                aria-label={t('designer.properties.rotate90')}
-                className={TOOL_CLASS}
-              >
-                <RotateCw size={13} />
-              </Button>
-            </ControlHint>
-            {onConfigChange && (
-              <>
-                <ControlHint hint={t('designer.properties.flipHorizontal')} disabled={locked}>
-                  <Toggle
-                    size="xs"
-                    disabled={locked}
-                    pressed={flipX}
-                    onPressedChange={(next) => onConfigChange({ flipX: next })}
-                    aria-label={t('designer.properties.flipHorizontal')}
-                    className={FLIP_TOGGLE_CLASS}
-                  >
-                    <FlipHorizontal size={13} />
-                  </Toggle>
-                </ControlHint>
-                <ControlHint hint={t('designer.properties.flipVertical')} disabled={locked}>
-                  <Toggle
-                    size="xs"
-                    disabled={locked}
-                    pressed={flipY}
-                    onPressedChange={(next) => onConfigChange({ flipY: next })}
-                    aria-label={t('designer.properties.flipVertical')}
-                    className={FLIP_TOGGLE_CLASS}
-                  >
-                    <FlipVertical size={13} />
-                  </Toggle>
-                </ControlHint>
-              </>
-            )}
+        {parent && !managedByLayout && onConfigChange && (
+          <div>
+            <span className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.anchor.label')}</span>
+            <div className={INSPECTOR_PAIR_CLASS}>
+              <CompactSelect<'' | LayoutAnchorX>
+                label={t('designer.inspector.anchor.horizontal')}
+                value={layoutItem.anchorX ?? ''}
+                disabled={widget.locked === true}
+                options={[
+                  { value: '', label: t('designer.inspector.anchor.none') },
+                  { value: 'left', label: t('designer.inspector.anchor.left') },
+                  { value: 'center', label: t('designer.inspector.anchor.center') },
+                  { value: 'right', label: t('designer.inspector.anchor.right') },
+                  { value: 'stretch', label: t('designer.inspector.anchor.stretchX') },
+                ]}
+                onChange={(anchorX) => setAnchor('anchorX', anchorX)}
+              />
+              <CompactSelect<'' | LayoutAnchorY>
+                label={t('designer.inspector.anchor.vertical')}
+                value={layoutItem.anchorY ?? ''}
+                disabled={widget.locked === true}
+                options={[
+                  { value: '', label: t('designer.inspector.anchor.none') },
+                  { value: 'top', label: t('designer.inspector.anchor.top') },
+                  { value: 'center', label: t('designer.inspector.anchor.center') },
+                  { value: 'bottom', label: t('designer.inspector.anchor.bottom') },
+                  { value: 'stretch', label: t('designer.inspector.anchor.stretchY') },
+                ]}
+                onChange={(anchorY) => setAnchor('anchorY', anchorY)}
+              />
+            </div>
+          </div>
+        )}
+
+        <div>
+          <div className={INSPECTOR_PAIR_CLASS}>
+            <FigmaNumberField
+              prefix="∠"
+              ariaLabel={t('designer.properties.rotation')}
+              value={widget.rotation || 0}
+              min={-360}
+              max={360}
+              unit="°"
+              disabled={widget.locked === true}
+              onChange={(rotation) => onChange({ rotation })}
+            />
+            <div className="flex h-8.5 items-center gap-0.5 rounded-lg border border-input/70 bg-field/40 p-0.5">
+              <ControlHint hint={t('designer.properties.rotate90')} disabled={locked}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={locked}
+                  onClick={() => onChange({ rotation: ((widget.rotation || 0) + 90) % 360 })}
+                  aria-label={t('designer.properties.rotate90')}
+                  className={TOOL_CLASS}
+                >
+                  <RotateCw size={13} />
+                </Button>
+              </ControlHint>
+              {onConfigChange && (
+                <>
+                  <ControlHint hint={t('designer.properties.flipHorizontal')} disabled={locked}>
+                    <Toggle
+                      size="xs"
+                      disabled={locked}
+                      pressed={flipX}
+                      onPressedChange={(next) => onConfigChange({ flipX: next })}
+                      aria-label={t('designer.properties.flipHorizontal')}
+                      className={FLIP_TOGGLE_CLASS}
+                    >
+                      <FlipHorizontal size={13} />
+                    </Toggle>
+                  </ControlHint>
+                  <ControlHint hint={t('designer.properties.flipVertical')} disabled={locked}>
+                    <Toggle
+                      size="xs"
+                      disabled={locked}
+                      pressed={flipY}
+                      onPressedChange={(next) => onConfigChange({ flipY: next })}
+                      aria-label={t('designer.properties.flipVertical')}
+                      className={FLIP_TOGGLE_CLASS}
+                    >
+                      <FlipVertical size={13} />
+                    </Toggle>
+                  </ControlHint>
+                </>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </InspectorSection>
     </InspectorSection>
   )
 }

@@ -2889,6 +2889,7 @@ export const vi = {
         effects: 'Hiệu ứng',
         style: 'Kiểu dáng',
         effectsAdvanced: 'Hiệu ứng và nâng cao',
+        frame: 'Khung',
         selectionColors: 'Màu lựa chọn',
         advanced: 'Nâng cao',
         image: 'Hình ảnh',

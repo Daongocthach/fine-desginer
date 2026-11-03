@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
-import { hasShadowEffect } from '../../utils/inspector.utils'
+import { hasFrameStyle, hasShadowEffect } from '../../utils/inspector.utils'
 import { InspectorSection } from '../InspectorSection'
 import { DesignGroup } from './DesignGroup'
 import {
@@ -79,6 +79,8 @@ export interface StandardStyleGroupProps extends GroupProps {
   /** `false` hides the corner radius. `fallback` is the radius the widget draws while unset. */
   radius?: false | { fallback: number }
   opacity?: false
+  /** `frame` renders the group collapsed, for widgets whose own style comes first. */
+  kind?: 'style' | 'frame'
 }
 
 /**
@@ -96,17 +98,12 @@ export function StandardStyleGroup({
   stroke,
   radius,
   opacity,
+  kind = 'style',
 }: StandardStyleGroupProps) {
   const { t } = useTranslation()
   return (
-    <DesignGroup kind="style">
-      {presets}
+    <DesignGroup kind={kind} configured={kind === 'frame' && hasFrameStyle(widget.config)}>
       {typography}
-      {typeStyle && (
-        <InspectorSection id="design.widgetColors" title={t('designer.properties.widgetColors')}>
-          {typeStyle}
-        </InspectorSection>
-      )}
       <AppearanceSection
         widget={widget}
         onChange={onChange}
@@ -115,7 +112,22 @@ export function StandardStyleGroup({
         opacity={opacity}
       />
       {fill !== false && <FillSection widget={widget} onConfigChange={onConfigChange} unsetColor={fill?.unsetColor} />}
-      {stroke !== false && <StrokeSection widget={widget} onConfigChange={onConfigChange} />}
+      {(presets || typeStyle || stroke !== false) && (
+        <InspectorSection
+          id="design.style.advanced"
+          title={t('designer.inspector.groups.advanced')}
+          level="nested"
+          defaultOpen={false}
+        >
+          {presets}
+          {typeStyle && (
+            <InspectorSection id="design.widgetColors" title={t('designer.properties.widgetColors')}>
+              {typeStyle}
+            </InspectorSection>
+          )}
+          {stroke !== false && <StrokeSection widget={widget} onConfigChange={onConfigChange} />}
+        </InspectorSection>
+      )}
     </DesignGroup>
   )
 }

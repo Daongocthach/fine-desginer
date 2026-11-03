@@ -318,7 +318,6 @@ export function FontSizeControl({
   return (
     <PropRow label={label}>
       <FigmaNumberField
-        prefix="T"
         ariaLabel={label}
         value={value}
         min={min}

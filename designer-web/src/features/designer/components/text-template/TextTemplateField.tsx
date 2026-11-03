@@ -441,7 +441,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="group/template flex min-w-0 flex-col gap-2">
       <div className="flex h-6 items-center justify-between gap-2">
         <span id={labelId} className="text-2xs text-muted-foreground select-none">
           {t('designer.textTemplate.content')}
@@ -453,6 +453,8 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
               type="button"
               variant="ghost"
               size="icon-xs"
+              // Help is shown only while the field is hovered or focused, like the symbol picker.
+              className="opacity-0 transition-opacity group-hover/template:opacity-100 group-focus-within/template:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
               aria-label={t('designer.textTemplate.help')}
               aria-haspopup="dialog"
               aria-expanded={popover?.kind === 'help'}
