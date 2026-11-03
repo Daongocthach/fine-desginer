@@ -216,15 +216,15 @@ describe('buildLayoutTemplate', () => {
     }
   })
 
-  it.each(['leftSidebar', 'rightSidebar'] as const)('%s follows screen size with an anchored sidebar', (key) => {
-    const definition = buildLayoutTemplate(key, i18n.t, { width: 1920, height: 1080 }, 'dark')
+  it('leftSidebar follows screen size with an anchored sidebar', () => {
+    const definition = buildLayoutTemplate('leftSidebar', i18n.t, { width: 1920, height: 1080 }, 'dark')
     const widgets = definition.widgets.map((widget) => normalizeWidget({ ...widget, screenId: 's' }))
     for (const width of [1920, 900, 600, 360]) {
       const result = applyAutoLayout(widgets, { width, height: 720 })
       const sidebar = result.find((widget) => widget.name === 'Sidebar')!
       expect(sidebar.width).toBe(188)
       expect(sidebar.height).toBe(720)
-      expect(sidebar.x).toBe(key === 'leftSidebar' ? 0 : width - 188)
+      expect(sidebar.x).toBe(0)
       for (const widget of result) {
         expect(widget.x + widget.width).toBeLessThanOrEqual(width)
         expect(widget.y + widget.height).toBeLessThanOrEqual(720)

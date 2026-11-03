@@ -1719,17 +1719,13 @@ export const zh: TranslationResource = {
       operator: '操作员',
       shellHint: '在此内容区域添加组件。',
       items: {
-        appHeader: {
-          name: 'SCADA 页眉',
-          description: '徽标、系统名称、语言切换、时钟和操作员。',
+        appShell: {
+          name: '页眉 + 左侧栏',
+          description: '页眉（徽标、系统名称、语言、时钟、操作员）和左侧菜单。每部分都是独立的块，可删除不需要的部分。',
         },
-        leftSidebar: {
-          name: '左侧菜单',
-          description: '导航菜单包含总览、设备、趋势、历史和设置。',
-        },
-        rightSidebar: {
-          name: '右侧菜单',
-          description: '位于右侧的导航菜单，设计与左侧菜单相同。',
+        appShellLight: {
+          name: '页眉 + 左侧栏（浅色）',
+          description: '与“页眉 + 左侧栏”相同，但为白色背景、深色文字。每部分都是独立的块，可删除不需要的部分。',
         },
       },
       scada: {

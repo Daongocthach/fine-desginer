@@ -23,10 +23,27 @@ export interface ScadaPalette {
   chromeText: string
   chromeMuted: string
   accent: string
+  /** Logo matching the chrome (white lettering on navy, dark lettering on white). */
+  logo: string
+  /** Edge between the frame and the content (needed when the chrome is as light as the content). */
+  frameBorder?: string
 }
 
-export function scadaPalette(theme: LayoutTemplateTheme): ScadaPalette {
-  const shared = { accent: '#2185ed', chromeText: '#ffffff' }
+/** Frame color: the navy reference look, or a white frame (light mode). */
+export type ScadaChrome = 'navy' | 'white'
+
+export function scadaPalette(theme: LayoutTemplateTheme, chrome: ScadaChrome = 'navy'): ScadaPalette {
+  if (chrome === 'white')
+    return {
+      accent: '#2185ed',
+      chrome: '#ffffff',
+      chromeBorder: '#dbe3ef',
+      chromeText: '#0f172a',
+      chromeMuted: '#64748b',
+      logo: '/images/finepro-automation-logo-light.png',
+      frameBorder: '#dbe3ef',
+    }
+  const shared = { accent: '#2185ed', chromeText: '#ffffff', logo: '/images/finepro-automation-logo-dark.png' }
   return theme === 'dark'
     ? {
         ...shared,
@@ -43,6 +60,9 @@ export function scadaPalette(theme: LayoutTemplateTheme): ScadaPalette {
 }
 
 type Rect = { x: number; y: number; width: number; height: number }
+
+const frameEdge = (p: ScadaPalette): WidgetConfig =>
+  p.frameBorder ? { borderColor: p.frameBorder, borderWidth: 1 } : { borderColor: 'transparent' }
 
 function node(type: string, name: string, rect: Rect, config: WidgetConfig, children?: TemplateNode[]): TemplateNode {
   return { type, name, ...rect, config, ...(children ? { children } : {}) }
@@ -105,7 +125,7 @@ export function buildScadaHeader(t: TFunction, p: ScadaPalette, width: number): 
       'Finepro logo',
       { x: 18, y: 16, width: narrow ? 38 : 168, height: 44 },
       {
-        src: '/images/finepro-automation-logo-dark.png',
+        src: p.logo,
         alt: 'Finepro Automation',
         objectFit: 'contain',
       },
@@ -222,7 +242,7 @@ export function buildScadaHeader(t: TFunction, p: ScadaPalette, width: number): 
     'PANEL',
     'App header',
     { x: 0, y: 0, width, height: h },
-    { background: p.chrome, borderColor: 'transparent', radius: 0, layoutItem: { width: 'fill' } },
+    { background: p.chrome, ...frameEdge(p), radius: 0, layoutItem: { width: 'fill' } },
     children,
   )
 }
@@ -268,7 +288,7 @@ export function buildScadaSidebar(
     'PANEL',
     'Sidebar',
     { x: 0, y: 0, width, height },
-    { background: p.chrome, borderColor: 'transparent', radius: 0, layoutItem: { height: 'fill' } },
+    { background: p.chrome, ...frameEdge(p), radius: 0, layoutItem: { height: 'fill' } },
     items,
   )
 }

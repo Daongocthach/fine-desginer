@@ -1742,17 +1742,15 @@ export const vi = {
       operator: 'Người vận hành',
       shellHint: 'Thêm widget của bạn vào vùng nội dung này.',
       items: {
-        appHeader: {
-          name: 'Header SCADA',
-          description: 'Logo, tên hệ thống, nút đổi ngôn ngữ, đồng hồ và người vận hành.',
+        appShell: {
+          name: 'Header + Left sidebar',
+          description:
+            'Header (logo, tên hệ thống, ngôn ngữ, đồng hồ, người vận hành) và menu trái. Mỗi phần là một khối riêng, xoá phần không cần.',
         },
-        leftSidebar: {
-          name: 'Menu trái',
-          description: 'Menu điều hướng gồm Tổng quan, Thiết bị, Xu hướng, Lịch sử và Cài đặt.',
-        },
-        rightSidebar: {
-          name: 'Menu phải',
-          description: 'Menu điều hướng đặt bên phải, cùng thiết kế với Menu trái.',
+        appShellLight: {
+          name: 'Header + Left sidebar (Light mode)',
+          description:
+            'Như mẫu Header + Left sidebar nhưng nền trắng, chữ tối. Mỗi phần là một khối riêng, xoá phần không cần.',
         },
       },
       scada: {

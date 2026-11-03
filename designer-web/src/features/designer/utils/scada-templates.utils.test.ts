@@ -68,7 +68,7 @@ describe('SCADA templates', () => {
     },
   )
 
-  it.each(['leftSidebar', 'rightSidebar'] as const)('%s has five items with Overview active', (key) => {
+  it.each(['leftSidebar'] as const)('%s has five items with Overview active', (key) => {
     const { widgets } = buildLayoutTemplate(key, i18n.t, { width: 1680, height: 945 }, 'light')
     const items = widgets.filter((widget) => widget.type === 'NAVIGATION_BUTTON')
     expect(items.map((item) => item.name)).toEqual([

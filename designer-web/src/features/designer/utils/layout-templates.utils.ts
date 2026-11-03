@@ -1,29 +1,31 @@
 import type { TFunction } from 'i18next'
 import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
 import {
+  APP_HEADER_HEIGHT,
   SIDEBAR_TEMPLATE_WIDTH,
   type LayoutTemplateKey,
+  type LayoutTemplatePartKey,
   type LayoutTemplateTheme,
 } from '../constants/layout-templates.constants'
 import { applyAutoLayout } from './auto-layout.utils'
-import { buildScadaHeader, buildScadaSidebar, scadaPalette } from './scada-templates.utils'
+import { buildScadaHeader, buildScadaSidebar, scadaPalette, type ScadaChrome } from './scada-templates.utils'
 import { defaultBindingProperty } from './binding.utils'
 import type { SymbolDefinition, TemplateSlot } from './symbol.utils'
 import type { TemplateNode } from './template-nodes.utils'
 
 /** Root node of a template, drawn for `size` (full-screen templates: the screen size). */
 function buildRoot(
-  key: LayoutTemplateKey,
+  key: LayoutTemplatePartKey,
   t: TFunction,
   theme: LayoutTemplateTheme,
   size: { width: number; height: number },
+  chrome: ScadaChrome,
 ): TemplateNode {
-  const p = scadaPalette(theme)
+  const p = scadaPalette(theme, chrome)
   switch (key) {
     case 'appHeader':
       return buildScadaHeader(t, p, size.width)
     case 'leftSidebar':
-    case 'rightSidebar':
       return buildScadaSidebar(t, p, size.height, SIDEBAR_TEMPLATE_WIDTH)
   }
 }
@@ -34,11 +36,62 @@ export function buildLayoutTemplate(
   size: { width: number; height: number },
   theme: LayoutTemplateTheme = 'light',
 ): SymbolDefinition {
-  const root = buildRoot(key, t, theme, size)
+  if (key === 'appShell' || key === 'appShellLight')
+    return buildAppShell(t, size, theme, key === 'appShellLight' ? 'white' : 'navy')
+  return buildPart(key, t, size, theme)
+}
+
+/**
+ * Header plus the left menu in one template. Each part keeps its own root widget
+ * (and `layoutTemplateKey`), so it can be deleted on its own; the menu starts
+ * below the header like `applyTemplateInsets` places them.
+ */
+function buildAppShell(
+  t: TFunction,
+  size: { width: number; height: number },
+  theme: LayoutTemplateTheme,
+  chrome: ScadaChrome,
+): SymbolDefinition {
+  const headerHeight = Math.min(APP_HEADER_HEIGHT, size.height)
+  const menuSize = { width: size.width, height: Math.max(0, size.height - headerHeight) }
+  const parts = [
+    {
+      prefix: 'h',
+      dy: 0,
+      definition: buildPart('appHeader', t, { width: size.width, height: headerHeight }, theme, chrome),
+    },
+    { prefix: 'l', dy: headerHeight, definition: buildPart('leftSidebar', t, menuSize, theme, chrome) },
+  ]
+  const slots: TemplateSlot[] = []
+  for (const slot of parts.flatMap((part) => part.definition.slots ?? []))
+    if (!slots.some((item) => item.key === slot.key)) slots.push(slot)
+  let zIndex = 0
+  const widgets = parts.flatMap(({ prefix, dy, definition }) => {
+    const id = (value: string) => `${prefix}-${value}`
+    return definition.widgets.map((widget) => ({
+      ...widget,
+      id: id(widget.id),
+      parentWidgetId: widget.parentWidgetId ? id(widget.parentWidgetId) : null,
+      y: widget.y + dy,
+      zIndex: zIndex++,
+      actions: (widget.actions ?? []).map((action) =>
+        typeof action.target === 'string' ? { ...action, target: id(action.target) } : action,
+      ),
+    }))
+  })
+  return { width: size.width, height: size.height, ...(slots.length ? { slots, slotPrefix: '' } : {}), widgets }
+}
+
+function buildPart(
+  key: LayoutTemplatePartKey,
+  t: TFunction,
+  size: { width: number; height: number },
+  theme: LayoutTemplateTheme,
+  chrome: ScadaChrome = 'navy',
+): SymbolDefinition {
+  const root = buildRoot(key, t, theme, size, chrome)
   root.config = { ...root.config, layoutTemplateKey: key }
-  const isSidebar = key === 'leftSidebar' || key === 'rightSidebar'
-  const rootWidth = isSidebar ? SIDEBAR_TEMPLATE_WIDTH : size.width
-  const rootX = key === 'rightSidebar' ? Math.max(0, size.width - SIDEBAR_TEMPLATE_WIDTH) : 0
+  const rootWidth = key === 'leftSidebar' ? SIDEBAR_TEMPLATE_WIDTH : size.width
   const flat: Array<{ node: TemplateNode; id: string; parentId: string | null; x: number; y: number }> = []
   const visit = (node: TemplateNode, parentId: string | null, x: number, y: number) => {
     const id = `t${flat.length + 1}`
@@ -47,7 +100,7 @@ export function buildLayoutTemplate(
     // positions give the reading order an auto layout uses for children.
     node.children?.forEach((child, index) => visit(child, id, x + (child.x ?? index * 10), y + (child.y ?? index * 10)))
   }
-  visit(root, null, rootX, 0)
+  visit(root, null, 0, 0)
   // Node `ref`s give actions (e.g. a card opening its popup) the template ids of their targets.
   const idByRef = new Map(flat.flatMap(({ node, id }) => (node.ref ? [[node.ref, id] as const] : [])))
   const actionsById = new Map(

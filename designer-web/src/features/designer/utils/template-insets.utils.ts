@@ -11,12 +11,16 @@ function templateKey(widget: DesignerWidget): unknown {
   return undefined
 }
 
-/** Reserve the visible header's actual bottom edge, updating sidebar position or auto-layout padding. */
+/**
+ * Reserve the visible header's actual bottom edge, updating sidebar position or auto-layout padding.
+ * Without a header the sidebars keep their place (deleting the header does not move them up).
+ */
 export function applyTemplateInsets(widgets: DesignerWidget[], screenHeight?: number): DesignerWidget[] {
   const headers = widgets.filter((widget) => templateKey(widget) === 'appHeader' && widget.visible !== false)
+  if (headers.length === 0) return widgets
   let changed = false
   const shifts = new Map<string, number>()
-  const top = headers.length ? Math.max(0, ...headers.map((header) => header.y + header.height)) : 0
+  const top = Math.max(0, ...headers.map((header) => header.y + header.height))
   const next = widgets.map((widget) => {
     const key = templateKey(widget)
     if (key !== 'leftSidebar' && key !== 'rightSidebar') return widget

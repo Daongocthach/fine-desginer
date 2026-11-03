@@ -1746,17 +1746,15 @@ export const en: TranslationResource = {
       operator: 'Operator',
       shellHint: 'Add your widgets to this content area.',
       items: {
-        appHeader: {
-          name: 'SCADA header',
-          description: 'Logo, system name, language switch, clock and operator.',
+        appShell: {
+          name: 'Header + Left sidebar',
+          description:
+            'Header (logo, system name, language, clock, operator) and left menu. Each part is its own block; delete the ones you do not need.',
         },
-        leftSidebar: {
-          name: 'Left menu',
-          description: 'Navigation menu with Overview, Equipment, Trends, History and Settings.',
-        },
-        rightSidebar: {
-          name: 'Right menu',
-          description: 'Navigation menu on the right, same design as the left menu.',
+        appShellLight: {
+          name: 'Header + Left sidebar (Light mode)',
+          description:
+            'Same as Header + Left sidebar with a white frame and dark text. Each part is its own block; delete the ones you do not need.',
         },
       },
       scada: {

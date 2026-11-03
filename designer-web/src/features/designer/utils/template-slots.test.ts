@@ -49,7 +49,7 @@ describe('template slots', () => {
     ])
   })
 
-  it.each(['leftSidebar', 'rightSidebar'] as const)('%s needs no alarm tag bindings', (key) => {
+  it.each(['leftSidebar'] as const)('%s needs no alarm tag bindings', (key) => {
     const definition = buildLayoutTemplate(key, i18n.t, { width: 1680, height: 945 }, 'light')
     expect(definition.slots ?? []).toEqual([])
     const created = instantiateSymbol(definition, { x: 0, y: 0 }, 's1', 1)
