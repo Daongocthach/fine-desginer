@@ -77,6 +77,9 @@ Danh mục SQL hiện có:
 - `043_runtime_login_screen.sql`
 - `044_internal_variable_values.sql`
 - `045_add_model_3d_widget.sql`
+- `046_project_startup_script.sql`
+- `047_agent_message_selection.sql`
+- `048_light_frame_defaults.sql`
 
 ## Các nhóm dữ liệu
 

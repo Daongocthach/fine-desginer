@@ -120,13 +120,13 @@ export function tagDropTarget(widgets: readonly DesignerWidget[], x: number, y: 
 export function defaultConfig(type: string): Record<string, unknown> {
   switch (type.toUpperCase()) {
     case 'TEXT':
-      return { text: i18n.t('widgets.defaults.TEXT.text'), fontSize: 16, color: '#f8fafc', align: 'center' }
+      return { text: i18n.t('widgets.defaults.TEXT.text'), fontSize: 16, align: 'left', verticalAlign: 'middle' }
     case 'BUTTON':
       return { text: i18n.t('widgets.defaults.BUTTON.text'), variant: 'primary' }
     case 'RECTANGLE':
     case 'ELLIPSE':
     case 'CIRCLE':
-      return { fill: '#1e293b', stroke: '#64748b' }
+      return { fill: '#ffffff', stroke: '#dbe3ef' }
     case 'ICON': {
       const theme = useThemeStore.getState().theme
       const isDark =

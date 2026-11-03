@@ -293,7 +293,14 @@ function WidgetRendererComponent({
             : typeof config.borderColor === 'string'
               ? 'solid'
               : undefined,
-        borderWidth: config.strokeHidden ? 0 : typeof config.borderWidth === 'number' ? config.borderWidth : undefined,
+        // A color without a width is 1px, as the inspector shows it (CSS would draw "medium", 3px).
+        borderWidth: config.strokeHidden
+          ? 0
+          : typeof config.borderWidth === 'number'
+            ? config.borderWidth
+            : typeof config.borderColor === 'string'
+              ? 1
+              : undefined,
         borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
         opacity: typeof config.opacity === 'number' ? config.opacity : undefined,
         boxShadow: widgetShadow(config.shadowSize),

@@ -114,7 +114,7 @@ const CORE_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     category: 'Basic',
     icon: Type,
     defaultSize: { width: 180, height: 40 },
-    defaultConfig: { text: 'Text', fontSize: 16, fontWeight: 400, align: 'center', verticalAlign: 'middle' },
+    defaultConfig: { text: 'Text', fontSize: 16, fontWeight: 400, align: 'left', verticalAlign: 'middle' },
   },
   {
     type: 'IMAGE',

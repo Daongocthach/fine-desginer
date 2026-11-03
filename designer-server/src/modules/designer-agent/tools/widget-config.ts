@@ -281,7 +281,7 @@ export function widgetConfigKeys(type: string): string[] | undefined {
 
 /** Prompt lines teaching the vocabulary and the rich widgets dashboards need. */
 export const WIDGET_CONFIG_GUIDE = [
-  '- Widget config uses these keys only (no CSS names): every widget frame takes background, borderColor, borderWidth (number), radius (number), shadowSize ("none"|"sm"|"md"|"lg"), opacity. fontWeight is a number (400, 600, 700).',
+  '- Widget config uses these keys only (no CSS names): every widget frame takes background, borderColor, borderWidth (number; 0 = no border, PANEL has a 1px #dbe3ef border by default), radius (number), shadowSize ("none"|"sm"|"md"|"lg"), opacity. fontWeight is a number (400, 600, 700).',
   '- Cards: PANEL with title, titleIcon, badge (status chip, e.g. "Running"), badgeColor, headerExtra (right header text), viewAll {"label":"View All (2)"}; its content widgets are its children (parentWidgetId), not loose widgets drawn on top of it.',
   '- KPI tiles: a small PANEL card holding a TEXT label (fontSize 13, color #64748b) and a TEXT value bound on text (fontSize 28, fontWeight 700), unit in the label or a TEXT next to the value. Optional ICON (iconSet "lucide") for the tile icon.',
   '- TEXT: text, color, fontSize, fontWeight, align. Status pills: TEXT with background, radius, color. BUTTON: text, icon, background, textColor, variant. Screen navigation and tabs: NAVIGATION_BUTTON with text, icon, targetScreenId, active, activeBackground. BUTTON/NAVIGATION_BUTTON icons are lucide names ("play", "square", "rotate-ccw", "triangle-alert", "layout-grid", "chart-line", "settings", "zap", "bell", "file-text"). PROGRESS_BAR: value, max, color, trackColor. DATETIME: layout "stacked", textColor.',
@@ -359,6 +359,39 @@ function px(value: unknown): unknown {
 }
 
 /**
+ * CSS `border` shorthand ("none", 0, false, "1px solid #e2e8f0") as frame
+ * keys. Explicit borderWidth/borderColor/borderStyle win.
+ */
+function borderShorthand(
+  value: unknown,
+  config: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const text = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (
+    value === false ||
+    value === 0 ||
+    text === 'none' ||
+    text === '0' ||
+    text === 'transparent'
+  ) {
+    out.borderWidth = 0;
+  } else if (typeof value === 'number') {
+    out.borderWidth = value;
+  } else if (text) {
+    const width =
+      /(\d+(?:\.\d+)?)px/.exec(text) ?? /^(\d+(?:\.\d+)?)\b/.exec(text);
+    const style = /\b(solid|dashed|dotted|double)\b/.exec(text);
+    const color = /(#[0-9a-f]{3,8}|rgba?\([^)]*\)|hsla?\([^)]*\))/.exec(text);
+    out.borderWidth = width ? Number(width[1]) : 1;
+    if (style) out.borderStyle = style[1];
+    if (color) out.borderColor = color[1];
+  }
+  for (const key of Object.keys(out)) if (key in config) delete out[key];
+  return out;
+}
+
+/**
  * Maps the CSS-like keys and values models write to the keys the renderers
  * read. An explicit canonical key wins over its alias. Returns the changes as
  * "from→to" so the model learns the vocabulary.
@@ -385,6 +418,11 @@ export function normalizeWidgetConfig(
       if (!(target in config)) out[target] = value;
       renamed.push(`${key}→${target}`);
     } else out[key] = value;
+  }
+  if ('border' in out) {
+    Object.assign(out, borderShorthand(out.border, out));
+    delete out.border;
+    renamed.push('border→borderWidth/borderColor');
   }
   if (typeof out.fontWeight === 'string') {
     const weight = FONT_WEIGHTS[out.fontWeight.trim().toLowerCase()];

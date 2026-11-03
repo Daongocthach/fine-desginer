@@ -67,6 +67,25 @@ describe('widget config vocabulary', () => {
     ).toEqual({ background: '#fff' });
   });
 
+  it('turns the CSS border shorthand into frame keys', () => {
+    expect(normalizeWidgetConfig('PANEL', { border: 'none' }).config).toEqual({
+      borderWidth: 0,
+    });
+    expect(
+      normalizeWidgetConfig('PANEL', { border: '2px dashed #E2E8F0' }).config,
+    ).toEqual({
+      borderWidth: 2,
+      borderStyle: 'dashed',
+      borderColor: '#e2e8f0',
+    });
+    expect(
+      normalizeWidgetConfig('PANEL', {
+        border: '1px solid #fff',
+        borderWidth: 0,
+      }).config,
+    ).toEqual({ borderWidth: 0, borderStyle: 'solid', borderColor: '#fff' });
+  });
+
   it('lists documented keys with the shared frame keys', () => {
     expect(widgetConfigKeys('numeric_value')).toEqual(
       expect.arrayContaining(['trend', 'icon', 'background', 'radius']),
