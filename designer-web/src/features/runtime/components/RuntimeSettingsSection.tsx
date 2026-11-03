@@ -113,7 +113,11 @@ export function RuntimeSettingsSection({ projectId, roles, canManage }: RuntimeS
 
       <Collapsible>
         <CollapsibleTrigger className="group flex w-full items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
-          <ChevronRight size={14} className="transition-transform group-data-[state=open]:rotate-90" aria-hidden="true" />
+          <ChevronRight
+            size={14}
+            className="transition-transform group-data-[state=open]:rotate-90"
+            aria-hidden="true"
+          />
           {t('runtime.access.sessionSettings')}
           <span className="ml-auto font-normal tabular-nums">
             {settings.accessTokenTtlMinutes} {t('runtime.access.minutes')} · {settings.refreshTokenTtlDays}{' '}
