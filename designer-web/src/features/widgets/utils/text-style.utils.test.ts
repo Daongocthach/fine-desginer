@@ -35,6 +35,20 @@ describe('text-style.utils', () => {
     expect(both.textDecoration).toBe('underline line-through')
   })
 
+  it('resolves shrinkToFit from textOverflow mode', () => {
+    const shrinkStyle = resolveTextStyle({ textOverflow: 'shrink' })
+    expect(shrinkStyle.shrinkToFit).toBe(true)
+    expect(shrinkStyle.wrap).toBe(false)
+    expect(shrinkStyle.ellipsis).toBe(false)
+
+    const rendered = textBoxStyle(shrinkStyle)
+    expect(rendered.whiteSpace).toBe('nowrap')
+
+    const ellipsisStyle = resolveTextStyle({ textOverflow: 'ellipsis' })
+    expect(ellipsisStyle.shrinkToFit).toBe(false)
+    expect(ellipsisStyle.ellipsis).toBe(true)
+  })
+
   it('picks text style keys including underline and textDecoration', () => {
     const picked = pickTextStyle({
       textDecoration: 'underline',

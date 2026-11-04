@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /** Node >= 22.18. Run from any directory: node scripts/scada-system/backend-screens.mjs
  * --check validates all six generated designs offline, without credentials or HTTP.
- * Writes only the six allowed screen designs via the versioned API; never SQL.
+ * Writes six content designs and ensures their shared sidebar frame via HTTP; never SQL.
  */
 import assert from 'node:assert/strict';
+import { ensureSidebarFrame, sidebarIds } from './master-sidebar.mjs';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -22,7 +23,6 @@ const { castingSets } = await import(pathToFileURL(resolve(REF, 'projects/alumin
 assert.deepEqual(castingSets.map(s => s.id), ['set-1', 'set-2', 'set-3', 'set-4', 'set-5']);
 const targets = ['aluminium_casting', ...castingSets.map((_, i) => `set_${i + 1}`)];
 const canonical = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
-const pos = w => typeof w.position === 'string' ? JSON.parse(w.position) : (w.position ?? w);
 const moneyless = n => Number(n).toLocaleString('en-US');
 const duration = n => [Math.floor(Math.abs(n) / 3600), Math.floor(Math.abs(n) % 3600 / 60), Math.abs(n) % 60]
   .map(v => String(v).padStart(2, '0')).join(':');
@@ -59,109 +59,6 @@ function builder(screenId) {
   return { widgets, add, text, card, badge, nav };
 }
 
-/** Clone Sandcore's sidebar hierarchy and styles; insert only Set 1..5 under Aluminium.
- * Positions remain absolute, as in the widget-list adapter. Footer stays anchored at its original Y.
- */
-function shell(b, template, ids, current) {
-  const source = [...(template.widgets ?? [])].sort((a, b) => (pos(a).zIndex ?? 0) - (pos(b).zIndex ?? 0));
-  const sidebarRoot = source.find(w => /sidebar/i.test(w.name) && pos(w).x === 0 && pos(w).width <= 270 && pos(w).height >= 900);
-  assert(sidebarRoot, 'Sandcore template has no sidebar root');
-  const selected = new Set([sidebarRoot.id]);
-  for (let i = 0; i < source.length; i++) {
-    for (const w of source) if (selected.has(w.parentWidgetId)) selected.add(w.id);
-  }
-  const sidebar = source.filter(w => selected.has(w.id) || (pos(w).x < 250 && pos(w).width <= 250));
-  const aluminium = sidebar.find(w => w.type === 'NAVIGATION_BUTTON' &&
-    (w.config?.targetScreenId === ids.aluminium_casting || canonical(w.config?.text) === 'aluminiumcasting'));
-  assert(aluminium, 'Sandcore sidebar has no Aluminium Casting navigation item');
-  const anchor = pos(aluminium);
-  const next = sidebar.filter(w => w.type === 'NAVIGATION_BUTTON' && pos(w).y > anchor.y)
-    .sort((a, b) => pos(a).y - pos(b).y)[0];
-  const step = Math.max(anchor.height + 4, next ? pos(next).y - anchor.y : anchor.height + 8);
-  const insertAt = next ? pos(next).y : anchor.y + step;
-  const shift = step * 5;
-  const footer = sidebar.find(w => /footer frame/i.test(w.name));
-  const footerTop = footer ? pos(footer).y : 880;
-  const navBottom = Math.max(...sidebar.filter(w => w.type === 'NAVIGATION_BUTTON').map(w => pos(w).y + pos(w).height));
-  assert(navBottom + shift < footerTop, 'Set navigation would overlap the Sandcore footer');
-  const remap = new Map(sidebar.map(w => [w.id, uuid(`${current}:sandcore-sidebar:${w.id}`)]));
-  const oldIndicator = sidebar.find(w => /active indicator/i.test(w.name));
-  let activeNav;
-  for (const w of sidebar) {
-    if (w === oldIndicator) continue;
-    // Sandcore already supplies the Plant label; no new base navigation is generated.
-    const p = { ...pos(w) };
-    if (p.y >= insertAt && p.y < footerTop) p.y += shift;
-    else if (w.type === 'LINE' && p.width <= 4 && p.y < insertAt && p.y + p.height > insertAt) p.height += shift;
-    const config = structuredClone(w.config ?? {});
-    const copied = b.add(w.type, w.name, p.x, p.y, p.width, p.height, config);
-    copied.id = remap.get(w.id);
-    copied.parentWidgetId = remap.get(w.parentWidgetId) ?? null;
-    copied.position.rotation = p.rotation ?? 0;
-    copied.visible = w.visible !== false;
-    copied.locked = w.locked === true;
-    if (w.type === 'NAVIGATION_BUTTON') {
-      const target = config.targetScreenId || ids[Object.keys(ids).find(key => canonical(key) === canonical(config.text))];
-      assert(Object.values(ids).includes(target), `Sidebar ${w.name}: unknown navigation target`);
-      const active = target === current;
-      if (config.active === true || active) {
-        config.textColor = active ? config.activeTextColor ?? '#38bdf8' : aluminium.config.textColor;
-        config.background = active ? config.activeBackground ?? '#162333' : aluminium.config.background;
-      }
-      Object.assign(config, { targetScreenId: target, active });
-      copied.actions = [action('NAVIGATE_SCREEN', target)];
-      if (active) activeNav = copied;
-    }
-    if (/sign\s*out|log\s*out/i.test(`${w.name} ${config.text}`)) {
-      copied.actions = [action('LOGOUT')];
-      delete config.targetScreenId;
-    }
-  }
-  castingSets.forEach((_, i) => {
-    const target = ids[`set_${i + 1}`], active = current === target;
-    const config = { ...structuredClone(aluminium.config), text: `Set ${i + 1}`, targetScreenId: target, active,
-      icon: 'circle', textColor: active ? aluminium.config.activeTextColor ?? '#38bdf8' : aluminium.config.textColor,
-      background: active ? aluminium.config.activeBackground ?? '#162333' : aluminium.config.background };
-    const added = b.add('NAVIGATION_BUTTON', `Sub Set ${i + 1}`, anchor.x + 12, insertAt + i * step,
-      anchor.width - 12, anchor.height, config, [action('NAVIGATE_SCREEN', target)]);
-    added.parentWidgetId = remap.get(aluminium.parentWidgetId) ?? null;
-    if (active) activeNav = added;
-  });
-  if (oldIndicator && activeNav) {
-    const a = activeNav.position, p = pos(oldIndicator);
-    const added = b.add(oldIndicator.type, oldIndicator.name, a.x - 6, a.y, p.width, a.height, structuredClone(oldIndicator.config));
-    added.parentWidgetId = activeNav.parentWidgetId;
-  }
-  assert.equal(b.widgets.filter(w => canonical(w.config.text) === 'plant').length, 1, 'Sidebar must have exactly one Plant label');
-  assert.equal(b.widgets.filter(w => w.actions.some(a => a.action === 'LOGOUT')).length, 1, 'Sidebar must have exactly one Sign Out action');
-  b.text('Header', 'SCADA SYSTEM  /  WORKSHOP 9', 284, 30, 1150, 24, 13, C.cyan);
-}
-
-/** Small Sandcore-shaped fixture for offline checks; live execution always GETs the real screen. */
-function checkTemplate(ids) {
-  const b = builder('sandcore-fixture');
-  const root = b.add('GROUP', 'Sidebar 1', 0, 0, 250, 1080, { background: '#080e16' });
-  const add = (type, name, x, y, w, h, config, parent = root.id) => {
-    const item = b.add(type, name, x, y, w, h, config);
-    item.parentWidgetId = parent;
-    return item;
-  };
-  for (const [text, target, y, x, w, h] of [
-    ['Plant', ids.plant, 96, 16, 218, 40], ['Workshop 8', ids.workshop_8, 144, 16, 218, 40],
-    ['Battery', ids.battery, 188, 40, 194, 36], ['Workshop 9', ids.workshop_9, 240, 16, 218, 44],
-    ['Aluminium Casting', ids.aluminium_casting, 296, 40, 194, 36], ['Sandcore', ids.sandcore, 340, 40, 194, 36],
-    ['Security', ids.security, 400, 16, 218, 40],
-  ]) add('NAVIGATION_BUTTON', `Nav ${text}`, x, y, w, h, { text, targetScreenId: target,
-    active: target === ids.sandcore, textColor: target === ids.sandcore ? '#38bdf8' : '#94a3b8',
-    background: target === ids.sandcore ? '#162333' : 'transparent', activeTextColor: '#38bdf8', activeBackground: '#162333', fontSize: 14 });
-  add('LINE', 'Nav Tree Line', 32, 188, 2, 200, { stroke: '#1e293b' });
-  add('LINE', 'Sidebar Divider', 20, 460, 210, 1, { stroke: '#1e293b' });
-  add('RECTANGLE', 'Active Indicator', 34, 340, 3, 36, { background: '#38bdf8' });
-  const footer = add('PANEL', 'Sidebar Footer Frame', 12, 880, 226, 184, { background: '#0c1420' });
-  add('BUTTON', 'Btn Sign Out', 22, 934, 206, 36, { text: 'Sign Out' }, footer.id);
-  add('TEXT', 'Sandcore Page Title', 284, 56, 600, 40, { text: 'Sandcore Overview' }, null);
-  return { widgets: b.widgets };
-}
 function metric(b, name, label, value, note, x, y, w, color = C.text, h = 116) {
   b.card(`${name} card`, x, y, w, h);
   b.text(`${name} label`, label, x + 16, y + 12, w - 32, 24, 14, C.muted);
@@ -279,9 +176,9 @@ function detail(b, set, ids) {
   set.furnaces.forEach((f, i) => furnace(b, f, 284 + i * (fw + 16), 324, fw));
   set.castingMachines.forEach((m, i) => machine(b, m, 284 + i * 812, 534));
 }
-function generate(name, id, template, ids) {
+function generate(name, id, ids) {
   const b = builder(id);
-  shell(b, template, ids, id);
+  b.text('Header', 'SCADA SYSTEM  /  WORKSHOP 9', 284, 30, 1150, 24, 13, C.cyan);
   if (name === 'aluminium_casting') overview(b, ids);
   else detail(b, castingSets[Number(name.slice(-1)) - 1], ids);
   validate(b.widgets, ids);
@@ -311,30 +208,18 @@ async function main() {
     const names = [...targets, 'plant', 'workshop_8', 'workshop_9', 'battery', 'sandcore', 'security'];
     const ids = Object.fromEntries(names.map(n => [n, n === 'aluminium_casting' ? OVERVIEW : uuid(`fixture:${n}`)]));
     for (const name of targets) {
-      const template = checkTemplate(ids), before = structuredClone(template);
-      const first = generate(name, ids[name], template, ids), again = generate(name, ids[name], template, ids);
-      assert.deepEqual(template, before, 'Source sidebar must remain unchanged');
+      const first = generate(name, ids[name], ids), again = generate(name, ids[name], ids);
       assert.deepEqual(first, again, 'Generator must be deterministic');
       const values = first.filter(w => w.name.endsWith('reading'));
       assert.equal(values.length, /set_[123]/.test(name) ? 48 : 0);
-      const sidebarItem = text => first.find(w => w.type === 'NAVIGATION_BUTTON' && w.config.text === text);
-      const originalPlant = template.widgets.find(w => w.config.text === 'Plant');
-      assert.equal(sidebarItem('Plant').position.y, pos(originalPlant).y);
-      assert.equal(sidebarItem('Plant').position.x, pos(originalPlant).x);
-      assert.equal(sidebarItem('Plant').position.width, pos(originalPlant).width);
-      assert.equal(sidebarItem('Plant').config.fontSize, originalPlant.config.fontSize);
-      assert.equal(sidebarItem('Set 1').position.y, 340);
-      assert.equal(sidebarItem('Set 5').position.y, 516);
-      assert.equal(sidebarItem('Sandcore').position.y, 560);
-      assert.equal(first.find(w => w.name === 'Sidebar Footer Frame').position.y, 880);
-      assert.equal(first.find(w => w.name === 'Btn Sign Out').position.y, 934);
+      assert.equal(sidebarIds(first).size, 0, 'Content must use the shared frame');
       assert(!first.some(w => w.config.text === 'Sandcore Overview'), 'Do not clone Sandcore page content');
       for (const w of first.filter(w => ['Page title', 'Set title', 'Reserved title'].includes(w.name)))
         assert.equal(w.config.color, '#F8FAFC');
       for (const w of values) assert(w.config.text.length * w.config.fontSize * 0.65 <= w.position.width,
         `${w.name}: temperature text needs more width`);
 
-      console.log(`${name}: ${first.length} widgets (offline frame; saved counts depend on template)`);
+      console.log(`${name}: ${first.length} widgets (offline validation passed)`);
     }
     return;
   }
@@ -372,15 +257,15 @@ async function main() {
   assert.equal(ids.aluminium_casting, OVERVIEW);
   assert.equal(ids.sandcore, TEMPLATE);
   PREFIXES.forEach((prefix, i) => assert(ids[`set_${i + 1}`].startsWith(prefix), `Unexpected set_${i + 1} ID`));
-  const template = await api('GET', `/screens/${TEMPLATE}`);
-  assert(template.widgets?.length > 0, 'Sandcore sidebar reference is empty');
-  const generated = targets.map(name => ({ name, id: ids[name], widgets: generate(name, ids[name], template, ids) }));
+  const frame = await ensureSidebarFrame(api, screens);
+  const generated = targets.map(name => ({ name, id: ids[name], widgets: generate(name, ids[name], ids) }));
   for (const { name, id, widgets } of generated) {
     const current = await api('GET', `/screens/${id}`);
     assert.equal(current.projectId, PROJECT);
     assert(Number.isInteger(current.designVersion) && current.designVersion >= 1, `${name}: missing designVersion`);
     await api('PUT', `/screens/${id}/design`, { expectedVersion: current.designVersion,
-      screen: { width: 1920, height: 1080, background: template.background ?? C.bg }, widgets });
+      screen: { width: 1920, height: 1080, background: frame.background ?? C.bg,
+        config: { ...current.config, masterScreenId: frame.id } }, widgets });
     const saved = await api('GET', `/screens/${id}`);
     assert.equal(saved.widgets?.length, widgets.length, `${name}: persisted count mismatch`);
     assert.deepEqual(new Set(saved.widgets.map(w => w.id)), new Set(widgets.map(w => w.id)), `${name}: persisted IDs mismatch`);

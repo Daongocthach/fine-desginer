@@ -24,6 +24,7 @@ export interface TextStyle {
   verticalAlign: TextVerticalAlign
   wrap: boolean
   ellipsis: boolean
+  shrinkToFit?: boolean
   /** Undefined: the theme text color. */
   color?: string
   background?: string
@@ -45,6 +46,7 @@ export const TEXT_STYLE_KEYS = [
   'verticalAlign',
   'wrap',
   'textOverflow',
+  'shrinkToFit',
   'color',
   'background',
 ] as const
@@ -79,6 +81,8 @@ export function resolveTextStyle(config: WidgetConfig, fallback: Partial<TextSty
         : undefined
   const color =
     typeof config.color === 'string' && config.color !== LEGACY_DEFAULT_TEXT_COLOR ? config.color : undefined
+  const shrinkToFit =
+    config.textOverflow === 'shrink' || config.textOverflow === 'shrinkToFit' || config.shrinkToFit === true
   return {
     fontFamily:
       typeof config.fontFamily === 'string'
@@ -105,9 +109,15 @@ export function resolveTextStyle(config: WidgetConfig, fallback: Partial<TextSty
     letterSpacing: finiteNumber(config.letterSpacing) ?? fallback.letterSpacing ?? TEXT_STYLE_DEFAULTS.letterSpacing,
     align: align ?? fallback.align ?? TEXT_STYLE_DEFAULTS.align,
     verticalAlign: vertical ?? fallback.verticalAlign ?? TEXT_STYLE_DEFAULTS.verticalAlign,
-    wrap: typeof config.wrap === 'boolean' ? config.wrap : (fallback.wrap ?? true),
-    ellipsis:
-      config.textOverflow === 'ellipsis' ? true : config.textOverflow === 'clip' ? false : (fallback.ellipsis ?? false),
+    wrap: shrinkToFit ? false : typeof config.wrap === 'boolean' ? config.wrap : (fallback.wrap ?? true),
+    ellipsis: shrinkToFit
+      ? false
+      : config.textOverflow === 'ellipsis'
+        ? true
+        : config.textOverflow === 'clip'
+          ? false
+          : (fallback.ellipsis ?? false),
+    shrinkToFit: shrinkToFit || (fallback.shrinkToFit ?? false),
     color: color ?? fallback.color,
     background: typeof config.background === 'string' ? config.background : fallback.background,
   }
@@ -147,7 +157,7 @@ export function textBoxStyle(style: TextStyle): CSSProperties {
     width: '100%',
     height: '100%',
     overflow: 'hidden',
-    whiteSpace: style.wrap ? 'pre-wrap' : 'pre',
+    whiteSpace: style.shrinkToFit ? 'nowrap' : style.wrap ? 'pre-wrap' : 'pre',
   }
 }
 

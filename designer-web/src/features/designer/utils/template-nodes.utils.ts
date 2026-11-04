@@ -38,6 +38,8 @@ export interface TemplateNodeAction {
   event: string
   action: string
   targetRef?: string
+  target?: string | null
+  config?: WidgetConfig
 }
 
 export const TITLE_OFFSET = 56

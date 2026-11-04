@@ -160,10 +160,12 @@ describe('buildLayoutTemplate', () => {
       const ids = new Set(definition.widgets.map((widget) => widget.id))
       for (const widget of definition.widgets) {
         expect(widget.bindings).toEqual([])
-        // Only popup openers, pointing at a popup of the same template.
+        // Only popup openers pointing at a popup of the same template, or a
+        // sign-in button (LOGIN has no target).
         for (const action of widget.actions ?? []) {
-          expect(action.action).toBe('OPEN_POPUP')
-          expect(ids.has(action.target as string)).toBe(true)
+          expect(['OPEN_POPUP', 'LOGIN']).toContain(action.action)
+          if (action.action === 'OPEN_POPUP') expect(ids.has(action.target as string)).toBe(true)
+          else expect(action.target ?? null).toBeNull()
         }
         expect(widget.x).toBeGreaterThanOrEqual(0)
         expect(widget.y).toBeGreaterThanOrEqual(0)

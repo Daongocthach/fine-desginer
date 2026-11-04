@@ -1,4 +1,4 @@
-import { PanelsTopLeft, type LucideIcon } from 'lucide-react'
+import { LogIn, PanelsTopLeft, type LucideIcon } from 'lucide-react'
 
 export const TEMPLATE_SYMBOL_PREFIX = 'template:'
 /** Parts of the app frame; each is inserted as its own root widget so it can be deleted on its own. */
@@ -6,11 +6,11 @@ export const LAYOUT_TEMPLATE_PART_KEYS = ['appHeader', 'leftSidebar'] as const
 export type LayoutTemplatePartKey = (typeof LAYOUT_TEMPLATE_PART_KEYS)[number]
 /** `appShell` combines the header and the left menu in one template; `appShellLight` is its white (light mode) frame. */
 export type LayoutTemplateKey =
-  'appShell' | 'appShellLight' | 'plantSidebarDark' | 'plantSidebarLight' | LayoutTemplatePartKey
+  'appShell' | 'appShellLight' | 'plantSidebarDark' | 'plantSidebarLight' | 'signInForm' | LayoutTemplatePartKey
 export type LayoutTemplateTheme = 'light' | 'dark'
-/** Gallery group: the app frame (header and menus). */
-export type LayoutTemplateGroup = 'frame'
-export const LAYOUT_TEMPLATE_GROUPS: readonly LayoutTemplateGroup[] = ['frame']
+/** Gallery group: the app frame (header and menus) and forms. */
+export type LayoutTemplateGroup = 'frame' | 'form'
+export const LAYOUT_TEMPLATE_GROUPS: readonly LayoutTemplateGroup[] = ['frame', 'form']
 export interface LayoutTemplateMeta {
   key: LayoutTemplateKey
   icon: LucideIcon
@@ -36,6 +36,13 @@ export const LAYOUT_TEMPLATES: readonly LayoutTemplateMeta[] = [
   },
   { key: 'appShell', icon: PanelsTopLeft, group: 'frame', fullScreen: true, size: { width: 1680, height: 945 } },
   { key: 'appShellLight', icon: PanelsTopLeft, group: 'frame', fullScreen: true, size: { width: 1680, height: 945 } },
+  {
+    key: 'signInForm',
+    icon: LogIn,
+    group: 'form',
+    fullScreen: false,
+    size: { width: 400, height: 310 },
+  },
 ]
 
 /** Height of the app header template; its content is freely placed, so it does not depend on the width. */

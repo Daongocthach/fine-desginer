@@ -2,9 +2,10 @@
 /** Node >= 22.18. Run: node scripts/scada-system/frontend-overview-screens.mjs [--check]
  * Builds overview screens for plant, workshop_8, and workshop_9 in FINE Designer project SCADA_SYSTEM.
  * Follows PlantOverviewPage and WorkshopOverviewPage from scada-ref.
- * Writes ONLY via PUT /api/screens/:id/design using SaveScreenDesignDto; never SQL.
+ * Writes content designs and ensures their shared sidebar frame via HTTP; never SQL.
  */
 import assert from 'node:assert/strict';
+import { ensureSidebarFrame, sidebarIds } from './master-sidebar.mjs';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -95,68 +96,6 @@ function builder(screenId) {
   };
 
   return { widgets, add, text, card, badge, nav, metric };
-}
-
-function shell(b, ids, current) {
-  const sidebarGroup = b.add('GROUP', 'Sidebar 1', 0, 0, 250, 1080, {
-    background: C.sidebar, borderColor: C.borderMuted, borderWidth: 1,
-  });
-  const sid = sidebarGroup.id;
-  b.add('IMAGE', 'Logo Finepro', 20, 20, 210, 56, {
-    src: '/images/finepro-automation-logo-dark.png', objectFit: 'contain', background: 'transparent',
-  }, [], sid);
-
-  const isPlant = current === ids.plant;
-  b.nav('Nav Plant', 'Plant', ids.plant, 16, 96, 218, 40, {
-    icon: 'layout-grid', active: isPlant, textColor: isPlant ? C.cyan : C.textMuted, background: isPlant ? '#162333' : 'transparent',
-  }, sid);
-
-  const isWs8 = current === ids.workshop_8;
-  b.nav('Nav Workshop 8', 'Workshop 8', ids.workshop_8, 16, 144, 218, 40, {
-    icon: 'factory', active: isWs8, textColor: isWs8 ? C.cyan : C.textMuted, background: isWs8 ? '#162333' : 'transparent',
-  }, sid);
-
-  b.nav('Sub Battery', 'Battery', ids.battery, 40, 188, 194, 36, { icon: 'boxes' }, sid);
-
-  const isWs9 = current === ids.workshop_9;
-  b.nav('Nav Workshop 9', 'Workshop 9', ids.workshop_9, 16, 240, 218, 44, {
-    icon: 'factory', active: isWs9, textColor: isWs9 ? C.cyan : C.textMuted, background: isWs9 ? '#162333' : 'transparent',
-  }, sid);
-
-  b.nav('Sub Aluminium Casting', 'Aluminium Casting', ids.aluminium_casting, 40, 296, 194, 36, { icon: 'boxes' }, sid);
-  b.nav('Sub Sandcore', 'Sandcore', ids.sandcore, 40, 340, 194, 36, { icon: 'boxes' }, sid);
-
-  b.nav('Nav Security', 'Security', ids.security, 16, 400, 218, 40, { icon: 'shield-check' }, sid);
-
-  b.add('LINE', 'Nav Tree Line', 32, 188, 2, 200, { stroke: C.border, strokeWidth: 1.5 }, [], sid);
-  b.add('LINE', 'Sidebar Divider', 20, 460, 210, 1, { stroke: C.border, strokeWidth: 1 }, [], sid);
-
-  if (isPlant) b.card('Active Indicator', 16, 98, 4, 36, C.cyan, C.cyan, 1, sid);
-  if (isWs8) b.card('Active Indicator', 16, 146, 4, 36, C.cyan, C.cyan, 1, sid);
-  if (isWs9) b.card('Active Indicator', 16, 244, 4, 36, C.cyan, C.cyan, 1, sid);
-
-  const footerPanel = b.add('PANEL', 'Sidebar Footer Frame', 12, 880, 226, 184, {
-    radius: 8, padding: 10, background: '#0c1420', borderColor: '#1c2936', borderWidth: 1,
-  }, [], sid);
-  const fid = footerPanel.id;
-
-  b.add('ICON', 'Icon Shield Admin', 22, 894, 18, 18, { icon: 'shield-check', color: C.textMuted }, [], fid);
-  b.text('User Name', '', 44, 893, 100, 20, 11, '#f1f5f9', { fontWeight: 600, textSource: 'viewer' }, fid);
-  b.text('User Role Badge', '', 144, 893, 86, 20, 10, C.green, { fontWeight: 700, align: 'right', textSource: 'viewerRole' }, fid);
-  b.add('LINE', 'Footer Divider', 22, 922, 206, 1, { stroke: '#1c2936', strokeWidth: 1 }, [], fid);
-
-  b.add('BUTTON', 'Btn Sign Out', 22, 934, 206, 36, {
-    icon: 'log-out', text: 'Sign Out', radius: 6, variant: 'outline', fontSize: 13,
-    textColor: '#e2e8f0', background: '#111d2e', fontWeight: 600, borderColor: '#22344d', borderWidth: 1,
-  }, [action('LOGOUT')], fid);
-
-  b.add('ICON', 'Icon SQL', 22, 986, 16, 16, { icon: 'database', color: C.textMuted }, [], fid);
-  b.text('Label SQL', 'SQL Server', 44, 984, 110, 20, 12, C.textMuted, {}, fid);
-  b.text('Status SQL Online', 'Online', 160, 984, 68, 20, 12, C.green, { fontWeight: 600, align: 'right' }, fid);
-
-  b.add('ICON', 'Icon Backend', 22, 1018, 16, 16, { icon: 'activity', color: C.textMuted }, [], fid);
-  b.text('Label Backend', 'Backend', 44, 1016, 110, 20, 12, C.textMuted, {}, fid);
-  b.text('Status FastAPI', 'FastAPI', 160, 1016, 68, 20, 12, C.green, { fontWeight: 600, align: 'right' }, fid);
 }
 
 function buildPlant(b, ids) {
@@ -318,7 +257,6 @@ function buildWorkshop9(b, ids) {
 
 function generate(name, id, ids) {
   const b = builder(id);
-  shell(b, ids, id);
   if (name === 'plant') buildPlant(b, ids);
   else if (name === 'workshop_8') buildWorkshop8(b, ids);
   else if (name === 'workshop_9') buildWorkshop9(b, ids);
@@ -357,6 +295,7 @@ async function main() {
       const first = generate(name, mockIds[name], mockIds);
       const second = generate(name, mockIds[name], mockIds);
       assert.deepEqual(first, second, 'Generator must be deterministic');
+      assert.equal(sidebarIds(first).size, 0, 'Content must use the shared frame');
       console.log(`${name}: ${first.length} widgets (offline validation passed)`);
     }
     return;
@@ -406,6 +345,7 @@ async function main() {
     assert.equal(ids[targetName], targetId, `Mismatch for ${targetName} screen ID`);
   }
 
+  const frame = await ensureSidebarFrame(api, screens);
   const targetScreens = Object.keys(TARGET_IDS).map((name) => ({
     name, id: ids[name], widgets: generate(name, ids[name], ids),
   }));
@@ -417,7 +357,8 @@ async function main() {
 
     await api('PUT', `/screens/${id}/design`, {
       expectedVersion: current.designVersion,
-      screen: { width: 1920, height: 1080, background: C.bg },
+      screen: { width: 1920, height: 1080, background: C.bg,
+        config: { ...current.config, masterScreenId: frame.id } },
       widgets,
     });
 

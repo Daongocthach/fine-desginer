@@ -1730,6 +1730,7 @@ export const vi = {
       insert: 'Chèn vào màn hình',
       groups: {
         frame: 'Khung ứng dụng',
+        form: 'Biểu mẫu',
       },
       sizeLabel: '{{width}} × {{height}} px',
       insertQuick: 'Chèn',
@@ -1762,6 +1763,20 @@ export const vi = {
           description:
             'Như mẫu Header + Left sidebar nhưng nền trắng, chữ tối. Mỗi phần là một khối riêng, xoá phần không cần.',
         },
+        signInForm: {
+          name: 'Biểu mẫu đăng nhập',
+          description:
+            'Thẻ đăng nhập gồm mã nhân viên, mật khẩu, nút đăng nhập và thông báo trạng thái tài khoản vận hành.',
+        },
+      },
+      signInForm: {
+        title: 'Đăng nhập',
+        subtitle: 'Nhập thông tin xác thực để tiếp tục',
+        employeeCode: 'Mã nhân viên',
+        employeeCodePlaceholder: 'Nhập mã nhân viên',
+        password: 'Mật khẩu',
+        passwordPlaceholder: 'Nhập mật khẩu',
+        signIn: 'Đăng nhập',
       },
       plantSidebar: {
         plant: 'Plant',
@@ -2791,6 +2806,7 @@ export const vi = {
         overflowWrap: 'Xuống dòng',
         overflowEllipsis: 'Dấu ba chấm',
         overflowClip: 'Cắt bỏ',
+        overflowShrink: 'Thu nhỏ vừa khung',
         scrubHint: 'Kéo sang trái/phải để đổi giá trị (Shift: ×10)',
         showPaint: 'Hiện',
         hidePaint: 'Ẩn',

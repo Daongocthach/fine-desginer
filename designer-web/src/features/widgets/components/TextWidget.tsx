@@ -1,6 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import type { WidgetComponentProps } from '../types'
 import { resolveTextStyle, textBoxStyle, type TextStyle } from '../utils/text-style.utils'
+import { useShrinkToFit } from '../hooks/useShrinkToFit'
+import { useWidgetViewer } from '../hooks/useWidgetViewer'
+import { useRuntimeAuth } from '../hooks/useRuntimeAuth'
+import { formatWidgetNumber } from '@/features/widgets/utils/widget-values.utils'
 
 /** The text box drawn by a TEXT widget and by every table cell. */
 export function TextBox({
@@ -13,13 +17,29 @@ export function TextBox({
   /** Without a color of its own, inherit it (table cells) instead of using the theme text color. */
   inheritColor?: boolean
 }) {
+  const { containerRef, textRef, fontSize } = useShrinkToFit({
+    text,
+    style,
+    enabled: Boolean(style.shrinkToFit),
+  })
+
+  const effectiveStyle = style.shrinkToFit ? { ...style, fontSize } : style
+
   return (
-    <div className={style.color || inheritColor ? undefined : 'text-hmi-text '} style={textBoxStyle(style)}>
+    <div
+      ref={containerRef}
+      className={style.color || inheritColor ? undefined : 'text-hmi-text '}
+      style={textBoxStyle(effectiveStyle)}
+    >
       {style.ellipsis ? (
         <span
           className="block min-w-0 max-w-full overflow-hidden text-ellipsis"
           style={{ whiteSpace: style.wrap ? 'pre-wrap' : 'pre' }}
         >
+          {text}
+        </span>
+      ) : style.shrinkToFit ? (
+        <span ref={textRef} className="inline-block whitespace-nowrap" style={{ fontSize }}>
           {text}
         </span>
       ) : (
@@ -28,10 +48,6 @@ export function TextBox({
     </div>
   )
 }
-
-import { useWidgetViewer } from '../hooks/useWidgetViewer'
-import { useRuntimeAuth } from '../hooks/useRuntimeAuth'
-import { formatWidgetNumber } from '@/features/widgets/utils/widget-values.utils'
 
 export function TextWidget({ widget, value, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()

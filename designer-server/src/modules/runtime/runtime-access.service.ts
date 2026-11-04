@@ -349,7 +349,8 @@ export function releaseOutdated(activeReleaseId: string | null) {
  * to other roles (`config.access.allowedRoleIds`, same rule as widgets) are
  * removed with their widgets and handlers. The viewer opens `startupScreenId`
  * first when it may, else the project's startup screen, else the project's
- * sign-in screen, else its first screen; with no screen at all
+ * sign-in screen, else its first screen. Signed-in viewers skip the sign-in
+ * screen unless no other screen is allowed; with no screen at all
  * `defaultScreenId` is empty. `project.loginScreenId` tells the client where
  * to send a viewer who asks for a screen it may not open.
  */
@@ -382,13 +383,31 @@ export function buildRoleView(
     allowedScreenIds.has(all.runtimeAccess.loginScreenId)
       ? all.runtimeAccess.loginScreenId
       : null;
+  // Frame (master) screens only decorate other screens: never a fallback start.
+  const frameIds = new Set(
+    allowedScreens
+      .map(
+        (screen) =>
+          (screen.config as { masterScreenId?: unknown } | null)
+            ?.masterScreenId,
+      )
+      .filter((id): id is string => typeof id === 'string'),
+  );
   const defaultScreenId =
     [
       startupScreenId,
       all.project?.defaultScreenId,
       loginScreenId,
-      allowedScreens[0]?.id,
-    ].find((id): id is string => Boolean(id && allowedScreenIds.has(id))) ?? '';
+      ...allowedScreens
+        .filter((screen) => !frameIds.has(screen.id))
+        .map((screen) => screen.id),
+    ].find(
+      (id): id is string =>
+        Boolean(id && allowedScreenIds.has(id)) &&
+        (roleId === null || id !== loginScreenId),
+    ) ??
+    loginScreenId ??
+    '';
   const screens = new Map(
     (source.screens ?? []).map((screen) => [screen.id, screen]),
   );

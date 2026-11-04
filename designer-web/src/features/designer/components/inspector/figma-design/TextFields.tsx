@@ -118,12 +118,18 @@ export function TextSpacingPair({ style, onConfigChange }: TextFieldProps) {
   )
 }
 
-type TextOverflowMode = 'wrap' | 'ellipsis' | 'clip'
+type TextOverflowMode = 'wrap' | 'ellipsis' | 'clip' | 'shrink'
 
-/** What a text too long for its box does: wrap to the next line, end with "…", or get cut. */
+/** What a text too long for its box does: wrap to the next line, end with "…", get cut, or shrink font size. */
 export function TextOverflowSelect({ style, onConfigChange }: TextFieldProps) {
   const { t } = useTranslation()
-  const value: TextOverflowMode = style.wrap ? 'wrap' : style.ellipsis ? 'ellipsis' : 'clip'
+  const value: TextOverflowMode = style.shrinkToFit
+    ? 'shrink'
+    : style.wrap
+      ? 'wrap'
+      : style.ellipsis
+        ? 'ellipsis'
+        : 'clip'
   return (
     <SelectControl<TextOverflowMode>
       label={t('designer.inspector.fields.overflowMode')}
@@ -132,9 +138,14 @@ export function TextOverflowSelect({ style, onConfigChange }: TextFieldProps) {
         { value: 'wrap', label: t('designer.inspector.fields.overflowWrap') },
         { value: 'ellipsis', label: t('designer.inspector.fields.overflowEllipsis') },
         { value: 'clip', label: t('designer.inspector.fields.overflowClip') },
+        { value: 'shrink', label: t('designer.inspector.fields.overflowShrink') },
       ]}
       onChange={(mode) =>
-        onConfigChange({ wrap: mode === 'wrap', textOverflow: mode === 'ellipsis' ? 'ellipsis' : 'clip' })
+        onConfigChange({
+          wrap: mode === 'wrap',
+          textOverflow: mode === 'shrink' ? 'shrink' : mode === 'ellipsis' ? 'ellipsis' : 'clip',
+          shrinkToFit: mode === 'shrink',
+        })
       }
     />
   )

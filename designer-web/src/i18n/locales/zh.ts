@@ -1707,6 +1707,7 @@ export const zh: TranslationResource = {
       insert: '插入到画面',
       groups: {
         frame: '应用框架',
+        form: '表单',
       },
       sizeLabel: '{{width}} × {{height}} px',
       insertQuick: '插入',
@@ -1735,6 +1736,19 @@ export const zh: TranslationResource = {
           name: '页眉 + 左侧栏（浅色）',
           description: '与“页眉 + 左侧栏”相同，但为白色背景、深色文字。每部分都是独立的块，可删除不需要的部分。',
         },
+        signInForm: {
+          name: '登录表单',
+          description: '包含员工编号、密码、登录按钮及状态提示的登录卡片，已绑定运行时账户。',
+        },
+      },
+      signInForm: {
+        title: '登录',
+        subtitle: '请输入凭证以继续',
+        employeeCode: '员工编号',
+        employeeCodePlaceholder: '请输入员工编号',
+        password: '密码',
+        passwordPlaceholder: '请输入密码',
+        signIn: '登录',
       },
       plantSidebar: {
         plant: 'Plant',
@@ -2755,6 +2769,7 @@ export const zh: TranslationResource = {
         overflowWrap: '换行',
         overflowEllipsis: '省略号',
         overflowClip: '裁剪',
+        overflowShrink: '缩小以适应',
         scrubHint: '左右拖动以更改数值（Shift：×10）',
         showPaint: '显示',
         hidePaint: '隐藏',

@@ -1734,6 +1734,7 @@ export const en: TranslationResource = {
       insert: 'Insert into screen',
       groups: {
         frame: 'App frame',
+        form: 'Forms',
       },
       sizeLabel: '{{width}} × {{height}} px',
       insertQuick: 'Insert',
@@ -1766,6 +1767,20 @@ export const en: TranslationResource = {
           description:
             'Same as Header + Left sidebar with a white frame and dark text. Each part is its own block; delete the ones you do not need.',
         },
+        signInForm: {
+          name: 'Sign-in form',
+          description:
+            'Ready-made sign-in card with employee code, password, login button, and status message wired for runtime accounts.',
+        },
+      },
+      signInForm: {
+        title: 'Sign in',
+        subtitle: 'Enter your credentials to continue',
+        employeeCode: 'Employee code',
+        employeeCodePlaceholder: 'Enter employee code',
+        password: 'Password',
+        passwordPlaceholder: 'Enter password',
+        signIn: 'Sign in',
       },
       plantSidebar: {
         plant: 'Plant',
@@ -2795,6 +2810,7 @@ export const en: TranslationResource = {
         overflowWrap: 'Wrap',
         overflowEllipsis: 'Ellipsis',
         overflowClip: 'Clip',
+        overflowShrink: 'Shrink to fit',
         scrubHint: 'Drag left/right to change the value (Shift: ×10)',
         showPaint: 'Show',
         hidePaint: 'Hide',
