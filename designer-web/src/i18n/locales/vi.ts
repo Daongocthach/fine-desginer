@@ -2564,12 +2564,6 @@ export const vi = {
       headerExtra: 'Nội dung phụ tiêu đề',
       viewAllLabel: 'Nhãn nút "Xem tất cả"',
       viewAllTarget: 'Màn hình đích nút "Xem tất cả"',
-      textSource: 'Nguồn nội dung',
-      textSourceStatic: 'Tĩnh / Tag',
-      textSourceViewer: 'Người dùng đang đăng nhập',
-      textSourceAuthMessage: 'Thông báo đăng nhập',
-      textSourceAuthMessageHint:
-        'Hiện lỗi hoặc kết quả của lần đăng nhập/đăng ký gần nhất trên màn hình; để trống khi chưa có.',
       layoutCard: 'Thẻ đầy đủ (Card)',
       layoutMetric: 'Chỉ số (Metric)',
       layoutRow: 'Dòng danh sách (Row)',
@@ -2637,6 +2631,12 @@ export const vi = {
         text: 'Văn bản',
         number: 'Số',
       },
+      textSource: {
+        static: 'Văn bản tĩnh',
+        viewer: 'Tên người dùng đăng nhập',
+        viewerRole: 'Vai trò người dùng đăng nhập',
+        authMessage: 'Thông báo đăng nhập',
+      },
       header: {
         widgetName: 'Tên widget',
         more: 'Tùy chọn khác',
@@ -2671,6 +2671,7 @@ export const vi = {
       fields: {
         inputType: 'Kiểu nhập',
         authField: 'Trường đăng nhập',
+        textSource: 'Nguồn nội dung',
         historyMinutes: 'Tải lịch sử (phút)',
         historyHint:
           '0 = chỉ giá trị trực tiếp. Khi mở, biểu đồ tải dữ liệu đã lưu của các biến (biến đã bật lưu lịch sử).',

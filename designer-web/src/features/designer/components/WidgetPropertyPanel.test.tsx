@@ -102,7 +102,7 @@ describe('WidgetPropertyPanel — Design', () => {
       expect(screen.getByLabelText(label)).toBeInTheDocument()
     }
     expect(screen.queryByLabelText('Phông chữ')).not.toBeInTheDocument()
-    expect(screen.queryByText('Nguồn nội dung')).not.toBeInTheDocument()
+    expect(screen.getByText('Nguồn nội dung')).toBeInTheDocument()
     expect(screen.queryByText('Kiểu có sẵn')).not.toBeInTheDocument()
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Lớp/)).not.toBeInTheDocument()

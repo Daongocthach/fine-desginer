@@ -2568,12 +2568,6 @@ export const en: TranslationResource = {
       headerExtra: 'Header extra content',
       viewAllLabel: '"View all" button label',
       viewAllTarget: '"View all" target screen',
-      textSource: 'Content source',
-      textSourceStatic: 'Static / Tag',
-      textSourceViewer: 'Signed-in user',
-      textSourceAuthMessage: 'Sign-in message',
-      textSourceAuthMessageHint:
-        'Shows the error or outcome of the last sign-in or registration on the screen; empty until there is one.',
       layoutCard: 'Full card',
       layoutMetric: 'Metric',
       layoutRow: 'List row',
@@ -2641,6 +2635,12 @@ export const en: TranslationResource = {
         text: 'Text',
         number: 'Number',
       },
+      textSource: {
+        static: 'Static text',
+        viewer: 'Signed-in user name',
+        viewerRole: 'Signed-in user role',
+        authMessage: 'Sign-in message',
+      },
       header: {
         widgetName: 'Widget name',
         more: 'More options',
@@ -2675,6 +2675,7 @@ export const en: TranslationResource = {
       fields: {
         inputType: 'Input type',
         authField: 'Sign-in field',
+        textSource: 'Content source',
         historyMinutes: 'Load history (minutes)',
         historyHint:
           '0 = live values only. The trend loads stored values of its tags (tags with history enabled) when it opens.',

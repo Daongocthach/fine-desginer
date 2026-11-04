@@ -2530,11 +2530,6 @@ export const zh: TranslationResource = {
       headerExtra: '标题附加内容',
       viewAllLabel: '“查看全部”按钮文字',
       viewAllTarget: '“查看全部”目标画面',
-      textSource: '内容来源',
-      textSourceStatic: '静态 / 变量',
-      textSourceViewer: '当前登录用户',
-      textSourceAuthMessage: '登录提示',
-      textSourceAuthMessageHint: '显示画面上最近一次登录或注册的错误或结果；没有时为空。',
       layoutCard: '完整卡片',
       layoutMetric: '指标',
       layoutRow: '列表行',
@@ -2602,6 +2597,12 @@ export const zh: TranslationResource = {
         text: '文本',
         number: '数字',
       },
+      textSource: {
+        static: '静态文本',
+        viewer: '当前登录用户名',
+        viewerRole: '当前登录用户角色',
+        authMessage: '登录提示',
+      },
       header: {
         widgetName: '控件名称',
         more: '更多选项',
@@ -2636,6 +2637,7 @@ export const zh: TranslationResource = {
       fields: {
         inputType: '输入类型',
         authField: '登录字段',
+        textSource: '内容来源',
         historyMinutes: '加载历史（分钟）',
         historyHint: '0 = 仅实时值。打开时趋势图加载其变量（已启用历史）的存储数据。',
         historyNavigator: '历史工具栏',

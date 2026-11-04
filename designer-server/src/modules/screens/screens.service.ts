@@ -253,7 +253,14 @@ export class ScreensService {
 
         const previousWidgets = await tx.widget.findMany({
           where: { screenId: id },
-          select: { id: true, type: true, config: true, translations: true },
+          select: {
+            id: true,
+            type: true,
+            config: true,
+            translations: true,
+            zIndex: true,
+            rotation: true,
+          },
         });
         const previousById = new Map(
           previousWidgets.map((widget) => [widget.id, widget]),
@@ -301,7 +308,16 @@ export class ScreensService {
 
         // The widget-list API is an input adapter. Persist the document first,
         // then derive widget rows through the same projection as the document API.
+        const maxZIndex = previousWidgets.reduce(
+          (max, widget) => Math.max(max, widget.zIndex),
+          previousWidgets[0]?.zIndex ?? -1,
+        );
+        let newWidgetIndex = 0;
         const legacyWidgets: LegacyWidget[] = widgets.map((widget) => {
+          const previousWidget = previousById.get(widget.id);
+          const defaultZIndex = previousWidget
+            ? previousWidget.zIndex
+            : maxZIndex + 1 + newWidgetIndex++;
           const definition = definitionsByType.get(widget.type)!;
           return {
             id: widget.id,
@@ -312,8 +328,9 @@ export class ScreensService {
             y: widget.position?.y ?? 0,
             width: widget.position?.width ?? definition.defaultWidth,
             height: widget.position?.height ?? definition.defaultHeight,
-            rotation: widget.position?.rotation ?? 0,
-            zIndex: widget.position?.zIndex ?? 0,
+            rotation:
+              widget.position?.rotation ?? previousWidget?.rotation ?? 0,
+            zIndex: widget.position?.zIndex ?? defaultZIndex,
             visible: widget.visible ?? widget.type !== 'POPUP',
             locked: widget.locked ?? false,
             config: persistedConfigByWidget.get(widget.id),
