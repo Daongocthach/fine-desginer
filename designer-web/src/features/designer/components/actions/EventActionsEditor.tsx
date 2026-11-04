@@ -33,6 +33,7 @@ import {
 import type { TagOption } from '../../utils/tag-picker.utils'
 import { RunScriptActionForm, TagListField, TargetSelect, WriteTagActionForm } from './ActionForms'
 import { PopupParamsForm } from './PopupParamsForm'
+import { NotifyActionForm, RepeatIntervalField, SetLanguageActionForm, type LanguageOption } from './ScadaActionForms'
 import type { DesignerWidget } from '@/features/widgets/types'
 
 export interface EventActionsEditorProps {
@@ -53,6 +54,8 @@ export interface EventActionsEditorProps {
   onOpenCode?: (assetId?: string) => void
   /** Widgets of the screen: OPEN_POPUP then offers the popup's tag parameters. */
   screenWidgets?: readonly DesignerWidget[]
+  /** Project languages (SET_LANGUAGE targets). */
+  languages?: readonly LanguageOption[]
 }
 
 /**
@@ -74,6 +77,7 @@ export function EventActionsEditor({
   watchableTags,
   onOpenCode,
   screenWidgets,
+  languages = [],
 }: EventActionsEditorProps) {
   const { t } = useTranslation()
   const [opened, setOpened] = useState<string[]>([])
@@ -100,6 +104,7 @@ export function EventActionsEditor({
           watchableTags={watchableTags}
           onOpenCode={onOpenCode}
           screenWidgets={screenWidgets}
+          languages={languages}
         />
       ))}
       {hidden.length > 0 && (
@@ -133,6 +138,7 @@ function EventChain({
   watchableTags,
   onOpenCode,
   screenWidgets,
+  languages = [],
 }: {
   event: string
   chain: WidgetAction[]
@@ -140,7 +146,15 @@ function EventChain({
   onChange: (chain: WidgetAction[]) => void
 } & Pick<
   EventActionsEditorProps,
-  'pages' | 'popups' | 'scripts' | 'tags' | 'writableTags' | 'watchableTags' | 'onOpenCode' | 'screenWidgets'
+  | 'pages'
+  | 'popups'
+  | 'scripts'
+  | 'tags'
+  | 'writableTags'
+  | 'watchableTags'
+  | 'onOpenCode'
+  | 'screenWidgets'
+  | 'languages'
 >) {
   const { t } = useTranslation()
   const [dragged, setDragged] = useState<number>()
@@ -161,6 +175,7 @@ function EventChain({
                 ? writableTags[0]?.id
                 : undefined,
         scriptId: scripts[0]?.id,
+        locale: languages[0]?.locale,
         scriptFunction: scripts[0] ? parseScriptExports(scripts[0].source).functions[0]?.name : undefined,
       }),
     ])
@@ -228,6 +243,9 @@ function EventChain({
           onValueChange={(value) => setOptions({ intervalMs: Math.max(MIN_TIMER_INTERVAL_MS, value) })}
           className="h-8 text-xs"
         />
+      )}
+      {event === 'WHILE_PRESSED' && chain.length > 0 && (
+        <RepeatIntervalField intervalMs={options.intervalMs} onChange={(intervalMs) => setOptions({ intervalMs })} />
       )}
       {chain.length === 0 ? (
         <p className="text-2xs text-muted-foreground">{t('scripts.actions.emptyChain')}</p>
@@ -326,6 +344,17 @@ function EventChain({
                   <p className="text-2xs leading-relaxed text-muted-foreground">
                     {t(`scripts.actions.authHints.${type}`)}
                   </p>
+                )}
+                {type === 'NOTIFY' && <NotifyActionForm action={action} onChange={(next) => replace(index, next)} />}
+                {type === 'SET_LANGUAGE' && (
+                  <SetLanguageActionForm
+                    action={action}
+                    languages={languages}
+                    onChange={(next) => replace(index, next)}
+                  />
+                )}
+                {type === 'ACK_ALARMS' && (
+                  <p className="text-2xs leading-relaxed text-muted-foreground">{t('scripts.actions.ackAlarmsHint')}</p>
                 )}
                 {type === 'RUN_SCRIPT' && (
                   <RunScriptActionForm

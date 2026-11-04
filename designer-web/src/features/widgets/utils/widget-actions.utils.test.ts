@@ -32,3 +32,24 @@ describe('writeTagActionValue', () => {
     expect(writeTagActionValue({ mode: 'increment', value: -1, min: 0 }, 0)).toBeUndefined()
   })
 })
+
+describe('writeTagActionValue bit modes', () => {
+  it('sets, clears and flips one bit of the current integer', () => {
+    expect(writeTagActionValue({ mode: 'bit-set', bit: 2 }, 1)).toBe(5)
+    expect(writeTagActionValue({ mode: 'bit-clear', bit: 0 }, 5)).toBe(4)
+    expect(writeTagActionValue({ mode: 'bit-toggle', bit: 1 }, 5)).toBe(7)
+    expect(writeTagActionValue({ mode: 'bit-toggle', bit: 1 }, 7)).toBe(5)
+    expect(writeTagActionValue({ mode: 'bit-set', bit: 31 }, 0)).toBe(2147483648)
+  })
+
+  it('treats a non-number current value as 0', () => {
+    expect(writeTagActionValue({ mode: 'bit-set', bit: 3 }, 'x')).toBe(8)
+    expect(writeTagActionValue({ mode: 'bit-clear', bit: 3 }, undefined)).toBe(0)
+  })
+
+  it('writes nothing without a valid bit 0..31', () => {
+    expect(writeTagActionValue({ mode: 'bit-set' }, 1)).toBeUndefined()
+    expect(writeTagActionValue({ mode: 'bit-set', bit: 32 }, 1)).toBeUndefined()
+    expect(writeTagActionValue({ mode: 'bit-set', bit: 1.5 }, 1)).toBeUndefined()
+  })
+})

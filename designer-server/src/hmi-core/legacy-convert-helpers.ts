@@ -12,7 +12,11 @@ import type {
   NodeAction,
 } from './types';
 import { popupTagMapOf } from './popup-params';
-import { normalizeEventName } from './script-actions';
+import {
+  normalizeActionType,
+  normalizeEventName,
+  WRITE_TAG_MODES,
+} from './script-actions';
 
 export const CONTAINER_TYPES = new Set([
   'GROUP',
@@ -40,6 +44,9 @@ const ACTION_MAP: Record<string, NodeAction['type']> = {
   OPEN_POPUP: 'openPopup',
   CLOSE_POPUP: 'closePopup',
   WRITE_TAG: 'writeTag',
+  ACK_ALARMS: 'ackAlarms',
+  NOTIFY: 'notify',
+  SET_LANGUAGE: 'setLanguage',
 };
 export function asObject(value: unknown): JsonObject {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -99,8 +106,7 @@ export function convertAction(
   action: LegacyAction,
   fallbackId: string,
 ): NodeAction | null {
-  const name = (action.action ?? action.type ?? '').trim().toUpperCase();
-  const type = ACTION_MAP[name];
+  const type = ACTION_MAP[normalizeActionType(action.action ?? action.type)];
   // Only clicks exist in the document model; other events (load, value
   // change...) stay in meta.legacyActions and run from the widget rows.
   if (normalizeEventName(action.event) !== 'CLICK') return null;
@@ -115,10 +121,9 @@ export function convertAction(
   };
   if (action.target) result.target = action.target;
   if (type === 'writeTag') {
-    const mode =
-      config.mode === 'toggle' || config.mode === 'increment'
-        ? config.mode
-        : 'set';
+    const mode = (WRITE_TAG_MODES as readonly unknown[]).includes(config.mode)
+      ? (config.mode as (typeof WRITE_TAG_MODES)[number])
+      : 'set';
     const value = config.value;
     result.config = {
       ...config,

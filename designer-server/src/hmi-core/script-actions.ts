@@ -16,8 +16,24 @@ export const WIDGET_EVENTS = [
   'TIMER',
   // A part of a widget was clicked (MODEL_3D); the action's config.partKey names the part.
   'PART_CLICK',
+  // Pointer down on the widget.
+  'PRESS',
+  // Pointer up / cancel / capture lost; always fires after PRESS.
+  'RELEASE',
+  // Repeats every config.intervalMs while the widget is held.
+  'WHILE_PRESSED',
 ] as const;
-export const SCREEN_EVENTS = ['SCREEN_OPEN', 'SCREEN_CLOSE', 'TIMER'] as const;
+export const SCREEN_EVENTS = [
+  'SCREEN_OPEN',
+  'SCREEN_CLOSE',
+  'TIMER',
+  // Live data link lost / back.
+  'CONNECTION_LOST',
+  'CONNECTION_RESTORED',
+  // An alarm became active / returned to normal; optional config.alarmIds filters them.
+  'ALARM_RAISED',
+  'ALARM_CLEARED',
+] as const;
 export const ACTION_TYPES = [
   'NAVIGATE_SCREEN',
   'OPEN_POPUP',
@@ -29,6 +45,12 @@ export const ACTION_TYPES = [
   'LOGOUT',
   'REGISTER',
   'MANAGE_ACCOUNTS',
+  // Acknowledge alarms (config.alarmIds, or every unacknowledged alarm).
+  'ACK_ALARMS',
+  // Toast: config.message, config.tone (info | success | warning | error).
+  'NOTIFY',
+  // Switch the runtime language: config.locale.
+  'SET_LANGUAGE',
 ] as const;
 
 export type WidgetEvent = (typeof WIDGET_EVENTS)[number];
@@ -41,6 +63,26 @@ export const LEGACY_SCRIPT_KEYS = [
   'scriptEvent',
 ] as const;
 export const MIN_TIMER_INTERVAL_MS = 1000;
+/** WHILE_PRESSED repeat interval (config.intervalMs). */
+export const MIN_REPEAT_INTERVAL_MS = 100;
+export const MAX_REPEAT_INTERVAL_MS = 10_000;
+export const DEFAULT_REPEAT_INTERVAL_MS = 250;
+/** WRITE_TAG modes; the `bit-*` modes need config.bit (0..31). */
+export const WRITE_TAG_MODES = [
+  'set',
+  'toggle',
+  'increment',
+  'bit-set',
+  'bit-clear',
+  'bit-toggle',
+] as const;
+export type WriteTagMode = (typeof WRITE_TAG_MODES)[number];
+export const BIT_WRITE_MODES = ['bit-set', 'bit-clear', 'bit-toggle'] as const;
+export const MAX_WRITE_BIT = 31;
+export const NOTIFY_TONES = ['info', 'success', 'warning', 'error'] as const;
+export type NotifyTone = (typeof NOTIFY_TONES)[number];
+export const MAX_NOTIFY_MESSAGE_LENGTH = 500;
+export const MAX_ALARM_IDS = 100;
 export const DEFAULT_VALUE_CHANGE_DEBOUNCE_MS = 250;
 
 const UUID_RE =
@@ -62,6 +104,12 @@ const ACTION_ALIASES: Record<string, EventActionType> = {
   SIGNIN: 'LOGIN',
   SIGNOUT: 'LOGOUT',
   MANAGEACCOUNTS: 'MANAGE_ACCOUNTS',
+  ACKALARMS: 'ACK_ALARMS',
+  ACKNOWLEDGEALARMS: 'ACK_ALARMS',
+  NOTIFY: 'NOTIFY',
+  TOAST: 'NOTIFY',
+  SETLANGUAGE: 'SET_LANGUAGE',
+  SETLOCALE: 'SET_LANGUAGE',
 };
 
 /** `click`, `onClick`, `value-change` → `CLICK`, `CLICK`, `VALUE_CHANGE`; unknown names keep their upper-case form. */

@@ -1,4 +1,9 @@
-import { actionsForEvent, normalizeEventName, type EventActionType } from '@/features/widgets/utils/event-actions.utils'
+import {
+  actionsForEvent,
+  DEFAULT_REPEAT_INTERVAL_MS,
+  normalizeEventName,
+  type EventActionType,
+} from '@/features/widgets/utils/event-actions.utils'
 import type { WidgetAction } from '@/features/widgets/types'
 
 /** Client id for a new action (the server keeps UUIDs it is given). */
@@ -34,6 +39,7 @@ export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
   return next
 }
 
+// `alarmIds` is not copied: it is also the ACK_ALARMS list, so an alarm event filter stays on the first action.
 const EVENT_OPTION_KEYS = ['tagIds', 'debounceMs', 'intervalMs'] as const
 
 /** Event options of a chain, copied onto a new or changed action of that chain. */
@@ -58,9 +64,11 @@ export function createAction(
   type: EventActionType,
   event: string,
   chain: readonly WidgetAction[],
-  defaults: { target?: string; scriptId?: string; scriptFunction?: string } = {},
+  defaults: { target?: string; scriptId?: string; scriptFunction?: string; locale?: string } = {},
 ): WidgetAction {
   const options = eventOptionsConfig(chain)
+  // The server requires the repeat interval on every WHILE_PRESSED action.
+  if (event === 'WHILE_PRESSED' && options.intervalMs === undefined) options.intervalMs = DEFAULT_REPEAT_INTERVAL_MS
   const base = { id: newActionId(), event, action: type, target: null as string | null }
   if (type === 'WRITE_TAG')
     return { ...base, target: defaults.target ?? null, config: { ...options, mode: 'set', value: 1 } }
@@ -69,7 +77,10 @@ export function createAction(
       ...base,
       config: { ...options, assetId: defaults.scriptId ?? '', function: defaults.scriptFunction ?? '' },
     }
-  if (type === 'CLOSE_POPUP') return { ...base, config: options }
+  if (type === 'NOTIFY') return { ...base, config: { ...options, message: '', tone: 'info' } }
+  if (type === 'SET_LANGUAGE')
+    return { ...base, config: defaults.locale ? { ...options, locale: defaults.locale } : options }
+  if (type === 'CLOSE_POPUP' || type === 'ACK_ALARMS') return { ...base, config: options }
   return { ...base, target: defaults.target ?? null, config: options }
 }
 

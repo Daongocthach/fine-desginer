@@ -12,7 +12,14 @@ import type { CodeAsset } from '@/features/project-code/types'
 import { parseScriptExports } from '@/features/project-code/utils/script-exports'
 import type { WidgetAction } from '@/features/widgets/types'
 import type { RunScriptConfig } from '@/features/widgets/utils/event-actions.utils'
-import type { WriteTagActionConfig, WriteTagMode } from '@/features/widgets/utils/widget-actions.utils'
+import {
+  BIT_WRITE_MODES,
+  isBitWriteMode,
+  MAX_WRITE_BIT,
+  type WriteTagActionConfig,
+  type WriteTagMode,
+} from '@/features/widgets/utils/widget-actions.utils'
+import { NumberInput } from '@/common/components/ui/number-input'
 import { parseLiteral } from '../../utils/event-actions-editor.utils'
 import type { TagOption } from '../../utils/tag-picker.utils'
 import { InspectorToggle } from '../InspectorSection'
@@ -88,7 +95,12 @@ export function WriteTagActionForm({
         onValueChange={(mode) =>
           update({
             // Limits only apply to increments; hidden limits must not reject other writes on the server.
-            config: { mode: mode as WriteTagMode, ...(mode === 'increment' ? {} : { min: undefined, max: undefined }) },
+            config: {
+              mode: mode as WriteTagMode,
+              ...(mode === 'increment' ? {} : { min: undefined, max: undefined }),
+              // Bit modes write the chosen bit of the current value; they need no value.
+              ...(isBitWriteMode(mode) ? { bit: typeof config.bit === 'number' ? config.bit : 0 } : { bit: undefined }),
+            },
           })
         }
       >
@@ -99,9 +111,25 @@ export function WriteTagActionForm({
           <SelectItem value="set">{t('designer.actionsPanel.writeModeSet')}</SelectItem>
           <SelectItem value="toggle">{t('designer.actionsPanel.writeModeToggle')}</SelectItem>
           <SelectItem value="increment">{t('designer.actionsPanel.writeModeIncrement')}</SelectItem>
+          {BIT_WRITE_MODES.map((mode) => (
+            <SelectItem key={mode} value={mode}>
+              {t(`designer.actionsPanel.writeModeBit.${mode}`)}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
-      {(config.mode ?? 'set') !== 'toggle' && (
+      {isBitWriteMode(config.mode) && (
+        <NumberInput
+          label={t('designer.actionsPanel.writeBit')}
+          value={typeof config.bit === 'number' ? config.bit : 0}
+          min={0}
+          max={MAX_WRITE_BIT}
+          step={1}
+          onValueChange={(bit) => update({ config: { bit: Math.min(MAX_WRITE_BIT, Math.max(0, Math.round(bit))) } })}
+          className="h-8 text-xs"
+        />
+      )}
+      {(config.mode ?? 'set') !== 'toggle' && !isBitWriteMode(config.mode) && (
         <Input
           key={`${action.target}:${config.mode}`}
           label={

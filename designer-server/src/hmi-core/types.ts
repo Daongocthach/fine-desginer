@@ -120,8 +120,21 @@ export interface Binding {
   expression?: string;
 }
 
-export type ActionType = 'navigate' | 'openPopup' | 'closePopup' | 'writeTag';
-export type WriteMode = 'set' | 'toggle' | 'increment';
+export type ActionType =
+  | 'navigate'
+  | 'openPopup'
+  | 'closePopup'
+  | 'writeTag'
+  | 'ackAlarms'
+  | 'notify'
+  | 'setLanguage';
+export type WriteMode =
+  | 'set'
+  | 'toggle'
+  | 'increment'
+  | 'bit-set'
+  | 'bit-clear'
+  | 'bit-toggle';
 
 export interface NodeAction {
   id: string;
@@ -133,7 +146,16 @@ export interface NodeAction {
   config?: {
     mode?: WriteMode;
     value?: JsonPrimitive;
+    /** writeTag `bit-*` modes: bit 0..31 of the current integer value. */
+    bit?: number;
     confirm?: boolean;
+    /** ackAlarms: alarms to acknowledge (absent: every unacknowledged alarm). */
+    alarmIds?: string[];
+    /** notify: toast text and tone. */
+    message?: string;
+    tone?: 'info' | 'success' | 'warning' | 'error';
+    /** setLanguage: a project language locale. */
+    locale?: string;
     /** openPopup: tags passed to a parameterized popup (popup tag id → shown tag id). */
     tagMap?: Record<string, string>;
     tagPrefix?: string;

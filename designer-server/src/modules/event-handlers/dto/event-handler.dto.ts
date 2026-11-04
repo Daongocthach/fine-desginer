@@ -27,7 +27,8 @@ export class EventHandlerDto {
 
   @ApiProperty({
     example: 'TIMER',
-    description: 'SCREEN_OPEN, SCREEN_CLOSE, TIMER',
+    description:
+      'SCREEN_OPEN, SCREEN_CLOSE, TIMER, CONNECTION_LOST, CONNECTION_RESTORED, ALARM_RAISED, ALARM_CLEARED',
   })
   @IsString()
   @MinLength(1)
@@ -37,7 +38,7 @@ export class EventHandlerDto {
   @ApiProperty({
     example: 'RUN_SCRIPT',
     description:
-      'NAVIGATE_SCREEN, OPEN_POPUP, CLOSE_POPUP, WRITE_TAG, RUN_SCRIPT, LOGIN, LOGOUT, REGISTER, MANAGE_ACCOUNTS',
+      'NAVIGATE_SCREEN, OPEN_POPUP, CLOSE_POPUP, WRITE_TAG, RUN_SCRIPT, LOGIN, LOGOUT, REGISTER, MANAGE_ACCOUNTS, ACK_ALARMS, NOTIFY, SET_LANGUAGE',
   })
   @IsString()
   @MinLength(1)
@@ -53,7 +54,7 @@ export class EventHandlerDto {
   @ApiPropertyOptional({
     type: Object,
     description:
-      'RUN_SCRIPT: { assetId, function, args? }; TIMER: { intervalMs }',
+      'RUN_SCRIPT: { assetId, function, args? }; WRITE_TAG: { mode (set|toggle|increment|bit-set|bit-clear|bit-toggle), value?, bit? }; ACK_ALARMS: { alarmIds? }; NOTIFY: { message, tone? }; SET_LANGUAGE: { locale }; TIMER: { intervalMs }; ALARM_RAISED/ALARM_CLEARED: { alarmIds? }',
   })
   @IsOptional()
   @IsObject()

@@ -6,6 +6,7 @@ import { toast } from '@/common/components/ui/sonner'
 import { useEventHandlers, useReplaceEventHandlers } from '@/features/event-handlers/hooks'
 import type { EventHandler, EventHandlerInput } from '@/features/event-handlers/types'
 import { useProjectCode } from '@/features/project-code/hooks/useProjectCode'
+import { useProjectLanguages } from '@/features/projects/hooks'
 import { useProjectScreens } from '@/features/screens/hooks'
 import { useProjectTags } from '@/features/tags/hooks'
 import type { WidgetAction } from '@/features/widgets/types'
@@ -88,6 +89,7 @@ function HandlersDraft({
   const screensQuery = useProjectScreens(projectId)
   const tagsQuery = useProjectTags(projectId)
   const codeQuery = useProjectCode(projectId)
+  const languagesQuery = useProjectLanguages(projectId)
   const pages = (screensQuery.data ?? [])
     .filter((screen) => screen.type === 'PAGE')
     .map(({ id, name }) => ({ id, name }))
@@ -130,6 +132,7 @@ function HandlersDraft({
         tags={tags}
         writableTags={writableTags}
         onOpenCode={onOpenCode}
+        languages={languagesQuery.data}
       />
       {save.error && (
         <p role="alert" className="text-xs text-destructive">

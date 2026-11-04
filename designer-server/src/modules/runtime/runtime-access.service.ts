@@ -22,6 +22,7 @@ import {
   dataTableScopes,
   filterWidgetsForRole,
   showsServerAlarms,
+  usesServerAlarmActions,
   widgetAllowed,
   tagListScopes,
   type DataTableScope,
@@ -62,7 +63,7 @@ export interface RoleView {
   dataTables: Map<string, DataTableScope>;
   /** Write limits of the tags the role's widgets write (see `write-limits.ts`). */
   writeLimits: WriteLimits;
-  /** The role sees an alarm list of the alarm engine, so it may read alarm events. */
+  /** The role sees an alarm list of the alarm engine (or runs alarm actions/events), so it may read alarm events. */
   showsAlarms: boolean;
 }
 
@@ -485,6 +486,8 @@ export function buildRoleView(
     tagScopes,
     dataTables,
     writeLimits: collectWriteLimits(visibleWidgets, handlers.writableTagIds),
-    showsAlarms: showsServerAlarms(visibleWidgets),
+    showsAlarms:
+      showsServerAlarms(visibleWidgets) ||
+      usesServerAlarmActions(visibleWidgets, source.eventHandlers ?? []),
   };
 }

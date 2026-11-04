@@ -1,7 +1,13 @@
 import { popupTagMapOf, type PopupTagMap } from './popup-params.utils'
 import type { ScriptHostController } from '@/features/project-code/script-host/script-host'
 import type { TagValueSnapshot } from '@/features/tags/types'
-import { actionTypeOf, type RunScriptConfig } from './event-actions.utils'
+import {
+  actionTypeOf,
+  MAX_NOTIFY_MESSAGE_LENGTH,
+  NOTIFY_TONES,
+  type NotifyTone,
+  type RunScriptConfig,
+} from './event-actions.utils'
 import { writeTagActionValue, type WriteTagActionConfig } from './widget-actions.utils'
 import type { TagWriter, WidgetAction } from '../types'
 import { AUTH_ACTION_TYPES, type AuthActionType } from '../constants/runtime-auth.constants'
@@ -12,6 +18,11 @@ export interface ActionEventData {
   value?: unknown
   checked?: boolean
   tagId?: string
+  /** ALARM_RAISED / ALARM_CLEARED: the alarm (definition id), its event, text and priority (1 = critical). */
+  alarmId?: string
+  alarmEventId?: string
+  alarmName?: string
+  severity?: number
 }
 
 export interface ActionContext {
@@ -23,6 +34,13 @@ export interface ActionContext {
   onWriteTag?: TagWriter
   /** Runtime account actions (sign-in screens); absent on the design canvas. */
   auth?: RuntimeAuthControls | null
+  /**
+   * Runtime SCADA actions; absent on the design canvas and thumbnails (the actions then do nothing).
+   * They resolve `false` when they failed and already told the operator.
+   */
+  onAcknowledgeAlarms?: (alarmIds?: string[]) => Promise<boolean | void>
+  onNotify?: (message: string, tone: NotifyTone) => void
+  onSetLanguage?: (locale: string) => boolean | void
   /** Asks the operator before a write; absent for unattended events (timers, tag changes). */
   confirmWrite?: (value: unknown, message?: string) => Promise<boolean>
   /** Every write asks first (a button's "require confirmation"). */
@@ -34,6 +52,12 @@ export interface ActionContext {
   boundValues?: Record<string, unknown>
   /** Console label, e.g. "Pump 1 · CLICK". */
   source: string
+}
+
+function stringList(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const ids = value.filter((id): id is string => typeof id === 'string' && id !== '')
+  return ids.length ? ids : undefined
 }
 
 /** Failure already reported to the operator (e.g. by the tag writer's toast). */
@@ -84,6 +108,27 @@ export async function executeEventAction(
     if (!context.auth) return
     // A failed sign-in stops the chain (e.g. no navigation after a wrong password).
     if (!(await context.auth.run(type as AuthActionType))) return false
+    return
+  }
+  if (type === 'ACK_ALARMS') {
+    if (!context.onAcknowledgeAlarms) return
+    // No alarm ids: every unacknowledged alarm.
+    const alarmIds = stringList((action.config as Record<string, unknown> | undefined)?.alarmIds)
+    if ((await context.onAcknowledgeAlarms(alarmIds)) === false) throw new ReportedActionError()
+    return
+  }
+  if (type === 'NOTIFY') {
+    const config = (action.config ?? {}) as Record<string, unknown>
+    const message = typeof config.message === 'string' ? config.message.trim().slice(0, MAX_NOTIFY_MESSAGE_LENGTH) : ''
+    if (!context.onNotify || !message) return
+    const tone = (NOTIFY_TONES as readonly unknown[]).includes(config.tone) ? (config.tone as NotifyTone) : 'info'
+    context.onNotify(message, tone)
+    return
+  }
+  if (type === 'SET_LANGUAGE') {
+    const locale = (action.config as Record<string, unknown> | undefined)?.locale
+    if (!context.onSetLanguage || typeof locale !== 'string' || !locale) return
+    if (context.onSetLanguage(locale) === false) throw new ReportedActionError()
     return
   }
   if (type === 'RUN_SCRIPT') {

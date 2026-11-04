@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useProjectCode } from '@/features/project-code/hooks/useProjectCode'
+import { useProjectLanguages } from '@/features/projects/hooks'
 import { useProjectScreens } from '@/features/screens/hooks'
 import { useProjectTags } from '@/features/tags/hooks'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
@@ -45,6 +46,7 @@ export function WidgetActionsPanel({
   const screensQuery = useProjectScreens(projectId)
   const tagsQuery = useProjectTags(projectId)
   const codeQuery = useProjectCode(projectId)
+  const languagesQuery = useProjectLanguages(projectId)
   const pages = useMemo(
     () =>
       (screensQuery.data ?? [])
@@ -115,6 +117,7 @@ export function WidgetActionsPanel({
         writableTags={writableTags}
         watchableTags={watchableTags}
         onOpenCode={onOpenCode}
+        languages={languagesQuery.data}
         screenWidgets={screenWidgets}
       />
       {screensQuery.isError && (

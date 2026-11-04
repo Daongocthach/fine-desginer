@@ -77,5 +77,30 @@
       },
       "expected": { "config": {}, "added": [] }
     }
-  ]
+  ],
+  "eventNames": {
+    "click": "CLICK",
+    "onClick": "CLICK",
+    "value-change": "VALUE_CHANGE",
+    "press": "PRESS",
+    "release": "RELEASE",
+    "while-pressed": "WHILE_PRESSED",
+    "connection_lost": "CONNECTION_LOST",
+    "connection restored": "CONNECTION_RESTORED",
+    "alarm-raised": "ALARM_RAISED",
+    "ALARM_CLEARED": "ALARM_CLEARED"
+  },
+  "actionNames": {
+    "navigate": "NAVIGATE_SCREEN",
+    "write_tag": "WRITE_TAG",
+    "runScript": "RUN_SCRIPT",
+    "ackAlarms": "ACK_ALARMS",
+    "ack_alarms": "ACK_ALARMS",
+    "acknowledgeAlarms": "ACK_ALARMS",
+    "notify": "NOTIFY",
+    "toast": "NOTIFY",
+    "setLanguage": "SET_LANGUAGE",
+    "set-locale": "SET_LANGUAGE",
+    "SET_LANGUAGE": "SET_LANGUAGE"
+  }
 }

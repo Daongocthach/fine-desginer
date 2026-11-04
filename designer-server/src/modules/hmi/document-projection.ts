@@ -44,6 +44,9 @@ const LEGACY_ACTION: Record<string, string> = {
   openPopup: 'OPEN_POPUP',
   closePopup: 'CLOSE_POPUP',
   writeTag: 'WRITE_TAG',
+  ackAlarms: 'ACK_ALARMS',
+  notify: 'NOTIFY',
+  setLanguage: 'SET_LANGUAGE',
 };
 
 /**

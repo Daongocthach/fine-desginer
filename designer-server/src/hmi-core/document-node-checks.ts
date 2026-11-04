@@ -13,6 +13,10 @@ import {
   checkPropValue,
   isUuid,
 } from './document-checks';
+import {
+  checkActionConfig,
+  DOCUMENT_ACTION_TYPES,
+} from './document-action-checks';
 import { checkExpression } from './expr';
 import type {
   ComponentManifest,
@@ -355,11 +359,7 @@ export function checkActions(
           message: `Event "${String(action.event)}" is not supported by this node`,
           severity: 'error',
         });
-      if (
-        !['navigate', 'openPopup', 'closePopup', 'writeTag'].includes(
-          action.type,
-        )
-      )
+      if (!DOCUMENT_ACTION_TYPES.includes(action.type))
         issues.push({
           path: apath,
           message: `Unknown action type "${String(action.type)}"`,
@@ -383,24 +383,7 @@ export function checkActions(
           message: 'openPopup needs a target',
           severity: 'error',
         });
-      if (action.type === 'writeTag') {
-        const mode = action.config?.mode ?? 'set';
-        if (!['set', 'toggle', 'increment'].includes(mode))
-          issues.push({
-            path: apath,
-            message: 'Invalid write mode',
-            severity: 'error',
-          });
-        if (
-          mode === 'set' &&
-          (action.config?.value === undefined || action.config.value === null)
-        )
-          issues.push({
-            path: apath,
-            message: 'Write "set" needs a value',
-            severity: 'error',
-          });
-      }
+      checkActionConfig(action, apath, issues);
     }
   }
 }

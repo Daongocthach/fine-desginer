@@ -13,7 +13,8 @@ import type { ProjectLanguage } from '@/features/projects/types'
 import { useScriptHost, useScriptWidgetProps } from '@/features/project-code/script-host/script-host.context'
 import { splitWidgetProps } from '@/features/project-code/script-host/script-widgets'
 import { useWidgetEvents } from '../hooks/useWidgetEvents'
-import { actionTypeOf, withMigratedScript } from '../utils/event-actions.utils'
+import { useWidgetPress } from '../hooks/useWidgetPress'
+import { actionTypeOf, eventOptionsOf, withMigratedScript } from '../utils/event-actions.utils'
 import { TriangleAlert } from 'lucide-react'
 import { STALE_AFTER_MS } from '../constants/live-data.constants'
 import { useLiveDataStale } from '../hooks/useLiveDataStale'
@@ -121,6 +122,13 @@ function WidgetRendererComponent({
     onOpenPopup,
     onClosePopup,
     onWriteTag,
+  })
+  const { PRESS, RELEASE, WHILE_PRESSED } = events.chains
+  const press = useWidgetPress({
+    enabled: Boolean(runtime && !boundDisabled && (PRESS.length || RELEASE.length || WHILE_PRESSED.length)),
+    repeat: WHILE_PRESSED.length > 0,
+    intervalMs: eventOptionsOf(WHILE_PRESSED).intervalMs,
+    run: events.runPressEvent,
   })
   if (widget.visible === false && scriptVisible !== true) return null
   const Component = getWidgetComponent(widget.type)
@@ -264,7 +272,7 @@ function WidgetRendererComponent({
   const blinkPeriod = runtime ? widgetBlinkPeriod(config) : undefined
   const frameClass = cn(
     'hmi-theme h-full w-full',
-    actionEnabled &&
+    (actionEnabled || press) &&
       'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmi-accent',
     blinkPeriod !== undefined && 'hmi-blink',
   )
@@ -277,6 +285,8 @@ function WidgetRendererComponent({
       tabIndex: actionEnabled ? 0 : undefined,
       'aria-label': actionEnabled ? t('widgets.runAction', { name: widgetName }) : undefined,
       onClickCapture: actionEnabled ? executeClickAction : undefined,
+      // PRESS / RELEASE / WHILE_PRESSED; CLICK still fires (no preventDefault).
+      onPointerDown: press?.onPointerDown,
       onKeyDown: actionEnabled
         ? (event: KeyboardEvent<HTMLDivElement>) => {
             if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
@@ -308,6 +318,8 @@ function WidgetRendererComponent({
         // A real mirror of the content (not a rotation); the same in designer, preview and runtime.
         transform: [motion, flip].filter(Boolean).join(' ') || undefined,
         transition: motion ? 'transform 0.3s ease' : undefined,
+        // A held touch must not turn into a scroll (which would cancel the press early).
+        touchAction: press ? 'none' : undefined,
         ['--hmi-blink-period' as string]: blinkPeriod !== undefined ? `${blinkPeriod}ms` : undefined,
         ...hmiThemeVars(config.hmiTheme),
       },

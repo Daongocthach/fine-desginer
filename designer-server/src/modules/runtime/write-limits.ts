@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import {
   actionTagReferences,
   htmlTagReferences,
+  isBitWriteMode,
   type LegacyAction,
   type LegacyBinding,
   type LegacyWidget,
@@ -17,7 +18,8 @@ import {
  *   bounds. Bindings with rules or a format cannot be inverted: no limit.
  * - A `WRITE_TAG` action (already in tag units): `set` with a number writes
  *   only that number, `toggle` writes 0 or 1 (or a boolean), `increment` is
- *   bounded by `action.config.min` / `action.config.max`.
+ *   bounded by `action.config.min` / `action.config.max`; the `bit-*` modes
+ *   keep the other bits of the current value, so they have no limit.
  * - Every other write (another property, a widget without min/max, a
  *   script, an HTML widget, an event handler in `unlimitedTagIds`) has no
  *   limit. Several writers of one tag are merged into the widest range, so a
@@ -108,6 +110,8 @@ function actionLimit(action: LegacyAction): WriteLimit {
   const config = asRecord(action.config);
   const mode = typeof config.mode === 'string' ? config.mode : 'set';
   if (mode === 'toggle') return range(0, 1);
+  // The written value depends on the other bits of the current value.
+  if (isBitWriteMode(mode)) return null;
   const fixed = mode === 'set' ? finite(config.value) : undefined;
   if (fixed !== undefined) return range(fixed, fixed);
   return range(finite(config.min), finite(config.max));

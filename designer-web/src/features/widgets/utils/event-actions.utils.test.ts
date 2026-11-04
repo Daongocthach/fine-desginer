@@ -4,7 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import fixture from './event-actions.fixtures.json'
 import { createEventQueue, runActionChain } from './action-chain.utils'
 import {
+  ACTION_TYPES,
   actionsForEvent,
+  DEFAULT_REPEAT_INTERVAL_MS,
+  DESIGNER_WIDGET_EVENTS,
+  eventOptionsOf,
+  MAX_REPEAT_INTERVAL_MS,
+  MIN_REPEAT_INTERVAL_MS,
+  repeatIntervalMs,
+  SCREEN_EVENTS,
   migrateLegacyScript,
   normalizeActionType,
   normalizeEventName,
@@ -110,5 +118,44 @@ describe('createEventQueue', () => {
     await vi.advanceTimersByTimeAsync(5000)
     expect(runs).toBe(2)
     expect(queue.busy('w:CLICK')).toBe(false)
+  })
+})
+
+describe('SCADA events and actions', () => {
+  it.each(Object.entries(fixture.eventNames))('event %s → %s (shared fixture)', (name, expected) => {
+    expect(normalizeEventName(name)).toBe(expected)
+  })
+
+  it.each(Object.entries(fixture.actionNames))('action %s → %s (shared fixture)', (name, expected) => {
+    expect(normalizeActionType(name)).toBe(expected)
+  })
+
+  it('offers the press events on widgets, connection/alarm events on screens and the new actions', () => {
+    expect(DESIGNER_WIDGET_EVENTS).toEqual(expect.arrayContaining(['PRESS', 'RELEASE', 'WHILE_PRESSED']))
+    expect(SCREEN_EVENTS).toEqual(
+      expect.arrayContaining(['CONNECTION_LOST', 'CONNECTION_RESTORED', 'ALARM_RAISED', 'ALARM_CLEARED']),
+    )
+    expect(ACTION_TYPES).toEqual(expect.arrayContaining(['ACK_ALARMS', 'NOTIFY', 'SET_LANGUAGE']))
+    expect(['ACKNOWLEDGEALARMS', 'TOAST', 'SETLOCALE'].map(normalizeActionType)).toEqual([
+      'ACK_ALARMS',
+      'NOTIFY',
+      'SET_LANGUAGE',
+    ])
+  })
+
+  it('clamps the WHILE_PRESSED interval to 100..10000 ms (default 250)', () => {
+    expect([MIN_REPEAT_INTERVAL_MS, MAX_REPEAT_INTERVAL_MS, DEFAULT_REPEAT_INTERVAL_MS]).toEqual([100, 10000, 250])
+    expect(repeatIntervalMs(undefined)).toBe(250)
+    expect(repeatIntervalMs(10)).toBe(100)
+    expect(repeatIntervalMs(60000)).toBe(10000)
+    expect(repeatIntervalMs(500)).toBe(500)
+  })
+
+  it('reads the alarm filter and interval from the first action', () => {
+    const options = eventOptionsOf([
+      { event: 'ALARM_RAISED', action: 'NOTIFY', config: { alarmIds: ['a1', 3], intervalMs: 400 } },
+    ])
+    expect(options.alarmIds).toEqual(['a1'])
+    expect(options.intervalMs).toBe(400)
   })
 })

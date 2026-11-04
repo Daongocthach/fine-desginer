@@ -1,6 +1,8 @@
 import {
   collectReferences,
   convertLegacyScreen,
+  normalizeActionType,
+  normalizeEventName,
   popupInstanceRows,
   type LegacyWidget,
 } from '../../hmi-core';
@@ -154,6 +156,27 @@ export function showsServerAlarms(
       typeof row.config === 'object' &&
       (row.config as Record<string, unknown>).source === 'server',
   );
+}
+
+const ALARM_EVENTS = new Set(['ALARM_RAISED', 'ALARM_CLEARED']);
+
+/**
+ * True when a visible widget action or screen event handler needs the alarm
+ * engine: an ACK_ALARMS action or an ALARM_RAISED / ALARM_CLEARED handler.
+ */
+export function usesServerAlarmActions(
+  rows: readonly { actions?: readonly unknown[] }[],
+  handlers: readonly unknown[],
+): boolean {
+  const actions = [...rows.flatMap((row) => row.actions ?? []), ...handlers];
+  return actions.some((item) => {
+    if (!item || typeof item !== 'object') return false;
+    const action = item as Record<string, unknown>;
+    return (
+      normalizeActionType(action.action ?? action.type) === 'ACK_ALARMS' ||
+      ALARM_EVENTS.has(normalizeEventName(action.event))
+    );
+  });
 }
 
 /** Tag list scopes of the given widget rows, by widget id. */

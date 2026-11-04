@@ -5,110 +5,47 @@
       "name": "onClick button",
       "widget": {
         "type": "BUTTON",
-        "config": {
-          "text": "Go",
-          "scriptAssetId": "d0000000-0000-4000-8000-000000000001",
-          "scriptFunction": "start",
-          "scriptEvent": "onClick"
-        },
-        "actions": [
-          {
-            "event": "CLICK",
-            "action": "WRITE_TAG",
-            "target": "e0000000-0000-4000-8000-000000000001",
-            "config": { "mode": "set", "value": 1 },
-            "sortOrder": 0
-          }
-        ]
+        "config": { "text": "Go", "scriptAssetId": "d0000000-0000-4000-8000-000000000001", "scriptFunction": "start", "scriptEvent": "onClick" },
+        "actions": [{ "event": "CLICK", "action": "WRITE_TAG", "target": "e0000000-0000-4000-8000-000000000001", "config": { "mode": "set", "value": 1 }, "sortOrder": 0 }]
       },
       "expected": {
         "config": { "text": "Go" },
-        "added": [
-          {
-            "event": "CLICK",
-            "action": "RUN_SCRIPT",
-            "target": null,
-            "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "start" },
-            "sortOrder": 1
-          }
-        ]
+        "added": [{ "event": "CLICK", "action": "RUN_SCRIPT", "target": null, "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "start" }, "sortOrder": 1 }]
       }
     },
     {
       "name": "onLoad text",
       "widget": {
         "type": "TEXT",
-        "config": {
-          "text": "-",
-          "scriptAssetId": "d0000000-0000-4000-8000-000000000001",
-          "scriptFunction": "load",
-          "scriptEvent": "onLoad"
-        }
+        "config": { "text": "-", "scriptAssetId": "d0000000-0000-4000-8000-000000000001", "scriptFunction": "load", "scriptEvent": "onLoad" }
       },
       "expected": {
         "config": { "text": "-" },
-        "added": [
-          {
-            "event": "LOAD",
-            "action": "RUN_SCRIPT",
-            "target": null,
-            "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "load" },
-            "sortOrder": 0
-          }
-        ]
+        "added": [{ "event": "LOAD", "action": "RUN_SCRIPT", "target": null, "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "load" }, "sortOrder": 0 }]
       }
     },
     {
       "name": "onChange text without HTML",
       "widget": {
         "type": "TEXT",
-        "config": {
-          "scriptAssetId": "d0000000-0000-4000-8000-000000000001",
-          "scriptFunction": "update",
-          "scriptEvent": "onChange"
-        }
+        "config": { "scriptAssetId": "d0000000-0000-4000-8000-000000000001", "scriptFunction": "update", "scriptEvent": "onChange" }
       },
       "expected": {
         "config": {},
-        "added": [
-          {
-            "event": "VALUE_CHANGE",
-            "action": "RUN_SCRIPT",
-            "target": null,
-            "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "update" },
-            "sortOrder": 0
-          }
-        ]
+        "added": [{ "event": "VALUE_CHANGE", "action": "RUN_SCRIPT", "target": null, "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "update" }, "sortOrder": 0 }]
       }
     },
     {
       "name": "onChange with inline HTML also runs on input changes",
       "widget": {
         "type": "TEXT",
-        "config": {
-          "htmlSource": "<input id=\"sp\">",
-          "scriptAssetId": "d0000000-0000-4000-8000-000000000001",
-          "scriptFunction": "update",
-          "scriptEvent": "onChange"
-        }
+        "config": { "htmlSource": "<input id=\"sp\">", "scriptAssetId": "d0000000-0000-4000-8000-000000000001", "scriptFunction": "update", "scriptEvent": "onChange" }
       },
       "expected": {
         "config": { "htmlSource": "<input id=\"sp\">" },
         "added": [
-          {
-            "event": "VALUE_CHANGE",
-            "action": "RUN_SCRIPT",
-            "target": null,
-            "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "update" },
-            "sortOrder": 0
-          },
-          {
-            "event": "INPUT_CHANGE",
-            "action": "RUN_SCRIPT",
-            "target": null,
-            "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "update" },
-            "sortOrder": 0
-          }
+          { "event": "VALUE_CHANGE", "action": "RUN_SCRIPT", "target": null, "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "update" }, "sortOrder": 0 },
+          { "event": "INPUT_CHANGE", "action": "RUN_SCRIPT", "target": null, "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "update" }, "sortOrder": 0 }
         ]
       }
     },
@@ -120,26 +57,14 @@
       },
       "expected": {
         "config": {},
-        "added": [
-          {
-            "event": "CLICK",
-            "action": "RUN_SCRIPT",
-            "target": null,
-            "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "main" },
-            "sortOrder": 0
-          }
-        ]
+        "added": [{ "event": "CLICK", "action": "RUN_SCRIPT", "target": null, "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "main" }, "sortOrder": 0 }]
       }
     },
     {
       "name": "script without function ran nothing: keys removed, no action",
       "widget": {
         "type": "TEXT",
-        "config": {
-          "scriptAssetId": "d0000000-0000-4000-8000-000000000001",
-          "scriptFunction": "",
-          "scriptEvent": "onClick"
-        }
+        "config": { "scriptAssetId": "d0000000-0000-4000-8000-000000000001", "scriptFunction": "", "scriptEvent": "onClick" }
       },
       "expected": { "config": {}, "added": [] }
     },
@@ -147,20 +72,35 @@
       "name": "already migrated: no duplicate",
       "widget": {
         "type": "BUTTON",
-        "config": {
-          "scriptAssetId": "d0000000-0000-4000-8000-000000000001",
-          "scriptFunction": "start",
-          "scriptEvent": "onClick"
-        },
-        "actions": [
-          {
-            "event": "click",
-            "action": "run_script",
-            "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "start" }
-          }
-        ]
+        "config": { "scriptAssetId": "d0000000-0000-4000-8000-000000000001", "scriptFunction": "start", "scriptEvent": "onClick" },
+        "actions": [{ "event": "click", "action": "run_script", "config": { "assetId": "d0000000-0000-4000-8000-000000000001", "function": "start" } }]
       },
       "expected": { "config": {}, "added": [] }
     }
-  ]
+  ],
+  "eventNames": {
+    "click": "CLICK",
+    "onClick": "CLICK",
+    "value-change": "VALUE_CHANGE",
+    "press": "PRESS",
+    "release": "RELEASE",
+    "while-pressed": "WHILE_PRESSED",
+    "connection_lost": "CONNECTION_LOST",
+    "connection restored": "CONNECTION_RESTORED",
+    "alarm-raised": "ALARM_RAISED",
+    "ALARM_CLEARED": "ALARM_CLEARED"
+  },
+  "actionNames": {
+    "navigate": "NAVIGATE_SCREEN",
+    "write_tag": "WRITE_TAG",
+    "runScript": "RUN_SCRIPT",
+    "ackAlarms": "ACK_ALARMS",
+    "ack_alarms": "ACK_ALARMS",
+    "acknowledgeAlarms": "ACK_ALARMS",
+    "notify": "NOTIFY",
+    "toast": "NOTIFY",
+    "setLanguage": "SET_LANGUAGE",
+    "set-locale": "SET_LANGUAGE",
+    "SET_LANGUAGE": "SET_LANGUAGE"
+  }
 }

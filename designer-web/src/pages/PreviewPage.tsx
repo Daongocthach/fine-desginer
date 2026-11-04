@@ -30,7 +30,7 @@ import { toast } from '@/common/components/ui/sonner'
 import { Toggle } from '@/common/components/ui/toggle'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { WidgetWriteGuardProvider } from '@/features/widgets/components/WidgetWriteGuardProvider'
-import { LiveDataStaleProvider } from '@/features/widgets/hooks/useLiveDataStale'
+import { RuntimeActionsProvider } from '@/features/runtime/components/RuntimeActionsProvider'
 import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
 import { applyPopupTagMaps, remapTagIds } from '@/features/widgets/utils/popup-params.utils'
 import { ScaledStage } from '@/features/runtime/components/ScaledStage'
@@ -289,7 +289,12 @@ export default function PreviewPage() {
               <VariableWriterContext.Provider value={writeVariable}>
                 <WidgetViewerContext.Provider value={viewerContextValue}>
                   <WidgetSampleModeContext.Provider value={isDemo}>
-                    <LiveDataStaleProvider stale={stale}>
+                    <RuntimeActionsProvider
+                      projectId={screen.projectId}
+                      stale={stale}
+                      languages={languages}
+                      onSetLanguage={changeLocale}
+                    >
                       <ScriptRuntime
                         projectId={screen.projectId}
                         screen={{ id: screen.id, name: screen.name }}
@@ -383,7 +388,7 @@ export default function PreviewPage() {
                           </div>
                         </main>
                       </ScriptRuntime>
-                    </LiveDataStaleProvider>
+                    </RuntimeActionsProvider>
                   </WidgetSampleModeContext.Provider>
                 </WidgetViewerContext.Provider>
               </VariableWriterContext.Provider>

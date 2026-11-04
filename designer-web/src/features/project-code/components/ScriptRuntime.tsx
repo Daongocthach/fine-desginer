@@ -18,7 +18,7 @@ const NO_HANDLERS: EventHandler[] = []
 
 /**
  * Scripts of a running screen (preview and runtime): a host per screen for
- * widget actions, SCREEN_OPEN / SCREEN_CLOSE and TIMER. Work that runs once
+ * widget actions and screen events. Work that runs once
  * when the project starts is the project's startup script, run by the server.
  */
 export function ScriptRuntime({
@@ -92,7 +92,13 @@ export function ScriptRuntime({
       onReady={onScreenHost}
     >
       {screenHandlers.length > 0 && (
-        <ScreenEventRunner key={screen.id} handlers={screenHandlers} screenName={screen.name} {...callbacks} />
+        <ScreenEventRunner
+          key={screen.id}
+          projectId={projectId}
+          handlers={screenHandlers}
+          screenName={screen.name}
+          {...callbacks}
+        />
       )}
       {children}
     </ScriptHost>

@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { convertLegacyScreen, collectReferences } from './index';
 import {
+  ACTION_TYPES,
   actionTagReferences,
+  SCREEN_EVENTS,
+  WIDGET_EVENTS,
   migrateLegacyScript,
   normalizeActionType,
   normalizeEventName,
@@ -21,6 +24,8 @@ interface Fixture {
     };
     expected: { config: Record<string, unknown>; added: ActionLike[] };
   }>;
+  eventNames: Record<string, string>;
+  actionNames: Record<string, string>;
 }
 
 const fixture = JSON.parse(
@@ -98,6 +103,30 @@ describe('event and action names', () => {
       'RUN_SCRIPT',
       'RUN_SCRIPT',
     ]);
+  });
+
+  it('normalizes the shared fixture names (SCADA events and actions)', () => {
+    for (const [input, expected] of Object.entries(fixture.eventNames))
+      expect(normalizeEventName(input)).toBe(expected);
+    for (const [input, expected] of Object.entries(fixture.actionNames))
+      expect(normalizeActionType(input)).toBe(expected);
+  });
+
+  it('lists the new events and actions', () => {
+    expect(WIDGET_EVENTS).toEqual(
+      expect.arrayContaining(['PRESS', 'RELEASE', 'WHILE_PRESSED']),
+    );
+    expect(SCREEN_EVENTS).toEqual(
+      expect.arrayContaining([
+        'CONNECTION_LOST',
+        'CONNECTION_RESTORED',
+        'ALARM_RAISED',
+        'ALARM_CLEARED',
+      ]),
+    );
+    expect(ACTION_TYPES).toEqual(
+      expect.arrayContaining(['ACK_ALARMS', 'NOTIFY', 'SET_LANGUAGE']),
+    );
   });
 
   it('sorts by sortOrder and keeps the original order on ties', () => {

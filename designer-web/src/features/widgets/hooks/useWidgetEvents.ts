@@ -9,16 +9,16 @@ import {
   DEFAULT_VALUE_CHANGE_DEBOUNCE_MS,
   eventOptionsOf,
 } from '../utils/event-actions.utils'
-import { executeEventAction } from '../utils/execute-action.utils'
+import { executeEventAction, type ActionEventData } from '../utils/execute-action.utils'
 import { useRuntimeAuth } from './useRuntimeAuth'
+import { useRuntimeActions } from './useRuntimeActions'
 import type { DesignerWidget, TagWriter, WidgetAction } from '../types'
 
-export interface WidgetEventData {
-  targetId?: string
-  value?: unknown
-  checked?: boolean
-  tagId?: string
-}
+export type WidgetEventData = ActionEventData
+
+/** Pointer events: run in press order, never ask before writing (a dialog would end the press). */
+export const PRESS_EVENTS = ['PRESS', 'RELEASE', 'WHILE_PRESSED'] as const
+export type PressEvent = (typeof PRESS_EVENTS)[number]
 
 interface WriteRequest {
   name: string
@@ -57,13 +57,16 @@ export interface UseWidgetEventsOptions {
 export function useWidgetEvents(options: UseWidgetEventsOptions) {
   const host = useScriptHost()
   const auth = useRuntimeAuth()
+  const runtimeActions = useRuntimeActions()
   const latest = useRef(options)
   const hostRef = useRef(host)
   const authRef = useRef(auth)
+  const actionsRef = useRef(runtimeActions)
   useEffect(() => {
     latest.current = options
     hostRef.current = host
     authRef.current = auth
+    actionsRef.current = runtimeActions
   })
   const [queue] = useState(createEventQueue)
   const { widget, runtime } = options
@@ -75,12 +78,17 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
       VALUE_CHANGE: actionsForEvent(actions, 'VALUE_CHANGE'),
       INPUT_CHANGE: actionsForEvent(actions, 'INPUT_CHANGE'),
       PART_CLICK: actionsForEvent(actions, 'PART_CLICK'),
+      PRESS: actionsForEvent(actions, 'PRESS'),
+      RELEASE: actionsForEvent(actions, 'RELEASE'),
+      WHILE_PRESSED: actionsForEvent(actions, 'WHILE_PRESSED'),
     }
   }, [widget.actions])
 
   const execute = useCallback((action: WidgetAction, event: string, data: WidgetEventData) => {
     const current = latest.current
+    const pressEvent = (PRESS_EVENTS as readonly string[]).includes(event)
     return executeEventAction(action, event, data, {
+      ...actionsRef.current,
       values: current.values,
       host: hostRef.current,
       onNavigate: current.onNavigate,
@@ -88,14 +96,16 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
       onClosePopup: current.onClosePopup,
       onWriteTag: current.onWriteTag,
       auth: authRef.current,
-      confirmWrite: (value, message) =>
-        current.requestWrite({
-          name: current.widgetName,
-          value,
-          confirm: true,
-          message: message || current.widgetConfirmMessage,
-        }),
-      alwaysConfirm: current.widgetConfirms,
+      confirmWrite: pressEvent
+        ? undefined
+        : (value, message) =>
+            current.requestWrite({
+              name: current.widgetName,
+              value,
+              confirm: true,
+              message: message || current.widgetConfirmMessage,
+            }),
+      alwaysConfirm: !pressEvent && current.widgetConfirms,
       skipWriteTagId: current.skipWriteTagId,
       widget: { id: current.widget.id, name: current.widgetName },
       boundValues: current.boundValues,
@@ -104,7 +114,7 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
   }, [])
 
   const dispatch = useCallback(
-    (event: keyof typeof chains, data: WidgetEventData = {}) => {
+    (event: Exclude<keyof typeof chains, PressEvent>, data: WidgetEventData = {}) => {
       if (!latest.current.runtime || latest.current.disabled) return
       // PART_CLICK runs the chain of the clicked part only, each part with its own queue.
       const part = event === 'PART_CLICK' ? data.targetId : undefined
@@ -114,6 +124,18 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
       queue.enqueue(queueKey, () => runActionChain(chain, (action) => execute(action, event, data)))
     },
     [chains, execute, queue],
+  )
+
+  /**
+   * Runs a PRESS / RELEASE / WHILE_PRESSED chain now (the caller orders the runs).
+   * Not gated by `disabled`: a RELEASE must follow its PRESS even if the widget was disabled meanwhile.
+   */
+  const runPressEvent = useCallback(
+    (event: PressEvent) => {
+      if (!latest.current.runtime || !chains[event].length) return Promise.resolve()
+      return runActionChain(chains[event], (action) => execute(action, event, {}))
+    },
+    [chains, execute],
   )
 
   // LOAD: once per mounted widget at runtime.
@@ -151,5 +173,5 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
     return () => clearTimeout(timer)
   }, [chains.VALUE_CHANGE.length, dispatch, runtime, valueOptions.debounceMs, valueOptions.tagIds, watched])
 
-  return { chains, dispatch }
+  return { chains, dispatch, runPressEvent }
 }

@@ -7,7 +7,9 @@ import type {
   BindingTransform,
   DocNode,
   JsonPrimitive,
+  WriteMode,
 } from './types';
+import { MAX_WRITE_BIT } from './script-actions';
 
 export type DataQuality =
   'good' | 'uncertain' | 'bad' | 'stale' | 'missing' | 'disconnected';
@@ -202,11 +204,23 @@ export function resolveBindings(
   return result;
 }
 
-/** Value written for a writeTag action (same rules as the legacy WRITE_TAG). */
+/** `current` as an integer for the bit modes (anything else counts as 0). */
+function integerOf(current: unknown): bigint {
+  return typeof current === 'number' && Number.isFinite(current)
+    ? BigInt(Math.trunc(current))
+    : 0n;
+}
+
+/**
+ * Value written for a writeTag action (same rules as the legacy WRITE_TAG).
+ * `bit-set` / `bit-clear` / `bit-toggle` set, clear or flip bit `bit` (0..31)
+ * of the current integer value; undefined without a valid bit.
+ */
 export function writeActionValue(
-  mode: 'set' | 'toggle' | 'increment' | undefined,
+  mode: WriteMode | undefined,
   configured: JsonPrimitive | undefined,
   current: unknown,
+  bit?: unknown,
 ): number | boolean | string | undefined {
   switch (mode ?? 'set') {
     case 'toggle':
@@ -216,6 +230,22 @@ export function writeActionValue(
     case 'increment': {
       const step = typeof configured === 'number' ? configured : 1;
       return (typeof current === 'number' ? current : 0) + step;
+    }
+    case 'bit-set':
+    case 'bit-clear':
+    case 'bit-toggle': {
+      if (
+        typeof bit !== 'number' ||
+        !Number.isInteger(bit) ||
+        bit < 0 ||
+        bit > MAX_WRITE_BIT
+      )
+        return undefined;
+      const value = integerOf(current);
+      const mask = 1n << BigInt(bit);
+      if (mode === 'bit-set') return Number(value | mask);
+      if (mode === 'bit-clear') return Number(value & ~mask);
+      return Number(value ^ mask);
     }
     default:
       return typeof configured === 'number' ||

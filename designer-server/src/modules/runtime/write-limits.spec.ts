@@ -204,6 +204,32 @@ describe('collectWriteLimits', () => {
     expect(collectWriteLimits([button], [OTHER]).get(OTHER)).toBeNull();
   });
 
+  it('collects WRITE_TAG actions of press events; bit modes are unlimited', () => {
+    const limits = collectWriteLimits([
+      widget('jog', {
+        type: 'BUTTON',
+        actions: [
+          {
+            event: 'PRESS',
+            action: 'WRITE_TAG',
+            target: TAG,
+            config: { mode: 'bit-set', bit: 3, min: 0, max: 1 },
+          },
+          {
+            event: 'WHILE_PRESSED',
+            action: 'WRITE_TAG',
+            target: OTHER,
+            config: { mode: 'increment', value: 1, max: 5, intervalMs: 250 },
+          },
+        ],
+      }),
+    ]);
+    expect(limits.get(TAG)).toBeNull();
+    accepts(limits, 8);
+    expect(limits.get(OTHER)).toEqual({ max: 5 });
+    rejects(limits, 6, OTHER);
+  });
+
   it('leaves set actions with a text value unlimited', () => {
     const limits = collectWriteLimits([
       widget('button', {

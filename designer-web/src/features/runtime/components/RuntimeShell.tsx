@@ -26,7 +26,7 @@ import type { TagWriteValue } from '@/features/widgets/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { WidgetWriteGuardProvider } from '@/features/widgets/components/WidgetWriteGuardProvider'
-import { LiveDataStaleProvider } from '@/features/widgets/hooks/useLiveDataStale'
+import { RuntimeActionsProvider } from './RuntimeActionsProvider'
 import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
 import { applyPopupTagMaps, remapTagIds } from '@/features/widgets/utils/popup-params.utils'
 import { DataTableSourceContext } from '@/features/widgets/hooks/useDataTableRows'
@@ -225,7 +225,6 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
   const [writeOutdated, setWriteOutdated] = useState(false)
   const projectQuery = useRuntimeState(projectId, { viewerKey, enabled: true })
   const publicationQuery = useRuntimePublication(projectId, { viewerKey, enabled: true, releaseId })
-  const tagSource = RUNTIME_TAG_SOURCE
   const project = projectQuery.data
   const publication = publicationQuery.data
   useRuntimeReleaseReload(
@@ -337,11 +336,11 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
     enabled: liveEnabled,
     consumer: 'runtime',
     tagIds: visibleTagIds,
-    source: tagSource,
+    source: RUNTIME_TAG_SOURCE,
   })
   const tagValues = tagValuesQuery.data?.values ?? NO_VALUES
   // Tag list tables read their own page of tags; keyed by release so a reload never mixes filters.
-  const tagListData = useRuntimeTagListData(`${viewerKey}:${publication?.id ?? ''}`, tagSource, liveEnabled)
+  const tagListData = useRuntimeTagListData(`${viewerKey}:${publication?.id ?? ''}`, RUNTIME_TAG_SOURCE, liveEnabled)
   const dataTableSource = useRuntimeDataTableSource(`${viewerKey}:${publication?.id ?? ''}`)
   const monitoringSource = useMemo(() => runtimeMonitoringSource(viewerKey), [viewerKey])
   const [stale, setStale] = useState(false)
@@ -452,7 +451,7 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
               <WidgetWriteGuardProvider>
                 <VariableWriterContext.Provider value={writeVariable}>
                   <WidgetViewerContext.Provider value={viewerContextValue}>
-                    <LiveDataStaleProvider stale={stale}>
+                    <RuntimeActionsProvider {...{ projectId, stale, languages }} onSetLanguage={changeLocale}>
                       <ScriptRuntime
                         projectId={project.id}
                         screen={{ id: screen.id, name: screen.name }}
@@ -523,7 +522,7 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
                           )}
                         </main>
                       </ScriptRuntime>
-                    </LiveDataStaleProvider>
+                    </RuntimeActionsProvider>
                   </WidgetViewerContext.Provider>
                 </VariableWriterContext.Provider>
               </WidgetWriteGuardProvider>

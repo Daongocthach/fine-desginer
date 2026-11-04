@@ -134,6 +134,36 @@ describe('buildRoleView', () => {
     expect(buildRoleView('release', alarms, null).showsAlarms).toBe(false);
   });
 
+  it('lets roles read alarms when they run alarm actions or alarm events', () => {
+    const ack = {
+      screens: [{ id: 'screen' }],
+      widgetsByScreen: {
+        screen: [
+          widget('ack', {
+            type: 'BUTTON',
+            config: { access: { allowedRoleIds: [OPERATOR] } },
+            actions: [{ event: 'CLICK', action: 'ACK_ALARMS', config: {} }],
+          }),
+        ],
+      },
+    } as unknown as Prisma.JsonValue;
+    expect(buildRoleView('release', ack, OPERATOR).showsAlarms).toBe(true);
+    expect(buildRoleView('release', ack, VIEWER).showsAlarms).toBe(false);
+    const handler = {
+      screens: [{ id: 'screen' }],
+      widgetsByScreen: { screen: [] },
+      eventHandlers: [
+        {
+          screenId: 'screen',
+          event: 'ALARM_RAISED',
+          action: 'NOTIFY',
+          config: { message: 'Alarm' },
+        },
+      ],
+    } as unknown as Prisma.JsonValue;
+    expect(buildRoleView('release', handler, null).showsAlarms).toBe(true);
+  });
+
   it('removes hidden widgets, their tags and translations for a lower role', () => {
     const view = buildRoleView('release', snapshot, VIEWER);
     const result = view.snapshot as unknown as {

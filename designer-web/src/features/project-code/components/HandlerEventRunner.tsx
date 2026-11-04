@@ -6,7 +6,10 @@ import type { TagWriter, WidgetAction } from '@/features/widgets/types'
 import { createEventQueue, runActionChain } from '@/features/widgets/utils/action-chain.utils'
 import { actionsForEvent, eventOptionsOf, MIN_TIMER_INTERVAL_MS } from '@/features/widgets/utils/event-actions.utils'
 import { executeEventAction, type ActionEventData } from '@/features/widgets/utils/execute-action.utils'
+import { useLiveDataStale } from '@/features/widgets/hooks/useLiveDataStale'
+import { useRuntimeActions } from '@/features/widgets/hooks/useRuntimeActions'
 import { useScriptHost } from '../script-host/script-host.context'
+import { ScreenAlarmEvents } from './ScreenAlarmEvents'
 
 export interface HandlerCallbacks {
   values?: TagValueSnapshot
@@ -27,20 +30,30 @@ function useDocumentVisible() {
   return visible
 }
 
-function useHandlerExecutor(label: string, callbacks: HandlerCallbacks) {
+export type HandlerRun = (
+  event: string,
+  chain: readonly WidgetAction[],
+  data?: ActionEventData,
+  /** Queue of the run (default: the event); e.g. one per alarm, so simultaneous alarms all run. */
+  queueKey?: string,
+) => void
+
+function useHandlerExecutor(label: string, callbacks: HandlerCallbacks): HandlerRun {
   const host = useScriptHost()
-  const latest = useRef({ callbacks, host })
+  const runtimeActions = useRuntimeActions()
+  const latest = useRef({ callbacks, host, runtimeActions })
   useEffect(() => {
-    latest.current = { callbacks, host }
+    latest.current = { callbacks, host, runtimeActions }
   })
   const [queue] = useState(createEventQueue)
   return useMemo(() => {
-    const run = (event: string, chain: readonly WidgetAction[], data: ActionEventData = {}) => {
+    const run: HandlerRun = (event, chain, data = {}, queueKey = event) => {
       if (!chain.length) return
-      queue.enqueue(event, () =>
+      queue.enqueue(queueKey, () =>
         runActionChain(chain, (action) => {
-          const { callbacks: current, host: scriptHost } = latest.current
+          const { callbacks: current, host: scriptHost, runtimeActions: actions } = latest.current
           return executeEventAction(action, event, data, {
+            ...actions,
             values: current.values,
             host: scriptHost,
             onNavigate: current.onNavigate,
@@ -59,13 +72,16 @@ function useHandlerExecutor(label: string, callbacks: HandlerCallbacks) {
 /**
  * Screen events: SCREEN_OPEN when the screen is shown, SCREEN_CLOSE when it
  * is left, TIMER every `intervalMs` while the screen is shown and the tab
- * is visible. Runs in the screen's script host.
+ * is visible, CONNECTION_LOST / CONNECTION_RESTORED when the live data goes
+ * stale / fresh, ALARM_RAISED / ALARM_CLEARED when alarms change. Runs in the
+ * screen's script host.
  */
 export function ScreenEventRunner({
+  projectId,
   handlers,
   screenName,
   ...callbacks
-}: { handlers: readonly EventHandler[]; screenName: string } & HandlerCallbacks) {
+}: { projectId?: string; handlers: readonly EventHandler[]; screenName: string } & HandlerCallbacks) {
   const run = useHandlerExecutor(screenName, callbacks)
   const open = useMemo(() => actionsForEvent(handlers, 'SCREEN_OPEN'), [handlers])
   const close = useMemo(() => actionsForEvent(handlers, 'SCREEN_CLOSE'), [handlers])
@@ -87,5 +103,22 @@ export function ScreenEventRunner({
     const id = setInterval(() => run('TIMER', timer), intervalMs)
     return () => clearInterval(id)
   }, [intervalMs, run, timer, visible])
-  return null
+  // Connection: only changes of the stale state (not the state at mount).
+  const stale = useLiveDataStale()
+  const lost = useMemo(() => actionsForEvent(handlers, 'CONNECTION_LOST'), [handlers])
+  const restored = useMemo(() => actionsForEvent(handlers, 'CONNECTION_RESTORED'), [handlers])
+  const connection = useRef({ stale, lost, restored })
+  useEffect(() => {
+    const before = connection.current.stale
+    connection.current = { stale, lost, restored }
+    if (before === stale) return
+    if (stale) run('CONNECTION_LOST', lost)
+    else run('CONNECTION_RESTORED', restored)
+  }, [lost, restored, run, stale])
+  const raised = useMemo(() => actionsForEvent(handlers, 'ALARM_RAISED'), [handlers])
+  const cleared = useMemo(() => actionsForEvent(handlers, 'ALARM_CLEARED'), [handlers])
+  // Alarms are only polled when the screen has alarm events.
+  return raised.length || cleared.length ? (
+    <ScreenAlarmEvents projectId={projectId} raised={raised} cleared={cleared} run={run} />
+  ) : null
 }

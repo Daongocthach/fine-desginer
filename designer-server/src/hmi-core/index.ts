@@ -19,5 +19,7 @@ export * from './summary';
 export * from './text-template';
 export * from './script-exports';
 export * from './script-actions';
+export * from './action-config-rules';
+export * from './document-action-checks';
 export * from './script-imports';
 export * from './popup-params';

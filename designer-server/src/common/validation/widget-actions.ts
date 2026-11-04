@@ -13,6 +13,10 @@ import {
   WIDGET_EVENTS,
   type ActionLike,
 } from '../../hmi-core';
+import {
+  assertScadaReferences,
+  normalizeScadaConfig,
+} from './widget-action-configs';
 
 export type ActionScope = 'widget' | 'screen';
 
@@ -82,7 +86,8 @@ function integer(
 /**
  * Normalizes one action (event/action names upper-case, aliases resolved) and
  * checks its shape: the event is allowed for the scope, the action is known,
- * and RUN_SCRIPT / VALUE_CHANGE / TIMER configs are well formed. References
+ * and RUN_SCRIPT / VALUE_CHANGE / TIMER / WHILE_PRESSED / WRITE_TAG / alarm /
+ * NOTIFY / SET_LANGUAGE configs are well formed. References
  * (assets, functions, tags) are checked by `assertActionReferences`.
  */
 export function normalizeAction(
@@ -176,6 +181,7 @@ export function normalizeAction(
         `${label}: TIMER needs config.intervalMs (at least ${MIN_TIMER_INTERVAL_MS} ms)`,
       );
   }
+  normalizeScadaConfig(event, action, config, label);
   return { event, action, target, config };
 }
 
@@ -206,7 +212,10 @@ export function withSortOrder<T extends { event: string; sortOrder?: number }>(
   }));
 }
 
-type Db = Pick<Prisma.TransactionClient, 'projectCodeAsset' | 'tag'>;
+type Db = Pick<
+  Prisma.TransactionClient,
+  'projectCodeAsset' | 'tag' | 'projectLanguage'
+>;
 
 export interface ActionToCheck extends NormalizedAction {
   label: string;
@@ -217,7 +226,8 @@ export interface ActionToCheck extends NormalizedAction {
 /**
  * Checks what actions reference: RUN_SCRIPT assets are SCRIPT code of the same
  * project and export the function; tags the script declares belong to the
- * project, and `writeTagIds` are writable.
+ * project, and `writeTagIds` are writable; SET_LANGUAGE locales and WRITE_TAG
+ * bit-mode tags (see assertScadaReferences).
  */
 export async function assertActionReferences(
   db: Db,
@@ -225,6 +235,7 @@ export async function assertActionReferences(
   actions: readonly ActionToCheck[],
 ) {
   await assertPopupTagMapReferences(db, projectId, actions);
+  await assertScadaReferences(db, projectId, actions);
   const scripts = actions.filter((action) => action.action === 'RUN_SCRIPT');
   if (!scripts.length) return;
   const assetIds = [

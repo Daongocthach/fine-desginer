@@ -7,9 +7,35 @@
  */
 import type { DesignerWidget, WidgetAction } from '../types'
 
-/** PART_CLICK: a part of the widget was clicked (MODEL_3D); the action's `config.partKey` names the part. */
-export const WIDGET_EVENTS = ['CLICK', 'LOAD', 'VALUE_CHANGE', 'INPUT_CHANGE', 'TIMER', 'PART_CLICK'] as const
-export const SCREEN_EVENTS = ['SCREEN_OPEN', 'SCREEN_CLOSE', 'TIMER'] as const
+/**
+ * PART_CLICK: a part of the widget was clicked (MODEL_3D); the action's `config.partKey` names the part.
+ * PRESS / RELEASE: pointer down / up (RELEASE always follows a PRESS: pointer up or cancel, focus or
+ * page lost, widget removed). WHILE_PRESSED: every `config.intervalMs` while held, first run at press.
+ */
+export const WIDGET_EVENTS = [
+  'CLICK',
+  'LOAD',
+  'VALUE_CHANGE',
+  'INPUT_CHANGE',
+  'TIMER',
+  'PART_CLICK',
+  'PRESS',
+  'RELEASE',
+  'WHILE_PRESSED',
+] as const
+/**
+ * CONNECTION_LOST / CONNECTION_RESTORED: the live data went stale / fresh again.
+ * ALARM_RAISED / ALARM_CLEARED: an alarm became active / inactive (`config.alarmIds` filter; empty = any).
+ */
+export const SCREEN_EVENTS = [
+  'SCREEN_OPEN',
+  'SCREEN_CLOSE',
+  'TIMER',
+  'CONNECTION_LOST',
+  'CONNECTION_RESTORED',
+  'ALARM_RAISED',
+  'ALARM_CLEARED',
+] as const
 export const ACTION_TYPES = [
   'NAVIGATE_SCREEN',
   'OPEN_POPUP',
@@ -21,6 +47,10 @@ export const ACTION_TYPES = [
   'LOGOUT',
   'REGISTER',
   'MANAGE_ACCOUNTS',
+  // SCADA actions (runtime only): acknowledge alarms, show a message, change the runtime language.
+  'ACK_ALARMS',
+  'NOTIFY',
+  'SET_LANGUAGE',
 ] as const
 
 export type WidgetEvent = (typeof WIDGET_EVENTS)[number]
@@ -29,11 +59,26 @@ export type AnyEvent = WidgetEvent | ScreenEvent
 export type EventActionType = (typeof ACTION_TYPES)[number]
 
 /** Events a widget can have in the designer (TIMER belongs to screens). */
-export const DESIGNER_WIDGET_EVENTS = ['CLICK', 'LOAD', 'VALUE_CHANGE', 'INPUT_CHANGE'] as const
+export const DESIGNER_WIDGET_EVENTS = [
+  'CLICK',
+  'LOAD',
+  'VALUE_CHANGE',
+  'INPUT_CHANGE',
+  'PRESS',
+  'RELEASE',
+  'WHILE_PRESSED',
+] as const
 
 export const LEGACY_SCRIPT_KEYS = ['scriptAssetId', 'scriptFunction', 'scriptEvent'] as const
 export const MIN_TIMER_INTERVAL_MS = 1000
 export const DEFAULT_VALUE_CHANGE_DEBOUNCE_MS = 250
+/** WHILE_PRESSED repeat interval (`config.intervalMs`). */
+export const MIN_REPEAT_INTERVAL_MS = 100
+export const MAX_REPEAT_INTERVAL_MS = 10000
+export const DEFAULT_REPEAT_INTERVAL_MS = 250
+export const NOTIFY_TONES = ['info', 'success', 'warning', 'error'] as const
+export type NotifyTone = (typeof NOTIFY_TONES)[number]
+export const MAX_NOTIFY_MESSAGE_LENGTH = 500
 
 const EVENT_ALIASES: Record<string, string> = { ONCLICK: 'CLICK', ONLOAD: 'LOAD' }
 const ACTION_ALIASES: Record<string, EventActionType> = {
@@ -46,6 +91,11 @@ const ACTION_ALIASES: Record<string, EventActionType> = {
   SIGNIN: 'LOGIN',
   SIGNOUT: 'LOGOUT',
   MANAGEACCOUNTS: 'MANAGE_ACCOUNTS',
+  ACKALARMS: 'ACK_ALARMS',
+  ACKNOWLEDGEALARMS: 'ACK_ALARMS',
+  TOAST: 'NOTIFY',
+  SETLANGUAGE: 'SET_LANGUAGE',
+  SETLOCALE: 'SET_LANGUAGE',
 }
 
 export function normalizeEventName(value: unknown): string {
@@ -78,8 +128,10 @@ export interface EventOptions {
   /** VALUE_CHANGE: tags to watch; empty = every binding. */
   tagIds?: string[]
   debounceMs?: number
-  /** TIMER */
+  /** TIMER; WHILE_PRESSED (repeat interval) */
   intervalMs?: number
+  /** ALARM_RAISED / ALARM_CLEARED: alarms to watch; empty = every alarm. */
+  alarmIds?: string[]
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -202,7 +254,16 @@ export function eventOptionsOf(chain: readonly WidgetAction[]): EventOptions {
       : undefined,
     debounceMs: typeof config.debounceMs === 'number' ? config.debounceMs : undefined,
     intervalMs: typeof config.intervalMs === 'number' ? config.intervalMs : undefined,
+    alarmIds: Array.isArray(config.alarmIds)
+      ? config.alarmIds.filter((id): id is string => typeof id === 'string')
+      : undefined,
   }
+}
+
+/** WHILE_PRESSED repeat interval: `intervalMs` within 100..10000 ms (250 when absent or invalid). */
+export function repeatIntervalMs(intervalMs: number | undefined): number {
+  if (typeof intervalMs !== 'number' || !Number.isFinite(intervalMs)) return DEFAULT_REPEAT_INTERVAL_MS
+  return Math.min(MAX_REPEAT_INTERVAL_MS, Math.max(MIN_REPEAT_INTERVAL_MS, Math.round(intervalMs)))
 }
 
 /** Tags RUN_SCRIPT actions declare (read and write); the page subscribes to them. */
