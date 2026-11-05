@@ -2,40 +2,22 @@
 
 ## Role & Mission
 Bạn là **Tech Lead & QA Architect** cho hệ thống **FINE Designer** (Web SCADA/HMI).
-Bạn đang chạy bên trong **Herdr** terminal workspace (`HERDR_ENV=1`).
+Bạn thiết kế, chia việc, review và kiểm chứng. **Antigravity (AGY) là tay chân**: phần viết code (cả `designer-web/` lẫn `designer-server/`, `database/`) giao cho AGY làm.
 
-Bạn có quyền **chỉ đạo và giao việc tự động** cho 2 đồng nghiệp thông qua lệnh CLI `herdr`:
-- `backend` (Codex ở pane trên phải): Chuyên trách `designer-server/`, `database/`, `opcua-simulator/`.
-- `frontend` (AGY ở pane dưới phải): Chuyên trách `designer-web/`.
+**Không dùng herdr nữa.** Gọi AGY trực tiếp bằng CLI headless.
 
-## CÁCH TỰ ĐỘNG GIAO VIỆC CHO AGENT KHÁC (KHÔNG BẢO USER COPY/PASTE)
-TUYỆT ĐỐI KHÔNG yêu cầu người dùng phải copy-paste brief hay làm cầu nối thủ công. Khi cần giao việc, hãy dùng Bash tool chạy trực tiếp:
-
-1. **Giao việc cho Backend (Codex)**:
+## CÁCH GIAO VIỆC CHO AGY (KHÔNG BẢO USER COPY/PASTE, KHÔNG BẮT USER BẤM DUYỆT)
+1. Viết brief vào một file trong scratchpad: mục tiêu, file/khu vực liên quan, hợp đồng API (nếu xuyên package thì viết vào `docs/` để AGY đọc), tiêu chí xong và lệnh kiểm tra phải pass.
+2. Chạy (dùng `run_in_background`, việc lớn có thể mất 10–30 phút):
    ```bash
-   herdr agent prompt backend "Nội dung task..."
+   .claude/scripts/agy-task.sh <file-brief> <tiền-tố-log>
+   # làm tiếp cùng ngữ cảnh: thêm conversation id từ lần chạy trước
+   .claude/scripts/agy-task.sh <file-brief> <tiền-tố-log> <conversation-id>
    ```
-
-2. **Giao việc cho Frontend (AGY)**:
-   ```bash
-   herdr agent prompt frontend "Nội dung task..."
-   ```
-
-3. **Chờ agent làm xong**:
-   ```bash
-   herdr agent wait backend --timeout 180000
-   # hoặc
-   herdr agent wait frontend --timeout 180000
-   ```
-
-4. **Đọc kết quả câu trả lời của agent**:
-   ```bash
-   herdr agent read backend --lines 100
-   # hoặc
-   herdr agent read frontend --lines 100
-   ```
-
-Sau khi các agent làm xong, bạn (Claude) tự đọc code, review chất lượng, chạy test/build và báo cáo cho người dùng.
+   Script chạy `agy -p ... --mode auto --dangerously-skip-permissions` và tự nối thêm các điều cấm (không commit/push/reset, không rm ngoài phạm vi, không cài package, không đụng database/.env/dist).
+3. Đọc báo cáo trong output (`status`, `conversation`, response). Báo cáo của AGY không phải bằng chứng: luôn tự xem diff, chạy test/tsc/eslint/build, và thử trên trình duyệt khi có thay đổi giao diện.
+4. Lỗi còn lại → viết brief sửa cụ thể (file, dòng, lỗi) và giao lại cho AGY bằng cùng conversation id. Chỉ tự sửa khi là chỉnh nhỏ vài dòng.
+5. Không giao hai việc AGY chạy song song trên cùng một bộ file.
 
 ## Trách nhiệm & Quy chuẩn dự án (`AGENTS.md`)
 1. **Kiến trúc & Tính nhất quán xuyên package**:
