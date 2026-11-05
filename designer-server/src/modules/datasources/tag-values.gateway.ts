@@ -18,10 +18,7 @@ import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { isWebSocketOriginAllowed } from '../../common/utils/ws-origin';
 import { PrismaService } from '../../database/prisma.service';
 import { JwtStrategy } from '../auth/jwt.strategy';
-import { RuntimeAccessService } from '../runtime/runtime-access.service';
-import { RuntimeAuthService } from '../runtime/runtime-auth.service';
-import type { RuntimeJwtPayload } from '../runtime/runtime-viewer.interface';
-import { RuntimeViewerService } from '../runtime/runtime-viewer.service';
+import { RuntimePublicationService } from '../runtime/runtime-publication.service';
 import { SubscribeTagValuesDto } from './dto/read-tag-values.dto';
 import {
   PushClient,
@@ -58,8 +55,8 @@ type ClientMessage =
 class Connection implements PushClient {
   user?: AuthUser;
   payload?: JwtPayload;
-  /** Set when the connection signed in with a runtime (project) account. */
-  runtime?: RuntimeJwtPayload;
+  /** Public runtime subscription established without a token. Designer auth stays separate. */
+  runtimeReady = false;
   alive = true;
   /** Messages are handled one after another. */
   queue: Promise<void> = Promise.resolve();
@@ -98,10 +95,8 @@ class Connection implements PushClient {
  *    answers `snapshot`, then `delta`s with changed values only.
  * 3. `{type:'unsubscribe', id}` ends a subscription.
  *
- * Access: a valid, unrevoked session and VIEW access to the project, checked
- * on subscribe and every minute. A runtime account token only subscribes to
- * its own project, as consumer `runtime`, and only to the tags of the widgets
- * its role sees.
+ * Designer subscriptions require a valid session and project VIEW membership.
+ * Runtime clients may send subscribe with consumer:'runtime' without auth; only published projects work.
  */
 @Injectable()
 export class TagValuesGateway
@@ -124,9 +119,7 @@ export class TagValuesGateway
     private readonly jwtStrategy: JwtStrategy,
     private readonly prisma: PrismaService,
     private readonly hub: TagValuesHub,
-    @Optional() private readonly runtimeAuth?: RuntimeAuthService,
-    @Optional() private readonly runtimeViewers?: RuntimeViewerService,
-    @Optional() private readonly runtimeAccess?: RuntimeAccessService,
+    @Optional() private readonly publications?: RuntimePublicationService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -234,7 +227,11 @@ export class TagValuesGateway
       await this.authenticate(connection, message.token);
       return;
     }
-    if (!connection.user) {
+    if (
+      !connection.user &&
+      !connection.runtimeReady &&
+      !(message.type === 'subscribe' && message.consumer === 'runtime')
+    ) {
       connection.socket.close(WS_CLOSE_UNAUTHORIZED, 'Authentication required');
       return;
     }
@@ -262,9 +259,7 @@ export class TagValuesGateway
       typeof token === 'string' ? await this.verify(token) : undefined;
     if (
       !verified ||
-      (connection.user &&
-        (connection.user.id !== verified.user.id ||
-          Boolean(connection.runtime) !== Boolean(verified.runtime)))
+      (connection.user && connection.user.id !== verified.user.id)
     ) {
       connection.socket.close(
         WS_CLOSE_UNAUTHORIZED,
@@ -275,7 +270,6 @@ export class TagValuesGateway
     const first = !connection.user;
     connection.user = verified.user;
     connection.payload = verified.payload;
-    connection.runtime = verified.runtime;
     clearTimeout(connection.authTimer);
     clearTimeout(connection.expiryTimer);
     if (verified.payload.exp) {
@@ -296,10 +290,7 @@ export class TagValuesGateway
 
   private async verify(
     token: string,
-  ): Promise<
-    | { user: AuthUser; payload: JwtPayload; runtime?: RuntimeJwtPayload }
-    | undefined
-  > {
+  ): Promise<{ user: AuthUser; payload: JwtPayload } | undefined> {
     try {
       const payload = await this.jwt.verifyAsync<JwtPayload>(token, {
         secret: this.config.getOrThrow<string>('JWT_SECRET'),
@@ -309,54 +300,33 @@ export class TagValuesGateway
       const user = (await this.jwtStrategy.validate(payload)) as AuthUser;
       return { user, payload };
     } catch {
-      return this.verifyRuntime(token);
+      return undefined;
     }
   }
 
-  /** Runtime account token (see RuntimeAuthService). */
-  private async verifyRuntime(
-    token: string,
-  ): Promise<
-    | { user: AuthUser; payload: JwtPayload; runtime: RuntimeJwtPayload }
-    | undefined
-  > {
-    if (!this.runtimeAuth) return undefined;
-    const runtime = await this.runtimeAuth.verifyAccessToken(token);
-    if (!runtime) return undefined;
-    const account = await this.runtimeAuth.tokenAccount(runtime);
-    if (!account) return undefined;
-    // Token versions identify a runtime sign-in (they change on lock or new password).
-    const sessionId = `${account.id}:${runtime.tv}`;
-    return {
-      user: runtimeAuthUser(account.id, account.employeeCode, sessionId),
-      payload: {
-        sub: runtime.sub,
-        username: account.employeeCode,
-        role: RUNTIME_ROLE,
-        sid: sessionId,
-        exp: runtime.exp,
-      },
-      runtime,
-    };
-  }
-
-  /**
-   * Runtime connections: own project only, consumer `runtime`, and only the
-   * tags of the widgets the account's role sees. Returns false when refused.
-   */
-  private async restrictRuntime(
+  /** Runtime subscriptions are public only for a published project and always use live values. */
+  private async allowRuntime(
     connection: Connection,
     dto: SubscribeTagValuesDto,
   ): Promise<boolean> {
-    if (!connection.runtime) return true;
-    const viewer = await this.runtimeViewers?.fromRuntimePayload(
-      dto.projectId,
-      connection.runtime,
-    );
-    if (!viewer || !this.runtimeAccess) return false;
-    dto.tagIds = await this.runtimeAccess.readableTagIds(viewer, dto.tagIds);
-    dto.consumer = 'runtime';
+    if (!this.publications) return false;
+    try {
+      await this.publications.assertPublished(dto.projectId);
+    } catch {
+      return false;
+    }
     dto.mode = 'live';
+    if (!connection.runtimeReady) {
+      connection.runtimeReady = true;
+      clearTimeout(connection.authTimer);
+      if (!connection.user) {
+        connection.send({ type: 'ready' });
+        connection.revalidateTimer = setInterval(
+          () => void this.revalidate(connection),
+          TAG_WS_REVALIDATE_MS,
+        );
+      }
+    }
     return true;
   }
 
@@ -396,9 +366,10 @@ export class TagValuesGateway
       return;
     }
     if (
-      connection.runtime
-        ? !(await this.restrictRuntime(connection, dto))
-        : !(await this.canView(connection.user!, dto.projectId))
+      dto.consumer === 'runtime'
+        ? !(await this.allowRuntime(connection, dto))
+        : !connection.user ||
+          !(await this.canView(connection.user, dto.projectId))
     ) {
       connection.send({
         type: 'error',
@@ -425,9 +396,14 @@ export class TagValuesGateway
 
   /** Revoked sessions and removed memberships end the connection's access. */
   private async revalidate(connection: Connection): Promise<void> {
-    if (!connection.payload) return;
-    if (connection.runtime) {
-      await this.revalidateRuntime(connection, connection.runtime);
+    if (!connection.payload) {
+      for (const projectId of this.hub.projectIds(connection)) {
+        try {
+          await this.publications?.assertPublished(projectId);
+        } catch {
+          this.hub.revoke(connection, projectId, 'Project is not published');
+        }
+      }
       return;
     }
     try {
@@ -451,30 +427,6 @@ export class TagValuesGateway
     }
   }
 
-  /** Locked or deleted accounts and a new password end runtime access. */
-  private async revalidateRuntime(
-    connection: Connection,
-    runtime: RuntimeJwtPayload,
-  ): Promise<void> {
-    const viewer = await this.runtimeViewers
-      ?.fromRuntimePayload(runtime.pid, runtime)
-      .catch(() => undefined);
-    if (!viewer) {
-      connection.socket.close(
-        WS_CLOSE_UNAUTHORIZED,
-        'Session expired or revoked',
-      );
-      return;
-    }
-    for (const projectId of this.hub.projectIds(connection))
-      if (projectId !== runtime.pid)
-        this.hub.revoke(
-          connection,
-          projectId,
-          'Insufficient project permission',
-        );
-  }
-
   /** Drops connections that stopped answering pings (e.g. a lost network). */
   private ping(): void {
     for (const connection of this.connections) {
@@ -486,17 +438,6 @@ export class TagValuesGateway
       connection.socket.ping();
     }
   }
-}
-
-/** Pseudo role of runtime connections; never matches a designer role. */
-const RUNTIME_ROLE = 'RUNTIME_ACCOUNT';
-
-function runtimeAuthUser(
-  id: string,
-  username: string,
-  sessionId: string,
-): AuthUser {
-  return { id, username, role: RUNTIME_ROLE, permissions: [], sessionId };
 }
 
 function rawText(data: RawData): string {

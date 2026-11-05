@@ -1,3 +1,4 @@
+import { withoutRuntimeAuth } from '../../hmi-core/runtime-retired';
 /** The immutable release snapshot and how ReleasesService.publish assembles it. */
 import { Prisma } from '@prisma/client';
 import {
@@ -9,10 +10,6 @@ import {
   convertLegacyScreen,
   collectReferences,
 } from '../../hmi-core';
-import {
-  buildRuntimeAccessPolicy,
-  type RuntimeAccessPolicy,
-} from '../runtime/runtime-access-policy';
 import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
 import { releaseCodeAssets } from './release-code-assets';
 
@@ -53,8 +50,6 @@ export interface ReleaseSnapshotV2 {
   codeAssets: unknown[];
   /** Screen- and project-level event handlers (absent in releases published before them). */
   eventHandlers?: unknown[];
-  /** Runtime roles, permissions, registration and token rules (absent in releases published before them). */
-  runtimeAccess?: RuntimeAccessPolicy;
 }
 
 /** Release project with what publish loads for the snapshot. */
@@ -217,7 +212,6 @@ export async function buildReleaseSnapshot(
     eventHandlers: JSON.parse(
       JSON.stringify(project.eventHandlers),
     ) as unknown[],
-    runtimeAccess: await buildRuntimeAccessPolicy(tx, projectId),
   };
-  return { sequence, snapshot };
+  return { sequence, snapshot: withoutRuntimeAuth(snapshot) };
 }

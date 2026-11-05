@@ -5,9 +5,7 @@ import { GeometrySection } from './GeometrySection'
 import { AdvancedStyleSection } from './AdvancedStyleSection'
 import { useTranslation } from 'react-i18next'
 import { DEFAULT_VALUE_DECIMALS } from '@/features/widgets/utils/widget-values.utils'
-import { AUTH_FIELDS } from '@/features/widgets/constants/runtime-auth.constants'
 import { configNumber, configString, inputValueFor, readOptions } from '../../../utils/inspector.utils'
-import { NO_AUTH_FIELD } from '../../../constants/widget-design.constants'
 import { useBindingsChange } from '../../../hooks/useBindingsChange'
 import { InlineTagBinding } from '../InlineTagBinding'
 import { NumberControl, SegmentedControl, SelectControl, TextControl, ToggleControl } from '../InspectorControls'
@@ -19,27 +17,14 @@ export function InputDesign({ widget, onConfigChange, onChange, projectId, widge
   const { t } = useTranslation()
   const config = widget.config
   const type = widget.type.toUpperCase()
-  const isAuthField = type === 'INPUT' && typeof config.authField === 'string'
-  const isNumber = type === 'INPUT' && config.inputType === 'number' && !isAuthField
-  const isText = type === 'INPUT' && !isNumber && !isAuthField
+  const isNumber = type === 'INPUT' && config.inputType === 'number'
+  const isText = type === 'INPUT' && !isNumber
   const bindingsChange = useBindingsChange(onChange)
   const options = readOptions(config.options)
   return (
     <>
       <Section flat hideTitle id="content" title={t('designer.inspector.groups.content')}>
         {type === 'INPUT' && (
-          <SelectControl
-            label={t('designer.inspector.fields.authField')}
-            value={configString(config, 'authField', NO_AUTH_FIELD)}
-            options={[
-              { value: NO_AUTH_FIELD, label: t('designer.inspector.authField.none') },
-              ...AUTH_FIELDS.map((field) => ({ value: field, label: t(`widgets.authFields.${field}`) })),
-            ]}
-            // A sign-in field is never bound to a tag: it only feeds the screen's account actions.
-            onChange={(authField) => onConfigChange({ authField: authField === NO_AUTH_FIELD ? undefined : authField })}
-          />
-        )}
-        {type === 'INPUT' && !isAuthField && (
           <SegmentedControl
             label={t('designer.inspector.fields.inputType')}
             value={isNumber ? 'number' : 'text'}
@@ -64,7 +49,7 @@ export function InputDesign({ widget, onConfigChange, onChange, projectId, widge
             options={options.filter((option) => option.value !== '')}
             onChange={(value) => onConfigChange({ value })}
           />
-        ) : isAuthField ? null : (
+        ) : (
           <TextControl
             label={t('designer.properties.value')}
             value={configString(config, 'value')}
@@ -77,7 +62,7 @@ export function InputDesign({ widget, onConfigChange, onChange, projectId, widge
           value={configString(config, 'placeholder')}
           onChange={(placeholder) => onConfigChange({ placeholder })}
         />
-        {(isText || isAuthField) && (
+        {isText && (
           <TextControl
             enableSymbols
             label={t('designer.properties.label')}
@@ -137,18 +122,15 @@ export function InputDesign({ widget, onConfigChange, onChange, projectId, widge
         </Section>
       )}
       <Section flat id="data" title={t('designer.inspector.groups.designData')}>
-        {/* Sign-in fields are not bound to tags and write nothing. */}
-        {!isAuthField && (
-          <InlineTagBinding
-            widget={widget}
-            property="value"
-            label={t('designer.properties.bindingTag')}
-            projectId={projectId}
-            showMode
-            onBindingsChange={bindingsChange}
-          />
-        )}
-        {(isText || isAuthField) && (
+        <InlineTagBinding
+          widget={widget}
+          property="value"
+          label={t('designer.properties.bindingTag')}
+          projectId={projectId}
+          showMode
+          onBindingsChange={bindingsChange}
+        />
+        {isText && (
           <NumberControl
             label={t('designer.inspector.fields.maxLength')}
             value={configNumber(config, 'maxLength', 0)}
@@ -196,7 +178,7 @@ export function InputDesign({ widget, onConfigChange, onChange, projectId, widge
             onChange={(padding) => onConfigChange({ padding })}
           />
         ) : undefined}
-        {!isAuthField && <WriteConfirmFields config={config} onConfigChange={onConfigChange} />}
+        <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
         <AdvancedGeometryFields widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
       </AdvancedStyleSection>
     </>

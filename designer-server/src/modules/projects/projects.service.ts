@@ -13,7 +13,6 @@ import {
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { PrismaService } from '../../database/prisma.service';
 import { DatasourcesService } from '../datasources/datasources.service';
-import { DEFAULT_RUNTIME_ROLES } from '../runtime/runtime.constants';
 import { RuntimeStoreService } from '../runtime-store/runtime-store.service';
 import { StartupScriptsService } from '../startup-scripts/startup-scripts.service';
 import { CreateProjectDto } from './dto/create-project.dto';
@@ -108,14 +107,6 @@ export class ProjectsService {
             userId: user.id,
             permission: 'ADMIN',
           },
-        });
-        // Runtime roles that screens and widgets can be restricted to, and
-        // lazy, independent runtime accounts.
-        await tx.projectRuntimeRole.createMany({
-          data: DEFAULT_RUNTIME_ROLES.map((role) => ({
-            projectId: created.id,
-            ...role,
-          })),
         });
         await tx.screen.create({
           data: {

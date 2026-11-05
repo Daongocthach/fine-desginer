@@ -1,22 +1,18 @@
 import {
   Body,
   Controller,
-  ForbiddenException,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
 import { UserThrottlerGuard } from '../../common/guards/user-throttler.guard';
-import { RuntimeAccessService } from '../runtime/runtime-access.service';
-import {
-  CurrentRuntimeViewer,
-  RuntimeViewerGuard,
-} from '../runtime/runtime-viewer.guard';
-import type { RuntimeViewer } from '../runtime/runtime-viewer.interface';
+import { RuntimePublicationService } from '../runtime/runtime-publication.service';
 import { assertWithinWriteLimits } from '../runtime/write-limits';
 import { ReadTagValuesDto } from './dto/read-tag-values.dto';
 import { ReadVariableDto } from './dto/read-variable.dto';
@@ -26,36 +22,30 @@ import { WriteVariableDto } from './dto/write-variable.dto';
 import { TagValuesService } from './tag-values.service';
 import { TagWriteService } from './tag-write.service';
 
-/**
- * Live tag values for the runtime page. Restricted viewers only read the tags
- * of the widgets their role sees and only write the tags those widgets write.
- * Numeric writes stay within the min/max of those widgets (every viewer).
- * The consumer is always `runtime` (project must be RUNNING).
- */
+/** Published runtime tag I/O without accounts. Numeric/release/rate limits remain enforced. */
 @ApiTags('Runtime')
-@ApiBearerAuth()
 @Public()
-@UseGuards(RuntimeViewerGuard)
 @Controller('runtime/:projectId/tag-values')
 export class RuntimeTagValuesController {
   constructor(
     private readonly values: TagValuesService,
     private readonly writer: TagWriteService,
-    private readonly access: RuntimeAccessService,
+    private readonly access: RuntimePublicationService,
   ) {}
 
   @Post()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Latest values of the visible tags (polling fallback of the WebSocket)',
+      'Latest values of the project tags (polling fallback of the WebSocket)',
   })
   async read(
-    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() dto: ReadTagValuesDto,
   ) {
-    const tagIds = await this.access.readableTagIds(viewer, dto.tagIds);
-    return this.values.read(viewer.projectId, {
+    await this.access.assertPublished(projectId);
+    const tagIds = dto.tagIds;
+    return this.values.read(projectId, {
       tagIds,
       mode: 'live',
       consumer: 'runtime',
@@ -67,32 +57,21 @@ export class RuntimeTagValuesController {
   @UseGuards(UserThrottlerGuard)
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   @ApiOperation({
-    summary: 'Write a tag from a runtime widget the viewer sees',
+    summary: 'Write a tag from a runtime widget the publication contains',
   })
   async write(
-    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() dto: WriteTagValueDto,
   ) {
-    if (!viewer.canWrite)
-      throw new ForbiddenException('Your role cannot write tags');
     const { releaseId, ...write } = dto;
     // An old tab must not write with the rules of a release it does not show.
-    await this.access.assertActiveRelease(viewer.projectId, releaseId);
-    const allowed = await this.access.tagAccess(viewer);
-    if (!allowed.writableTagIds.has(dto.tagId))
-      throw new ForbiddenException(
-        'No widget visible to your role writes this tag',
-      );
+    await this.access.assertActiveRelease(projectId, releaseId);
     assertWithinWriteLimits(
-      await this.access.writeLimits(viewer),
+      await this.access.writeLimits(projectId),
       dto.tagId,
       dto.value,
     );
-    return this.writer.write(
-      viewer.projectId,
-      { ...write, consumer: 'runtime' },
-      viewer.userId,
-    );
+    return this.writer.write(projectId, { ...write, consumer: 'runtime' });
   }
 
   /**
@@ -104,38 +83,29 @@ export class RuntimeTagValuesController {
   @UseGuards(UserThrottlerGuard)
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @ApiOperation({
-    summary: 'Write several tags from runtime widgets the viewer sees',
+    summary: 'Write several tags from runtime widgets the publication contains',
   })
   async writeMany(
-    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() dto: WriteTagValuesDto,
   ) {
-    if (!viewer.canWrite)
-      throw new ForbiddenException('Your role cannot write tags');
-    await this.access.assertActiveRelease(viewer.projectId, dto.releaseId);
-    const allowed = await this.access.tagAccess(viewer);
-    const limits = await this.access.writeLimits(viewer);
-    for (const write of dto.writes) {
-      if (!allowed.writableTagIds.has(write.tagId))
-        throw new ForbiddenException(
-          'No widget visible to your role writes this tag',
-        );
+    await this.access.assertActiveRelease(projectId, dto.releaseId);
+    const limits = await this.access.writeLimits(projectId);
+    for (const write of dto.writes)
       assertWithinWriteLimits(limits, write.tagId, write.value);
-    }
     return this.writer.writeMany(
-      viewer.projectId,
+      projectId,
       dto.writes.map(({ tagId, value }) => ({
         tagId,
         value,
         consumer: 'runtime',
       })),
-      viewer.userId,
     );
   }
 
   /**
    * Scripts of the published screens write internal variables by name. Any
-   * variable of the project may be written by a viewer whose role can write;
+   * variable of the project may be written by a viewer opening this published project;
    * variables never reach equipment.
    */
   @Post('variables')
@@ -144,18 +114,15 @@ export class RuntimeTagValuesController {
   @Throttle({ default: { limit: 600, ttl: 60_000 } })
   @ApiOperation({ summary: 'Write an internal variable from a runtime script' })
   async writeVariable(
-    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() dto: WriteVariableDto,
   ) {
-    if (!viewer.canWrite)
-      throw new ForbiddenException('Your role cannot write tags');
     const { releaseId, ...write } = dto;
-    await this.access.assertActiveRelease(viewer.projectId, releaseId);
-    return this.writer.writeVariable(
-      viewer.projectId,
-      { ...write, consumer: 'runtime' },
-      viewer.userId,
-    );
+    await this.access.assertActiveRelease(projectId, releaseId);
+    return this.writer.writeVariable(projectId, {
+      ...write,
+      consumer: 'runtime',
+    });
   }
 
   /**
@@ -169,11 +136,12 @@ export class RuntimeTagValuesController {
   @Throttle({ default: { limit: 600, ttl: 60_000 } })
   @ApiOperation({ summary: 'Read an internal variable from a runtime script' })
   async readVariable(
-    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() dto: ReadVariableDto,
   ) {
-    const tagId = await this.writer.variableId(viewer.projectId, dto.name);
-    const response = await this.values.read(viewer.projectId, {
+    await this.access.assertPublished(projectId);
+    const tagId = await this.writer.variableId(projectId, dto.name);
+    const response = await this.values.read(projectId, {
       tagIds: [tagId],
       mode: 'live',
       consumer: 'runtime',

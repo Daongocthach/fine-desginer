@@ -47,6 +47,15 @@ describe('ReleasesService.active', () => {
     ]);
   });
 
+  it('ignores auth metadata and retired handlers in old stored releases without mutation', async () => {
+    const snapshot = { format: 2, runtimeAccess: 'old', runtimeRoles: [{}], screens: [{ id: screenId, projectId, type: 'PAGE' }], eventHandlers: [{ action: 'LOGIN' }, { action: 'NOTIFY' }] };
+    const { releases } = service(snapshot);
+    const publication = await releases.active(projectId);
+    expect(publication.snapshot).toEqual({ format: 2, screens: snapshot.screens, eventHandlers: [{ action: 'NOTIFY' }] });
+    expect(snapshot.eventHandlers).toHaveLength(2);
+    expect(snapshot.runtimeAccess).toBe('old');
+  });
+
   it('serves complete snapshots unchanged', async () => {
     const snapshot = {
       format: 2,
@@ -54,7 +63,7 @@ describe('ReleasesService.active', () => {
     };
     const { releases, prisma } = service(snapshot);
     const publication = await releases.active(projectId);
-    expect(publication.snapshot).toBe(snapshot);
+    expect(publication.snapshot).toStrictEqual(snapshot);
     expect(prisma.screen.findMany).not.toHaveBeenCalled();
   });
 });

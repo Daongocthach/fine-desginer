@@ -10,7 +10,6 @@ import { getErrorMessage } from '@/services/api'
 import { isReleaseOutdated } from '../utils/runtime-release.utils'
 import { runtimeKeys } from '../runtime.keys'
 import {
-  getRuntimeAccess,
   getRuntimePublication,
   getRuntimeState,
   getRuntimeDataTable,
@@ -20,19 +19,9 @@ import {
 } from '../services/runtime.service'
 import { runtimeTagValuesSocket } from '../services/runtime-socket.service'
 
-export function useRuntimeAccess(projectId: string | undefined) {
-  return useQuery({
-    queryKey: runtimeKeys.access(projectId ?? ''),
-    queryFn: ({ signal }) => getRuntimeAccess(projectId ?? '', signal),
-    enabled: Boolean(projectId),
-    retry: false,
-  })
-}
-
-interface RuntimeDataOptions {
-  /** Session the data is read for; part of the query keys. */
-  viewerKey: string
-  enabled: boolean
+interface RuntimePublicationOptions {
+  enabled?: boolean
+  releaseId?: string
 }
 
 /**
@@ -43,11 +32,10 @@ interface RuntimeDataOptions {
  */
 export function useRuntimePublication(
   projectId: string | undefined,
-  { viewerKey, enabled, releaseId }: RuntimeDataOptions & { releaseId?: string },
+  { enabled = true, releaseId }: RuntimePublicationOptions = {},
 ) {
   return useQuery({
-    // The pin is not part of the key: once loaded, the tab keeps its release.
-    queryKey: runtimeKeys.publication(projectId ?? '', viewerKey),
+    queryKey: runtimeKeys.publication(projectId ?? ''),
     queryFn: ({ signal }) => getRuntimePublication(projectId ?? '', releaseId, signal),
     enabled: Boolean(projectId) && enabled,
     retry: false,
@@ -58,9 +46,9 @@ export function useRuntimePublication(
 }
 
 /** Running state, polled so starting/stopping the project takes effect without a reload. */
-export function useRuntimeState(projectId: string | undefined, { viewerKey, enabled }: RuntimeDataOptions) {
+export function useRuntimeState(projectId: string | undefined, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
-    queryKey: runtimeKeys.state(projectId ?? '', viewerKey),
+    queryKey: runtimeKeys.state(projectId ?? ''),
     queryFn: ({ signal }) => getRuntimeState(projectId ?? '', signal),
     enabled: Boolean(projectId) && enabled,
     refetchInterval: PROJECT_REFRESH_MS,
@@ -76,40 +64,40 @@ export const RUNTIME_TAG_SOURCE: TagValuesSource = {
 
 /**
  * Rows and live values of tag list tables on the runtime page: pages come from
- * the runtime API (the table filter of the active release, checked against the
- * viewer's role) and values from the runtime tag source.
+ * the runtime API and values from the runtime tag source.
  */
 export function useRuntimeTagListData(
-  viewerKey: string,
+  keySuffix: string,
   source: TagValuesSource,
   liveEnabled: boolean,
 ): TagListTableData {
   return useMemo(
     () => ({
-      key: `runtime:${viewerKey}`,
+      key: `runtime:${keySuffix}`,
       page: (projectId, { widgetId, offset, limit }, signal) =>
         getRuntimeTagListPage(projectId, { widgetId, offset, limit }, signal),
       live: { enabled: liveEnabled, consumer: 'runtime', source },
     }),
-    [liveEnabled, source, viewerKey],
+    [keySuffix, liveEnabled, source],
   )
 }
 
 /** DATA_TABLE rows of the active release; the server runs the release's query. */
-export function useRuntimeDataTableSource(viewerKey: string): DataTableSource {
+export function useRuntimeDataTableSource(keySuffix: string): DataTableSource {
   return useMemo(
     () => ({
-      key: `runtime:${viewerKey}`,
+      key: `runtime:${keySuffix}`,
       fetch: (projectId, { widgetId }, signal) => getRuntimeDataTable(projectId, widgetId, signal),
     }),
-    [viewerKey],
+    [keySuffix],
   )
 }
 
 /**
- * WRITE_TAG callback of runtime widgets; the server checks the role, the widget
- * and that `releaseId` (the release on screen) is still the active one.
- * `onOutdated` runs when a write is refused because another release is active.
+ * Writes a tag value over the runtime API. The release on screen is sent with
+ * the write, so an outdated tab cannot change values with old limits or rules.
+ * A 409 `RELEASE_OUTDATED` marks the tab as outdated (the notice prompts the
+ * operator to reload).
  */
 export function useRuntimeTagWriter(projectId: string | undefined, releaseId?: string, onOutdated?: () => void) {
   const { t } = useTranslation()

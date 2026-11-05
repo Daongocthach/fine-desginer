@@ -10,7 +10,6 @@ import {
   eventOptionsOf,
 } from '../utils/event-actions.utils'
 import { executeEventAction, type ActionEventData } from '../utils/execute-action.utils'
-import { useRuntimeAuth } from './useRuntimeAuth'
 import { useRuntimeActions } from './useRuntimeActions'
 import type { DesignerWidget, TagWriter, WidgetAction } from '../types'
 
@@ -56,16 +55,13 @@ export interface UseWidgetEventsOptions {
  */
 export function useWidgetEvents(options: UseWidgetEventsOptions) {
   const host = useScriptHost()
-  const auth = useRuntimeAuth()
   const runtimeActions = useRuntimeActions()
   const latest = useRef(options)
   const hostRef = useRef(host)
-  const authRef = useRef(auth)
   const actionsRef = useRef(runtimeActions)
   useEffect(() => {
     latest.current = options
     hostRef.current = host
-    authRef.current = auth
     actionsRef.current = runtimeActions
   })
   const [queue] = useState(createEventQueue)
@@ -95,7 +91,6 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
       onOpenPopup: current.onOpenPopup,
       onClosePopup: current.onClosePopup,
       onWriteTag: current.onWriteTag,
-      auth: authRef.current,
       confirmWrite: pressEvent
         ? undefined
         : (value, message) =>

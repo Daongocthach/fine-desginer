@@ -28,30 +28,8 @@ import {
   RuntimeDataRowsDto,
 } from './dto/runtime-data.dto';
 
+const SECRET_COLUMN = /(^|_)hash$/i;
 export const RUNTIME_BACKUP_NAME = /^runtime-\d{8}-\d{6}\.db$/;
-const TABLE_COLUMNS = {
-  users: [
-    'id',
-    'employee_code',
-    'department',
-    'workshop',
-    'role_id',
-    'status',
-    'token_version',
-    'created_at',
-    'updated_at',
-  ],
-  auth_events: [
-    'id',
-    'user_id',
-    'employee_code',
-    'action',
-    'ip_address',
-    'detail',
-    'created_at',
-  ],
-} as const;
-
 @Injectable()
 export class RuntimeDataService {
   constructor(
@@ -85,12 +63,24 @@ export class RuntimeDataService {
           db.prepare('PRAGMA user_version').get()!.user_version,
         ),
         createdAt: file.birthtime.toISOString(),
-        tables: ['users', 'refresh_tokens', 'auth_events'].map((name) => ({
-          name,
-          rowCount: Number(
-            db.prepare(`SELECT count(*) AS count FROM ${name}`).get()!.count,
-          ),
-        })),
+        tables: db
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' ORDER BY name",
+          )
+          .all()
+          .map(({ name: value }) => {
+            const name = String(value);
+            return {
+              name,
+              rowCount: Number(
+                db
+                  .prepare(
+                    `SELECT count(*) AS count FROM ${quoteIdentifier(name)}`,
+                  )
+                  .get()!.count,
+              ),
+            };
+          }),
       };
     } finally {
       release();
@@ -102,10 +92,6 @@ export class RuntimeDataService {
     table: string,
     query: RuntimeDataQueryDto,
   ): Promise<RuntimeDataRowsDto> {
-    if (!(table in TABLE_COLUMNS) || !Object.hasOwn(TABLE_COLUMNS, table))
-      throw new BadRequestException(
-        'Runtime table must be users or auth_events',
-      );
     if (
       !Number.isSafeInteger(query.offset) ||
       query.offset < 0 ||
@@ -114,21 +100,40 @@ export class RuntimeDataService {
       query.limit > 200
     )
       throw new BadRequestException('Invalid pagination');
-    const columns = [...TABLE_COLUMNS[table as keyof typeof TABLE_COLUMNS]];
-    return this.store.withDatabase(projectId, (db) => {
-      const result = db
+    const release = await this.store.acquire(projectId);
+    try {
+      if (!this.store.exists(projectId))
+        throw new NotFoundException('Runtime table not found');
+      const db = this.store.connection(projectId);
+      const entry = db
         .prepare(
-          `SELECT ${columns.join(', ')} FROM ${table} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ? AND name NOT GLOB 'sqlite_*'",
         )
+        .get(table);
+      if (!entry) throw new NotFoundException('Runtime table not found');
+      const name = quoteIdentifier(String(entry.name));
+      const columns = db
+        .prepare(`SELECT * FROM ${name} LIMIT 0`)
+        .columns()
+        .map((column) => column.name)
+        // Never show secrets kept by older runtime databases (password_hash, token_hash).
+        .filter((column) => !SECRET_COLUMN.test(column));
+      const order = columns.includes('created_at')
+        ? ` ORDER BY "created_at" DESC${columns.includes('id') ? ', "id" DESC' : ''}`
+        : '';
+      const result = db
+        .prepare(`SELECT * FROM ${name}${order} LIMIT ? OFFSET ?`)
         .all(query.limit, query.offset);
       return {
         columns,
         rows: result.map((row) => columns.map((column) => row[column])),
         total: Number(
-          db.prepare(`SELECT count(*) AS count FROM ${table}`).get()!.count,
+          db.prepare(`SELECT count(*) AS count FROM ${name}`).get()!.count,
         ),
       };
-    });
+    } finally {
+      release();
+    }
   }
 
   async createBackup(
@@ -258,4 +263,8 @@ export class RuntimeDataService {
       target: fileName,
     });
   }
+}
+
+function quoteIdentifier(name: string): string {
+  return `"${name.replaceAll('"', '""')}"`;
 }

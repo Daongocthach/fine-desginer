@@ -90,7 +90,8 @@ export class RuntimeDataController {
 
   @Get('tables/:table')
   @ApiOperation({
-    summary: 'Read users or auth_events, without password/token hashes',
+    summary:
+      'Read all columns of an existing SQLite table (read-only, paginated)',
   })
   @ApiOkResponse({ type: RuntimeDataRowsDto })
   rows(

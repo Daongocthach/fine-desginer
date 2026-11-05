@@ -18,8 +18,6 @@ export function buildPlantSidebar(
         text: '#172433',
         status: '#087f63',
         card: '#ffffff',
-        button: '#f8fafc',
-        buttonBorder: '#d5dde7',
         sidebar: '#ffffff',
         content: '#f8fafc',
         logo: '/images/finepro-automation-logo-light.png',
@@ -31,8 +29,6 @@ export function buildPlantSidebar(
         text: '#eef3f7',
         status: '#42c9a2',
         card: '#0d1620',
-        button: '#131f2f',
-        buttonBorder: '#20324a',
         sidebar: '#080f15',
         content: '#0b121b',
         logo: '/images/finepro-automation-logo-dark.png',
@@ -106,33 +102,18 @@ export function buildPlantSidebar(
   }
   children.push(panel('Menu divider', 14, 404, width - 32, 1, p.border))
 
-  // Keep the account card below the menu on short screens and near the bottom on larger screens.
-  const footerY = Math.max(424, size.height - 174)
-  if (footerY + 162 <= size.height) {
-    const card = panel('Sample account and connections', 8, footerY, width - 18, 162, p.card)
+  // Keep the status card below the menu on short screens and near the bottom on larger screens.
+  const footerY = Math.max(424, size.height - 96)
+  if (footerY + 84 <= size.height) {
+    const card = panel('Sample connections', 8, footerY, width - 18, 84, p.card)
     card.config = { ...card.config, borderColor: p.border, borderWidth: 1, radius: 6 }
     card.children = [
-      icon('Account icon', 'shield-check', 12, 16, 10),
-      label('Sample administrator', k('administrator'), 28, 8, 94, 28, { fontSize: 10, color: p.text, wrap: true }),
-      label('Sample role', k('role'), 122, 12, 68, 20, { fontSize: 8, color: p.status, fontWeight: 600 }),
-      node('BUTTON', 'Sign out placeholder', 8, 48, width - 34, 30, {
-        text: k('signOut'),
-        icon: 'log-out',
-        showIcon: true,
-        fontSize: 11,
-        background: p.button,
-        color: p.text,
-        textColor: p.text,
-        borderColor: p.buttonBorder,
-        borderWidth: 1,
-        radius: 5,
-      }),
-      icon('Database icon', 'database', 12, 96, 9),
-      label('Database label', k('database'), 28, 88, 90, 22, { fontSize: 10 }),
-      label('Sample database status', k('online'), 132, 88, 56, 22, { fontSize: 10, color: p.status, align: 'right' }),
-      icon('Backend icon', 'activity', 12, 126, 9),
-      label('Backend label', k('backend'), 28, 118, 90, 22, { fontSize: 10 }),
-      label('Sample backend framework', k('framework'), 132, 118, 56, 22, {
+      icon('Database icon', 'database', 12, 16, 9),
+      label('Database label', k('database'), 28, 8, 90, 22, { fontSize: 10 }),
+      label('Sample database status', k('online'), 132, 8, 56, 22, { fontSize: 10, color: p.status, align: 'right' }),
+      icon('Backend icon', 'activity', 12, 46, 9),
+      label('Backend label', k('backend'), 28, 38, 90, 22, { fontSize: 10 }),
+      label('Sample backend framework', k('framework'), 132, 38, 56, 22, {
         fontSize: 10,
         color: p.status,
         align: 'right',

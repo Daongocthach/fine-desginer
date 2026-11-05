@@ -371,7 +371,7 @@ export class TagWriteService {
   /**
    * Stores the value of an internal variable and pushes it to watchers at
    * once. Runtime writes are not limited to tags written by widgets, because
-   * scripts write variables; the runtime controller still checks the role.
+   * scripts write variables; the runtime controller checks the active release.
    */
   private async writeInternal(
     projectId: string,

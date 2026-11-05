@@ -1,3 +1,4 @@
+import { withoutRuntimeAuth } from '../../hmi-core/runtime-retired';
 import { randomUUID } from 'node:crypto';
 import { isUuid, type DocNode, type ScreenDocument } from '../../hmi-core';
 import { packageError } from './package-zip';
@@ -7,7 +8,6 @@ import type {
   PackageComponent,
   PackageEventHandler,
   PackageGlossaryTerm,
-  PackageRuntimeRole,
   PackageScreen,
   PackageTag,
   PackageTranslation,
@@ -20,7 +20,6 @@ export interface ImportWarning {
     | 'CUSTOM_CODE_ID'
     | 'CUSTOM_CODE_URL'
     | 'DATASOURCE_UNMAPPED'
-    | 'RUNTIME_ACCESS_RESET'
     | 'TRANSLATIONS_SKIPPED'
     | 'DOCUMENT_WARNINGS';
   message: string;
@@ -49,9 +48,6 @@ export interface RemappedProject {
   glossary: PackageGlossaryTerm[];
   /** Tags whose connection is mapped, with the target connection. */
   tags: PackageTag[];
-  runtimeRoles: PackageRuntimeRole[];
-  defaultRoleId: string | null;
-  loginScreenId: string | null;
   assets: PackageAsset[];
   warnings: ImportWarning[];
 }
@@ -68,7 +64,7 @@ const CODE_TEXT_KEYS = new Set(['htmlSource', 'dataQuery']);
  * Gives every entity of a package a new id and rewrites the references in the
  * structured data (documents, component sources, screen config): node ids and
  * children, component refs, tag bindings and write actions, navigation and
- * popup targets, code asset refs, `asset:<id>` refs, upload URLs, runtime role
+ * popup targets, code asset refs, `asset:<id>` refs, upload URLs,
  * ids and translations. Custom code is not changed; ids or URLs of the source
  * system found in it are reported as warnings.
  */
@@ -77,6 +73,7 @@ export function remapProjectPackage(
   options: RemapOptions,
 ): RemappedProject {
   const newId = options.newId ?? randomUUID;
+  pkg = withoutRuntimeAuth(pkg);
   const ids = new Map<string, string>();
   const kinds = new Map<string, string>();
   const register = (id: string, kind: string) => {
@@ -105,7 +102,6 @@ export function remapProjectPackage(
     register(handler.id, 'event handler'),
   );
   pkg.assets.forEach((asset) => register(asset.id, 'asset'));
-  pkg.runtimeRoles.forEach((role) => register(role.id, 'runtime role'));
 
   const mapId = (id: string) => ids.get(id.toLowerCase()) ?? id;
   const urlEntries = [...options.urls.entries()].sort(
@@ -261,16 +257,6 @@ export function remapProjectPackage(
       });
   }
 
-  if (
-    pkg.project.runtime.authMode !== 'PROJECT' ||
-    pkg.project.runtime.allowRegister
-  )
-    warnings.push({
-      code: 'RUNTIME_ACCESS_RESET',
-      message: `Runtime access was reset to project accounts without registration (source: ${pkg.project.runtime.authMode}); runtime accounts are never imported`,
-      params: { mode: pkg.project.runtime.authMode },
-    });
-
   return {
     ids,
     defaultScreenId: mapId(pkg.project.defaultScreenId),
@@ -304,20 +290,6 @@ export function remapProjectPackage(
     // Project-wide terms: nothing to remap.
     glossary: pkg.glossary ?? [],
     tags,
-    runtimeRoles: pkg.runtimeRoles.map((role) => ({
-      ...role,
-      id: mapId(role.id),
-      startupScreenId:
-        role.startupScreenId && ids.has(role.startupScreenId)
-          ? mapId(role.startupScreenId)
-          : null,
-    })),
-    defaultRoleId: pkg.project.runtime.defaultRoleId
-      ? (ids.get(pkg.project.runtime.defaultRoleId) ?? null)
-      : null,
-    loginScreenId: pkg.project.runtime.loginScreenId
-      ? (ids.get(pkg.project.runtime.loginScreenId) ?? null)
-      : null,
     assets: pkg.assets.map((asset) => ({
       ...asset,
       id: mapId(asset.id),

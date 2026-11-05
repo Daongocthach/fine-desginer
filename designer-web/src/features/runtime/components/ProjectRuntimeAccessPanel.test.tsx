@@ -1,42 +1,102 @@
 import { screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import { ProjectRuntimeAccessPanel } from './ProjectRuntimeAccessPanel'
+import * as runtimeAdminHooks from '../hooks/useRuntimeAdmin'
 
 vi.mock('../hooks/useRuntimeAdmin', () => ({
-  useRuntimeRoles: () => ({ data: [], isPending: false, isError: false }),
+  useRuntimeDatabase: vi.fn(),
+  useCreateRuntimeBackup: vi.fn(),
+  useDeleteRuntimeBackup: vi.fn(),
+  useRuntimeTableData: vi.fn(),
 }))
-vi.mock('./RuntimeDatabaseSection', () => ({
-  RuntimeDatabaseSection: () => <div data-testid="database" />,
-}))
-vi.mock('./RuntimeSettingsSection', () => ({
-  RuntimeSettingsSection: () => <div data-testid="settings" />,
-}))
-vi.mock('./RuntimeRolesSection', () => ({ RuntimeRolesSection: () => <div data-testid="roles" /> }))
-vi.mock('./RuntimeUsersSection', () => ({ RuntimeUsersSection: () => <div data-testid="users" /> }))
 
 describe('ProjectRuntimeAccessPanel', () => {
-  it('shows one part at a time, accounts first', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<ProjectRuntimeAccessPanel projectId="project" canManage />)
-    expect(screen.getAllByRole('tab')).toHaveLength(4)
-    expect(screen.getByTestId('users')).toBeInTheDocument()
-    expect(screen.queryByTestId('roles')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('database')).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('tab', { name: /^(Roles|Role|角色)$/ }))
-    expect(screen.getByTestId('roles')).toBeInTheDocument()
-    expect(screen.queryByTestId('users')).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('tab', { name: /^(Database|数据库)$/ }))
-    expect(screen.getByTestId('database')).toBeInTheDocument()
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(runtimeAdminHooks.useCreateRuntimeBackup).mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    } as never)
+    vi.mocked(runtimeAdminHooks.useDeleteRuntimeBackup).mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    } as never)
+    vi.mocked(runtimeAdminHooks.useRuntimeTableData).mockReturnValue({
+      data: undefined,
+      isPending: false,
+      isError: false,
+      error: null,
+    } as never)
   })
 
-  it('hides the accounts tab for read-only project members', () => {
+  it('renders the friendly empty state when database does not exist or has no tables', () => {
+    vi.mocked(runtimeAdminHooks.useRuntimeDatabase).mockReturnValue({
+      data: {
+        exists: false,
+        fileName: 'runtime.db',
+        sizeBytes: 0,
+        walSizeBytes: 0,
+        schemaVersion: 0,
+        createdAt: null,
+        tables: [],
+        backups: [],
+      },
+      isPending: false,
+      isError: false,
+    } as never)
+
+    renderWithProviders(<ProjectRuntimeAccessPanel projectId="project" canManage />)
+    expect(screen.getByText('Chưa có bảng nào')).toBeInTheDocument()
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+  })
+
+  it('lists tables with row counts and renders backup button for admin', () => {
+    vi.mocked(runtimeAdminHooks.useRuntimeDatabase).mockReturnValue({
+      data: {
+        exists: true,
+        fileName: 'runtime.db',
+        sizeBytes: 1048576,
+        walSizeBytes: 0,
+        schemaVersion: 1,
+        createdAt: '2026-11-05T00:00:00Z',
+        tables: [
+          { name: 'orders', rowCount: 42 },
+          { name: 'logs', rowCount: 150 },
+        ],
+        backups: [],
+      },
+      isPending: false,
+      isError: false,
+    } as never)
+
+    renderWithProviders(<ProjectRuntimeAccessPanel projectId="project" canManage />)
+    expect(screen.getByText('runtime.db')).toBeInTheDocument()
+    expect(screen.getByText('orders')).toBeInTheDocument()
+    expect(screen.getByText('logs')).toBeInTheDocument()
+    expect(screen.getByText(/42 dòng/)).toBeInTheDocument()
+    expect(screen.getByText(/150 dòng/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Sao lưu ngay/i })).toBeInTheDocument()
+  })
+
+  it('shows read-only notice and hides backup creation for non-admin', () => {
+    vi.mocked(runtimeAdminHooks.useRuntimeDatabase).mockReturnValue({
+      data: {
+        exists: true,
+        fileName: 'runtime.db',
+        sizeBytes: 1024,
+        walSizeBytes: 0,
+        schemaVersion: 1,
+        createdAt: '2026-11-05T00:00:00Z',
+        tables: [{ name: 'orders', rowCount: 10 }],
+        backups: [],
+      },
+      isPending: false,
+      isError: false,
+    } as never)
+
     renderWithProviders(<ProjectRuntimeAccessPanel projectId="project" canManage={false} />)
-    expect(screen.getAllByRole('tab')).toHaveLength(3)
-    expect(screen.getByTestId('roles')).toBeInTheDocument()
-    expect(screen.queryByTestId('users')).not.toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent(/Chỉ quản trị dự án/)
+    expect(screen.queryByRole('button', { name: /Sao lưu ngay/i })).not.toBeInTheDocument()
   })
 })

@@ -8,7 +8,6 @@ import type { ProjectPackage } from './package.types';
 import type { ImportWarning } from './project-import-remap';
 import { checksum } from '../hmi/hmi-errors';
 import { meshFormatOf, MESH_FORMATS } from '../hmi/model-files';
-import { DEFAULT_RUNTIME_ROLES } from '../runtime/runtime.constants';
 import { packageError } from './package-zip';
 
 /** What the import writes: the remapped package and the files already stored. */
@@ -24,7 +23,7 @@ export interface ImportWriteContext {
   warnings: ImportWarning[];
 }
 
-/** Project, owner membership, languages, runtime roles, code assets and components. */
+/** Project, owner membership, languages, code assets and components. */
 export async function writeImportedProject(
   tx: Prisma.TransactionClient,
   ctx: ImportWriteContext,
@@ -42,9 +41,6 @@ export async function writeImportedProject(
       screenHeight: data.project.screenHeight,
       screenTheme: data.project.screenTheme ?? 'light',
       screenBackground: data.project.screenBackground?.trim() || null,
-      // Runtime accounts are never imported: no registration until an admin changes it.
-      runtimeAuthMode: 'PROJECT',
-      runtimeAllowRegister: false,
     },
   });
   await tx.projectMember.create({
@@ -62,32 +58,6 @@ export async function writeImportedProject(
       isDefault: hasDefault ? language.isDefault : index === 0,
     })),
   });
-  if (remapped.runtimeRoles.length) {
-    await tx.projectRuntimeRole.createMany({
-      data: remapped.runtimeRoles.map((role) => ({
-        id: role.id,
-        projectId,
-        code: role.code,
-        name: role.name,
-        description: role.description,
-        permissions: role.permissions,
-        isSystem: DEFAULT_RUNTIME_ROLES.some((item) => item.code === role.code),
-        sortOrder: role.sortOrder,
-      })),
-    });
-    if (remapped.defaultRoleId)
-      await tx.project.update({
-        where: { id: projectId },
-        data: { runtimeDefaultRoleId: remapped.defaultRoleId },
-      });
-  } else {
-    await tx.projectRuntimeRole.createMany({
-      data: DEFAULT_RUNTIME_ROLES.map((role) => ({
-        projectId,
-        ...role,
-      })),
-    });
-  }
   if (remapped.codeAssets.length)
     await tx.projectCodeAsset.createMany({
       data: remapped.codeAssets.map((asset) => ({
@@ -177,18 +147,6 @@ export async function writeImportedTagsAndScreens(
       config: (screen.config ?? {}) as Prisma.InputJsonValue,
     })),
   });
-  if (remapped.loginScreenId)
-    await tx.project.update({
-      where: { id: projectId },
-      data: { runtimeLoginScreenId: remapped.loginScreenId },
-    });
-  // Startup screens of roles once the screens exist.
-  for (const role of remapped.runtimeRoles)
-    if (role.startupScreenId)
-      await tx.projectRuntimeRole.update({
-        where: { id: role.id },
-        data: { startupScreenId: role.startupScreenId },
-      });
 }
 
 /** Library assets of the files written before the transaction. */

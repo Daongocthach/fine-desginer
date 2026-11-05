@@ -1,3 +1,4 @@
+import { withoutRuntimeAuth } from '../../hmi-core/runtime-retired';
 import {
   BadRequestException,
   Injectable,
@@ -36,11 +37,13 @@ export class EventHandlersService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Screen handlers of the project; `screenId` narrows to one screen. */
-  list(projectId: string, screenId?: string) {
-    return this.prisma.eventHandler.findMany({
-      where: { projectId, screenId: screenId ?? { not: null } },
-      orderBy: ORDER,
-    });
+  async list(projectId: string, screenId?: string) {
+    return withoutRuntimeAuth(
+      await this.prisma.eventHandler.findMany({
+        where: { projectId, screenId: screenId ?? { not: null } },
+        orderBy: ORDER,
+      }),
+    );
   }
 
   async create(projectId: string, dto: CreateEventHandlerDto) {

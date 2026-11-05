@@ -32,7 +32,6 @@ vi.mock('./text-template/TextTemplateField', () => ({
 }))
 vi.mock('./DataBindingPanel', () => ({ DataBindingPanel: () => <div>binding-panel</div> }))
 vi.mock('./TagTableEditor', () => ({ TagTableEditor: () => <div>tag-table-editor</div> }))
-vi.mock('./WidgetAccessSection', () => ({ WidgetAccessSection: () => <div>access-panel</div> }))
 vi.mock('./WidgetActionsPanel', () => ({
   WidgetActionsPanel: ({ onChange }: { onChange: (actions: WidgetAction[]) => void }) => (
     <button type="button" onClick={() => onChange([{ event: 'click', action: 'close-popup' }])}>
@@ -315,7 +314,6 @@ describe('WidgetPropertyPanel — Operation', () => {
     renderPanel('operation', makeWidget(), 'p1')
     expect(screen.getByText('binding-panel')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Sự kiện' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Quyền truy cập' })).toBeInTheDocument()
     expect(screen.getByText('text-template-field:w')).toBeInTheDocument()
   })
 
@@ -351,13 +349,6 @@ describe('WidgetPropertyPanel — Operation', () => {
     const behaviour = screen.getByRole('group', { name: 'Hành vi' })
     fireEvent.click(within(behaviour).getByRole('switch', { name: 'Nhấp nền tối để đóng' }))
     expect(onConfigChange).toHaveBeenCalledWith({ closeOnBackdrop: false })
-  })
-
-  it('allows toggling roles and resetting all roles', () => {
-    const { onConfigChange } = renderPanel('operation', makeWidget(), 'p1')
-    const allRolesBtn = screen.getByRole('button', { name: /Mọi role/ })
-    fireEvent.click(allRolesBtn)
-    expect(onConfigChange).toHaveBeenCalled()
   })
 })
 

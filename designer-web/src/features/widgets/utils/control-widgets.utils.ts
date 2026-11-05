@@ -1,7 +1,6 @@
 import type { CSSProperties, KeyboardEvent } from 'react'
 import { cn } from '@/utils/cn'
 import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../constants/runtime-controls.constants'
-import { AUTH_FIELDS, type AuthField } from '../constants/runtime-auth.constants'
 import type { DesignerWidget } from '../types'
 import { basicFontStyle, formatWidgetNumber, widgetText as text } from './widget-values.utils'
 
@@ -70,21 +69,6 @@ export function finiteOrUndefined(value: unknown): number | undefined {
 /** Value of an operator input: the widget's decimals when set, else the number as typed (no default rounding). */
 export function inputNumber(value: number, decimals: unknown) {
   return typeof decimals === 'number' ? formatWidgetNumber(value, decimals) : String(value)
-}
-
-export function isAuthField(value: unknown): value is AuthField {
-  return (AUTH_FIELDS as readonly unknown[]).includes(value)
-}
-
-/** `autocomplete` hint of a sign-in/registration field. */
-export function authFieldAutoComplete(field: AuthField, secret: boolean): string {
-  return field === 'employeeCode'
-    ? 'username'
-    : field === 'password'
-      ? 'current-password'
-      : secret
-        ? 'new-password'
-        : 'off'
 }
 
 /** `maxLength` of a text field: a positive `config.maxLength`, else none. */

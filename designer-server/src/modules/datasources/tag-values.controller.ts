@@ -73,7 +73,7 @@ export class ProjectTagValuesController {
   // Writes reach real equipment: EDIT permission, a writable tag and the
   // designer connection rule are all required. Designer writes are always the
   // designer consumer: runtime writes go through /runtime/:projectId, where the
-  // runtime role and the write limits apply.
+  // active release and the write limits apply.
   @Post('write')
   @HttpCode(HttpStatus.OK)
   @ProjectAccess(ProjectPermission.EDIT, 'project')

@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -10,7 +9,6 @@ import {
   Post,
   Put,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -18,12 +16,7 @@ import { ProjectAccess } from '../../common/decorators/project-access.decorator'
 import { Public } from '../../common/decorators/public.decorator';
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
-import { RuntimeAccessService } from '../runtime/runtime-access.service';
-import {
-  CurrentRuntimeViewer,
-  RuntimeViewerGuard,
-} from '../runtime/runtime-viewer.guard';
-import type { RuntimeViewer } from '../runtime/runtime-viewer.interface';
+import { RuntimePublicationService } from '../runtime/runtime-publication.service';
 import { AlarmsService } from './alarms.service';
 import {
   AckAlarmsDto,
@@ -110,16 +103,14 @@ export class MonitoringController {
   }
 }
 
-/** Alarms and history for the runtime page (roles that see an alarm list read, roles with `alarms.ack` acknowledge). */
+/** Public alarms and history of a published project. */
 @ApiTags('Runtime')
-@ApiBearerAuth()
 @Public()
-@UseGuards(RuntimeViewerGuard)
 @Controller('runtime/:projectId')
 export class RuntimeMonitoringController {
   constructor(
     private readonly alarms: AlarmsService,
-    private readonly access: RuntimeAccessService,
+    private readonly access: RuntimePublicationService,
   ) {}
 
   @Get('alarms')
@@ -127,50 +118,38 @@ export class RuntimeMonitoringController {
     summary: 'Active alarms or alarm history of the running project',
   })
   async events(
-    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Query() query: AlarmEventsQueryDto,
   ) {
-    await this.assertShowsAlarms(viewer);
-    return this.alarms.events(viewer.projectId, query);
+    await this.access.assertPublished(projectId);
+    return this.alarms.events(projectId, query);
   }
 
   @Post('alarms/ack')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Acknowledges alarm events (roles with alarms.ack)',
+    summary: 'Acknowledges alarm events (any published runtime)',
   })
   async acknowledge(
-    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() dto: AckAlarmsDto,
   ) {
-    if (!viewer.permissions.includes('alarms.ack'))
-      throw new ForbiddenException('Your role cannot acknowledge alarms');
-    await this.assertShowsAlarms(viewer);
-    return this.alarms.acknowledge(viewer.projectId, dto.eventIds, {
-      id: viewer.userId,
-      name: this.viewerName(viewer),
+    await this.access.assertPublished(projectId);
+    return this.alarms.acknowledge(projectId, dto.eventIds, {
+      name: 'runtime',
     });
   }
 
   @Get('tag-history')
   @ApiOperation({
-    summary: 'Historian samples of the tags the viewer may read',
+    summary: 'Historian samples of the project tags',
   })
   async history(
-    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Query() query: TagHistoryQueryDto,
   ) {
-    const tagIds = await this.access.readableTagIds(viewer, query.tagIds);
-    return this.alarms.history(viewer.projectId, { ...query, tagIds });
-  }
-
-  /** Alarm events are read only by roles that see an alarm list of the alarm engine. */
-  private async assertShowsAlarms(viewer: RuntimeViewer) {
-    if (!(await this.access.showsAlarms(viewer)))
-      throw new ForbiddenException('Your role cannot view alarms');
-  }
-
-  private viewerName(viewer: RuntimeViewer): string {
-    return viewer.employeeCode ?? 'anonymous';
+    await this.access.assertPublished(projectId);
+    const tagIds = query.tagIds;
+    return this.alarms.history(projectId, { ...query, tagIds });
   }
 }

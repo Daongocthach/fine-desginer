@@ -5,10 +5,9 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { serverPath } from '../release-packages/release-storage';
-import { runtimeSchemaName } from './runtime-schema';
 import { migrateSqlite } from './runtime-sqlite.schema';
 
-/** Lazy per-project SQLite connections and locks, shared by accounts, migration and backups. */
+/** Lazy per-project SQLite connections and locks, shared by runtime data and backups. */
 @Injectable()
 export class RuntimeStoreService implements OnApplicationShutdown {
   readonly root: string;
@@ -24,7 +23,12 @@ export class RuntimeStoreService implements OnApplicationShutdown {
   }
 
   projectDir(projectId: string): string {
-    runtimeSchemaName(projectId); // Validated UUID, never a client-supplied path.
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        projectId,
+      )
+    )
+      throw new Error('Invalid project id');
     return join(this.root, projectId.toLowerCase());
   }
 
@@ -36,7 +40,7 @@ export class RuntimeStoreService implements OnApplicationShutdown {
     return existsSync(this.file(projectId));
   }
 
-  /** Hold this lock across async work to prevent interleaving a refresh-token transaction. */
+  /** Hold this lock across async work to serialize database access and backup operations. */
   async acquire(projectId: string): Promise<() => void> {
     const key = this.projectDir(projectId);
     const previous = this.queues.get(key) ?? Promise.resolve();

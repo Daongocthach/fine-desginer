@@ -6,43 +6,26 @@ import {
   Param,
   ParseUUIDPipe,
   Query,
-  UseGuards,
 } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiQuery,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator';
 import { PrismaService } from '../../database/prisma.service';
 import { RuntimeTagListQueryDto } from './dto/runtime-tag-list.dto';
-import { RuntimeAccessService } from './runtime-access.service';
-import {
-  CurrentRuntimeViewer,
-  RuntimeViewerGuard,
-} from './runtime-viewer.guard';
-import type { RuntimeViewer } from './runtime-viewer.interface';
+import { RuntimePublicationService } from './runtime-publication.service';
 
-/**
- * Data of a published project for the runtime page. Accepts a runtime token of
- * the project, or none (PUBLIC projects).
- */
+/** Anonymous access to the entire published project. */
 @ApiTags('Runtime')
-@ApiBearerAuth()
 @Public()
-@UseGuards(RuntimeViewerGuard)
 @Controller('runtime/:projectId')
 export class RuntimeController {
   constructor(
-    private readonly access: RuntimeAccessService,
+    private readonly access: RuntimePublicationService,
     private readonly prisma: PrismaService,
   ) {}
 
   @Get('publication')
   @ApiOperation({
-    summary:
-      "Active release, without the screens and widgets the viewer's role may not see",
+    summary: 'Active release, including every screen and widget',
   })
   @ApiQuery({
     name: 'releaseId',
@@ -51,11 +34,11 @@ export class RuntimeController {
       'Release the Runtime build belongs to; 409 RELEASE_OUTDATED when another release is active',
   })
   publication(
-    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Query('releaseId', new ParseUUIDPipe({ optional: true }))
     releaseId?: string,
   ) {
-    return this.access.publication(viewer, releaseId);
+    return this.access.publication(projectId, releaseId);
   }
 
   @Get('tags/page')
@@ -65,10 +48,10 @@ export class RuntimeController {
       'One page of the tags a tag list table (TAG_TABLE, rowSource "tags") of the active release shows',
   })
   tagPage(
-    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Query() query: RuntimeTagListQueryDto,
   ) {
-    return this.access.tagListPage(viewer, query);
+    return this.access.tagListPage(projectId, query);
   }
 
   @Get('data-tables/:widgetId')
@@ -78,10 +61,10 @@ export class RuntimeController {
       'Rows of a DATA_TABLE widget of the active release (query and connection come from the release)',
   })
   dataTable(
-    @CurrentRuntimeViewer() viewer: RuntimeViewer,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Param('widgetId', ParseUUIDPipe) widgetId: string,
   ) {
-    return this.access.dataTable(viewer, widgetId);
+    return this.access.dataTable(projectId, widgetId);
   }
 
   @Get('state')
@@ -89,9 +72,10 @@ export class RuntimeController {
   @ApiOperation({
     summary: 'Running state of the project (polled by the runtime page)',
   })
-  async state(@CurrentRuntimeViewer() viewer: RuntimeViewer) {
+  async state(@Param('projectId', ParseUUIDPipe) projectId: string) {
+    await this.access.assertPublished(projectId);
     const project = await this.prisma.project.findUnique({
-      where: { id: viewer.projectId },
+      where: { id: projectId },
       select: {
         id: true,
         name: true,

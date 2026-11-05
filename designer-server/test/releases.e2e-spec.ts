@@ -89,14 +89,6 @@ maybe('Release builds, runtime serving, export and import (e2e, real database)',
     const res = await http().post('/api/auth/login').set('Origin', origin).send({ username, password: PASSWORD }).expect(200);
     return res.body.accessToken as string;
   }
-  /** Runtime token of a new OPERATOR account of the project (designer tokens do not open the runtime). */
-  async function runtimeToken(projectId = ids.project) {
-    const roles = (await as('admin', http().get(`/api/projects/${projectId}/runtime/roles`)).expect(200)).body as Array<{ id: string; code: string }>;
-    const employeeCode = `OP-${suffix}`;
-    await as('admin', http().post(`/api/projects/${projectId}/runtime/users`).send({ employeeCode, password: PASSWORD, roleId: roles.find((role) => role.code === 'OPERATOR')!.id })).expect(201);
-    const res = await http().post(`/api/runtime/${projectId}/auth/login`).set('Origin', origin).send({ employeeCode, password: PASSWORD }).expect(200);
-    return res.body.accessToken as string;
-  }
   /** Runs queued builds like the worker does (claim + run), in order. */
   async function drain() {
     for (let id = await worker.claim(); id; id = await worker.claim()) await worker.run(id);
@@ -299,17 +291,15 @@ maybe('Release builds, runtime serving, export and import (e2e, real database)',
 
   it('tells clients of an older release to reload and refuses their tag writes', async () => {
     const outdated = releases[releases.length - 1];
-    const token = await runtimeToken();
-    const asRuntime = (req: request.Test) => req.set('Authorization', `Bearer ${token}`);
-    // Designer accounts do not open the runtime.
-    await as('admin', http().get(`/api/runtime/${ids.project}/publication`)).expect(401);
-    const res = await asRuntime(http().get(`/api/runtime/${ids.project}/publication`).query({ releaseId: outdated })).expect(409);
+    // Runtime publication is public, regardless of any Designer session.
+    await as('admin', http().get(`/api/runtime/${ids.project}/publication`)).expect(200);
+    const res = await http().get(`/api/runtime/${ids.project}/publication`).query({ releaseId: outdated }).expect(409);
     expect(res.body.message).toMatchObject({ code: 'RELEASE_OUTDATED', activeReleaseId: releases[0] });
-    const ok = await asRuntime(http().get(`/api/runtime/${ids.project}/publication`).query({ releaseId: releases[0] })).expect(200);
+    const ok = await http().get(`/api/runtime/${ids.project}/publication`).query({ releaseId: releases[0] }).expect(200);
     expect(ok.body.id).toBe(releases[0]);
     expect(ok.body.packageData).toBeUndefined();
     expect(ok.body.snapshot.runtimeAccess).toBeUndefined();
-    const write = await asRuntime(http().post(`/api/runtime/${ids.project}/tag-values/write`).send({ tagId: ids.tag, value: true, releaseId: outdated })).expect(409);
+    const write = await http().post(`/api/runtime/${ids.project}/tag-values/write`).send({ tagId: ids.tag, value: true, releaseId: outdated }).expect(409);
     expect(write.body.message).toMatchObject({ code: 'RELEASE_OUTDATED' });
   });
 
@@ -393,7 +383,7 @@ maybe('Release builds, runtime serving, export and import (e2e, real database)',
       where: { id: ids.imported },
       include: { screens: { include: { document: true } }, tags: true, assets: true, members: true, publications: true },
     });
-    expect(project).toMatchObject({ status: 'STOPPED', activePublicationId: null, runtimeAuthMode: 'PROJECT', runtimeAllowRegister: false, ownerId: ids.admin });
+    expect(project).toMatchObject({ status: 'STOPPED', activePublicationId: null, ownerId: ids.admin });
     expect(project.publications).toHaveLength(0);
     // Its own runtime schema, without accounts (runtime accounts are never imported).
     const accounts = await prisma.$queryRawUnsafe<Array<{ count: bigint }>>(`SELECT count(*) AS count FROM "proj_${project.id.replace(/-/g, '')}"."users"`);

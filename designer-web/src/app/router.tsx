@@ -93,8 +93,7 @@ export const router = createBrowserRouter([
           { path: ROUTES.profile, element: lazyRoute(profilePage, {}) },
         ],
       },
-      // The runtime page decides access itself from the project's runtime rules
-      // (the project's runtime accounts, or public); designer accounts never open it.
+      // The published runtime is public: no sign-in, every screen and widget is shown.
       { path: ROUTE_PATTERNS.runtime, element: lazyRoute(runtimePage, {}) },
       { path: ROUTE_PATTERNS.runtimeScreen, element: lazyRoute(runtimePage, {}) },
       { path: '*', element: lazyRoute(notFoundPage, {}) },

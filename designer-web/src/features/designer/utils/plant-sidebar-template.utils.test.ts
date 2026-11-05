@@ -31,12 +31,12 @@ describe('plant sidebar dark template', () => {
 
   it('keeps the footer inside the sidebar and uses a local logo asset', () => {
     const { widgets } = buildLayoutTemplate('plantSidebarDark', i18n.t, { width: 1680, height: 945 })
-    const footer = widgets.find((widget) => widget.name === 'Sample account and connections')!
+    const footer = widgets.find((widget) => widget.name === 'Sample connections')!
     expect(footer.y + footer.height).toBe(933)
     expect(widgets.find((widget) => widget.name === 'Finepro logo')?.config.src).toBe(
       '/images/finepro-automation-logo-dark.png',
     )
-    expect(widgets.find((widget) => widget.name === 'Sign out placeholder')?.actions).toEqual([])
+    expect(widgets.find((widget) => widget.name === 'Sign out placeholder')).toBeUndefined()
   })
 })
 

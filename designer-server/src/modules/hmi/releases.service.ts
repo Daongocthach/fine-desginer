@@ -1,3 +1,4 @@
+import { withoutRuntimeAuth } from '../../hmi-core/runtime-retired';
 import {
   BadRequestException,
   ConflictException,
@@ -27,7 +28,6 @@ import { DocumentsService } from './documents.service';
 import { invalid } from './hmi-errors';
 import { ReleaseBuildSignal } from './release-build-signal';
 import { collectPackageData } from './release-package-data';
-import { allowedRoleIds } from '../runtime/widget-access';
 import { releaseHandlerIssues } from './release-code-assets';
 import { buildReleaseSnapshot } from './release-snapshot';
 export type { ReleaseSnapshotV2 } from './release-snapshot';
@@ -126,6 +126,7 @@ export class ReleasesService {
             },
           },
         });
+        project.eventHandlers = withoutRuntimeAuth(project.eventHandlers);
         const startup = project.screens.find((screen) => screen.isStartup);
         if (!startup)
           throw new BadRequestException(
@@ -134,9 +135,9 @@ export class ReleasesService {
 
         const documents: Record<string, ScreenDocument> = {};
         for (const screen of project.screens)
-          documents[screen.id] = (
-            await this.documents.load(screen.id, tx)
-          ).document;
+          documents[screen.id] = withoutRuntimeAuth(
+            (await this.documents.load(screen.id, tx)).document,
+          );
 
         // Draft components used by documents: publish them first (if allowed) or refuse.
         const refs = Object.values(documents).flatMap(
@@ -209,16 +210,6 @@ export class ReleasesService {
             project.screens,
           ),
         );
-        // Viewers who may not open a screen are sent to the sign-in screen: it must be open to everyone.
-        const loginScreen = project.screens.find(
-          (screen) => screen.id === project.runtimeLoginScreenId,
-        );
-        if (loginScreen && allowedRoleIds(loginScreen.config) !== undefined)
-          issues.push({
-            path: 'runtimeAccess.loginScreenId',
-            message: `Sign-in screen "${loginScreen.name}" must be open to every role`,
-            severity: 'error',
-          });
         const handlerReferences = actionTagReferences(project.eventHandlers);
         handlerReferences.writableTagIds.forEach((id) => writable.add(id));
         if (issues.length)
@@ -460,6 +451,7 @@ export class ReleasesService {
     projectId: string,
     snapshot: Prisma.JsonValue,
   ): Promise<Prisma.JsonValue> {
+    snapshot = withoutRuntimeAuth(snapshot);
     const value = snapshot as {
       screens?: Array<Record<string, unknown>>;
     } | null;

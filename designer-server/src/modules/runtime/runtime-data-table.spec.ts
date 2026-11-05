@@ -5,9 +5,8 @@ import type {
   DatabaseQueryService,
 } from '../database-connections/query/database-query.service';
 import type { ReleasesService } from '../hmi/releases.service';
-import { RuntimeAccessService } from './runtime-access.service';
-import type { RuntimeViewer } from './runtime-viewer.interface';
-import { dataTableScope } from './widget-access';
+import { RuntimePublicationService } from './runtime-publication.service';
+import { dataTableScope } from './published-widget-data';
 
 const PROJECT = '00000000-0000-4000-8000-000000000001';
 const CONNECTION = '00000000-0000-4000-8000-0000000000c1';
@@ -64,16 +63,13 @@ function setup(release = { id: 'release', snapshot }) {
   } as unknown as ReleasesService;
   const executeForRuntime = jest.fn().mockResolvedValue(outcome);
   const queries = { executeForRuntime } as unknown as DatabaseQueryService;
-  const access = new RuntimeAccessService(
+  const access = new RuntimePublicationService(
     releases,
     {} as PrismaService,
     queries,
   );
   return { access, executeForRuntime, releases };
 }
-
-const viewer = (roleId: string | null) =>
-  ({ projectId: PROJECT, roleId, role: null }) as unknown as RuntimeViewer;
 
 describe('dataTableScope', () => {
   it('reads the connection and query of a DATA_TABLE only', () => {
@@ -108,12 +104,12 @@ describe('dataTableScope', () => {
   });
 });
 
-describe('RuntimeAccessService.dataTable', () => {
+describe('RuntimePublicationService.dataTable', () => {
   afterEach(() => jest.useRealTimers());
 
   it('runs the query stored in the release and never returns the database message', async () => {
     const { access, executeForRuntime } = setup();
-    const result = await access.dataTable(viewer(null), TABLE);
+    const result = await access.dataTable(PROJECT, TABLE);
     expect(executeForRuntime).toHaveBeenCalledWith({
       projectId: PROJECT,
       connectionId: CONNECTION,
@@ -127,17 +123,14 @@ describe('RuntimeAccessService.dataTable', () => {
     expect(result.fetchedAt).toEqual(expect.any(String));
   });
 
-  it('hides tables the role may not see and unknown widgets', async () => {
+  it('exposes legacy role-restricted tables, but rejects widgets outside the publication', async () => {
     const { access, executeForRuntime } = setup();
-    await expect(
-      access.dataTable(viewer(null), HIDDEN_TABLE),
-    ).rejects.toBeInstanceOf(NotFoundException);
-    await expect(
-      access.dataTable(viewer(null), '00000000-0000-4000-8000-0000000000ff'),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(access.dataTable(PROJECT, 'unknown')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
     expect(executeForRuntime).not.toHaveBeenCalled();
     await expect(
-      access.dataTable(viewer(OPERATOR), HIDDEN_TABLE),
+      access.dataTable(PROJECT, HIDDEN_TABLE),
     ).resolves.toMatchObject({ success: true });
   });
 
@@ -145,16 +138,16 @@ describe('RuntimeAccessService.dataTable', () => {
     jest.useFakeTimers({ now: 1_000_000 });
     const { access, executeForRuntime } = setup();
     await Promise.all([
-      access.dataTable(viewer(null), TABLE),
-      access.dataTable(viewer(null), TABLE),
-      access.dataTable(viewer(OPERATOR), TABLE),
+      access.dataTable(PROJECT, TABLE),
+      access.dataTable(PROJECT, TABLE),
+      access.dataTable(PROJECT, TABLE),
     ]);
     expect(executeForRuntime).toHaveBeenCalledTimes(1);
     jest.setSystemTime(1_000_000 + 4_000);
-    await access.dataTable(viewer(null), TABLE);
+    await access.dataTable(PROJECT, TABLE);
     expect(executeForRuntime).toHaveBeenCalledTimes(1);
     jest.setSystemTime(1_000_000 + 6_000);
-    await access.dataTable(viewer(null), TABLE);
+    await access.dataTable(PROJECT, TABLE);
     expect(executeForRuntime).toHaveBeenCalledTimes(2);
   });
 
@@ -168,10 +161,10 @@ describe('RuntimeAccessService.dataTable', () => {
     const flush = async () => {
       for (let i = 0; i < 10; i++) await Promise.resolve();
     };
-    const first = access.dataTable(viewer(null), TABLE);
+    const first = access.dataTable(PROJECT, TABLE);
     await flush();
     jest.setSystemTime(1_000_000 + 5_001);
-    const second = access.dataTable(viewer(null), TABLE);
+    const second = access.dataTable(PROJECT, TABLE);
     await flush();
     expect(executeForRuntime).toHaveBeenCalledTimes(1);
 
@@ -179,10 +172,10 @@ describe('RuntimeAccessService.dataTable', () => {
     resolve(outcome);
     await Promise.all([first, second]);
     jest.setSystemTime(1_000_000 + 12_000);
-    await access.dataTable(viewer(null), TABLE);
+    await access.dataTable(PROJECT, TABLE);
     expect(executeForRuntime).toHaveBeenCalledTimes(1);
     jest.setSystemTime(1_000_000 + 13_001);
-    await access.dataTable(viewer(null), TABLE);
+    await access.dataTable(PROJECT, TABLE);
     expect(executeForRuntime).toHaveBeenCalledTimes(2);
   });
 
@@ -191,10 +184,10 @@ describe('RuntimeAccessService.dataTable', () => {
     executeForRuntime.mockRejectedValueOnce(
       new Error('credentials unavailable'),
     );
-    await expect(access.dataTable(viewer(null), TABLE)).rejects.toThrow(
+    await expect(access.dataTable(PROJECT, TABLE)).rejects.toThrow(
       'credentials unavailable',
     );
-    await expect(access.dataTable(viewer(null), TABLE)).resolves.toMatchObject({
+    await expect(access.dataTable(PROJECT, TABLE)).resolves.toMatchObject({
       success: true,
     });
     expect(executeForRuntime).toHaveBeenCalledTimes(2);

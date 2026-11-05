@@ -24,7 +24,6 @@ export type ProjectChangeScope =
   | 'code'
   | 'localization'
   | 'members'
-  | 'runtime'
   | 'database-connections'
   | 'library'
   | 'widgets'
@@ -63,7 +62,6 @@ const ROUTE_SCOPES: Array<[RegExp, ProjectChangeScope]> = [
   [/^\/projects\/:projectId\/code(\/:id)?$/, 'code'],
   [/^\/projects\/:projectId\/(languages|translations)(\/ai)?$/, 'localization'],
   [/^\/projects\/:projectId\/members(\/:memberId)?$/, 'members'],
-  [/^\/projects\/:projectId\/runtime\//, 'runtime'],
   [
     /^\/projects\/:projectId\/database-connections(\/:connectionId)?$/,
     'database-connections',

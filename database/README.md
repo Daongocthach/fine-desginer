@@ -83,7 +83,7 @@ Danh mục SQL hiện có:
 
 ## Các nhóm dữ liệu
 
-Tài khoản designer và RBAC; project/member; datasource/tag theo project; screen/widget/binding/action; ScreenDocument/component versions; localization/code/symbol/assets; publication/release build; hội thoại AI; token truy cập cá nhân (MCP); Từ điển dự án; event handler; role runtime và quyền; database connection ngoài; cảnh báo (`tag_alarms`, `alarm_events`), historian (`tag_samples`) và audit log (`audit_logs`). Tài khoản runtime, refresh token và lịch sử đăng nhập không nằm trong `public` mà ở schema riêng `proj_<id>` của từng project (xem [schema reference](docs/database-schema.md)); backup bằng `pg_dump` cả database đã bao gồm các schema này. Bảng cũ `project_runtime_users`, `project_runtime_sessions`, `project_runtime_refresh_tokens` vẫn còn trong `public` sau 042 (không dùng, giữ để quay lại phiên bản trước; dữ liệu đã chép sang `proj_<id>`); không đưa `password_hash`/`token_hash` của chúng vào báo cáo. Giá trị hiện tại của biến nội bộ nằm trong `internal_variable_values` (từ 044), nên được backup cùng database.
+Tài khoản Designer và RBAC; project/member; datasource/tag; screen/widget/document/component; localization/code/assets; publication/release; AI; database connection; alarm/historian/audit. Migration 050 loại bỏ runtime role và cột xác thực runtime; mọi published runtime dùng công khai. SQLite riêng `<RUNTIME_DATA_DIR>/<projectId>/runtime.db` được tạo lười, không bảng mặc định. File legacy giữ dữ liệu; cần backup SQLite riêng ngoài PostgreSQL (xem [schema reference](docs/database-schema.md)). Giá trị biến nội bộ vẫn nằm trong `internal_variable_values` ở PostgreSQL.
 
 [Schema reference](docs/database-schema.md) liệt kê tất cả model/field/index hiện tại; [ERD](docs/erd.md) liệt kê quan hệ và cascade. Không coi các bảng widget là nơi duy nhất lưu bản thiết kế: `/design` đồng bộ sang document, `/document` cập nhật projection theo đường riêng.
 
@@ -109,7 +109,7 @@ Không chọn password_hash, token_hash, encrypted_password hoặc config chứa
 
 ## Sao lưu
 
-Cần lưu PostgreSQL cùng uploads và release storage để khôi phục thiết kế/media/runtime đầy đủ. Khóa mã hóa database connections là thành phần riêng cần giữ ổn định. Thực hành restore ở local/test; không reset database đang dùng để thử migration.
+Cần lưu PostgreSQL, thư mục runtime SQLite, uploads và release storage để khôi phục thiết kế/media/runtime đầy đủ. Khóa mã hóa database connections là thành phần riêng cần giữ ổn định. Thực hành restore ở local/test; không reset database đang dùng để thử migration.
 
 Migration `037_retire_equipment_widgets.sql` chuyển 10 widget thiết bị cũ sang
 `ICON`, giữ widget/binding/action/bản dịch và cập nhật document/symbol. Xem

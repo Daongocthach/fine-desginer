@@ -1,6 +1,6 @@
 # FINE Designer Server
 
-Backend NestJS 11 + TypeScript 5.9 + Prisma 6 + PostgreSQL. Cung cấp API designer, tài khoản/phiên runtime riêng theo dự án, OPC UA, Modbus TCP (đọc/ghi), biến nội bộ, WebSocket, screen document, component library, cảnh báo/historian/audit log, kết nối database ngoài, trợ lý Designer, endpoint MCP và worker build release.
+Backend NestJS 11 + TypeScript 5.9 + Prisma 6 + PostgreSQL. Cung cấp API designer, runtime công khai và SQLite riêng theo dự án, OPC UA, Modbus TCP (đọc/ghi), biến nội bộ, WebSocket, screen document, component library, cảnh báo/historian/audit log, kết nối database ngoài, trợ lý Designer, endpoint MCP và worker build release.
 
 ## Chạy local
 
@@ -34,7 +34,7 @@ main.ts → /api + CORS + cookie parser + ValidationPipe + exception filter
   → controller/DTO → service → Prisma/PostgreSQL hoặc adapter dịch vụ
 ```
 
-Bốn guard được đăng ký toàn cục trong `src/app.module.ts`; endpoint public/runtime có cơ chế xác thực riêng. DTO dùng whitelist, forbidNonWhitelisted, transform. Body JSON mặc định 2 MB; một số route được khai báo regex riêng ở `main.ts` dùng 8 MB, không áp dụng cho mọi endpoint.
+Bốn guard được đăng ký toàn cục trong `src/app.module.ts`; endpoint runtime đã publish là public. DTO dùng whitelist, forbidNonWhitelisted, transform. Body JSON mặc định 2 MB; một số route được khai báo regex riêng ở `main.ts` dùng 8 MB, không áp dụng cho mọi endpoint.
 
 | Module                                   | Trách nhiệm                                                                        |
 | ---------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -42,8 +42,8 @@ Bốn guard được đăng ký toàn cục trong `src/app.module.ts`; endpoint 
 | projects, project-members, screens       | Dự án, thành viên, thiết kế, code/symbol/localization qua các controller liên quan |
 | hmi                                      | ScreenDocument, component version, asset, release snapshot                         |
 | release-packages                         | Build, file runtime, export ZIP và import                                          |
-| runtime                                  | Tài khoản/role/session runtime của dự án, chính sách truy cập theo release, API vận hành |
-| runtime-store                            | Schema PostgreSQL riêng mỗi dự án (`proj_<id>`): tạo khi tạo/import, migrate khi khởi động |
+| runtime                                  | Runtime công khai theo release, API vận hành và admin runtime-data |
+| runtime-store                            | SQLite riêng mỗi dự án: tạo lười, không bảng mặc định, giữ dữ liệu legacy |
 | datasources, tags                        | Kết nối OPC UA/Modbus TCP, biến nội bộ (`/projects/:projectId/variables`), tag của dự án và realtime |
 | monitoring                               | Cảnh báo theo tag, historian, ack, retention (`MONITORING_ENABLED`, `*_RETENTION_DAYS`) |
 | audit                                    | Nhật ký audit (`/api/audit-logs`, `/api/projects/:projectId/audit-logs`)            |
@@ -60,7 +60,7 @@ Tra cứu contract cụ thể tại controller + DTO + service và Swagger. [HMI
 
 Access token designer là JWT (mặc định 15 phút). Refresh token ngẫu nhiên nằm trong cookie HttpOnly, database lưu hash SHA-256. Refresh quay vòng token; tái sử dụng token đã dùng thu hồi session. Logout thu hồi session.
 
-Role hệ thống là bảng `roles` + `permissions` + `role_permissions`; quyền dự án là VIEW/EDIT/ADMIN. Role runtime nằm ở `project_runtime_roles` (permission code, màn hình mở đầu); tài khoản, refresh token và lịch sử đăng nhập runtime nằm trong schema riêng của từng dự án `proj_<id>` (RuntimeStore, raw SQL). Tài khoản designer không đăng nhập runtime. Quy tắc truy cập của release active và releaseId được kiểm tra ở server; xem [runtime](../docs/releases-runtime.md).
+Role hệ thống là bảng `roles` + `permissions` + `role_permissions`; quyền Designer trên dự án là VIEW/EDIT/ADMIN. Runtime đã publish không có tài khoản/role/token và không lọc màn hình/widget theo role. SQLite `<RUNTIME_DATA_DIR>/<projectId>/runtime.db` tạo lười, bật WAL và không bảng mặc định (version 2); version 1 giữ bảng và dữ liệu legacy. `/projects/:projectId/runtime-data` vẫn yêu cầu Designer project ADMIN, đọc mọi bảng thực và hỗ trợ backup `VACUUM INTO` (giữ 10). API runtime vẫn kiểm tra release active, project, giới hạn ghi/rate limit và trạng thái RUNNING cho ghi thiết bị.
 
 ## Cấu hình
 
@@ -116,7 +116,7 @@ Simulator tích hợp mặc định: `opc.tcp://127.0.0.1:4840/UA/FineSimulator`
 
 Build runtime trước bằng `npm run build:runtime` trong frontend. Xem [hướng dẫn release/runtime](../docs/releases-runtime.md) để biết trạng thái build, activate, export/import và cấu trúc storage.
 
-Reverse proxy phải chuyển `/api` (gồm WebSocket), `/uploads`, `/runtime/`, `/runtime-releases/`, `/runtime-template/` về backend. `dist/` frontend Designer được phục vụ riêng với SPA fallback. Lưu bền PostgreSQL, upload, release storage và khóa mã hóa; thư mục work dùng cho file tạm.
+Reverse proxy phải chuyển `/api` (gồm WebSocket), `/uploads`, `/runtime/`, `/runtime-releases/`, `/runtime-template/` về backend. `dist/` frontend Designer được phục vụ riêng với SPA fallback. Lưu bền PostgreSQL, upload, runtime SQLite, release storage và khóa mã hóa; thư mục work dùng cho file tạm.
 
 ## Scripts và kiểm tra
 
@@ -137,7 +137,7 @@ Reverse proxy phải chuyển `/api` (gồm WebSocket), `/uploads`, `/runtime/`,
 | `pnpm modbus:simulator`                    | Modbus TCP simulator `127.0.0.1:5020`             |
 | `pnpm migrate:script-actions`              | Script chuyển đổi action; đọc script trước khi chạy |
 
-E2E có ghi dữ liệu chỉ chạy khi bật cờ: `RELEASE_E2E=1` (releases, runtime-accounts; DATABASE_URL localhost có tên database kết thúc `_test`), `HMI_E2E=1` và `DATASOURCES_E2E=1` (DATABASE_URL localhost). E2E dùng storage tạm, tắt Redis, simulator và worker tự động. Không dùng database phát triển có dữ liệu quan trọng.
+E2E có ghi dữ liệu chỉ chạy khi bật cờ: `RELEASE_E2E=1` (releases; DATABASE_URL localhost có tên database kết thúc `_test`), `HMI_E2E=1` và `DATASOURCES_E2E=1` (DATABASE_URL localhost). E2E dùng storage tạm, tắt Redis, simulator và worker tự động. Không dùng database phát triển có dữ liệu quan trọng.
 
 Ví dụ benchmark không cần database/login:
 
@@ -157,6 +157,6 @@ pnpm bench:tag-values --tags=10000 --clients=20 --duration=30 --compare-http
 | OPC UA không kết nối               | Host allowlist, endpoint, security mode, cổng simulator                        |
 | Không tạo/test database connection | Khóa mã hóa, quyền ADMIN của dự án, host/port/TLS                              |
 | Không có giá trị live              | Host allowlist, endpoint, log `TagValueCollector`                              |
-| 401 hoặc cookie không được gửi     | Origin, credentials, Secure/SameSite, loại phiên designer/runtime              |
+| 401 hoặc cookie không được gửi     | Origin, credentials, Secure/SameSite, phiên Designer              |
 
 Database cũ khởi tạo bằng SQL độc lập cần đối chiếu migration history trước khi baseline. Không áp dụng recipe baseline/seed chung cho mọi database; xem [database README](../database/README.md).

@@ -11,18 +11,13 @@ type Db =
   | Prisma.TransactionClient
   | Pick<
       Prisma.TransactionClient,
-      | 'project'
-      | 'tag'
-      | 'datasource'
-      | 'projectRuntimeRole'
-      | 'projectAsset'
-      | 'screen'
+      'project' | 'tag' | 'datasource' | 'projectAsset' | 'screen'
     >;
 
 /**
  * Design data of a release that the runtime never needs but a package needs to
  * be imported again: tags (live configuration at publish time), the names of
- * their connections, runtime roles and asset metadata. No credentials, accounts,
+ * their connections and asset metadata. No credentials, accounts,
  * members or operational history.
  */
 export interface ReleasePackageData {
@@ -31,12 +26,6 @@ export interface ReleasePackageData {
   project: {
     code: string;
     description: string | null;
-    runtime: {
-      authMode: string;
-      allowRegister: boolean;
-      defaultRoleId: string | null;
-      loginScreenId?: string | null;
-    };
   };
   screens: Record<string, { description: string | null }>;
   tags: Array<{
@@ -56,15 +45,6 @@ export interface ReleasePackageData {
     name: string;
     type: string;
     externalId: string;
-  }>;
-  runtimeRoles: Array<{
-    id: string;
-    code: string;
-    name: string;
-    description: string | null;
-    permissions: string[];
-    startupScreenId: string | null;
-    sortOrder: number;
   }>;
   assets: Array<{
     id: string;
@@ -137,16 +117,12 @@ export async function collectPackageData(
   snapshot: unknown,
 ): Promise<ReleasePackageData> {
   const { tagIds, assetIds } = releaseReferences(snapshot);
-  const [project, screens, tags, roles, assets] = await Promise.all([
+  const [project, screens, tags, assets] = await Promise.all([
     db.project.findUniqueOrThrow({
       where: { id: projectId },
       select: {
         code: true,
         description: true,
-        runtimeAuthMode: true,
-        runtimeAllowRegister: true,
-        runtimeDefaultRoleId: true,
-        runtimeLoginScreenId: true,
       },
     }),
     db.screen.findMany({
@@ -159,10 +135,6 @@ export async function collectPackageData(
           orderBy: { name: 'asc' },
         })
       : Promise.resolve([]),
-    db.projectRuntimeRole.findMany({
-      where: { projectId },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-    }),
     assetIds.length
       ? db.projectAsset.findMany({
           where: { projectId, id: { in: assetIds } },
@@ -184,12 +156,6 @@ export async function collectPackageData(
     project: {
       code: project.code,
       description: project.description,
-      runtime: {
-        authMode: project.runtimeAuthMode,
-        allowRegister: project.runtimeAllowRegister,
-        defaultRoleId: project.runtimeDefaultRoleId,
-        loginScreenId: project.runtimeLoginScreenId,
-      },
     },
     screens: Object.fromEntries(
       screens.map((screen) => [screen.id, { description: screen.description }]),
@@ -207,15 +173,6 @@ export async function collectPackageData(
       config: redactDatasourceConfig(tag.config),
     })),
     datasources,
-    runtimeRoles: roles.map((role) => ({
-      id: role.id,
-      code: role.code,
-      name: role.name,
-      description: role.description,
-      permissions: role.permissions,
-      startupScreenId: role.startupScreenId,
-      sortOrder: role.sortOrder,
-    })),
     assets: assets.map((asset) => ({
       id: asset.id,
       name: asset.name,

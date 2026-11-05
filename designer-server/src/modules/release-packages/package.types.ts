@@ -24,7 +24,6 @@ export const PROJECT_FILES = {
   glossary: 'project/glossary.json',
   tags: 'project/tags.json',
   datasources: 'project/datasources.json',
-  runtimeRoles: 'project/runtime-roles.json',
   assets: 'project/assets.json',
   media: 'project/media.json',
 } as const;
@@ -82,13 +81,6 @@ export interface PackageProject {
   screenTheme?: 'light' | 'dark';
   screenBackground?: string | null;
   defaultScreenId: string;
-  /** `authMode` is no longer used; `loginScreenId` is absent in packages built before sign-in screens. */
-  runtime: {
-    authMode: string;
-    allowRegister: boolean;
-    defaultRoleId: string | null;
-    loginScreenId: string | null;
-  };
 }
 
 export interface PackageScreen {
@@ -170,17 +162,6 @@ export interface PackageDatasource {
   externalId: string;
 }
 
-export interface PackageRuntimeRole {
-  id: string;
-  code: string;
-  name: string;
-  description: string | null;
-  /** Runtime permission codes; packages built before permissions only had `canWrite`. */
-  permissions: string[];
-  startupScreenId: string | null;
-  sortOrder: number;
-}
-
 export interface PackageAsset {
   id: string;
   name: string;
@@ -214,7 +195,6 @@ export interface ProjectPackage {
   glossary?: PackageGlossaryTerm[];
   tags: PackageTag[];
   datasources: PackageDatasource[];
-  runtimeRoles: PackageRuntimeRole[];
   assets: PackageAsset[];
   media: PackageMedia[];
 }

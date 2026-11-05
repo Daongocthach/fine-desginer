@@ -3,8 +3,7 @@ import { RuntimeTagValuesController } from './runtime-tag-values.controller';
 import { ProjectTagValuesController } from './tag-values.controller';
 import type { TagValuesService } from './tag-values.service';
 import type { TagWriteService } from './tag-write.service';
-import type { RuntimeAccessService } from '../runtime/runtime-access.service';
-import type { RuntimeViewer } from '../runtime/runtime-viewer.interface';
+import type { RuntimePublicationService } from '../runtime/runtime-publication.service';
 
 describe('getVar endpoints (read a variable by name)', () => {
   const values = { read: jest.fn() };
@@ -42,12 +41,13 @@ describe('getVar endpoints (read a variable by name)', () => {
     const controller = new RuntimeTagValuesController(
       values as unknown as TagValuesService,
       writer as unknown as TagWriteService,
-      {} as RuntimeAccessService,
+      {
+        assertPublished: jest.fn().mockResolvedValue(undefined),
+      } as unknown as RuntimePublicationService,
     );
-    const viewer = { projectId: 'project', canWrite: false } as RuntimeViewer;
     values.read.mockResolvedValue({ values: {} });
     await expect(
-      controller.readVariable(viewer, { name: 'speed' }),
+      controller.readVariable('project', { name: 'speed' }),
     ).resolves.toEqual({ name: 'speed', tagId: 'var-tag', value: null });
     expect(values.read).toHaveBeenCalledWith('project', {
       tagIds: ['var-tag'],
@@ -58,7 +58,7 @@ describe('getVar endpoints (read a variable by name)', () => {
       new NotFoundException('Variable not found'),
     );
     await expect(
-      controller.readVariable(viewer, { name: 'nope' }),
+      controller.readVariable('project', { name: 'nope' }),
     ).rejects.toThrow(NotFoundException);
   });
 });

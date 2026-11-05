@@ -224,7 +224,6 @@ export class ReleaseBuilderService {
       await add(PROJECT_FILES.glossary, json(data.glossary ?? []));
       await add(PROJECT_FILES.tags, json(data.tags));
       await add(PROJECT_FILES.datasources, json(data.datasources));
-      await add(PROJECT_FILES.runtimeRoles, json(data.runtimeRoles));
       await add(PROJECT_FILES.assets, json(data.assets));
       await add(PROJECT_FILES.media, json(data.media));
       for (const file of projectFiles)

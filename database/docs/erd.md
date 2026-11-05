@@ -19,16 +19,15 @@ users ─ auth_sessions ─ refresh_tokens
   │    ├─ component_definitions ─ component_versions
   │    ├─ project_assets / project_code_assets / project_symbols
   │    ├─ project_database_connections
-  │    ├─ project_runtime_roles (startup_screen_id → screens)
   │    ├─ tag_alarms (→ tags) ─ alarm_events
   │    └─ internal_variable_values (→ tags)
   └─ agent_conversations
 
 Không có FK (ghi nhanh / giữ khi xóa): tag_samples (tag_id), audit_logs (project_id, user_id)
 
-Schema riêng của mỗi project (ngoài Prisma, không có FK sang public):
-proj_<id>.users ─ refresh_tokens
-           └─ auth_events
+SQLite riêng mỗi project (ngoài Prisma, không có FK sang public):
+<RUNTIME_DATA_DIR>/<projectId>/runtime.db — tạo lười, không bảng mặc định
+Version 1 legacy: giữ nguyên bảng/dữ liệu; user_version mới = 2
 ```
 
 ## Foreign key
@@ -45,7 +44,6 @@ Mỗi hàng mô tả phía chứa FK → model được tham chiếu. Nullable c
 | `personal_access_tokens`         | `userId` (user)                             | `users` → `id`                            | Không    | Cascade           |
 | `projects`                       | `ownerId` (owner)                           | `users` → `id`                            | Không    | Mặc định Prisma   |
 | `projects`                       | `activePublicationId` (activePublication)   | `project_publications` → `id`             | Có       | SetNull           |
-| `projects`                       | `runtimeDefaultRoleId` (runtimeDefaultRole) | `project_runtime_roles` → `id`            | Có       | SetNull           |
 | `project_publications`           | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 | `project_members`                | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 | `project_members`                | `userId` (user)                             | `users` → `id`                            | Không    | Cascade           |
@@ -76,9 +74,6 @@ Mỗi hàng mô tả phía chứa FK → model được tham chiếu. Nullable c
 | `agent_conversations`            | `screenId` (screen)                         | `screens` → `id`                          | Không    | Cascade           |
 | `agent_conversations`            | `userId` (user)                             | `users` → `id`                            | Không    | Cascade           |
 | `agent_messages`                 | `conversationId` (conversation)             | `agent_conversations` → `id`              | Không    | Cascade           |
-| `project_runtime_roles`          | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
-| `project_runtime_roles`          | `startupScreenId` (startupScreen)           | `screens` → `id`                          | Có       | SetNull           |
-| `projects`                       | `runtimeLoginScreenId` (runtimeLoginScreen) | `screens` → `id`                          | Có       | SetNull           |
 | `project_database_connections`   | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 | `tag_alarms`                     | `projectId` (project)                       | `projects` → `id`                         | Không    | Cascade           |
 | `tag_alarms`                     | `tagId` (tag)                               | `tags` → `id`                             | Không    | Cascade           |

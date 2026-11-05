@@ -3,7 +3,6 @@ import type { WidgetComponentProps } from '../types'
 import { resolveTextStyle, textBoxStyle, type TextStyle } from '../utils/text-style.utils'
 import { useShrinkToFit } from '../hooks/useShrinkToFit'
 import { useWidgetViewer } from '../hooks/useWidgetViewer'
-import { useRuntimeAuth } from '../hooks/useRuntimeAuth'
 import { formatWidgetNumber } from '@/features/widgets/utils/widget-values.utils'
 
 /** The text box drawn by a TEXT widget and by every table cell. */
@@ -53,12 +52,10 @@ export function TextWidget({ widget, value, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const viewerContext = useWidgetViewer()
-  const auth = useRuntimeAuth()
 
   let textContent: string
   if (config.textSource === 'authMessage') {
-    // Outcome of the last sign-in / registration of the screen; empty until there is one.
-    textContent = auth || runtime ? (auth?.message?.text ?? '') : t('widgets.authMessage.placeholder')
+    textContent = ''
   } else if (config.textSource === 'viewer') {
     if (viewerContext) {
       textContent = viewerContext.name || '—'

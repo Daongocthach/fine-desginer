@@ -19,7 +19,6 @@ vi.mock('@/features/runtime/hooks/useRuntimeAdmin', () => ({
   useRuntimeRoles: () => ({ data: [], isLoading: false, isError: false }),
 }))
 vi.mock('./AutoLayoutSection', () => ({ AutoLayoutSection: () => null }))
-vi.mock('./WidgetAccessSection', () => ({ WidgetAccessSection: () => null }))
 vi.mock('@/features/project-code/components/WidgetCodePanel', () => ({ WidgetCodePanel: () => null }))
 vi.mock('./actions/ScreenEventsSection', () => ({ ScreenEventsSection: () => <p>screen events</p> }))
 vi.mock('./DataBindingPanel', () => ({

@@ -31,8 +31,6 @@ import { withoutInvalidScadaBindings } from '../utils/scada-symbol-render.utils'
 import { widgetBlinkPeriod, widgetMotionTransform } from '../utils/widget-motion.utils'
 import { hmiThemeVars } from '../utils/hmi-theme.utils'
 import { getWidgetComponent } from './widget-registry'
-import { AUTH_ACTION_TYPES } from '../constants/runtime-auth.constants'
-import { useRuntimeAuth } from '../hooks/useRuntimeAuth'
 import type { DesignerWidget, TagWriter, TagWriteValue, WidgetComponentProps, WidgetConfig } from '../types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { cn } from '@/utils/cn'
@@ -75,7 +73,6 @@ function WidgetRendererComponent({
   const isGlobalStale = useLiveDataStale()
   const requestWrite = useWidgetWriteGuard()
   const scriptHost = useScriptHost()
-  const auth = useRuntimeAuth()
   // Props a script set (`ctx.widget(...).set`, `ctx.setText`): they win over config and bound values.
   const {
     text: scriptText,
@@ -191,7 +188,6 @@ function WidgetRendererComponent({
     if (type === 'CLOSE_POPUP') return Boolean(onClosePopup)
     if (type === 'WRITE_TAG') return Boolean(target && onWriteTag && !(controlWrites && target === writeTagId))
     if (type === 'RUN_SCRIPT') return Boolean(scriptHost)
-    if ((AUTH_ACTION_TYPES as readonly string[]).includes(type)) return Boolean(auth)
     return false
   })
   const actionEnabled = Boolean(runtime && clickRunnable && effectiveConfig.disabled !== true)

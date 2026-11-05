@@ -84,12 +84,6 @@ function pkg(): ProjectPackage {
       screenWidth: 100,
       screenHeight: 100,
       defaultScreenId: S1,
-      runtime: {
-        authMode: 'PUBLIC',
-        allowRegister: true,
-        defaultRoleId: ROLE,
-        loginScreenId: S1,
-      },
     },
     screens: [
       {
@@ -196,17 +190,6 @@ function pkg(): ProjectPackage {
       { id: DS, name: 'PLC', type: 'OPC_UA', externalId: 'plc' },
       { id: DS2, name: 'Meter', type: 'OPC_UA', externalId: 'meter' },
     ],
-    runtimeRoles: [
-      {
-        id: ROLE,
-        code: 'OPERATOR',
-        name: 'Operator',
-        description: null,
-        permissions: ['tags.write'],
-        startupScreenId: null,
-        sortOrder: 1,
-      },
-    ],
     assets: [
       {
         id: ASSET,
@@ -279,7 +262,7 @@ describe('remapProjectPackage', () => {
     expect(document.nodes[n1].props).toMatchObject({
       src: `asset:${NEW_ASSET}`,
       background: 'url(/uploads/projects/new/imported/bg.webp)',
-      access: { allowedRoleIds: [result.ids.get(ROLE)] },
+      access: {},
       htmlAssetId: result.ids.get(CODE),
     });
     expect(result.screens[0].config).toEqual({
@@ -293,8 +276,8 @@ describe('remapProjectPackage', () => {
       id: NEW_ASSET,
       url: `/uploads/projects/new/assets/${NEW_ASSET}.webp`,
     });
-    expect(result.defaultRoleId).toBe(result.ids.get(ROLE));
-    expect(result.loginScreenId).toBe(result.ids.get(S1));
+    expect(result).not.toHaveProperty('defaultRoleId');
+    expect(result).not.toHaveProperty('loginScreenId');
     expect(result.translations).toEqual([
       expect.objectContaining({ widgetId: n1, value: 'A' }),
     ]);
@@ -329,7 +312,6 @@ describe('remapProjectPackage', () => {
       expect.arrayContaining([
         'CUSTOM_CODE_ID',
         'CUSTOM_CODE_URL',
-        'RUNTIME_ACCESS_RESET',
         'TRANSLATIONS_SKIPPED',
       ]),
     );

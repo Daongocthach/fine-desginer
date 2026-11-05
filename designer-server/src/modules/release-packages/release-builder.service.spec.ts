@@ -36,12 +36,10 @@ const packageData: ReleasePackageData = {
   project: {
     code: 'PRJ-1',
     description: null,
-    runtime: { authMode: 'PROJECT', allowRegister: false, defaultRoleId: null },
   },
   screens: {},
   tags: [],
   datasources: [],
-  runtimeRoles: [],
   assets: [
     {
       id: assetId,

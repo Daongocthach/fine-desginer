@@ -7,6 +7,7 @@ import { JwtService } from '@nestjs/jwt';
 import { WebSocket } from 'ws';
 import { PrismaService } from '../../database/prisma.service';
 import { JwtStrategy } from '../auth/jwt.strategy';
+import type { RuntimePublicationService } from '../runtime/runtime-publication.service';
 import { TagValuesHub } from './tag-values-hub.service';
 import { TAG_VALUES_WS_PATH } from './tag-values.constants';
 import { TagValuesGateway, WS_CLOSE_UNAUTHORIZED } from './tag-values.gateway';
@@ -61,6 +62,7 @@ describe('TagValuesGateway', () => {
       jwtStrategy as unknown as JwtStrategy,
       prisma as unknown as PrismaService,
       hub as unknown as TagValuesHub,
+      { assertPublished: jest.fn().mockResolvedValue(undefined) } as unknown as RuntimePublicationService,
     );
     gateway.onApplicationBootstrap();
   });

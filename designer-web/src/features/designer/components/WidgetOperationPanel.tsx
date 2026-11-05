@@ -1,14 +1,8 @@
 import { INSPECTOR_SECTION_TITLE_CLASS } from './inspector/inspector-styles'
 import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
-import { Checkbox } from '@/common/components/ui/checkbox'
-import { Label } from '@/common/components/ui/label'
 import { WidgetCodePanel } from '@/features/project-code/components/WidgetCodePanel'
 import { inlineHtmlOf } from '@/features/project-code/utils/inline-html.utils'
-import { useRuntimeRoles } from '@/features/runtime/hooks/useRuntimeAdmin'
-import { clearWidgetRoles, toggleWidgetRole, widgetAllowedRoleIds } from '@/features/runtime/utils/widget-access.utils'
-import { getErrorMessage } from '@/services/api'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import { DataBindingPanel } from './DataBindingPanel'
 import { Model3DPartsPanel } from './inspector/Model3DPartsPanel'
@@ -52,12 +46,6 @@ export function WidgetOperationPanel({
   const htmlWidget = type === 'HTML' || Boolean(inlineHtmlOf(config))
   const showBindings = !htmlWidget || (widget.bindings ?? []).length > 0
   const showEvents = !designOwnsClick && (!htmlWidget || (widget.actions ?? []).length > 0)
-
-  // Roles: only the project's real runtime roles can be allowed.
-  const rolesQuery = useRuntimeRoles(projectId)
-  const roles = rolesQuery.data ?? []
-  const roleIds = roles.map((role) => role.id)
-  const allowed = widgetAllowedRoleIds(config)
 
   // Events label: CLICK is the only supported event.
   const clickAction = (widget.actions ?? []).find((a) => a.event === 'CLICK' || !a.event)
@@ -157,59 +145,7 @@ export function WidgetOperationPanel({
         </OperationSection>
       )}
 
-      {/* 3. Access */}
-      <OperationSection
-        title={t('designer.operation.access')}
-        action={
-          roles.length > 0 || allowed !== undefined ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => onConfigChange(clearWidgetRoles(config))}
-              className="h-6 px-1.5 text-2xs font-normal text-muted-foreground hover:text-foreground"
-            >
-              {t('designer.operation.allRoles')}
-            </Button>
-          ) : undefined
-        }
-      >
-        {rolesQuery.isError && (
-          <div role="alert" className="text-xs text-destructive">
-            {getErrorMessage(rolesQuery.error, t('runtime.access.loadError'))}
-          </div>
-        )}
-        {!rolesQuery.isLoading && !rolesQuery.isError && roles.length === 0 && (
-          <div className="space-y-1 text-xs text-muted-foreground">
-            <p className="font-medium text-foreground">{t('designer.operation.noRuntimeRoles')}</p>
-          </div>
-        )}
-        {roles.length > 0 && (
-          <ul className="space-y-2.5">
-            {roles.map((role) => {
-              const checked = !allowed || allowed.includes(role.id)
-              const id = `widget-access-${widget.id}-${role.id}`
-              return (
-                <li key={role.id} className="flex items-center gap-2.5">
-                  <Checkbox
-                    id={id}
-                    checked={checked}
-                    onCheckedChange={(value) =>
-                      onConfigChange(toggleWidgetRole(widget.config, roleIds, role.id, value === true))
-                    }
-                    className="rounded"
-                  />
-                  <Label htmlFor={id} className="cursor-pointer text-xs font-medium text-foreground select-none">
-                    {role.name}
-                  </Label>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </OperationSection>
-
-      {/* 4. Custom code (an HTML widget shows its code at the top) */}
+      {/* 3. Custom code (an HTML widget shows its code at the top) */}
       {!htmlWidget && (
         <InspectorSection
           id="operation.code"

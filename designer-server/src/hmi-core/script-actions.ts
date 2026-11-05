@@ -40,11 +40,6 @@ export const ACTION_TYPES = [
   'CLOSE_POPUP',
   'WRITE_TAG',
   'RUN_SCRIPT',
-  // Runtime account actions of the project's own sign-in screens (runtime only).
-  'LOGIN',
-  'LOGOUT',
-  'REGISTER',
-  'MANAGE_ACCOUNTS',
   // Acknowledge alarms (config.alarmIds, or every unacknowledged alarm).
   'ACK_ALARMS',
   // Toast: config.message, config.tone (info | success | warning | error).
@@ -101,9 +96,6 @@ const ACTION_ALIASES: Record<string, EventActionType> = {
   CLOSEPOPUP: 'CLOSE_POPUP',
   WRITETAG: 'WRITE_TAG',
   RUNSCRIPT: 'RUN_SCRIPT',
-  SIGNIN: 'LOGIN',
-  SIGNOUT: 'LOGOUT',
-  MANAGEACCOUNTS: 'MANAGE_ACCOUNTS',
   ACKALARMS: 'ACK_ALARMS',
   ACKNOWLEDGEALARMS: 'ACK_ALARMS',
   NOTIFY: 'NOTIFY',

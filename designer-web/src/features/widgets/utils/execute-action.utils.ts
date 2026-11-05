@@ -10,8 +10,6 @@ import {
 } from './event-actions.utils'
 import { writeTagActionValue, type WriteTagActionConfig } from './widget-actions.utils'
 import type { TagWriter, WidgetAction } from '../types'
-import { AUTH_ACTION_TYPES, type AuthActionType } from '../constants/runtime-auth.constants'
-import type { RuntimeAuthControls } from '../hooks/useRuntimeAuth'
 
 export interface ActionEventData {
   targetId?: string
@@ -32,8 +30,6 @@ export interface ActionContext {
   onOpenPopup?: (id: string, tagMap?: PopupTagMap) => void
   onClosePopup?: () => void
   onWriteTag?: TagWriter
-  /** Runtime account actions (sign-in screens); absent on the design canvas. */
-  auth?: RuntimeAuthControls | null
   /**
    * Runtime SCADA actions; absent on the design canvas and thumbnails (the actions then do nothing).
    * They resolve `false` when they failed and already told the operator.
@@ -102,12 +98,6 @@ export async function executeEventAction(
     }
     // The writer reports its own failures; the chain just stops.
     if ((await context.onWriteTag(target, next)) === false) throw new ReportedActionError()
-    return
-  }
-  if ((AUTH_ACTION_TYPES as readonly string[]).includes(type)) {
-    if (!context.auth) return
-    // A failed sign-in stops the chain (e.g. no navigation after a wrong password).
-    if (!(await context.auth.run(type as AuthActionType))) return false
     return
   }
   if (type === 'ACK_ALARMS') {

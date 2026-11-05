@@ -17,9 +17,9 @@ SQL migrations có partial unique index (startup screen, default language, một
 
 `screen_documents.revision >= 1` khi đã lưu; document chuyển đổi trong bộ nhớ có thể trả revision 0. Component definition cho project là template/composite; version DRAFT/PUBLISHED và version >= 1. Database connection có check type, port 1–65535, timeout 1000–60000 theo bước 1000, configVersion >= 1 và trạng thái test SUCCESS/FAILED hoặc null.
 
-Schema mới gắn datasource với project; composite FK của tag bảo đảm cùng project. Migration 028 chuyển kết nối dùng chung thành bản theo project và thêm datasource_legacy_ids để giữ tham chiếu cũ. API kết nối nằm dưới `/api/projects/:projectId/datasources` (quyền theo project); kết nối của project khác trả về 404, và tag chỉ được tạo trên kết nối cùng project. Hai hệ session designer/runtime tách biệt.
+Schema mới gắn datasource với project; composite FK của tag bảo đảm cùng project. Migration 028 chuyển kết nối dùng chung thành bản theo project và thêm datasource_legacy_ids để giữ tham chiếu cũ. API kết nối nằm dưới `/api/projects/:projectId/datasources` (quyền theo project); kết nối của project khác trả về 404, và tag chỉ được tạo trên kết nối cùng project. Chỉ Designer có session xác thực; runtime đã publish dùng công khai.
 
-Migration 042 chỉ mở rộng: bảng cũ `project_runtime_users`, `project_runtime_sessions`, `project_runtime_refresh_tokens` và cột `project_runtime_roles.can_write` vẫn còn trong database (giữ để quay lại phiên bản trước) nhưng không còn trong Prisma và không được dùng; FK từ tài khoản runtime cũ tới role đã bị bỏ. Từ 042, `projects.runtime_auth_mode` có CHECK `PROJECT`/`PUBLIC` (DESIGNER đã chuyển thành PROJECT); từ 043 cột này không còn được dùng. Widgets có thể được ghi bởi đường `/design` chuyển tiếp hoặc projection từ `/document`; không sửa trực tiếp bảng để thay thế các service này.
+Migration 050 xóa `project_runtime_roles` và mọi cột xác thực runtime trên `projects`. Designer Users, AccessRole và RolePermission giữ nguyên. Các bảng tài khoản PostgreSQL lịch sử và schema `proj_*` không còn được truy cập hay sao chép. SQLite legacy được giữ nguyên dữ liệu; không có thao tác tự động xóa bảng người dùng. Widgets tiếp tục được ghi qua service `/design` hoặc `/document`.
 
 ## Danh mục model
 
@@ -57,7 +57,6 @@ Có **36 model** trong schema hiện tại.
 | `ProjectAsset`               | `project_assets`                 | Metadata ảnh và mô hình 3D upload của project; file nằm ngoài PostgreSQL.        |
 | `AgentConversation`          | `agent_conversations`            | Hội thoại riêng của user trên screen.                                            |
 | `AgentMessage`               | `agent_messages`                 | Tin nhắn, proposal, plan, trạng thái apply; imageNames chỉ giữ tên ảnh.          |
-| `ProjectRuntimeRole`         | `project_runtime_roles`          | Vai trò vận hành theo project: mã quyền và màn hình mở đầu (xuất bản theo release). |
 | `ProjectDatabaseConnection`  | `project_database_connections`   | Kết nối PostgreSQL/MySQL/SQL Server ngoài, cấu hình và test; mật khẩu mã hóa.    |
 | `TagAlarm`                   | `tag_alarms`                     | Điều kiện báo động trên tag, được đánh giá khi dự án RUNNING.                    |
 | `AlarmEvent`                 | `alarm_events`                   | Mỗi lần phát/hết/xác nhận báo động.                                              |
@@ -213,13 +212,6 @@ Dự án, owner, trạng thái, kích thước màn hình, active release và ru
 | `screenTheme`          | `screen_theme`            | `String`        | `@default("light") @map("screen_theme") @db.VarChar(10)` — `light`/`dark`; màn hình không tự chọn theme thì theo giá trị này (từ 049)      |
 | `screenBackground`     | `screen_background`       | `String?`       | `@map("screen_background") @db.VarChar(100)` — màu nền mọi màn hình không có màu riêng; null: màu mặc định của theme (từ 049)            |
 | `activePublicationId`  | `active_publication_id`   | `String?`       | `@map("active_publication_id") @db.Uuid`                                                                                                 |
-| `runtimeAuthMode`      | `runtime_auth_mode`       | `String`        | `@default("PROJECT") @map("runtime_auth_mode") @db.VarChar(20)` — không còn dùng (từ 043), giữ để quay lại phiên bản trước                |
-| `runtimeLoginScreenId` | `runtime_login_screen_id` | `String?`       | `@map("runtime_login_screen_id") @db.Uuid` → `screens.id` (SetNull) — màn hình đăng nhập do dự án tự thiết kế                             |
-| `runtimeAllowRegister` | `runtime_allow_register`  | `Boolean`       | `@default(false) @map("runtime_allow_register")`                                                                                         |
-| `runtimeRequireApproval` | `runtime_require_approval` | `Boolean`     | `@default(true) @map("runtime_require_approval")`                                                                                        |
-| `runtimeDefaultRoleId` | `runtime_default_role_id` | `String?`       | `@map("runtime_default_role_id") @db.Uuid`                                                                                               |
-| `runtimeAccessTokenTtlMinutes` | `runtime_access_token_ttl_minutes` | `Int` | `@default(15) @map("runtime_access_token_ttl_minutes")` (1–1440)                                                                      |
-| `runtimeRefreshTokenTtlDays` | `runtime_refresh_token_ttl_days` | `Int`   | `@default(7) @map("runtime_refresh_token_ttl_days")` (1–365)                                                                             |
 | `startupScriptId`      | `startup_script_id`       | `String?`       | `@map("startup_script_id") @db.Uuid`; FK `project_code_assets.id`, `ON DELETE SET NULL`. Script khởi động server chạy khi dự án khởi động |
 | `startupFunction`      | `startup_function`        | `String?`       | `@map("startup_function") @db.VarChar(100)`; hàm export của script khởi động                                                          |
 | `createdAt`            | `created_at`              | `DateTime`      | `@default(now()) @map("created_at") @db.Timestamptz(6)`                                                                                  |
@@ -774,41 +766,11 @@ Khóa/index khai báo trong Prisma:
 @@index([conversationId, createdAt], map: "idx_agent_messages_conversation_created")
 ```
 
-## ProjectRuntimeRole — project_runtime_roles
+## Dữ liệu runtime của project — SQLite
 
-Vai trò vận hành theo project (dữ liệu thiết kế): mã quyền runtime và màn hình mở đầu. Được chép vào `snapshot.runtimeAccess` khi xuất bản; runtime áp dụng bản của release đang chạy. Tài khoản runtime tham chiếu `id` của role mà không có khóa ngoại (chúng nằm ở schema của project, xem bên dưới).
+Mỗi project có file `<RUNTIME_DATA_DIR>/<projectId>/runtime.db` (mặc định `storage/runtime`). Tạo lười khi cần, bật WAL, `user_version = 2`, **không tạo bảng hoặc dữ liệu mặc định**. Version 1 là legacy; nâng version giữ toàn bộ bảng và dữ liệu hiện có. Không có tài khoản, role, token hoặc kiểm tra quyền runtime.
 
-| Field Prisma      | Cột SQL             | Kiểu       | Khai báo                                                           |
-| ----------------- | ------------------- | ---------- | ------------------------------------------------------------------ |
-| `id`              | `id`                | `String`   | `@id @default(dbgenerated("gen_random_uuid()")) @db.Uuid`          |
-| `projectId`       | `project_id`        | `String`   | `@map("project_id") @db.Uuid`                                      |
-| `code`            | `code`              | `String`   | `@db.VarChar(50)`                                                  |
-| `name`            | `name`              | `String`   | `@db.VarChar(100)`                                                 |
-| `description`     | `description`       | `String?`  | `@db.VarChar(500)`                                                 |
-| `permissions`     | `permissions`       | `String[]` | `@default([])` — `tags.write`, `alarms.ack`, `users.view`, `users.manage` |
-| `startupScreenId` | `startup_screen_id` | `String?`  | `@map("startup_screen_id") @db.Uuid` → `screens.id` (SetNull)      |
-| `isSystem`        | `is_system`         | `Boolean`  | `@default(false) @map("is_system")` — role mặc định, không xóa được |
-| `sortOrder`       | `sort_order`        | `Int`      | `@default(0) @map("sort_order")`                                   |
-| `createdAt`       | `created_at`        | `DateTime` | `@default(now()) @map("created_at") @db.Timestamptz(6)`            |
-| `updatedAt`       | `updated_at`        | `DateTime` | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)` |
-
-Khóa/index khai báo trong Prisma:
-
-```prisma
-@@unique([projectId, code], map: "uq_project_runtime_roles_project_code")
-@@index([projectId, sortOrder], map: "idx_project_runtime_roles_project_sort")
-```
-
-## Schema runtime của project — proj_&lt;id&gt;
-
-Mỗi project có một schema PostgreSQL riêng `proj_<project id bỏ dấu ->` chứa dữ liệu runtime, ngoài Prisma. Schema được tạo cùng project (và khi import), bị xóa cùng project, và được `RuntimeStoreService` nâng version khi server khởi động (`designer-server/src/modules/runtime-store/runtime-schema.ts`, bảng `_schema_migrations`). Migration 042 tạo version 1 cho các project có sẵn và chép tài khoản cũ sang (`username` thành `employee_code` viết hoa, `DISABLED` thành `LOCKED`; refresh token còn hạn được giữ, mỗi session cũ thành một token family).
-
-| Bảng             | Cột                                                                                                                                  | Ghi chú                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `users`          | `id`, `employee_code` (unique), `password_hash` (bcrypt), `department`, `workshop`, `role_id`, `status`, `token_version`, `created_at`, `updated_at` | `status`: `PENDING` \| `ACTIVE` \| `LOCKED`. Tăng `token_version` (khóa, đổi mật khẩu) làm mất hiệu lực access token cũ. |
-| `refresh_tokens` | `id`, `user_id` → `users` (Cascade), `family_id`, `token_hash` (unique, SHA-256), `expires_at`, `used_at`, `created_at`               | Xoay vòng trong một family; dùng lại token đã dùng sẽ xóa cả family.                    |
-| `auth_events`    | `id`, `user_id` → `users` (SetNull), `employee_code`, `action`, `ip_address`, `detail` (JSONB), `created_at`                          | `login`, `login_failed`, `register`, `preview_login`, `account_updated`; đếm `login_failed` để chặn dò mật khẩu. |
-| `_schema_migrations` | `version`, `applied_at`                                                                                                          | Version đã áp dụng của schema project.                                                  |
+Admin Designer dùng `/projects/:projectId/runtime-data` để xem thông tin, liệt kê tất cả bảng thực (không có `sqlite_%`), đọc tất cả cột theo trang và tạo/tải/xóa backup. Tên bảng được đối chiếu `sqlite_master` và quote an toàn; bảng không tồn tại trả 404. Backup dùng `VACUUM INTO`, giữ 10 bản mới nhất. Khi project bị xóa, thư mục runtime của project được xóa sau khi transaction Designer commit.
 
 ## ProjectDatabaseConnection — project_database_connections
 

@@ -28,7 +28,6 @@ describe('project changes', () => {
     ['PATCH', '/api/projects/:id', 'project'],
     ['POST', '/api/projects/:id/publish', 'project'],
     ['DELETE', '/api/projects/:projectId/datasources/:id', 'datasources'],
-    ['POST', '/api/projects/:projectId/runtime/roles', 'runtime'],
   ])('%s %s changes %s', (method, path, scope) => {
     expect(projectChangeScope(method, path)).toBe(scope);
   });

@@ -1,12 +1,12 @@
+import { withoutRuntimeAuth } from '../../hmi-core/runtime-retired';
 import { UnprocessableEntityException } from '@nestjs/common';
-import { isUuid, type ScreenDocument } from '../../hmi-core';
+import { type ScreenDocument } from '../../hmi-core';
 import {
   GLOSSARY_KEY_PATTERN,
   GLOSSARY_MAX_TERMS,
   GLOSSARY_TEXT_MAX_LENGTH,
 } from '../../common/localization/widget-localization';
 import { type ReadPackage } from './package-zip';
-import { RUNTIME_PERMISSIONS } from '../runtime/runtime.constants';
 import {
   PROJECT_FILES,
   SUPPORTED_RELEASE_FORMATS,
@@ -39,9 +39,8 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
     });
 
   const P = PROJECT_FILES;
-  const projectRaw = readJson(pkg, P.project);
+  const projectRaw = withoutRuntimeAuth(readJson(pkg, P.project));
   if (!isObject(projectRaw)) fail(P.project, 'must be an object');
-  const runtimeRaw = isObject(projectRaw.runtime) ? projectRaw.runtime : {};
   const project: ProjectPackage['project'] = {
     name: str(P.project, projectRaw.name, 'name', 200),
     code: str(P.project, projectRaw.code, 'code', 50, true),
@@ -77,48 +76,37 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
       projectRaw.defaultScreenId,
       'defaultScreenId',
     ),
-    runtime: {
-      authMode:
-        typeof runtimeRaw.authMode === 'string'
-          ? runtimeRaw.authMode.slice(0, 20)
-          : 'PROJECT',
-      allowRegister: bool(runtimeRaw.allowRegister),
-      defaultRoleId: isUuid(runtimeRaw.defaultRoleId)
-        ? runtimeRaw.defaultRoleId.toLowerCase()
-        : null,
-      loginScreenId: isUuid(runtimeRaw.loginScreenId)
-        ? runtimeRaw.loginScreenId.toLowerCase()
-        : null,
-    },
   };
 
-  const screens = array(P.screens, readJson(pkg, P.screens), 1000).map(
-    (raw) => {
-      if (!isObject(raw)) fail(P.screens, 'items must be objects');
-      return {
-        id: uuid(P.screens, raw.id, 'id'),
-        name: str(P.screens, raw.name, 'name', 200),
-        description: nullableStr(
-          P.screens,
-          raw.description,
-          'description',
-          10_000,
-        ),
-        type: str(P.screens, raw.type, 'type', 50),
-        width: int(P.screens, raw.width, 'width', 1, 20_000),
-        height: int(P.screens, raw.height, 'height', 1, 20_000),
-        isStartup: bool(raw.isStartup),
-        background: nullableStr(P.screens, raw.background, 'background', 100),
-        config: isObject(raw.config) ? raw.config : {},
-      };
-    },
-  );
+  const screens = array(
+    P.screens,
+    withoutRuntimeAuth(readJson(pkg, P.screens)),
+    1000,
+  ).map((raw) => {
+    if (!isObject(raw)) fail(P.screens, 'items must be objects');
+    return {
+      id: uuid(P.screens, raw.id, 'id'),
+      name: str(P.screens, raw.name, 'name', 200),
+      description: nullableStr(
+        P.screens,
+        raw.description,
+        'description',
+        10_000,
+      ),
+      type: str(P.screens, raw.type, 'type', 50),
+      width: int(P.screens, raw.width, 'width', 1, 20_000),
+      height: int(P.screens, raw.height, 'height', 1, 20_000),
+      isStartup: bool(raw.isStartup),
+      background: nullableStr(P.screens, raw.background, 'background', 100),
+      config: isObject(raw.config) ? raw.config : {},
+    };
+  });
   if (!screens.length) fail(P.screens, 'the package has no screen');
   unique(P.screens, screens, (screen) => screen.id, 'screen');
   if (!screens.some((screen) => screen.id === project.defaultScreenId))
     fail(P.project, 'defaultScreenId is not a screen of the package');
 
-  const documentsRaw = readJson(pkg, P.documents);
+  const documentsRaw = withoutRuntimeAuth(readJson(pkg, P.documents));
   if (!isObject(documentsRaw))
     fail(P.documents, 'must be an object keyed by screen id');
   const documents: Record<string, ScreenDocument> = {};
@@ -137,40 +125,42 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
     documents[screen.id] = document as unknown as ScreenDocument;
   }
 
-  const components = array(P.components, readJson(pkg, P.components), 2000).map(
-    (raw) => {
-      if (!isObject(raw)) fail(P.components, 'items must be objects');
-      const versions = array(P.components, raw.versions, 500).map((version) => {
-        if (!isObject(version) || !isObject(version.source))
-          fail(P.components, 'versions must have a source');
-        return {
-          version: int(P.components, version.version, 'version', 1, 1_000_000),
-          source: version.source,
-        };
-      });
-      if (!versions.length) fail(P.components, 'a component has no version');
-      unique(
-        P.components,
-        versions,
-        (version) => String(version.version),
-        'version',
-      );
+  const components = array(
+    P.components,
+    withoutRuntimeAuth(readJson(pkg, P.components)),
+    2000,
+  ).map((raw) => {
+    if (!isObject(raw)) fail(P.components, 'items must be objects');
+    const versions = array(P.components, raw.versions, 500).map((version) => {
+      if (!isObject(version) || !isObject(version.source))
+        fail(P.components, 'versions must have a source');
       return {
-        id: uuid(P.components, raw.id, 'id'),
-        key: str(P.components, raw.key, 'key', 128),
-        kind: str(P.components, raw.kind, 'kind', 20),
-        name: str(P.components, raw.name, 'name', 150),
-        category: str(P.components, raw.category, 'category', 50),
-        description: nullableStr(
-          P.components,
-          raw.description,
-          'description',
-          10_000,
-        ),
-        versions,
+        version: int(P.components, version.version, 'version', 1, 1_000_000),
+        source: version.source,
       };
-    },
-  );
+    });
+    if (!versions.length) fail(P.components, 'a component has no version');
+    unique(
+      P.components,
+      versions,
+      (version) => String(version.version),
+      'version',
+    );
+    return {
+      id: uuid(P.components, raw.id, 'id'),
+      key: str(P.components, raw.key, 'key', 128),
+      kind: str(P.components, raw.kind, 'kind', 20),
+      name: str(P.components, raw.name, 'name', 150),
+      category: str(P.components, raw.category, 'category', 50),
+      description: nullableStr(
+        P.components,
+        raw.description,
+        'description',
+        10_000,
+      ),
+      versions,
+    };
+  });
   unique(P.components, components, (component) => component.id, 'component');
   unique(
     P.components,
@@ -179,26 +169,32 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
     'component key',
   );
 
-  const codeAssets = array(P.codeAssets, readJson(pkg, P.codeAssets), 1000).map(
-    (raw) => {
-      if (!isObject(raw)) fail(P.codeAssets, 'items must be objects');
-      const kind = str(P.codeAssets, raw.kind, 'kind', 10);
-      if (!['HTML', 'SCRIPT'].includes(kind))
-        fail(P.codeAssets, `unsupported code kind ${kind}`);
-      return {
-        id: uuid(P.codeAssets, raw.id, 'id'),
-        kind,
-        name: str(P.codeAssets, raw.name, 'name', 150),
-        source: str(P.codeAssets, raw.source, 'source', 1_000_000),
-      };
-    },
-  );
+  const codeAssets = array(
+    P.codeAssets,
+    withoutRuntimeAuth(readJson(pkg, P.codeAssets)),
+    1000,
+  ).map((raw) => {
+    if (!isObject(raw)) fail(P.codeAssets, 'items must be objects');
+    const kind = str(P.codeAssets, raw.kind, 'kind', 10);
+    if (!['HTML', 'SCRIPT'].includes(kind))
+      fail(P.codeAssets, `unsupported code kind ${kind}`);
+    return {
+      id: uuid(P.codeAssets, raw.id, 'id'),
+      kind,
+      name: str(P.codeAssets, raw.name, 'name', 150),
+      source: str(P.codeAssets, raw.source, 'source', 1_000_000),
+    };
+  });
   unique(P.codeAssets, codeAssets, (asset) => asset.id, 'code asset');
   unique(P.codeAssets, codeAssets, (asset) => asset.name, 'code asset name');
   const screenIds = new Set(screens.map((screen) => screen.id));
   const eventHandlers = (
     pkg.json.has(P.eventHandlers)
-      ? array(P.eventHandlers, readJson(pkg, P.eventHandlers), 5000)
+      ? array(
+          P.eventHandlers,
+          withoutRuntimeAuth(readJson(pkg, P.eventHandlers)),
+          5000,
+        )
       : []
   )
     .map((raw) => {
@@ -237,19 +233,21 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
     'event handler',
   );
 
-  const languages = array(P.languages, readJson(pkg, P.languages), 100).map(
-    (raw) => {
-      if (!isObject(raw)) fail(P.languages, 'items must be objects');
-      const locale = str(P.languages, raw.locale, 'locale', 35);
-      if (!/^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(locale))
-        fail(P.languages, `invalid locale ${locale}`);
-      return {
-        locale,
-        displayName: str(P.languages, raw.displayName, 'displayName', 100),
-        isDefault: bool(raw.isDefault),
-      };
-    },
-  );
+  const languages = array(
+    P.languages,
+    withoutRuntimeAuth(readJson(pkg, P.languages)),
+    100,
+  ).map((raw) => {
+    if (!isObject(raw)) fail(P.languages, 'items must be objects');
+    const locale = str(P.languages, raw.locale, 'locale', 35);
+    if (!/^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(locale))
+      fail(P.languages, `invalid locale ${locale}`);
+    return {
+      locale,
+      displayName: str(P.languages, raw.displayName, 'displayName', 100),
+      isDefault: bool(raw.isDefault),
+    };
+  });
   unique(P.languages, languages, (language) => language.locale, 'locale');
   if (languages.filter((language) => language.isDefault).length > 1)
     fail(P.languages, 'more than one default language');
@@ -257,7 +255,7 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
 
   const translations = array(
     P.translations,
-    readJson(pkg, P.translations),
+    withoutRuntimeAuth(readJson(pkg, P.translations)),
     500_000,
   ).map((raw) => {
     if (!isObject(raw)) fail(P.translations, 'items must be objects');
@@ -286,7 +284,11 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
   // that are not languages of the package are dropped.
   const glossary = (
     pkg.json.has(P.glossary)
-      ? array(P.glossary, readJson(pkg, P.glossary), GLOSSARY_MAX_TERMS)
+      ? array(
+          P.glossary,
+          withoutRuntimeAuth(readJson(pkg, P.glossary)),
+          GLOSSARY_MAX_TERMS,
+        )
       : []
   ).map((raw) => {
     if (!isObject(raw)) fail(P.glossary, 'items must be objects');
@@ -307,7 +309,7 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
 
   const datasources = array(
     P.datasources,
-    readJson(pkg, P.datasources),
+    withoutRuntimeAuth(readJson(pkg, P.datasources)),
     1000,
   ).map((raw) => {
     if (!isObject(raw)) fail(P.datasources, 'items must be objects');
@@ -326,7 +328,11 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
   );
   const datasourceIds = new Set(datasources.map((datasource) => datasource.id));
 
-  const tags = array(P.tags, readJson(pkg, P.tags), 200_000).map((raw) => {
+  const tags = array(
+    P.tags,
+    withoutRuntimeAuth(readJson(pkg, P.tags)),
+    200_000,
+  ).map((raw) => {
     if (!isObject(raw)) fail(P.tags, 'items must be objects');
     const datasourceId = uuid(P.tags, raw.datasourceId, 'datasourceId');
     if (!datasourceIds.has(datasourceId))
@@ -354,49 +360,6 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
     'tag address',
   );
 
-  const runtimeRoles = array(
-    P.runtimeRoles,
-    readJson(pkg, P.runtimeRoles),
-    200,
-  ).map((raw) => {
-    if (!isObject(raw)) fail(P.runtimeRoles, 'items must be objects');
-    return {
-      id: uuid(P.runtimeRoles, raw.id, 'id'),
-      code: str(P.runtimeRoles, raw.code, 'code', 50),
-      name: str(P.runtimeRoles, raw.name, 'name', 100),
-      description: nullableStr(
-        P.runtimeRoles,
-        raw.description,
-        'description',
-        500,
-      ),
-      permissions: Array.isArray(raw.permissions)
-        ? RUNTIME_PERMISSIONS.filter((code) =>
-            (raw.permissions as unknown[]).includes(code),
-          )
-        : bool(raw.canWrite)
-          ? ['tags.write', 'alarms.ack']
-          : [],
-      startupScreenId: isUuid(raw.startupScreenId)
-        ? raw.startupScreenId.toLowerCase()
-        : null,
-      sortOrder: int(
-        P.runtimeRoles,
-        raw.sortOrder ?? 0,
-        'sortOrder',
-        -1_000_000,
-        1_000_000,
-      ),
-    };
-  });
-  unique(P.runtimeRoles, runtimeRoles, (role) => role.id, 'runtime role');
-  unique(
-    P.runtimeRoles,
-    runtimeRoles,
-    (role) => role.code,
-    'runtime role code',
-  );
-
   const fileOf = (file: string, value: unknown, prefix: string) => {
     const path = str(file, value, 'file', 400);
     if (!path.startsWith(prefix) || !pkg.files.has(path))
@@ -413,7 +376,11 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
       fail(file, `invalid url ${url.slice(0, 120)}`);
     return url;
   };
-  const assets = array(P.assets, readJson(pkg, P.assets), 10_000).map((raw) => {
+  const assets = array(
+    P.assets,
+    withoutRuntimeAuth(readJson(pkg, P.assets)),
+    10_000,
+  ).map((raw) => {
     if (!isObject(raw)) fail(P.assets, 'items must be objects');
     return {
       id: uuid(P.assets, raw.id, 'id'),
@@ -434,7 +401,11 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
     };
   });
   unique(P.assets, assets, (asset) => asset.id, 'asset');
-  const media = array(P.media, readJson(pkg, P.media), 10_000).map((raw) => {
+  const media = array(
+    P.media,
+    withoutRuntimeAuth(readJson(pkg, P.media)),
+    10_000,
+  ).map((raw) => {
     if (!isObject(raw)) fail(P.media, 'items must be objects');
     return {
       url: uploadUrl(P.media, raw.url),
@@ -455,7 +426,6 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
     glossary,
     tags,
     datasources,
-    runtimeRoles,
     assets,
     media,
   };

@@ -13,11 +13,6 @@ vi.mock('react-router-dom', async (importOriginal) => {
   }
 })
 
-const accessState = {
-  data: { projectId: 'p-1', projectName: 'Line 1', loginScreenId: null, allowRegister: false, requireApproval: true },
-  error: null,
-}
-
 const projectState = {
   data: { id: 'p-1', status: 'RUNNING', activePublicationId: 'pub-1' },
   error: null,
@@ -66,7 +61,6 @@ const tagValuesState = {
 }
 
 vi.mock('../hooks/useRuntimeData', () => ({
-  useRuntimeAccess: () => accessState,
   useRuntimeState: () => projectState,
   useRuntimePublication: () => publicationState,
   RUNTIME_TAG_SOURCE: {},
@@ -77,30 +71,6 @@ vi.mock('../hooks/useRuntimeData', () => ({
 
 vi.mock('@/features/tags/hooks', () => ({
   useTagValues: () => tagValuesState,
-}))
-
-vi.mock('../stores/runtime-session.store', () => ({
-  useRuntimeSessionStore: (selector: (state: unknown) => unknown) =>
-    selector({
-      projectId: 'p-1',
-      status: 'authenticated',
-      user: {
-        id: 'u-1',
-        employeeCode: 'NV001',
-        department: 'Sản xuất',
-        workshop: 'Xưởng 1',
-        roleId: 'r-1',
-        role: { id: 'r-1', code: 'OPERATOR', name: 'Vận hành', permissions: ['tags.write'] },
-      },
-    }),
-}))
-
-const login = vi.fn()
-vi.mock('../hooks/useRuntimeSession', () => ({
-  useRestoreRuntimeSession: vi.fn(),
-  useRuntimeLogin: () => ({ mutateAsync: login }),
-  useRuntimeRegister: () => ({ mutateAsync: vi.fn() }),
-  useRuntimeLogout: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
 }))
 
 describe('RuntimeShell', () => {
@@ -132,13 +102,11 @@ describe('RuntimeShell', () => {
     expect(staleWidget).not.toBeNull()
   })
 
-  it('tells the account when its role may open no screen', () => {
+  it('alerts when publication has no screens', () => {
     const screens = publicationState.data.snapshot.screens
     publicationState.data.snapshot.screens = []
     renderWithProviders(<RuntimeShell />)
-    expect(screen.getByRole('alert')).toHaveTextContent('Role của bạn không được mở màn hình nào')
-    // A signed-in account that reaches no screen can still sign out.
-    expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
     publicationState.data.snapshot.screens = screens
   })
 })

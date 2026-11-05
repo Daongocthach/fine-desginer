@@ -13,7 +13,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { CodeAsset } from '@/features/project-code/types'
 import { parseScriptExports } from '@/features/project-code/utils/script-exports'
 import type { WidgetAction } from '@/features/widgets/types'
-import { AUTH_ACTION_TYPES } from '@/features/widgets/constants/runtime-auth.constants'
 import {
   ACTION_TYPES,
   actionTypeOf,
@@ -339,11 +338,6 @@ function EventChain({
                     writableTags={writableTags}
                     onChange={(next) => replace(index, next)}
                   />
-                )}
-                {(AUTH_ACTION_TYPES as readonly string[]).includes(type) && (
-                  <p className="text-2xs leading-relaxed text-muted-foreground">
-                    {t(`scripts.actions.authHints.${type}`)}
-                  </p>
                 )}
                 {type === 'NOTIFY' && <NotifyActionForm action={action} onChange={(next) => replace(index, next)} />}
                 {type === 'SET_LANGUAGE' && (

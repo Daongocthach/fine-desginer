@@ -30,7 +30,7 @@ const RUNTIME_CSP =
  * - `GET /runtime-template/...`: the shared Runtime template, used for
  *   releases without a dist (LEGACY) and projects never built.
  *
- * Authentication and permissions are enforced by the runtime API, not here:
+ * Published runtime access is public; the runtime API enforces publication bounds:
  * these files contain no project data besides the release's media.
  */
 @Injectable()

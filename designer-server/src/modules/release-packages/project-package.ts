@@ -1,3 +1,4 @@
+import { withoutRuntimeAuth } from '../../hmi-core/runtime-retired';
 import { extname } from 'node:path';
 import { isUuid, type ScreenDocument } from '../../hmi-core';
 import {
@@ -136,7 +137,9 @@ export function buildProjectPackage(
   },
   packageData: ReleasePackageData,
 ): { data: ProjectPackage; files: Array<{ url: string; file: string }> } {
-  const snapshot = (publication.snapshot ?? {}) as SnapshotShape;
+  const snapshot = withoutRuntimeAuth(
+    publication.snapshot ?? {},
+  ) as SnapshotShape;
   const languageLocales = new Set(
     (snapshot.languages ?? []).map((language) => language.locale),
   );
@@ -163,11 +166,6 @@ export function buildProjectPackage(
     screenTheme: snapshot.project?.screenTheme === 'dark' ? 'dark' : 'light',
     screenBackground: snapshot.project?.screenBackground ?? null,
     defaultScreenId: snapshot.project?.defaultScreenId ?? startup?.id ?? '',
-    // Package data captured before sign-in screens has no loginScreenId.
-    runtime: {
-      ...packageData.project.runtime,
-      loginScreenId: packageData.project.runtime.loginScreenId ?? null,
-    },
   };
 
   // Project components only (built-ins exist in every system), grouped by definition.
@@ -252,7 +250,6 @@ export function buildProjectPackage(
       })),
       tags: packageData.tags,
       datasources: packageData.datasources,
-      runtimeRoles: packageData.runtimeRoles,
       assets,
       media,
     },

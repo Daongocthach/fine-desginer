@@ -371,7 +371,6 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
         assets: data.assets.length + data.media.length,
         languages: data.languages.map((language) => language.locale),
         tags: data.tags.length,
-        runtimeRoles: data.runtimeRoles.length,
       },
       datasources: data.datasources
         .map((datasource) => ({

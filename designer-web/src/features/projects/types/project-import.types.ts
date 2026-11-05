@@ -2,7 +2,6 @@ export type ImportWarningCode =
   | 'CUSTOM_CODE_ID'
   | 'CUSTOM_CODE_URL'
   | 'DATASOURCE_UNMAPPED'
-  | 'RUNTIME_ACCESS_RESET'
   | 'TRANSLATIONS_SKIPPED'
   | 'DOCUMENT_WARNINGS'
 
@@ -42,7 +41,6 @@ export interface ProjectImportPreview {
     assets: number
     languages: string[]
     tags: number
-    runtimeRoles: number
   }
   datasources: ImportDatasource[]
   warnings: ImportWarning[]

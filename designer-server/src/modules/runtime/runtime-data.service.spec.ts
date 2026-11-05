@@ -12,7 +12,6 @@ import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import type { AuditService } from '../audit/audit.service';
-import { RuntimeAccountsStore } from '../runtime-store/runtime-accounts.store';
 import { RuntimeStoreService } from '../runtime-store/runtime-store.service';
 import { RuntimeDataQueryDto } from './dto/runtime-data.dto';
 import { RuntimeDataService } from './runtime-data.service';
@@ -29,7 +28,6 @@ const USER: AuthUser = {
 describe('runtime data administration', () => {
   let root: string;
   let storage: RuntimeStoreService;
-  let accounts: RuntimeAccountsStore;
   let service: RuntimeDataService;
   let log: jest.Mock;
   beforeEach(() => {
@@ -37,7 +35,6 @@ describe('runtime data administration', () => {
     storage = new RuntimeStoreService(
       new ConfigService({ RUNTIME_DATA_DIR: root }),
     );
-    accounts = new RuntimeAccountsStore(storage);
     log = jest.fn();
     service = new RuntimeDataService(storage, {
       log,
@@ -49,13 +46,13 @@ describe('runtime data administration', () => {
     rmSync(root, { recursive: true, force: true });
   });
   const create = (code = 'E001') =>
-    accounts.createUser(PROJECT, {
-      employeeCode: code,
-      passwordHash: 'secret-password-hash',
-      roleId: PROJECT,
-      department: null,
-      workshop: null,
-      status: 'ACTIVE',
+    storage.withDatabase(PROJECT, (db) => {
+      db.exec(
+        'CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, employee_code TEXT, password_hash TEXT, created_at TEXT)',
+      );
+      db.prepare(
+        'INSERT INTO users (employee_code, password_hash, created_at) VALUES (?, ?, ?)',
+      ).run(code, 'legacy-hash', new Date().toISOString());
     });
 
   it('returns the exact empty info shape without creating a directory or database', async () => {
@@ -78,13 +75,9 @@ describe('runtime data administration', () => {
     expect(result).toMatchObject({
       exists: true,
       fileName: 'runtime.db',
-      schemaVersion: 1,
+      schemaVersion: 2,
       backups: [],
-      tables: [
-        { name: 'users', rowCount: 1 },
-        { name: 'refresh_tokens', rowCount: 0 },
-        { name: 'auth_events', rowCount: 0 },
-      ],
+      tables: [{ name: 'users', rowCount: 1 }],
     });
     expect(result.sizeBytes).toBeGreaterThan(0);
     expect(result.walSizeBytes).toBeGreaterThanOrEqual(0);
@@ -92,62 +85,47 @@ describe('runtime data administration', () => {
     expect(JSON.stringify(result)).not.toContain(root);
   });
 
-  it('browses only whitelisted columns, ordered newest first and paginated', async () => {
-    const old = await create('OLD'),
-      next = await create('NEW');
-    await accounts.insertRefreshToken(PROJECT, {
-      userId: old.id,
-      familyId: PROJECT,
-      tokenHash: 'secret-token-hash',
-      expiresAt: new Date(),
-    });
-    await accounts.logEvent(PROJECT, {
-      userId: old.id,
-      action: 'login',
-      detail: { safe: true },
-    });
-    await storage.withDatabase(PROJECT, (db) => {
-      db.prepare('UPDATE users SET created_at = ? WHERE id = ?').run(
-        '2020-01-01T00:00:00.000Z',
-        old.id,
-      );
-      db.prepare('UPDATE users SET created_at = ? WHERE id = ?').run(
-        '2026-01-01T00:00:00.000Z',
-        next.id,
-      );
-    });
-    const page = await service.rows(PROJECT, 'users', { offset: 0, limit: 1 });
+  it('starts with no tables and browses any existing table without secret columns', async () => {
+    await storage.withDatabase(PROJECT, () => undefined);
+    expect((await service.info(PROJECT)).tables).toEqual([]);
+    await create('FIRST');
+    await create('SECOND');
+    const page = await service.rows(PROJECT, 'users', { offset: 1, limit: 1 });
+    expect(page.columns).toEqual(['id', 'employee_code', 'created_at']);
     expect(page.total).toBe(2);
     expect(page.rows).toHaveLength(1);
-    expect(page.rows[0][page.columns.indexOf('employee_code')]).toBe('NEW');
-    expect(page.columns).not.toContain('password_hash');
-    expect(page.columns).not.toContain('token_hash');
-    expect(JSON.stringify(page)).not.toContain('secret-');
-    const second = await service.rows(PROJECT, 'users', {
-      offset: 1,
-      limit: 1,
-    });
-    expect(second.rows[0][second.columns.indexOf('employee_code')]).toBe('OLD');
-    const events = await service.rows(PROJECT, 'auth_events', {
-      offset: 0,
-      limit: 50,
-    });
-    expect(events.total).toBe(1);
-    expect(events.rows[0][events.columns.indexOf('detail')]).toBe(
-      '{"safe":true}',
+    expect(page.rows[0][1]).toBe('FIRST');
+    expect(JSON.stringify(page.rows)).not.toContain('legacy-hash');
+    await storage.withDatabase(PROJECT, (db) =>
+      db.exec(
+        `CREATE TABLE "a"" quoted" ("value" TEXT); INSERT INTO "a"" quoted" VALUES ('ok'); CREATE TABLE z (id INTEGER PRIMARY KEY AUTOINCREMENT);`,
+      ),
     );
+    expect((await service.info(PROJECT)).tables.map((t) => t.name)).toEqual([
+      'a" quoted',
+      'users',
+      'z',
+    ]);
+    expect(
+      await service.rows(PROJECT, 'a" quoted', { offset: 0, limit: 50 }),
+    ).toEqual({ columns: ['value'], rows: [['ok']], total: 1 });
   });
 
-  it('rejects SQL injection, forbidden token browsing and invalid pagination before creating a database', async () => {
+  it('rejects unknown/internal tables and SQL injection with 404, validates pagination, and does not create absent DBs', async () => {
+    await create();
     for (const table of [
-      'refresh_tokens',
+      'sqlite_master',
       'users; DROP TABLE users',
       '__proto__',
       'constructor',
+      'unknown',
     ])
       await expect(
-        service.rows(OTHER, table, { offset: 0, limit: 50 }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+        service.rows(PROJECT, table, { offset: 0, limit: 50 }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      service.rows(OTHER, 'users', { offset: 0, limit: 50 }),
+    ).rejects.toBeInstanceOf(NotFoundException);
     for (const query of [
       { offset: -1, limit: 50 },
       { offset: 0, limit: 201 },

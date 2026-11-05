@@ -1,64 +1,55 @@
-import { screenBackground, screenThemeOf } from '@/features/screens/utils/screen-theme.utils'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { MonitoringSourceContext, runtimeMonitoringSource } from '@/features/monitoring/hooks/useMonitoring'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useShallow } from 'zustand/react/shallow'
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
 import { Alert } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
 import { paths } from '@/constants/routes'
+import { MonitoringSourceContext, runtimeMonitoringSource } from '@/features/monitoring/hooks/useMonitoring'
 import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
 import { RuntimeCodeContext } from '@/features/project-code/hooks/useRuntimeCodeAssets'
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
 import { applyGlossaryToWidgets, localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
 import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
+import { screenBackground, screenThemeOf } from '@/features/screens/utils/screen-theme.utils'
 import { useTagValues } from '@/features/tags/hooks'
+import type { TagValueSnapshot } from '@/features/tags/types'
 import {
   readRuntimeVariable,
   VariableWriterContext,
   writeRuntimeVariable,
   type VariableWriter,
 } from '@/features/variables'
-import { handlerTagIds } from '@/features/widgets/utils/event-actions.utils'
-import type { EventHandler } from '@/features/event-handlers/types'
-import type { TagWriteValue } from '@/features/widgets/types'
-import type { TagValueSnapshot } from '@/features/tags/types'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { WidgetWriteGuardProvider } from '@/features/widgets/components/WidgetWriteGuardProvider'
-import { RuntimeActionsProvider } from './RuntimeActionsProvider'
-import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
-import { applyPopupTagMaps, remapTagIds } from '@/features/widgets/utils/popup-params.utils'
 import { DataTableSourceContext } from '@/features/widgets/hooks/useDataTableRows'
+import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
 import { TagListTableContext } from '@/features/widgets/hooks/useTagListTable'
-import type { DesignerWidget } from '@/features/widgets/types'
+import { WidgetViewerContext } from '@/features/widgets/hooks'
+import type { DesignerWidget, TagWriteValue } from '@/features/widgets/types'
 import { boundTagIds } from '@/features/widgets/utils/binding-values.utils'
+import { handlerTagIds } from '@/features/widgets/utils/event-actions.utils'
+import { applyPopupTagMaps, remapTagIds } from '@/features/widgets/utils/popup-params.utils'
 import { isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
-import { RuntimeAuthContext, WidgetViewerContext } from '@/features/widgets/hooks'
+import type { EventHandler } from '@/features/event-handlers/types'
 import { getErrorMessage } from '@/services/api'
 import { storage, STORAGE_KEYS } from '@/utils/storage'
 import {
   RUNTIME_TAG_SOURCE,
-  useRuntimeAccess,
+  useRuntimeDataTableSource,
   useRuntimePublication,
   useRuntimeState,
-  useRuntimeDataTableSource,
   useRuntimeTagListData,
   useRuntimeTagWriter,
 } from '../hooks/useRuntimeData'
-import { useRestoreRuntimeSession, useRuntimeLogout } from '../hooks/useRuntimeSession'
-import { useRuntimeAuthControls } from '../hooks/useRuntimeAuthControls'
 import { useRuntimeReleaseReload } from '../hooks/useRuntimeReleaseReload'
-import { useRuntimeSessionStore } from '../stores/runtime-session.store'
-import type { RuntimeUser } from '../types/runtime.types'
-import { runtimeViewerKey } from '../utils/runtime-auth.utils'
-import { hasNewerRelease, isReleaseOutdated } from '../utils/runtime-release.utils'
 import { writeRuntimeTagValue } from '../services/runtime.service'
-import { RuntimeAccountsDialog } from './RuntimeAccountsDialog'
+import { hasNewerRelease, isReleaseOutdated } from '../utils/runtime-release.utils'
+import { composeMasterWidgets, masterScreenIdOf, resolveScaleMode } from '../utils/runtime-stage.utils'
+import { RuntimeActionsProvider } from './RuntimeActionsProvider'
 import { RuntimeLiveStatus } from './RuntimeLiveStatus'
 import { ScaledStage } from './ScaledStage'
-import { composeMasterWidgets, masterScreenIdOf, resolveScaleMode } from '../utils/runtime-stage.utils'
 
 const NO_VALUES: TagValueSnapshot = {}
 const NO_WIDGETS: DesignerWidget[] = []
@@ -66,6 +57,8 @@ const NO_LANGUAGES: ProjectLanguage[] = []
 const NO_TRANSLATIONS: WidgetTranslation[] = []
 const NO_GLOSSARY: ProjectGlossaryTerm[] = []
 const NO_HANDLERS: EventHandler[] = []
+
+const VIEWER_CONTEXT_VALUE = { name: null, role: null }
 
 function RuntimeMessage({
   tone = 'muted',
@@ -127,116 +120,32 @@ export interface RuntimeShellProps {
 }
 
 /**
- * Runtime of a published project. It has its own accounts (designer accounts
- * never open it) and no built-in sign-in page: anyone opens it and sees the
- * screens open to every role, and the project's own screens sign runtime
- * accounts in (INPUT widgets with an `authField`, LOGIN / LOGOUT / REGISTER /
- * MANAGE_ACCOUNTS actions). The server removes the screens and widgets the
- * viewer's role may not see; asking for one of them leads to the project's
- * sign-in screen.
+ * Runtime of a published project. Operates without project runtime auth; anyone who
+ * opens a published runtime can use it without signing in.
  */
 export function RuntimeShell({ pinnedReleaseId }: RuntimeShellProps) {
   const { t } = useTranslation()
-  const { projectId } = useParams<{ projectId: string }>()
-  const accessQuery = useRuntimeAccess(projectId)
-  const access = accessQuery.data
-  useRestoreRuntimeSession(projectId, Boolean(access))
-  const runtimeSession = useRuntimeSessionStore(
-    useShallow((state) => ({ projectId: state.projectId, status: state.status, user: state.user })),
-  )
-  const [accountsOpen, setAccountsOpen] = useState(false)
-  // The first release this tab loaded; later loads (sign-in, role change) must show the same one.
-  const [loadedReleaseId, setLoadedReleaseId] = useState<string>()
-  const releaseId = pinnedReleaseId || loadedReleaseId
-
-  if (accessQuery.error)
-    return <RuntimeMessage tone="error">{getErrorMessage(accessQuery.error, t('runtime.loadError'))}</RuntimeMessage>
-  if (!projectId || !access) return <RuntimeMessage>{t('runtime.loading')}</RuntimeMessage>
-
-  const ownSession = runtimeSession.projectId === projectId ? runtimeSession : null
-  if (!ownSession || ownSession.status === 'idle' || ownSession.status === 'restoring')
-    return <RuntimeMessage>{t('auth.checkingSession')}</RuntimeMessage>
-  const user = ownSession.user
-  const viewerKey = runtimeViewerKey(user?.id)
-  // The account's role is not in the active release (e.g. after a rollback).
-  if (user && !user.role)
-    return (
-      <RuntimeMessage tone="error" action={<SignOutButton projectId={projectId} />}>
-        {t('runtime.roleMissing')}
-      </RuntimeMessage>
-    )
-  return (
-    <>
-      <RuntimeView
-        projectId={projectId}
-        user={user}
-        viewerKey={viewerKey}
-        releaseId={releaseId}
-        onLoaded={setLoadedReleaseId}
-        onManageAccounts={() => setAccountsOpen(true)}
-      />
-      {accountsOpen && user && (
-        <RuntimeAccountsDialog
-          projectId={projectId}
-          viewerKey={viewerKey}
-          currentUserId={user.id}
-          onClose={() => setAccountsOpen(false)}
-        />
-      )}
-    </>
-  )
-}
-
-/** Way out for a signed-in account that cannot reach any screen with a sign-out button. */
-function SignOutButton({ projectId }: { projectId: string }) {
-  const { t } = useTranslation()
-  const logout = useRuntimeLogout(projectId)
-  return (
-    <Button type="button" size="sm" variant="outline" disabled={logout.isPending} onClick={() => logout.mutate()}>
-      {t('runtime.auth.signOut')}
-    </Button>
-  )
-}
-
-interface RuntimeViewProps {
-  projectId: string
-  user: RuntimeUser | null
-  viewerKey: string
-  releaseId?: string
-  onLoaded: (releaseId: string) => void
-  onManageAccounts: () => void
-}
-
-/**
- * Operator view of the published snapshot of a project. Live values flow only
- * while the project is running; the language comes from `?lang=`, the last
- * choice on this device, or the browser. A publish or rollback reloads the page
- * to load the active release and its matching Runtime build.
- */
-function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManageAccounts }: RuntimeViewProps) {
-  const viewerName = user?.employeeCode ?? null
-  const viewerRole = user?.role?.code ?? null
-
-  const viewerContextValue = useMemo(() => ({ name: viewerName, role: viewerRole }), [viewerName, viewerRole])
-
-  const { t } = useTranslation()
-  const { screenId } = useParams<{ screenId?: string }>()
+  const { projectId, screenId } = useParams<{ projectId: string; screenId?: string }>()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [writeOutdated, setWriteOutdated] = useState(false)
-  const projectQuery = useRuntimeState(projectId, { viewerKey, enabled: true })
-  const publicationQuery = useRuntimePublication(projectId, { viewerKey, enabled: true, releaseId })
+
+  const projectQuery = useRuntimeState(projectId, { enabled: Boolean(projectId) })
+  const publicationQuery = useRuntimePublication(projectId, { enabled: Boolean(projectId), releaseId: pinnedReleaseId })
   const project = projectQuery.data
   const publication = publicationQuery.data
+
   useRuntimeReleaseReload(
     writeOutdated ||
-      hasNewerRelease(project?.activePublicationId, publication?.id ?? releaseId) ||
+      hasNewerRelease(project?.activePublicationId, publication?.id ?? pinnedReleaseId) ||
       isReleaseOutdated(publicationQuery.error),
   )
+
   const snapshot = publication?.snapshot
   const activeScreenId = screenId || snapshot?.project.defaultScreenId || undefined
   const liveEnabled = Boolean(publication && project?.status === 'RUNNING')
   const screen = snapshot?.screens.find((item) => item.id === activeScreenId)
+
   // The master (frame) screen's widgets are drawn below the screen's own.
   const canonicalWidgets = useMemo(() => {
     if (!activeScreenId || !snapshot) return NO_WIDGETS
@@ -247,6 +156,7 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
       (masterScreenId && snapshot.widgetsByScreen[masterScreenId]) || NO_WIDGETS,
     )
   }, [activeScreenId, snapshot])
+
   const scaleMode = resolveScaleMode(searchParams.get('scale'), screen?.config?.scaleMode)
   const languages = snapshot?.languages ?? NO_LANGUAGES
   const translations = snapshot?.translations ?? NO_TRANSLATIONS
@@ -254,9 +164,10 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
   const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
   const runtimeLocale = resolveConfiguredLocale(languages, [
     searchParams.get('lang'),
-    storage.get(STORAGE_KEYS.runtimeLocale(projectId)),
+    storage.get(STORAGE_KEYS.runtimeLocale(projectId ?? '')),
     ...(typeof navigator === 'undefined' ? [] : navigator.languages),
   ])
+
   const widgets = useMemo(
     () =>
       runtimeLocale && defaultLocale
@@ -269,21 +180,21 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
         : canonicalWidgets,
     [canonicalWidgets, defaultLocale, glossary, runtimeLocale, translations],
   )
-  const popups = usePopupStack(`${projectId}:${activeScreenId ?? ''}`)
+
+  const popups = usePopupStack(`${projectId ?? ''}:${activeScreenId ?? ''}`)
   const activePopupIsWidget = widgets.some((widget) => widget.id === popups.activeId && isPopupWidget(widget))
-  // Parameterized popups show the tags their opener passed instead of their own.
   const stageWidgets = useMemo(() => applyPopupTagMaps(widgets, popups.tagMaps), [popups.tagMaps, widgets])
   const liveWidgets = useMemo(
     () => applyPopupTagMaps(canonicalWidgets, popups.tagMaps),
     [canonicalWidgets, popups.tagMaps],
   )
-  // Only the tags of the visible screen and popup screen are polled.
+
   const eventHandlers = snapshot?.eventHandlers ?? NO_HANDLERS
-  // Handlers of this screen read their tags too.
   const activeHandlers = useMemo(
     () => eventHandlers.filter((handler) => handler.screenId === activeScreenId),
     [activeScreenId, eventHandlers],
   )
+
   const visibleTagIds = useMemo(
     () =>
       [
@@ -299,11 +210,11 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
       ].sort(),
     [activeHandlers, activePopupIsWidget, liveWidgets, popups.activeId, popups.activeTagMap, snapshot],
   )
+
   const markWriteOutdated = useCallback(() => setWriteOutdated(true), [])
-  // Writes carry the release on screen: an old tab cannot write with the rules of a newer release.
-  const writeTag = useRuntimeTagWriter(projectId, publication?.id, markWriteOutdated)
-  // Scripts write internal variables with the release on screen, like tag writes.
+  const writeTag = useRuntimeTagWriter(projectId ?? '', publication?.id, markWriteOutdated)
   const shownReleaseId = publication?.id
+
   const writeVariable = useCallback<VariableWriter>(
     async (name, value) => {
       try {
@@ -315,8 +226,7 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
     },
     [markWriteOutdated, projectId, shownReleaseId],
   )
-  // Scripts write through the same runtime endpoints as widgets (role, release and limits checked by the
-  // server); unlike the widget writer they reject with the server error instead of showing a toast.
+
   const scriptWriters = useMemo<ScriptWriters>(
     () => ({
       writeTag: async (tagId, value) => {
@@ -332,7 +242,8 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
     }),
     [markWriteOutdated, projectId, shownReleaseId, writeVariable],
   )
-  const tagValuesQuery = useTagValues(projectId, {
+
+  const tagValuesQuery = useTagValues(projectId ?? '', {
     mode: 'live',
     enabled: liveEnabled,
     consumer: 'runtime',
@@ -340,20 +251,13 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
     source: RUNTIME_TAG_SOURCE,
   })
   const tagValues = tagValuesQuery.data?.values ?? NO_VALUES
-  // Tag list tables read their own page of tags; keyed by release so a reload never mixes filters.
-  const tagListData = useRuntimeTagListData(`${viewerKey}:${publication?.id ?? ''}`, RUNTIME_TAG_SOURCE, liveEnabled)
-  const dataTableSource = useRuntimeDataTableSource(`${viewerKey}:${publication?.id ?? ''}`)
-  const monitoringSource = useMemo(() => runtimeMonitoringSource(viewerKey), [viewerKey])
+  const tagListData = useRuntimeTagListData(publication?.id ?? '', RUNTIME_TAG_SOURCE, liveEnabled)
+  const dataTableSource = useRuntimeDataTableSource(publication?.id ?? '')
+  const monitoringSource = useMemo(() => runtimeMonitoringSource(publication?.id ?? 'runtime'), [publication?.id])
   const [stale, setStale] = useState(false)
   const snapshotProjectId = snapshot?.project.id
   const { clear: clearPopups } = popups
-  const loadedId = publication?.id
 
-  useEffect(() => {
-    if (loadedId && !releaseId) onLoaded(loadedId)
-  }, [loadedId, onLoaded, releaseId])
-
-  // Stable callbacks, so memoized widgets are not re-rendered by every poll.
   const navigateToScreen = useCallback(
     (targetScreenId: string) => {
       clearPopups()
@@ -364,33 +268,16 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
     },
     [clearPopups, navigate, runtimeLocale, snapshotProjectId],
   )
+
   const changeLocale = useCallback(
     (locale: string) => {
-      storage.set(STORAGE_KEYS.runtimeLocale(projectId), locale)
+      if (projectId) storage.set(STORAGE_KEYS.runtimeLocale(projectId), locale)
       const next = new URLSearchParams(searchParams)
       next.set('lang', locale)
       setSearchParams(next)
     },
     [projectId, searchParams, setSearchParams],
   )
-  // Account actions of the project's sign-in screens. After signing in the
-  // viewer goes back to the screen it asked for (`?next=`), else to the start
-  // screen of its role; after signing out to the start screen of guests.
-  const nextScreenId = searchParams.get('next')
-  const langQuery = runtimeLocale ? `?lang=${encodeURIComponent(runtimeLocale)}` : ''
-  const authControls = useRuntimeAuthControls({
-    projectId,
-    onSignedIn: useCallback(() => {
-      clearPopups()
-      navigate(`${paths.runtime(projectId, nextScreenId ?? undefined)}${langQuery}`)
-    }, [clearPopups, langQuery, navigate, nextScreenId, projectId]),
-    onSignedOut: useCallback(() => {
-      clearPopups()
-      navigate(`${paths.runtime(projectId)}${langQuery}`)
-    }, [clearPopups, langQuery, navigate, projectId]),
-    onManageAccounts,
-  })
-  const loginScreenId = snapshot?.project.loginScreenId ?? null
 
   if (isReleaseOutdated(publicationQuery.error))
     return <RuntimeMessage action={<ReloadButton />}>{t('runtime.release.outdated')}</RuntimeMessage>
@@ -398,6 +285,7 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
   if (loadError)
     return <RuntimeMessage tone="error">{getErrorMessage(loadError, t('runtime.loadError'))}</RuntimeMessage>
   if (!project || publicationQuery.isLoading) return <RuntimeMessage>{t('runtime.loading')}</RuntimeMessage>
+
   if (!publication || !snapshot) {
     return (
       <main className="grid h-screen place-items-center bg-background p-6">
@@ -410,24 +298,8 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
   }
   if (screen && screen.projectId !== project.id)
     return <RuntimeMessage tone="error">{t('runtime.foreignScreen')}</RuntimeMessage>
-  // The server removed the screens the role may not open.
   if (!snapshot.screens.length)
-    return (
-      <RuntimeMessage tone="error" action={user ? <SignOutButton projectId={projectId} /> : undefined}>
-        {t('runtime.noScreenAccess')}
-      </RuntimeMessage>
-    )
-  // A screen the viewer may not open (or that does not exist): sign in first, then come back.
-  if (screenId && !screen && loginScreenId && screenId !== loginScreenId)
-    return (
-      <Navigate
-        replace
-        to={`${paths.runtime(project.id, loginScreenId)}?${new URLSearchParams({
-          next: screenId,
-          ...(runtimeLocale ? { lang: runtimeLocale } : {}),
-        })}`}
-      />
-    )
+    return <RuntimeMessage tone="error">{t('runtime.noScreenAccess')}</RuntimeMessage>
   if (screenId && !screen)
     return (
       <RuntimeMessage
@@ -444,95 +316,93 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
   if (!activeScreenId || !screen) return <RuntimeMessage>{t('runtime.loadingStartup')}</RuntimeMessage>
 
   return (
-    <RuntimeAuthContext.Provider value={authControls}>
-      <RuntimeCodeContext.Provider value={snapshot.codeAssets}>
-        <TagListTableContext.Provider value={tagListData}>
-          <DataTableSourceContext.Provider value={dataTableSource}>
-            <MonitoringSourceContext.Provider value={monitoringSource}>
-              <WidgetWriteGuardProvider>
-                <VariableWriterContext.Provider value={writeVariable}>
-                  <WidgetViewerContext.Provider value={viewerContextValue}>
-                    <RuntimeActionsProvider {...{ projectId, stale, languages }} onSetLanguage={changeLocale}>
-                      <ScriptRuntime
-                        projectId={project.id}
-                        screen={{ id: screen.id, name: screen.name }}
-                        handlers={activeHandlers}
-                        writers={scriptWriters}
-                        values={tagValues}
-                        onNavigate={navigateToScreen}
-                        onOpenPopup={popups.open}
-                        onClosePopup={popups.close}
-                        onWriteTag={writeTag}
-                      >
-                        <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
-                          {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
-                            <RuntimeReleaseNotice />
-                          )}
-                          {liveEnabled && (
-                            <RuntimeLiveStatus
-                              showBadge={false}
-                              values={tagValues}
-                              error={tagValuesQuery.error}
-                              partialErrors={tagValuesQuery.data?.errors ?? []}
-                              fetching={tagValuesQuery.isFetching}
-                              updatedAt={tagValuesQuery.dataUpdatedAt}
-                              onStaleChange={setStale}
-                            />
-                          )}
-                          <ScaledStage
+    <RuntimeCodeContext.Provider value={snapshot.codeAssets}>
+      <TagListTableContext.Provider value={tagListData}>
+        <DataTableSourceContext.Provider value={dataTableSource}>
+          <MonitoringSourceContext.Provider value={monitoringSource}>
+            <WidgetWriteGuardProvider>
+              <VariableWriterContext.Provider value={writeVariable}>
+                <WidgetViewerContext.Provider value={VIEWER_CONTEXT_VALUE}>
+                  <RuntimeActionsProvider {...{ projectId: projectId ?? '', stale, languages }} onSetLanguage={changeLocale}>
+                    <ScriptRuntime
+                      projectId={project.id}
+                      screen={{ id: screen.id, name: screen.name }}
+                      handlers={activeHandlers}
+                      writers={scriptWriters}
+                      values={tagValues}
+                      onNavigate={navigateToScreen}
+                      onOpenPopup={popups.open}
+                      onClosePopup={popups.close}
+                      onWriteTag={writeTag}
+                    >
+                      <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
+                        {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
+                          <RuntimeReleaseNotice />
+                        )}
+                        {liveEnabled && (
+                          <RuntimeLiveStatus
+                            showBadge={false}
+                            values={tagValues}
+                            error={tagValuesQuery.error}
+                            partialErrors={tagValuesQuery.data?.errors ?? []}
+                            fetching={tagValuesQuery.isFetching}
+                            updatedAt={tagValuesQuery.dataUpdatedAt}
+                            onStaleChange={setStale}
+                          />
+                        )}
+                        <ScaledStage
+                          width={screen.width}
+                          height={screen.height}
+                          background={screenBackground(screen, snapshot.project)}
+                          theme={screenThemeOf(screen.config, snapshot.project)}
+                          mode={scaleMode}
+                        >
+                          <RuntimeWidgetCanvas
+                            widgets={stageWidgets}
+                            screenId={screen.id}
                             width={screen.width}
                             height={screen.height}
-                            background={screenBackground(screen, snapshot.project)}
-                            theme={screenThemeOf(screen.config, snapshot.project)}
-                            mode={scaleMode}
-                          >
-                            <RuntimeWidgetCanvas
-                              widgets={stageWidgets}
-                              screenId={screen.id}
-                              width={screen.width}
-                              height={screen.height}
-                              projectId={screen.projectId}
-                              locale={runtimeLocale}
-                              projectLanguages={languages}
-                              values={tagValues}
-                              popupStack={popups.stack}
-                              onLocaleChange={changeLocale}
-                              onNavigate={navigateToScreen}
-                              onOpenPopup={popups.open}
-                              onClosePopup={popups.close}
-                              onWriteTag={writeTag}
-                            />
-                          </ScaledStage>
-                          {!activePopupIsWidget && (
-                            <RuntimePopupDialog
-                              popupScreenId={popups.activeId}
-                              tagMap={popups.activeTagMap}
-                              projectId={project.id}
-                              screenDefaults={snapshot.project}
-                              locale={runtimeLocale}
-                              languages={languages}
-                              translations={translations}
-                              glossary={glossary}
-                              values={tagValues}
-                              onLocaleChange={changeLocale}
-                              onNavigate={navigateToScreen}
-                              onOpenPopup={popups.open}
-                              onClose={popups.close}
-                              onWriteTag={writeTag}
-                              screens={snapshot.screens}
-                              widgetsByScreen={snapshot.widgetsByScreen}
-                            />
-                          )}
-                        </main>
-                      </ScriptRuntime>
-                    </RuntimeActionsProvider>
-                  </WidgetViewerContext.Provider>
-                </VariableWriterContext.Provider>
-              </WidgetWriteGuardProvider>
-            </MonitoringSourceContext.Provider>
-          </DataTableSourceContext.Provider>
-        </TagListTableContext.Provider>
-      </RuntimeCodeContext.Provider>
-    </RuntimeAuthContext.Provider>
+                            projectId={screen.projectId}
+                            locale={runtimeLocale}
+                            projectLanguages={languages}
+                            values={tagValues}
+                            popupStack={popups.stack}
+                            onLocaleChange={changeLocale}
+                            onNavigate={navigateToScreen}
+                            onOpenPopup={popups.open}
+                            onClosePopup={popups.close}
+                            onWriteTag={writeTag}
+                          />
+                        </ScaledStage>
+                        {!activePopupIsWidget && (
+                          <RuntimePopupDialog
+                            popupScreenId={popups.activeId}
+                            tagMap={popups.activeTagMap}
+                            projectId={project.id}
+                            screenDefaults={snapshot.project}
+                            locale={runtimeLocale}
+                            languages={languages}
+                            translations={translations}
+                            glossary={glossary}
+                            values={tagValues}
+                            onLocaleChange={changeLocale}
+                            onNavigate={navigateToScreen}
+                            onOpenPopup={popups.open}
+                            onClose={popups.close}
+                            onWriteTag={writeTag}
+                            screens={snapshot.screens}
+                            widgetsByScreen={snapshot.widgetsByScreen}
+                          />
+                        )}
+                      </main>
+                    </ScriptRuntime>
+                  </RuntimeActionsProvider>
+                </WidgetViewerContext.Provider>
+              </VariableWriterContext.Provider>
+            </WidgetWriteGuardProvider>
+          </MonitoringSourceContext.Provider>
+        </DataTableSourceContext.Provider>
+      </TagListTableContext.Provider>
+    </RuntimeCodeContext.Provider>
   )
 }

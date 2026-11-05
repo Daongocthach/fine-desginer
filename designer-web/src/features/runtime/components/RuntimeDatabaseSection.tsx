@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Database, Download, HardDrive, Table as TableIcon, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Spinner } from '@/common/components/ui/spinner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,9 +29,6 @@ import { downloadRuntimeBackup } from '../services/runtime.service'
 import type { RuntimeBackupInfo } from '../types/runtime.types'
 import { RuntimeSectionHeader } from './RuntimeSectionHeader'
 import { RuntimeTableDialog } from './RuntimeTableDialog'
-
-/** Tables the server lets admins browse (refresh_tokens is listed with its count only). */
-const BROWSABLE_TABLES = new Set(['users', 'auth_events'])
 
 export interface RuntimeDatabaseSectionProps {
   projectId: string
@@ -93,7 +91,7 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
       <section className="space-y-2">
         <RuntimeSectionHeader title={t('runtime.database.sectionTitle')} />
         <p role="alert" className="text-sm text-destructive">
-          {getErrorMessage(dbQuery.error, t('runtime.access.loadError'))}
+          {getErrorMessage(dbQuery.error, t('runtime.database.loadError'))}
         </p>
       </section>
     )
@@ -104,14 +102,14 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
       <section className="space-y-2">
         <RuntimeSectionHeader title={t('runtime.database.sectionTitle')} />
         <p role="status" className="text-sm text-muted-foreground">
-          {t('runtime.access.loading')}
+          {t('runtime.database.loading')}
         </p>
       </section>
     )
   }
 
   return (
-    <section className="space-y-3">
+    <section className="space-y-4">
       <RuntimeSectionHeader
         title={t('runtime.database.sectionTitle')}
         badge={
@@ -124,12 +122,14 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
       />
 
       {!db.exists ? (
-        <div className="rounded-md border border-border/60 bg-muted/40 p-2.5 text-xs text-muted-foreground">
-          {t('runtime.database.noData')}
+        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/20 p-6 text-center text-muted-foreground">
+          <Database className="mb-2 h-7 w-7 text-muted-foreground/60" />
+          <p className="text-xs font-medium text-foreground">{t('runtime.database.noTablesYet')}</p>
+          <p className="mt-1 text-2xs text-muted-foreground">{t('runtime.database.noData')}</p>
         </div>
       ) : (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-2.5 py-2 text-xs">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-xs">
             <div className="flex items-center gap-2 min-w-0">
               <Database className="h-4 w-4 shrink-0 text-muted-foreground" />
               <span className="font-medium truncate">{db.fileName}</span>
@@ -140,35 +140,37 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <h4 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
               {t('runtime.database.tablesTitle')}
             </h4>
             {db.tables.length === 0 ? (
-              <p className="text-2xs text-muted-foreground">{t('runtime.database.noTables')}</p>
+              <div className="rounded-md border border-dashed border-border/60 bg-muted/20 p-3 text-center text-xs text-muted-foreground">
+                {t('runtime.database.noTablesYet')}
+              </div>
             ) : (
               <div className="space-y-1">
                 {db.tables.map((table) =>
-                  canManage && BROWSABLE_TABLES.has(table.name) ? (
+                  canManage ? (
                     <Button
                       key={table.name}
                       type="button"
                       variant="ghost"
                       onClick={() => setBrowsingTable(table.name)}
-                      className="h-auto w-full justify-between rounded border border-transparent px-2 py-1 text-left text-xs font-normal hover:border-border hover:bg-muted/50"
+                      className="h-auto w-full justify-between rounded border border-transparent px-2.5 py-1.5 text-left text-xs font-normal transition-colors hover:border-border hover:bg-muted/50"
                     >
                       <span className="flex items-center gap-1.5 font-mono text-xs">
                         <TableIcon className="h-3.5 w-3.5 text-muted-foreground" />
                         {table.name}
                       </span>
-                      <Badge variant="secondary" className="h-4 px-1 text-2xs font-normal tabular-nums">
+                      <Badge variant="secondary" className="h-4 px-1.5 text-2xs font-normal tabular-nums">
                         {t('runtime.database.rowCount', { count: table.rowCount })}
                       </Badge>
                     </Button>
                   ) : (
                     <div
                       key={table.name}
-                      className="flex items-center justify-between px-2 py-1 text-xs text-muted-foreground"
+                      className="flex items-center justify-between px-2.5 py-1.5 text-xs text-muted-foreground"
                     >
                       <span className="flex items-center gap-1.5 font-mono">
                         <TableIcon className="h-3.5 w-3.5" />
@@ -184,7 +186,7 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
             )}
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h4 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {t('runtime.database.backupsTitle')}
@@ -194,11 +196,15 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-6 px-2 text-2xs"
+                  className="h-7 gap-1.5 px-2.5 text-xs"
                   disabled={createBackup.isPending}
                   onClick={handleBackup}
                 >
-                  <HardDrive className="mr-1 h-3 w-3" />
+                  {createBackup.isPending ? (
+                    <Spinner className="h-3.5 w-3.5" />
+                  ) : (
+                    <HardDrive className="h-3.5 w-3.5" />
+                  )}
                   {createBackup.isPending ? t('runtime.database.backingUp') : t('runtime.database.backupNow')}
                 </Button>
               )}
@@ -207,16 +213,16 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
             {db.backups.length === 0 ? (
               <p className="text-2xs text-muted-foreground">{t('runtime.database.noBackups')}</p>
             ) : (
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 {db.backups.map((backup) => {
                   const { date, time } = formatDateParts(backup.createdAt, i18n.language)
                   return (
                     <div
                       key={backup.fileName}
-                      className="flex items-center justify-between rounded border border-border/40 bg-card/60 px-2 py-1 text-xs"
+                      className="flex items-center justify-between rounded-md border border-border/50 bg-card p-2 text-xs shadow-2xs"
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="font-mono text-2xs truncate">{backup.fileName}</div>
+                      <div className="min-w-0 flex-1 pr-2">
+                        <div className="truncate font-mono text-2xs font-medium text-foreground">{backup.fileName}</div>
                         <div className="text-2xs text-muted-foreground tabular-nums">
                           {date} {time} · {formatBytes(backup.sizeBytes)}
                         </div>
