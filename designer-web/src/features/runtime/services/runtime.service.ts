@@ -2,13 +2,15 @@ import type { DatabaseQueryResult } from '@/features/database-connections/types'
 import type { ProjectPublication } from '@/features/projects/types'
 import type { TagValueMode, TagValueSnapshotResponse, TagWritePayload, TagWriteResult } from '@/features/tags/types'
 import type { TagListTablePage } from '@/features/widgets/types'
-import { api, runtimeAuthRequest, runtimeRequest, withQuery } from '@/services/api'
+import { api, httpStream, runtimeAuthRequest, runtimeRequest, withQuery } from '@/services/api'
 import type {
   RuntimeAccessInfo,
   RuntimeAccountList,
   RuntimeAccountUpdatePayload,
   RuntimeAuthEvent,
   RuntimeAuthResponse,
+  RuntimeBackupInfo,
+  RuntimeDatabaseInfo,
   RuntimeLoginPayload,
   RuntimeOrganization,
   RuntimeProjectState,
@@ -18,6 +20,7 @@ import type {
   RuntimeRolePayload,
   RuntimeSettings,
   RuntimeSettingsPayload,
+  RuntimeTableData,
   RuntimeUser,
   RuntimeUserCreatePayload,
   RuntimeUserUpdatePayload,
@@ -158,4 +161,40 @@ export function getRuntimeOrganization(projectId: string, signal?: AbortSignal) 
 /** Designer preview signed in as a test account: checks the credentials, no runtime session is created. */
 export function runtimePreviewLogin(projectId: string, payload: RuntimeLoginPayload) {
   return api.post<RuntimeUser>(adminPath(projectId, '/preview-login'), payload)
+}
+
+// Runtime SQLite database management.
+
+const runtimeDataPath = (projectId: string, path = '') =>
+  `/projects/${encodeURIComponent(projectId)}/runtime-data${path}`
+
+export function getRuntimeDatabase(projectId: string, signal?: AbortSignal) {
+  return api.get<RuntimeDatabaseInfo>(runtimeDataPath(projectId), { signal })
+}
+
+export function createRuntimeBackup(projectId: string) {
+  return api.post<RuntimeBackupInfo>(runtimeDataPath(projectId, '/backups'))
+}
+
+export async function downloadRuntimeBackup(projectId: string, fileName: string): Promise<Blob> {
+  const response = await httpStream(runtimeDataPath(projectId, `/backups/${encodeURIComponent(fileName)}`), {
+    method: 'GET',
+    headers: { Accept: 'application/vnd.sqlite3' },
+  })
+  return response.blob()
+}
+
+export function deleteRuntimeBackup(projectId: string, fileName: string) {
+  return api.delete<null>(runtimeDataPath(projectId, `/backups/${encodeURIComponent(fileName)}`))
+}
+
+export function getRuntimeTableData(
+  projectId: string,
+  table: string,
+  params: { offset: number; limit: number },
+  signal?: AbortSignal,
+) {
+  return api.get<RuntimeTableData>(withQuery(runtimeDataPath(projectId, `/tables/${encodeURIComponent(table)}`), params), {
+    signal,
+  })
 }

@@ -108,14 +108,13 @@ export class ProjectsService {
           },
         });
         // Runtime roles that screens and widgets can be restricted to, and
-        // the project's own schema for its runtime accounts.
+        // lazy, independent runtime accounts.
         await tx.projectRuntimeRole.createMany({
           data: DEFAULT_RUNTIME_ROLES.map((role) => ({
             projectId: created.id,
             ...role,
           })),
         });
-        await this.runtimeStore?.ensure(created.id, tx);
         await tx.screen.create({
           data: {
             projectId: created.id,
@@ -248,7 +247,7 @@ export class ProjectsService {
 
   /**
    * The project's connections, tags and bindings cascade in the database and
-   * its runtime schema (accounts) is dropped with it; OPC UA sessions and
+   * its runtime SQLite directory is removed after commit; OPC UA sessions and
    * cached values are released afterwards.
    */
   async remove(id: string) {
@@ -258,9 +257,9 @@ export class ProjectsService {
     });
     const deleted = await this.prisma.$transaction(async (tx) => {
       const project = await tx.project.delete({ where: { id } });
-      await this.runtimeStore?.drop(id, tx);
       return project;
     });
+    await this.runtimeStore?.drop(id);
     this.startupScripts?.stop(id);
     await this.projectImages.remove(deleted.thumbnailUrl, id);
     await this.datasources?.releaseConnections(connections, id);

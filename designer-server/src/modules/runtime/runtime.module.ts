@@ -6,6 +6,8 @@ import { RuntimeAccessService } from './runtime-access.service';
 import { RuntimeAccountsController } from './runtime-accounts.controller';
 import { RuntimeAccountsService } from './runtime-accounts.service';
 import { RuntimeAdminController } from './runtime-admin.controller';
+import { RuntimeDataController } from './runtime-data.controller';
+import { RuntimeDataService } from './runtime-data.service';
 import { RuntimeAdminService } from './runtime-admin.service';
 import { RuntimeAuthController } from './runtime-auth.controller';
 import { RuntimeAuthService } from './runtime-auth.service';
@@ -16,7 +18,7 @@ import { RuntimeViewerService } from './runtime-viewer.service';
 
 /**
  * Runtime access: sign-in with the project's own accounts (stored in its
- * schema, see RuntimeStoreModule), roles and permissions published with each
+ * SQLite database, see RuntimeStoreModule), roles and permissions published with each
  * release, and role-filtered runtime data.
  */
 @Module({
@@ -26,6 +28,7 @@ import { RuntimeViewerService } from './runtime-viewer.service';
     RuntimeController,
     RuntimeAccountsController,
     RuntimeAdminController,
+    RuntimeDataController,
   ],
   providers: [
     RuntimeAuthService,
@@ -34,6 +37,7 @@ import { RuntimeViewerService } from './runtime-viewer.service';
     RuntimeAccessService,
     RuntimeAccountsService,
     RuntimeAdminService,
+    RuntimeDataService,
     RuntimeViewerGuard,
   ],
   // Live tag values (DatasourcesModule) apply the same viewer rules.

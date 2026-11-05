@@ -5,7 +5,6 @@ import {
   NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
-  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma, ProjectStatus } from '@prisma/client';
@@ -24,7 +23,6 @@ import { sharp } from '../../common/utils/sharp';
 import { PrismaService } from '../../database/prisma.service';
 import { isUuid } from '../../hmi-core';
 import { DocumentsService } from '../hmi/documents.service';
-import { RuntimeStoreService } from '../runtime-store/runtime-store.service';
 import type { CommitProjectImportDto } from './dto/project-import.dto';
 import { parseProjectPackage } from './package-parse';
 import { packageError, readPackageZip } from './package-zip';
@@ -85,7 +83,6 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
     private readonly storage: ReleaseStorage,
     private readonly documents: DocumentsService,
     config: ConfigService,
-    @Optional() private readonly runtimeStore?: RuntimeStoreService,
   ) {
     this.maxFiles = config.get<number>('PROJECT_IMPORT_MAX_FILES', 5000);
   }
@@ -206,8 +203,6 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
         async (tx) => {
           await writeImportedProject(tx, writeContext);
           await writeImportedTagsAndScreens(tx, writeContext);
-          // The imported project gets its own (empty) runtime account schema.
-          await this.runtimeStore?.ensure(projectId, tx);
 
           await writeImportedAssets(tx, writeContext);
 

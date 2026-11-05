@@ -14,11 +14,18 @@ describe('ProjectsService connections', () => {
       .fn()
       .mockResolvedValue({ id: projectId, thumbnailUrl: null });
     const releaseConnections = jest.fn().mockResolvedValue(undefined);
-    const drop = jest.fn().mockResolvedValue(undefined);
+    let committed = false;
+    const drop = jest.fn(async () => {
+      expect(committed).toBe(true);
+    });
     const prisma = {
       datasource: { findMany },
       project: { delete: remove },
-      $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+        const result = await fn(prisma);
+        committed = true;
+        return result;
+      },
     };
     const service = new ProjectsService(
       prisma as unknown as PrismaService,
@@ -30,13 +37,29 @@ describe('ProjectsService connections', () => {
       { drop } as unknown as RuntimeStoreService,
     );
     await service.remove(projectId);
-    // The runtime schema (accounts) is dropped in the same transaction.
-    expect(drop).toHaveBeenCalledWith(projectId, prisma);
+    // Filesystem cleanup starts only after the Postgres transaction commits.
+    expect(drop).toHaveBeenCalledWith(projectId);
     expect(findMany).toHaveBeenCalledWith({
       where: { projectId },
       select: { id: true, config: true },
     });
     expect(releaseConnections).toHaveBeenCalledWith(connections, projectId);
+  });
+  it('keeps runtime data when the project-delete transaction fails to commit', async () => {
+    const drop = jest.fn();
+    const prisma = {
+      datasource: { findMany: jest.fn().mockResolvedValue([]) },
+      $transaction: jest.fn().mockRejectedValue(new Error('commit failed')),
+    };
+    const service = new ProjectsService(
+      prisma as unknown as PrismaService,
+      {} as ProjectImagesService,
+      undefined,
+      undefined,
+      { drop } as unknown as RuntimeStoreService,
+    );
+    await expect(service.remove(projectId)).rejects.toThrow('commit failed');
+    expect(drop).not.toHaveBeenCalled();
   });
   it('lists only the project own tags', async () => {
     const findMany = jest.fn().mockResolvedValue([]);

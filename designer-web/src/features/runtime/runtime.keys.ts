@@ -15,6 +15,9 @@ export const runtimeKeys = {
 export const runtimeAdminKeys = {
   all: ['runtime-admin'] as const,
   project: (projectId: string) => [...runtimeAdminKeys.all, projectId] as const,
+  database: (projectId: string) => [...runtimeAdminKeys.project(projectId), 'database'] as const,
+  table: (projectId: string, table: string, params?: { offset: number; limit: number }) =>
+    [...runtimeAdminKeys.database(projectId), 'tables', table, params] as const,
   settings: (projectId: string) => [...runtimeAdminKeys.project(projectId), 'settings'] as const,
   roles: (projectId: string) => [...runtimeAdminKeys.project(projectId), 'roles'] as const,
   users: (projectId: string) => [...runtimeAdminKeys.project(projectId), 'users'] as const,

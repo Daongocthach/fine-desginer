@@ -236,6 +236,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
     DATABASE_CONNECTIONS_ENCRYPTION_KEY: dbCredentialsKey || undefined,
     // Release builds and project packages (see README "Publish, export, import").
     RELEASE_STORAGE_DIR: directory('RELEASE_STORAGE_DIR', 'storage/releases'),
+    RUNTIME_DATA_DIR: directory('RUNTIME_DATA_DIR', 'storage/runtime'),
     RELEASE_WORK_DIR: directory('RELEASE_WORK_DIR', 'storage/work'),
     RUNTIME_TEMPLATE_DIR: directory(
       'RUNTIME_TEMPLATE_DIR',

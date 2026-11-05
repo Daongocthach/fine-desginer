@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { getErrorMessage } from '@/services/api'
 import { useRuntimeRoles } from '../hooks/useRuntimeAdmin'
+import { RuntimeDatabaseSection } from './RuntimeDatabaseSection'
 import { RuntimeRolesSection } from './RuntimeRolesSection'
 import { RuntimeSettingsSection } from './RuntimeSettingsSection'
 import { RuntimeUsersSection } from './RuntimeUsersSection'
@@ -30,6 +31,7 @@ export function ProjectRuntimeAccessPanel({ projectId, canManage }: ProjectRunti
             <AlertDescription>{t('runtime.access.readOnly')}</AlertDescription>
           </Alert>
         )}
+        <RuntimeDatabaseSection projectId={projectId} canManage={canManage} />
         <RuntimeSettingsSection projectId={projectId} roles={roles} canManage={canManage} />
         {rolesQuery.isError ? (
           <p role="alert" className="text-sm text-destructive">

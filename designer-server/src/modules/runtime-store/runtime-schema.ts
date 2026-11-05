@@ -11,11 +11,6 @@ export function runtimeSchemaName(projectId: string): string {
   return `proj_${projectId.replace(/-/g, '').toLowerCase()}`;
 }
 
-/** `"proj_…"` as a raw SQL fragment for `Prisma.sql`. */
-export function runtimeSchema(projectId: string): Prisma.Sql {
-  return Prisma.raw(`"${runtimeSchemaName(projectId)}"`);
-}
-
 /**
  * Migrations of every project schema, in order. `{s}` is the quoted schema.
  * Never edit an applied migration: add the next version. Version 1 is also
@@ -114,14 +109,4 @@ export async function migrateRuntimeSchema(
       migration.version,
     );
   }
-}
-
-/** Drops the project schema with every runtime account and token. */
-export async function dropRuntimeSchema(
-  db: Db,
-  projectId: string,
-): Promise<void> {
-  await db.$executeRawUnsafe(
-    `DROP SCHEMA IF EXISTS "${runtimeSchemaName(projectId)}" CASCADE`,
-  );
 }
