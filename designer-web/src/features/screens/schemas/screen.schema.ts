@@ -10,6 +10,7 @@ export const screenSchema = z.object({
   height: integerInRange(SCREEN_SIZE_MIN, SCREEN_SIZE_MAX),
   description: optionalText(SCREEN_DESCRIPTION_MAX_LENGTH),
   background: optionalText(100),
+  theme: z.enum(['light', 'dark']).optional(),
   /** Root (startup) screen; the server keeps one per project. */
   isStartup: z.boolean(),
 })

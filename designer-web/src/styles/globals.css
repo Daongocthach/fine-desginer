@@ -23,6 +23,8 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-tooltip: var(--tooltip);
+  --color-tooltip-foreground: var(--tooltip-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -75,6 +77,9 @@
   --card-foreground: #111214;
   --popover: #ffffff;
   --popover-foreground: #111214;
+  /* Tooltips sit one step above the ground so they read as a raised surface, not a black slab. */
+  --tooltip: #ffffff;
+  --tooltip-foreground: #111214;
   --primary: #5b5fd6;
   --primary-foreground: #ffffff;
   --secondary: #f1f2f4;
@@ -116,6 +121,8 @@
   --card-foreground: #e8e9eb;
   --popover: #0a0a0b;
   --popover-foreground: #e8e9eb;
+  --tooltip: #222328;
+  --tooltip-foreground: #e8e9eb;
   --primary: #5e6ad2;
   --primary-foreground: #ffffff;
   --secondary: #18191c;
@@ -142,24 +149,48 @@
 /*
  * HMI theme: colours of the widgets drawn on a screen (designer canvas, preview,
  * runtime, popups). Decoupled from the app theme: a screen keeps its own
- * (light) look when the app is dark, so what the designer shows is what the
+ * configured look when the app is dark, so what the designer shows is what the
  * operator sees. `.hmi-theme` re-asserts the tokens inside `.dark`.
  */
 :root,
 .hmi-theme {
-  --hmi-surface: #ffffff;
-  --hmi-surface-muted: #f1f5f9;
-  --hmi-border: #cbd5e1;
-  --hmi-border-subtle: #e2e8f0;
-  --hmi-text: #0f172a;
-  --hmi-text-secondary: #334155;
-  --hmi-text-muted: #64748b;
-  --hmi-accent: #2563eb;
+  --hmi-surface: var(--screen-hmi-surface, #ffffff);
+  --hmi-surface-muted: var(--screen-hmi-surface-muted, #f1f5f9);
+  --hmi-border: var(--screen-hmi-border, #cbd5e1);
+  --hmi-border-subtle: var(--screen-hmi-border-subtle, #e2e8f0);
+  --hmi-text: var(--screen-hmi-text, #0f172a);
+  --hmi-text-secondary: var(--screen-hmi-text-secondary, #334155);
+  --hmi-text-muted: var(--screen-hmi-text-muted, #64748b);
+  --hmi-accent: var(--screen-hmi-accent, #2563eb);
   --hmi-ok: #22c55e;
   --hmi-warn: #f59e0b;
   --hmi-bad: #ef4444;
   --hmi-info: #0284c7;
   --hmi-neutral: #94a3b8;
+}
+
+[data-hmi-theme='light'] {
+  --screen-hmi-surface: #ffffff;
+  --screen-hmi-surface-muted: #f1f5f9;
+  --screen-hmi-border: #cbd5e1;
+  --screen-hmi-border-subtle: #e2e8f0;
+  --screen-hmi-text: #0f172a;
+  --screen-hmi-text-secondary: #334155;
+  --screen-hmi-text-muted: #64748b;
+  --screen-hmi-accent: #2563eb;
+  color-scheme: light;
+}
+
+[data-hmi-theme='dark'] {
+  --screen-hmi-surface: #0f172a;
+  --screen-hmi-surface-muted: #1e293b;
+  --screen-hmi-border: #475569;
+  --screen-hmi-border-subtle: #334155;
+  --screen-hmi-text: #f1f5f9;
+  --screen-hmi-text-secondary: #cbd5e1;
+  --screen-hmi-text-muted: #94a3b8;
+  --screen-hmi-accent: #60a5fa;
+  color-scheme: dark;
 }
 
 .hmi-theme {

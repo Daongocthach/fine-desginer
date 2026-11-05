@@ -74,6 +74,38 @@ describe('ProjectsService connections', () => {
   });
 });
 
+describe('ProjectsService screen theme', () => {
+  it('saves the project screen theme and clears a blank background', async () => {
+    const update = jest.fn().mockResolvedValue({});
+    const prisma = {
+      project: { update },
+      $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
+    };
+    const service = new ProjectsService(
+      prisma as unknown as PrismaService,
+      {} as ProjectImagesService,
+    );
+    jest.spyOn(service, 'findOne').mockResolvedValue({} as never);
+    const user = { id: 'u', role: 'ADMIN' } as never;
+
+    await service.update(
+      projectId,
+      { screenTheme: 'dark', screenBackground: ' #111827 ' },
+      user,
+    );
+    await service.update(projectId, { screenBackground: '  ' }, user);
+
+    expect(update.mock.calls[0][0].data).toMatchObject({
+      screenTheme: 'dark',
+      screenBackground: '#111827',
+    });
+    expect(update.mock.calls[1][0].data).toMatchObject({
+      screenTheme: undefined,
+      screenBackground: null,
+    });
+  });
+});
+
 describe('ProjectsService tag list', () => {
   const dsA = '20000000-0000-4000-8000-00000000000a';
   const dsB = '20000000-0000-4000-8000-00000000000b';

@@ -2,12 +2,14 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Image as ImageIcon } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
-import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import { FigmaColorPill, FigmaNumberField } from './FigmaField'
-import { InspectorCardList, InspectorSection, InspectorToggle } from './InspectorSection'
+import { WidgetInspectorStyle } from './inspector/WidgetInspectorStyle'
+import { NumberControl, PropRow, TextControl } from './inspector/InspectorControls'
+import { INSPECTOR_PAIR_CLASS } from './inspector/inspector-styles'
+import { InspectorCardList, InspectorFlatSection, InspectorSection, InspectorToggle } from './InspectorSection'
 
 interface PropertyPanelProps {
   screenName?: string
@@ -25,10 +27,7 @@ interface PropertyPanelProps {
   runtimeSection?: ReactNode
 }
 
-/**
- * "Design" tab while nothing is selected: the screen itself, grouped with
- * dividers: Screen Name & Dimensions, Fill (Background color + opacity), and Grid & snapping.
- */
+/** Screen Design uses the same flat sections and stacked controls as widget inspectors. */
 export function PropertyPanel({
   screenName = '',
   backgroundColor = '#ffffff',
@@ -50,28 +49,20 @@ export function PropertyPanel({
   return (
     <div className="flex h-full min-h-0 w-full select-none flex-col bg-muted text-xs text-foreground dark:bg-background">
       <div className={INSPECTOR_SCROLL_CLASS_NAME}>
-        <InspectorCardList>
-          <InspectorSection id="screen.general" title={t('designer.properties.screen')}>
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <span className="text-2xs font-medium text-muted-foreground select-none">
-                  {t('designer.properties.screenName')}
-                </span>
-                <Input
-                  enableSymbols
-                  value={screenName}
-                  aria-label={t('designer.properties.screenName')}
-                  onChange={(e) => handleField('screenName', e.target.value)}
-                  className="h-8.5 border-input/80 bg-field/70 px-2.5 text-xs font-normal"
-                />
-              </div>
+        <InspectorCardList flat>
+          <WidgetInspectorStyle>
+            <InspectorFlatSection hideTitle title={t('designer.inspector.groups.content')}>
+              <TextControl
+                enableSymbols
+                label={t('designer.properties.screenName')}
+                value={screenName}
+                onChange={(value) => handleField('screenName', value)}
+              />
+            </InspectorFlatSection>
 
-              {/* Kích thước: xuống dòng riêng */}
-              <div className="space-y-1">
-                <span className="text-2xs font-medium text-muted-foreground select-none">
-                  {t('designer.properties.dimensions')}
-                </span>
-                <div className="grid grid-cols-2 gap-2">
+            <InspectorFlatSection title={t('designer.inspector.groups.textGeometry')}>
+              <PropRow label={t('designer.properties.dimensions')}>
+                <div className={`w-full ${INSPECTOR_PAIR_CLASS}`}>
                   <FigmaNumberField
                     prefix="W"
                     ariaLabel={t('designer.properties.width')}
@@ -89,77 +80,63 @@ export function PropertyPanel({
                     onChange={(height) => handleField('height', height)}
                   />
                 </div>
-              </div>
-            </div>
-          </InspectorSection>
+              </PropRow>
+            </InspectorFlatSection>
 
-          {/* Màu tô / Nền: màu và opacity cùng 1 row */}
-          <InspectorSection id="screen.background" title={t('designer.properties.fill')}>
-            <div className="space-y-1">
-              <span className="text-2xs font-medium text-muted-foreground select-none">
-                {t('designer.properties.background')}
-              </span>
-              <div className="flex items-center gap-1.5">
+            <InspectorFlatSection title={t('designer.inspector.groups.fill')}>
+              <PropRow label={t('designer.properties.background')}>
                 <FigmaColorPill
                   ariaLabel={t('designer.properties.background')}
                   color={backgroundColor}
                   onChangeColor={(value) => handleField('backgroundColor', value)}
-                  className="flex-1 min-w-0"
+                  className="min-w-0 flex-1"
                 />
                 <SimpleTooltip content={t('designer.properties.backgroundImage')}>
                   <Button
                     type="button"
                     variant="outline"
-                    size="icon"
+                    size="icon-sm"
                     onClick={() => toast.info(t('designer.properties.chooseImageHint'))}
-                    className="h-8.5 w-8.5 shrink-0 border border-input/80 bg-field/70 text-muted-foreground hover:bg-accent/60 hover:text-foreground"
                     aria-label={t('designer.properties.backgroundImage')}
                   >
                     <ImageIcon size={14} aria-hidden="true" />
                   </Button>
                 </SimpleTooltip>
-              </div>
-            </div>
-          </InspectorSection>
+              </PropRow>
+            </InspectorFlatSection>
 
-          {runtimeSection}
+            {runtimeSection}
 
-          <InspectorSection id="screen.grid" title={t('designer.properties.gridAndSnapping')}>
-            <div className="space-y-2.5">
+            <InspectorSection id="screen.grid" title={t('designer.properties.gridAndSnapping')} defaultOpen={false}>
               <InspectorToggle
                 label={t('designer.properties.showGrid')}
                 value={showGrid}
                 onChange={(value) => handleField('showGrid', value)}
               />
-              <div className="space-y-2">
-                <div className="space-y-1">
-                  <span className="text-2xs font-medium text-muted-foreground select-none">
-                    {t('designer.properties.gridSize')}
-                  </span>
-                  <FigmaNumberField
-                    prefix="G"
-                    ariaLabel={t('designer.properties.gridSize')}
-                    value={gridSize}
-                    min={0.1}
-                    max={100}
-                    unit="px"
-                    onChange={(val) => handleField('gridSize', val)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <span className="text-2xs font-medium text-muted-foreground select-none">
-                    {t('designer.properties.gridColor')}
-                  </span>
-                  <FigmaColorPill color={gridColor} onChangeColor={(value) => handleField('gridColor', value)} />
-                </div>
-              </div>
+              <NumberControl
+                label={t('designer.properties.gridSize')}
+                prefix="G"
+                value={gridSize}
+                min={0.1}
+                max={100}
+                unit="px"
+                onChange={(value) => handleField('gridSize', value)}
+              />
+              <PropRow label={t('designer.properties.gridColor')}>
+                <FigmaColorPill
+                  ariaLabel={t('designer.properties.gridColor')}
+                  color={gridColor}
+                  onChangeColor={(value) => handleField('gridColor', value)}
+                  className="min-w-0 flex-1"
+                />
+              </PropRow>
               <InspectorToggle
                 label={t('designer.properties.snapToGrid')}
                 value={snapToGrid}
                 onChange={(value) => handleField('snapToGrid', value)}
               />
-            </div>
-          </InspectorSection>
+            </InspectorSection>
+          </WidgetInspectorStyle>
         </InspectorCardList>
       </div>
     </div>

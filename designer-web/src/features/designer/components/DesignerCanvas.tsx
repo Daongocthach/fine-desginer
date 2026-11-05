@@ -1,3 +1,5 @@
+import { screenBackground, screenThemeOf } from '@/features/screens/utils/screen-theme.utils'
+import { useProject } from '@/features/projects/hooks'
 import { useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
@@ -230,6 +232,8 @@ export function DesignerCanvas({
     t,
   })
   const projectId = screen?.projectId
+  // Screens without their own theme or colour follow the project settings.
+  const screenDefaults = useProject(projectId).data
   const display = useCanvasDisplay({ widgets, selectedIds, projectId, locale, projectLanguages })
   const { popupOwnerIds, displayWidgetsById, shownPopups, focusedPopupId, focusedPopup, focusedPopupOwner } = display
   const altDistanceGuides = useAltDistanceGuides({
@@ -395,6 +399,7 @@ export function DesignerCanvas({
               >
                 <div
                   ref={canvasRef}
+                  data-hmi-theme={screenThemeOf(screen.config, screenDefaults)}
                   role="region"
                   aria-label={t('designer.canvas.surface')}
                   onDragOver={(event) => {
@@ -407,7 +412,7 @@ export function DesignerCanvas({
                     height: screen.height,
                     transform: `scale(${zoom})`,
                     transformOrigin: 'top left',
-                    backgroundColor: screen.background || '#ffffff',
+                    backgroundColor: screenBackground(screen, screenDefaults),
                     // A fine grid (e.g. 0.5 px) still snaps but is not drawn: its lines would fill the screen.
                     backgroundImage:
                       showGrid && gridSize * zoom >= 4

@@ -128,6 +128,15 @@ describe('DesignerRightSidebar', () => {
     renderSidebar()
     expect(screen.getByLabelText('Tên màn hình')).toBeInTheDocument()
     expect(screen.getAllByLabelText('Màu nền')[0]).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      'Nội dung',
+      'Kích thước & vị trí',
+      'Tô màu',
+      'Khung & hiển thị khi vận hành',
+      'Lưới & Căn chỉnh',
+    ])
+    expect(screen.queryByLabelText('Hiện lưới')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Lưới & Căn chỉnh' }))
     expect(screen.getByLabelText('Hiện lưới')).toBeInTheDocument()
     fireEvent.click(tab('Dữ liệu'))
     expect(screen.queryByText('Chưa chọn đối tượng')).not.toBeInTheDocument()

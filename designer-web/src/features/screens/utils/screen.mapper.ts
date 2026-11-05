@@ -13,6 +13,7 @@ export function toScreenFormValues(
   const height = defaultSize.height || screen?.height || 1080
   const preset = RESOLUTION_OPTIONS.find((option) => option.width === width && option.height === height)
   return {
+    theme: screen?.config?.theme,
     name: screen?.name ?? '',
     resolutionName: preset?.label || screen?.config?.resolutionName || `${width} × ${height}`,
     width,
@@ -42,6 +43,8 @@ export function toScreenPayload(values: ScreenFormValues, projectId: string, scr
     isStartup: Boolean(screen?.isStartup) || values.isStartup,
     config: {
       ...config,
+      // No theme of its own: the screen follows the project settings.
+      theme: values.theme,
       resolutionName: values.resolutionName,
     },
   }

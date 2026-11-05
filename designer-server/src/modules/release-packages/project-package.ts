@@ -26,6 +26,8 @@ interface SnapshotShape {
     name?: string;
     screenWidth?: number;
     screenHeight?: number;
+    screenTheme?: string;
+    screenBackground?: string | null;
     defaultScreenId?: string;
   };
   screens?: Array<{
@@ -157,6 +159,9 @@ export function buildProjectPackage(
     description: packageData.project.description,
     screenWidth: snapshot.project?.screenWidth ?? project.screenWidth,
     screenHeight: snapshot.project?.screenHeight ?? project.screenHeight,
+    // Releases published before the project screen theme have neither: light, no background.
+    screenTheme: snapshot.project?.screenTheme === 'dark' ? 'dark' : 'light',
+    screenBackground: snapshot.project?.screenBackground ?? null,
     defaultScreenId: snapshot.project?.defaultScreenId ?? startup?.id ?? '',
     // Package data captured before sign-in screens has no loginScreenId.
     runtime: {

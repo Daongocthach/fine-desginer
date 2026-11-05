@@ -18,6 +18,7 @@ import type { Project } from '@/features/projects/types'
 import { toProjectSettingsPayload, toProjectSettingsValues } from '@/features/projects/utils'
 import { getErrorMessage } from '@/services/api'
 import { ProjectResolutionTable } from './ProjectResolutionTable'
+import { ProjectScreenAppearanceSection } from './ProjectScreenAppearanceSection'
 
 export interface ProjectSettingsTabProps {
   project: Project
@@ -111,13 +112,11 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
           </section>
 
           <section aria-labelledby="project-resolution-title" className="space-y-3 border-t border-border pt-4">
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <h3 id="project-resolution-title" className="text-xs font-semibold">
-                  {t('designer.projectSettings.resolutionSection')}
-                </h3>
-                <span className="text-xs text-muted-foreground tabular-nums">{aspectRatio}:1</span>
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <h3 id="project-resolution-title" className="text-xs font-semibold">
+                {t('designer.projectSettings.resolutionSection')}
+              </h3>
+              <span className="text-xs text-muted-foreground tabular-nums">{aspectRatio}:1</span>
             </div>
 
             <ProjectResolutionTable width={width} height={height} onSelect={applyPreset} />
@@ -143,6 +142,8 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
               />
             </div>
           </section>
+
+          <ProjectScreenAppearanceSection control={control} />
         </fieldset>
 
         {canSave && (

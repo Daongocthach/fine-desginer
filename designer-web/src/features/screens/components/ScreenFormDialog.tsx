@@ -17,6 +17,9 @@ import { screenSchema, type ScreenFormValues } from '../schemas'
 import type { Screen, ScreenPayload } from '../types'
 import { DEFAULT_SCREEN_BACKGROUND, toScreenFormValues, toScreenPayload } from '../utils/screen.mapper'
 
+/** Theme option of a screen that follows the project settings (no theme of its own). */
+const PROJECT_THEME = 'project'
+
 interface ScreenFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -124,6 +127,25 @@ function ScreenForm({
         {...register('description')}
       />
 
+      <Controller
+        control={control}
+        name="theme"
+        render={({ field }) => (
+          <Select
+            value={field.value ?? PROJECT_THEME}
+            onValueChange={(value) => field.onChange(value === PROJECT_THEME ? undefined : value)}
+          >
+            <SelectTrigger label={t('designerHeader.theme')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={PROJECT_THEME}>{t('designerHeader.themeProject')}</SelectItem>
+              <SelectItem value="light">{t('designerHeader.themeLight')}</SelectItem>
+              <SelectItem value="dark">{t('designerHeader.themeDark')}</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+      />
       <Controller
         control={control}
         name="background"

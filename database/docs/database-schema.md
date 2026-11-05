@@ -210,6 +210,8 @@ Dự án, owner, trạng thái, kích thước màn hình, active release và ru
 | `publishedAt`          | `published_at`            | `DateTime?`     | `@map("published_at") @db.Timestamptz(6)`                                                                                                |
 | `screenWidth`          | `screen_width`            | `Int`           | `@default(1920) @map("screen_width")`                                                                                                    |
 | `screenHeight`         | `screen_height`           | `Int`           | `@default(1080) @map("screen_height")`                                                                                                   |
+| `screenTheme`          | `screen_theme`            | `String`        | `@default("light") @map("screen_theme") @db.VarChar(10)` — `light`/`dark`; màn hình không tự chọn theme thì theo giá trị này (từ 049)      |
+| `screenBackground`     | `screen_background`       | `String?`       | `@map("screen_background") @db.VarChar(100)` — màu nền mọi màn hình không có màu riêng; null: màu mặc định của theme (từ 049)            |
 | `activePublicationId`  | `active_publication_id`   | `String?`       | `@map("active_publication_id") @db.Uuid`                                                                                                 |
 | `runtimeAuthMode`      | `runtime_auth_mode`       | `String`        | `@default("PROJECT") @map("runtime_auth_mode") @db.VarChar(20)` — không còn dùng (từ 043), giữ để quay lại phiên bản trước                |
 | `runtimeLoginScreenId` | `runtime_login_screen_id` | `String?`       | `@map("runtime_login_screen_id") @db.Uuid` → `screens.id` (SetNull) — màn hình đăng nhập do dự án tự thiết kế                             |

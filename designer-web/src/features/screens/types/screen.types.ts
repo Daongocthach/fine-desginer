@@ -3,6 +3,7 @@ export type ScreenType = 'PAGE'
 export type ScreenStatus = 'ACTIVE' | 'WARNING' | 'OFFLINE'
 
 export interface ScreenConfig {
+  theme?: 'light' | 'dark'
   folder?: string
   status?: ScreenStatus
   /** @deprecated Every screen is a navigation target; ignored. */

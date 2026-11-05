@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { SelectControl } from './inspector/InspectorControls'
 import { useProjectScreens } from '@/features/screens/hooks'
 import {
   DEFAULT_SCREEN_SCALE_MODE,
@@ -7,9 +7,11 @@ import {
   SCREEN_SCALE_MODES,
   type ScreenScaleMode,
 } from '@/features/runtime/utils/runtime-stage.utils'
-import { InspectorSection } from './InspectorSection'
+import { InspectorFlatSection } from './InspectorSection'
 
 const NO_MASTER = '__none__'
+/** No theme of its own: the screen follows the project settings. */
+const PROJECT_THEME = '__project__'
 
 interface ScreenRuntimeSectionProps {
   projectId?: string
@@ -41,45 +43,38 @@ export function ScreenRuntimeSection({ projectId, screenId, config = {}, onChang
   }
 
   return (
-    <InspectorSection id="screen.runtime" title={t('designer.properties.runtimeSection')}>
-      <div className="space-y-2.5">
-        <Select
-          value={masterId || NO_MASTER}
-          onValueChange={(value) => set('masterScreenId', value === NO_MASTER ? undefined : value)}
-        >
-          <SelectTrigger label={t('designer.properties.masterScreen')} className="h-8 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="text-xs">
-            <SelectItem value={NO_MASTER}>{t('designer.properties.masterScreenNone')}</SelectItem>
-            {candidates.map((screen) => (
-              <SelectItem key={screen.id} value={screen.id}>
-                {screen.name}
-              </SelectItem>
-            ))}
-            {masterId && !candidates.some((screen) => screen.id === masterId) && (
-              <SelectItem value={masterId} disabled>
-                {t('designer.properties.masterScreenMissing')}
-              </SelectItem>
-            )}
-          </SelectContent>
-        </Select>
-        <Select
-          value={scaleMode}
-          onValueChange={(value) => set('scaleMode', value === DEFAULT_SCREEN_SCALE_MODE ? undefined : value)}
-        >
-          <SelectTrigger label={t('designer.properties.runtimeScaleMode')} className="h-8 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="text-xs">
-            {SCREEN_SCALE_MODES.map((mode) => (
-              <SelectItem key={mode} value={mode}>
-                {t(`designer.properties.scaleModes.${mode}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-    </InspectorSection>
+    <InspectorFlatSection title={t('designer.properties.runtimeSection')} id="screen.runtime">
+      <SelectControl
+        label={t('designerHeader.theme')}
+        value={config.theme === 'dark' || config.theme === 'light' ? config.theme : PROJECT_THEME}
+        onChange={(value) => set('theme', value === PROJECT_THEME ? undefined : value)}
+        options={[
+          { value: PROJECT_THEME, label: t('designerHeader.themeProject') },
+          { value: 'light', label: t('designerHeader.themeLight') },
+          { value: 'dark', label: t('designerHeader.themeDark') },
+        ]}
+      />
+      <SelectControl
+        label={t('designer.properties.masterScreen')}
+        value={masterId || NO_MASTER}
+        onChange={(value) => set('masterScreenId', value === NO_MASTER ? undefined : value)}
+        options={[
+          { value: NO_MASTER, label: t('designer.properties.masterScreenNone') },
+          ...candidates.map((screen) => ({ value: screen.id, label: screen.name })),
+          ...(masterId && !candidates.some((screen) => screen.id === masterId)
+            ? [{ value: masterId, label: t('designer.properties.masterScreenMissing'), disabled: true }]
+            : []),
+        ]}
+      />
+      <SelectControl
+        label={t('designer.properties.runtimeScaleMode')}
+        value={scaleMode}
+        onChange={(value) => set('scaleMode', value === DEFAULT_SCREEN_SCALE_MODE ? undefined : value)}
+        options={SCREEN_SCALE_MODES.map((mode) => ({
+          value: mode,
+          label: t(`designer.properties.scaleModes.${mode}`),
+        }))}
+      />
+    </InspectorFlatSection>
   )
 }

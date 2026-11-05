@@ -40,6 +40,8 @@ export async function writeImportedProject(
       status: ProjectStatus.STOPPED,
       screenWidth: data.project.screenWidth,
       screenHeight: data.project.screenHeight,
+      screenTheme: data.project.screenTheme ?? 'light',
+      screenBackground: data.project.screenBackground?.trim() || null,
       // Runtime accounts are never imported: no registration until an admin changes it.
       runtimeAuthMode: 'PROJECT',
       runtimeAllowRegister: false,

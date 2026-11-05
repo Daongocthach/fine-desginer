@@ -78,6 +78,9 @@ export interface PackageProject {
   description: string | null;
   screenWidth: number;
   screenHeight: number;
+  /** Absent in packages built before the project screen theme: light, no background. */
+  screenTheme?: 'light' | 'dark';
+  screenBackground?: string | null;
   defaultScreenId: string;
   /** `authMode` is no longer used; `loginScreenId` is absent in packages built before sign-in screens. */
   runtime: {

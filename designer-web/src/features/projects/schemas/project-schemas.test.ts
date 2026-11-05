@@ -21,11 +21,24 @@ describe('projectSchema', () => {
 
 describe('projectSettingsSchema', () => {
   it('requires whole screen sizes of at least 320 × 240', () => {
-    const base = { name: 'Line', description: '', screenWidth: 1920, screenHeight: 1080 }
+    const base = {
+      name: 'Line',
+      description: '',
+      screenWidth: 1920,
+      screenHeight: 1080,
+      screenTheme: 'light',
+      screenBackground: '',
+    }
     expect(projectSettingsSchema.safeParse(base).success).toBe(true)
     expect(projectSettingsSchema.safeParse({ ...base, screenWidth: 319 }).success).toBe(false)
     expect(projectSettingsSchema.safeParse({ ...base, screenHeight: 600.5 }).success).toBe(false)
     expect(projectSettingsSchema.safeParse({ ...base, screenWidth: Number.NaN }).success).toBe(false)
+  })
+
+  it('accepts only the light and dark screen modes', () => {
+    const base = { name: 'Line', description: '', screenWidth: 1920, screenHeight: 1080, screenBackground: '' }
+    expect(projectSettingsSchema.safeParse({ ...base, screenTheme: 'dark' }).success).toBe(true)
+    expect(projectSettingsSchema.safeParse({ ...base, screenTheme: 'blue' }).success).toBe(false)
   })
 })
 

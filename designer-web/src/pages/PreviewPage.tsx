@@ -1,3 +1,4 @@
+import { screenBackground, screenThemeOf } from '@/features/screens/utils/screen-theme.utils'
 import { useCallback, useMemo, useState } from 'react'
 import { MonitoringSourceContext, PREVIEW_MONITORING_SOURCE } from '@/features/monitoring/hooks/useMonitoring'
 import { Terminal } from 'lucide-react'
@@ -12,7 +13,7 @@ import { handlerTagIds } from '@/features/widgets/utils/event-actions.utils'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { paths } from '@/constants/routes'
-import { useProjectGlossary, useProjectLanguages, useProjectTranslations } from '@/features/projects/hooks'
+import { useProject, useProjectGlossary, useProjectLanguages, useProjectTranslations } from '@/features/projects/hooks'
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
 import { applyGlossaryToWidgets, localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
 import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
@@ -74,6 +75,8 @@ export default function PreviewPage() {
   const screenQuery = useScreen(screenId)
   const widgetsQuery = useScreenWidgets(screenId)
   const screen = screenQuery.data
+  // Draft project settings: the screen theme and background follow them.
+  const screenDefaults = useProject(screen?.projectId).data
   const languagesQuery = useProjectLanguages(screen?.projectId)
   const translationsQuery = useProjectTranslations(screen?.projectId)
   const glossaryQuery = useProjectGlossary(screen?.projectId)
@@ -329,7 +332,8 @@ export default function PreviewPage() {
                           <ScaledStage
                             width={screen.width}
                             height={screen.height}
-                            background={screen.background}
+                            background={screenBackground(screen, screenDefaults)}
+                            theme={screenThemeOf(screen.config, screenDefaults)}
                             mode={scaleMode}
                           >
                             <RuntimeWidgetCanvas

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { ScreenTheme } from '@/features/screens/utils/screen-theme.utils'
 import { cn } from '@/utils/cn'
 import { stageScale, type ScreenScaleMode } from '../utils/runtime-stage.utils'
 
@@ -6,6 +7,7 @@ interface ScaledStageProps {
   width: number
   height: number
   background?: string | null
+  theme?: ScreenTheme
   mode: ScreenScaleMode
   children: ReactNode
 }
@@ -15,7 +17,7 @@ interface ScaledStageProps {
  * preview). Widgets keep their design coordinates; pointer events follow the
  * CSS transform.
  */
-export function ScaledStage({ width, height, background, mode, children }: ScaledStageProps) {
+export function ScaledStage({ width, height, background, theme = 'light', mode, children }: ScaledStageProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ width: 0, height: 0 })
 
@@ -49,6 +51,7 @@ export function ScaledStage({ width, height, background, mode, children }: Scale
     >
       <div className="relative isolate shrink-0" style={{ width: width * scale.x, height: height * scale.y }}>
         <div
+          data-hmi-theme={theme}
           className="relative origin-top-left overflow-hidden"
           style={{
             width,

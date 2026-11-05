@@ -1,3 +1,4 @@
+import { screenBackground, screenThemeOf } from '@/features/screens/utils/screen-theme.utils'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { MonitoringSourceContext, runtimeMonitoringSource } from '@/features/monitoring/hooks/useMonitoring'
 import { useTranslation } from 'react-i18next'
@@ -481,7 +482,8 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
                           <ScaledStage
                             width={screen.width}
                             height={screen.height}
-                            background={screen.background}
+                            background={screenBackground(screen, snapshot.project)}
+                            theme={screenThemeOf(screen.config, snapshot.project)}
                             mode={scaleMode}
                           >
                             <RuntimeWidgetCanvas
@@ -506,6 +508,7 @@ function RuntimeView({ projectId, user, viewerKey, releaseId, onLoaded, onManage
                               popupScreenId={popups.activeId}
                               tagMap={popups.activeTagMap}
                               projectId={project.id}
+                              screenDefaults={snapshot.project}
                               locale={runtimeLocale}
                               languages={languages}
                               translations={translations}

@@ -149,6 +149,10 @@ model Project {
   publishedAt     DateTime?           @map("published_at") @db.Timestamptz(6)
   screenWidth     Int                 @default(1920) @map("screen_width")
   screenHeight    Int                 @default(1080) @map("screen_height")
+  /// Screen theme of the project: screens without their own theme follow it ("light" | "dark").
+  screenTheme     String              @default("light") @map("screen_theme") @db.VarChar(10)
+  /// Background of every screen without its own colour. Null: the theme's default.
+  screenBackground String?            @map("screen_background") @db.VarChar(100)
   owner           User                @relation("ProjectOwner", fields: [ownerId], references: [id], onUpdate: NoAction)
   members         ProjectMember[]
   tags            Tag[]

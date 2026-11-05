@@ -61,6 +61,8 @@ export class ProjectsService {
             status: dto.status,
             screenWidth: dto.screenWidth,
             screenHeight: dto.screenHeight,
+            screenTheme: dto.screenTheme,
+            screenBackground: this.normalizeOptional(dto.screenBackground),
             ownerId: user.id,
           },
         });
@@ -180,6 +182,11 @@ export class ProjectsService {
             status: dto.status,
             screenWidth: dto.screenWidth,
             screenHeight: dto.screenHeight,
+            screenTheme: dto.screenTheme,
+            screenBackground:
+              dto.screenBackground === undefined
+                ? undefined
+                : this.normalizeOptional(dto.screenBackground),
           },
         });
         if (dto.screenWidth !== undefined || dto.screenHeight !== undefined) {

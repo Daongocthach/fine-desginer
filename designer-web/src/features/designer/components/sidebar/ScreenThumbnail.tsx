@@ -1,3 +1,5 @@
+import { screenBackground, screenThemeOf, type ScreenTheme } from '@/features/screens/utils/screen-theme.utils'
+import { useProject } from '@/features/projects/hooks'
 import { memo, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ImageOff } from 'lucide-react'
@@ -18,6 +20,7 @@ interface ThumbnailFrameProps {
   width: number
   height: number
   background?: string | null
+  theme?: ScreenTheme
   widgets?: DesignerWidget[]
   loading?: boolean
   error?: boolean
@@ -30,6 +33,7 @@ const ThumbnailFrame = memo(function ThumbnailFrame({
   width,
   height,
   background,
+  theme,
   widgets,
   loading,
   error,
@@ -58,6 +62,7 @@ const ThumbnailFrame = memo(function ThumbnailFrame({
     <div ref={frameRef} className={cn('w-full', className)}>
       <div
         ref={boxRef}
+        data-hmi-theme={theme}
         aria-hidden="true"
         className="pointer-events-none relative w-full select-none overflow-hidden rounded-md border border-border"
         style={{ aspectRatio: `${safeWidth} / ${safeHeight}`, backgroundColor: background || '#ffffff' }}
@@ -93,6 +98,7 @@ const ThumbnailFrame = memo(function ThumbnailFrame({
 
 /** Thumbnail of another screen: widgets are fetched once it scrolls into view. */
 function SavedScreenThumbnail({ screen, className }: { screen: Screen; className?: string }) {
+  const screenDefaults = useProject(screen.projectId).data
   const frameRef = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(typeof IntersectionObserver === 'undefined')
 
@@ -115,7 +121,8 @@ function SavedScreenThumbnail({ screen, className }: { screen: Screen; className
       frameRef={frameRef}
       width={screen.width}
       height={screen.height}
-      background={screen.background}
+      background={screenBackground(screen, screenDefaults)}
+      theme={screenThemeOf(screen.config, screenDefaults)}
       widgets={widgetsQuery.data}
       loading={!visible || widgetsQuery.isPending}
       error={widgetsQuery.isError}
@@ -126,6 +133,7 @@ function SavedScreenThumbnail({ screen, className }: { screen: Screen; className
 
 /** Thumbnail of the screen being edited: follows unsaved changes in the designer store. */
 function LiveScreenThumbnail({ screen, className }: { screen: Screen; className?: string }) {
+  const screenDefaults = useProject(screen.projectId).data
   const liveScreen = useDesignerStore(selectScreen)
   const liveWidgets = useDesignerStore(selectWidgets)
   // Keep dragging on the canvas smooth: the thumbnail catches up when React is idle.
@@ -136,7 +144,8 @@ function LiveScreenThumbnail({ screen, className }: { screen: Screen; className?
     <ThumbnailFrame
       width={source.width}
       height={source.height}
-      background={source.background}
+      background={screenBackground(source, screenDefaults)}
+      theme={screenThemeOf(source.config, screenDefaults)}
       widgets={widgets}
       className={className}
     />

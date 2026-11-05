@@ -231,7 +231,7 @@ export function CompactSelect<T extends string>({
       </SelectTrigger>
       <SelectContent className="text-xs">
         {options.map((option) => (
-          <SelectItem key={option.value} value={encode(option.value)} className="text-xs">
+          <SelectItem key={option.value} value={encode(option.value)} disabled={option.disabled} className="text-xs">
             {option.label}
           </SelectItem>
         ))}

@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ProjectStatus } from '@prisma/client';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -57,4 +58,16 @@ export class CreateProjectDto {
   @Min(1)
   @Max(16384)
   screenHeight?: number;
+
+  @ApiPropertyOptional({ enum: ['light', 'dark'], default: 'light' })
+  @IsOptional()
+  @IsIn(['light', 'dark'])
+  screenTheme?: 'light' | 'dark';
+
+  /** Background of screens without their own colour; empty clears it. */
+  @ApiPropertyOptional({ maxLength: 100, example: '#0f172a' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  screenBackground?: string;
 }

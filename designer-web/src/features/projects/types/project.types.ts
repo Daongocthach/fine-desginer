@@ -10,6 +10,8 @@ export type ProjectStatusType = 'STOPPED' | 'RUNNING'
 
 export type ProjectPermission = 'VIEW' | 'EDIT' | 'ADMIN'
 
+export type ProjectScreenTheme = 'light' | 'dark'
+
 export interface Project {
   id: string
   code: string
@@ -25,6 +27,10 @@ export interface Project {
   latestRelease?: ProjectReleaseSummary | null
   screenWidth: number
   screenHeight: number
+  /** Theme of screens without their own (absent before the setting existed: light). */
+  screenTheme?: ProjectScreenTheme
+  /** Background of screens without their own colour; null: the theme's default. */
+  screenBackground?: string | null
   createdAt: string
   updatedAt: string
   tagsCount: number
@@ -47,7 +53,10 @@ export interface ProjectPublication {
   createdAt: string
   snapshot: {
     /** `loginScreenId`: the project's sign-in screen, when the viewer may open it (runtime only). */
-    project: Pick<Project, 'id' | 'name' | 'screenWidth' | 'screenHeight' | 'defaultScreenId'> & {
+    project: Pick<
+      Project,
+      'id' | 'name' | 'screenWidth' | 'screenHeight' | 'screenTheme' | 'screenBackground' | 'defaultScreenId'
+    > & {
       loginScreenId?: string | null
     }
     screens: Screen[]
@@ -73,6 +82,9 @@ export interface ProjectPayload {
   thumbnailUrl?: string
   screenWidth?: number
   screenHeight?: number
+  screenTheme?: ProjectScreenTheme
+  /** Empty clears it. */
+  screenBackground?: string
 }
 
 export interface ProjectMemberUser {

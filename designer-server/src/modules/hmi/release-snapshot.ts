@@ -23,6 +23,9 @@ export interface ReleaseSnapshotV2 {
     name: string;
     screenWidth: number;
     screenHeight: number;
+    /** Project screen theme and background (absent in releases published before them). */
+    screenTheme?: string;
+    screenBackground?: string | null;
     defaultScreenId: string;
   };
   screens: Array<{
@@ -174,6 +177,8 @@ export async function buildReleaseSnapshot(
       name: project.name,
       screenWidth: project.screenWidth,
       screenHeight: project.screenHeight,
+      screenTheme: project.screenTheme,
+      screenBackground: project.screenBackground,
       defaultScreenId: startup.id,
     },
     screens: project.screens.map((screen) => ({

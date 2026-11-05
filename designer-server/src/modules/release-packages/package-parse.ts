@@ -5,101 +5,25 @@ import {
   GLOSSARY_MAX_TERMS,
   GLOSSARY_TEXT_MAX_LENGTH,
 } from '../../common/localization/widget-localization';
-import { packageError, type ReadPackage } from './package-zip';
+import { type ReadPackage } from './package-zip';
 import { RUNTIME_PERMISSIONS } from '../runtime/runtime.constants';
 import {
   PROJECT_FILES,
   SUPPORTED_RELEASE_FORMATS,
   type ProjectPackage,
 } from './package.types';
-
-type Json = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Json =>
-  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-
-function fail(file: string, message: string): never {
-  throw packageError(`${file}: ${message}`, 'PACKAGE_INVALID_DATA');
-}
-
-function str(
-  file: string,
-  value: unknown,
-  field: string,
-  max: number,
-  optional = false,
-): string {
-  if ((value === null || value === undefined) && optional) return '';
-  if (typeof value !== 'string' || value.length > max)
-    fail(file, `${field} must be a string of at most ${max} characters`);
-  return value;
-}
-
-function nullableStr(
-  file: string,
-  value: unknown,
-  field: string,
-  max: number,
-): string | null {
-  if (value === null || value === undefined) return null;
-  return str(file, value, field, max);
-}
-
-function uuid(file: string, value: unknown, field: string): string {
-  if (!isUuid(value)) fail(file, `${field} must be a UUID`);
-  return value.toLowerCase();
-}
-
-function int(
-  file: string,
-  value: unknown,
-  field: string,
-  min: number,
-  max: number,
-): number {
-  if (
-    typeof value !== 'number' ||
-    !Number.isInteger(value) ||
-    value < min ||
-    value > max
-  )
-    fail(file, `${field} must be an integer between ${min} and ${max}`);
-  return value;
-}
-
-function bool(value: unknown) {
-  return value === true;
-}
-
-function array(file: string, value: unknown, max: number): unknown[] {
-  if (!Array.isArray(value) || value.length > max)
-    fail(file, `must be a list of at most ${max} items`);
-  return value;
-}
-
-function unique<T>(
-  file: string,
-  items: T[],
-  key: (item: T) => string,
-  what: string,
-) {
-  const seen = new Set<string>();
-  for (const item of items) {
-    const value = key(item);
-    if (seen.has(value)) fail(file, `duplicate ${what} ${value.slice(0, 80)}`);
-    seen.add(value);
-  }
-}
-
-function readJson(pkg: ReadPackage, file: string): unknown {
-  const buffer = pkg.json.get(file);
-  if (!buffer) fail(file, 'is missing');
-  try {
-    return JSON.parse(buffer.toString('utf8'));
-  } catch {
-    fail(file, 'is not valid JSON');
-  }
-}
+import {
+  array,
+  bool,
+  fail,
+  int,
+  isObject,
+  nullableStr,
+  readJson,
+  str,
+  unique,
+  uuid,
+} from './package-parse-fields';
 
 /**
  * Parses and validates `project/` of a package (types, sizes, ids, internal
@@ -140,6 +64,13 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
       'screenHeight',
       1,
       20_000,
+    ),
+    screenTheme: projectRaw.screenTheme === 'dark' ? 'dark' : 'light',
+    screenBackground: nullableStr(
+      P.project,
+      projectRaw.screenBackground,
+      'screenBackground',
+      100,
     ),
     defaultScreenId: uuid(
       P.project,

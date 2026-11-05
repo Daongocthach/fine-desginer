@@ -1,3 +1,9 @@
+import {
+  screenBackground,
+  screenThemeOf,
+  type ProjectScreenDefaults,
+} from '@/features/screens/utils/screen-theme.utils'
+import { useProject } from '@/features/projects/hooks'
 import { remapTagIds, type PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -34,6 +40,8 @@ interface RuntimePopupDialogProps {
   /** Screens of a published snapshot; without them the popup screen is loaded from the API. */
   screens?: Screen[]
   widgetsByScreen?: Record<string, DesignerWidget[]>
+  /** Published project screen theme and background (runtime); preview reads the draft project. */
+  screenDefaults?: ProjectScreenDefaults
 }
 
 /** A popup screen (legacy screen-type popup) opened by a widget action in preview or runtime. */
@@ -54,8 +62,11 @@ export function RuntimePopupDialog({
   onWriteTag,
   screens,
   widgetsByScreen,
+  screenDefaults: publishedDefaults,
 }: RuntimePopupDialogProps) {
   const { t } = useTranslation()
+  const draftDefaults = useProject(publishedDefaults ? undefined : projectId).data
+  const screenDefaults = publishedDefaults ?? draftDefaults
   const screenQuery = useScreen(screens ? undefined : popupScreenId)
   const widgetsQuery = useScreenWidgets(widgetsByScreen ? undefined : popupScreenId)
   const screen = screens?.find((item) => item.id === popupScreenId) ?? screenQuery.data
@@ -102,8 +113,13 @@ export function RuntimePopupDialog({
           </div>
         ) : (
           <div
+            data-hmi-theme={screenThemeOf(screen.config, screenDefaults)}
             className="relative shrink-0 overflow-hidden"
-            style={{ width: screen.width, height: screen.height, backgroundColor: screen.background || '#ffffff' }}
+            style={{
+              width: screen.width,
+              height: screen.height,
+              backgroundColor: screenBackground(screen, screenDefaults),
+            }}
           >
             {widgets.map((widget) => (
               <div
