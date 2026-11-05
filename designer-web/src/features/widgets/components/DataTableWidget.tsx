@@ -19,6 +19,7 @@ import {
 } from '../utils/data-table.utils'
 import { dataTableErrorKey } from '../utils/data-table-errors.utils'
 import { SampleDataBadge } from './SampleData'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
 const ALIGN_CLASS: Record<DataTableAlign, string> = {
   left: 'text-left',
@@ -147,14 +148,14 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
               {pageRows.map((row, index) => (
                 <TableRow key={(currentPage - 1) * settings.pageSize + index}>
                   {columns.map((column) => (
-                    <TableCell
-                      key={column.key}
-                      style={cellStyle}
-                      className={cn('max-w-[24em] truncate px-3 py-0', ALIGN_CLASS[column.align])}
-                      title={formatDataTableCell(row[column.key], locale)}
-                    >
-                      {formatDataTableCell(row[column.key], locale)}
-                    </TableCell>
+                    <SimpleTooltip key={column.key} content={formatDataTableCell(row[column.key], locale)}>
+                      <TableCell
+                        style={cellStyle}
+                        className={cn('max-w-[24em] truncate px-3 py-0', ALIGN_CLASS[column.align])}
+                      >
+                        {formatDataTableCell(row[column.key], locale)}
+                      </TableCell>
+                    </SimpleTooltip>
                   ))}
                 </TableRow>
               ))}

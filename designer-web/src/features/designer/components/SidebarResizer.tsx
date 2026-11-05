@@ -59,7 +59,6 @@ export function SidebarResizer({ side, width, min, max, label, onResize }: Sideb
       aria-valuemax={max}
       aria-valuenow={width}
       tabIndex={0}
-      title={label}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

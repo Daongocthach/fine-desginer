@@ -14,6 +14,7 @@ import { FormField } from './form-field'
 import { hasFieldChrome, joinIds, useFieldIds } from './form-field.utils'
 import { Input, type InputProps } from './input'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
 export interface ColorInputProps extends Omit<InputProps, 'type' | 'value' | 'onChange' | 'startIcon'> {
   value: string
@@ -217,45 +218,45 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
               </div>
               <div className="grid grid-cols-7 gap-1">
                 {DEFAULT_COLOR_PRESETS.map((preset) => (
-                  <button
-                    key={preset.value}
-                    type="button"
-                    title={preset.label}
-                    onClick={() => handleColorChange(preset.value)}
-                    className={cn(
-                      'relative h-6 w-6 cursor-pointer rounded-md border border-input shadow-xs transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                      preset.value === 'transparent' && 'overflow-hidden',
-                    )}
-                    style={preset.value === 'transparent' ? CHECKERBOARD_STYLE : { backgroundColor: preset.value }}
-                  >
-                    {preset.value === 'transparent' && (
-                      <span className="absolute inset-0 flex items-center justify-center text-3xs font-bold leading-none text-destructive">
-                        /
-                      </span>
-                    )}
-                  </button>
+                  <SimpleTooltip key={preset.value} content={preset.label}>
+                    <button
+                      type="button"
+                      aria-label={preset.label}
+                      onClick={() => handleColorChange(preset.value)}
+                      className={cn(
+                        'relative h-6 w-6 cursor-pointer rounded-md border border-input shadow-xs transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                        preset.value === 'transparent' && 'overflow-hidden',
+                      )}
+                      style={preset.value === 'transparent' ? CHECKERBOARD_STYLE : { backgroundColor: preset.value }}
+                    >
+                      {preset.value === 'transparent' && (
+                        <span className="absolute inset-0 flex items-center justify-center text-3xs font-bold leading-none text-destructive">
+                          /
+                        </span>
+                      )}
+                    </button>
+                  </SimpleTooltip>
                 ))}
               </div>
             </div>
 
             {/* Bộ chọn màu hệ thống & Hút màu */}
             <div className="flex items-center gap-1.5 border-t border-border/60 pt-2">
-              <label
-                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-input bg-field px-2 py-1.5 text-xs font-medium text-foreground shadow-xs transition-colors hover:bg-field-hover"
-                title={t('common.colorPicker.systemPicker', { defaultValue: 'Chọn từ hệ thống' })}
-              >
-                <Palette size={13} className="text-muted-foreground" />
-                <span className="truncate text-2xs">
-                  {t('common.colorPicker.systemPicker', { defaultValue: 'Màu hệ thống' })}
-                </span>
-                <input
-                  type="color"
-                  value={parsed.hex}
-                  onChange={handleNativePickerChange}
-                  className="sr-only"
-                  tabIndex={-1}
-                />
-              </label>
+              <SimpleTooltip content={t('common.colorPicker.systemPicker', { defaultValue: 'Chọn từ hệ thống' })}>
+                <label className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-input bg-field px-2 py-1.5 text-xs font-medium text-foreground shadow-xs transition-colors hover:bg-field-hover">
+                  <Palette size={13} className="text-muted-foreground" />
+                  <span className="truncate text-2xs">
+                    {t('common.colorPicker.systemPicker', { defaultValue: 'Màu hệ thống' })}
+                  </span>
+                  <input
+                    type="color"
+                    value={parsed.hex}
+                    onChange={handleNativePickerChange}
+                    className="sr-only"
+                    tabIndex={-1}
+                  />
+                </label>
+              </SimpleTooltip>
               {hasEyeDropper && (
                 <Button
                   type="button"

@@ -343,13 +343,6 @@ export function ProjectDataTab({
                     onClick={() => toggleGroup(group.datasourceId)}
                     draggable={Boolean(dragIds)}
                     onDragStart={dragIds ? (event) => startTagDrag(event, dragIds) : undefined}
-                    // Draggable row: a tooltip would pop over the drag; tests also find rows by this hint.
-                    // eslint-disable-next-line no-restricted-syntax
-                    title={
-                      group.count > TAG_LIST_PAGE_SIZE
-                        ? t('designer.dataTab.groupDragLimit', { limit: TAG_LIST_PAGE_SIZE })
-                        : undefined
-                    }
                     aria-expanded={!collapsed}
                     aria-label={t('designer.dataTab.connectionGroup', { name })}
                     className="flex h-full w-full items-center justify-start gap-1.5 rounded-lg px-2 text-left hover:bg-accent/60"
@@ -360,9 +353,15 @@ export function ProjectDataTab({
                       <ChevronDown size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                     )}
                     {isInternal && <Variable size={13} className="shrink-0 text-primary" aria-hidden="true" />}
-                    <span className="min-w-0 truncate text-xs font-semibold text-foreground" title={name}>
-                      {name}
-                    </span>
+                    <SimpleTooltip
+                      content={
+                        group.count > TAG_LIST_PAGE_SIZE
+                          ? `${name} — ${t('designer.dataTab.groupDragLimit', { limit: TAG_LIST_PAGE_SIZE })}`
+                          : name
+                      }
+                    >
+                      <span className="min-w-0 truncate text-xs font-semibold text-foreground">{name}</span>
+                    </SimpleTooltip>
                     <span className="shrink-0 text-2xs font-semibold text-muted-foreground tabular-nums">
                       {group.count.toLocaleString()}
                     </span>
@@ -396,16 +395,16 @@ export function ProjectDataTab({
                   <div
                     draggable
                     onDragStart={(event) => startTagDrag(event, [tag.id])}
-                    title={t('designer.tools.dragTagHint')}
+                    data-tag-row={tag.id}
                     className={cn(
                       'grid h-full w-full cursor-grab items-center border-b border-border/60 pl-7 text-xs hover:rounded-lg hover:bg-accent/60',
                       ROW_GRID,
                       onPickTag ? 'pr-28' : 'pr-8',
                     )}
                   >
-                    <span className="truncate pr-2 font-medium text-foreground" title={tagRowTooltip(tag)}>
-                      {tag.name}
-                    </span>
+                    <SimpleTooltip content={tagRowTooltip(tag)}>
+                      <span className="truncate pr-2 font-medium text-foreground">{tag.name}</span>
+                    </SimpleTooltip>
                     <span className="flex">
                       {/* One chip width for every type, so the value column lines up. */}
                       <Badge
@@ -413,21 +412,24 @@ export function ProjectDataTab({
                         size="sm"
                         className="h-5 w-14 justify-center overflow-hidden font-mono font-semibold tracking-wide text-muted-foreground"
                       >
-                        <span className="truncate" title={typeLabel(tag.type)}>
-                          {typeLabel(tag.type)}
-                        </span>
+                        <SimpleTooltip content={typeLabel(tag.type)}>
+                          <span className="truncate">{typeLabel(tag.type)}</span>
+                        </SimpleTooltip>
                       </Badge>
                     </span>
-                    <span
-                      data-tag-value={tag.id}
-                      className={cn(
-                        'min-w-0 truncate font-mono text-2xs tabular-nums',
-                        hasValue ? 'text-foreground' : 'text-muted-foreground',
-                      )}
-                      title={hasValue ? `${valueText} · ${reading.quality}` : t('variables.valueUnavailable')}
+                    <SimpleTooltip
+                      content={hasValue ? `${valueText} · ${reading.quality}` : t('variables.valueUnavailable')}
                     >
-                      {valueText}
-                    </span>
+                      <span
+                        data-tag-value={tag.id}
+                        className={cn(
+                          'min-w-0 truncate font-mono text-2xs tabular-nums',
+                          hasValue ? 'text-foreground' : 'text-muted-foreground',
+                        )}
+                      >
+                        {valueText}
+                      </span>
+                    </SimpleTooltip>
                   </div>
                   <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-1">
                     {onPickTag && (

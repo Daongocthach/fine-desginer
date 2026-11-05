@@ -125,7 +125,8 @@ export function ProjectMembersAvatarGroup({
                 </SimpleTooltip>
                 {member.isOwner && (
                   <span
-                    title={t('projects.members.owner')}
+                    role="img"
+                    aria-label={t('projects.members.owner')}
                     className={`absolute ${sizeClasses.crown} z-10 flex items-center justify-center pointer-events-none`}
                   >
                     <Crown
@@ -180,7 +181,8 @@ export function ProjectMembersAvatarGroup({
                 </Avatar>
                 {m.isOwner && (
                   <span
-                    title={t('projects.members.owner')}
+                    role="img"
+                    aria-label={t('projects.members.owner')}
                     className="absolute top-0 left-1/2 -translate-x-1/2 z-10 flex items-center justify-center pointer-events-none"
                   >
                     <Crown size={12} className="fill-warning text-warning drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]" />

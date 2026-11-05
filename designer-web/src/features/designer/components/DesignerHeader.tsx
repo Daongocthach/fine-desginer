@@ -304,26 +304,27 @@ export function DesignerHeader({
                 }
               >
                 <div className="flex items-center -space-x-2" aria-hidden="true">
-                  <span
-                    data-slot="avatar"
-                    className="relative z-30 flex h-9 w-9 items-center justify-center rounded-full border-2 border-card text-xs font-bold text-primary-foreground shadow-xs"
-                    style={{ backgroundImage: USER_AVATAR_GRADIENT }}
-                    title={user?.displayName || user?.username}
-                  >
-                    {userInitials}
-                    <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border border-card bg-success" />
-                  </span>
-                  {visibleCollaborators.map((person, index) => (
+                  <SimpleTooltip content={user?.displayName || user?.username}>
                     <span
-                      key={person.id}
                       data-slot="avatar"
-                      title={person.name}
-                      style={{ zIndex: 20 - index, ...person.avatarStyle }}
-                      className="relative flex h-9 w-9 items-center justify-center rounded-full border-2 border-card text-xs font-semibold shadow-xs"
+                      className="relative z-30 flex h-9 w-9 items-center justify-center rounded-full border-2 border-card text-xs font-bold text-primary-foreground shadow-xs"
+                      style={{ backgroundImage: USER_AVATAR_GRADIENT }}
                     >
-                      {person.initials}
+                      {userInitials}
                       <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border border-card bg-success" />
                     </span>
+                  </SimpleTooltip>
+                  {visibleCollaborators.map((person, index) => (
+                    <SimpleTooltip key={person.id} content={person.name}>
+                      <span
+                        data-slot="avatar"
+                        style={{ zIndex: 20 - index, ...person.avatarStyle }}
+                        className="relative flex h-9 w-9 items-center justify-center rounded-full border-2 border-card text-xs font-semibold shadow-xs"
+                      >
+                        {person.initials}
+                        <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border border-card bg-success" />
+                      </span>
+                    </SimpleTooltip>
                   ))}
                   {hiddenCollaborators > 0 && (
                     <span

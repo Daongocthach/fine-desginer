@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import { getProjectTagSummary, listProjectTagPage, readTagValues } from '@/features/tags/services'
@@ -46,10 +46,8 @@ describe('shared tag manager selection', () => {
     renderWithProviders(
       <TagManagerDialog projectId="p1" open onOpenChange={vi.fn()} attachedTagIds={['t1']} onPickTag={onPickTag} />,
     )
-    await waitFor(() =>
-      expect(screen.getAllByTitle('Kéo biến vào canvas để liên kết hoặc tạo widget hiển thị')).toHaveLength(2),
-    )
-    const rows = screen.getAllByTitle('Kéo biến vào canvas để liên kết hoặc tạo widget hiển thị')
+    await waitFor(() => expect(Array.from(document.querySelectorAll<HTMLElement>('[data-tag-row]'))).toHaveLength(2))
+    const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-tag-row]'))
     fireEvent.click(within(rows[0].parentElement!).getByRole('button', { name: 'Đổi' }))
     expect(onPickTag).toHaveBeenLastCalledWith(expect.objectContaining({ id: 't1', name: 'MotorRun' }))
     fireEvent.click(within(rows[1].parentElement!).getByRole('button', { name: 'Gắn tag' }))

@@ -265,47 +265,51 @@ export function GlossaryTable({
                     )}
                   </div>
                 </TableCell>
-                <TableCell className={cn(bodyCell, FOCUS_FRAME_CLASS, error && 'bg-destructive/5')} title={error}>
-                  <Input
-                    data-cell={`${rowIndex}:0`}
-                    aria-label={t('localization.glossary.keyLabel')}
-                    aria-invalid={error ? true : undefined}
-                    value={row.key}
-                    placeholder={blank ? t('localization.glossary.newKeyPlaceholder') : undefined}
-                    disabled={!canEdit}
-                    onChange={(event) => changeRow(row.id, (current) => ({ ...current, key: event.target.value }))}
-                    onKeyDown={(event) => moveFocus(event, rowIndex, 0)}
-                    className={cn(
-                      CELL_INPUT_CLASS,
-                      'font-mono text-xs',
-                      error && 'text-destructive',
-                      onAttachKey && !blank && 'pr-9',
-                    )}
-                  />
-                  {onAttachKey && !blank && !error && (
-                    <SimpleTooltip
-                      content={attachDisabledReason ?? t('localization.glossary.attachTitle', { key: row.key.trim() })}
-                    >
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        className="absolute right-1 top-1 h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:bg-info/10 hover:text-info focus-visible:opacity-100 group-hover:opacity-100 disabled:pointer-events-auto"
-                        disabled={Boolean(attachDisabledReason)}
-                        aria-label={t('localization.glossary.attachAria', { key: row.key.trim() })}
-                        onClick={() => onAttachKey(row.key.trim(), row.texts)}
-                      >
-                        <Link2 size={13} />
-                      </Button>
-                    </SimpleTooltip>
-                  )}
-                  {error && (
-                    <span
-                      className="pointer-events-none absolute right-0 top-0 size-0 border-l-[7px] border-t-[7px] border-l-transparent border-t-destructive"
-                      aria-hidden="true"
+                <SimpleTooltip content={error}>
+                  <TableCell className={cn(bodyCell, FOCUS_FRAME_CLASS, error && 'bg-destructive/5')}>
+                    <Input
+                      data-cell={`${rowIndex}:0`}
+                      aria-label={t('localization.glossary.keyLabel')}
+                      aria-invalid={error ? true : undefined}
+                      value={row.key}
+                      placeholder={blank ? t('localization.glossary.newKeyPlaceholder') : undefined}
+                      disabled={!canEdit}
+                      onChange={(event) => changeRow(row.id, (current) => ({ ...current, key: event.target.value }))}
+                      onKeyDown={(event) => moveFocus(event, rowIndex, 0)}
+                      className={cn(
+                        CELL_INPUT_CLASS,
+                        'font-mono text-xs',
+                        error && 'text-destructive',
+                        onAttachKey && !blank && 'pr-9',
+                      )}
                     />
-                  )}
-                </TableCell>
+                    {onAttachKey && !blank && !error && (
+                      <SimpleTooltip
+                        content={
+                          attachDisabledReason ?? t('localization.glossary.attachTitle', { key: row.key.trim() })
+                        }
+                      >
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="absolute right-1 top-1 h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:bg-info/10 hover:text-info focus-visible:opacity-100 group-hover:opacity-100 disabled:pointer-events-auto"
+                          disabled={Boolean(attachDisabledReason)}
+                          aria-label={t('localization.glossary.attachAria', { key: row.key.trim() })}
+                          onClick={() => onAttachKey(row.key.trim(), row.texts)}
+                        >
+                          <Link2 size={13} />
+                        </Button>
+                      </SimpleTooltip>
+                    )}
+                    {error && (
+                      <span
+                        className="pointer-events-none absolute right-0 top-0 size-0 border-l-[7px] border-t-[7px] border-l-transparent border-t-destructive"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </TableCell>
+                </SimpleTooltip>
                 {languages.map((language, languageIndex) => (
                   <TableCell key={language.locale} className={cn(bodyCell, FOCUS_FRAME_CLASS)}>
                     <Input

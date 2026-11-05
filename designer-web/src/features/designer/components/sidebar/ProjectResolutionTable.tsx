@@ -19,7 +19,7 @@ export function ProjectResolutionTable({
   const selected = PROJECT_RESOLUTION_PRESETS.find((preset) => preset.width === width && preset.height === height)
   return (
     <div className="space-y-2">
-      <p id={`${id}-title`} className="text-xs font-medium text-muted-foreground">
+      <p id={`${id}-title`} className="sr-only">
         {t('designer.projectSettings.presets')}
       </p>
       <RadioGroup

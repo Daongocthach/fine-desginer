@@ -51,7 +51,7 @@ const rawRangeRule = {
 }
 const buttonTitleRule = {
   selector:
-    "JSXOpeningElement[name.name=/^(Button|Toggle|ToggleGroupItem|TabsTrigger)$/] > JSXAttribute[name.name='title']",
+    "JSXOpeningElement[name.name=/^(Button|Toggle|ToggleGroupItem|TabsTrigger|TableCell|TableHead|[a-z]+)$/]:not([name.name=/^(iframe|svg|g|path|rect|circle|text|abbr)$/]) > JSXAttribute[name.name='title']",
   message: 'Use <SimpleTooltip> (or Tooltip) from @/common/components/ui/tooltip instead of a native title.',
 }
 const spinnerRule = {

@@ -290,7 +290,6 @@ function NameField({
   return (
     <input
       aria-label={label}
-      title={label}
       value={display}
       placeholder={placeholder}
       onFocus={(event) => {

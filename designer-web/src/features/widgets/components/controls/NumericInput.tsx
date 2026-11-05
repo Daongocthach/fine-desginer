@@ -6,6 +6,7 @@ import type { WidgetComponentProps } from '../../types'
 import { controlName, disabledClass, finiteOrUndefined, inputNumber } from '../../utils/control-widgets.utils'
 import { basicFontStyle, widgetText as text } from '../../utils/widget-values.utils'
 import { NumericKeypad } from '../NumericKeypad'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
 export function NumericInput({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
   const { t } = useTranslation()
@@ -67,9 +68,11 @@ export function NumericInput({ widget, value, onValueChange, writePending }: Wid
               )}
             />
             {error ? (
-              <span role="alert" title={error} className="max-w-[60%] truncate px-2 text-2xs text-hmi-bad">
-                {error}
-              </span>
+              <SimpleTooltip content={error}>
+                <span role="alert" className="max-w-[60%] truncate px-2 text-2xs text-hmi-bad">
+                  {error}
+                </span>
+              </SimpleTooltip>
             ) : writePending ? (
               <span role="status" className="truncate px-2 text-2xs text-hmi-text-muted">
                 {t('widgets.write.pending')}

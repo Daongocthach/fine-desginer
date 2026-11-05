@@ -8,6 +8,7 @@ import { useExecuteDatabaseQuery } from '../hooks'
 import type { DatabaseSchemaTable, DatabaseType } from '../types'
 import { getDatabaseConnectionErrorMessage } from '../utils/database-connection-errors'
 import { schemaTableKey, tableSelectQuery } from '../utils/database-schema.utils'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
 interface DatabaseTableQueryDialogProps {
   projectId: string
@@ -112,17 +113,15 @@ export function DatabaseTableQueryDialog({
                   {result.rows.map((row, index) => (
                     <TableRow key={index}>
                       {result.columns.map((column) => (
-                        <TableCell
-                          key={column.key}
-                          className="max-w-80 truncate whitespace-nowrap font-mono text-xs"
-                          title={String(row[column.key] ?? 'NULL')}
-                        >
-                          {row[column.key] === null || row[column.key] === undefined ? (
-                            <span className="text-muted-foreground">NULL</span>
-                          ) : (
-                            String(row[column.key])
-                          )}
-                        </TableCell>
+                        <SimpleTooltip key={column.key} content={String(row[column.key] ?? 'NULL')}>
+                          <TableCell className="max-w-80 truncate whitespace-nowrap font-mono text-xs">
+                            {row[column.key] === null || row[column.key] === undefined ? (
+                              <span className="text-muted-foreground">NULL</span>
+                            ) : (
+                              String(row[column.key])
+                            )}
+                          </TableCell>
+                        </SimpleTooltip>
                       ))}
                     </TableRow>
                   ))}

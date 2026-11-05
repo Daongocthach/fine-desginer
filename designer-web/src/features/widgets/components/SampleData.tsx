@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/common/components/ui/badge'
 import { cn } from '@/utils/cn'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
 /** Marks widget content that is made-up sample data (designer only). */
 export function SampleDataBadge({ className }: { className?: string }) {
@@ -33,10 +34,11 @@ export function ChartNoData({ message }: { message?: string }) {
 export function SampleValueMarker({ className }: { className?: string }) {
   const { t } = useTranslation()
   return (
-    <span
-      className={cn('inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-hmi-warn', className)}
-      title={t('widgets.sampleData')}
-      aria-label={t('widgets.sampleData')}
-    />
+    <SimpleTooltip content={t('widgets.sampleData')}>
+      <span
+        className={cn('inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-hmi-warn', className)}
+        aria-label={t('widgets.sampleData')}
+      />
+    </SimpleTooltip>
   )
 }

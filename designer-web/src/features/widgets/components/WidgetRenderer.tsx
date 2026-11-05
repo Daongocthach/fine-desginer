@@ -16,6 +16,7 @@ import { useWidgetEvents } from '../hooks/useWidgetEvents'
 import { useWidgetPress } from '../hooks/useWidgetPress'
 import { actionTypeOf, eventOptionsOf, withMigratedScript } from '../utils/event-actions.utils'
 import { TriangleAlert } from 'lucide-react'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { STALE_AFTER_MS } from '../constants/live-data.constants'
 import { useLiveDataStale } from '../hooks/useLiveDataStale'
 import {
@@ -358,15 +359,17 @@ function WidgetRendererComponent({
     {
       className: qualityClass,
       'data-quality': effectiveQuality,
-      title: qualityTitle,
     },
     baseElement,
     effectiveQuality === 'bad' &&
-      createElement(
-        'div',
-        { className: 'pointer-events-none absolute right-0.5 top-0.5 z-50 text-hmi-warn', 'aria-hidden': 'true' },
-        createElement(TriangleAlert, { size: 12 }),
-      ),
+      createElement(SimpleTooltip, {
+        content: qualityTitle,
+        children: createElement(
+          'div',
+          { className: 'absolute right-0.5 top-0.5 z-50 text-hmi-warn', 'aria-hidden': 'true' },
+          createElement(TriangleAlert, { size: 12 }),
+        ),
+      }),
     createElement('span', { className: 'sr-only' }, qualityTitle),
   )
 }

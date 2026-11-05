@@ -74,7 +74,8 @@ export function ProjectThumbnail({
       <div
         className={`flex shrink-0 items-center justify-center ${fallbackClassName} ${bordered ? 'border' : ''} ${className} overflow-hidden select-none`}
         style={style && { backgroundColor: style.bg, color: style.text, borderColor: style.border }}
-        title={alt}
+        role="img"
+        aria-label={alt}
       >
         <Icon size={22} className="opacity-90 drop-shadow-xs" aria-hidden="true" />
       </div>

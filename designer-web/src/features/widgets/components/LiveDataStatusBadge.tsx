@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@/common/components/ui/badge'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { getErrorMessage } from '@/services/api'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
 import { STALE_AFTER_MS } from '../constants/live-data.constants'
 
@@ -79,12 +80,13 @@ export function LiveDataStatusBadge({
   if (!showBadge) return null
 
   return (
-    <Badge
-      variant={degraded ? 'destructive' : fetching || readings.length === 0 ? 'secondary' : 'active'}
-      title={title}
-      role="status"
-    >
-      {label}
-    </Badge>
+    <SimpleTooltip content={title}>
+      <Badge
+        variant={degraded ? 'destructive' : fetching || readings.length === 0 ? 'secondary' : 'active'}
+        role="status"
+      >
+        {label}
+      </Badge>
+    </SimpleTooltip>
   )
 }

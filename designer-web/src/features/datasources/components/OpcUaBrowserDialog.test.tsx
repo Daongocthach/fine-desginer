@@ -175,7 +175,7 @@ describe('OpcUaBrowserDialog (read-only)', () => {
     vi.mocked(listProjectTags).mockResolvedValue([{ datasourceId: 'ds-1', externalId: 'ns=2;s=Temperature' }] as never)
     renderWithProviders(<OpcUaBrowserDialog datasource={datasource} projectId="p1" canCreateTag onClose={() => {}} />)
     const tree = await screen.findByRole('tree')
-    await waitFor(() => expect(within(tree).getByText('Đã có tag')).toBeInTheDocument())
+    await waitFor(() => expect(within(tree).getByLabelText('Đã có tag')).toBeInTheDocument())
     const row = within(tree).getByText('Temperature').closest('[role="treeitem"]') as HTMLElement
     expect(within(row).queryByRole('button', { name: 'Tạo tag' })).not.toBeInTheDocument()
     const other = within(tree).getByText('Running').closest('[role="treeitem"]') as HTMLElement

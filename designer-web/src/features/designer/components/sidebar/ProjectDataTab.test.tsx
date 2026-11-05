@@ -71,7 +71,7 @@ function renderTab() {
   )
 }
 
-const rows = () => screen.queryAllByTitle('Kéo biến vào canvas để liên kết hoặc tạo widget hiển thị')
+const rows = () => Array.from(document.querySelectorAll<HTMLElement>('[data-tag-row]'))
 
 // Rendering 50k tags is slow on a busy machine (e.g. other test suites running
 // in parallel): async queries get more than the 1 s default, tests more than 5 s.

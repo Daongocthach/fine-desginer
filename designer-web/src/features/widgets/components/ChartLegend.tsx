@@ -4,6 +4,7 @@ import type { ChartLegendSettings } from '../utils/chart-series.utils'
 import { formatWidgetNumber, widgetText as text } from '../utils/widget-values.utils'
 import { Button } from '@/common/components/ui/button'
 import { cn } from '@/utils/cn'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
 export interface ChartLegendItem {
   id: string
@@ -72,13 +73,14 @@ export function ChartLegend({
       )}
     >
       {settings.showTitle && (
-        <span
-          data-chart-legend-title=""
-          className={cn('min-w-0 shrink-0 truncate font-semibold', vertical ? 'w-full px-[0.3em]' : 'max-w-[16em]')}
-          title={settings.title || t('widgets.chart.legend')}
-        >
-          {settings.title || t('widgets.chart.legend')}
-        </span>
+        <SimpleTooltip content={settings.title || t('widgets.chart.legend')}>
+          <span
+            data-chart-legend-title=""
+            className={cn('min-w-0 shrink-0 truncate font-semibold', vertical ? 'w-full px-[0.3em]' : 'max-w-[16em]')}
+          >
+            {settings.title || t('widgets.chart.legend')}
+          </span>
+        </SimpleTooltip>
       )}
       {items.map((item) => {
         const content = (
@@ -98,7 +100,6 @@ export function ChartLegend({
         )
         const common = {
           'data-chart-legend-item': item.id,
-          title: item.label,
           onMouseEnter: onHover ? () => onHover(item.id) : undefined,
           onMouseLeave: onHover ? () => onHover(null) : undefined,
           className: cn(
@@ -110,39 +111,43 @@ export function ChartLegend({
         }
         if (mode === 'toggle' && onToggle) {
           return (
-            <Button
-              key={item.id}
-              type="button"
-              variant="ghost"
-              aria-pressed={!item.hidden}
-              aria-label={
-                item.hidden
-                  ? t('widgets.chart.showSeries', { name: item.label })
-                  : t('widgets.chart.hideSeries', { name: item.label })
-              }
-              onClick={() => onToggle(item.id)}
-              {...common}
-              className={cn(
-                common.className,
-                'h-auto cursor-pointer justify-start text-left text-[1em] text-inherit hover:bg-hmi-surface-muted hover:text-inherit active:scale-100',
-              )}
-            >
-              {content}
-            </Button>
+            <SimpleTooltip key={item.id} content={item.label}>
+              <Button
+                type="button"
+                variant="ghost"
+                aria-pressed={!item.hidden}
+                aria-label={
+                  item.hidden
+                    ? t('widgets.chart.showSeries', { name: item.label })
+                    : t('widgets.chart.hideSeries', { name: item.label })
+                }
+                onClick={() => onToggle(item.id)}
+                {...common}
+                className={cn(
+                  common.className,
+                  'h-auto cursor-pointer justify-start text-left text-[1em] text-inherit hover:bg-hmi-surface-muted hover:text-inherit active:scale-100',
+                )}
+              >
+                {content}
+              </Button>
+            </SimpleTooltip>
           )
         }
         return (
-          <div
+          <SimpleTooltip
             key={item.id}
-            {...common}
-            title={mode === 'design' ? `${item.label} — ${t('widgets.chart.legendDesignHint')}` : item.label}
-            className={cn(
-              common.className,
-              mode === 'design' && 'hover:outline hover:outline-1 hover:outline-dashed hover:outline-primary/60',
-            )}
+            content={mode === 'design' ? `${item.label} — ${t('widgets.chart.legendDesignHint')}` : item.label}
           >
-            {content}
-          </div>
+            <div
+              {...common}
+              className={cn(
+                common.className,
+                mode === 'design' && 'hover:outline hover:outline-1 hover:outline-dashed hover:outline-primary/60',
+              )}
+            >
+              {content}
+            </div>
+          </SimpleTooltip>
         )
       })}
     </div>

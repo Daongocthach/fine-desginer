@@ -1,11 +1,10 @@
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { Plus } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { z } from 'zod'
 import { useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
-import { FormField } from '@/common/components/ui/form-field'
 import { Input } from '@/common/components/ui/input'
 import { Spinner } from '@/common/components/ui/spinner'
 import { toast } from '@/common/components/ui/sonner'
@@ -53,27 +52,35 @@ export function CreateTagFromNodeForm({ node, projectId, datasourceId, onCreated
 
   const pending = isSubmitting || createTag.isPending
   return (
-    <form className="space-y-4 p-4" onSubmit={(event) => void onSubmit(event)} noValidate>
-      <FormField
-        label={t('ioBrowser.tagName')}
-        htmlFor="right-tag-name"
-        error={fieldError(errors.name)}
-        errorId="right-tag-name-error"
-      >
+    <form className="space-y-1.5" onSubmit={(event) => void onSubmit(event)} noValidate>
+      <div className="flex items-center gap-1.5">
         <Input
           id="right-tag-name"
+          aria-label={t('ioBrowser.tagName')}
           placeholder={t('ioBrowser.tagNamePlaceholder')}
           maxLength={TAG_NAME_MAX_LENGTH}
+          autoFocus
           aria-invalid={errors.name ? true : undefined}
           aria-describedby={errors.name ? 'right-tag-name-error' : undefined}
-          className="font-mono"
+          className="h-8 font-mono text-xs"
           {...register('name')}
         />
-      </FormField>
-      <Button type="submit" disabled={pending || !name.trim()} className="w-full" aria-busy={pending}>
-        {pending ? <Spinner className="size-4" /> : <Plus className="size-4" aria-hidden="true" />}
-        {pending ? t('ioBrowser.creatingTag') : t('ioBrowser.createTagBtn')}
-      </Button>
+        <Button
+          type="submit"
+          size="icon-sm"
+          disabled={pending || !name.trim()}
+          aria-busy={pending}
+          aria-label={pending ? t('ioBrowser.creatingTag') : t('ioBrowser.createTagBtn')}
+          className="shrink-0"
+        >
+          {pending ? <Spinner className="size-4" /> : <Check className="size-4" aria-hidden="true" />}
+        </Button>
+      </div>
+      {errors.name && (
+        <p id="right-tag-name-error" role="alert" className="px-1 text-2xs text-destructive">
+          {fieldError(errors.name)}
+        </p>
+      )}
     </form>
   )
 }

@@ -234,16 +234,17 @@ export function ModbusTagRow({
         )}
       >
         <TableCell className={cn(CELL, 'pl-3')}>
-          <Input
-            aria-label={t('modbus.tag.name')}
-            placeholder={t('modbus.tag.name')}
-            maxLength={MODBUS_TAG_NAME_MAX_LENGTH}
-            aria-invalid={errors.name ? true : undefined}
-            title={fieldError(errors.name) || undefined}
-            className={cn(CONTROL, 'font-medium')}
-            disabled={pending}
-            {...register('name')}
-          />
+          <SimpleTooltip content={fieldError(errors.name) || undefined}>
+            <Input
+              aria-label={t('modbus.tag.name')}
+              placeholder={t('modbus.tag.name')}
+              maxLength={MODBUS_TAG_NAME_MAX_LENGTH}
+              aria-invalid={errors.name ? true : undefined}
+              className={cn(CONTROL, 'font-medium')}
+              disabled={pending}
+              {...register('name')}
+            />
+          </SimpleTooltip>
         </TableCell>
 
         <TableCell className={CELL}>
@@ -264,16 +265,17 @@ export function ModbusTagRow({
                       setValue('writable', false, { shouldDirty: true })
                   }}
                 >
-                  <SelectTrigger
-                    ref={field.ref}
-                    aria-label={t('modbus.tag.area')}
-                    aria-invalid={fieldState.error ? true : undefined}
-                    title={t(`modbus.areas.${field.value}`)}
-                    onBlur={field.onBlur}
-                    className={cn(TRIGGER, 'w-[4.25rem] shrink-0')}
-                  >
-                    <SelectValue>{field.value}</SelectValue>
-                  </SelectTrigger>
+                  <SimpleTooltip content={t(`modbus.areas.${field.value}`)}>
+                    <SelectTrigger
+                      ref={field.ref}
+                      aria-label={t('modbus.tag.area')}
+                      aria-invalid={fieldState.error ? true : undefined}
+                      onBlur={field.onBlur}
+                      className={cn(TRIGGER, 'w-[4.25rem] shrink-0')}
+                    >
+                      <SelectValue>{field.value}</SelectValue>
+                    </SelectTrigger>
+                  </SimpleTooltip>
                   <SelectContent>
                     {MODBUS_AREAS.map((item) => (
                       <SelectItem key={item} value={item}>
@@ -284,19 +286,20 @@ export function ModbusTagRow({
                 </Select>
               )}
             />
-            <Input
-              aria-label={t('modbus.tag.offset')}
-              placeholder={t('modbus.tag.offset')}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={MODBUS_MAX_ADDRESS}
-              aria-invalid={errors.offset ? true : undefined}
-              title={fieldError(errors.offset) || t('modbus.tag.offsetHint')}
-              className={cn(CONTROL, 'w-[4.75rem] font-mono tabular-nums')}
-              disabled={pending}
-              {...register('offset', { valueAsNumber: true })}
-            />
+            <SimpleTooltip content={fieldError(errors.offset) || t('modbus.tag.offsetHint')}>
+              <Input
+                aria-label={t('modbus.tag.offset')}
+                placeholder={t('modbus.tag.offset')}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={MODBUS_MAX_ADDRESS}
+                aria-invalid={errors.offset ? true : undefined}
+                className={cn(CONTROL, 'w-[4.75rem] font-mono tabular-nums')}
+                disabled={pending}
+                {...register('offset', { valueAsNumber: true })}
+              />
+            </SimpleTooltip>
           </div>
         </TableCell>
 
@@ -315,16 +318,17 @@ export function ModbusTagRow({
                     setValue('byteOrder', 'ABCD', { shouldDirty: true })
                 }}
               >
-                <SelectTrigger
-                  ref={field.ref}
-                  aria-label={t('modbus.tag.dataType')}
-                  aria-invalid={fieldState.error ? true : undefined}
-                  title={fieldError(fieldState.error) || undefined}
-                  onBlur={field.onBlur}
-                  className={cn(TRIGGER, 'w-[6.25rem]')}
-                >
-                  <SelectValue>{field.value}</SelectValue>
-                </SelectTrigger>
+                <SimpleTooltip content={fieldError(fieldState.error) || undefined}>
+                  <SelectTrigger
+                    ref={field.ref}
+                    aria-label={t('modbus.tag.dataType')}
+                    aria-invalid={fieldState.error ? true : undefined}
+                    onBlur={field.onBlur}
+                    className={cn(TRIGGER, 'w-[6.25rem]')}
+                  >
+                    <SelectValue>{field.value}</SelectValue>
+                  </SelectTrigger>
+                </SimpleTooltip>
                 <SelectContent>
                   {dataTypesForArea(area).map((item) => (
                     <SelectItem key={item} value={item}>
@@ -344,16 +348,17 @@ export function ModbusTagRow({
               name="byteOrder"
               render={({ field, fieldState }) => (
                 <Select value={field.value} onValueChange={field.onChange} disabled={pending}>
-                  <SelectTrigger
-                    ref={field.ref}
-                    aria-label={t('modbus.tag.byteOrder')}
-                    aria-invalid={fieldState.error ? true : undefined}
-                    title={t(`modbus.byteOrders.${width === 2 ? field.value : `${field.value}_16`}`)}
-                    onBlur={field.onBlur}
-                    className={cn(TRIGGER, 'w-[5rem]')}
-                  >
-                    <SelectValue>{width === 2 ? field.value : field.value.slice(0, 2)}</SelectValue>
-                  </SelectTrigger>
+                  <SimpleTooltip content={t(`modbus.byteOrders.${width === 2 ? field.value : `${field.value}_16`}`)}>
+                    <SelectTrigger
+                      ref={field.ref}
+                      aria-label={t('modbus.tag.byteOrder')}
+                      aria-invalid={fieldState.error ? true : undefined}
+                      onBlur={field.onBlur}
+                      className={cn(TRIGGER, 'w-[5rem]')}
+                    >
+                      <SelectValue>{width === 2 ? field.value : field.value.slice(0, 2)}</SelectValue>
+                    </SelectTrigger>
+                  </SimpleTooltip>
                   <SelectContent>
                     {byteOrders.map((item) => (
                       <SelectItem key={item} value={item}>
@@ -375,29 +380,31 @@ export function ModbusTagRow({
           ) : (
             <div className="flex items-center gap-1 font-mono text-2xs text-muted-foreground">
               <span aria-hidden="true">×</span>
-              <Input
-                aria-label={t('modbus.tag.scale')}
-                type="number"
-                step="any"
-                inputMode="decimal"
-                aria-invalid={errors.scale ? true : undefined}
-                title={fieldError(errors.scale) || t('modbus.tag.scaleHint')}
-                className={cn(CONTROL, 'w-[4.25rem] font-mono tabular-nums')}
-                disabled={pending}
-                {...register('scale', { valueAsNumber: true })}
-              />
+              <SimpleTooltip content={fieldError(errors.scale) || t('modbus.tag.scaleHint')}>
+                <Input
+                  aria-label={t('modbus.tag.scale')}
+                  type="number"
+                  step="any"
+                  inputMode="decimal"
+                  aria-invalid={errors.scale ? true : undefined}
+                  className={cn(CONTROL, 'w-[4.25rem] font-mono tabular-nums')}
+                  disabled={pending}
+                  {...register('scale', { valueAsNumber: true })}
+                />
+              </SimpleTooltip>
               <span aria-hidden="true">+</span>
-              <Input
-                aria-label={t('modbus.tag.valueOffset')}
-                type="number"
-                step="any"
-                inputMode="decimal"
-                aria-invalid={errors.valueOffset ? true : undefined}
-                title={fieldError(errors.valueOffset) || t('modbus.tag.valueOffsetHint')}
-                className={cn(CONTROL, 'w-[4.25rem] font-mono tabular-nums')}
-                disabled={pending}
-                {...register('valueOffset', { valueAsNumber: true })}
-              />
+              <SimpleTooltip content={fieldError(errors.valueOffset) || t('modbus.tag.valueOffsetHint')}>
+                <Input
+                  aria-label={t('modbus.tag.valueOffset')}
+                  type="number"
+                  step="any"
+                  inputMode="decimal"
+                  aria-invalid={errors.valueOffset ? true : undefined}
+                  className={cn(CONTROL, 'w-[4.25rem] font-mono tabular-nums')}
+                  disabled={pending}
+                  {...register('valueOffset', { valueAsNumber: true })}
+                />
+              </SimpleTooltip>
             </div>
           )}
         </TableCell>
@@ -419,16 +426,21 @@ export function ModbusTagRow({
             control={control}
             name="writable"
             render={({ field }) => (
-              <Checkbox
-                ref={field.ref}
-                checked={field.value}
-                onCheckedChange={(checked) => field.onChange(checked === true)}
-                onBlur={field.onBlur}
-                disabled={pending || !isWritableArea(area)}
-                aria-label={t('modbus.tag.allowWrite')}
-                title={isWritableArea(area) ? t('modbus.tag.allowWrite') : t('modbus.tag.writeReadOnlyArea')}
-                className="mt-2"
-              />
+              <SimpleTooltip
+                content={isWritableArea(area) ? t('modbus.tag.allowWrite') : t('modbus.tag.writeReadOnlyArea')}
+              >
+                <span className="inline-flex">
+                  <Checkbox
+                    ref={field.ref}
+                    checked={field.value}
+                    onCheckedChange={(checked) => field.onChange(checked === true)}
+                    onBlur={field.onBlur}
+                    disabled={pending || !isWritableArea(area)}
+                    aria-label={t('modbus.tag.allowWrite')}
+                    className="mt-2"
+                  />
+                </span>
+              </SimpleTooltip>
             )}
           />
         </TableCell>

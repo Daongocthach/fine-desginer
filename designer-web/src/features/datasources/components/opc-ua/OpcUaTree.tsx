@@ -6,7 +6,6 @@ import { cn } from '@/utils/cn'
 import type { OpcUaBrowseNode } from '../../types'
 import { buildTreeRows, type OpcUaTreeData, type OpcUaTreeRow } from '../../utils/opc-ua-tree.utils'
 import { nodeDisplayName, ROOT_NODE_KEY, ROOT_OBJECTS_NODE } from '../../utils/opc-ua.utils'
-import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Spinner } from '@/common/components/ui/spinner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
@@ -205,10 +204,9 @@ export function OpcUaTree({
           {renderNodeAction?.(node)}
           {linkedNodeIds.has(node.nodeId) && (
             <SimpleTooltip content={t('ioBrowser.linkedTagSuccess')}>
-              <Badge variant="active" shape="pill" size="sm" className="ml-auto h-5 shrink-0 gap-1 px-2">
-                <Check className="size-3" aria-hidden="true" />
-                {t('ioBrowser.linkedTag')}
-              </Badge>
+              <span className="ml-auto flex size-6 shrink-0 items-center justify-center text-success">
+                <Check className="size-3.5" aria-label={t('ioBrowser.linkedTag')} />
+              </span>
             </SimpleTooltip>
           )}
         </div>

@@ -86,7 +86,7 @@ describe('ColorInput', () => {
     fireEvent.click(swatch)
 
     // Find a preset color button, e.g. Black (#000000)
-    const blackPreset = await screen.findByTitle('Black')
+    const blackPreset = await screen.findByRole('button', { name: 'Black' })
     expect(blackPreset).toBeInTheDocument()
 
     fireEvent.click(blackPreset)
