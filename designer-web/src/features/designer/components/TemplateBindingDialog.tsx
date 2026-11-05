@@ -177,9 +177,8 @@ function TemplateBindingForm({
                         className="min-w-0 flex-1"
                       />
                       <Badge
-                        variant="outline"
-                        size="sm"
-                        className={cn('shrink-0', isAuto ? 'border-success/40 text-success' : 'invisible')}
+                        variant="active"
+                        className={cn('shrink-0', !isAuto && 'invisible')}
                       >
                         {t('designer.templateBinding.autoMatched')}
                       </Badge>

@@ -73,7 +73,7 @@ export function Model3DPreviewDialog({ preview, onCancel, onConfirm }: Model3DPr
         {file && (
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="min-w-0 truncate font-medium text-foreground">{file.name}</span>
-            <Badge variant="secondary">{format.toUpperCase()}</Badge>
+            <Badge variant="offline">{format.toUpperCase()}</Badge>
             <span>{formatModelFileSize(file.size)}</span>
             {partCount !== undefined && partCount > 0 && (
               <span>{t('designer.model3d.previewParts', { count: partCount })}</span>

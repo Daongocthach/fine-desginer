@@ -273,10 +273,8 @@ export function InspectorCount({ count, label }: { count: number; label: string 
       <SimpleTooltip content={label}>
         <Badge
           aria-hidden="true"
-          variant="secondary"
-          shape="pill"
-          size="sm"
-          className="border-transparent bg-primary/15 font-mono leading-4 text-primary"
+          variant="primary"
+          className="font-mono tabular-nums"
         >
           {count}
         </Badge>

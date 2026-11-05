@@ -268,10 +268,8 @@ export function DataBindingPanel({
             <span className="truncate">{t('designer.binding.listTitle')}</span>
             {bindings.length > 0 && (
               <Badge
-                variant="secondary"
-                shape="pill"
-                size="sm"
-                className="border-transparent bg-primary/15 font-mono leading-4 text-primary"
+                variant="primary"
+                className="font-mono tabular-nums"
               >
                 {bindings.length}
               </Badge>

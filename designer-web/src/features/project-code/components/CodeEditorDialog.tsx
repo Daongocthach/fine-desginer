@@ -466,16 +466,16 @@ export function CodeEditorDialog({
                 className="h-8 w-44 sm:w-60 md:w-72 font-mono text-xs font-medium"
                 placeholder={kind === 'HTML' ? 'widget.html' : 'handler.js'}
               />
-              <Badge variant="outline" size="sm" className="hidden sm:inline-flex text-2xs font-mono uppercase">
+              <Badge variant="outline" className="hidden sm:inline-flex font-mono uppercase">
                 {kind === 'HTML' ? 'HTML / CSS' : 'JavaScript'}
               </Badge>
               {dirty ? (
-                <Badge variant="warning" size="sm" className="gap-1 text-2xs">
+                <Badge variant="warning">
                   <span className="h-1.5 w-1.5 rounded-full bg-warning animate-pulse" />
                   <span className="hidden sm:inline">{t('codeEditor.unsavedBadge')}</span>
                 </Badge>
               ) : (
-                <Badge variant="active" size="sm" className="gap-1 text-2xs">
+                <Badge variant="active">
                   <span className="h-1.5 w-1.5 rounded-full bg-success" />
                   <span className="hidden sm:inline">{t('codeEditor.savedBadge')}</span>
                 </Badge>

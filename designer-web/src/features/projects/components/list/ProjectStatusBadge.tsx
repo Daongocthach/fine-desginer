@@ -22,7 +22,7 @@ export function ProjectStatusBadge({ status, isDraft, className }: ProjectStatus
   }
 
   return (
-    <Badge variant={isRunning ? 'active' : 'offline'} className={cn('rounded-md px-2.5 transition-colors', className)}>
+    <Badge variant={isRunning ? 'active' : 'offline'} className={cn('transition-colors', className)}>
       {label}
     </Badge>
   )

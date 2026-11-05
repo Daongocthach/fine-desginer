@@ -15,7 +15,7 @@ export function ReleaseStatusBadge({ status }: { status: ReleaseStatus }) {
   const { t } = useTranslation()
   const pending = status === 'QUEUED' || status === 'BUILDING'
   return (
-    <Badge variant={VARIANT[status]} shape="pill">
+    <Badge variant={VARIANT[status]}>
       {pending && <Spinner size={11} className="size-[11px]" />}
       {t(`projects.releases.statuses.${status}`)}
     </Badge>

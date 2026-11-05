@@ -47,7 +47,7 @@ export function ModbusStatusBadge({ kind, label, size = 'default', className }: 
   const { t } = useTranslation()
   const { icon: Icon, variant } = PRESENTATION[kind]
   return (
-    <Badge variant={variant} shape="pill" size={size} className={cn('max-w-full font-medium', className)}>
+    <Badge variant={variant} className={cn('max-w-full font-medium', className)}>
       {kind === 'testing' ? (
         <Spinner className={cn('shrink-0', size === 'sm' ? 'size-3' : 'size-3.5')} />
       ) : (

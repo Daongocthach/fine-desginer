@@ -236,20 +236,20 @@ function ScriptFileItem({
         </SimpleTooltip>
         {file.analysis.syntaxError && (
           <SimpleTooltip content={file.analysis.syntaxError.message}>
-            <Badge variant="destructive" size="sm">
+            <Badge variant="destructive">
               {t('scripts.codeTab.syntaxError', { line: file.analysis.syntaxError.line })}
             </Badge>
           </SimpleTooltip>
         )}
         {usages.length > 0 && (
           <SimpleTooltip content={t('scripts.codeTab.usageCount', { count: usages.length })}>
-            <Badge variant="info" size="sm" aria-label={t('scripts.codeTab.usageCount', { count: usages.length })}>
+            <Badge variant="info" aria-label={t('scripts.codeTab.usageCount', { count: usages.length })}>
               {usages.length}
             </Badge>
           </SimpleTooltip>
         )}
         {unused && (
-          <Badge variant="offline" size="sm">
+          <Badge variant="offline">
             {t('scripts.codeTab.unused')}
           </Badge>
         )}

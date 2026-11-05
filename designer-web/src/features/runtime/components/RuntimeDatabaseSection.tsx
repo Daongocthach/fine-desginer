@@ -179,7 +179,7 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
                         <TableIcon className="h-3.5 w-3.5 text-muted-foreground" />
                         {table.name}
                       </span>
-                      <Badge variant="secondary" className="h-4 px-1.5 text-2xs font-normal tabular-nums">
+                      <Badge variant="secondary" className="tabular-nums">
                         {t('runtime.database.rowCount', { count: table.rowCount })}
                       </Badge>
                     </Button>

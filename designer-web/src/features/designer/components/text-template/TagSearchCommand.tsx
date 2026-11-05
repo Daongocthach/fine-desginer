@@ -25,7 +25,6 @@ interface TagSearchCommandProps {
 
 function getDataTypeBadge(dataType?: string | null): {
   variant: NonNullable<BadgeProps['variant']>
-  className?: string
   icon: typeof Database
 } {
   const category = getTagTypeCategory(dataType)
@@ -35,9 +34,9 @@ function getDataTypeBadge(dataType?: string | null): {
     case 'BOOLEAN':
       return { variant: 'active', icon: ToggleLeft }
     case 'STRING':
-      return { variant: 'outline', className: 'border-primary/25 bg-primary/10 text-primary', icon: Type }
+      return { variant: 'primary', icon: Type }
     default:
-      return { variant: 'secondary', className: 'text-muted-foreground', icon: Database }
+      return { variant: 'offline', icon: Database }
   }
 }
 
@@ -89,7 +88,7 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
           </div>
         </div>
         {tags.length > 0 && (
-          <Badge variant="secondary" shape="pill" size="sm" className="px-2 py-0.5 text-muted-foreground tabular-nums">
+          <Badge variant="offline" className="tabular-nums">
             {items.length}/{total}
           </Badge>
         )}
@@ -205,8 +204,7 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
                 {tag.dataType && (
                   <Badge
                     variant={badge.variant}
-                    size="sm"
-                    className={cn('shrink-0 gap-1 rounded-md py-0.5 font-mono tracking-tight', badge.className)}
+                    className="shrink-0 gap-1 font-mono tracking-tight"
                   >
                     <BadgeIcon size={10} className="shrink-0" />
                     <span>{tag.dataType}</span>

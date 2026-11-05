@@ -51,7 +51,7 @@ export function TableGridEditorBody({ widget, projectId, onApply, onClose }: Tab
             </span>
             <DialogTitle className="min-w-0 flex-1 truncate text-base">{t('designer.tableGrid.title')}</DialogTitle>
             {editor.draft.dirty && (
-              <Badge variant="warning" shape="pill" className="shrink-0 px-2.5 text-2xs">
+              <Badge variant="warning" className="shrink-0">
                 {t('designer.tableGrid.unsaved')}
               </Badge>
             )}

@@ -65,7 +65,7 @@ export function PopupParamsForm({ action, screenWidgets, tags, onChange }: Popup
     <div className="space-y-2 rounded-lg border border-dashed border-border p-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-2xs font-semibold text-foreground">{t('designer.actionsPanel.popupParams')}</span>
-        <Badge variant="secondary" className="text-3xs">
+        <Badge variant="offline">
           {t('designer.actionsPanel.popupParamsMapped', { count: mapped, total: slots.length })}
         </Badge>
       </div>

@@ -61,10 +61,8 @@ export function TagWatchPanel({ projectId }: { projectId: string }) {
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <h3 className="min-w-0 truncate text-2xs font-semibold">{t('tagWatch.title')}</h3>
             <Badge
-              variant="secondary"
-              shape="pill"
-              size="sm"
-              className="shrink-0 px-2 text-muted-foreground tabular-nums"
+              variant="offline"
+              className="shrink-0 tabular-nums"
             >
               {tags.length}
             </Badge>

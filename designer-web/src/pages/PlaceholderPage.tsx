@@ -64,7 +64,7 @@ export default function PlaceholderPage({ pageKey }: PlaceholderPageProps) {
         <div className="w-16 h-16 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center mb-5">
           <PageIcon size={32} aria-hidden="true" />
         </div>
-        <Badge variant="info" className="gap-1.5 py-1 px-3 mb-3">
+        <Badge variant="info" className="mb-3">
           <Construction size={13} aria-hidden="true" />
           <span>{t('common.underConstruction')}</span>
         </Badge>

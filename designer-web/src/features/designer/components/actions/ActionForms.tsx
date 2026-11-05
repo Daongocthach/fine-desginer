@@ -222,7 +222,7 @@ export function TagListField({
         <ul className="flex flex-wrap gap-1" aria-label={label}>
           {value.map((id) => (
             <li key={id}>
-              <Badge variant="outline" size="sm" className="gap-1 font-mono text-3xs">
+              <Badge variant="offline" className="gap-1 font-mono">
                 {names.get(id) ?? id}
                 <Button
                   type="button"

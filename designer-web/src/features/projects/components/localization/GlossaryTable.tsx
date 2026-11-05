@@ -133,9 +133,6 @@ export function GlossaryTable({
                     {language.isDefault && (
                       <Badge
                         variant="active"
-                        size="sm"
-                        shape="pill"
-                        className="h-4.5 px-1.5 text-3xs font-semibold tracking-wider"
                       >
                         {t('localization.defaultBadge')}
                       </Badge>

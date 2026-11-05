@@ -173,7 +173,7 @@ function MqttManager({
                     <TableCell className="px-3 py-2.5 align-top">
                       <span className="text-sm font-medium text-foreground">{tag.name}</span>
                       {tag.access && tag.access.toUpperCase() !== 'READ' && (
-                        <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-primary">
+                        <span className="ml-2 rounded-md border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
                           {t('mqtt.tag.writable')}
                         </span>
                       )}

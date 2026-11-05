@@ -58,7 +58,7 @@ export function HtmlTagRefsList({
                     {t(`designer.properties.htmlTags.${status}`)}
                   </span>
                 )}
-                <Badge variant="outline" size="sm" className="shrink-0 text-3xs">
+                <Badge variant="outline" className="shrink-0">
                   {scan.writes.has(name)
                     ? t('designer.properties.htmlTags.write')
                     : t('designer.properties.htmlTags.read')}

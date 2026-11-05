@@ -116,7 +116,7 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
         <InspectorCardList flat>
           <div className="flex flex-wrap gap-1 border-b border-border px-3.5 py-3">
             {typeCounts.map(([type, count]) => (
-              <Badge key={type} variant="secondary" size="sm" className="font-mono text-3xs">
+              <Badge key={type} variant="offline" className="font-mono">
                 {type} × {count}
               </Badge>
             ))}

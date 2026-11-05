@@ -71,7 +71,7 @@ export function WidgetCodePanel({
               <Code2 size={14} className="shrink-0 text-warning" aria-hidden="true" />
               <span className="truncate">{linkedHtml ? linkedHtml.name : htmlName}</span>
               {!hasHtml && (
-                <Badge variant="outline" size="sm" className="ml-auto font-sans text-3xs">
+                <Badge variant="outline" className="ml-auto font-sans">
                   {t('designer.properties.htmlEmpty')}
                 </Badge>
               )}

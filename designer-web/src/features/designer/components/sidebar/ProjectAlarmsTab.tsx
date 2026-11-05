@@ -30,6 +30,12 @@ export function ProjectAlarmsTab({
   )
 }
 
+/** Tinted badge in the alarm's priority colour (hex + alpha suffix). */
+function priorityBadgeStyle(priority: number) {
+  const color = PRIORITY_COLORS[priority] ?? PRIORITY_COLORS[2]
+  return { color, borderColor: `${color}40`, backgroundColor: `${color}1a` }
+}
+
 const VIEWS = ['active', 'history'] as const
 type AlarmView = (typeof VIEWS)[number]
 
@@ -97,11 +103,7 @@ function AlarmsPanel({ projectId, canAcknowledge }: { projectId?: string; canAck
                   style={row.state === 'ACTIVE' ? { borderLeftColor: PRIORITY_COLORS[row.priority] } : undefined}
                 >
                   <div className="flex items-center gap-2">
-                    <Badge
-                      size="sm"
-                      className="shrink-0 font-semibold"
-                      style={{ backgroundColor: PRIORITY_COLORS[row.priority] ?? PRIORITY_COLORS[2] }}
-                    >
+                    <Badge variant="outline" className="shrink-0" style={priorityBadgeStyle(row.priority)}>
                       {t(`widgets.serverAlarms.priorities.${row.priority}`)}
                     </Badge>
                     <span className="min-w-0 flex-1 truncate font-medium">{row.message}</span>

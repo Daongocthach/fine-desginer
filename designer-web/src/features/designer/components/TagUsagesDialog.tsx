@@ -128,7 +128,7 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
               onClick={() => openUsage(usage)}
               className="h-auto w-full justify-start gap-2 whitespace-normal rounded-none px-3 py-2 text-left text-xs font-normal hover:bg-accent/60 hover:text-foreground active:scale-100 disabled:cursor-default disabled:opacity-100 disabled:hover:bg-transparent"
             >
-              <Badge variant="secondary" className="shrink-0 text-3xs">
+              <Badge variant="offline" className="shrink-0">
                 {t(`designer.tagUsages.kinds.${usage.kind}`, usage.kind)}
               </Badge>
               <span className="min-w-0 flex-1 truncate">
@@ -168,7 +168,7 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
                 >
                   {t(`designer.tagUsages.views.${item}`)}
                   {item === 'broken' && report && report.broken.length > 0 && (
-                    <Badge variant="destructive" className="ml-1 text-3xs">
+                    <Badge variant="destructive" className="ml-1">
                       {report.broken.length}
                     </Badge>
                   )}
@@ -277,7 +277,7 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
                 <ul className="flex flex-wrap gap-1.5">
                   {report?.unusedTagIds.map((id) => (
                     <li key={id}>
-                      <Badge variant="outline" className="font-mono text-2xs">
+                      <Badge variant="offline" className="font-mono">
                         {tagName.get(id.toLowerCase()) ?? id}
                       </Badge>
                     </li>

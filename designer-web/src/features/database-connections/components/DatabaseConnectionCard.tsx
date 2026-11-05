@@ -123,14 +123,14 @@ export function DatabaseConnectionCard({
             <p className="flex items-center gap-1.5 text-2xs text-muted-foreground">
               <span>{DATABASE_TYPE_LABELS[connection.type]}</span>
               {connection.tlsEnabled && (
-                <Badge variant="active" size="sm" className="gap-0.5 px-1">
+                <Badge variant="active" className="gap-1">
                   <Lock className="size-2.5" aria-hidden />
                   TLS
                 </Badge>
               )}
             </p>
           </div>
-          <Badge variant={STATUS_BADGE[status]} shape="pill" size="sm" className="shrink-0 px-2 py-0.5">
+          <Badge variant={STATUS_BADGE[status]} className="shrink-0">
             {status === 'testing' ? (
               <Spinner className="size-2.5" />
             ) : (

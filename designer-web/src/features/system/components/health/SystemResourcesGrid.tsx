@@ -160,7 +160,7 @@ export function SystemResourcesGrid({ system }: SystemResourcesGridProps) {
             </div>
             <span>{t('systemHealth.resources.osAndUptime')}</span>
           </div>
-          <Badge variant="outline" shape="pill" size="sm" className="font-mono text-3xs">
+          <Badge variant="outline" className="font-mono">
             {platform.os} {platform.arch}
           </Badge>
         </div>

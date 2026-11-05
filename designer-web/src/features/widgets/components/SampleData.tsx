@@ -9,7 +9,6 @@ export function SampleDataBadge({ className }: { className?: string }) {
   return (
     <Badge
       variant="warning"
-      size="sm"
       className={cn('pointer-events-none shrink-0', className ?? 'absolute right-1 top-1 z-10')}
     >
       {t('widgets.sampleData')}

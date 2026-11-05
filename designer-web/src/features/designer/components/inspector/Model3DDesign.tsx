@@ -97,7 +97,7 @@ export function Model3DDesign({ widget, projectId, onChange, onConfigChange, wid
               {settings.modelUrl ? settings.modelName || settings.modelUrl : t('designer.model3d.noModel')}
             </span>
           </SimpleTooltip>
-          {settings.modelUrl && <Badge variant="secondary">{settings.modelFormat.toUpperCase()}</Badge>}
+          {settings.modelUrl && <Badge variant="offline">{settings.modelFormat.toUpperCase()}</Badge>}
         </div>
         <input
           ref={inputRef}

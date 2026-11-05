@@ -57,7 +57,7 @@ export function DesignerPresenceAvatarGroup({ users, maxVisible = 3 }: DesignerP
             <Users size={13} className="text-success" />
             {t('designerHeader.onlineNow')}
           </span>
-          <Badge variant="outline" className="h-5 px-1.5 text-3xs">
+          <Badge variant="offline" className="tabular-nums">
             {people.length}
           </Badge>
         </div>

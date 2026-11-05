@@ -13,13 +13,10 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, type BadgeProps } from '@/common/components/ui/badge'
-import { cn } from '@/utils/cn'
 import type { AuditActionCategory, AuditSeverity } from '../../types'
 
 type BadgeVariant = NonNullable<BadgeProps['variant']>
 
-/** Category tints map to status tokens; AUTH and SCREEN share the primary tint (no separate indigo/purple token). */
-const PRIMARY_TINT = 'border-primary/25 bg-primary/10 text-primary dark:border-primary/30 dark:bg-primary/15'
 
 const CATEGORY_STYLE: Record<
   AuditActionCategory,
@@ -27,8 +24,8 @@ const CATEGORY_STYLE: Record<
 > = {
   TAG_OPERATION: { icon: Tag, variant: 'warning' },
   ALARM: { icon: Bell, variant: 'info' },
-  AUTH: { icon: Shield, variant: 'outline', className: PRIMARY_TINT },
-  SCREEN: { icon: Monitor, variant: 'outline', className: PRIMARY_TINT },
+  AUTH: { icon: Shield, variant: 'primary' },
+  SCREEN: { icon: Monitor, variant: 'primary' },
   USER_ROLE: { icon: UserCheck, variant: 'active' },
   SYSTEM: { icon: SlidersHorizontal, variant: 'secondary' },
 }
@@ -37,7 +34,7 @@ export function AuditCategoryBadge({ category }: { category: AuditActionCategory
   const { t } = useTranslation()
   const { icon: Icon, variant, className } = CATEGORY_STYLE[category] ?? CATEGORY_STYLE.SYSTEM
   return (
-    <Badge variant={variant} size="sm" className={cn('gap-1 rounded-md px-2 py-0.5 font-semibold', className)}>
+    <Badge variant={variant} className={className}>
       <Icon size={10} /> {t(`auditLogs.categoryBadges.${category}`)}
     </Badge>
   )

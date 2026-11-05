@@ -209,7 +209,7 @@ export function JsonEditorPanel({
             <p className="truncate text-3xs text-muted-foreground">{t('designer.jsonEditor.appliesAfterSave')}</p>
           </div>
         </div>
-        <Badge variant={isDirty ? 'warning' : 'active'} shape="pill" size="sm" className="px-2 py-0.5">
+        <Badge variant={isDirty ? 'warning' : 'active'}>
           {isDirty ? t('designer.unsaved') : t('designer.saved')}
         </Badge>
       </div>

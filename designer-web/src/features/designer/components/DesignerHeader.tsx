@@ -352,10 +352,7 @@ export function DesignerHeader({
                   {user?.displayName || user?.username || 'Fine Admin'}
                 </p>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <Badge
-                    variant="outline"
-                    className="h-4 px-1.5 text-3xs font-medium border-border bg-muted text-foreground/80"
-                  >
+                  <Badge variant="offline">
                     {getRoleLabel(t, user?.role || 'ADMIN')}
                   </Badge>
                   <span className="text-3xs text-muted-foreground truncate">({t('common.you')})</span>
@@ -371,7 +368,7 @@ export function DesignerHeader({
                     <Users size={12} className="text-success" />
                     {t('designerHeader.onlineNow')}
                   </span>
-                  <Badge variant="outline" className="h-4 px-1 text-3xs">
+                  <Badge variant="offline" className="tabular-nums">
                     {onlineCount}
                   </Badge>
                 </div>
@@ -393,7 +390,7 @@ export function DesignerHeader({
                         <div className="min-w-0 flex-1">
                           <span className="block truncate font-medium text-foreground text-xs">{name}</span>
                           {person.role && (
-                            <Badge variant="outline" className="h-4 px-1.5 text-3xs font-normal border-border mt-0.5">
+                            <Badge variant="offline" className="mt-0.5">
                               {getRoleLabel(t, person.role)}
                             </Badge>
                           )}
@@ -443,10 +440,7 @@ export function DesignerHeader({
                     {projectStatus === 'RUNNING' ? t('designerHeader.stopProject') : t('designerHeader.startProject')}
                   </span>
                 </span>
-                <Badge
-                  variant={projectStatus === 'RUNNING' ? 'destructive' : 'secondary'}
-                  className="h-5 px-1.5 text-3xs"
-                >
+                <Badge variant={projectStatus === 'RUNNING' ? 'active' : 'offline'}>
                   {projectStatus === 'RUNNING' ? t('projects.status.running') : t('projects.status.stopped')}
                 </Badge>
               </DropdownMenuItem>

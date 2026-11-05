@@ -59,7 +59,7 @@ function DiagnosticsTable({ rows }: { rows: DatasourceDiagnostics[] }) {
                   <span className="font-mono text-3xs text-muted-foreground">{row.type}</span>
                 </TableCell>
                 <TableCell>
-                  <Badge variant={HEALTH_BADGE[health]} size="sm" className="whitespace-nowrap">
+                  <Badge variant={HEALTH_BADGE[health]} className="whitespace-nowrap">
                     {t(`connections.diagnostics.states.${row.state}`)}
                   </Badge>
                 </TableCell>

@@ -39,7 +39,7 @@ export function DeviceSummaryCard({ info }: { info: DeviceInfo }) {
           {t(`settings.deviceInfo.values.${info.online ? 'online' : 'offline'}`)}
         </Badge>
         <SimpleTooltip content={screenLabel}>
-          <Badge variant="secondary" shape="pill" size="lg" className="tabular-nums">
+          <Badge variant="secondary" className="tabular-nums">
             <span className="sr-only">{screenLabel}: </span>
             {info.screenWidth} × {info.screenHeight}
           </Badge>

@@ -127,7 +127,7 @@ export function AgentSettingsDialog({
                     </TableHead>
                     <TableCell className="p-3">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant={settings.connected ? 'active' : 'destructive'} size="sm">
+                        <Badge variant={settings.connected ? 'active' : 'destructive'}>
                           {settings.connected
                             ? t('designer.agent.settings.connected')
                             : t('designer.agent.settings.disconnected')}

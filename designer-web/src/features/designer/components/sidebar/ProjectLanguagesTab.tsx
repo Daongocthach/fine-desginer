@@ -30,7 +30,7 @@ export function ProjectLanguagesTab({ projectId, canEdit, onEditTranslations }: 
       <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <SidebarPanelTitle>{t('localization.title')}</SidebarPanelTitle>
-          <Badge variant="secondary" shape="pill" size="sm" className="px-2 py-0.5 text-muted-foreground tabular-nums">
+          <Badge variant="offline" className="tabular-nums">
             {languages.length}
           </Badge>
         </div>
@@ -99,7 +99,7 @@ export function ProjectLanguagesTab({ projectId, canEdit, onEditTranslations }: 
                 </span>
                 <span className="text-2xs font-normal text-muted-foreground">{language.locale}</span>
                 {language.isDefault && (
-                  <Badge variant="secondary" size="sm">
+                  <Badge variant="offline">
                     {t('localization.defaultBadge')}
                   </Badge>
                 )}

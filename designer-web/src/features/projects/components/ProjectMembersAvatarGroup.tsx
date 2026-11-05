@@ -162,7 +162,7 @@ export function ProjectMembersAvatarGroup({
             <Users size={13} className="text-muted-foreground" />
             <span>{t('projects.members.listTitle')}</span>
           </div>
-          <Badge variant="outline" className="text-3xs h-4.5 px-1.5 font-mono">
+          <Badge variant="outline" className="font-mono tabular-nums">
             {membersList.length}
           </Badge>
         </div>
@@ -194,7 +194,7 @@ export function ProjectMembersAvatarGroup({
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-medium text-foreground truncate">{m.name}</span>
                   {m.isOwner && (
-                    <Badge variant="warning" size="sm" className="shrink-0 gap-0.5 rounded-md px-1 font-semibold">
+                    <Badge variant="warning" className="shrink-0 gap-1">
                       <Crown size={9} className="fill-warning" />
                       {t('projects.members.owner')}
                     </Badge>
