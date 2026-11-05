@@ -183,7 +183,7 @@ function ScreenForm({
         )}
       />
 
-      <DialogFooter className="flex items-center justify-end gap-2 border-t border-border pt-3">
+      <DialogFooter>
         <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
           {t('common.cancel')}
         </Button>

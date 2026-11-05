@@ -119,7 +119,7 @@ function UserForm({ user, roles, onClose }: Omit<UserFormDialogProps, 'open'>) {
           <FormSelect control={control} name="status" label={t('users.modal.statusLabel')} options={statusOptions} />
         </div>
         <FormErrorAlert message={errors.root?.server?.message} />
-        <DialogFooter className="border-t border-border pt-4">
+        <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
             {t('common.cancel')}
           </Button>

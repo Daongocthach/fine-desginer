@@ -68,7 +68,7 @@ export function AgentSettingsDialog({
         aria-describedby={undefined}
         className="flex max-h-[92vh] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden border-border/70 p-0 shadow-2xl"
       >
-        <DialogHeader className="shrink-0 px-5 py-4 pr-14">
+        <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pr-14">
           <DialogTitle>{t('designer.agent.settings.title')}</DialogTitle>
         </DialogHeader>
 

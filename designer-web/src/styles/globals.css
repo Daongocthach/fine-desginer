@@ -114,12 +114,14 @@
 }
 
 .dark {
-  /* One black ground for page, card, popover and field; translucent white borders separate them. */
+  /* One black ground for page, card and field; translucent white borders separate them.
+     Popovers and dialogs sit one step lighter: over a black backdrop a same-colour surface
+     (and its black shadow) disappears. */
   --background: #0a0a0b;
   --foreground: #e8e9eb;
   --card: #0a0a0b;
   --card-foreground: #e8e9eb;
-  --popover: #0a0a0b;
+  --popover: #141518;
   --popover-foreground: #e8e9eb;
   --tooltip: #222328;
   --tooltip-foreground: #e8e9eb;
@@ -237,10 +239,29 @@ body {
   width: 100%;
 }
 
-button,
-input,
-textarea {
-  font: inherit;
+/* Element defaults live in the base layer: unlayered rules beat every Tailwind
+   utility, which silently dropped text-sm/font-medium/text-primary/mt-* on these tags. */
+@layer base {
+  button,
+  input,
+  textarea {
+    font: inherit;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
 }
 
 button,
@@ -281,21 +302,6 @@ a {
   [role='tab'] {
     touch-action: manipulation;
   }
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-button {
-  cursor: pointer;
-}
-
-h1,
-h2,
-p {
-  margin: 0;
 }
 
 /* ==========================================================================

@@ -95,7 +95,7 @@ function AccessTokenCreateForm({ serverUrl, onClose }: Omit<AccessTokenCreateDia
         </Alert>
         <CopyableCode label={t('settings.accessTokens.token')} value={token} />
         <CopyableCode label={t('settings.accessTokens.claudeCode')} value={claudeMcpCommand(serverUrl, token)} />
-        <DialogFooter className="border-t border-border pt-4">
+        <DialogFooter>
           <Button type="button" onClick={onClose}>
             {t('settings.accessTokens.done')}
           </Button>
@@ -134,7 +134,7 @@ function AccessTokenCreateForm({ serverUrl, onClose }: Omit<AccessTokenCreateDia
           />
         </div>
         <FormErrorAlert message={errors.root?.server?.message} />
-        <DialogFooter className="border-t border-border pt-4">
+        <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
             {t('common.cancel')}
           </Button>
