@@ -4899,6 +4899,8 @@ export const vi = {
       sidebarLabel: 'Dữ liệu vận hành',
       sidebarShort: 'Dữ liệu',
       readOnly: 'Chỉ quản trị dự án mới thay đổi được phần này.',
+      tabsLabel: 'Phần dữ liệu vận hành',
+      tabs: { users: 'Tài khoản', roles: 'Role', settings: 'Đăng nhập', database: 'Database' },
       loading: 'Đang tải…',
       loadError: 'Không thể tải dữ liệu truy cập.',
       saveFailed: 'Không thể lưu thay đổi.',

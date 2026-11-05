@@ -4905,6 +4905,8 @@ export const en: TranslationResource = {
       sidebarLabel: 'Runtime data',
       sidebarShort: 'Runtime data',
       readOnly: 'Only project admins can change these settings.',
+      tabsLabel: 'Runtime data sections',
+      tabs: { users: 'Accounts', roles: 'Roles', settings: 'Sign-in', database: 'Database' },
       loading: 'Loading…',
       loadError: 'Could not load the access data.',
       saveFailed: 'Could not save the change.',

@@ -4834,6 +4834,8 @@ export const zh: TranslationResource = {
       sidebarLabel: '运行数据',
       sidebarShort: '运行数据',
       readOnly: '只有项目管理员可以修改这些设置。',
+      tabsLabel: '运行数据分区',
+      tabs: { users: '账号', roles: '角色', settings: '登录', database: '数据库' },
       loading: '正在加载…',
       loadError: '无法加载访问数据。',
       saveFailed: '无法保存更改。',
