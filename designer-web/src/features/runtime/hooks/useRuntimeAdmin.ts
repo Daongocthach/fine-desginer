@@ -3,6 +3,7 @@ import { runtimeAdminKeys } from '../runtime.keys'
 import {
   createRuntimeBackup,
   deleteRuntimeBackup,
+  deleteRuntimeDatabase,
   getRuntimeDatabase,
   getRuntimeTableData,
 } from '../services/runtime.service'
@@ -33,6 +34,14 @@ export function useDeleteRuntimeBackup(projectId: string) {
   const invalidate = useInvalidateRuntimeAdmin(projectId)
   return useMutation({
     mutationFn: (fileName: string) => deleteRuntimeBackup(projectId, fileName),
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeleteRuntimeDatabase(projectId: string) {
+  const invalidate = useInvalidateRuntimeAdmin(projectId)
+  return useMutation({
+    mutationFn: () => deleteRuntimeDatabase(projectId),
     onSuccess: invalidate,
   })
 }

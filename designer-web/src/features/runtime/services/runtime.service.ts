@@ -82,6 +82,11 @@ export async function downloadRuntimeBackup(projectId: string, fileName: string)
   return response.blob()
 }
 
+/** Deletes runtime.db (backups are kept); the next use creates it empty. */
+export function deleteRuntimeDatabase(projectId: string) {
+  return api.delete<null>(runtimeDataPath(projectId))
+}
+
 export function deleteRuntimeBackup(projectId: string, fileName: string) {
   return api.delete<null>(runtimeDataPath(projectId, `/backups/${encodeURIComponent(fileName)}`))
 }

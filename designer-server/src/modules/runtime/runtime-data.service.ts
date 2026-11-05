@@ -202,6 +202,25 @@ export class RuntimeDataService {
     }
   }
 
+  /** Delete the project's runtime database; backups are kept. */
+  async deleteDatabase(projectId: string, user: AuthUser): Promise<void> {
+    const release = await this.store.acquire(projectId);
+    try {
+      if (!this.store.exists(projectId))
+        throw new NotFoundException('Runtime database not found');
+      await this.store.reset(projectId);
+      this.audit?.log({
+        action: 'runtime_data.database.delete',
+        projectId,
+        userId: user.id,
+        actor: user.username,
+        target: 'runtime.db',
+      });
+    } finally {
+      release();
+    }
+  }
+
   async deleteBackup(
     projectId: string,
     fileName: string,

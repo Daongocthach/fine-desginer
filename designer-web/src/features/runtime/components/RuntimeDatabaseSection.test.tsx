@@ -1,19 +1,21 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import { RuntimeDatabaseSection } from './RuntimeDatabaseSection'
 import * as runtimeAdminHooks from '../hooks/useRuntimeAdmin'
 import type { RuntimeDatabaseInfo } from '../types/runtime.types'
 
-const { mutateCreate, mutateDelete } = vi.hoisted(() => ({
+const { mutateCreate, mutateDelete, mutateDeleteDatabase } = vi.hoisted(() => ({
   mutateCreate: vi.fn(),
   mutateDelete: vi.fn(),
+  mutateDeleteDatabase: vi.fn(),
 }))
 
 vi.mock('../hooks/useRuntimeAdmin', () => ({
   useRuntimeDatabase: vi.fn(),
   useCreateRuntimeBackup: vi.fn(),
   useDeleteRuntimeBackup: vi.fn(),
+  useDeleteRuntimeDatabase: vi.fn(),
   useRuntimeTableData: vi.fn(),
 }))
 
@@ -50,6 +52,10 @@ describe('RuntimeDatabaseSection', () => {
     } as never)
     vi.mocked(runtimeAdminHooks.useDeleteRuntimeBackup).mockReturnValue({
       mutate: mutateDelete,
+      isPending: false,
+    } as never)
+    vi.mocked(runtimeAdminHooks.useDeleteRuntimeDatabase).mockReturnValue({
+      mutate: mutateDeleteDatabase,
       isPending: false,
     } as never)
     vi.mocked(runtimeAdminHooks.useRuntimeTableData).mockReturnValue({
@@ -104,7 +110,7 @@ describe('RuntimeDatabaseSection', () => {
     renderWithProviders(<RuntimeDatabaseSection projectId="p1" canManage={true} />)
 
     expect(screen.getByText('runtime.db')).toBeInTheDocument()
-    expect(screen.getByText('v1')).toBeInTheDocument()
+    expect(screen.queryByText('v1')).not.toBeInTheDocument()
     expect(screen.getByText('users')).toBeInTheDocument()
     expect(screen.getByText(/15 dòng/)).toBeInTheDocument()
     expect(screen.getByText('auth_events')).toBeInTheDocument()
@@ -165,6 +171,25 @@ describe('RuntimeDatabaseSection', () => {
     expect(mutateDelete).toHaveBeenCalledWith('runtime-20260330-100000.db', expect.anything())
   })
 
+  it('deletes the database after confirmation', () => {
+    vi.mocked(runtimeAdminHooks.useRuntimeDatabase).mockReturnValue({
+      data: sampleDb,
+      isPending: false,
+      isError: false,
+    } as never)
+
+    renderWithProviders(<RuntimeDatabaseSection projectId="p1" canManage={true} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá database' }))
+    expect(screen.getByText('Xoá database?')).toBeInTheDocument()
+    expect(screen.getByText(/bản sao lưu vẫn được giữ lại/i)).toBeInTheDocument()
+    expect(mutateDeleteDatabase).not.toHaveBeenCalled()
+
+    const dialog = screen.getByRole('alertdialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xoá database' }))
+    expect(mutateDeleteDatabase).toHaveBeenCalled()
+  })
+
   it('hides backup/delete actions and makes tables read-only for non-ADMIN', () => {
     vi.mocked(runtimeAdminHooks.useRuntimeDatabase).mockReturnValue({
       data: sampleDb,
@@ -177,6 +202,7 @@ describe('RuntimeDatabaseSection', () => {
     expect(screen.queryByRole('button', { name: /Sao lưu ngay/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Xóa' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Tải về' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Xoá database' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /users/i })).not.toBeInTheDocument()
     expect(screen.getByText('users')).toBeInTheDocument()
   })

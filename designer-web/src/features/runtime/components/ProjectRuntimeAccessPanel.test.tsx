@@ -8,6 +8,7 @@ vi.mock('../hooks/useRuntimeAdmin', () => ({
   useRuntimeDatabase: vi.fn(),
   useCreateRuntimeBackup: vi.fn(),
   useDeleteRuntimeBackup: vi.fn(),
+  useDeleteRuntimeDatabase: vi.fn(),
   useRuntimeTableData: vi.fn(),
 }))
 
@@ -19,6 +20,10 @@ describe('ProjectRuntimeAccessPanel', () => {
       isPending: false,
     } as never)
     vi.mocked(runtimeAdminHooks.useDeleteRuntimeBackup).mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    } as never)
+    vi.mocked(runtimeAdminHooks.useDeleteRuntimeDatabase).mockReturnValue({
       mutate: vi.fn(),
       isPending: false,
     } as never)

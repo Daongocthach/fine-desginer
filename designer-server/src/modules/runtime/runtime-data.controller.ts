@@ -48,6 +48,19 @@ export class RuntimeDataController {
     return this.service.info(projectId);
   }
 
+  @Delete()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  @ApiOperation({
+    summary: 'Delete the runtime SQLite database (backups are kept)',
+  })
+  deleteDatabase(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.deleteDatabase(projectId, user);
+  }
+
   @Post('backups')
   @ApiOperation({
     summary: 'Create a consistent SQLite backup, retaining the newest ten',

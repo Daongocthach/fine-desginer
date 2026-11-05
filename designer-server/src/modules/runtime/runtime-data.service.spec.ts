@@ -193,6 +193,26 @@ describe('runtime data administration', () => {
     expect((await service.info(PROJECT)).backups).toHaveLength(10);
   });
 
+  it('deletes the database but keeps backups, and starts empty next time', async () => {
+    await create();
+    const backup = await service.createBackup(PROJECT, USER);
+    await service.deleteDatabase(PROJECT, USER);
+    expect(storage.exists(PROJECT)).toBe(false);
+    const info = await service.info(PROJECT);
+    expect(info.exists).toBe(false);
+    expect(info.backups.map((item) => item.fileName)).toEqual([
+      backup.fileName,
+    ]);
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'runtime_data.database.delete' }),
+    );
+    await storage.withDatabase(PROJECT, () => undefined);
+    expect((await service.info(PROJECT)).tables).toEqual([]);
+    await expect(
+      service.deleteDatabase(OTHER, USER),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
   it('validates backup paths and isolates projects', async () => {
     const backup = await service.createBackup(PROJECT, USER);
     for (const name of [

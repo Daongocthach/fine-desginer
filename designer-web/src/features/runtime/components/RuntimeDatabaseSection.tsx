@@ -23,6 +23,7 @@ import { formatDateParts } from '@/utils/date.utils'
 import {
   useCreateRuntimeBackup,
   useDeleteRuntimeBackup,
+  useDeleteRuntimeDatabase,
   useRuntimeDatabase,
 } from '../hooks/useRuntimeAdmin'
 import { downloadRuntimeBackup } from '../services/runtime.service'
@@ -44,6 +45,8 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
   const dbQuery = useRuntimeDatabase(projectId)
   const createBackup = useCreateRuntimeBackup(projectId)
   const deleteBackup = useDeleteRuntimeBackup(projectId)
+  const deleteDatabase = useDeleteRuntimeDatabase(projectId)
+  const [confirmDeleteDatabase, setConfirmDeleteDatabase] = useState(false)
 
   const [browsingTable, setBrowsingTable] = useState<string | null>(null)
   const [deletingBackup, setDeletingBackup] = useState<RuntimeBackupInfo | null>(null)
@@ -86,6 +89,15 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
     })
   }
 
+  const handleDeleteDatabase = () =>
+    deleteDatabase.mutate(undefined, {
+      onSuccess: () => {
+        toast.success(t('runtime.database.databaseDeleted'))
+        setConfirmDeleteDatabase(false)
+      },
+      onError: (error) => toast.error(getErrorMessage(error, t('runtime.database.deleteDatabaseFailed'))),
+    })
+
   if (dbQuery.isError) {
     return (
       <section className="space-y-2">
@@ -110,16 +122,7 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
 
   return (
     <section className="space-y-4">
-      <RuntimeSectionHeader
-        title={t('runtime.database.sectionTitle')}
-        badge={
-          db.exists ? (
-            <Badge variant="outline" className="h-5 px-1.5 text-2xs font-normal">
-              v{db.schemaVersion}
-            </Badge>
-          ) : undefined
-        }
-      />
+      <RuntimeSectionHeader title={t('runtime.database.sectionTitle')} />
 
       {!db.exists ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/20 p-6 text-center text-muted-foreground">
@@ -136,7 +139,20 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
             </div>
             <div className="flex items-center gap-1.5 text-muted-foreground text-2xs tabular-nums">
               <span>{formatBytes(db.sizeBytes)}</span>
-              {db.walSizeBytes > 0 && <span>{t('runtime.database.walSize', { size: formatBytes(db.walSizeBytes) })}</span>}
+              {canManage && (
+                <SimpleTooltip content={t('runtime.database.deleteDatabase')}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="ml-1 h-6 w-6 text-muted-foreground hover:text-destructive"
+                    onClick={() => setConfirmDeleteDatabase(true)}
+                    aria-label={t('runtime.database.deleteDatabase')}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </SimpleTooltip>
+              )}
             </div>
           </div>
 
@@ -290,6 +306,27 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
               disabled={deleteBackup.isPending}
             >
               {t('runtime.database.delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={confirmDeleteDatabase} onOpenChange={setConfirmDeleteDatabase}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('runtime.database.deleteDatabaseConfirmTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('runtime.database.deleteDatabaseConfirmDescription')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault()
+                handleDeleteDatabase()
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deleteDatabase.isPending}
+            >
+              {t('runtime.database.deleteDatabase')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

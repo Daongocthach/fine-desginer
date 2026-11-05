@@ -105,6 +105,15 @@ export class RuntimeStoreService implements OnApplicationShutdown {
     this.connections.delete(file);
   }
 
+  /** Delete runtime.db (and its WAL files); backups stay. The next use creates it empty. Caller must hold the lock. */
+  async reset(projectId: string): Promise<void> {
+    this.close(projectId);
+    const file = this.file(projectId);
+    await Promise.all(
+      ['', '-wal', '-shm'].map((suffix) => rm(file + suffix, { force: true })),
+    );
+  }
+
   /** Called only after the designer DB commits project deletion. Cleanup is best-effort. */
   async drop(projectId: string): Promise<void> {
     const release = await this.acquire(projectId);
