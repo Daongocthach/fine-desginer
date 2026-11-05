@@ -1,3 +1,4 @@
+import { RuntimeLoginService } from './runtime-login.service';
 import { RuntimeSqlService } from './runtime-sql.service';
 import { RuntimeDataEditService } from './runtime-data-edit.service';
 import { Module } from '@nestjs/common';
@@ -19,10 +20,11 @@ import { RuntimePublicationService } from './runtime-publication.service';
   ],
   providers: [
     RuntimePublicationService,
+    RuntimeLoginService,
     RuntimeDataService,
     RuntimeDataEditService,
     RuntimeSqlService,
   ],
-  exports: [RuntimePublicationService],
+  exports: [RuntimePublicationService, RuntimeLoginService],
 })
 export class RuntimeModule {}

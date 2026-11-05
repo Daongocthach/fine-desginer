@@ -1,3 +1,4 @@
+import { RuntimeLoginService } from './runtime-login.service';
 import { RuntimeSqlService } from './runtime-sql.service';
 import { ConfigService } from '@nestjs/config';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -20,10 +21,16 @@ const USER: AuthUser = {
 };
 
 describe('runtime data HTTP contract', () => {
-  it('requires project ADMIN at the controller level without endpoint overrides', () => {
+  it('requires project ADMIN at controller level, except previewLogin which requires VIEW', () => {
     expect(
       Reflect.getMetadata(PROJECT_ACCESS_KEY, RuntimeDataController),
     ).toEqual({ permission: ProjectPermission.ADMIN, resource: 'project' });
+    expect(
+      Reflect.getMetadata(
+        PROJECT_ACCESS_KEY,
+        RuntimeDataController.prototype.previewLogin,
+      ),
+    ).toEqual({ permission: ProjectPermission.VIEW, resource: 'project' });
     for (const method of [
       'schema',
       'executeSql',
@@ -56,6 +63,7 @@ describe('runtime data HTTP contract', () => {
       new RuntimeDataService(store),
       new RuntimeDataEditService(store),
       new RuntimeSqlService(store),
+      {} as unknown as RuntimeLoginService,
     );
     try {
       const backup = await controller.createBackup(PROJECT, USER);

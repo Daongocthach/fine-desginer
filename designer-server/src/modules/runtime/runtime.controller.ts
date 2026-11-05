@@ -1,16 +1,26 @@
 import {
+  Body,
   Controller,
   Get,
   Header,
+  HttpCode,
+  HttpStatus,
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Post,
   Query,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
+import { UserThrottlerGuard } from '../../common/guards/user-throttler.guard';
 import { PrismaService } from '../../database/prisma.service';
+import { RuntimeLoginRequestDto } from './dto/runtime-login.dto';
 import { RuntimeTagListQueryDto } from './dto/runtime-tag-list.dto';
+import { RuntimeLoginService } from './runtime-login.service';
 import { RuntimePublicationService } from './runtime-publication.service';
 
 /** Anonymous access to the entire published project. */
@@ -21,7 +31,23 @@ export class RuntimeController {
   constructor(
     private readonly access: RuntimePublicationService,
     private readonly prisma: PrismaService,
+    private readonly loginService: RuntimeLoginService,
   ) {}
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Verify runtime credentials against project runtime.db',
+  })
+  login(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: RuntimeLoginRequestDto,
+    @Req() req: { ip?: string },
+  ) {
+    return this.loginService.login(projectId, dto, req.ip);
+  }
 
   @Get('publication')
   @ApiOperation({

@@ -78,6 +78,21 @@ export function runtimeSqlWorker(): void {
       : 'SQLite execution failed';
   try {
     db = new DatabaseSync(input.file ?? ':memory:');
+    if (typeof db.function === 'function') {
+      const crypto =
+        (typeof process.getBuiltinModule === 'function' &&
+          (process.getBuiltinModule(
+            'node:crypto',
+          ) as typeof import('node:crypto'))) ||
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require('node:crypto');
+      db.function('hash_password', (text: unknown) => {
+        if (text === null || text === undefined) return null;
+        const salt = crypto.randomBytes(16);
+        const hash = crypto.scryptSync(String(text), salt, 64);
+        return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
+      });
+    }
     db.exec(
       'PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; BEGIN IMMEDIATE',
     );

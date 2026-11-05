@@ -170,22 +170,29 @@ async function main() {
       (node) => node.name === 'signInButton' || node.props?.text === 'Sign In',
     );
     if (!signIn) throw new Error('Sign In button not found');
-    const action = navigation(screens.get('Workshop 9')!);
-    signIn.actions = [
-      {
-        id: action.id,
-        event: 'click',
-        type: 'navigate',
-        target: action.target,
-        config: {},
-      },
-    ];
-    await docs.save(
-      screens.get('Login')!,
-      login.revision,
-      login.document,
-      undefined,
-    );
+    const legacyActions =
+      (signIn.meta?.legacyActions as Array<{ action?: string }>) ?? [];
+    const hasScriptAction =
+      legacyActions.some((a) => a.action === 'RUN_SCRIPT') ||
+      (signIn.actions ?? []).some((a) => a.type === ('script' as never));
+    if (!hasScriptAction) {
+      const action = navigation(screens.get('Workshop 9')!);
+      signIn.actions = [
+        {
+          id: action.id,
+          event: 'click',
+          type: 'navigate',
+          target: action.target,
+          config: {},
+        },
+      ];
+      await docs.save(
+        screens.get('Login')!,
+        login.revision,
+        login.document,
+        undefined,
+      );
+    }
     const checked = await docs.check(
       PROJECT_ID,
       (await docs.load(screens.get('Login')!)).document,

@@ -1,3 +1,7 @@
+import { RuntimeLoginService } from './runtime-login.service';
+import { RuntimeLoginRequestDto } from './dto/runtime-login.dto';
+import { Throttle } from '@nestjs/throttler';
+import { UserThrottlerGuard } from '../../common/guards/user-throttler.guard';
 import { RuntimeSqlService } from './runtime-sql.service';
 import {
   RuntimeSchemaDto,
@@ -19,7 +23,9 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  Req,
   StreamableFile,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -56,7 +62,26 @@ export class RuntimeDataController {
     private readonly service: RuntimeDataService,
     private readonly editor: RuntimeDataEditService,
     private readonly sqlTool: RuntimeSqlService,
+    private readonly loginService: RuntimeLoginService,
   ) {}
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      'Preview runtime login against project runtime.db (requires project VIEW permission)',
+  })
+  previewLogin(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: RuntimeLoginRequestDto,
+    @CurrentUser() user: AuthUser,
+    @Req() req: { ip?: string },
+  ) {
+    return this.loginService.previewLogin(projectId, dto, user, req.ip);
+  }
 
   @Get('schema')
   @ApiOperation({

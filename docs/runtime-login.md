@@ -44,12 +44,16 @@ type RuntimeLoginResponseDto =
 - `ok: false` cho mọi trường hợp sai: không có database, không có bảng `users`, thiếu cột, sai user,
   sai mật khẩu, `active = 0`, hash sai định dạng. Không tiết lộ lý do (chỉ log server ở mức debug).
 - Khi không tìm thấy user vẫn chạy scrypt với hash giả để thời gian trả lời như nhau.
-- Chỉ áp dụng cho dự án có release đang hoạt động (cùng điều kiện như `publication`);
-  ngoài ra Preview của Designer gọi được cho dự án mà người dùng Designer có quyền xem
-  (endpoint riêng có auth Designer hoặc cùng endpoint — xem phần Web).
+- Chỉ áp dụng cho dự án có release đang hoạt động (cùng điều kiện như `publication`).
 - Giới hạn tốc độ: 10 lần / phút / IP / dự án (`@Throttle`) → 429.
 - Đọc `runtime.db` chỉ đọc (`readOnly`), không tạo file nếu chưa có.
 - Ghi audit `RUNTIME_LOGIN` (thành công/thất bại, username), không bao giờ ghi mật khẩu.
+
+### API Preview Designer: `POST /projects/:projectId/runtime-data/login`
+
+- Dành cho Preview của Designer: cho phép chạy trên dự án đang thiết kế chưa publish (không yêu cầu release đang hoạt động).
+- Xác thực Designer JWT với quyền xem dự án (`@ProjectAccess(ProjectPermission.VIEW, 'project')`).
+- Dùng chung `RuntimeLoginService` và cùng giới hạn tốc độ 10 lần / phút.
 
 ## Script
 
@@ -61,5 +65,33 @@ Có ở cả runtime và Preview. Ở canvas Designer (mô phỏng) trả `null`
 ## INPUT kiểu mật khẩu
 
 Widget `INPUT` có `config.inputType: 'text' | 'password' | 'number' | …` — `'password'` render
-`<input type="password">`; inspector có lựa chọn này; catalog widget-config của agent và mapping
+`<input type="password">`; inspector có lựa chọn này (shadcn Select); catalog widget-config của agent và mapping
 web-import nhận `password`.
+
+## Ví dụ màn Login
+
+1. **Cách đọc giá trị người dùng gõ vào INPUT:**
+   - Ô nhập liệu `usernameInput` và `passwordInput` (với `inputType: 'password'`) được gắn binding hai chiều (`TWO_WAY`) tới 2 biến nội bộ của dự án (ví dụ `login_username`, `login_password`).
+   - Khi người dùng nhập text và blur hoặc nhấn Enter, widget tự động cập nhật giá trị vào biến nội bộ tương ứng.
+   - Script chạy khi bấm nút Sign In đọc giá trị thông qua `await ctx.getVar('login_username')` và `await ctx.getVar('login_password')`.
+
+2. **Mẫu script nút Sign In:**
+   ```js
+   export async function login(ctx) {
+     const username = await ctx.getVar('login_username');
+     const password = await ctx.getVar('login_password');
+     const user = await ctx.login(username, password);
+     if (user) {
+       ctx.widget('errorText').hide();
+       await ctx.setVar('login_password', '');
+       await ctx.setVar('current_user', user.displayName || user.username);
+       ctx.navigate('Workshop 9');
+     } else {
+       ctx.widget('errorText').show();
+     }
+   }
+   ```
+
+3. **Thông báo lỗi:**
+   - Widget `TEXT` tên `errorText` (màu đỏ `#ef4444`, nội dung "Sai tài khoản hoặc mật khẩu") được đặt `visible: false` mặc định dưới form.
+   - Khi đăng nhập sai, script gọi `ctx.widget('errorText').show()` để hiển thị thông báo. Khi đăng nhập đúng, gọi `ctx.widget('errorText').hide()`.
