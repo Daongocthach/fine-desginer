@@ -42,6 +42,7 @@ import {
 import { FineLogo } from '@/common/components/FineLogo'
 import { Badge } from '@/common/components/ui/badge'
 import { CountBadge } from '@/common/components/ui/count-badge'
+import { ProjectStatusBadge } from '@/features/projects/components/list/ProjectStatusBadge'
 import { Button } from '@/common/components/ui/button'
 import { Separator } from '@/common/components/ui/separator'
 import { Spinner } from '@/common/components/ui/spinner'
@@ -54,7 +55,6 @@ import { getAvatarStyle, getInitials } from '@/utils/avatar.utils'
 import { getRoleLabel } from '@/utils/role-label'
 import { otherOnlineUsers } from '../utils/presence-client.utils'
 import { SUPPORTED_LANGUAGES } from '@/i18n/config'
-import { ProjectStatusBadge } from '@/features/projects/components/list/ProjectStatusBadge'
 import { cn } from '@/utils/cn'
 import { useSimulatorStatus } from '../hooks/useSimulatorValues'
 
@@ -354,9 +354,7 @@ export function DesignerHeader({
                   {user?.displayName || user?.username || 'Fine Admin'}
                 </p>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <Badge variant="offline">
-                    {getRoleLabel(t, user?.role || 'ADMIN')}
-                  </Badge>
+                  <Badge variant="offline">{getRoleLabel(t, user?.role || 'ADMIN')}</Badge>
                   <span className="text-3xs text-muted-foreground truncate">({t('common.you')})</span>
                 </div>
               </div>
@@ -547,7 +545,7 @@ export function DesignerHeader({
       </div>
 
       {navigation && (
-        <div className="col-span-3 -mx-4 flex h-12 min-w-0 items-end border-t border-border/60 px-4 max-md:-mx-2 max-md:px-2">
+        <div className="col-span-3 -mx-4 flex min-h-12 min-w-0 items-end border-t border-border/60 px-4 pt-2 max-md:-mx-2 max-md:px-2">
           {navigation}
         </div>
       )}

@@ -20,7 +20,6 @@ interface UseCanvasDropOptions {
   zoom: number
   snapToGrid: boolean
   gridSize: number
-  smartGuides: boolean
   actions: DesignerActions
   canvasRef: RefObject<HTMLDivElement | null>
   scrollportRef: RefObject<HTMLDivElement | null>
@@ -40,7 +39,6 @@ export function useCanvasDrop({
   zoom,
   snapToGrid,
   gridSize,
-  smartGuides,
   actions,
   canvasRef,
   scrollportRef,
@@ -83,7 +81,6 @@ export function useCanvasDrop({
       const { parent, ...geometry } = placePaletteWidget({ ...payload, type }, centerX, centerY, {
         screen,
         widgets,
-        smartGuides,
         snapToGrid,
         gridSize,
       })
@@ -110,7 +107,6 @@ export function useCanvasDrop({
       onWidgetSelect,
       rememberWidgetType,
       screen,
-      smartGuides,
       snapToGrid,
       widgets,
       zoom,

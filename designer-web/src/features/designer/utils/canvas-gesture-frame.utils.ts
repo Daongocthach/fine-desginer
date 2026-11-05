@@ -13,12 +13,11 @@ import {
   type Interaction,
 } from './canvas-gesture.utils'
 import { snapValue } from './precision.utils'
-import { calculateSmartResize, calculateSmartSnap, type AlignmentGuide, type DistanceGuide } from './smart-guides.utils'
+import { type AlignmentGuide, type DistanceGuide } from './smart-guides.utils'
 import { topZIndex } from './widget-arrange.utils'
 
 export interface GestureFrameContext {
   screen: { width: number; height: number } | null | undefined
-  smartGuides: boolean
   snapToGrid: boolean
   gridSize: number
 }
@@ -37,55 +36,18 @@ export function computeGestureFrame(
   prep: GesturePrep,
   dx: number,
   dy: number,
-  { screen, smartGuides, snapToGrid, gridSize }: GestureFrameContext,
+  { screen, snapToGrid, gridSize }: GestureFrameContext,
 ): GestureFrame {
   const snap = (value: number) => snapValue(value, snapToGrid, gridSize)
   let next: Interaction
-  let alignmentGuides = NO_ALIGNMENT_GUIDES
-  let distanceGuides = NO_DISTANCE_GUIDES
+  const alignmentGuides = NO_ALIGNMENT_GUIDES
+  const distanceGuides = NO_DISTANCE_GUIDES
   if (current.kind === 'move') {
     const rawX = current.startX + dx
     const rawY = current.startY + dy
-    if (smartGuides && screen) {
-      const snapResult = calculateSmartSnap({
-        dragged: { x: rawX, y: rawY, width: current.width, height: current.height },
-        targets: prep.targets,
-        canvasWidth: screen.width,
-        canvasHeight: screen.height,
-        snapToGrid,
-        gridSize,
-      })
-      next = { ...current, x: snapResult.x, y: snapResult.y }
-      alignmentGuides = snapResult.alignmentGuides
-      distanceGuides = snapResult.distanceGuides
-    } else {
-      next = { ...current, x: snap(rawX), y: snap(rawY) }
-    }
+    next = { ...current, x: snap(rawX), y: snap(rawY) }
   } else if (current.aspectRatio) {
     next = resizeKeepingRatio(current, current.aspectRatio, dx, dy, snap)
-  } else if (smartGuides && screen) {
-    const resizeResult = calculateSmartResize({
-      handle: current.resizeHandle ?? 'se',
-      startX: current.startX,
-      startY: current.startY,
-      startWidth: current.startWidth,
-      startHeight: current.startHeight,
-      dx,
-      dy,
-      targets: prep.targets,
-      canvasWidth: screen.width,
-      canvasHeight: screen.height,
-      snapToGrid,
-      gridSize,
-    })
-    next = {
-      ...current,
-      x: resizeResult.x,
-      y: resizeResult.y,
-      width: resizeResult.width,
-      height: resizeResult.height,
-    }
-    alignmentGuides = resizeResult.alignmentGuides
   } else {
     next = resizeFromHandle(current, dx, dy, snap)
   }

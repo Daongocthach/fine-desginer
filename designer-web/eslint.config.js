@@ -83,7 +83,6 @@ const LEGACY_LONG_FILES = [
   'src/features/designer/components/DesignerWorkspace.tsx',
   'src/features/designer/components/IconPickerDialog.tsx',
   'src/features/designer/components/inspector/ChartSeriesListEditor.tsx',
-  'src/features/designer/components/sidebar/ProjectCommunicationTab.tsx',
   'src/features/designer/components/text-template/TextTemplateField.tsx',
   'src/features/designer/utils/auto-layout.utils.ts',
   'src/features/designer/utils/smart-guides.utils.ts',

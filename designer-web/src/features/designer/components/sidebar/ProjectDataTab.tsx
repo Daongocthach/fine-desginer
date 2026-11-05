@@ -1,9 +1,8 @@
 import { SidebarPanelTitle, SidebarAddButton } from '@/common/components/ui/sidebar-panel'
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronRight, RefreshCw, Search, Variable, X } from 'lucide-react'
+import { ChevronDown, RefreshCw, Search, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
-import { Badge } from '@/common/components/ui/badge'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
@@ -22,7 +21,6 @@ import {
 import { VariableFormDialog } from '@/features/variables/components/VariableFormDialog'
 import { useProjectVariables } from '@/features/variables/hooks'
 import type { ProjectVariable } from '@/features/variables/types'
-import { formatVariableValue } from '@/features/variables/utils/variable.utils'
 import { useDesignerStore } from '@/features/designer/stores/designer.store'
 import { useDebouncedValue, useStableCallback, useVirtualRows } from '@/hooks'
 import { getErrorMessage } from '@/services/api'
@@ -30,11 +28,12 @@ import { cn } from '@/utils/cn'
 import { DESIGNER_TAG_MIME } from '../../constants/palette.constants'
 import type { TagDragPayload } from '../../utils/binding.utils'
 import { buildTagListLayout, resolveTagListRow } from '../../utils/tag-list-layout.utils'
-import { tagRowTooltip, toTableItem, typeLabel, type TableTagItem } from '../../utils/tag-table-item.utils'
+import { toTableItem, type TableTagItem } from '../../utils/tag-table-item.utils'
 import { RenameTagDialog } from './RenameTagDialog'
 import { TagMonitoringDialog } from '@/features/monitoring/components/TagMonitoringDialog'
 import { TagUsagesDialog } from '../TagUsagesDialog'
 import { TagDeleteDialog } from './TagDeleteDialog'
+import { TagListRow, TAG_ROW_GRID } from './TagListRow'
 import { TagRowMenu } from './TagRowMenu'
 
 export interface ProjectDataTabProps {
@@ -49,8 +48,6 @@ export interface ProjectDataTabProps {
 /** Row heights in px; must match the layout classes below and virtual scroll maths. */
 const GROUP_ROW_HEIGHT = 32
 const TAG_ROW_HEIGHT = 32
-/** Name, type and value columns; narrow enough for the left sidebar. */
-const ROW_GRID = 'grid-cols-[minmax(0,1fr)_60px_minmax(56px,0.6fr)]'
 /** The search is sent once typing pauses. */
 const SEARCH_DEBOUNCE_MS = 300
 /** Pages not cached yet are fetched once scrolling pauses, not for every row passed. */
@@ -90,7 +87,7 @@ export function ProjectDataTab({
   const summary = summaryQuery.data
   // The search of the layout shown (the previous one while a new search loads).
   const q = summary?.q ?? debouncedSearch
-  const groups = summary?.groups ?? EMPTY_GROUPS
+  const summaryGroups = summary?.groups ?? EMPTY_GROUPS
   const [deletingTag, setDeletingTag] = useState<TableTagItem | null>(null)
   const [renamingTag, setRenamingTag] = useState<TableTagItem | null>(null)
   const [monitoringTag, setMonitoringTag] = useState<TableTagItem | null>(null)
@@ -105,6 +102,13 @@ export function ProjectDataTab({
     [variablesQuery.data],
   )
   const internalDatasourceId = variablesQuery.data?.[0]?.datasourceId
+  // Internal variables come first, then the connections in the server's (name) order.
+  const groups = useMemo(() => {
+    const internal = summaryGroups.filter((group) => group.datasourceId === internalDatasourceId)
+    return internal.length
+      ? [...internal, ...summaryGroups.filter((group) => !internal.includes(group))]
+      : summaryGroups
+  }, [internalDatasourceId, summaryGroups])
 
   const layout = useMemo(() => buildTagListLayout(groups, collapsedGroups), [collapsedGroups, groups])
   const rowHeight = useCallback(
@@ -275,21 +279,6 @@ export function ProjectDataTab({
         </div>
       </div>
 
-      {/* Column headings */}
-      <div
-        className={cn(
-          'mx-3 grid shrink-0 items-center border-b border-border/70 py-1.5 pl-2 text-2xs font-medium text-muted-foreground',
-          ROW_GRID,
-          onPickTag ? 'pr-28' : 'pr-8',
-        )}
-      >
-        <span className="truncate pl-5">{t('designer.dataTab.fields.name')}</span>
-        <SimpleTooltip content={t('designer.dataTab.fields.type')}>
-          <span className="w-14 truncate text-center">{t('designer.dataTab.fields.typeShort')}</span>
-        </SimpleTooltip>
-        <span className="truncate">{t('designer.properties.value')}</span>
-      </div>
-
       {/* Virtual group and tag rows */}
       <div
         ref={setScrollContainer}
@@ -331,7 +320,6 @@ export function ProjectDataTab({
                 const collapsed = collapsedGroups[group.datasourceId] ?? false
                 const name = groupName(group)
                 const dragIds = groupTagIds(group)
-                const isInternal = group.datasourceId === internalDatasourceId
 
                 return (
                   <Button
@@ -346,12 +334,11 @@ export function ProjectDataTab({
                     aria-label={t('designer.dataTab.connectionGroup', { name })}
                     className="flex h-full w-full items-center justify-start gap-1.5 rounded-lg px-2 text-left hover:bg-accent/60"
                   >
-                    {collapsed ? (
-                      <ChevronRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-                    ) : (
-                      <ChevronDown size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-                    )}
-                    {isInternal && <Variable size={13} className="shrink-0 text-primary" aria-hidden="true" />}
+                    <ChevronDown
+                      size={14}
+                      className={cn('shrink-0 text-muted-foreground transition-transform', collapsed && '-rotate-90')}
+                      aria-hidden="true"
+                    />
                     <SimpleTooltip
                       content={
                         group.count > TAG_LIST_PAGE_SIZE
@@ -359,9 +346,9 @@ export function ProjectDataTab({
                           : name
                       }
                     >
-                      <span className="min-w-0 truncate text-xs font-semibold text-foreground">{name}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{name}</span>
                     </SimpleTooltip>
-                    <span className="shrink-0 text-2xs font-semibold text-muted-foreground tabular-nums">
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
                       {group.count.toLocaleString()}
                     </span>
                   </Button>
@@ -375,7 +362,7 @@ export function ProjectDataTab({
                     key={`pending:${group.datasourceId}:${row.position}`}
                     style={style}
                     aria-hidden="true"
-                    className={cn('grid items-center border-b border-border/60 pr-8 pl-7', ROW_GRID)}
+                    className={cn('grid items-center gap-2 pr-7 pl-[39px]', TAG_ROW_GRID)}
                   >
                     <Skeleton className="h-3 w-2/5 rounded" />
                     <Skeleton className="h-3 w-14 rounded" />
@@ -383,71 +370,38 @@ export function ProjectDataTab({
                 )
               }
 
-              const reading = tagValues.data?.values[tag.id]
-              const hasValue = reading && !/^bad/i.test(reading.quality) && reading.value !== undefined
-              const valueText = hasValue ? formatVariableValue(reading.value, 120) : '—'
               const variable = variableById.get(tag.id)
               const isVariable = Boolean(variable || tag.datasourceId === internalDatasourceId)
 
               return (
-                <div key={tag.id} style={style} className="group/row relative">
-                  <div
-                    draggable
+                <div key={tag.id} style={style} className="pl-[15px]">
+                  <TagListRow
+                    tag={tag}
+                    reading={tagValues.data?.values[tag.id]}
+                    isLast={row.position === group.count - 1}
+                    picking={Boolean(onPickTag)}
                     onDragStart={(event) => startTagDrag(event, [tag.id])}
-                    data-tag-row={tag.id}
-                    className={cn(
-                      'grid h-full w-full cursor-grab items-center border-b border-border/60 pl-7 text-xs hover:rounded-lg hover:bg-accent/60',
-                      ROW_GRID,
-                      onPickTag ? 'pr-28' : 'pr-8',
-                    )}
-                  >
-                    <SimpleTooltip content={tagRowTooltip(tag)}>
-                      <span className="truncate pr-2 font-medium text-foreground">{tag.name}</span>
-                    </SimpleTooltip>
-                    <span className="flex">
-                      {/* One chip width for every type, so the value column lines up. */}
-                      <Badge
-                        variant="secondary"
-                        size="sm"
-                        className="h-5 w-14 justify-center overflow-hidden font-mono font-semibold tracking-wide text-muted-foreground"
-                      >
-                        <SimpleTooltip content={typeLabel(tag.type)}>
-                          <span className="truncate">{typeLabel(tag.type)}</span>
-                        </SimpleTooltip>
-                      </Badge>
-                    </span>
-                    <SimpleTooltip
-                      content={hasValue ? `${valueText} · ${reading.quality}` : t('variables.valueUnavailable')}
-                    >
-                      <span
-                        data-tag-value={tag.id}
-                        className={cn(
-                          'min-w-0 truncate font-mono text-2xs tabular-nums',
-                          hasValue ? 'text-foreground' : 'text-muted-foreground',
+                    actions={
+                      <>
+                        {onPickTag && (
+                          <Button type="button" variant="outline" size="xs" onClick={() => onPickTag(tag)}>
+                            {t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
+                          </Button>
                         )}
-                      >
-                        {valueText}
-                      </span>
-                    </SimpleTooltip>
-                  </div>
-                  <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-1">
-                    {onPickTag && (
-                      <Button type="button" variant="outline" size="xs" onClick={() => onPickTag(tag)}>
-                        {t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
-                      </Button>
-                    )}
-                    <TagRowMenu
-                      name={tag.name}
-                      isVariable={isVariable}
-                      canEdit={canEdit}
-                      showUsages={!onPickTag}
-                      onMonitor={() => setMonitoringTag(tag)}
-                      onShowUsages={() => setUsagesTagId(tag.id)}
-                      onCopySnippet={() => void copySetVar(tag.name)}
-                      onEdit={() => (variable ? setVariableForm({ variable }) : setRenamingTag(tag))}
-                      onDelete={() => setDeletingTag(tag)}
-                    />
-                  </div>
+                        <TagRowMenu
+                          name={tag.name}
+                          isVariable={isVariable}
+                          canEdit={canEdit}
+                          showUsages={!onPickTag}
+                          onMonitor={() => setMonitoringTag(tag)}
+                          onShowUsages={() => setUsagesTagId(tag.id)}
+                          onCopySnippet={() => void copySetVar(tag.name)}
+                          onEdit={() => (variable ? setVariableForm({ variable }) : setRenamingTag(tag))}
+                          onDelete={() => setDeletingTag(tag)}
+                        />
+                      </>
+                    }
+                  />
                 </div>
               )
             })}

@@ -9,7 +9,7 @@ import type { DesignerWidget } from '@/features/widgets/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { useSimulatorOverrides, useSimulatorTagValues } from '../hooks/useSimulatorValues'
 import type { DesignerCommands } from '../hooks/useDesignerCommands'
-import { useCanvasDisplay, useAltDistanceGuides } from '../hooks/useCanvasDisplay'
+import { useCanvasDisplay } from '../hooks/useCanvasDisplay'
 import { useCanvasDrop } from '../hooks/useCanvasDrop'
 import { useCanvasEditState } from '../hooks/useCanvasEditState'
 import { useCanvasKeyboard } from '../hooks/useCanvasKeyboard'
@@ -43,7 +43,6 @@ import { CanvasWidget, type ResizeHandle } from './CanvasWidget'
 import { CanvasInlineEditors } from './CanvasInlineEditors'
 import { CollaboratorsOverlay } from './CollaboratorsOverlay'
 import { MasterScreenUnderlay } from './MasterScreenUnderlay'
-import { SmartGuidesOverlay } from './SmartGuidesOverlay'
 
 interface DesignerCanvasProps {
   showGrid?: boolean
@@ -118,7 +117,6 @@ export function DesignerCanvas({
     () => boundsOf(widgets.filter((widget) => selectedIdSet.has(widget.id))),
     [selectedIdSet, widgets],
   )
-  const smartGuidesEnabled = useDesignerPreferences((prefs) => prefs.smartGuides)
   const showRulers = useDesignerPreferences((prefs) => prefs.showRulers)
   const setPreference = useDesignerPreferences((prefs) => prefs.setPreference)
   const rememberWidgetType = useDesignerPreferences((prefs) => prefs.rememberWidgetType)
@@ -136,20 +134,13 @@ export function DesignerCanvas({
   const lastWidgetTapRef = useRef<LastTap | null>(null)
 
   const edit = useCanvasEditState(widgets, selectedCell, actions)
-  const {
-    hoveredWidgetId,
-    activeRotationGuide,
-    onWidgetHoverChange,
-    onInlineTextChange,
-    onInlineConfigChange,
-    onRotateCommit,
-    onRotateGuideChange,
-  } = useCanvasWidgetCallbacks(actions)
+  const { onWidgetHoverChange, onInlineTextChange, onInlineConfigChange, onRotateCommit, onRotateGuideChange } =
+    useCanvasWidgetCallbacks(actions)
   const { focusedContainerId, setFocusedContainerId, editingWidgetId, onInlineEditEnd } = edit
 
   const viewport = useCanvasViewport({ screen, zoom, widgets, actions, zoomTarget, scrollportRef, canvasRef, stageRef })
   const { handleFitToWindow } = viewport
-  const { tool, setTool, altPressed, handActive } = useCanvasKeyboard(handleFitToWindow)
+  const { tool, setTool, handActive } = useCanvasKeyboard(handleFitToWindow)
 
   const gesture = useWidgetGesture({
     widgets,
@@ -158,7 +149,6 @@ export function DesignerCanvas({
     snapToGrid: state.snapToGrid,
     gridSize,
     screen,
-    smartGuides: smartGuidesEnabled,
     actions,
     canvasRef,
     pinchRef,
@@ -220,7 +210,6 @@ export function DesignerCanvas({
     zoom,
     snapToGrid: state.snapToGrid,
     gridSize,
-    smartGuides: smartGuidesEnabled,
     actions,
     canvasRef,
     scrollportRef,
@@ -236,13 +225,6 @@ export function DesignerCanvas({
   const screenDefaults = useProject(projectId).data
   const display = useCanvasDisplay({ widgets, selectedIds, projectId, locale, projectLanguages })
   const { popupOwnerIds, displayWidgetsById, shownPopups, focusedPopupId, focusedPopup, focusedPopupOwner } = display
-  const altDistanceGuides = useAltDistanceGuides({
-    enabled: smartGuidesEnabled && altPressed && !gesture.interaction,
-    widgets,
-    selectedIds,
-    hoveredWidgetId,
-    screen,
-  })
   const effectiveGridColor = gridLineColor(gridColor)
 
   // Stable handlers keep CanvasWidget's memo effective; they always run the latest closure.
@@ -451,15 +433,6 @@ export function DesignerCanvas({
                   {selectionBounds && selectedIds.length > 1 && !handActive && (
                     <CanvasSelectionBounds bounds={selectionBounds} zoom={zoom} onResizeStart={onMultiResizeStart} />
                   )}
-                  {smartGuidesEnabled && (
-                    <SmartGuidesOverlay
-                      canvasWidth={screen.width}
-                      canvasHeight={screen.height}
-                      alignmentGuides={gesture.alignmentGuides}
-                      distanceGuides={gesture.distanceGuides.length > 0 ? gesture.distanceGuides : altDistanceGuides}
-                      activeRotationGuide={activeRotationGuide}
-                    />
-                  )}
                   {marquee && (
                     <div
                       className="pointer-events-none absolute border border-primary bg-primary/15"
@@ -484,12 +457,10 @@ export function DesignerCanvas({
 
       <CanvasStatusBar
         screen={screen}
-        gridSize={gridSize}
-        widgetCount={widgets.length}
+        showGrid={showGrid}
+        onGridChange={(shown) => setPreference('showGrid', shown)}
         zoom={zoom}
-        smartGuides={smartGuidesEnabled}
         showRulers={showRulers}
-        onSmartGuidesChange={(enabled) => setPreference('smartGuides', enabled)}
         onRulersChange={(shown) => setPreference('showRulers', shown)}
         onFitToWindow={handleFitToWindow}
         onZoomChange={actions.setZoom}

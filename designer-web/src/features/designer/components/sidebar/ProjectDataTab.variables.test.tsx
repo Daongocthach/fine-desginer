@@ -91,4 +91,21 @@ describe('ProjectDataTab internal variables', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Sửa tên / kiểu' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
+
+  it('lists internal variables before the connections, whatever the server order', async () => {
+    vi.mocked(getProjectTagSummary).mockResolvedValue({
+      total: 2,
+      matched: 2,
+      groups: [
+        { datasourceId: 'ds-a', name: 'A connection', count: 1 },
+        { datasourceId: 'internal', name: 'Internal variables', count: 1 },
+      ],
+    })
+    renderTab()
+    await screen.findByRole('button', { name: 'Kết nối Biến nội bộ' })
+    const headers = screen
+      .getAllByRole('button', { name: /^Kết nối / })
+      .map((button) => button.getAttribute('aria-label'))
+    expect(headers).toEqual(['Kết nối Biến nội bộ', 'Kết nối A connection'])
+  })
 })

@@ -3,7 +3,6 @@ import { useThemeStore } from '@/providers/theme'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { clampToOwner, isContainerType } from './canvas-gesture.utils'
 import { snapValue } from './precision.utils'
-import { calculateSmartSnap } from './smart-guides.utils'
 
 export interface WidgetDropPayload {
   type?: string
@@ -47,7 +46,6 @@ export function marqueeHitIds(widgets: readonly DesignerWidget[], marquee: Rect)
 export interface PalettePlacementContext {
   screen: { width: number; height: number }
   widgets: readonly DesignerWidget[]
-  smartGuides: boolean
   snapToGrid: boolean
   gridSize: number
 }
@@ -61,30 +59,15 @@ export function placePaletteWidget(
   payload: WidgetDropPayload & { type: string },
   centerX: number,
   centerY: number,
-  { screen, widgets, smartGuides, snapToGrid, gridSize }: PalettePlacementContext,
+  { screen, widgets, snapToGrid, gridSize }: PalettePlacementContext,
 ): Rect & { parent: DesignerWidget | undefined } {
   let width = payload.defaultSize?.width ?? 120
   let height = payload.defaultSize?.height ?? 80
   const rawX = Math.max(0, Math.min(screen.width - width, centerX - width / 2))
   const rawY = Math.max(0, Math.min(screen.height - height, centerY - height / 2))
 
-  let x: number
-  let y: number
-  if (smartGuides) {
-    const snapResult = calculateSmartSnap({
-      dragged: { x: rawX, y: rawY, width, height },
-      targets: widgets.filter((widget) => widget.visible !== false),
-      canvasWidth: screen.width,
-      canvasHeight: screen.height,
-      snapToGrid,
-      gridSize,
-    })
-    x = snapResult.x
-    y = snapResult.y
-  } else {
-    x = snapValue(rawX, snapToGrid, gridSize)
-    y = snapValue(rawY, snapToGrid, gridSize)
-  }
+  let x = snapValue(rawX, snapToGrid, gridSize)
+  let y = snapValue(rawY, snapToGrid, gridSize)
   const cx = x + width / 2
   const cy = y + height / 2
   const parent = [...widgets]

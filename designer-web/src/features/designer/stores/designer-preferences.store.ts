@@ -13,7 +13,6 @@ export interface DesignerPreferences {
   rightSidebarWidth: number
   showGrid: boolean
   gridColor: string
-  smartGuides: boolean
   showRulers: boolean
   /** Widget types inserted last, newest first. */
   recentWidgetTypes: string[]
@@ -63,7 +62,6 @@ const DEFAULT_PREFERENCES: DesignerPreferences = {
   rightSidebarWidth: SIDEBAR_WIDTH_LIMITS.right.default,
   showGrid: true,
   gridColor: DEFAULT_GRID_COLOR,
-  smartGuides: true,
   showRulers: true,
   recentWidgetTypes: [],
   screensView: 'grid',
@@ -109,7 +107,6 @@ export function parseDesignerPreferences(raw: string | null): DesignerPreference
       typeof parsed.gridColor === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(parsed.gridColor)
         ? parsed.gridColor
         : DEFAULT_GRID_COLOR,
-    smartGuides: bool('smartGuides'),
     showRulers: bool('showRulers'),
     recentWidgetTypes: Array.isArray(parsed.recentWidgetTypes)
       ? parsed.recentWidgetTypes.filter((type): type is string => typeof type === 'string').slice(0, RECENT_LIMIT)

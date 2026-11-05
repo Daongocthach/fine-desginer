@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { BellRing, Copy, ListTree, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { BellRing, Copy, ListTree, MoreVertical, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import {
@@ -47,7 +47,7 @@ export function TagRowMenu({
             className="text-muted-foreground hover:text-foreground"
             aria-label={t('designer.dataTab.tagActions', { name })}
           >
-            <MoreHorizontal aria-hidden="true" />
+            <MoreVertical aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
       </SimpleTooltip>

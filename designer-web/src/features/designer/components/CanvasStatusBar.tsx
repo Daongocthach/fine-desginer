@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next'
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Label } from '@/common/components/ui/label'
-import { Separator } from '@/common/components/ui/separator'
 import { Switch } from '@/common/components/ui/switch'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { MAX_ZOOM, MIN_ZOOM } from '../constants'
@@ -11,12 +10,10 @@ import { formatShortcut } from '../utils/shortcut.utils'
 
 interface CanvasStatusBarProps {
   screen: { width: number; height: number } | null | undefined
-  gridSize: number
-  widgetCount: number
+  showGrid: boolean
+  onGridChange: (shown: boolean) => void
   zoom: number
-  smartGuides: boolean
   showRulers: boolean
-  onSmartGuidesChange: (enabled: boolean) => void
   onRulersChange: (shown: boolean) => void
   onFitToWindow: () => void
   onZoomChange: (zoom: number) => void
@@ -26,15 +23,13 @@ interface CanvasStatusBarProps {
   onReleaseForced?: () => void
 }
 
-/** Footer under the canvas: screen size, guide/ruler switches, zoom and fit to window. */
+/** Footer under the canvas: screen size, grid/ruler switches, zoom and fit to window. */
 export function CanvasStatusBar({
   screen,
-  gridSize,
-  widgetCount,
+  showGrid,
+  onGridChange,
   zoom,
-  smartGuides,
   showRulers,
-  onSmartGuidesChange,
   onRulersChange,
   onFitToWindow,
   onZoomChange,
@@ -47,23 +42,11 @@ export function CanvasStatusBar({
   return (
     <footer className="flex h-[calc(3.5rem+env(safe-area-inset-bottom,0px))] shrink-0 items-center justify-between gap-3 border-t border-border bg-field-hover px-5 pb-[env(safe-area-inset-bottom,0px)] text-xs text-muted-foreground max-md:h-9 max-md:px-2 max-md:pb-0 max-md:text-2xs">
       <div className="flex min-w-0 items-center gap-5">
-        <span className="flex min-w-0 items-center gap-3 truncate">
-          <span>{screen ? `${screen.width} × ${screen.height}` : '—'}</span>
-          <Separator orientation="vertical" className="h-4" />
-          <span>{t('designer.canvas.gridSize', { size: gridSize })}</span>
-          {widgetCount > 0 && (
-            <>
-              <Separator orientation="vertical" className="h-4" />
-              <span>{t('designer.tools.widgetCount', { count: widgetCount })}</span>
-            </>
-          )}
-        </span>
-        <SimpleTooltip content={t('designer.canvas.smartGuidesToggle')}>
-          <Label className="flex shrink-0 items-center gap-2 text-[length:inherit] font-normal text-foreground/80 max-md:hidden">
-            {t('designer.canvas.smartGuides')}
-            <Switch size="sm" checked={smartGuides} onCheckedChange={onSmartGuidesChange} />
-          </Label>
-        </SimpleTooltip>
+        <span className="truncate">{screen ? `${screen.width} × ${screen.height}` : '—'}</span>
+        <Label className="flex shrink-0 items-center gap-2 text-[length:inherit] font-normal text-foreground/80">
+          {t('designer.properties.showGrid')}
+          <Switch size="sm" checked={showGrid} onCheckedChange={onGridChange} />
+        </Label>
         <SimpleTooltip content={t('designer.tools.rulersToggle')}>
           <Label className="flex shrink-0 items-center gap-2 text-[length:inherit] font-normal text-foreground/80 max-md:hidden">
             {t('designer.tools.rulers')}

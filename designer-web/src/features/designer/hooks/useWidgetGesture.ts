@@ -36,7 +36,6 @@ interface UseWidgetGestureOptions {
   snapToGrid: boolean
   gridSize: number
   screen: { width: number; height: number } | null | undefined
-  smartGuides: boolean
   actions: DesignerActions
   canvasRef: RefObject<HTMLDivElement | null>
   /** Set while two fingers pinch; widgets then ignore the pointer. */
@@ -57,7 +56,6 @@ export function useWidgetGesture({
   snapToGrid,
   gridSize,
   screen,
-  smartGuides,
   actions,
   canvasRef,
   pinchRef,
@@ -118,7 +116,7 @@ export function useWidgetGesture({
       const dy = (event.clientY - current.startClientY) / zoom
       // The document changed during the gesture (e.g. a remote reload): derive again.
       const prep = current.prep.source === widgets ? current.prep : prepareGesture(current, widgets)
-      const result = computeGestureFrame(current, prep, dx, dy, { screen, smartGuides, snapToGrid, gridSize })
+      const result = computeGestureFrame(current, prep, dx, dy, { screen, snapToGrid, gridSize })
       setAlignmentGuides((previous) =>
         sameGuides(previous, result.alignmentGuides) ? previous : result.alignmentGuides,
       )
@@ -187,7 +185,7 @@ export function useWidgetGesture({
       window.removeEventListener('pointerup', handleUp)
       window.removeEventListener('pointercancel', handleCancel)
     }
-  }, [actions, clearInteraction, gridSize, lastWidgetTapRef, screen, smartGuides, snapToGrid, widgets, zoom])
+  }, [actions, clearInteraction, gridSize, lastWidgetTapRef, screen, snapToGrid, widgets, zoom])
 
   function start(next: Interaction) {
     interactionRef.current = next

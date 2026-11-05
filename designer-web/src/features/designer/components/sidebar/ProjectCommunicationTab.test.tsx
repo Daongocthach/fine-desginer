@@ -88,7 +88,7 @@ describe('ProjectCommunicationTab with Modbus TCP', () => {
     vi.mocked(tagServices.readTagValues).mockResolvedValue({ values: {}, errors: [], mode: 'live', timestamp: '' })
   })
 
-  it('lists a Modbus connection once, under Modbus, with endpoint, tag count and an untested status', async () => {
+  it('lists a Modbus connection once, under Modbus, with endpoint and tag count but no pill while untested', async () => {
     renderTab()
     await screen.findByText('PLC Mitsubishi - Line 01')
     const modbusGroup = (await screen.findByRole('button', { name: 'Modbus' })).parentElement!
@@ -97,7 +97,8 @@ describe('ProjectCommunicationTab with Modbus TCP', () => {
     expect(within(modbusGroup).getByText('192.168.1.10:502')).toBeInTheDocument()
     // A legacy tcp:// endpoint is read as IP and port.
     expect(within(modbusGroup).getByText('192.168.1.11:1502')).toBeInTheDocument()
-    expect(within(modbusGroup).getAllByText('Chưa kiểm tra')).toHaveLength(2)
+    // An untested connection has no status yet, so no pill is shown (as for an unknown status).
+    expect(within(modbusGroup).queryByText('Chưa kiểm tra')).not.toBeInTheDocument()
     expect(within(modbusGroup).getByText('3 biến trong dự án')).toBeInTheDocument()
 
     // MODBUS_TCP must not be matched by the TCP/IP group.
@@ -163,5 +164,41 @@ describe('ProjectCommunicationTab with Modbus TCP', () => {
     ])
     await user.click(items[2])
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('shows a green "connected" pill for polled connections and nothing when the status is unknown', async () => {
+    vi.mocked(datasourceServices.testDatasourceConnection).mockImplementation(async (_projectId, id) =>
+      id === 'opc-1'
+        ? { connected: true, supported: true, message: '' }
+        : { connected: false, supported: false, message: '' },
+    )
+    renderTab()
+    const opcGroup = (await screen.findByRole('button', { name: 'OPC UA' })).parentElement!.parentElement as HTMLElement
+    expect(await within(opcGroup).findByText('Đã kết nối')).toBeInTheDocument()
+    expect(within(opcGroup).getByText('opc.tcp://localhost:4840')).toBeInTheDocument()
+    const tcpGroup = screen.getByRole('button', { name: 'TCP/IP' }).parentElement!.parentElement as HTMLElement
+    expect(within(tcpGroup).queryByText('Đã kết nối')).not.toBeInTheDocument()
+    expect(within(tcpGroup).queryByText('Chưa xác định trạng thái')).not.toBeInTheDocument()
+  })
+
+  it('filters by client name, endpoint or protocol and collapses a group from its chevron', async () => {
+    const user = userEvent.setup()
+    renderTab()
+    await screen.findByText('OPC Simulator')
+    const search = screen.getByRole('textbox', { name: 'Tìm kiếm protocol, client' })
+
+    await user.type(search, '10.0.0.5')
+    expect(screen.getByText('Raw socket')).toBeInTheDocument()
+    expect(screen.queryByText('OPC Simulator')).not.toBeInTheDocument()
+
+    await user.clear(search)
+    await user.type(search, 'opc ua')
+    expect(screen.getByText('OPC Simulator')).toBeInTheDocument()
+    expect(screen.queryByText('Raw socket')).not.toBeInTheDocument()
+
+    await user.clear(search)
+    await user.click(screen.getByRole('button', { name: 'Modbus' }))
+    expect(screen.queryByText('PLC Mitsubishi - Line 01')).not.toBeInTheDocument()
+    expect(screen.getByText('OPC Simulator')).toBeInTheDocument()
   })
 })
