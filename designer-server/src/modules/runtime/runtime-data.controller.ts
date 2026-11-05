@@ -1,4 +1,14 @@
+import { RuntimeSqlService } from './runtime-sql.service';
 import {
+  RuntimeSchemaDto,
+  RuntimeSqlRequestDto,
+  RuntimeSqlResponseDto,
+} from './dto/runtime-sql.dto';
+import { RuntimeDataEditService } from './runtime-data-edit.service';
+import {
+  Body,
+  Patch,
+  ParseIntPipe,
   Controller,
   Delete,
   Get,
@@ -25,6 +35,11 @@ import { ProjectAccess } from '../../common/decorators/project-access.decorator'
 import { ProjectPermission } from '../../common/enums/project-permission.enum';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import {
+  RuntimeAddColumnDto,
+  RuntimeCreateTableDto,
+  RuntimeRowValuesDto,
+  RuntimeRowResultDto,
+  RuntimeTableInfoDto,
   RuntimeBackupDto,
   RuntimeDataInfoDto,
   RuntimeDataQueryDto,
@@ -37,7 +52,34 @@ import { RuntimeDataService } from './runtime-data.service';
 @ProjectAccess(ProjectPermission.ADMIN, 'project')
 @Controller('projects/:projectId/runtime-data')
 export class RuntimeDataController {
-  constructor(private readonly service: RuntimeDataService) {}
+  constructor(
+    private readonly service: RuntimeDataService,
+    private readonly editor: RuntimeDataEditService,
+    private readonly sqlTool: RuntimeSqlService,
+  ) {}
+
+  @Get('schema')
+  @ApiOperation({
+    summary: 'Runtime table and column schema (does not create a database)',
+  })
+  @ApiOkResponse({ type: RuntimeSchemaDto })
+  schema(@Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.sqlTool.schema(projectId);
+  }
+
+  @Post('sql')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Execute an atomic SQL batch in the project runtime database',
+  })
+  @ApiOkResponse({ type: RuntimeSqlResponseDto })
+  executeSql(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: RuntimeSqlRequestDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.sqlTool.execute(projectId, dto, user);
+  }
 
   @Get()
   @ApiOperation({
@@ -101,10 +143,83 @@ export class RuntimeDataController {
     return this.service.deleteBackup(projectId, fileName, user);
   }
 
+  @Post('tables')
+  @ApiOperation({ summary: 'Create a runtime table' })
+  @ApiCreatedResponse({ type: RuntimeTableInfoDto })
+  createTable(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: RuntimeCreateTableDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.editor.createTable(projectId, dto, user);
+  }
+
+  @Delete('tables/:table')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  @ApiOperation({ summary: 'Drop a runtime table' })
+  dropTable(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('table') table: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.editor.dropTable(projectId, table, user);
+  }
+
+  @Post('tables/:table/columns')
+  @ApiOperation({ summary: 'Add a column to a runtime table' })
+  @ApiCreatedResponse({ description: 'Column added' })
+  addColumn(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('table') table: string,
+    @Body() dto: RuntimeAddColumnDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.editor.addColumn(projectId, table, dto, user);
+  }
+
+  @Post('tables/:table/rows')
+  @ApiOperation({ summary: 'Insert a runtime row' })
+  @ApiCreatedResponse({ type: RuntimeRowResultDto })
+  insertRow(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('table') table: string,
+    @Body() dto: RuntimeRowValuesDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.editor.insertRow(projectId, table, dto, user);
+  }
+
+  @Patch('tables/:table/rows/:rowId')
+  @ApiOperation({ summary: 'Update a runtime row by rowid' })
+  @ApiOkResponse({ type: RuntimeRowResultDto })
+  updateRow(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('table') table: string,
+    @Param('rowId', ParseIntPipe) rowId: number,
+    @Body() dto: RuntimeRowValuesDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.editor.updateRow(projectId, table, rowId, dto, user);
+  }
+
+  @Delete('tables/:table/rows/:rowId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  @ApiOperation({ summary: 'Delete a runtime row by rowid' })
+  deleteRow(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('table') table: string,
+    @Param('rowId', ParseIntPipe) rowId: number,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.editor.deleteRow(projectId, table, rowId, user);
+  }
+
   @Get('tables/:table')
   @ApiOperation({
     summary:
-      'Read all columns of an existing SQLite table (read-only, paginated)',
+      'Read non-secret columns, schema and rowids of an existing SQLite table',
   })
   @ApiOkResponse({ type: RuntimeDataRowsDto })
   rows(

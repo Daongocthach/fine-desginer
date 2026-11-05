@@ -1,3 +1,5 @@
+import { RuntimeSqlService } from './runtime-sql.service';
+import { RuntimeDataEditService } from './runtime-data-edit.service';
 import { Module } from '@nestjs/common';
 import { DatabaseConnectionsModule } from '../database-connections/database-connections.module';
 import { HmiModule } from '../hmi/hmi.module';
@@ -15,7 +17,12 @@ import { RuntimePublicationService } from './runtime-publication.service';
     RuntimeLegacyController,
     RuntimeDataController,
   ],
-  providers: [RuntimePublicationService, RuntimeDataService],
+  providers: [
+    RuntimePublicationService,
+    RuntimeDataService,
+    RuntimeDataEditService,
+    RuntimeSqlService,
+  ],
   exports: [RuntimePublicationService],
 })
 export class RuntimeModule {}

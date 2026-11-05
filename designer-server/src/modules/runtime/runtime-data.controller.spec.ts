@@ -1,3 +1,4 @@
+import { RuntimeSqlService } from './runtime-sql.service';
 import { ConfigService } from '@nestjs/config';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,6 +9,7 @@ import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { RuntimeStoreService } from '../runtime-store/runtime-store.service';
 import { RuntimeDataController } from './runtime-data.controller';
 import { RuntimeDataService } from './runtime-data.service';
+import { RuntimeDataEditService } from './runtime-data-edit.service';
 
 const PROJECT = '10000000-0000-4000-8000-000000000001';
 const USER: AuthUser = {
@@ -23,6 +25,14 @@ describe('runtime data HTTP contract', () => {
       Reflect.getMetadata(PROJECT_ACCESS_KEY, RuntimeDataController),
     ).toEqual({ permission: ProjectPermission.ADMIN, resource: 'project' });
     for (const method of [
+      'schema',
+      'executeSql',
+      'createTable',
+      'dropTable',
+      'addColumn',
+      'insertRow',
+      'updateRow',
+      'deleteRow',
       'info',
       'rows',
       'createBackup',
@@ -42,7 +52,11 @@ describe('runtime data HTTP contract', () => {
     const store = new RuntimeStoreService(
       new ConfigService({ RUNTIME_DATA_DIR: root }),
     );
-    const controller = new RuntimeDataController(new RuntimeDataService(store));
+    const controller = new RuntimeDataController(
+      new RuntimeDataService(store),
+      new RuntimeDataEditService(store),
+      new RuntimeSqlService(store),
+    );
     try {
       const backup = await controller.createBackup(PROJECT, USER);
       const file = await controller.download(PROJECT, backup.fileName, USER);

@@ -108,7 +108,13 @@ describe('runtime data administration', () => {
     ]);
     expect(
       await service.rows(PROJECT, 'a" quoted', { offset: 0, limit: 50 }),
-    ).toEqual({ columns: ['value'], rows: [['ok']], total: 1 });
+    ).toMatchObject({
+      columns: ['value'],
+      rows: [['ok']],
+      total: 1,
+      rowIds: [1],
+      editable: true,
+    });
   });
 
   it('rejects unknown/internal tables and SQL injection with 404, validates pagination, and does not create absent DBs', async () => {
@@ -208,9 +214,9 @@ describe('runtime data administration', () => {
     );
     await storage.withDatabase(PROJECT, () => undefined);
     expect((await service.info(PROJECT)).tables).toEqual([]);
-    await expect(
-      service.deleteDatabase(OTHER, USER),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.deleteDatabase(OTHER, USER)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 
   it('validates backup paths and isolates projects', async () => {

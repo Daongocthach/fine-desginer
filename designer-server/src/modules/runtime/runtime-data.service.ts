@@ -28,7 +28,11 @@ import {
   RuntimeDataRowsDto,
 } from './dto/runtime-data.dto';
 
-const SECRET_COLUMN = /(^|_)hash$/i;
+import {
+  assertExistingTableName,
+  quoteIdentifier,
+  readTableRows,
+} from './runtime-sql.utils';
 export const RUNTIME_BACKUP_NAME = /^runtime-\d{8}-\d{6}\.db$/;
 @Injectable()
 export class RuntimeDataService {
@@ -92,6 +96,7 @@ export class RuntimeDataService {
     table: string,
     query: RuntimeDataQueryDto,
   ): Promise<RuntimeDataRowsDto> {
+    assertExistingTableName(table);
     if (
       !Number.isSafeInteger(query.offset) ||
       query.offset < 0 ||
@@ -105,32 +110,7 @@ export class RuntimeDataService {
       if (!this.store.exists(projectId))
         throw new NotFoundException('Runtime table not found');
       const db = this.store.connection(projectId);
-      const entry = db
-        .prepare(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ? AND name NOT GLOB 'sqlite_*'",
-        )
-        .get(table);
-      if (!entry) throw new NotFoundException('Runtime table not found');
-      const name = quoteIdentifier(String(entry.name));
-      const columns = db
-        .prepare(`SELECT * FROM ${name} LIMIT 0`)
-        .columns()
-        .map((column) => column.name)
-        // Never show secrets kept by older runtime databases (password_hash, token_hash).
-        .filter((column) => !SECRET_COLUMN.test(column));
-      const order = columns.includes('created_at')
-        ? ` ORDER BY "created_at" DESC${columns.includes('id') ? ', "id" DESC' : ''}`
-        : '';
-      const result = db
-        .prepare(`SELECT * FROM ${name}${order} LIMIT ? OFFSET ?`)
-        .all(query.limit, query.offset);
-      return {
-        columns,
-        rows: result.map((row) => columns.map((column) => row[column])),
-        total: Number(
-          db.prepare(`SELECT count(*) AS count FROM ${name}`).get()!.count,
-        ),
-      };
+      return readTableRows(db, table, query);
     } finally {
       release();
     }
@@ -282,8 +262,4 @@ export class RuntimeDataService {
       target: fileName,
     });
   }
-}
-
-function quoteIdentifier(name: string): string {
-  return `"${name.replaceAll('"', '""')}"`;
 }
