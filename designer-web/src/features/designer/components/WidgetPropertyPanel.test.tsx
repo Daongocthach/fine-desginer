@@ -407,7 +407,8 @@ describe('WidgetPropertyPanel — write safety', () => {
     )
     expect(screen.queryByLabelText('Tối thiểu (Min)')).toBeNull()
     expect(screen.queryByLabelText('Bước')).toBeNull()
-    fireEvent.click(screen.getByRole('radio', { name: 'Số' }))
+    fireEvent.click(screen.getByRole('combobox', { name: 'Kiểu nhập' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Số' }))
     expect(onConfigChange).toHaveBeenCalledWith({ inputType: 'number', value: 12 })
   })
 

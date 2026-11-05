@@ -2622,6 +2622,7 @@ export const vi = {
       },
       inputType: {
         text: 'Văn bản',
+        password: 'Mật khẩu',
         number: 'Số',
       },
       textSource: {
@@ -4336,7 +4337,7 @@ export const vi = {
     helpScript: {
       signature:
         '<strong>Cấu trúc hàm:</strong> Khai báo <code>export function tenHam(ctx)</code> hoặc <code>export async function tenHam(ctx)</code>.',
-      api: '<strong>API có sẵn qua ctx:</strong> <api>ctx.values</api> (giá trị binding của widget), <api>ctx.args</api> (tham số của hành động), <api>ctx.event</api> (sự kiện), <api>ctx.readTag(id)</api> / <api>await ctx.writeTag(id, giá trị)</api> (chỉ các tag khai báo trong hành động; id lấy từ nút sao chép bên cạnh tag), <api>await ctx.getVar(tên)</api> / <api>ctx.setVar(tên, giá trị)</api> (biến nội bộ), <api>ctx.navigate(screenId)</api>, <api>ctx.openPopup(id)</api>, <api>ctx.log(...)</api>.',
+      api: '<strong>API có sẵn qua ctx:</strong> <api>ctx.values</api> (giá trị binding của widget), <api>ctx.args</api> (tham số của hành động), <api>ctx.event</api> (sự kiện), <api>ctx.readTag(id)</api> / <api>await ctx.writeTag(id, giá trị)</api> (chỉ các tag khai báo trong hành động; id lấy từ nút sao chép bên cạnh tag), <api>await ctx.getVar(tên)</api> / <api>ctx.setVar(tên, giá trị)</api> (biến nội bộ), <api>await ctx.login(user, pass)</api> (xác thực tài khoản runtime), <api>ctx.navigate(screenId)</api>, <api>ctx.openPopup(id)</api>, <api>ctx.log(...)</api>.',
       widgets:
         "<strong>Điều khiển widget:</strong> <api>ctx.widget('Bơm 1')</api> theo tên hoặc id (để trống = widget đang gọi) có <api>.show()</api>, <api>.hide()</api>, <api>.enable()</api>, <api>.disable()</api>, <api>.setText(chữ)</api>, <api>.set({ background: '#e11', blink: true, moveX: 20 })</api> và <api>.reset()</api>. Giá trị script đặt thắng binding cho tới khi reset hoặc đóng màn hình.",
       live: '<strong>Script chạy liên tục:</strong> <api>ctx.onTagChange(id, (giá trị) =&gt; …)</api>, <api>ctx.every(ms, fn)</api>, <api>ctx.after(ms, fn)</api> và <api>ctx.onClose(fn)</api> giữ script chạy tới khi đóng màn hình (gắn ở “Khi mở màn hình”) hoặc tới khi widget biến mất (gắn ở “Khi tải widget”). Mỗi hàm trả về hàm hủy.',
@@ -5716,6 +5717,7 @@ export const vi = {
       scriptNotFound: 'Không tìm thấy file script',
       writeNotAllowed: 'writeTag: tag {{tagId}} không nằm trong danh sách tag hành động được ghi',
       unavailable: 'Không dùng được ở đây',
+      loginOnlyInRuntime: 'ctx.login() chỉ chạy ở runtime/preview',
       errorToast: 'Lỗi script ({{source}}): {{message}}',
     },
     handlers: {

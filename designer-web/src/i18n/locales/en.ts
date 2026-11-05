@@ -2626,6 +2626,7 @@ export const en: TranslationResource = {
       },
       inputType: {
         text: 'Text',
+        password: 'Password',
         number: 'Number',
       },
       textSource: {
@@ -4346,7 +4347,7 @@ export const en: TranslationResource = {
     helpScript: {
       signature:
         '<strong>Function shape:</strong> Declare <code>export function myHandler(ctx)</code> or <code>export async function myHandler(ctx)</code>.',
-      api: '<strong>API available on ctx:</strong> <api>ctx.values</api> (bound values of the widget), <api>ctx.args</api> (arguments of the action), <api>ctx.event</api> (the event), <api>ctx.readTag(id)</api> / <api>await ctx.writeTag(id, value)</api> (only the tags the action declares; copy the id with the button next to the tag), <api>await ctx.getVar(name)</api> / <api>ctx.setVar(name, value)</api> (internal variables), <api>ctx.navigate(screenId)</api>, <api>ctx.openPopup(id)</api>, <api>ctx.log(...)</api>.',
+      api: '<strong>API available on ctx:</strong> <api>ctx.values</api> (bound values of the widget), <api>ctx.args</api> (arguments of the action), <api>ctx.event</api> (the event), <api>ctx.readTag(id)</api> / <api>await ctx.writeTag(id, value)</api> (only the tags the action declares; copy the id with the button next to the tag), <api>await ctx.getVar(name)</api> / <api>ctx.setVar(name, value)</api> (internal variables), <api>await ctx.login(user, pass)</api> (runtime account authentication), <api>ctx.navigate(screenId)</api>, <api>ctx.openPopup(id)</api>, <api>ctx.log(...)</api>.',
       widgets:
         "<strong>Widget control:</strong> <api>ctx.widget('Pump 1')</api> by name or id (empty = the calling widget) has <api>.show()</api>, <api>.hide()</api>, <api>.enable()</api>, <api>.disable()</api>, <api>.setText(text)</api>, <api>.set({ background: '#e11', blink: true, moveX: 20 })</api> and <api>.reset()</api>. What a script sets wins over bindings until reset or until the screen closes.",
       live: '<strong>Long-running scripts:</strong> <api>ctx.onTagChange(id, (value) =&gt; …)</api>, <api>ctx.every(ms, fn)</api>, <api>ctx.after(ms, fn)</api> and <api>ctx.onClose(fn)</api> keep the script running until the screen closes (on “When the screen opens”) or until the widget goes away (on “When the widget loads”). Each returns a function that cancels it.',
@@ -5730,6 +5731,7 @@ export const en: TranslationResource = {
       scriptNotFound: 'Script file not found',
       writeNotAllowed: 'writeTag: tag {{tagId}} is not in the tags this action may write',
       unavailable: 'Not available here',
+      loginOnlyInRuntime: 'ctx.login() only runs in runtime or preview',
       errorToast: 'Script error ({{source}}): {{message}}',
     },
     handlers: {

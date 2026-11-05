@@ -25,6 +25,10 @@ export interface ScriptHostBridge {
   writeTag(tagId: string, value: unknown): Promise<void>
   getVar(name: string): Promise<unknown>
   setVar(name: string, value: unknown): Promise<void>
+  login?(
+    username: string,
+    password: string,
+  ): Promise<{ username: string; displayName: string | null; role: string | null } | null>
   navigate(screenId: string): void
   openPopup(popupId: string): void
   closePopup(): void
@@ -60,6 +64,7 @@ export interface ScriptHostMessages {
   scriptNotFound: string
   writeNotAllowed: (tagId: string) => string
   unavailable: string
+  loginOnlyInRuntime?: string
 }
 
 export const DEFAULT_SCRIPT_HOST_MESSAGES: ScriptHostMessages = {
@@ -68,6 +73,7 @@ export const DEFAULT_SCRIPT_HOST_MESSAGES: ScriptHostMessages = {
   scriptNotFound: 'The script does not exist',
   writeNotAllowed: (tagId) => `writeTag: tag ${tagId} is not in the tags this action may write`,
   unavailable: 'Not available here',
+  loginOnlyInRuntime: 'ctx.login() chỉ chạy ở runtime/preview',
 }
 
 export const SCRIPT_TIMEOUT_MS = 10_000
@@ -143,7 +149,7 @@ export class ScriptHostController {
   private readonly messages: ScriptHostMessages
 
   constructor(private readonly options: ScriptHostOptions) {
-    this.messages = options.messages ?? DEFAULT_SCRIPT_HOST_MESSAGES
+    this.messages = { ...DEFAULT_SCRIPT_HOST_MESSAGES, ...(options.messages ?? {}) }
     window.addEventListener('message', this.receive)
   }
 
@@ -478,7 +484,10 @@ export class ScriptHostController {
     const reply = (value?: unknown, error?: string) =>
       this.post({ channel: SCRIPT_HOST_CHANNEL, type: 'reply', replyId, value, error })
     const origin = this.origin(request)
-    const command = `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`
+    const command =
+      op === 'login'
+        ? `login(${JSON.stringify(args[0])}, "••••")`
+        : `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`
     // Live runs only write the tags the action declares.
     if (this.options.mode === 'live' && op === 'writeTag' && !(request.writeTagIds ?? []).includes(String(args[0]))) {
       reply(undefined, this.messages.writeNotAllowed(String(args[0])))
@@ -486,6 +495,15 @@ export class ScriptHostController {
     }
     const bridge = this.options.getBridge()
     if (this.options.mode === 'mock' || !bridge) {
+      if (op === 'login') {
+        this.log({
+          level: 'warn',
+          text: this.messages.loginOnlyInRuntime ?? DEFAULT_SCRIPT_HOST_MESSAGES.loginOnlyInRuntime!,
+          ...origin,
+        })
+        reply(null)
+        return
+      }
       // Test run: nothing is written, the command is recorded.
       this.log({ level: 'command', text: command, ...origin })
       if (this.options.mode === 'mock') reply(op === 'getVar' ? null : undefined)
@@ -497,6 +515,10 @@ export class ScriptHostController {
       else if (op === 'setVar') await bridge.setVar(String(args[0]), args[1])
       else if (op === 'getVar') {
         reply(await bridge.getVar(String(args[0])))
+        return
+      } else if (op === 'login') {
+        const user = bridge.login ? await bridge.login(String(args[0]), String(args[1])) : null
+        reply(user)
         return
       } else throw new Error(this.messages.unavailable)
       reply()

@@ -3,7 +3,11 @@ import { key, type WidgetConfigCatalog } from './widget-config-schema';
 export const CONTROL_CONFIG: Record<string, WidgetConfigCatalog> = {
   INPUT: {
     keys: {
-      inputType: key('enum', 'text', 'Input type', ['text', 'number']),
+      inputType: key('enum', 'text', 'Input type', [
+        'text',
+        'password',
+        'number',
+      ]),
       padding: key('number', null, 'Padding'),
       value: key(
         'string',
@@ -34,7 +38,7 @@ export const CONTROL_CONFIG: Record<string, WidgetConfigCatalog> = {
         'italic',
       ]),
     },
-    unsupported: ['No password mode: inputType supports text or number only.'],
+    unsupported: [],
   },
   CHECKBOX: {
     keys: {

@@ -288,4 +288,48 @@ describe('ScriptHostController', () => {
     expect(host.console.get().at(-1)).toMatchObject({ level: 'error', text: 'boom', source: 'Main · SCREEN_OPEN' })
     host.dispose()
   })
+
+  it('delegates login to bridge in live mode and masks password in log', async () => {
+    const login = vi.fn().mockResolvedValue({ username: 'admin', displayName: 'Admin', role: 'ADMIN' })
+    const { host, posted, ready, fromFrame } = createHost({ bridge: { login } })
+    const run = host.run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' } })
+    ready()
+    const { callId } = posted.find((message) => message.type === 'run')!
+    fromFrame({ type: 'call', callId, replyId: 101, op: 'login', args: ['admin', 'secret-pass'] })
+    await vi.waitFor(() => expect(login).toHaveBeenCalledWith('admin', 'secret-pass'))
+    expect(posted).toContainEqual(
+      expect.objectContaining({
+        type: 'reply',
+        replyId: 101,
+        value: { username: 'admin', displayName: 'Admin', role: 'ADMIN' },
+      }),
+    )
+    fromFrame({ type: 'result', callId })
+    await run
+    host.dispose()
+  })
+
+  it('returns null and logs warning on mock mode login', async () => {
+    const { host, posted, ready, fromFrame } = createHost({ mode: 'mock' })
+    const run = host.run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' } })
+    ready()
+    const { callId } = posted.find((message) => message.type === 'run')!
+    fromFrame({ type: 'call', callId, replyId: 102, op: 'login', args: ['admin', 'secret'] })
+    await vi.waitFor(() =>
+      expect(posted).toContainEqual(
+        expect.objectContaining({
+          type: 'reply',
+          replyId: 102,
+          value: null,
+        }),
+      ),
+    )
+    expect(host.console.get().at(-1)).toMatchObject({
+      level: 'warn',
+      text: expect.stringContaining('runtime/preview'),
+    })
+    fromFrame({ type: 'result', callId })
+    await run
+    host.dispose()
+  })
 })

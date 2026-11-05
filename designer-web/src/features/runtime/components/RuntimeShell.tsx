@@ -33,6 +33,7 @@ import { handlerTagIds } from '@/features/widgets/utils/event-actions.utils'
 import { applyPopupTagMaps, remapTagIds } from '@/features/widgets/utils/popup-params.utils'
 import { isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
 import type { EventHandler } from '@/features/event-handlers/types'
+import { runtimeLogin } from '../services/runtime.service'
 import { getErrorMessage } from '@/services/api'
 import { storage, STORAGE_KEYS } from '@/utils/storage'
 import {
@@ -239,6 +240,14 @@ export function RuntimeShell({ pinnedReleaseId }: RuntimeShellProps) {
       },
       getVar: async (name) => (await readRuntimeVariable(projectId ?? '', name)).value,
       setVar: writeVariable,
+      login: async (username, password) => {
+        try {
+          const res = await runtimeLogin(projectId ?? '', { username, password })
+          return res.ok ? res.user : null
+        } catch {
+          return null
+        }
+      },
     }),
     [markWriteOutdated, projectId, shownReleaseId, writeVariable],
   )
@@ -259,14 +268,16 @@ export function RuntimeShell({ pinnedReleaseId }: RuntimeShellProps) {
   const { clear: clearPopups } = popups
 
   const navigateToScreen = useCallback(
-    (targetScreenId: string) => {
+    (target: string) => {
       clearPopups()
       if (!snapshotProjectId) return
+      const matched = snapshot?.screens?.find((s) => s.id === target || s.name === target)
+      const targetScreenId = matched ? matched.id : target
       navigate(
         `${paths.runtime(snapshotProjectId, targetScreenId)}${runtimeLocale ? `?lang=${encodeURIComponent(runtimeLocale)}` : ''}`,
       )
     },
-    [clearPopups, navigate, runtimeLocale, snapshotProjectId],
+    [clearPopups, navigate, runtimeLocale, snapshot, snapshotProjectId],
   )
 
   const changeLocale = useCallback(

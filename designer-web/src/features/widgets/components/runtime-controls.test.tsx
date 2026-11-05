@@ -189,6 +189,25 @@ describe('Runtime controls interaction and writing', () => {
     expect(input).toHaveValue('John')
   })
 
+  it('INPUT password: renders <input type="password"> in runtime and designer', () => {
+    const onValueChange = vi.fn().mockResolvedValue(true)
+    const widget = {
+      id: 'w-pwd',
+      type: 'INPUT',
+      config: { inputType: 'password', label: 'Password' },
+    } as unknown as DesignerWidget
+
+    const { rerender } = render(<InputWidget widget={widget} value="secret" onValueChange={onValueChange} />)
+    const inputRuntime = document.querySelector('input[type="password"]')
+    expect(inputRuntime).toBeInTheDocument()
+    expect(inputRuntime).toHaveValue('secret')
+
+    rerender(<InputWidget widget={widget} value="secret" />)
+    const inputDesigner = document.querySelector('input[type="password"]')
+    expect(inputDesigner).toBeInTheDocument()
+    expect(inputDesigner).toHaveAttribute('readonly')
+  })
+
   it('SLIDER: changes locally and writes on pointerUp / blur once', async () => {
     const onValueChange = vi.fn().mockResolvedValue(true)
     const widget = {

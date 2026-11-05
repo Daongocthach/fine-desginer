@@ -41,6 +41,7 @@ function TextInput({ widget, value, onValueChange, writePending }: WidgetCompone
       >
         {config.label ? <span className="truncate">{text(config.label)}</span> : null}
         <input
+          type={config.inputType === 'password' ? 'password' : 'text'}
           value={draft ?? current}
           aria-label={config.label ? undefined : controlName(widget, t('designer.palette.items.INPUT'))}
           aria-busy={writePending || undefined}
@@ -72,6 +73,7 @@ function TextInput({ widget, value, onValueChange, writePending }: WidgetCompone
     >
       {config.label ? <span className="truncate">{text(config.label)}</span> : null}
       <input
+        type={config.inputType === 'password' ? 'password' : 'text'}
         readOnly
         value={String(value ?? config.value ?? '')}
         maxLength={fieldMaxLength(config)}

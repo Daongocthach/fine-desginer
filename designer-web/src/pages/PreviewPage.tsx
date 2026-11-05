@@ -17,7 +17,8 @@ import { RuntimeLiveStatus } from '@/features/runtime/components/RuntimeLiveStat
 import { ScaledStage } from '@/features/runtime/components/ScaledStage'
 import { composeMasterWidgets, masterScreenIdOf, resolveScaleMode } from '@/features/runtime/utils/runtime-stage.utils'
 import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
-import { useScreen } from '@/features/screens/hooks'
+import { useProjectScreens, useScreen } from '@/features/screens/hooks'
+import { previewLogin } from '@/features/runtime/services/runtime.service'
 import { screenBackground, screenThemeOf } from '@/features/screens/utils/screen-theme.utils'
 import { useTagValues, useTagWriter } from '@/features/tags/hooks'
 import { writeTagValue } from '@/features/tags/services/tag.service'
@@ -73,6 +74,8 @@ export default function PreviewPage() {
   const languagesQuery = useProjectLanguages(screen?.projectId)
   const translationsQuery = useProjectTranslations(screen?.projectId)
   const glossaryQuery = useProjectGlossary(screen?.projectId)
+  const screensQuery = useProjectScreens(screen?.projectId)
+  const screens = screensQuery.data
   const screenWidgets = widgetsQuery.data ?? NO_WIDGETS
   // The master (frame) screen's widgets are drawn below the screen's own.
   const masterScreenId = masterScreenIdOf(screen?.config, screenId)
@@ -145,6 +148,14 @@ export default function PreviewPage() {
             },
             getVar: async (name) => (await readProjectVariable(previewProjectId, { name, consumer: 'designer' })).value,
             setVar: writeVariable,
+            login: async (username, password) => {
+              try {
+                const res = await previewLogin(previewProjectId, { username, password })
+                return res.ok ? res.user : null
+              } catch {
+                return null
+              }
+            },
           }
         : null,
     [previewProjectId, writeVariable],
@@ -162,11 +173,13 @@ export default function PreviewPage() {
 
   // Stable callbacks, so memoized widgets are not re-rendered by every poll.
   const navigateToScreen = useCallback(
-    (targetScreenId: string) => {
+    (target: string) => {
       clearPopups()
+      const matched = screens?.find((s) => s.id === target || s.name === target)
+      const targetScreenId = matched ? matched.id : target
       navigate(`${paths.preview(targetScreenId)}${previewLocale ? `?lang=${encodeURIComponent(previewLocale)}` : ''}`)
     },
-    [clearPopups, navigate, previewLocale],
+    [clearPopups, navigate, previewLocale, screens],
   )
   const changeLocale = useCallback(
     (locale: string) => {

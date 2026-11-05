@@ -12,6 +12,10 @@ export interface ScriptWriters {
   writeTag: (tagId: string, value: unknown) => Promise<void>
   getVar: (name: string) => Promise<unknown>
   setVar: (name: string, value: unknown) => Promise<void>
+  login?: (
+    username: string,
+    password: string,
+  ) => Promise<{ username: string; displayName: string | null; role: string | null } | null>
 }
 
 const NO_HANDLERS: EventHandler[] = []
@@ -63,6 +67,8 @@ export function ScriptRuntime({
       getVar: (name) => (latest.current.writers ? latest.current.writers.getVar(name) : Promise.resolve(null)),
       setVar: (name, value) =>
         latest.current.writers ? latest.current.writers.setVar(name, value) : Promise.reject(new Error('—')),
+      login: (username, password) =>
+        latest.current.writers?.login ? latest.current.writers.login(username, password) : Promise.resolve(null),
       navigate: (screenId) => latest.current.onNavigate?.(screenId),
       openPopup: (id) => latest.current.onOpenPopup?.(id),
       closePopup: () => latest.current.onClosePopup?.(),

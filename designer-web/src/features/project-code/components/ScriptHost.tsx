@@ -57,6 +57,7 @@ export function ScriptHost({
           scriptNotFound: t('scripts.host.scriptNotFound'),
           writeNotAllowed: (tagId) => t('scripts.host.writeNotAllowed', { tagId }),
           unavailable: t('scripts.host.unavailable'),
+          loginOnlyInRuntime: t('scripts.host.loginOnlyInRuntime'),
         },
         onError: (message, request) => {
           if (showErrorsRef.current)

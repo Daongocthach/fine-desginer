@@ -31,6 +31,39 @@ export function getRuntimeState(projectId: string, signal?: AbortSignal) {
   return runtimeRequest<RuntimeProjectState>(projectId, '/state', { signal })
 }
 
+export interface RuntimeLoginCredentials {
+  username: string
+  password: string
+}
+
+export type RuntimeLoginResult =
+  | { ok: true; user: { username: string; displayName: string | null; role: string | null } }
+  | { ok: false }
+
+export function runtimeLogin(
+  projectId: string,
+  credentials: RuntimeLoginCredentials,
+  signal?: AbortSignal,
+) {
+  return runtimeRequest<RuntimeLoginResult>(projectId, '/login', {
+    method: 'POST',
+    body: credentials,
+    signal,
+  })
+}
+
+export function previewLogin(
+  projectId: string,
+  credentials: RuntimeLoginCredentials,
+  signal?: AbortSignal,
+) {
+  return api.post<RuntimeLoginResult>(
+    `/projects/${encodeURIComponent(projectId)}/runtime-data/login`,
+    credentials,
+    { signal },
+  )
+}
+
 export function readRuntimeTagValues(
   projectId: string,
   tagIds: readonly string[],

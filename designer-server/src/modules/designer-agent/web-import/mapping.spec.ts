@@ -140,7 +140,10 @@ describe('web import mapping fixtures', () => {
       src: '/uploads/projects/p/assets/a.webp',
       objectFit: 'cover',
     });
-    expect(result.notes.join(' ')).toContain('no password mode');
+    expect(result.widgets[3].config).toMatchObject({
+      inputType: 'password',
+    });
+    expect(result.notes.join(' ')).not.toContain('no password mode');
     expect(result.widgets[3].config).not.toHaveProperty('value');
   });
   it('requires persisted visuals and validates arguments', () => {

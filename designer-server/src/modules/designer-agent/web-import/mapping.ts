@@ -104,13 +104,14 @@ export function mapExtraction(
     if (item.role === 'input') {
       Object.assign(config, {
         placeholder: item.placeholder,
-        inputType: item.inputType === 'number' ? 'number' : 'text',
+        inputType:
+          item.inputType === 'number'
+            ? 'number'
+            : item.inputType === 'password'
+              ? 'password'
+              : 'text',
         padding: number(s.paddingLeft) * scale,
       });
-      if (item.inputType === 'password')
-        notes.add(
-          'Native INPUT has no password mode; imported as text without a value.',
-        );
       if (item.inputType === 'textarea')
         notes.add('Textarea imported as single-line INPUT.');
     }

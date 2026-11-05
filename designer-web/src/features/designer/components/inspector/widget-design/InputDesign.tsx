@@ -8,7 +8,7 @@ import { DEFAULT_VALUE_DECIMALS } from '@/features/widgets/utils/widget-values.u
 import { configNumber, configString, inputValueFor, readOptions } from '../../../utils/inspector.utils'
 import { useBindingsChange } from '../../../hooks/useBindingsChange'
 import { InlineTagBinding } from '../InlineTagBinding'
-import { NumberControl, SegmentedControl, SelectControl, TextControl, ToggleControl } from '../InspectorControls'
+import { NumberControl, SelectControl, TextControl, ToggleControl } from '../InspectorControls'
 import { OptionListEditor } from '../OptionListEditor'
 import type { TypeDesignProps } from './widget-design.types'
 
@@ -18,6 +18,8 @@ export function InputDesign({ widget, onConfigChange, onChange, projectId, widge
   const config = widget.config
   const type = widget.type.toUpperCase()
   const isNumber = type === 'INPUT' && config.inputType === 'number'
+  const isPassword = type === 'INPUT' && config.inputType === 'password'
+  const inputTypeValue = isPassword ? 'password' : isNumber ? 'number' : 'text'
   const isText = type === 'INPUT' && !isNumber
   const bindingsChange = useBindingsChange(onChange)
   const options = readOptions(config.options)
@@ -25,11 +27,12 @@ export function InputDesign({ widget, onConfigChange, onChange, projectId, widge
     <>
       <Section flat hideTitle id="content" title={t('designer.inspector.groups.content')}>
         {type === 'INPUT' && (
-          <SegmentedControl
+          <SelectControl
             label={t('designer.inspector.fields.inputType')}
-            value={isNumber ? 'number' : 'text'}
+            value={inputTypeValue}
             options={[
               { value: 'text', label: t('designer.inspector.inputType.text') },
+              { value: 'password', label: t('designer.inspector.inputType.password') },
               { value: 'number', label: t('designer.inspector.inputType.number') },
             ]}
             // The static value keeps its meaning when it fits the new type.
