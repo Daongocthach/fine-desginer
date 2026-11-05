@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Workshop 9",
+    "mismatchPercent": 0.6526813271604939,
+    "sidebarMismatchPercent": 1.9145299145299146
+  },
+  {
+    "name": "Aluminium Casting",
+    "mismatchPercent": 1.0556520061728394,
+    "sidebarMismatchPercent": 3.3073361823361824
+  },
+  {
+    "name": "AC Set 1",
+    "mismatchPercent": 1.1783371913580247,
+    "sidebarMismatchPercent": 3.339031339031339
+  },
+  {
+    "name": "AC Set 2",
+    "mismatchPercent": 1.1821952160493827,
+    "sidebarMismatchPercent": 3.339031339031339
+  },
+  {
+    "name": "AC Set 3",
+    "mismatchPercent": 1.0179398148148147,
+    "sidebarMismatchPercent": 3.337962962962963
+  },
+  {
+    "name": "AC Set 4",
+    "mismatchPercent": 0.47651427469135804,
+    "sidebarMismatchPercent": 3.339031339031339
+  },
+  {
+    "name": "AC Set 5",
+    "mismatchPercent": 0.47897376543209874,
+    "sidebarMismatchPercent": 3.339031339031339
+  },
+  {
+    "name": "Sandcore",
+    "mismatchPercent": 2.199170524691358,
+    "sidebarMismatchPercent": 1.9398148148148147
+  },
+  {
+    "name": "SC Set 1",
+    "mismatchPercent": 1.623263888888889,
+    "sidebarMismatchPercent": 1.9715099715099715
+  },
+  {
+    "name": "SC Set 2",
+    "mismatchPercent": 1.6990258487654322,
+    "sidebarMismatchPercent": 1.9715099715099715
+  },
+  {
+    "name": "SC Set 3",
+    "mismatchPercent": 1.6020447530864197,
+    "sidebarMismatchPercent": 1.9704415954415955
+  },
+  {
+    "name": "SC Set 4",
+    "mismatchPercent": 1.599392361111111,
+    "sidebarMismatchPercent": 1.9715099715099715
+  }
+]

@@ -1,0 +1,268 @@
+{
+  "projectId": "f4dc8e24-bb33-4301-9db8-94c955973410",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "screenOrder": [
+    "Login",
+    "Workshop 9",
+    "Aluminium Casting",
+    "AC Set 1",
+    "AC Set 2",
+    "AC Set 3",
+    "AC Set 4",
+    "AC Set 5",
+    "Sandcore",
+    "SC Set 1",
+    "SC Set 2",
+    "SC Set 3",
+    "SC Set 4",
+    "Layout - Workshop",
+    "Layout - Aluminium",
+    "Layout - Sandcore"
+  ],
+  "screens": {
+    "Layout - Workshop": {
+      "widgets": 29,
+      "issues": [],
+      "types": {
+        "RECTANGLE": 8,
+        "IMAGE": 8,
+        "TEXT": 10,
+        "BUTTON": 3
+      },
+      "notes": [
+        "Transforms/filters are approximated by bounding boxes."
+      ]
+    },
+    "Layout - Aluminium": {
+      "widgets": 59,
+      "issues": [],
+      "types": {
+        "RECTANGLE": 20,
+        "IMAGE": 8,
+        "TEXT": 25,
+        "BUTTON": 6
+      },
+      "notes": [
+        "Transforms/filters are approximated by bounding boxes."
+      ]
+    },
+    "Layout - Sandcore": {
+      "widgets": 50,
+      "issues": [],
+      "types": {
+        "RECTANGLE": 17,
+        "IMAGE": 8,
+        "TEXT": 22,
+        "BUTTON": 3
+      },
+      "notes": [
+        "Transforms/filters are approximated by bounding boxes."
+      ]
+    },
+    "Workshop 9": {
+      "route": "/workshops/workshop-9",
+      "widgets": 61,
+      "issues": [],
+      "types": {
+        "IMAGE": 7,
+        "TEXT": 33,
+        "RECTANGLE": 20,
+        "BUTTON": 1
+      },
+      "notes": [
+        "Box shadows use native sm/md/lg presets."
+      ]
+    },
+    "Aluminium Casting": {
+      "route": "/projects/aluminium-casting",
+      "widgets": 226,
+      "issues": [],
+      "types": {
+        "TEXT": 128,
+        "RECTANGLE": 78,
+        "IMAGE": 19,
+        "BUTTON": 1
+      },
+      "notes": [
+        "Box shadows use native sm/md/lg presets."
+      ]
+    },
+    "AC Set 1": {
+      "route": "/projects/aluminium-casting/set-1",
+      "widgets": 306,
+      "issues": [],
+      "types": {
+        "IMAGE": 15,
+        "TEXT": 198,
+        "RECTANGLE": 90,
+        "BUTTON": 3
+      },
+      "notes": [
+        "Image-bearing buttons are rasterized with their labels.",
+        "Box shadows use native sm/md/lg presets."
+      ]
+    },
+    "AC Set 2": {
+      "route": "/projects/aluminium-casting/set-2",
+      "widgets": 306,
+      "issues": [],
+      "types": {
+        "IMAGE": 15,
+        "TEXT": 198,
+        "RECTANGLE": 90,
+        "BUTTON": 3
+      },
+      "notes": [
+        "Image-bearing buttons are rasterized with their labels.",
+        "Box shadows use native sm/md/lg presets."
+      ]
+    },
+    "AC Set 3": {
+      "route": "/projects/aluminium-casting/set-3",
+      "widgets": 307,
+      "issues": [],
+      "types": {
+        "IMAGE": 15,
+        "TEXT": 198,
+        "RECTANGLE": 90,
+        "BUTTON": 4
+      },
+      "notes": [
+        "Image-bearing buttons are rasterized with their labels.",
+        "Box shadows use native sm/md/lg presets."
+      ]
+    },
+    "AC Set 4": {
+      "route": "/projects/aluminium-casting/set-4",
+      "widgets": 22,
+      "issues": [],
+      "types": {
+        "TEXT": 8,
+        "RECTANGLE": 11,
+        "IMAGE": 2,
+        "BUTTON": 1
+      },
+      "notes": [
+        "Box shadows use native sm/md/lg presets."
+      ]
+    },
+    "AC Set 5": {
+      "route": "/projects/aluminium-casting/set-5",
+      "widgets": 22,
+      "issues": [],
+      "types": {
+        "TEXT": 8,
+        "RECTANGLE": 11,
+        "IMAGE": 2,
+        "BUTTON": 1
+      },
+      "notes": [
+        "Box shadows use native sm/md/lg presets."
+      ]
+    },
+    "Sandcore": {
+      "route": "/projects/sandcore",
+      "widgets": 125,
+      "issues": [],
+      "types": {
+        "TEXT": 79,
+        "BUTTON": 2,
+        "RECTANGLE": 39,
+        "IMAGE": 5
+      },
+      "notes": [
+        "Box shadows use native sm/md/lg presets."
+      ]
+    },
+    "SC Set 1": {
+      "route": "/projects/sandcore/set-1",
+      "widgets": 120,
+      "issues": [],
+      "types": {
+        "BUTTON": 4,
+        "TEXT": 77,
+        "RECTANGLE": 35,
+        "IMAGE": 3,
+        "SELECT": 1
+      },
+      "notes": [
+        "Transforms/filters are approximated by bounding boxes.",
+        "Image-bearing buttons are rasterized with their labels.",
+        "Box shadows use native sm/md/lg presets."
+      ]
+    },
+    "SC Set 2": {
+      "route": "/projects/sandcore/set-2",
+      "widgets": 104,
+      "issues": [],
+      "types": {
+        "BUTTON": 4,
+        "TEXT": 65,
+        "RECTANGLE": 31,
+        "IMAGE": 3,
+        "SELECT": 1
+      },
+      "notes": [
+        "Transforms/filters are approximated by bounding boxes.",
+        "Image-bearing buttons are rasterized with their labels.",
+        "Box shadows use native sm/md/lg presets."
+      ]
+    },
+    "SC Set 3": {
+      "route": "/projects/sandcore/set-3",
+      "widgets": 120,
+      "issues": [],
+      "types": {
+        "BUTTON": 4,
+        "TEXT": 77,
+        "RECTANGLE": 35,
+        "IMAGE": 3,
+        "SELECT": 1
+      },
+      "notes": [
+        "Transforms/filters are approximated by bounding boxes.",
+        "Image-bearing buttons are rasterized with their labels.",
+        "Box shadows use native sm/md/lg presets."
+      ]
+    },
+    "SC Set 4": {
+      "route": "/projects/sandcore/set-4",
+      "widgets": 120,
+      "issues": [],
+      "types": {
+        "BUTTON": 4,
+        "TEXT": 77,
+        "RECTANGLE": 35,
+        "IMAGE": 3,
+        "SELECT": 1
+      },
+      "notes": [
+        "Transforms/filters are approximated by bounding boxes.",
+        "Image-bearing buttons are rasterized with their labels.",
+        "Box shadows use native sm/md/lg presets."
+      ]
+    },
+    "Login": {
+      "types": {
+        "RECTANGLE": 2,
+        "IMAGE": 1,
+        "TEXT": 5,
+        "INPUT": 2,
+        "CHECKBOX": 1,
+        "BUTTON": 1
+      },
+      "notes": [],
+      "widgets": 12,
+      "issues": []
+    }
+  },
+  "visualGaps": [
+    "Native shadow presets approximate CSS shadows.",
+    "CSS pseudo elements are omitted.",
+    "Mock values are static; process controls have no live bindings.",
+    "Native fonts and control rendering may differ slightly."
+  ]
+}
