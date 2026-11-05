@@ -531,17 +531,20 @@ describe('agent tools', () => {
   it('lists the widget catalog with each type use on demand', async () => {
     const { tools } = workspace([], fakePrisma(TAGS));
     const catalog = (await runTool('list_widget_types', {}, tools)) as {
-      type: string;
-    }[];
-    expect(catalog).toContainEqual({
+      frameKeys: string[];
+      widgets: { type: string; configKeys: string[] }[];
+    };
+    expect(catalog.frameKeys).toContain('radius:number');
+    expect(catalog.widgets).toContainEqual({
       type: 'TEXT',
       use: 'titles, labels, status pills',
       size: '180x40',
       bindable: ['text', 'visible', 'color'],
+      configKeys: expect.arrayContaining(['text:string', 'fontWeight:number']),
     });
     // Only designer palette types: no KPI card (NUMERIC_VALUE).
-    expect(catalog.map((item) => item.type)).not.toContain('NUMERIC_VALUE');
-    expect(catalog).toHaveLength(9);
+    expect(catalog.widgets.map((item) => item.type)).not.toContain('NUMERIC_VALUE');
+    expect(catalog.widgets).toHaveLength(9);
   });
 
   it('adds SCADA symbols with their aspect ratio and rejects unknown ones', async () => {
@@ -968,8 +971,19 @@ describe('agent tools', () => {
         { updates: [{ id: card.id, config: { fontWeight: 'bold' } }] },
         tools,
       ),
-    ).resolves.toEqual({ updated: 1 });
-    expect(card.config).toMatchObject({ fontWeight: 700 });
+    ).resolves.toEqual({
+      updated: 1,
+      configKeysFixed: [
+        'Ignored key fontWeight for PANEL; use inspect_widget_type for supported keys. Use titleFontWeight for the panel title.',
+      ],
+    });
+    expect(card.config).toEqual({ background: '#fff', radius: 12 });
+    await runTool(
+      'update_widgets',
+      { updates: [{ id: card.id, config: { titleFontWeight: 700 } }] },
+      tools,
+    );
+    expect(card.config).toMatchObject({ titleFontWeight: 700 });
   });
 
   it('suggests the closest tags when no tag matches every word', async () => {

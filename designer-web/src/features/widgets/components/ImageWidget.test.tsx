@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setAssetUrlRewriter } from '@/services/api'
+import { createReleaseAssetRewriter } from '@/features/runtime/utils/runtime-release.utils'
 import { renderWithProviders } from '@/test/render'
 import type { DesignerWidget } from '../types'
 import { ImageWidget } from './ImageWidget'
@@ -13,6 +15,43 @@ const STATES = [
   { value: 'on', src: '/on.png', alt: 'Running' },
   { value: 0, src: '/off.png' },
 ]
+
+describe('ImageWidget asset references', () => {
+  afterEach(() => setAssetUrlRewriter(null))
+
+  it.each([false, true])('resolves static, bound and state assets with runtime=%s', (runtime) => {
+    const image = widget('IMAGE', {
+      src: 'asset:default-id',
+      states: [{ value: 'on', src: 'asset:on-id' }],
+    })
+    const { container, rerender } = renderWithProviders(
+      <WidgetRenderer widget={image} projectId="p1" runtime={runtime} />,
+    )
+    const src = () => container.querySelector('img')!.getAttribute('src')
+    expect(src()).toBe(`${window.location.origin}/uploads/projects/p1/assets/default-id.webp`)
+    rerender(<ImageWidget widget={image} projectId="p1" values={{ src: 'asset:bound-id' }} />)
+    expect(src()).toBe(`${window.location.origin}/uploads/projects/p1/assets/bound-id.webp`)
+    rerender(<ImageWidget widget={image} projectId="p1" value="on" />)
+    expect(src()).toBe(`${window.location.origin}/uploads/projects/p1/assets/on-id.webp`)
+  })
+
+  it('preserves release asset mapping', () => {
+    const upload = '/uploads/projects/p1/assets/image-id.webp'
+    setAssetUrlRewriter(
+      createReleaseAssetRewriter('/runtime-releases/p1/r1/', {
+        media: [upload],
+        assets: { 'asset:image-id': upload },
+      }),
+    )
+    const { container } = renderWithProviders(
+      <ImageWidget widget={widget('IMAGE', { src: 'asset:image-id' })} projectId="p1" />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `${window.location.origin}/runtime-releases/p1/r1/media/projects/p1/assets/image-id.webp`,
+    )
+  })
+})
 
 describe('ImageWidget states', () => {
   it('picks the image and alt text of the state matching the bound value', () => {

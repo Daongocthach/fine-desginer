@@ -6,222 +6,35 @@
  */
 import { SCADA_CATALOG_HINT } from './scada-symbols';
 
-/** Frame keys every widget accepts (WidgetRenderer). */
-const FRAME_KEYS = [
-  'background',
-  'borderColor',
-  'borderWidth',
-  'borderStyle',
-  'radius',
-  'opacity',
-  'shadowSize',
-];
+import { CONTENT_CONFIG } from './widget-config-content';
+import { CONTROL_CONFIG } from './widget-config-controls';
+import { CHART_CONFIG } from './widget-config-charts';
+import { DISPLAY_CONFIG } from './widget-config-displays';
+import {
+  FRAME_KEYS,
+  compactConfigKeys,
+  type WidgetConfigCatalog,
+} from './widget-config-schema';
+export { FRAME_KEYS, compactConfigKeys } from './widget-config-schema';
 
-const FONT_KEYS = ['fontSize', 'fontWeight', 'fontFamily', 'lineHeight'];
-
-/** Main content keys per type, beyond FRAME_KEYS. */
-export const WIDGET_CONFIG_KEYS: Record<string, string[]> = {
-  HTML: ['htmlSource', 'htmlFileName', 'htmlTagRefs'],
-  MODEL_3D: [
-    'modelUrl',
-    'modelName',
-    'modelFormat',
-    'upAxis',
-    'showGrid',
-    'allowOrbit',
-    'autoRotate',
-    'camera',
-    'parts',
-    'wireframe',
-  ],
-  PANEL: [
-    'title',
-    'titleIcon',
-    'titleColor',
-    'titleFontSize',
-    'badge',
-    'badgeColor',
-    'headerExtra',
-    'headerExtraIcon',
-    'viewAll',
-    'viewAllScreenId',
-    'dividerColor',
-  ],
-  TEXT: ['text', 'color', 'align', 'verticalAlign', ...FONT_KEYS],
-  BUTTON: [
-    'text',
-    'icon',
-    'iconPosition',
-    'variant',
-    'textColor',
-    'hoverBackground',
-    'align',
-    'fontSize',
-  ],
-  NAVIGATION_BUTTON: [
-    'text',
-    'icon',
-    'targetScreenId',
-    'active',
-    'activeBackground',
-    'activeTextColor',
-    'textColor',
-    'contentAlign',
-    'fontSize',
-    'fontWeight',
-  ],
-  NUMERIC_VALUE: [
-    'layout',
-    'label',
-    'unit',
-    'decimals',
-    'format',
-    'icon',
-    'iconBackground',
-    'iconColor',
-    'trend',
-    'trendColor',
-    'trendBackground',
-    'textColor',
-    'labelColor',
-    'sampleValue',
-    'fontSize',
-    'fontWeight',
-  ],
-  ICON: [
-    'iconSet',
-    'symbol',
-    'color',
-    'label',
-    'unit',
-    'iconShowValue',
-    'pipeShape',
-    'pipeDiameter',
-    'pipeColor',
-    'flowing',
-    'flowColor',
-    'gaugeStyle',
-    'value',
-    'min',
-    'max',
-  ],
-  PROGRESS_BAR: [
-    'value',
-    'min',
-    'max',
-    'color',
-    'trackColor',
-    'showValue',
-    'unit',
-    'orientation',
-  ],
-  DATETIME: ['layout', 'dateFirst', 'textColor', 'dateColor', 'fontSize'],
-  IMAGE: ['src', 'alt', 'objectFit'],
-  REALTIME_TREND: [
-    'historyMinutes',
-    'historyNavigator',
-    'unit',
-    'min',
-    'max',
-    'showGrid',
-    'gridColor',
-    'textColor',
-  ],
-  ALARM_LIST: ['title', 'listKind', 'showHeader', 'columns'],
-  ALARM_INFO: ['title', 'message', 'source', 'time', 'severity'],
-  TAG_TABLE: [
-    'title',
-    'showTitle',
-    'showColumnHeader',
-    'showBorder',
-    'striped',
-    'headerBackground',
-    'textColor',
-    'titleColor',
-    'dividerColor',
-    'pageSize',
-  ],
-  CHART: [
-    'chartType',
-    'barMode',
-    'orientation',
-    'unit',
-    'min',
-    'max',
-    'autoScale',
-    'showGrid',
-    'gridColor',
-    'textColor',
-    'color',
-    'fontSize',
-  ],
-  AREA_CHART: [
-    'areaMode',
-    'historyMinutes',
-    'historyNavigator',
-    'unit',
-    'min',
-    'max',
-    'autoScale',
-    'showGrid',
-    'gridColor',
-    'textColor',
-    'lineWidth',
-    'showTooltip',
-  ],
-  PIE_CHART: ['unit'],
-  DONUT_CHART: ['unit', 'donutHoleSize'],
-  SCATTER_CHART: [
-    'min',
-    'max',
-    'autoScale',
-    'showGrid',
-    'gridColor',
-    'textColor',
-    'showTooltip',
-  ],
-  SWITCH: [
-    'label',
-    'textOn',
-    'textOff',
-    'activeColor',
-    'inactiveColor',
-    'thumbColor',
-    'textColor',
-    'size',
-  ],
-  TOGGLE_BUTTON: [
-    'label',
-    'textOn',
-    'textOff',
-    'activeBackground',
-    'activeTextColor',
-    'textColor',
-  ],
-  SLIDER: ['label', 'min', 'max', 'step', 'color', 'textColor'],
-  ROCKER_BUTTON: ['unit', 'step'],
-  INPUT: [
-    'inputType',
-    'label',
-    'placeholder',
-    'unit',
-    'min',
-    'max',
-    'decimals',
-    'keypad',
-    'textColor',
-  ],
-  SELECT: ['placeholder', 'options'],
-  CHECKBOX: ['label', 'labelColor', 'checkedColor', 'options'],
-  POPUP: ['title'],
-  ELLIPSE: ['fill', 'stroke', 'strokeWidth'],
-  TRIANGLE: ['fill', 'stroke', 'strokeWidth'],
-  LINE: ['stroke', 'strokeWidth'],
-  RECTANGLE: ['fill', 'stroke', 'strokeWidth'],
+export const WIDGET_CONFIG_KEYS: Record<string, WidgetConfigCatalog> = {
+  ...CONTENT_CONFIG,
+  ...CONTROL_CONFIG,
+  ...DISPLAY_CONFIG,
+  ...CHART_CONFIG,
 };
 WIDGET_CONFIG_KEYS.GROUP = WIDGET_CONFIG_KEYS.PANEL;
 WIDGET_CONFIG_KEYS.PUSH_BUTTON = WIDGET_CONFIG_KEYS.BUTTON;
 WIDGET_CONFIG_KEYS.POPUP_BUTTON = WIDGET_CONFIG_KEYS.NAVIGATION_BUTTON;
+
+export function widgetConfigCatalog(type: string) {
+  return WIDGET_CONFIG_KEYS[type.toUpperCase()];
+}
+
+export function compactWidgetConfig(type: string): string[] | undefined {
+  const catalog = widgetConfigCatalog(type);
+  return catalog ? compactConfigKeys(catalog.keys) : undefined;
+}
 
 /**
  * What each catalog type is for. Most catalog rows have no description, so
@@ -276,16 +89,16 @@ export const WIDGET_CHOICE_GUIDE = [
 /** Known config keys of a type (frame keys included), or undefined when not documented. */
 export function widgetConfigKeys(type: string): string[] | undefined {
   const keys = WIDGET_CONFIG_KEYS[type.toUpperCase()];
-  return keys ? [...keys, ...FRAME_KEYS] : undefined;
+  return keys
+    ? [...Object.keys(keys.keys), ...Object.keys(FRAME_KEYS)]
+    : undefined;
 }
 
 /** Prompt lines teaching the vocabulary and the rich widgets dashboards need. */
 export const WIDGET_CONFIG_GUIDE = [
-  '- Widget config uses these keys only (no CSS names): every widget frame takes background, borderColor, borderWidth (number; 0 = no border, PANEL has a 1px #dbe3ef border by default), radius (number), shadowSize ("none"|"sm"|"md"|"lg"), opacity. fontWeight is a number (400, 600, 700).',
-  '- Cards: PANEL with title, titleIcon, badge (status chip, e.g. "Running"), badgeColor, headerExtra (right header text), viewAll {"label":"View All (2)"}; its content widgets are its children (parentWidgetId), not loose widgets drawn on top of it.',
-  '- KPI tiles: a small PANEL card holding a TEXT label (fontSize 13, color #64748b) and a TEXT value bound on text (fontSize 28, fontWeight 700), unit in the label or a TEXT next to the value. Optional ICON (iconSet "lucide") for the tile icon.',
-  '- TEXT: text, color, fontSize, fontWeight, align. Status pills: TEXT with background, radius, color. BUTTON: text, icon, background, textColor, variant. Screen navigation and tabs: NAVIGATION_BUTTON with text, icon, targetScreenId, active, activeBackground. BUTTON/NAVIGATION_BUTTON icons are lucide names ("play", "square", "rotate-ccw", "triangle-alert", "layout-grid", "chart-line", "settings", "zap", "bell", "file-text"). PROGRESS_BAR: value, max, color, trackColor. DATETIME: layout "stacked", textColor.',
-  '- Light dashboard look: screen background #f1f5f9, cards background #ffffff, borderColor #e2e8f0, radius 12, shadowSize "sm"; text #0f172a, secondary text #64748b.',
+  '- Call get_widget_catalog for compact typed config keys; inspect_widget_type for defaults, meanings and unsupported features. Use only catalog keys. Frame background accepts any CSS background including gradients; radius/borderWidth are numeric pixels; fontWeight is numeric.',
+  '- TEXT uses color/align; buttons use textColor and lucide kebab-case icon names. TEXT has no textTransform: write literal uppercase text. INPUT has no password mode. CHECKBOX has no label font size. RECTANGLE inner stroke/radius are fixed; use frame radius/borderWidth.',
+  '- Cards: PANEL with title and children (parentWidgetId). KPI: TEXT label and bound TEXT value inside a PANEL. Use dedicated chart/table/gauge widgets for data.',
 ].join('\n');
 
 /** Keys models use for a frame key. */
@@ -399,12 +212,16 @@ function borderShorthand(
 export function normalizeWidgetConfig(
   type: string,
   config: Record<string, unknown>,
-): { config: Record<string, unknown>; renamed: string[] } {
+): { config: Record<string, unknown>; renamed: string[]; warnings?: string[] } {
   const upper = type.toUpperCase();
   const out: Record<string, unknown> = {};
   const renamed: string[] = [];
   const aliases: Record<string, string> = { ...FRAME_ALIASES };
-  if (TEXT_COLOR_TYPES.has(upper)) {
+  if (
+    TEXT_COLOR_TYPES.has(upper) ||
+    (widgetConfigCatalog(upper)?.keys.textColor &&
+      !widgetConfigCatalog(upper)?.keys.color)
+  ) {
     aliases.color = 'textColor';
     aliases.fontColor = 'textColor';
   } else {
@@ -440,5 +257,22 @@ export function normalizeWidgetConfig(
       out.icon = icon;
     }
   }
-  return { config: out, renamed };
+  const allowed = widgetConfigKeys(upper);
+  const warnings: string[] = [];
+  if (allowed) {
+    for (const key of Object.keys(out)) {
+      if (allowed.includes(key)) continue;
+      const advice =
+        key === 'fontWeight' && ['PANEL', 'GROUP'].includes(upper)
+          ? 'Use titleFontWeight for the panel title.'
+          : widgetConfigCatalog(upper).unsupported.join(' ');
+      warnings.push(
+        `Ignored key ${key} for ${upper}; use inspect_widget_type for supported keys.${advice ? ` ${advice}` : ''}`,
+      );
+      delete out[key];
+    }
+  }
+  // Existing edit tools already surface renamed; forward warnings there too.
+  renamed.push(...warnings);
+  return { config: out, renamed, ...(warnings.length ? { warnings } : {}) };
 }

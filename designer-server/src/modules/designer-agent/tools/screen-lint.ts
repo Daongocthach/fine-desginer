@@ -266,6 +266,27 @@ export function lintScreen(
         message: `"${item.name}" có cỡ chữ ${fontSize}px, khó đọc.`,
         widgetIds: [item.id],
       });
+    if (item.type === 'TEXT') {
+      const text = String(config.text ?? config.label ?? '');
+      const size = Number(config.fontSize ?? 16);
+      const lineHeight = Number(config.lineHeight ?? 1.2);
+      const lines =
+        config.wrap !== false && config.shrinkToFit !== true
+          ? Math.floor(item.height / (size * lineHeight))
+          : 1;
+      if (
+        size > 0 &&
+        lineHeight > 0 &&
+        item.width > 0 &&
+        text.length * size * 0.55 > item.width * lines
+      )
+        issues.push({
+          rule: 'text-overflow',
+          severity: 'warning',
+          message: `"${item.name}" có chữ có thể tràn khung. Tăng kích thước khung hoặc bật wrap.`,
+          widgetIds: [item.id],
+        });
+    }
     for (const action of widget.actions ?? []) {
       const name = String(action.action ?? action.type ?? '').toUpperCase();
       const actionConfig = (action.config ?? {}) as Record<string, unknown>;
@@ -289,10 +310,7 @@ export function lintScreen(
     names.set(key, [...(names.get(key) ?? []), item.id]);
   }
   for (const [name, ids] of names)
-    if (
-      ids.length > 1 &&
-      DATA_TYPES.has(boxes.find((item) => item.id === ids[0])!.type)
-    )
+    if (ids.length > 1)
       issues.push({
         rule: 'duplicate-name',
         severity: 'info',

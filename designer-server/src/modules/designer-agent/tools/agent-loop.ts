@@ -1,3 +1,12 @@
+import {
+  attachReferenceImages,
+  agentStepLimit,
+  formatResult,
+  stepSummary,
+} from './agent-loop-context';
+import { ADD_SECTION_GUIDE } from './section-templates';
+import { WEB_IMPORT_GUIDE } from '../web-import/tool';
+import { previewBeforeFinal, previewImages } from './agent-loop-context';
 import { HTML_DESIGN_GUIDE } from './html-design';
 import {
   BadGatewayException,
@@ -26,13 +35,12 @@ import { AGENT_SCOPE_RULE } from '../designer-agent.resource';
 
 export const AGENT_LOOP_PROTOCOL_VERSION = '4.0';
 /** Model replies per request (tool rounds + final + repairs). */
-export const MAX_AGENT_STEPS = 12;
+export const MAX_AGENT_STEPS = 24;
 /** Tool calls per reply. */
 const MAX_CALLS_PER_STEP = 10;
-const MAX_RESULT_CHARS = 6000;
 /** Tool-result messages kept whole; older ones are shortened (they are resent on every step). */
-const KEEP_RESULTS = 2;
-const OLD_RESULT_CHARS = 1200;
+const KEEP_RESULTS = 4;
+const OLD_RESULT_CHARS = 2000;
 const MAX_REPAIRS = 2;
 /** Lint rules the agent must fix in its own widgets before finishing. */
 const MUST_FIX_RULES = new Set([
@@ -40,6 +48,10 @@ const MUST_FIX_RULES = new Set([
   'widget-choice',
   'out-of-bounds',
   'empty-3d',
+  'overlap',
+  'small-font',
+  'text-overflow',
+  'duplicate-name',
 ]);
 
 export interface AgentStep {
@@ -107,6 +119,8 @@ export function agentSystemPrompt(skills: AgentLoopInput['skills']) {
     '- Before adding widgets of a type that is not on the screen yet, call get_widget_catalog once (use and size of every type); skip it when only editing existing widgets.',
     '- Skip a tool instead of calling it with an empty list. Display widgets show sample values (config sampleValue/value) until the user binds tags.',
     HTML_DESIGN_GUIDE,
+    ADD_SECTION_GUIDE,
+    WEB_IMPORT_GUIDE,
     WIDGET_CHOICE_GUIDE,
     '- Equipment and process drawings (pumps, motors, valves, tanks, basins, pipes, meters, gauges): prefer add_equipment for a pump/motor/valve/tank/sensor card; otherwise ICON, never RECTANGLE, PANEL or generic icons. ' +
       SCADA_CATALOG_HINT +
@@ -238,33 +252,6 @@ function errorText(error: unknown) {
     : 'Lỗi không xác định';
 }
 
-function clip(value: unknown) {
-  const text = JSON.stringify(compact(value)) ?? 'null';
-  return text.length > MAX_RESULT_CHARS
-    ? `${text.slice(0, MAX_RESULT_CHARS)}… (cắt bớt; thu hẹp truy vấn hoặc dùng page)`
-    : text;
-}
-
-function stepSummary(tool: string, result: unknown) {
-  if (!result || typeof result !== 'object') return tool;
-  const value = result as Record<string, unknown>;
-  for (const key of [
-    'ids',
-    'created',
-    'bound',
-    'removed',
-    'deleted',
-    'tags',
-    'linked',
-    'series',
-  ])
-    if (Array.isArray(value[key]))
-      return `${tool}: ${(value[key] as unknown[]).length}`;
-  if (typeof value.total === 'number') return `${tool}: ${value.total}`;
-  if (typeof value.score === 'number') return `${tool}: điểm ${value.score}`;
-  return tool;
-}
-
 export async function runAgentLoop(
   input: AgentLoopInput,
 ): Promise<AgentLoopResult> {
@@ -277,22 +264,16 @@ export async function runAgentLoop(
   const request = ids.text(
     JSON.stringify(compact(await startContext(input.prompt, input.tools))),
   );
-  const userContent = input.images?.length
-    ? [
-        { type: 'text', text: request },
-        ...input.images.map((url) => ({
-          type: 'image_url',
-          image_url: { url },
-        })),
-      ]
-    : request;
   const messages: unknown[] = [
     { role: 'system', content: agentSystemPrompt(input.skills) },
     ...input.history.slice(-8).map((message) => ({
       role: message.role,
-      content: message.content.slice(0, 2000),
+      content: message.content.slice(
+        0,
+        message.role === 'assistant' ? 4000 : 2000,
+      ),
     })),
-    { role: 'user', content: userContent },
+    { role: 'user', content: request },
   ];
   /** Indexes of tool-result messages, to shorten the old ones. */
   const results: number[] = [];
@@ -319,17 +300,21 @@ export async function runAgentLoop(
 
   let model = '';
   let repairs = 0;
-  let lintRepaired = false;
+  let lintRepairs = 0;
   let formatErrors = 0;
-  for (let step = 0; step < MAX_AGENT_STEPS; step += 1) {
+  const maxSteps = agentStepLimit(MAX_AGENT_STEPS);
+  for (let step = 0; step < maxSteps; step += 1) {
     input.signal.throwIfAborted();
-    const last = step === MAX_AGENT_STEPS - 1;
-    if (last)
+    const last = step === maxSteps - 1;
+    if (step >= maxSteps - 2)
       messages.push({
         role: 'user',
         content:
-          'Step limit reached. Reply now with {"action":"final",...} (or "answer" if nothing changed).',
+          'Only two or fewer model calls remain. Finish now with {"action":"final",...} (or "answer" if nothing changed).',
       });
+    if (last)
+      await previewBeforeFinal(input.tools, input.images, pushResults, record);
+    attachReferenceImages(messages, previewImages(input.tools, input.images));
     const result = await input.complete(messages, {
       maxTokens: 8000,
       signal: input.signal,
@@ -337,7 +322,7 @@ export async function runAgentLoop(
     model = result.model;
     const assistant = {
       role: 'assistant',
-      content: result.content.slice(0, 2000),
+      content: result.content.slice(0, 4000),
     };
     messages.push(assistant);
 
@@ -350,7 +335,7 @@ export async function runAgentLoop(
       // Only the JSON is resent on later steps, not prose or whitespace around it.
       assistant.content = JSON.stringify(parseReply(result.content)).slice(
         0,
-        12000,
+        4000,
       );
     } catch (error) {
       if (++formatErrors > 2) throw error;
@@ -418,7 +403,7 @@ export async function runAgentLoop(
         try {
           const output = await runTool(name, args, input.tools);
           record({ tool: name, ok: true, summary: stepSummary(name, output) });
-          outputs.push(`RESULT ${name}: ${clip(output)}`);
+          outputs.push(`RESULT ${name}: ${formatResult(output)}`);
         } catch (error) {
           if (
             !(error instanceof BadRequestException) &&
@@ -471,6 +456,16 @@ export async function runAgentLoop(
     }
 
     if (action === 'final') {
+      if (
+        !last &&
+        (await previewBeforeFinal(
+          input.tools,
+          input.images,
+          pushResults,
+          record,
+        ))
+      )
+        continue;
       const message =
         humanize(String(reply.message ?? '').trim()).slice(0, 2000) ||
         'Đã tạo đề xuất.';
@@ -479,15 +474,15 @@ export async function runAgentLoop(
       try {
         const warnings = await input.validate();
         const lint = lintScreen(input.draft.document, input.draft.screen);
-        // One round to fix what the request itself got wrong.
+        // Repair only issues involving widgets changed by this request.
         const changed = input.draft.changedWidgetIds();
         const mustFix = lint.issues.filter(
           (issue) =>
             MUST_FIX_RULES.has(issue.rule) &&
             issue.widgetIds.some((id) => changed.has(id)),
         );
-        if (mustFix.length && !lintRepaired && !last) {
-          lintRepaired = true;
+        if (mustFix.length && lintRepairs < MAX_REPAIRS && !last) {
+          lintRepairs += 1;
           record({
             tool: 'lint_screen',
             ok: false,
@@ -496,7 +491,7 @@ export async function runAgentLoop(
           messages.push({
             role: 'user',
             content: ids.text(
-              `Not finished: ${mustFix.map((issue) => issue.message).join(' ')} Fix these with tools, then reply final again.`,
+              `Not finished: ${mustFix.map((issue) => issue.message).join(' ')} Fix only the changed widgets with tools, preserving unrelated widgets, then reply final again.`,
             ),
           });
           continue;

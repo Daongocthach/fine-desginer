@@ -1,3 +1,4 @@
+import { renderPreview, RenderPreview } from './tools/render-preview';
 import { Module } from '@nestjs/common';
 import { ScreensModule } from '../screens/screens.module';
 import { TagsModule } from '../tags/tags.module';
@@ -10,6 +11,7 @@ import { AgentConversationsService } from './agent-conversations.service';
   imports: [ScreensModule, TagsModule],
   controllers: [DesignerAgentController],
   providers: [
+    { provide: RenderPreview, useValue: renderPreview },
     DesignerAgentService,
     AgentGatewayService,
     AgentConversationsService,

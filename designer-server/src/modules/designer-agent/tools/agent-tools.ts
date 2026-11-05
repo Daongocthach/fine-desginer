@@ -1,3 +1,4 @@
+import { IMPORT_WEB_DESIGN_TOOL } from '../web-import/tool';
 import { BadRequestException } from '@nestjs/common';
 import type { PrismaService } from '../../../database/prisma.service';
 import { AgentDraft } from './agent-draft';
@@ -13,7 +14,9 @@ import { MODEL_LAYOUT_TOOLS, type ModelLibrary } from './model-layout-tools';
 import { MODEL_MOCK_TOOLS } from './model-mock-tools';
 import { MODEL_PART_TOOLS, type ModelPartsLookup } from './model-part-tools';
 import { projectTags } from './project-tags';
+import { RENDER_PREVIEW_TOOL } from './render-preview';
 import { READ_TOOLS } from './read-tools';
+import { SECTION_TEMPLATE_TOOLS } from './section-templates';
 import { SCREEN_DATA_TOOLS } from './screen-data-tools';
 import { TAG_ADMIN_TOOL_LIST } from './tag-admin-tools';
 import { THEME_TOOLS } from './theme-tools';
@@ -29,12 +32,15 @@ export type {
 export { projectTags, screenName, widgetRoles };
 
 const tools: AgentTool[] = [
+  IMPORT_WEB_DESIGN_TOOL,
   ...READ_TOOLS,
+  RENDER_PREVIEW_TOOL,
   ...WIDGET_EDIT_TOOLS,
   ...THEME_TOOLS,
   ...BINDING_TOOLS,
   ...SCREEN_DATA_TOOLS,
   ...COMPOSE_TOOLS,
+  ...SECTION_TEMPLATE_TOOLS,
   ...TAG_ADMIN_TOOL_LIST,
 ];
 tools.push(...MODEL_PART_TOOLS);

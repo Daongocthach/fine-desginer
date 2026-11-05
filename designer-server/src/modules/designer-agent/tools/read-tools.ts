@@ -35,7 +35,14 @@ import {
   reqString,
   stringList,
 } from './tool-args';
-import { WIDGET_PURPOSES, widgetConfigKeys } from './widget-config';
+import {
+  WIDGET_PURPOSES,
+  widgetConfigKeys,
+  widgetConfigCatalog,
+  compactWidgetConfig,
+  FRAME_KEYS,
+  compactConfigKeys,
+} from './widget-config';
 
 /** Read-only tools: screen, catalog, symbols, datasources and tag lookup. */
 export const READ_TOOLS: AgentTool[] = [
@@ -125,15 +132,19 @@ export const READ_TOOLS: AgentTool[] = [
     name: 'get_widget_catalog',
     kind: 'read',
     description:
-      'Every widget type with its use, default size and bindable properties (no bindable: any property). Call once before adding types not on the screen.',
+      'Every widget type with use, size, compact typed config keys and bindable properties; shared frame keys once. Call before adding new types.',
     args: '{}',
     async run(_args, context) {
-      return (await paletteDefinitions(context)).map((item) => ({
-        type: item.type,
-        use: purposeOf(item),
-        size: `${item.defaultWidth}x${item.defaultHeight}`,
-        ...(restrictsBindings(item) ? { bindable: bindableOf(item) } : {}),
-      }));
+      return {
+        frameKeys: compactConfigKeys(FRAME_KEYS),
+        widgets: (await paletteDefinitions(context)).map((item) => ({
+          type: item.type,
+          use: purposeOf(item),
+          size: `${item.defaultWidth}x${item.defaultHeight}`,
+          configKeys: compactWidgetConfig(item.type),
+          ...(restrictsBindings(item) ? { bindable: bindableOf(item) } : {}),
+        })),
+      };
     },
   },
   {
@@ -198,7 +209,8 @@ export const READ_TOOLS: AgentTool[] = [
   {
     name: 'inspect_widget_type',
     kind: 'read',
-    description: 'Default config and property schema of a widget type.',
+    description:
+      'Full config types, enums, defaults, meanings, unsupported notes and property schema of a widget type.',
     args: '{type}',
     async run(args, context) {
       const type = reqString(args, 'type', 100).toUpperCase();
@@ -208,7 +220,15 @@ export const READ_TOOLS: AgentTool[] = [
       if (!found)
         throw new BadRequestException(`Không có loại widget ${type}.`);
       const configKeys = widgetConfigKeys(type);
-      return configKeys ? { ...found, configKeys } : found;
+      return {
+        ...found,
+        ...(configKeys
+          ? { configKeys, configCatalog: widgetConfigCatalog(type) }
+          : {}),
+        frameKeys: FRAME_KEYS,
+        defaultNote:
+          'null means unset; renderer/theme/data supplies the fallback',
+      };
     },
   },
   {

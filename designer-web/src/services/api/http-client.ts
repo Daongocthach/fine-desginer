@@ -181,10 +181,16 @@ export function setAssetUrlRewriter(rewriter: AssetUrlRewriter | null) {
 }
 
 /** Absolute URL for a server asset path such as `/uploads/...`; external, blob and data URLs are kept. */
-export function resolveApiAssetUrl(path?: string | null): string | undefined {
+export function resolveApiAssetUrl(path?: string | null, projectId?: string): string | undefined {
   if (!path) return undefined
   if (/^(https?:|blob:|data:)/i.test(path)) return path
   const rewritten = assetUrlRewriter?.(path)
   if (rewritten) return new URL(rewritten, window.location.origin).toString()
+  const assetId = /^asset:([\w-]+)$/.exec(path)?.[1]
+  if (assetId && projectId) {
+    path = `/uploads/projects/${projectId}/assets/${assetId}.webp`
+    const releasePath = assetUrlRewriter?.(path)
+    if (releasePath) return new URL(releasePath, window.location.origin).toString()
+  }
   return new URL(path, new URL(API_URL, window.location.origin).origin).toString()
 }

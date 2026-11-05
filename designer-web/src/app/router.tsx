@@ -1,3 +1,4 @@
+import { prepareAgentRenderRoute } from '@/pages/agent-render.utils'
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { RouteFallback } from '@/common/components/feedback'
@@ -6,6 +7,9 @@ import { PermissionRoute } from '@/features/auth/components/PermissionRoute'
 import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute'
 import { PERMISSIONS } from '@/features/auth/constants'
 import RouteErrorPage from '@/pages/RouteErrorPage'
+
+prepareAgentRenderRoute()
+const agentRenderPage = lazy(() => import('@/pages/AgentRenderPage'))
 
 const designerPage = lazy(() => import('@/pages/DesignerPage'))
 const deviceInfoPage = lazy(() => import('@/pages/DeviceInfoPage'))
@@ -43,6 +47,7 @@ export const router = createBrowserRouter([
   {
     errorElement: <RouteErrorPage />,
     children: [
+      { path: '/agent-render', element: lazyRoute(agentRenderPage, {}) },
       { path: ROUTES.home, element: <Navigate to={ROUTES.projects} replace /> },
       { path: ROUTES.login, element: lazyRoute(loginPage, {}) },
       { path: ROUTES.register, element: lazyRoute(registerPage, {}) },

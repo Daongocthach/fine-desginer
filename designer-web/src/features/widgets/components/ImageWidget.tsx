@@ -14,7 +14,7 @@ function matchingState(config: WidgetConfig, value: unknown): Record<string, unk
   )
 }
 
-export function ImageWidget({ widget, value, values }: WidgetComponentProps) {
+export function ImageWidget({ widget, value, values, projectId }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   // A state matching the bound/static `value` picks the image; otherwise a `src` binding
@@ -24,7 +24,7 @@ export function ImageWidget({ widget, value, values }: WidgetComponentProps) {
   const stateSrc = typeof state?.src === 'string' ? state.src : undefined
   const rawSrc = stateSrc ?? boundSrc ?? (typeof config.src === 'string' ? config.src : undefined)
   const alt = typeof state?.alt === 'string' ? state.alt : config.alt
-  const src = rawSrc ? resolveApiAssetUrl(rawSrc) : undefined
+  const src = rawSrc ? resolveApiAssetUrl(rawSrc, projectId) : undefined
   const objectFit =
     config.objectFit === 'cover' || config.objectFit === 'fill' || config.objectFit === 'none'
       ? config.objectFit

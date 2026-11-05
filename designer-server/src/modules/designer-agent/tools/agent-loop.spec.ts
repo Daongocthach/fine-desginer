@@ -370,7 +370,7 @@ describe('agent loop', () => {
   });
 
   it('shortens old tool results and resends replies without prose', async () => {
-    const lookups = Array.from({ length: 4 }, () => ({
+    const lookups = Array.from({ length: 6 }, () => ({
       action: 'tools',
       calls: [{ tool: 'get_screen_summary', args: {} }],
     }));
@@ -387,7 +387,7 @@ describe('agent loop', () => {
     };
     const widgets = Array.from({ length: 60 }, (_, index) => ({
       id: `w${index}`,
-      name: `Đèn ${index}`,
+      name: `Đèn ${index} ${'x'.repeat(150)}`,
       type: 'LED',
       position: { x: index * 10, y: 0, width: 8, height: 8 },
       config: {},
@@ -397,11 +397,13 @@ describe('agent loop', () => {
     await runAgentLoop(loopInput(complete, { widgets }).input);
     const last = calls.at(-1)!;
     const results = last.filter((item) => item.content.startsWith('RESULT'));
-    expect(results).toHaveLength(4);
+    expect(results).toHaveLength(6);
     expect(
-      results.slice(0, 2).every((item) => item.content.length < 1300),
+      results.slice(0, 2).every((item) => item.content.length < 2100),
     ).toBe(true);
-    expect(results[3].content.length).toBeGreaterThan(1300);
+    expect(results.slice(-4).every((item) => item.content.length > 6000)).toBe(
+      true,
+    );
     expect(
       last
         .filter((item) => item.role === 'assistant')
