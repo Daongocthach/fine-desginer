@@ -5,6 +5,7 @@ import { avatarColorStyle, getAvatarStyle, getSingleInitial, OWNER_AVATAR_COLOR 
 import type { Project } from '../types'
 import { Avatar, AvatarFallback, AvatarGroup } from '@/common/components/ui/avatar'
 import { Badge } from '@/common/components/ui/badge'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import {
@@ -162,9 +163,7 @@ export function ProjectMembersAvatarGroup({
             <Users size={13} className="text-muted-foreground" />
             <span>{t('projects.members.listTitle')}</span>
           </div>
-          <Badge variant="outline" className="font-mono tabular-nums">
-            {membersList.length}
-          </Badge>
+          <CountBadge value={membersList.length} className="font-mono" />
         </div>
 
         <div className="max-h-60 overflow-y-auto space-y-1 py-0.5">

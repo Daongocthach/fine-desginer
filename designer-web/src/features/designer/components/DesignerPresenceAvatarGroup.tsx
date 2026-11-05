@@ -1,7 +1,7 @@
 import { Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ProjectPresenceUser } from '@/features/designer/types'
-import { Badge } from '@/common/components/ui/badge'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/common/components/ui/dropdown-menu'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
@@ -57,9 +57,7 @@ export function DesignerPresenceAvatarGroup({ users, maxVisible = 3 }: DesignerP
             <Users size={13} className="text-success" />
             {t('designerHeader.onlineNow')}
           </span>
-          <Badge variant="offline" className="tabular-nums">
-            {people.length}
-          </Badge>
+          <CountBadge value={people.length} />
         </div>
         <div className="max-h-60 space-y-1 overflow-y-auto">
           {people.map((person) => (

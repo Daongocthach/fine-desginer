@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react'
-import { Badge } from '@/common/components/ui/badge'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
@@ -60,12 +60,7 @@ export function TagWatchPanel({ projectId }: { projectId: string }) {
         <header className="flex h-9 shrink-0 items-center gap-2 border-b border-border/60 px-3">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <h3 className="min-w-0 truncate text-2xs font-semibold">{t('tagWatch.title')}</h3>
-            <Badge
-              variant="offline"
-              className="shrink-0 tabular-nums"
-            >
-              {tags.length}
-            </Badge>
+            <CountBadge value={tags.length} className="shrink-0" />
           </div>
           <SimpleTooltip content={t('tagWatch.choose')}>
             <Button

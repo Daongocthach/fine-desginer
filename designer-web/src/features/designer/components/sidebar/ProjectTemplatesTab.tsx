@@ -2,7 +2,7 @@ import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
 import { useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Maximize2, MoreVertical, Plus, Search, X } from 'lucide-react'
-import { Badge } from '@/common/components/ui/badge'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
@@ -95,9 +95,7 @@ export function ProjectTemplatesTab({
       <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <SidebarPanelTitle>{t('designer.templatesTab.title')}</SidebarPanelTitle>
-          <Badge variant="offline" className="tabular-nums">
-            {LAYOUT_TEMPLATES.length}
-          </Badge>
+          <CountBadge value={LAYOUT_TEMPLATES.length} />
         </div>
       </div>
 

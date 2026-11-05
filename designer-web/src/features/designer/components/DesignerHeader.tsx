@@ -41,6 +41,7 @@ import {
 } from '@/common/components/ui/dropdown-menu'
 import { FineLogo } from '@/common/components/FineLogo'
 import { Badge } from '@/common/components/ui/badge'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Separator } from '@/common/components/ui/separator'
 import { Spinner } from '@/common/components/ui/spinner'
@@ -53,6 +54,7 @@ import { getAvatarStyle, getInitials } from '@/utils/avatar.utils'
 import { getRoleLabel } from '@/utils/role-label'
 import { otherOnlineUsers } from '../utils/presence-client.utils'
 import { SUPPORTED_LANGUAGES } from '@/i18n/config'
+import { ProjectStatusBadge } from '@/features/projects/components/list/ProjectStatusBadge'
 import { cn } from '@/utils/cn'
 import { useSimulatorStatus } from '../hooks/useSimulatorValues'
 
@@ -368,9 +370,7 @@ export function DesignerHeader({
                     <Users size={12} className="text-success" />
                     {t('designerHeader.onlineNow')}
                   </span>
-                  <Badge variant="offline" className="tabular-nums">
-                    {onlineCount}
-                  </Badge>
+                  <CountBadge value={onlineCount} />
                 </div>
                 <div className="max-h-48 space-y-1 overflow-y-auto pt-1">
                   {collaborators.map((person) => {
@@ -440,9 +440,7 @@ export function DesignerHeader({
                     {projectStatus === 'RUNNING' ? t('designerHeader.stopProject') : t('designerHeader.startProject')}
                   </span>
                 </span>
-                <Badge variant={projectStatus === 'RUNNING' ? 'active' : 'offline'}>
-                  {projectStatus === 'RUNNING' ? t('projects.status.running') : t('projects.status.stopped')}
-                </Badge>
+                <ProjectStatusBadge status={projectStatus} />
               </DropdownMenuItem>
             )}
 

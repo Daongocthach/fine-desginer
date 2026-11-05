@@ -26,6 +26,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
 import { Textarea } from '@/common/components/ui/textarea'
@@ -573,9 +574,9 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
             </p>
           </SimpleTooltip>
           {otherBusyCount > 0 && (
-            <span className="shrink-0 rounded-md border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary dark:border-primary/30 dark:bg-primary/15">
+            <Badge variant="primary" className="shrink-0">
               {t('designer.agent.conversations.runningCount', { count: otherBusyCount })}
-            </span>
+            </Badge>
           )}
           <SimpleTooltip content={t('designer.agent.conversations.startNewChat')}>
             <Button
@@ -905,9 +906,9 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                     .map((widget) => widgetDisplayName(t, widget))
                     .join(', ')}
                 >
-                  <span className="rounded-md border border-muted-foreground/25 bg-muted-foreground/10 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                  <Badge variant="offline">
                     {t('designer.agent.selectionMore', { count: selectedWidgets.length - MAX_SELECTION_BADGES })}
-                  </span>
+                  </Badge>
                 </SimpleTooltip>
               )}
               {selectedWidgets.length > 1 && (

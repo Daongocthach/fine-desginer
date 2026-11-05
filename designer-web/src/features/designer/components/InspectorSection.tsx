@@ -1,6 +1,6 @@
 import { createContext, useContext, useId, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { Badge } from '@/common/components/ui/badge'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
@@ -268,20 +268,7 @@ export function InspectorSubsection({ title, children }: { title: string; childr
 /** Count shown next to a group title. */
 export function InspectorCount({ count, label }: { count: number; label: string }) {
   if (count <= 0) return null
-  return (
-    <>
-      <SimpleTooltip content={label}>
-        <Badge
-          aria-hidden="true"
-          variant="primary"
-          className="font-mono tabular-nums"
-        >
-          {count}
-        </Badge>
-      </SimpleTooltip>
-      <span className="sr-only">{label}</span>
-    </>
-  )
+  return <CountBadge value={count} tone="primary" label={label} className="font-mono" />
 }
 
 /** Short text shown next to a collapsed group title (e.g. the access summary). */

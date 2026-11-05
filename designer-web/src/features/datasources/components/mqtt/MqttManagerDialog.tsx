@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Activity, Pencil, Plus, Radio, Settings2, Trash2 } from 'lucide-react'
 import { confirmDialog } from '@/common/components/feedback/confirm.store'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
 import { toast } from '@/common/components/ui/sonner'
@@ -173,9 +174,9 @@ function MqttManager({
                     <TableCell className="px-3 py-2.5 align-top">
                       <span className="text-sm font-medium text-foreground">{tag.name}</span>
                       {tag.access && tag.access.toUpperCase() !== 'READ' && (
-                        <span className="ml-2 rounded-md border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                        <Badge variant="primary" className="ml-2">
                           {t('mqtt.tag.writable')}
-                        </span>
+                        </Badge>
                       )}
                     </TableCell>
                     <TableCell className="max-w-[280px] px-3 py-2.5 align-top">

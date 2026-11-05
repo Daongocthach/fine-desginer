@@ -2,9 +2,9 @@ import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
 import { useState } from 'react'
 import { BellRing, CheckCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/common/components/ui/badge'
 import { Button, buttonVariants } from '@/common/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
+import { AlarmPriorityBadge } from '@/features/monitoring/components/AlarmPriorityBadge'
 import { PRIORITY_COLORS } from '@/features/monitoring/constants/alarm-colors.constants'
 import {
   MonitoringSourceContext,
@@ -28,12 +28,6 @@ export function ProjectAlarmsTab({
       <AlarmsPanel projectId={projectId} canAcknowledge={canAcknowledge} />
     </MonitoringSourceContext.Provider>
   )
-}
-
-/** Tinted badge in the alarm's priority colour (hex + alpha suffix). */
-function priorityBadgeStyle(priority: number) {
-  const color = PRIORITY_COLORS[priority] ?? PRIORITY_COLORS[2]
-  return { color, borderColor: `${color}40`, backgroundColor: `${color}1a` }
 }
 
 const VIEWS = ['active', 'history'] as const
@@ -103,9 +97,7 @@ function AlarmsPanel({ projectId, canAcknowledge }: { projectId?: string; canAck
                   style={row.state === 'ACTIVE' ? { borderLeftColor: PRIORITY_COLORS[row.priority] } : undefined}
                 >
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="shrink-0" style={priorityBadgeStyle(row.priority)}>
-                      {t(`widgets.serverAlarms.priorities.${row.priority}`)}
-                    </Badge>
+                    <AlarmPriorityBadge priority={row.priority} />
                     <span className="min-w-0 flex-1 truncate font-medium">{row.message}</span>
                     {canAcknowledge && !row.ackedAt && (
                       <Button

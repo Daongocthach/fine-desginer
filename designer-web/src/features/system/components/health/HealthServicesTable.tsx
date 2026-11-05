@@ -1,8 +1,8 @@
 import { Fragment, useState, type ComponentType, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
+import { StatusBadge, type StatusBadgeTone } from '@/common/components/ui/status-badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
@@ -19,7 +19,7 @@ export interface HealthServiceRow {
   iconClassName: string
   name: string
   description: string
-  status: { variant: 'active' | 'destructive' | 'offline'; dotClassName: string; label: string }
+  status: { tone: StatusBadgeTone; label: string }
   endpoint: string
   endpointTitle?: string
   latency: string
@@ -72,10 +72,7 @@ export function HealthServicesTable({ rows }: { rows: HealthServiceRow[] }) {
                     </div>
                   </TableCell>
                   <TableCell className="py-3 px-4 whitespace-nowrap">
-                    <Badge variant={row.status.variant}>
-                      <span aria-hidden="true" className={cn('w-1.5 h-1.5 rounded-full', row.status.dotClassName)} />
-                      <span>{row.status.label}</span>
-                    </Badge>
+                    <StatusBadge tone={row.status.tone} label={row.status.label} />
                   </TableCell>
                   <TableCell className="py-3 px-4">
                     <SimpleTooltip content={row.endpointTitle ?? row.endpoint}>

@@ -2,10 +2,11 @@ import { ChevronDown, ChevronRight, Clock3, Database, Lock, Pencil, PlugZap, Tab
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Badge, type BadgeProps } from '@/common/components/ui/badge'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
+import { StatusBadge, type StatusBadgeTone } from '@/common/components/ui/status-badge'
 import { Spinner } from '@/common/components/ui/spinner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
@@ -16,12 +17,12 @@ import type { DatabaseConnection, DatabaseType } from '../types'
 import { databaseTestErrorKey, getDatabaseConnectionErrorMessage } from '../utils/database-connection-errors'
 import { DatabaseSchemaBrowser } from './DatabaseSchemaBrowser'
 
-/** Badge variant for each test status shown on the card. */
-const STATUS_BADGE: Record<'SUCCESS' | 'FAILED' | 'testing' | 'untested', NonNullable<BadgeProps['variant']>> = {
-  SUCCESS: 'active',
-  FAILED: 'destructive',
+/** Tone for each test status shown on the card. */
+const STATUS_TONE: Record<'SUCCESS' | 'FAILED' | 'testing' | 'untested', StatusBadgeTone> = {
+  SUCCESS: 'ok',
+  FAILED: 'bad',
   testing: 'info',
-  untested: 'offline',
+  untested: 'muted',
 }
 
 /** Short engine mark and accent colors for the card's type tile. */
@@ -130,22 +131,12 @@ export function DatabaseConnectionCard({
               )}
             </p>
           </div>
-          <Badge variant={STATUS_BADGE[status]} className="shrink-0">
-            {status === 'testing' ? (
-              <Spinner className="size-2.5" />
-            ) : (
-              <span
-                className={cn(
-                  'size-1.5 rounded-full',
-                  status === 'SUCCESS' && 'bg-success',
-                  status === 'FAILED' && 'bg-destructive',
-                  status === 'untested' && 'bg-muted-foreground/50',
-                )}
-                aria-hidden
-              />
-            )}
-            {statusLabel}
-          </Badge>
+          <StatusBadge
+            tone={STATUS_TONE[status]}
+            label={statusLabel}
+            loading={status === 'testing'}
+            className="shrink-0"
+          />
         </div>
 
         {/* Connection details */}

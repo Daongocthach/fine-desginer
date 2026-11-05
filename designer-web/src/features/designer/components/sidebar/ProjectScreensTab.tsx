@@ -21,7 +21,7 @@ import { getScreen } from '@/features/screens/services'
 import { widgetKeys } from '@/features/widgets/widgets.keys'
 import { listScreenWidgets } from '@/features/widgets/services'
 import { getErrorMessage } from '@/services/api'
-import { Badge } from '@/common/components/ui/badge'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
@@ -181,9 +181,7 @@ export function ProjectScreensTab({
       <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <SidebarPanelTitle>{t('designer.screensTab.title')}</SidebarPanelTitle>
-          <Badge variant="offline" className="tabular-nums">
-            {pages.length}
-          </Badge>
+          <CountBadge value={pages.length} />
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {canEdit && <SidebarAddButton label={t('screens.form.submitCreate')} onClick={onOpenCreateModal} />}

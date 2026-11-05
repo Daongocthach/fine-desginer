@@ -6,6 +6,7 @@ import { cn } from '@/utils/cn'
 import { useAcknowledgeAlarms, useAlarmEvents, useMonitoringSource } from '../hooks/useMonitoring'
 import type { AlarmEvent } from '../types/monitoring.types'
 import { PRIORITY_COLORS } from '../constants/alarm-colors.constants'
+import { AlarmPriorityBadge } from './AlarmPriorityBadge'
 import { Button } from '@/common/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 
@@ -141,12 +142,7 @@ export function ServerAlarmList({ widget, projectId, runtime }: WidgetComponentP
                       {time(row.raisedAt)}
                     </TableCell>
                     <TableCell className={CELL_CLASS}>
-                      <span
-                        className="inline-block rounded px-1.5 text-[0.85em] font-semibold text-hmi-surface"
-                        style={{ backgroundColor: color }}
-                      >
-                        {t(`widgets.serverAlarms.priorities.${row.priority}`, String(row.priority))}
-                      </span>
+                      <AlarmPriorityBadge priority={row.priority} className="px-1.5 py-0 text-[0.85em]" />
                     </TableCell>
                     <TableCell className={cn(CELL_CLASS, 'font-mono')}>{row.tagName ?? ''}</TableCell>
                     <TableCell className={CELL_CLASS}>{row.message}</TableCell>

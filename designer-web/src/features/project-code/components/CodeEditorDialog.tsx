@@ -30,6 +30,7 @@ import { Spinner } from '@/common/components/ui/spinner'
 import { Toggle } from '@/common/components/ui/toggle'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { Badge } from '@/common/components/ui/badge'
+import { StatusBadge } from '@/common/components/ui/status-badge'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
 import {
   DropdownMenu,
@@ -469,17 +470,12 @@ export function CodeEditorDialog({
               <Badge variant="outline" className="hidden sm:inline-flex font-mono uppercase">
                 {kind === 'HTML' ? 'HTML / CSS' : 'JavaScript'}
               </Badge>
-              {dirty ? (
-                <Badge variant="warning">
-                  <span className="h-1.5 w-1.5 rounded-full bg-warning animate-pulse" />
-                  <span className="hidden sm:inline">{t('codeEditor.unsavedBadge')}</span>
-                </Badge>
-              ) : (
-                <Badge variant="active">
-                  <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                  <span className="hidden sm:inline">{t('codeEditor.savedBadge')}</span>
-                </Badge>
-              )}
+              <StatusBadge
+                tone={dirty ? 'warn' : 'ok'}
+                pulse={dirty}
+                label={dirty ? t('codeEditor.unsavedBadge') : t('codeEditor.savedBadge')}
+                labelClassName="hidden sm:inline"
+              />
               {baseRevision !== undefined && (
                 <span className="hidden md:inline text-2xs text-muted-foreground font-mono">r{baseRevision}</span>
               )}

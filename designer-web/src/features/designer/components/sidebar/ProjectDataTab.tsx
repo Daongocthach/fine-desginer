@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, RefreshCw, Search, Variable, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Badge } from '@/common/components/ui/badge'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Skeleton } from '@/common/components/ui/skeleton'
@@ -211,9 +212,7 @@ export function ProjectDataTab({
       <header className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <SidebarPanelTitle>{t('designer.dataTab.title')}</SidebarPanelTitle>
-          <Badge variant="offline" className="tabular-nums">
-            {(summary?.total ?? 0).toLocaleString()}
-          </Badge>
+          <CountBadge value={(summary?.total ?? 0).toLocaleString()} />
         </div>
 
         <div className="flex shrink-0 items-center gap-1">

@@ -2,6 +2,7 @@ import { Check, Database, Hash, ToggleLeft, TriangleAlert, Type } from 'lucide-r
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge, type BadgeProps } from '@/common/components/ui/badge'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/common/components/ui/command'
 import { Spinner } from '@/common/components/ui/spinner'
@@ -87,11 +88,7 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
             <p className="text-3xs text-muted-foreground">{t('designer.textTemplate.searchTagsPrompt')}</p>
           </div>
         </div>
-        {tags.length > 0 && (
-          <Badge variant="offline" className="tabular-nums">
-            {items.length}/{total}
-          </Badge>
-        )}
+        {tags.length > 0 && <CountBadge value={`${items.length}/${total}`} />}
       </div>
 
       {/* Search Input */}
@@ -202,10 +199,7 @@ export function TagSearchCommand({ tags, loading, error, onRetry, selectedTagId,
                   </div>
                 </div>
                 {tag.dataType && (
-                  <Badge
-                    variant={badge.variant}
-                    className="shrink-0 gap-1 font-mono tracking-tight"
-                  >
+                  <Badge variant={badge.variant} className="shrink-0 gap-1 font-mono tracking-tight">
                     <BadgeIcon size={10} className="shrink-0" />
                     <span>{tag.dataType}</span>
                   </Badge>

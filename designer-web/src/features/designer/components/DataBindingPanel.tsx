@@ -17,7 +17,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
-import { Badge } from '@/common/components/ui/badge'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import {
@@ -266,14 +266,7 @@ export function DataBindingPanel({
           <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
             <Link2 size={13} aria-hidden="true" className="shrink-0 text-muted-foreground" />
             <span className="truncate">{t('designer.binding.listTitle')}</span>
-            {bindings.length > 0 && (
-              <Badge
-                variant="primary"
-                className="font-mono tabular-nums"
-              >
-                {bindings.length}
-              </Badge>
-            )}
+            {bindings.length > 0 && <CountBadge value={bindings.length} tone="primary" className="font-mono" />}
           </span>
         ) : (
           <span />

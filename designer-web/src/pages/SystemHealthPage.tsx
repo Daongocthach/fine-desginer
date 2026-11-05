@@ -9,8 +9,6 @@ import { SystemResourcesGrid } from '@/features/system/components/health/SystemR
 import { formatBytes, formatUptimeCompact } from '@/features/system/utils'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 
-const OK_DOT = 'bg-success'
-const ERROR_DOT = 'bg-destructive'
 const SERVER_SERVICE_NAME = 'fine-designer-server'
 
 const formatLatency = (latencyMs?: number) => (latencyMs !== undefined ? `${latencyMs} ms` : '--')
@@ -62,8 +60,7 @@ export default function SystemHealthPage() {
                 name: t('systemHealth.cards.backend'),
                 description: t('systemHealth.cards.backendFooter'),
                 status: {
-                  variant: health?.ok ? 'active' : 'destructive',
-                  dotClassName: health?.ok ? OK_DOT : ERROR_DOT,
+                  tone: health?.ok ? 'ok' : 'bad',
                   label: backend.isFetching
                     ? checking
                     : health?.ok
@@ -109,8 +106,7 @@ export default function SystemHealthPage() {
                 name: 'PostgreSQL',
                 description: t('systemHealth.cards.databaseFooter'),
                 status: {
-                  variant: health?.database?.status === 'down' ? 'destructive' : 'active',
-                  dotClassName: health?.database?.status === 'down' ? ERROR_DOT : OK_DOT,
+                  tone: health?.database?.status === 'down' ? 'bad' : 'ok',
                   label:
                     health?.database?.status === 'down'
                       ? t('systemHealth.status.disconnected')
@@ -145,8 +141,7 @@ export default function SystemHealthPage() {
                 name: '9Router AI',
                 description: aiHealth?.message || t('systemHealth.cards.aiFooter'),
                 status: {
-                  variant: aiHealth?.connected ? 'active' : 'destructive',
-                  dotClassName: aiHealth?.connected ? OK_DOT : ERROR_DOT,
+                  tone: aiHealth?.connected ? 'ok' : 'bad',
                   label: ai.isFetching
                     ? checking
                     : aiHealth?.connected

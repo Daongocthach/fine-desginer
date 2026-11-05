@@ -2,7 +2,7 @@ import { SidebarPanelTitle, SidebarAddButton } from '@/common/components/ui/side
 import { useState } from 'react'
 import { RefreshCw, Search, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/common/components/ui/badge'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Spinner } from '@/common/components/ui/spinner'
@@ -41,9 +41,7 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
       <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <SidebarPanelTitle>{t('databaseConnections.title')}</SidebarPanelTitle>
-          <Badge variant="secondary" className="tabular-nums">
-            {total}
-          </Badge>
+          <CountBadge value={total} />
         </div>
         <div className="flex items-center gap-1">
           <SimpleTooltip content={t('databaseConnections.refresh')}>

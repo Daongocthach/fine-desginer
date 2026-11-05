@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
 import {
@@ -230,9 +231,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
       <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <SidebarPanelTitle>{t('designer.sidebar.communication')}</SidebarPanelTitle>
-          <Badge variant="offline" className="tabular-nums">
-            {totalClients}
-          </Badge>
+          <CountBadge value={totalClients} />
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {canManageConnections && <AddConnectionMenu onSelect={openCreateConnection} />}

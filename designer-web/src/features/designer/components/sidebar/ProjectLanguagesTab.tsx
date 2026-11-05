@@ -4,6 +4,7 @@ import { Label } from '@/common/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/common/components/ui/radio-group'
 import { cn } from '@/utils/cn'
 import { Badge } from '@/common/components/ui/badge'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
 import { Spinner } from '@/common/components/ui/spinner'
@@ -30,9 +31,7 @@ export function ProjectLanguagesTab({ projectId, canEdit, onEditTranslations }: 
       <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <SidebarPanelTitle>{t('localization.title')}</SidebarPanelTitle>
-          <Badge variant="offline" className="tabular-nums">
-            {languages.length}
-          </Badge>
+          <CountBadge value={languages.length} />
         </div>
         <AddLanguageMenu
           iconOnly
@@ -98,11 +97,7 @@ export function ProjectLanguagesTab({ projectId, canEdit, onEditTranslations }: 
                   </span>
                 </span>
                 <span className="text-2xs font-normal text-muted-foreground">{language.locale}</span>
-                {language.isDefault && (
-                  <Badge variant="offline">
-                    {t('localization.defaultBadge')}
-                  </Badge>
-                )}
+                {language.isDefault && <Badge variant="offline">{t('localization.defaultBadge')}</Badge>}
               </Label>
             ))}
           </RadioGroup>
