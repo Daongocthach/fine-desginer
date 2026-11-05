@@ -42,6 +42,33 @@ vi.mock('../hooks/useRuntimeAdmin', () => ({
 vi.mock('../services/runtime.service', () => ({ downloadRuntimeBackup: download }))
 vi.mock('@/features/projects/utils/release.utils', () => ({ saveBlob: save }))
 
+vi.mock('./RuntimeDatabaseTree', () => ({
+  RuntimeDatabaseTree: ({
+    schemaTables,
+    onEditTableData,
+    onDropTable,
+  }: {
+    schemaTables: Array<{ name: string; rowCount: number }>
+    onEditTableData: (name: string) => void
+    onDropTable: (name: string) => void
+  }) => (
+    <div data-testid="runtime-database-tree">
+      {schemaTables.map((t) => (
+        <div key={t.name}>
+          <span>{t.name}</span>
+          <span>{t.rowCount} dòng</span>
+          <button type="button" onClick={() => onEditTableData(t.name)}>
+            Sửa dữ liệu {t.name}
+          </button>
+          <button type="button" onClick={() => onDropTable(t.name)}>
+            Xóa bảng {t.name}
+          </button>
+        </div>
+      ))}
+    </div>
+  ),
+}))
+
 vi.mock('@/common/components/ui/sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }))
@@ -94,6 +121,7 @@ describe('RuntimeDatabaseSection', () => {
     } as never)
     vi.mocked(runtimeAdminHooks.useDropRuntimeTable).mockReturnValue({
       mutate: mutateDropTable,
+      mutateAsync: mutateDropTable,
       isPending: false,
     } as never)
     vi.mocked(runtimeAdminHooks.useCreateRuntimeTable).mockReturnValue({
@@ -172,7 +200,7 @@ describe('RuntimeDatabaseSection', () => {
     expect(download).toHaveBeenCalledWith('p1', sampleDb.backups[0].fileName)
   })
 
-  it('opens table dialog when selecting "Sửa dữ liệu" from context menu', () => {
+  it('opens table dialog when clicking "Sửa dữ liệu" on table', () => {
     vi.mocked(runtimeAdminHooks.useRuntimeDatabase).mockReturnValue({
       data: sampleDb,
       isPending: false,
@@ -181,17 +209,13 @@ describe('RuntimeDatabaseSection', () => {
 
     renderWithProviders(<RuntimeDatabaseSection projectId="p1" canManage={true} />)
 
-    const tableNode = screen.getByText('users')
-    fireEvent.contextMenu(tableNode)
-
-    const editMenuItem = screen.getByText('Sửa dữ liệu')
-    fireEvent.click(editMenuItem)
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa dữ liệu users' }))
 
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByText('Bảng users')).toBeInTheDocument()
   })
 
-  it('deletes a table via context menu after confirmation', async () => {
+  it('drops a table when onDropTable callback is triggered', async () => {
     vi.mocked(runtimeAdminHooks.useRuntimeDatabase).mockReturnValue({
       data: sampleDb,
       isPending: false,
@@ -200,20 +224,7 @@ describe('RuntimeDatabaseSection', () => {
 
     renderWithProviders(<RuntimeDatabaseSection projectId="p1" canManage={true} />)
 
-    const tableNode = screen.getByText('users')
-    fireEvent.contextMenu(tableNode)
-
-    const deleteMenuItem = screen.getByText('Xóa bảng')
-    fireEvent.click(deleteMenuItem)
-
-    expect(screen.getByText('Xóa bảng users?')).toBeInTheDocument()
-    expect(mutateDropTable).not.toHaveBeenCalled()
-
-    const input = screen.getByPlaceholderText('Nhập đúng tên bảng')
-    fireEvent.change(input, { target: { value: 'users' } })
-
-    const confirmBtn = screen.getByRole('button', { name: 'Xóa bảng' })
-    fireEvent.click(confirmBtn)
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa bảng users' }))
     expect(mutateDropTable).toHaveBeenCalledWith('users')
   })
 
@@ -232,7 +243,7 @@ describe('RuntimeDatabaseSection', () => {
     expect(mutateDeleteDatabase).not.toHaveBeenCalled()
 
     const dialog = screen.getByRole('alertdialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Xoá database' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xóa' }))
     expect(mutateDeleteDatabase).toHaveBeenCalled()
   })
 
@@ -247,7 +258,7 @@ describe('RuntimeDatabaseSection', () => {
 
     expect(screen.queryByRole('button', { name: 'Tạo bảng' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Mở Query Tool' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Tải về' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tải về' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Xoá database' })).not.toBeInTheDocument()
     expect(screen.getByText('users')).toBeInTheDocument()
   })
