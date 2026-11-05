@@ -10,6 +10,7 @@ export const runtimeAdminKeys = {
   all: ['runtime-admin'] as const,
   project: (projectId: string) => [...runtimeAdminKeys.all, projectId] as const,
   database: (projectId: string) => [...runtimeAdminKeys.project(projectId), 'database'] as const,
+  schema: (projectId: string) => [...runtimeAdminKeys.project(projectId), 'schema'] as const,
   table: (projectId: string, table: string, params?: { offset: number; limit: number }) =>
     [...runtimeAdminKeys.database(projectId), 'tables', table, params] as const,
 }

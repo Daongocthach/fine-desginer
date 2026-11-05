@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { Database, Download, HardDrive, Table as TableIcon, Trash2 } from 'lucide-react'
+import { Database, Download, Play, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Spinner } from '@/common/components/ui/spinner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,7 +11,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/common/components/ui/alert-dialog'
-import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { toast } from '@/common/components/ui/sonner'
@@ -22,12 +20,17 @@ import { getErrorMessage } from '@/services/api'
 import { formatDateParts } from '@/utils/date.utils'
 import {
   useCreateRuntimeBackup,
-  useDeleteRuntimeBackup,
   useDeleteRuntimeDatabase,
+  useDropRuntimeTable,
+  useExecuteRuntimeSql,
   useRuntimeDatabase,
+  useRuntimeSchema,
 } from '../hooks/useRuntimeAdmin'
 import { downloadRuntimeBackup } from '../services/runtime.service'
-import type { RuntimeBackupInfo } from '../types/runtime.types'
+import { quoteSqlIdentifier } from '../utils/runtime-sql.utils'
+import { CreateRuntimeTableDialog } from './CreateRuntimeTableDialog'
+import { RuntimeDatabaseTree } from './RuntimeDatabaseTree'
+import { RuntimeQueryToolDialog } from './RuntimeQueryToolDialog'
 import { RuntimeSectionHeader } from './RuntimeSectionHeader'
 import { RuntimeTableDialog } from './RuntimeTableDialog'
 
@@ -37,56 +40,46 @@ export interface RuntimeDatabaseSectionProps {
 }
 
 /**
- * Project SQLite runtime database: status, tables with row counts (read-only browse),
- * and backups with download and delete actions.
+ * Project SQLite runtime database: status, database tree with pgAdmin-style
+ * context menus, Query Tool, table creation/editing, and backup download/delete actions.
  */
 export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabaseSectionProps) {
   const { t, i18n } = useTranslation()
   const dbQuery = useRuntimeDatabase(projectId)
+  const schemaQuery = useRuntimeSchema(projectId)
   const createBackup = useCreateRuntimeBackup(projectId)
-  const deleteBackup = useDeleteRuntimeBackup(projectId)
   const deleteDatabase = useDeleteRuntimeDatabase(projectId)
-  const [confirmDeleteDatabase, setConfirmDeleteDatabase] = useState(false)
+  const dropTable = useDropRuntimeTable(projectId)
+  const executeSql = useExecuteRuntimeSql(projectId)
 
+  const [confirmDeleteDatabase, setConfirmDeleteDatabase] = useState(false)
   const [browsingTable, setBrowsingTable] = useState<string | null>(null)
-  const [deletingBackup, setDeletingBackup] = useState<RuntimeBackupInfo | null>(null)
-  const [isDownloading, setIsDownloading] = useState<string | null>(null)
+  const [showCreateTable, setShowCreateTable] = useState(false)
+  const [isDownloading, setIsDownloading] = useState(false)
+
+  const [queryToolState, setQueryToolState] = useState<{
+    open: boolean
+    sql: string
+    autoRun?: boolean
+  }>({
+    open: false,
+    sql: '',
+    autoRun: false,
+  })
 
   const db = dbQuery.data
 
-  const handleBackup = () => {
-    createBackup.mutate(undefined, {
-      onSuccess: (backup) =>
-        toast.success(t('runtime.database.backupCreated', { name: backup.fileName })),
-      onError: (error) =>
-        toast.error(getErrorMessage(error, t('runtime.database.backupFailed'))),
-    })
-  }
-
-  const handleDownload = async (backup: RuntimeBackupInfo) => {
+  const handleDownload = async () => {
     try {
-      setIsDownloading(backup.fileName)
+      setIsDownloading(true)
+      const backup = await createBackup.mutateAsync()
       const blob = await downloadRuntimeBackup(projectId, backup.fileName)
-      saveBlob(blob, backup.fileName)
+      saveBlob(blob, db?.fileName ?? backup.fileName)
     } catch (error) {
       toast.error(getErrorMessage(error, t('runtime.database.downloadFailed')))
     } finally {
-      setIsDownloading(null)
+      setIsDownloading(false)
     }
-  }
-
-  const handleDelete = () => {
-    if (!deletingBackup) return
-    const target = deletingBackup
-    deleteBackup.mutate(target.fileName, {
-      onSuccess: () => {
-        toast.success(t('runtime.database.backupDeleted', { name: target.fileName }))
-        setDeletingBackup(null)
-      },
-      onError: (error) => {
-        toast.error(getErrorMessage(error, t('runtime.database.deleteFailed')))
-      },
-    })
   }
 
   const handleDeleteDatabase = () =>
@@ -97,6 +90,27 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
       },
       onError: (error) => toast.error(getErrorMessage(error, t('runtime.database.deleteDatabaseFailed'))),
     })
+
+  const handleDropTable = async (tableName: string) => {
+    try {
+      await dropTable.mutateAsync(tableName)
+      toast.success(t('runtime.database.tableDeleted', { name: tableName }))
+      if (browsingTable === tableName) setBrowsingTable(null)
+    } catch (err) {
+      toast.error(getErrorMessage(err, t('runtime.database.tableDeleteFailed')))
+      throw err
+    }
+  }
+
+  const handleTruncateTable = async (tableName: string) => {
+    try {
+      await executeSql.mutateAsync({ sql: `DELETE FROM ${quoteSqlIdentifier(tableName)};` })
+      toast.success(t('runtime.database.tableTruncated', { name: tableName }))
+    } catch (err) {
+      toast.error(getErrorMessage(err, t('runtime.database.executeFailed')))
+      throw err
+    }
+  }
 
   if (dbQuery.isError) {
     return (
@@ -120,6 +134,14 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
     )
   }
 
+  const schemaTables =
+    schemaQuery.data?.tables ??
+    db.tables.map((t) => ({
+      name: t.name,
+      rowCount: t.rowCount,
+      columns: [],
+    }))
+
   return (
     <section className="space-y-4">
       <RuntimeSectionHeader title={t('runtime.database.sectionTitle')} />
@@ -129,204 +151,179 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
           <Database className="mb-2 h-7 w-7 text-muted-foreground/60" />
           <p className="text-xs font-medium text-foreground">{t('runtime.database.noTablesYet')}</p>
           <p className="mt-1 text-2xs text-muted-foreground">{t('runtime.database.noData')}</p>
+          {canManage && (
+            <div className="mt-3 flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1 px-2.5 text-xs"
+                onClick={() => setQueryToolState({ open: true, sql: '' })}
+              >
+                <Play className="h-3.5 w-3.5 text-primary" />
+                <span>{t('runtime.database.menu.openQueryTool')}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1 px-2.5 text-xs"
+                onClick={() => setShowCreateTable(true)}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {t('runtime.database.createTable')}
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-xs">
-            <div className="flex items-center gap-2 min-w-0">
-              <Database className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span className="font-medium truncate">{db.fileName}</span>
-            </div>
-            <div className="flex items-center gap-1.5 text-muted-foreground text-2xs tabular-nums">
-              <span>{formatBytes(db.sizeBytes)}</span>
-              {canManage && (
-                <SimpleTooltip content={t('runtime.database.deleteDatabase')}>
+          {/* Database file info */}
+          <div className="overflow-hidden rounded-lg border border-border/60">
+            <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+              <div className="flex min-w-0 items-center gap-2">
+                <Database className="h-4 w-4 shrink-0 text-primary" />
+                <div className="min-w-0">
+                  <span className="block truncate font-medium">{db.fileName}</span>
+                  {db.createdAt && (
+                    <time dateTime={db.createdAt} className="text-2xs text-muted-foreground tabular-nums">
+                      {formatDateParts(db.createdAt, i18n.language).date}{' '}
+                      {formatDateParts(db.createdAt, i18n.language).time}
+                    </time>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 text-2xs tabular-nums text-muted-foreground">
+                <span>{formatBytes(db.sizeBytes)}</span>
+                <SimpleTooltip content={t('runtime.database.download')}>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="ml-1 h-6 w-6 text-muted-foreground hover:text-destructive"
-                    onClick={() => setConfirmDeleteDatabase(true)}
-                    aria-label={t('runtime.database.deleteDatabase')}
+                    className="h-6 w-6 text-foreground hover:bg-accent hover:text-accent-foreground"
+                    onClick={handleDownload}
+                    disabled={isDownloading}
+                    aria-label={t('runtime.database.download')}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Download className="h-3.5 w-3.5" />
                   </Button>
                 </SimpleTooltip>
-              )}
+                {canManage && (
+                  <SimpleTooltip content={t('runtime.database.deleteDatabase')}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="ml-1 h-6 w-6 text-muted-foreground hover:text-destructive"
+                      onClick={() => setConfirmDeleteDatabase(true)}
+                      aria-label={t('runtime.database.deleteDatabase')}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </SimpleTooltip>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="space-y-2">
-            <h4 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {t('runtime.database.tablesTitle')}
-            </h4>
-            {db.tables.length === 0 ? (
-              <div className="rounded-md border border-dashed border-border/60 bg-muted/20 p-3 text-center text-xs text-muted-foreground">
-                {t('runtime.database.noTablesYet')}
-              </div>
-            ) : (
-              <div className="space-y-1">
-                {db.tables.map((table) =>
-                  canManage ? (
-                    <Button
-                      key={table.name}
-                      type="button"
-                      variant="ghost"
-                      onClick={() => setBrowsingTable(table.name)}
-                      className="h-auto w-full justify-between rounded border border-transparent px-2.5 py-1.5 text-left text-xs font-normal transition-colors hover:border-border hover:bg-muted/50"
-                    >
-                      <span className="flex items-center gap-1.5 font-mono text-xs">
-                        <TableIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                        {table.name}
-                      </span>
-                      <Badge variant="secondary" className="tabular-nums">
-                        {t('runtime.database.rowCount', { count: table.rowCount })}
-                      </Badge>
-                    </Button>
-                  ) : (
-                    <div
-                      key={table.name}
-                      className="flex items-center justify-between px-2.5 py-1.5 text-xs text-muted-foreground"
-                    >
-                      <span className="flex items-center gap-1.5 font-mono">
-                        <TableIcon className="h-3.5 w-3.5" />
-                        {table.name}
-                      </span>
-                      <span className="text-2xs tabular-nums">
-                        {t('runtime.database.rowCount', { count: table.rowCount })}
-                      </span>
-                    </div>
-                  ),
-                )}
-              </div>
-            )}
-          </div>
-
+          {/* Tables Section with Tree */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h4 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {t('runtime.database.backupsTitle')}
+                {t('runtime.database.tablesTitle')}
               </h4>
               {canManage && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 gap-1.5 px-2.5 text-xs"
-                  disabled={createBackup.isPending}
-                  onClick={handleBackup}
-                >
-                  {createBackup.isPending ? (
-                    <Spinner className="h-3.5 w-3.5" />
-                  ) : (
-                    <HardDrive className="h-3.5 w-3.5" />
-                  )}
-                  {createBackup.isPending ? t('runtime.database.backingUp') : t('runtime.database.backupNow')}
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-6 gap-1 px-2 text-2xs"
+                    onClick={() => setQueryToolState({ open: true, sql: '' })}
+                  >
+                    <Play className="h-3 w-3 text-primary" />
+                    <span>{t('runtime.database.menu.openQueryTool')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-6 gap-1 px-2 text-2xs"
+                    onClick={() => setShowCreateTable(true)}
+                  >
+                    <Plus className="h-3 w-3" />
+                    {t('runtime.database.createTable')}
+                  </Button>
+                </div>
               )}
             </div>
 
-            {db.backups.length === 0 ? (
-              <p className="text-2xs text-muted-foreground">{t('runtime.database.noBackups')}</p>
-            ) : (
-              <div className="space-y-1.5">
-                {db.backups.map((backup) => {
-                  const { date, time } = formatDateParts(backup.createdAt, i18n.language)
-                  return (
-                    <div
-                      key={backup.fileName}
-                      className="flex items-center justify-between rounded-md border border-border/50 bg-card p-2 text-xs shadow-2xs"
-                    >
-                      <div className="min-w-0 flex-1 pr-2">
-                        <div className="truncate font-mono text-2xs font-medium text-foreground">{backup.fileName}</div>
-                        <div className="text-2xs text-muted-foreground tabular-nums">
-                          {date} {time} · {formatBytes(backup.sizeBytes)}
-                        </div>
-                      </div>
-                      {canManage && (
-                        <div className="flex items-center gap-1 shrink-0">
-                          <SimpleTooltip content={t('runtime.database.download')}>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                              disabled={isDownloading === backup.fileName}
-                              onClick={() => handleDownload(backup)}
-                              aria-label={t('runtime.database.download')}
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                            </Button>
-                          </SimpleTooltip>
-                          <SimpleTooltip content={t('runtime.database.delete')}>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                              onClick={() => setDeletingBackup(backup)}
-                              aria-label={t('runtime.database.delete')}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </SimpleTooltip>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
+            <RuntimeDatabaseTree
+              projectId={projectId}
+              canManage={canManage}
+              schemaTables={schemaTables}
+              onOpenQueryTool={(opts) => setQueryToolState({ open: true, ...opts })}
+              onEditTableData={(tableName) => setBrowsingTable(tableName)}
+              onRefresh={() => {
+                schemaQuery.refetch()
+                dbQuery.refetch()
+              }}
+              onCreateBackup={handleDownload}
+              onDropTable={handleDropTable}
+              onTruncateTable={handleTruncateTable}
+            />
           </div>
         </div>
       )}
 
+      {/* Browsing table data dialog */}
       {browsingTable && (
         <RuntimeTableDialog
           key={browsingTable}
           projectId={projectId}
           tableName={browsingTable}
+          canManage={canManage}
           onClose={() => setBrowsingTable(null)}
         />
       )}
 
-      <AlertDialog open={Boolean(deletingBackup)} onOpenChange={(open) => !open && setDeletingBackup(null)}>
+      {/* Create table dialog */}
+      {showCreateTable && (
+        <CreateRuntimeTableDialog
+          projectId={projectId}
+          open={showCreateTable}
+          onClose={() => setShowCreateTable(false)}
+        />
+      )}
+
+      {/* Query Tool dialog */}
+      {queryToolState.open && (
+        <RuntimeQueryToolDialog
+          projectId={projectId}
+          open={queryToolState.open}
+          onClose={() => setQueryToolState((prev) => ({ ...prev, open: false }))}
+          initialSql={queryToolState.sql}
+          autoRun={queryToolState.autoRun}
+          schemaTables={schemaTables}
+        />
+      )}
+
+      {/* Delete Database Confirmation */}
+      <AlertDialog open={confirmDeleteDatabase} onOpenChange={setConfirmDeleteDatabase}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t('runtime.database.deleteConfirmTitle')}</AlertDialogTitle>
+            <AlertDialogTitle>{t('runtime.database.deleteDatabaseConfirmTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('runtime.database.deleteConfirmDescription', { name: deletingBackup?.fileName ?? '' })}
+              {t('runtime.database.deleteDatabaseConfirmDescription')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={deleteBackup.isPending}
+              onClick={handleDeleteDatabase}
             >
-              {t('runtime.database.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog open={confirmDeleteDatabase} onOpenChange={setConfirmDeleteDatabase}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('runtime.database.deleteDatabaseConfirmTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('runtime.database.deleteDatabaseConfirmDescription')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(event) => {
-                event.preventDefault()
-                handleDeleteDatabase()
-              }}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={deleteDatabase.isPending}
-            >
-              {t('runtime.database.deleteDatabase')}
+              {t('common.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

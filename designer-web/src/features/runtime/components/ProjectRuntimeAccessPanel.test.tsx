@@ -6,15 +6,37 @@ import * as runtimeAdminHooks from '../hooks/useRuntimeAdmin'
 
 vi.mock('../hooks/useRuntimeAdmin', () => ({
   useRuntimeDatabase: vi.fn(),
+  useRuntimeSchema: vi.fn(),
+  useExecuteRuntimeSql: vi.fn(),
   useCreateRuntimeBackup: vi.fn(),
   useDeleteRuntimeBackup: vi.fn(),
   useDeleteRuntimeDatabase: vi.fn(),
   useRuntimeTableData: vi.fn(),
+  useCreateRuntimeTable: vi.fn(),
+  useDropRuntimeTable: vi.fn(),
 }))
 
 describe('ProjectRuntimeAccessPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(runtimeAdminHooks.useRuntimeSchema).mockReturnValue({
+      data: undefined,
+      isPending: false,
+      isError: false,
+    } as never)
+    vi.mocked(runtimeAdminHooks.useExecuteRuntimeSql).mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as never)
+    vi.mocked(runtimeAdminHooks.useDropRuntimeTable).mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    } as never)
+    vi.mocked(runtimeAdminHooks.useCreateRuntimeTable).mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    } as never)
     vi.mocked(runtimeAdminHooks.useCreateRuntimeBackup).mockReturnValue({
       mutate: vi.fn(),
       isPending: false,
@@ -56,7 +78,7 @@ describe('ProjectRuntimeAccessPanel', () => {
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
   })
 
-  it('lists tables with row counts and renders backup button for admin', () => {
+  it('lists tables with row counts without manual backup creation', () => {
     vi.mocked(runtimeAdminHooks.useRuntimeDatabase).mockReturnValue({
       data: {
         exists: true,
@@ -76,12 +98,12 @@ describe('ProjectRuntimeAccessPanel', () => {
     } as never)
 
     renderWithProviders(<ProjectRuntimeAccessPanel projectId="project" canManage />)
-    expect(screen.getByText('runtime.db')).toBeInTheDocument()
+    expect(screen.getAllByText('runtime.db').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('orders')).toBeInTheDocument()
     expect(screen.getByText('logs')).toBeInTheDocument()
     expect(screen.getByText(/42 dòng/)).toBeInTheDocument()
     expect(screen.getByText(/150 dòng/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Sao lưu ngay/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Sao lưu ngay/i })).not.toBeInTheDocument()
   })
 
   it('shows read-only notice and hides backup creation for non-admin', () => {

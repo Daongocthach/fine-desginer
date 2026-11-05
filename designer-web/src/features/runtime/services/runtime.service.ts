@@ -2,12 +2,21 @@ import type { DatabaseQueryResult } from '@/features/database-connections/types'
 import type { ProjectPublication } from '@/features/projects/types'
 import type { TagValueMode, TagValueSnapshotResponse, TagWritePayload, TagWriteResult } from '@/features/tags/types'
 import type { TagListTablePage } from '@/features/widgets/types'
-import { api, httpStream, runtimeRequest, withQuery } from '@/services/api'
+import { api, ApiError, httpStream, runtimeRequest, withQuery } from '@/services/api'
 import type {
+  AddRuntimeColumnPayload,
+  CreateRuntimeTablePayload,
   RuntimeBackupInfo,
   RuntimeDatabaseInfo,
   RuntimeProjectState,
+  RuntimeRowMutationResult,
+  RuntimeSchemaDto,
+  RuntimeSqlErrorDetails,
+  RuntimeSqlRequestDto,
+  RuntimeSqlResponseDto,
   RuntimeTableData,
+  RuntimeTableInfo,
+  SaveRuntimeRowPayload,
 } from '../types/runtime.types'
 
 /**
@@ -100,4 +109,64 @@ export function getRuntimeTableData(
   return api.get<RuntimeTableData>(runtimeDataPath(projectId, withQuery(`/tables/${encodeURIComponent(table)}`, params)), {
     signal,
   })
+}
+
+export function createRuntimeTable(projectId: string, payload: CreateRuntimeTablePayload) {
+  return api.post<RuntimeTableInfo>(runtimeDataPath(projectId, '/tables'), payload)
+}
+
+export function dropRuntimeTable(projectId: string, table: string) {
+  return api.delete<null>(runtimeDataPath(projectId, `/tables/${encodeURIComponent(table)}`))
+}
+
+export function addRuntimeColumn(projectId: string, table: string, payload: AddRuntimeColumnPayload) {
+  return api.post<null>(runtimeDataPath(projectId, `/tables/${encodeURIComponent(table)}/columns`), payload)
+}
+
+export function insertRuntimeRow(projectId: string, table: string, payload: SaveRuntimeRowPayload) {
+  return api.post<RuntimeRowMutationResult>(runtimeDataPath(projectId, `/tables/${encodeURIComponent(table)}/rows`), payload)
+}
+
+export function updateRuntimeRow(
+  projectId: string,
+  table: string,
+  rowId: number,
+  payload: SaveRuntimeRowPayload,
+) {
+  return api.patch<RuntimeRowMutationResult>(
+    runtimeDataPath(projectId, `/tables/${encodeURIComponent(table)}/rows/${rowId}`),
+    payload,
+  )
+}
+
+export function deleteRuntimeRow(projectId: string, table: string, rowId: number) {
+  return api.delete<null>(runtimeDataPath(projectId, `/tables/${encodeURIComponent(table)}/rows/${rowId}`))
+}
+
+export function getRuntimeSchema(projectId: string, signal?: AbortSignal) {
+  return api.get<RuntimeSchemaDto>(runtimeDataPath(projectId, '/schema'), { signal })
+}
+
+export function executeRuntimeSql(projectId: string, payload: RuntimeSqlRequestDto, signal?: AbortSignal) {
+  return api.post<RuntimeSqlResponseDto>(runtimeDataPath(projectId, '/sql'), payload, { signal })
+}
+
+export function getRuntimeSqlErrorDetails(error: unknown): RuntimeSqlErrorDetails | null {
+  if (!error) return null
+  if (error instanceof ApiError) {
+    if (
+      error.code === 'RUNTIME_SQL_ERROR' ||
+      error.code === 'RUNTIME_SQL_FORBIDDEN' ||
+      error.code === 'RUNTIME_SQL_TIMEOUT'
+    ) {
+      const data = error.data as Record<string, unknown> | undefined
+      if (data) {
+        const statementIndex = typeof data.statementIndex === 'number' ? data.statementIndex : 0
+        const startLine = typeof data.startLine === 'number' ? data.startLine : 1
+        const message = typeof data.message === 'string' ? data.message : error.message
+        return { statementIndex, startLine, message }
+      }
+    }
+  }
+  return null
 }
