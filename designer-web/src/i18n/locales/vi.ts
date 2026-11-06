@@ -4902,6 +4902,7 @@ export const vi = {
       },
     },
     sqlTool: {
+      minimize: 'Thu gọn cửa sổ',
       title: 'Query Tool — runtime.db',
       run: 'Chạy',
       running: 'Đang chạy…',

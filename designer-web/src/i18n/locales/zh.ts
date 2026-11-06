@@ -4839,6 +4839,7 @@ export const zh: TranslationResource = {
       },
     },
     sqlTool: {
+      minimize: '最小化窗口',
       title: '查询工具 — runtime.db',
       run: '运行',
       running: '正在运行…',

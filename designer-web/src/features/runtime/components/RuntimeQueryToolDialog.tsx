@@ -1,15 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type * as Monaco from 'monaco-editor'
-import {
-  AlertTriangle,
-  History,
-  Maximize2,
-  Minimize2,
-  Play,
-  Terminal,
-  Trash2,
-  X,
-} from 'lucide-react'
+import { AlertTriangle, Database, Maximize2, Minimize2, Minus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -22,41 +13,16 @@ import {
   AlertDialogTitle,
 } from '@/common/components/ui/alert-dialog'
 import { Button } from '@/common/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/common/components/ui/dropdown-menu'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/common/components/ui/select'
-import { Spinner } from '@/common/components/ui/spinner'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { loadMonacoEditor } from '@/features/project-code/utils/code-editor-loader.utils'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import { cn } from '@/utils/cn'
 import { useExecuteRuntimeSql } from '../hooks/useRuntimeAdmin'
 import { getRuntimeSqlErrorDetails } from '../services/runtime.service'
 import type { RuntimeSchemaTable, RuntimeSqlResponseDto } from '../types/runtime.types'
-import {
-  addSqlHistory,
-  clearSqlHistory,
-  getSqlHistory,
-  isDangerousSql,
-} from '../utils/runtime-sql.utils'
+import { addSqlHistory, clearSqlHistory, getSqlHistory, isDangerousSql } from '../utils/runtime-sql.utils'
+import { Textarea } from '@/common/components/ui/textarea'
+import { RuntimeQueryToolbar } from './RuntimeQueryToolbar'
 import { RuntimeQueryResults } from './RuntimeQueryResults'
 
 const Editor = lazy(loadMonacoEditor)
@@ -121,7 +87,8 @@ export function RuntimeQueryToolDialog({
   const editorTheme = theme === 'dark' ? 'vs-dark' : 'vs'
 
   const [sql, setSql] = useState(initialSql)
-  const [maxRows, setMaxRows] = useState(1000)
+  const [maxRows, setMaxRows] = useState(100)
+  const [isMinimized, setIsMinimized] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [history, setHistory] = useState<string[]>(() => getSqlHistory(projectId))
   const [confirmDangerousSql, setConfirmDangerousSql] = useState<string | null>(null)
@@ -250,10 +217,7 @@ export function RuntimeQueryToolDialog({
     executeCode(codeToRun)
   }
 
-  const handleEditorMount = (
-    editor: Monaco.editor.IStandaloneCodeEditor,
-    monaco: typeof Monaco,
-  ) => {
+  const handleEditorMount = (editor: Monaco.editor.IStandaloneCodeEditor, monaco: typeof Monaco) => {
     editorRef.current = editor
     monacoRef.current = monaco
 
@@ -286,162 +250,106 @@ export function RuntimeQueryToolDialog({
     <>
       <Dialog open={open} onOpenChange={(val) => !val && onClose()}>
         <DialogContent
+          showCloseButton={false}
           className={cn(
             'flex flex-col p-0 gap-0 transition-all duration-200 border-border bg-background shadow-2xl',
             isFullscreen
-              ? 'fixed inset-0 h-screen w-screen max-w-none rounded-none'
-              : 'h-[92vh] max-w-7xl w-[95vw] rounded-xl',
+              ? 'inset-0 left-0 top-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 rounded-none'
+              : 'h-[92dvh] max-w-7xl w-[96vw] rounded-xl',
+            isMinimized && 'h-auto',
           )}
         >
-          {/* Header */}
-          <DialogHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-2.5">
-            <div className="flex items-center gap-2">
-              <Terminal className="size-4 text-primary shrink-0" />
-              <DialogTitle className="text-sm font-semibold">
+          <DialogHeader className="flex shrink-0 flex-row items-center justify-between space-y-0 border-b border-border bg-muted/30 px-4 py-3 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <Database className="size-5 shrink-0 text-primary" />
+              <DialogTitle className="truncate text-base font-bold sm:text-lg">
                 {t('runtime.sqlTool.title')}
               </DialogTitle>
-              <DialogDescription className="sr-only">
-                {t('runtime.sqlTool.title')}
-              </DialogDescription>
+              <DialogDescription className="sr-only">{t('runtime.sqlTool.title')}</DialogDescription>
             </div>
-
-            {/* Toolbar */}
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="default"
-                disabled={executeMutation.isPending}
-                onClick={handleRun}
-                className="h-7 gap-1.5 px-3 text-xs font-medium"
-              >
-                {executeMutation.isPending ? (
-                  <Spinner className="size-3.5" />
-                ) : (
-                  <Play className="size-3.5 fill-current" />
-                )}
-                <span>{t('runtime.sqlTool.run')}</span>
-                <span className="text-3xs opacity-80 hidden sm:inline">(Ctrl+Enter)</span>
-              </Button>
-
-              {/* History Dropdown */}
-              <DropdownMenu>
-                <SimpleTooltip content={t('runtime.sqlTool.history')}>
-                  <DropdownMenuTrigger asChild>
-                    <Button type="button" variant="outline" size="sm" className="h-7 px-2">
-                      <History className="size-3.5" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </SimpleTooltip>
-                <DropdownMenuContent align="end" className="w-80 max-h-72 overflow-y-auto">
-                  {history.length === 0 ? (
-                    <div className="p-3 text-center text-xs text-muted-foreground italic">
-                      {t('runtime.sqlTool.noHistory')}
-                    </div>
-                  ) : (
-                    <>
-                      {history.map((item, idx) => (
-                        <DropdownMenuItem
-                          key={idx}
-                          onClick={() => handleSelectHistory(item)}
-                          className="font-mono text-2xs truncate"
-                          title={item}
-                        >
-                          <span className="truncate">{item.replace(/\s+/g, ' ')}</span>
-                        </DropdownMenuItem>
-                      ))}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={handleClearHistory}
-                        className="text-destructive focus:text-destructive text-2xs"
-                      >
-                        <Trash2 className="size-3 mr-2" />
-                        {t('runtime.sqlTool.clearHistory')}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-
-              {/* Max Rows Select */}
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span className="text-2xs hidden sm:inline">{t('runtime.sqlTool.maxRows')}:</span>
-                <Select
-                  value={String(maxRows)}
-                  onValueChange={(val) => setMaxRows(Number(val))}
-                >
-                  <SelectTrigger className="h-7 w-20 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="100">100</SelectItem>
-                    <SelectItem value="500">500</SelectItem>
-                    <SelectItem value="1000">1000</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Fullscreen Toggle */}
+            <div className="flex shrink-0 items-center gap-1">
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                onClick={() => setIsFullscreen((prev) => !prev)}
-                className="size-7"
+                size="icon-sm"
+                aria-label={t('runtime.sqlTool.minimize')}
+                onClick={() => setIsMinimized((value) => !value)}
               >
-                {isFullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+                <Minus className="size-4" />
               </Button>
-
-              {/* Close Button */}
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                onClick={onClose}
-                className="size-7"
+                size="icon-sm"
+                aria-label={t('runtime.fullscreen')}
+                onClick={() => {
+                  setIsFullscreen((value) => !value)
+                  setIsMinimized(false)
+                }}
               >
+                {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+              </Button>
+              <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('common.close')}>
                 <X className="size-4" />
               </Button>
             </div>
           </DialogHeader>
+          <div className={cn('flex min-h-0 flex-1 flex-col', isMinimized && 'hidden')}>
+            <RuntimeQueryToolbar
+              running={executeMutation.isPending}
+              maxRows={maxRows}
+              history={history}
+              onRun={handleRun}
+              onMaxRowsChange={setMaxRows}
+              onSelectHistory={handleSelectHistory}
+              onClearHistory={handleClearHistory}
+            />
+            {/* Main Area: Split Editor (top) & Results (bottom) */}
+            <div className="flex min-h-0 flex-1 flex-col gap-4 px-3 pb-4 sm:px-6 sm:pb-6">
+              {/* Editor Area (~45% height) */}
+              <div className="relative h-[38%] min-h-[160px] shrink-0 overflow-hidden rounded-lg border border-border bg-muted/10">
+                <Suspense
+                  fallback={
+                    <Textarea
+                      aria-label={t('runtime.sqlTool.title')}
+                      value={sql}
+                      onChange={(event) => setSql(event.target.value)}
+                      onKeyDown={(event) => {
+                        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                          event.preventDefault()
+                          handleRun()
+                        }
+                      }}
+                      className="h-full resize-none border-0 font-mono text-sm"
+                    />
+                  }
+                >
+                  <Editor
+                    height="100%"
+                    width="100%"
+                    language="sql"
+                    value={sql}
+                    theme={editorTheme}
+                    onChange={(val) => setSql(val ?? '')}
+                    onMount={handleEditorMount}
+                    options={{
+                      minimap: { enabled: false },
+                      lineNumbers: 'on',
+                      fontSize: 13,
+                      tabSize: 2,
+                      automaticLayout: true,
+                      scrollBeyondLastLine: false,
+                      suggestOnTriggerCharacters: true,
+                      quickSuggestions: true,
+                    }}
+                  />
+                </Suspense>
+              </div>
 
-          {/* Main Area: Split Editor (top) & Results (bottom) */}
-          <div className="flex-1 flex flex-col min-h-0">
-            {/* Editor Area (~45% height) */}
-            <div className="h-[45%] min-h-[160px] relative border-b border-border">
-              <Suspense
-                fallback={
-                  <div className="flex h-full w-full items-center justify-center gap-2 bg-muted/20 text-xs text-muted-foreground">
-                    <Spinner className="size-4" />
-                    <span>{t('runtime.sqlTool.loadingEditor')}</span>
-                  </div>
-                }
-              >
-                <Editor
-                  height="100%"
-                  width="100%"
-                  language="sql"
-                  value={sql}
-                  theme={editorTheme}
-                  onChange={(val) => setSql(val ?? '')}
-                  onMount={handleEditorMount}
-                  options={{
-                    minimap: { enabled: false },
-                    lineNumbers: 'on',
-                    fontSize: 13,
-                    tabSize: 2,
-                    automaticLayout: true,
-                    scrollBeyondLastLine: false,
-                    suggestOnTriggerCharacters: true,
-                    quickSuggestions: true,
-                  }}
-                />
-              </Suspense>
-            </div>
-
-            {/* Results Area (~55% height) */}
-            <div className="flex-1 min-h-0">
-              <RuntimeQueryResults response={queryResponse} error={queryError} />
+              {/* Results Area (~55% height) */}
+              <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-border">
+                <RuntimeQueryResults response={queryResponse} error={queryError} />
+              </div>
             </div>
           </div>
         </DialogContent>
@@ -462,9 +370,7 @@ export function RuntimeQueryToolDialog({
               {t('runtime.sqlTool.dangerousWarningDesc')}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="max-h-32 overflow-auto rounded bg-muted/60 p-2 font-mono text-2xs">
-            {confirmDangerousSql}
-          </div>
+          <div className="max-h-32 overflow-auto rounded bg-muted/60 p-2 font-mono text-2xs">{confirmDangerousSql}</div>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction

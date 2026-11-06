@@ -4908,6 +4908,7 @@ export const en: TranslationResource = {
       },
     },
     sqlTool: {
+      minimize: 'Minimize window',
       title: 'Query Tool — runtime.db',
       run: 'Run',
       running: 'Running…',

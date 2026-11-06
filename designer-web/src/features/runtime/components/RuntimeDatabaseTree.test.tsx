@@ -24,7 +24,7 @@ const sampleSchemaTables: RuntimeSchemaTable[] = [
 ]
 
 describe('RuntimeDatabaseTree', () => {
-  it('renders root runtime.db, tables group and table names', () => {
+  it('renders tables without repeating the database file summary', () => {
     renderWithProviders(
       <RuntimeDatabaseTree
         projectId="p1"
@@ -38,7 +38,7 @@ describe('RuntimeDatabaseTree', () => {
       />,
     )
 
-    expect(screen.getByText('runtime.db')).toBeInTheDocument()
+    expect(screen.queryByText('runtime.db')).not.toBeInTheDocument()
     expect(screen.getByText('Bảng (2)')).toBeInTheDocument()
     expect(screen.getByText('users')).toBeInTheDocument()
     expect(screen.getByText('logs')).toBeInTheDocument()

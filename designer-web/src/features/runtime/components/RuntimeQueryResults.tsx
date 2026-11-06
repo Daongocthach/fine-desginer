@@ -1,16 +1,9 @@
 import { useState } from 'react'
-import { AlertCircle, CheckCircle2, Clock, Download, FileText, Table as TableIcon } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Clock, Download, Info, Table as TableIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/common/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { saveBlob } from '@/features/projects/utils/release.utils'
 import type { RuntimeSqlResponseDto, RuntimeSqlResultDto } from '../types/runtime.types'
@@ -40,7 +33,7 @@ export function RuntimeQueryResults({ response, error }: RuntimeQueryResultsProp
 
   if (error) {
     return (
-      <div className="flex flex-col h-full bg-background border-t border-border">
+      <div className="flex h-full min-h-0 flex-col bg-background">
         <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-3 py-1.5 text-xs font-medium text-destructive">
           <AlertCircle className="size-4 shrink-0" />
           <span>{t('runtime.sqlTool.messages')}</span>
@@ -71,42 +64,44 @@ export function RuntimeQueryResults({ response, error }: RuntimeQueryResultsProp
   const currentResult = resultsWithRows[currentResultIndex]
 
   return (
-    <div className="flex flex-col h-full bg-background border-t border-border">
+    <div className="flex h-full min-h-0 flex-col bg-background">
       {/* Tabs Bar */}
-      <div className="flex items-center justify-between border-b border-border bg-muted/40 px-2 text-xs">
-        <div className="flex items-center gap-1 overflow-x-auto py-1">
+      <div className="flex items-center justify-between border-b border-border bg-background px-3 text-sm">
+        <div className="flex items-center gap-2 overflow-x-auto py-2">
           {resultsWithRows.map((res, i) => {
             const tabId = `result-${i}`
             const isActive = activeTab === tabId || (activeTab === 'result-0' && i === 0)
             return (
-              <Button
-                key={res.index}
-                type="button"
-                variant={isActive ? 'secondary' : 'ghost'}
-                size="sm"
-                onClick={() => setActiveTab(tabId)}
-                className="h-7 gap-1.5 px-2.5 text-xs font-normal"
-              >
-                <TableIcon className="size-3.5 text-primary" />
-                <span>{t('runtime.sqlTool.resultTab', { index: i + 1 })}</span>
-                <span className="text-2xs text-muted-foreground tabular-nums">({res.rows.length})</span>
-                {res.truncated && (
-                  <Badge variant="warning" className="h-4 px-1 text-3xs font-normal">
-                    {t('runtime.sqlTool.truncatedBadge')}
-                  </Badge>
-                )}
-              </Button>
+              <div key={res.index} className={isActive ? 'border-b-2 border-primary' : 'border-b-2 border-transparent'}>
+                <Button
+                  aria-pressed={isActive}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setActiveTab(tabId)}
+                  className="h-10 gap-2 px-3 text-sm font-semibold"
+                >
+                  <TableIcon className="size-3.5 text-primary" />
+                  <span>{t('runtime.sqlTool.resultTab', { index: i + 1 })}</span>
+                  <span className="text-2xs text-muted-foreground tabular-nums">({res.rows.length})</span>
+                  {res.truncated && (
+                    <Badge variant="warning" className="h-4 px-1 text-3xs font-normal">
+                      {t('runtime.sqlTool.truncatedBadge')}
+                    </Badge>
+                  )}
+                </Button>
+              </div>
             )
           })}
 
           <Button
             type="button"
-            variant={activeTab === 'messages' || resultsWithRows.length === 0 ? 'secondary' : 'ghost'}
+            variant="ghost"
             size="sm"
             onClick={() => setActiveTab('messages')}
-            className="h-7 gap-1.5 px-2.5 text-xs font-normal"
+            className="h-10 gap-2 px-3 text-sm font-semibold"
           >
-            <FileText className="size-3.5" />
+            <Info className="size-3.5" />
             <span>{t('runtime.sqlTool.messages')}</span>
             <Badge variant="outline" className="h-4 px-1 text-3xs tabular-nums">
               {response.durationMs}ms
@@ -117,10 +112,10 @@ export function RuntimeQueryResults({ response, error }: RuntimeQueryResultsProp
         {currentResult && (
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={() => handleDownloadCsv(currentResult)}
-            className="h-7 gap-1.5 text-2xs"
+            className="h-9 shrink-0 gap-2 text-sm"
           >
             <Download className="size-3" />
             <span>{t('runtime.sqlTool.downloadCsv')}</span>
@@ -129,15 +124,15 @@ export function RuntimeQueryResults({ response, error }: RuntimeQueryResultsProp
       </div>
 
       {/* Tab Contents */}
-      <div className="flex-1 overflow-auto">
+      <div className="min-h-0 flex-1 overflow-auto p-3 pt-0">
         {activeTab !== 'messages' && currentResult ? (
-          <div className="flex flex-col min-w-full">
+          <div className="flex min-w-full flex-col overflow-hidden rounded-lg border border-border">
             {currentResult.truncated && (
               <div className="sticky top-0 z-20 border-b border-warning/30 bg-warning/10 px-3 py-1 text-2xs text-warning">
                 {t('runtime.sqlTool.truncated', { count: currentResult.rows.length })}
               </div>
             )}
-            <Table className="text-left font-mono text-xs">
+            <Table className="text-left text-sm">
               <TableHeader className="sticky top-0 z-10 bg-muted/80 backdrop-blur-xs">
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="h-auto w-10 border-r border-border/50 px-2 py-1.5 text-center text-3xs font-semibold text-muted-foreground">
@@ -146,7 +141,7 @@ export function RuntimeQueryResults({ response, error }: RuntimeQueryResultsProp
                   {currentResult.columns.map((col, colIdx) => (
                     <TableHead
                       key={`${colIdx}-${col}`}
-                      className="h-auto whitespace-nowrap border-r border-border/50 px-3 py-1.5 font-semibold text-foreground"
+                      className="h-10 whitespace-nowrap border-r border-border/50 px-4 py-2 text-xs font-semibold uppercase text-foreground"
                     >
                       {col}
                     </TableHead>
@@ -172,7 +167,7 @@ export function RuntimeQueryResults({ response, error }: RuntimeQueryResultsProp
                       {row.map((cell, cellIdx) => {
                         const { isNull, text } = formatSqlCell(cell)
                         return (
-                          <TableCell key={cellIdx} className="max-w-xs border-r border-border/40 px-3 py-1">
+                          <TableCell key={cellIdx} className="max-w-xs border-r border-border/40 px-4 py-2.5">
                             {isNull ? (
                               <span className="select-none italic text-muted-foreground/60">NULL</span>
                             ) : (
@@ -216,15 +211,11 @@ export function RuntimeQueryResults({ response, error }: RuntimeQueryResultsProp
                   </pre>
 
                   <div className="flex flex-wrap items-center gap-3 text-2xs text-muted-foreground pt-1">
-                    {res.changes !== null && (
-                      <span>{t('runtime.sqlTool.changes', { count: res.changes })}</span>
-                    )}
+                    {res.changes !== null && <span>{t('runtime.sqlTool.changes', { count: res.changes })}</span>}
                     {res.lastInsertRowid !== null && (
                       <span>{t('runtime.sqlTool.lastInsertId', { id: res.lastInsertRowid })}</span>
                     )}
-                    {res.columns.length > 0 && (
-                      <span>{t('runtime.sqlTool.rowCount', { count: res.rows.length })}</span>
-                    )}
+                    {res.columns.length > 0 && <span>{t('runtime.sqlTool.rowCount', { count: res.rows.length })}</span>}
                   </div>
                 </div>
               ))}
