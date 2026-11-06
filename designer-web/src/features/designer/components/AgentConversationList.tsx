@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MessageSquare, Plus, Trash2 } from 'lucide-react'
+import { MessageSquare, Trash2 } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,7 +30,6 @@ interface AgentConversationListProps {
   canEdit: boolean
   deleting: boolean
   onSelect: (conversationId: string) => void
-  onNew: () => void
   onDelete: (conversationId: string) => Promise<void>
 }
 
@@ -46,7 +45,6 @@ export function AgentConversationList({
   canEdit,
   deleting,
   onSelect,
-  onNew,
   onDelete,
 }: AgentConversationListProps) {
   const { t, i18n } = useTranslation()
@@ -55,16 +53,7 @@ export function AgentConversationList({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <h3 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {t('designer.agent.conversations.history')}
-        </h3>
-        <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-3xs" onClick={onNew}>
-          <Plus size={12} aria-hidden="true" /> {t('designer.agent.conversations.newChat')}
-        </Button>
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-3">
         {loading ? (
           <p role="status" className="flex items-center gap-2 px-2 py-4 text-xs text-muted-foreground">
             <Spinner className="size-3.5" /> {t('designer.agent.loading')}

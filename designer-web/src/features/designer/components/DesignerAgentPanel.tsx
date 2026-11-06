@@ -608,7 +608,6 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
           canEdit={canEdit}
           deleting={deleteConversation.isPending}
           onSelect={selectConversation}
-          onNew={() => selectConversation(null)}
           onDelete={removeConversation}
         />
       ) : (
