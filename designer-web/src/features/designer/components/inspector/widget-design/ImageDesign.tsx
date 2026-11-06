@@ -10,6 +10,7 @@ import { cn } from '@/utils/cn'
 import { configString, readImageStates } from '../../../utils/inspector.utils'
 import { PRESET_IMAGES } from '../../../constants/preset-images.constants'
 import { useImageUpload } from '../../../hooks/useImageUpload'
+import { FillField } from '../FigmaDesignSections'
 import { ImageStateListEditor } from '../ImageStateListEditor'
 import { InlineTagBinding } from '../InlineTagBinding'
 import { SegmentedControl, SelectControl, TextControl } from '../InspectorControls'
@@ -77,6 +78,7 @@ export function ImageDesign({ widget, widgets, onConfigChange, onChange, onImage
           ]}
           onChange={(objectFit) => onConfigChange({ objectFit })}
         />
+        <FillField widget={widget} onConfigChange={onConfigChange} />
       </Section>
 
       <Section flat id="states" title={t('designer.inspector.groups.imageStates')}>

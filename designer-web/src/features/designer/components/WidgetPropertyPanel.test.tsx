@@ -227,6 +227,7 @@ describe('WidgetPropertyPanel — Design', () => {
     renderPanel('design', makeWidget({ type: 'IMAGE', config: {} }))
     expect(groupNames()).toEqual(['Hình ảnh', 'Ảnh theo trạng thái', 'Kích thước & vị trí'])
     expect(blockNames()).toEqual([])
+    expect(screen.getByLabelText('Màu nền')).toBeInTheDocument()
   })
 
   it('edits the options of a select inline', () => {
