@@ -36,7 +36,7 @@ exports[`widget type snapshots > renders IMAGE 1`] = `"<div class="hmi-theme h-f
 
 exports[`widget type snapshots > renders IMAGE_STATES 1`] = `"<div class="hmi-theme h-full w-full" style="overflow: hidden;"><div class="widget-placeholder flex h-full w-full items-center justify-center">Hình ảnh</div></div>"`;
 
-exports[`widget type snapshots > renders INPUT 1`] = `"<div class="hmi-theme h-full w-full" style="overflow: hidden;"><label class="flex h-full w-full flex-col justify-center gap-1 text-xs text-hmi-text-secondary"><input readonly="" placeholder="Enter value" class="h-full min-h-9 w-full rounded-md border border-hmi-border bg-hmi-surface px-3 text-sm text-hmi-text outline-hidden" value=""></label></div>"`;
+exports[`widget type snapshots > renders INPUT 1`] = `"<div class="hmi-theme h-full w-full" style="overflow: hidden;"><label class="flex h-full w-full flex-col justify-center gap-1 text-xs text-hmi-text-secondary"><input readonly="" placeholder="Enter value" class="h-full min-h-9 w-full rounded-md border border-hmi-border bg-hmi-surface px-3 text-sm text-hmi-text outline-hidden" type="text" value=""></label></div>"`;
 
 exports[`widget type snapshots > renders INPUT_NUMBER 1`] = `"<div class="hmi-theme h-full w-full" style="overflow: hidden;"><div class="flex h-full w-full items-center overflow-hidden rounded-lg border border-hmi-border bg-hmi-surface"><input readonly="" placeholder="" class="min-w-0 flex-1 bg-transparent px-3 text-right font-mono outline-hidden text-hmi-text " value="50"><span class="border-l border-hmi-border-subtle px-2 text-xs text-hmi-text-muted ">%</span></div></div>"`;
 

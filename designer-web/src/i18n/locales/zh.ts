@@ -4281,7 +4281,7 @@ export const zh: TranslationResource = {
         '<strong>函数结构：</strong>声明 <code>export function myHandler(ctx)</code> 或 <code>export async function myHandler(ctx)</code>。',
       api: '<strong>ctx 提供的 API：</strong><api>ctx.values</api>（控件绑定的值）、<api>ctx.args</api>（动作参数）、<api>ctx.event</api>（事件）、<api>ctx.readTag(id)</api> / <api>await ctx.writeTag(id, 值)</api>（仅限动作中声明的变量；用变量旁的按钮复制 id）、<api>await ctx.getVar(名称)</api> / <api>ctx.setVar(名称, 值)</api>（内部变量）、<api>await ctx.login(user, pass)</api>（运行环境账户验证）、<api>ctx.navigate(screenId)</api>、<api>ctx.openPopup(id)</api>、<api>ctx.log(...)</api>。',
       widgets:
-        "<strong>控制控件：</strong><api>ctx.widget('泵 1')</api> 按名称或 id（留空 = 调用的控件），提供 <api>.show()</api>、<api>.hide()</api>、<api>.enable()</api>、<api>.disable()</api>、<api>.setText(文本)</api>、<api>.set({ background: '#e11', blink: true, moveX: 20 })</api> 和 <api>.reset()</api>。脚本设置的值优先于绑定，直到 reset 或画面关闭。",
+        "<strong>控制控件：</strong><api>ctx.widget('泵 1')</api> 按名称或 id（留空 = 调用的控件），提供 <api>await .value()</api>（读取当前值包括草稿或已提交值）、<api>.set({ value: '' })</api>（重置本地值）、<api>.show()</api>、<api>.hide()</api>、<api>.enable()</api>、<api>.disable()</api>、<api>.setText(文本)</api>、<api>.set({ background: '#e11', blink: true, moveX: 20 })</api> 和 <api>.reset()</api>。脚本设置的值优先于绑定，直到 reset 或画面关闭。",
       live: '<strong>持续运行的脚本：</strong><api>ctx.onTagChange(id, (值) =&gt; …)</api>、<api>ctx.every(ms, fn)</api>、<api>ctx.after(ms, fn)</api> 和 <api>ctx.onClose(fn)</api> 让脚本一直运行到画面关闭（用于“打开画面时”）或控件消失（用于“控件加载时”）。每个都返回取消函数。',
     },
     loadingEditor: '正在加载代码编辑器...',

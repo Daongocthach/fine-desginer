@@ -7,12 +7,6 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PrismaService } from '../src/database/prisma.service';
 import { convertLegacyScreen } from '../src/hmi-core';
-import {
-  INTERNAL_DATASOURCE_EXTERNAL_ID,
-  INTERNAL_DATASOURCE_NAME,
-  INTERNAL_TYPE,
-  variableNameKey,
-} from '../src/modules/datasources/internal/internal-variable';
 import { AssetsService } from '../src/modules/hmi/assets.service';
 import { ComponentLibraryService } from '../src/modules/hmi/component-library.service';
 import { DocumentsService } from '../src/modules/hmi/documents.service';
@@ -84,8 +78,6 @@ const label = (name: string, y: number, content: string): Spec =>
 
 function specs(
   logoAssetId: string,
-  usernameTagId: string,
-  passwordTagId: string,
   scriptAssetId: string,
 ): Spec[] {
   return [
@@ -157,27 +149,9 @@ function specs(
       },
     ),
     label('usernameLabel', 534, 'USERNAME'),
-    {
-      ...input('usernameInput', 555),
-      bindings: [
-        {
-          property: 'value',
-          tagId: usernameTagId,
-          bindingType: 'TWO_WAY',
-        },
-      ],
-    },
+    input('usernameInput', 555),
     label('passwordLabel', 615, 'PASSWORD'),
-    {
-      ...input('passwordInput', 636, { inputType: 'password' }),
-      bindings: [
-        {
-          property: 'value',
-          tagId: passwordTagId,
-          bindingType: 'TWO_WAY',
-        },
-      ],
-    },
+    input('passwordInput', 636, { inputType: 'password' }),
     {
       name: 'rememberCheckbox',
       type: 'CHECKBOX',
@@ -268,62 +242,18 @@ async function ensureLogo(
   return asset.id;
 }
 
-async function ensureInternalVariable(
-  prisma: PrismaClient,
-  projectId: string,
-  name: string,
-) {
-  const existing = await prisma.tag.findFirst({
-    where: {
-      projectId,
-      name,
-      datasource: { type: INTERNAL_TYPE },
-    },
-  });
-  if (existing) return existing;
-
-  let ds = await prisma.datasource.findFirst({
-    where: { projectId, type: INTERNAL_TYPE },
-  });
-  if (!ds) {
-    ds = await prisma.datasource.create({
-      data: {
-        projectId,
-        type: INTERNAL_TYPE,
-        name: INTERNAL_DATASOURCE_NAME,
-        externalId: INTERNAL_DATASOURCE_EXTERNAL_ID,
-        config: {},
-      },
-    });
-  }
-
-  return prisma.tag.create({
-    data: {
-      projectId,
-      datasourceId: ds.id,
-      externalId: variableNameKey(name),
-      name,
-      address: name,
-      dataType: 'STRING',
-      access: 'READ_WRITE',
-      config: {},
-    },
-  });
-}
-
 async function ensureLoginScript(
   prisma: PrismaClient,
   projectId: string,
 ): Promise<string> {
   const SCRIPT_NAME = 'login.js';
   const SCRIPT_SOURCE = `export async function login(ctx) {
-  const username = await ctx.getVar('login_username');
-  const password = await ctx.getVar('login_password');
+  const username = await ctx.widget('usernameInput').value();
+  const password = await ctx.widget('passwordInput').value();
   const user = await ctx.login(username, password);
   if (user) {
     ctx.widget('errorText').hide();
-    await ctx.setVar('login_password', '');
-    await ctx.setVar('current_user', user.displayName || user.username);
+    ctx.widget('passwordInput').set({ value: '' });
     ctx.navigate('Workshop 9');
   } else {
     ctx.widget('errorText').show();
@@ -351,7 +281,7 @@ async function ensureLoginScript(
   return created.id;
 }
 
-function ensureUsersTableAndAdmin(projectId: string) {
+async function ensureUsersTableAndAdmin(projectId: string) {
   const rootDir = process.env.RUNTIME_DATA_DIR || 'storage/runtime';
   const runtimeDir = isAbsolute(rootDir)
     ? resolve(rootDir)
@@ -376,7 +306,7 @@ function ensureUsersTableAndAdmin(projectId: string) {
       .get('admin');
     if (!existing) {
       const password = process.env.SCADA_ADMIN_PASSWORD || 'admin123';
-      const hash = hashRuntimePassword(password);
+      const hash = await hashRuntimePassword(password);
       db.prepare(
         'INSERT INTO users (username, password_hash, display_name, role, active) VALUES (?, ?, ?, ?, 1)',
       ).run('admin', hash, 'System Administrator', 'SUPER_ADMIN');
@@ -424,27 +354,11 @@ async function main() {
     },
   });
 
-  const usernameVar = await ensureInternalVariable(
-    prisma,
-    PROJECT_ID,
-    'login_username',
-  );
-  const passwordVar = await ensureInternalVariable(
-    prisma,
-    PROJECT_ID,
-    'login_password',
-  );
-  await ensureInternalVariable(prisma, PROJECT_ID, 'current_user');
   const loginScriptId = await ensureLoginScript(prisma, PROJECT_ID);
-  ensureUsersTableAndAdmin(PROJECT_ID);
+  await ensureUsersTableAndAdmin(PROJECT_ID);
 
   const logoId = await ensureLogo(prisma, assets);
-  const widgets = specs(
-    logoId,
-    usernameVar.id,
-    passwordVar.id,
-    loginScriptId,
-  ).map((spec, index) => ({
+  const widgets = specs(logoId, loginScriptId).map((spec, index) => ({
     id: randomUUID(),
     type: spec.type,
     name: spec.name,

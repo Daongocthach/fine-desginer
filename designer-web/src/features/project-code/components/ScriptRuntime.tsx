@@ -4,6 +4,7 @@ import type { EventHandler } from '@/features/event-handlers/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import type { TagWriter } from '@/features/widgets/types'
 import type { ScriptHostBridge, ScriptHostController } from '../script-host/script-host'
+import { ScreenLocalValuesContext, ScreenLocalValuesStore } from '../script-host/screen-local-values'
 import { ScreenEventRunner } from './HandlerEventRunner'
 import { ScriptHost } from './ScriptHost'
 
@@ -58,6 +59,7 @@ export function ScriptRuntime({
     latest.current = { values, writers, onNavigate, onOpenPopup, onClosePopup }
   })
   const [tagListeners] = useState(() => new Set<() => void>())
+  const localStore = useMemo(() => new ScreenLocalValuesStore(screen.id), [screen.id])
   const bridge = useMemo<ScriptHostBridge>(
     () => ({
       readTags: (tagIds) =>
@@ -69,6 +71,8 @@ export function ScriptRuntime({
         latest.current.writers ? latest.current.writers.setVar(name, value) : Promise.reject(new Error('—')),
       login: (username, password) =>
         latest.current.writers?.login ? latest.current.writers.login(username, password) : Promise.resolve(null),
+      getWidgetValue: (target) => localStore.getValue(target),
+      setWidgetValue: (target, value) => localStore.setValue(target, value),
       navigate: (screenId) => latest.current.onNavigate?.(screenId),
       openPopup: (id) => latest.current.onOpenPopup?.(id),
       closePopup: () => latest.current.onClosePopup?.(),
@@ -77,7 +81,7 @@ export function ScriptRuntime({
         return () => tagListeners.delete(listener)
       },
     }),
-    [tagListeners],
+    [localStore, tagListeners],
   )
   // Long-running scripts (ctx.onTagChange) get new values; runs after `latest` holds them.
   useEffect(() => {
@@ -97,16 +101,18 @@ export function ScriptRuntime({
       showErrors={showErrors}
       onReady={onScreenHost}
     >
-      {screenHandlers.length > 0 && (
-        <ScreenEventRunner
-          key={screen.id}
-          projectId={projectId}
-          handlers={screenHandlers}
-          screenName={screen.name}
-          {...callbacks}
-        />
-      )}
-      {children}
+      <ScreenLocalValuesContext.Provider value={localStore}>
+        {screenHandlers.length > 0 && (
+          <ScreenEventRunner
+            key={screen.id}
+            projectId={projectId}
+            handlers={screenHandlers}
+            screenName={screen.name}
+            {...callbacks}
+          />
+        )}
+        {children}
+      </ScreenLocalValuesContext.Provider>
     </ScriptHost>
   )
 }

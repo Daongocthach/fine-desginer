@@ -276,4 +276,42 @@ describe('Runtime controls interaction and writing', () => {
     unmount()
     expect(onValueChange).toHaveBeenLastCalledWith(false)
   })
+
+  it('INPUT: without binding in runtime is editable, updates draft and stores value locally', async () => {
+    const { ScreenLocalValuesContext, ScreenLocalValuesStore } = await import(
+      '@/features/project-code/script-host/screen-local-values'
+    )
+    const store = new ScreenLocalValuesStore()
+    const widget = {
+      id: 'input-pwd',
+      name: 'passwordInput',
+      type: 'INPUT',
+      config: { label: 'Password', inputType: 'password' },
+    } as unknown as DesignerWidget
+
+    render(
+      <ScreenLocalValuesContext.Provider value={store}>
+        <InputWidget widget={widget} runtime />
+      </ScreenLocalValuesContext.Provider>,
+    )
+
+    const inputEl = screen.getByLabelText('Password') as HTMLInputElement
+    expect(inputEl.type).toBe('password')
+    expect(inputEl.readOnly).toBe(false)
+
+    // Typing sets draft in input and in store
+    fireEvent.change(inputEl, { target: { value: 'secretPass123' } })
+    expect(inputEl.value).toBe('secretPass123')
+    expect(store.getValue('passwordInput')).toBe('secretPass123')
+    expect(store.getValue('input-pwd')).toBe('secretPass123')
+
+    // Blur commits to local store
+    fireEvent.blur(inputEl)
+    expect(store.getLocalValue('input-pwd')).toBe('secretPass123')
+
+    // External reset (like ctx.widget().set({ value: '' })) clears draft and local value
+    store.setValue('passwordInput', '')
+    expect(store.getValue('passwordInput')).toBe('')
+    await vi.waitFor(() => expect(inputEl.value).toBe(''))
+  })
 })

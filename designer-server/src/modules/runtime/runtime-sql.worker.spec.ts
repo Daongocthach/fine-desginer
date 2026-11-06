@@ -46,8 +46,8 @@ describe('runtime SQL worker Node 22 compatibility', () => {
         const row = reply.response.results[0].rows[0];
         const hash = row[0] as string;
         expect(hash).toMatch(/^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$/i);
-        expect(verifyRuntimePassword('admin123', hash)).toBe(true);
-        expect(verifyRuntimePassword('wrong', hash)).toBe(false);
+        expect(await verifyRuntimePassword('admin123', hash)).toBe(true);
+        expect(await verifyRuntimePassword('wrong', hash)).toBe(false);
         expect(row[1]).toBeNull();
       }
     } finally {

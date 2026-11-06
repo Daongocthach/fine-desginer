@@ -22,7 +22,7 @@ export const SCRIPT_HOST_CHANNEL = 'fine-script'
  * `reply {replyId, value, error}`, `tags {callId, tags}` (changed values of
  * a session), `end {callId}` (its widget is gone), `close` (screen closes),
  * `ping`. Out: `ready`, `result {callId, error, durationMs, keep}`,
- * `call {callId, replyId, op, args}` (writeTag, getVar, setVar),
+ * `call {callId, replyId, op, args}` (writeTag, getVar, setVar, login, widgetValue),
  * `notify {callId, op, args}` (navigate, openPopup, closePopup, setText,
  * widget, log), `error {callId, error}` (a listener failed), `ended {callId}`,
  * `closed`, `pong` and `log {level, args}` (console of the frame).
@@ -113,6 +113,7 @@ export function scriptHostDocument(): string {
         disable: () => set({ disabled: true }),
         setText: (text) => set({ text: String(text).slice(0, 10000) }),
         reset: () => notify('widget', [name, null]),
+        value: () => call(callId, 'widgetValue', [name]),
       });
     };
     // \`ctx.widget\` is also the calling widget (\`ctx.widget.id\`, \`ctx.widget.name\`), as before.

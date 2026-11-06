@@ -70,28 +70,39 @@ web-import nhận `password`.
 
 ## Ví dụ màn Login
 
-1. **Cách đọc giá trị người dùng gõ vào INPUT:**
-   - Ô nhập liệu `usernameInput` và `passwordInput` (với `inputType: 'password'`) được gắn binding hai chiều (`TWO_WAY`) tới 2 biến nội bộ của dự án (ví dụ `login_username`, `login_password`).
-   - Khi người dùng nhập text và blur hoặc nhấn Enter, widget tự động cập nhật giá trị vào biến nội bộ tương ứng.
-   - Script chạy khi bấm nút Sign In đọc giá trị thông qua `await ctx.getVar('login_username')` và `await ctx.getVar('login_password')`.
+### 1. Vì sao KHÔNG dùng biến nội bộ cho mật khẩu và phiên người dùng
 
-2. **Mẫu script nút Sign In:**
-   ```js
-   export async function login(ctx) {
-     const username = await ctx.getVar('login_username');
-     const password = await ctx.getVar('login_password');
-     const user = await ctx.login(username, password);
-     if (user) {
-       ctx.widget('errorText').hide();
-       await ctx.setVar('login_password', '');
-       await ctx.setVar('current_user', user.displayName || user.username);
-       ctx.navigate('Workshop 9');
-     } else {
-       ctx.widget('errorText').show();
-     }
-   }
-   ```
+- **Bảo mật và cô lập client:** Biến nội bộ (`InternalVariableValue`) lưu trên server trong bảng `internal_variable_values` và **dùng chung cho mọi client runtime**.
+- Nếu lưu mật khẩu qua biến nội bộ, bất kỳ client nào kết nối tới runtime công khai cũng có thể đọc được bằng `ctx.getVar('login_password')`.
+- Hai người đăng nhập cùng lúc sẽ ghi đè biến của nhau gây lỗi race condition.
+- Biến `current_user` nếu lưu qua biến nội bộ cũng bị chia sẻ chung toàn hệ thống (một người đăng nhập thì tất cả các client/máy trạm khác đều đổi sang tên người đó).
+- **Giải pháp:** Sử dụng **giá trị cục bộ trên client** của màn hình (`ScreenLocalValuesStore`), hoàn toàn không gửi mật khẩu vào hệ thống tag/biến server.
 
-3. **Thông báo lỗi:**
-   - Widget `TEXT` tên `errorText` (màu đỏ `#ef4444`, nội dung "Sai tài khoản hoặc mật khẩu") được đặt `visible: false` mặc định dưới form.
-   - Khi đăng nhập sai, script gọi `ctx.widget('errorText').show()` để hiển thị thông báo. Khi đăng nhập đúng, gọi `ctx.widget('errorText').hide()`.
+### 2. Cách đọc và ghi giá trị INPUT cục bộ
+
+- Ô nhập liệu `usernameInput` và `passwordInput` (với `inputType: 'password'`) **không cần binding** tới bất kỳ tag hay biến nội bộ nào.
+- Ở Runtime và Preview, `INPUT` không có binding vẫn cho phép gõ bình thường và lưu giá trị vào state cục bộ của màn hình hiện tại (theo `widget.id`, mất khi chuyển màn hình). Trên canvas Designer giữ nguyên chế độ read-only.
+- Script đọc giá trị thông qua `await ctx.widget('usernameInput').value()` và `await ctx.widget('passwordInput').value()`. Hàm `.value()` đọc cả draft đang gõ dở (chưa blur commit) lẫn giá trị đã commit.
+- Để xóa mật khẩu sau khi đăng nhập thành công: `ctx.widget('passwordInput').set({ value: '' })` đặt lại giá trị cục bộ và xóa draft.
+
+### 3. Mẫu script nút Sign In
+
+```js
+export async function login(ctx) {
+  const username = await ctx.widget('usernameInput').value();
+  const password = await ctx.widget('passwordInput').value();
+  const user = await ctx.login(username, password);
+  if (user) {
+    ctx.widget('errorText').hide();
+    ctx.widget('passwordInput').set({ value: '' });
+    ctx.navigate('Workshop 9');
+  } else {
+    ctx.widget('errorText').show();
+  }
+}
+```
+
+### 4. Thông báo lỗi
+
+- Widget `TEXT` tên `errorText` (màu đỏ `#ef4444`, nội dung "Sai tài khoản hoặc mật khẩu") được đặt `visible: false` mặc định dưới form.
+- Khi đăng nhập sai, script gọi `ctx.widget('errorText').show()` để hiển thị thông báo. Khi đăng nhập đúng, gọi `ctx.widget('errorText').hide()`.

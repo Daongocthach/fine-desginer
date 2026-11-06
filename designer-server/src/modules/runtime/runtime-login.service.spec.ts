@@ -76,7 +76,7 @@ describe('RuntimeLoginService', () => {
 
   it('succeeds with correct password and trims username', async () => {
     setupUsersTable();
-    const hash = hashRuntimePassword('admin123');
+    const hash = await hashRuntimePassword('admin123');
     db.prepare(
       'INSERT INTO users (username, password_hash, display_name, role, active) VALUES (?, ?, ?, ?, ?)',
     ).run('admin', hash, 'Admin User', 'SUPER_ADMIN', 1);
@@ -107,7 +107,7 @@ describe('RuntimeLoginService', () => {
 
   it('fails with wrong password', async () => {
     setupUsersTable();
-    const hash = hashRuntimePassword('admin123');
+    const hash = await hashRuntimePassword('admin123');
     db.prepare(
       'INSERT INTO users (username, password_hash, display_name, role, active) VALUES (?, ?, ?, ?, ?)',
     ).run('admin', hash, 'Admin User', 'SUPER_ADMIN', 1);
@@ -150,7 +150,7 @@ describe('RuntimeLoginService', () => {
 
   it('fails when user is inactive (active = 0)', async () => {
     setupUsersTable();
-    const hash = hashRuntimePassword('admin123');
+    const hash = await hashRuntimePassword('admin123');
     db.prepare(
       'INSERT INTO users (username, password_hash, display_name, role, active) VALUES (?, ?, ?, ?, ?)',
     ).run('blocked_user', hash, 'Blocked User', 'OPERATOR', 0);
@@ -248,7 +248,7 @@ describe('RuntimeLoginService', () => {
 
   it('verifies that preview login succeeds without requiring active publication', async () => {
     setupUsersTable();
-    const hash = hashRuntimePassword('preview123');
+    const hash = await hashRuntimePassword('preview123');
     db.prepare(
       'INSERT INTO users (username, password_hash, display_name, role, active) VALUES (?, ?, ?, ?, ?)',
     ).run('operator', hash, 'Plant Operator', 'OPERATOR', 1);

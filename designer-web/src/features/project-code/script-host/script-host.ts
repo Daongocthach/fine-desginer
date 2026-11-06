@@ -29,6 +29,8 @@ export interface ScriptHostBridge {
     username: string,
     password: string,
   ): Promise<{ username: string; displayName: string | null; role: string | null } | null>
+  getWidgetValue?(target: string): Promise<unknown> | unknown
+  setWidgetValue?(target: string, value: unknown): void
   navigate(screenId: string): void
   openPopup(popupId: string): void
   closePopup(): void
@@ -466,7 +468,12 @@ export class ScriptHostController {
       const target = op === 'widget' && typeof args[0] === 'string' && args[0] ? args[0] : request.widget?.id
       const props =
         op === 'setText' ? { text: String(args[0] ?? '') } : args[1] === null ? null : allowedWidgetProps(args[1])
-      if (target) this.widgets.set(withWidgetProps(this.widgets.get(), target, props))
+      if (target) {
+        this.widgets.set(withWidgetProps(this.widgets.get(), target, props))
+        if (props && 'value' in props && bridge?.setWidgetValue) {
+          bridge.setWidgetValue(target, props.value)
+        }
+      }
       if (mock)
         this.log({ level: 'command', text: `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`, ...origin })
       return
@@ -487,7 +494,9 @@ export class ScriptHostController {
     const command =
       op === 'login'
         ? `login(${JSON.stringify(args[0])}, "••••")`
-        : `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`
+        : op === 'widgetValue'
+          ? `widget(${JSON.stringify(args[0] || request.widget?.id || '')}).value()`
+          : `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`
     // Live runs only write the tags the action declares.
     if (this.options.mode === 'live' && op === 'writeTag' && !(request.writeTagIds ?? []).includes(String(args[0]))) {
       reply(undefined, this.messages.writeNotAllowed(String(args[0])))
@@ -506,7 +515,7 @@ export class ScriptHostController {
       }
       // Test run: nothing is written, the command is recorded.
       this.log({ level: 'command', text: command, ...origin })
-      if (this.options.mode === 'mock') reply(op === 'getVar' ? null : undefined)
+      if (this.options.mode === 'mock') reply(op === 'getVar' || op === 'widgetValue' ? null : undefined)
       else reply(undefined, this.messages.unavailable)
       return
     }
@@ -519,6 +528,11 @@ export class ScriptHostController {
       } else if (op === 'login') {
         const user = bridge.login ? await bridge.login(String(args[0]), String(args[1])) : null
         reply(user)
+        return
+      } else if (op === 'widgetValue') {
+        const target = (typeof args[0] === 'string' && args[0]) || (request.widget?.id ?? '')
+        const val = bridge.getWidgetValue ? await bridge.getWidgetValue(target) : null
+        reply(val)
         return
       } else throw new Error(this.messages.unavailable)
       reply()

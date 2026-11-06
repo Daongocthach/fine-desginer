@@ -309,6 +309,58 @@ describe('ScriptHostController', () => {
     host.dispose()
   })
 
+  it('ctx.widget.value reads widget value through bridge and supports setWidgetValue', async () => {
+    const setWidgetValue = vi.fn()
+    const { host, posted, ready, fromFrame } = createHost({
+      bridge: {
+        getWidgetValue: vi.fn((target) => (target === 'passwordInput' ? 'secret123' : null)),
+        setWidgetValue,
+      },
+    })
+    const run = host.run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' } })
+    ready()
+    const { callId } = posted.find((message) => message.type === 'run')!
+    fromFrame({ type: 'call', callId, replyId: 201, op: 'widgetValue', args: ['passwordInput'] })
+    await vi.waitFor(() =>
+      expect(posted).toContainEqual(
+        expect.objectContaining({
+          type: 'reply',
+          replyId: 201,
+          value: 'secret123',
+        }),
+      ),
+    )
+    fromFrame({ type: 'notify', callId, op: 'widget', args: ['passwordInput', { value: '' }] })
+    expect(setWidgetValue).toHaveBeenCalledWith('passwordInput', '')
+    fromFrame({ type: 'result', callId })
+    await run
+    host.dispose()
+  })
+
+  it('returns null and records command on mock mode widgetValue', async () => {
+    const { host, posted, ready, fromFrame } = createHost({ mode: 'mock' })
+    const run = host.run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' } })
+    ready()
+    const { callId } = posted.find((message) => message.type === 'run')!
+    fromFrame({ type: 'call', callId, replyId: 202, op: 'widgetValue', args: ['usernameInput'] })
+    await vi.waitFor(() =>
+      expect(posted).toContainEqual(
+        expect.objectContaining({
+          type: 'reply',
+          replyId: 202,
+          value: null,
+        }),
+      ),
+    )
+    expect(host.console.get().at(-1)).toMatchObject({
+      level: 'command',
+      text: expect.stringContaining('widget("usernameInput").value()'),
+    })
+    fromFrame({ type: 'result', callId })
+    await run
+    host.dispose()
+  })
+
   it('returns null and logs warning on mock mode login', async () => {
     const { host, posted, ready, fromFrame } = createHost({ mode: 'mock' })
     const run = host.run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' } })

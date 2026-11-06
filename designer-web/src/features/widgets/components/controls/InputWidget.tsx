@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useWidgetLocalValue } from '@/features/project-code/script-host/screen-local-values'
 import { cn } from '@/utils/cn'
 import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../../constants/runtime-controls.constants'
 import { useControlDraft } from '../../hooks/useControlDraft'
@@ -17,16 +19,29 @@ export function InputWidget(props: WidgetComponentProps) {
   return props.widget.config.inputType === 'number' ? <NumericInput {...props} /> : <TextInput {...props} />
 }
 
-function TextInput({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
+function TextInput({ widget, value, onValueChange, writePending, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const padding = typeof config.padding === 'number' ? config.padding : undefined
   const { draft, draftRef, setDraft } = useControlDraft<string>()
-  const current = String(value ?? config.value ?? '')
+  const isRuntime = Boolean(runtime)
+  const { localValue, setLocalValue, setDraftValue, version } = useWidgetLocalValue(widget, config.value)
+
+  const prevVersionRef = useRef(version)
+  useEffect(() => {
+    if (prevVersionRef.current !== version) {
+      prevVersionRef.current = version
+      setDraft(null)
+    }
+  }, [version, setDraft])
+
+  const current = String(value ?? localValue ?? config.value ?? '')
+
   if (onValueChange) {
     const commit = (onlyWhenEdited: boolean) => {
       const next = draftRef.current
       setDraft(null)
+      setDraftValue(null)
       if (next === null || (onlyWhenEdited && next === current)) return
       void onValueChange(next)
     }
@@ -47,7 +62,10 @@ function TextInput({ widget, value, onValueChange, writePending }: WidgetCompone
           aria-busy={writePending || undefined}
           maxLength={fieldMaxLength(config)}
           placeholder={text(config.placeholder, t('widgets.fallback.enterValue'))}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            setDraft(event.target.value)
+            setDraftValue(event.target.value)
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.preventDefault()
@@ -55,6 +73,7 @@ function TextInput({ widget, value, onValueChange, writePending }: WidgetCompone
             } else if (event.key === 'Escape') {
               event.preventDefault()
               setDraft(null)
+              setDraftValue(null)
             }
           }}
           onBlur={() => commit(true)}
@@ -67,6 +86,56 @@ function TextInput({ widget, value, onValueChange, writePending }: WidgetCompone
       </label>
     )
   }
+
+  // No binding: in runtime and preview, keep value in screen-local state
+  if (isRuntime && config.disabled !== true) {
+    const commitLocal = (onlyWhenEdited: boolean) => {
+      const next = draftRef.current
+      setDraft(null)
+      setDraftValue(null)
+      if (next === null || (onlyWhenEdited && next === current)) return
+      setLocalValue(next)
+    }
+    return (
+      <label
+        className={cn(
+          'flex h-full w-full flex-col justify-center gap-1 text-xs text-hmi-text-secondary ',
+          RUNTIME_HIT_TARGET_CLASS,
+        )}
+      >
+        {config.label ? <span className="truncate">{text(config.label)}</span> : null}
+        <input
+          type={config.inputType === 'password' ? 'password' : 'text'}
+          value={draft ?? current}
+          aria-label={config.label ? undefined : controlName(widget, t('designer.palette.items.INPUT'))}
+          maxLength={fieldMaxLength(config)}
+          placeholder={text(config.placeholder, t('widgets.fallback.enterValue'))}
+          onChange={(event) => {
+            setDraft(event.target.value)
+            setDraftValue(event.target.value)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              commitLocal(false)
+            } else if (event.key === 'Escape') {
+              event.preventDefault()
+              setDraft(null)
+              setDraftValue(null)
+            }
+          }}
+          onBlur={() => commitLocal(true)}
+          className={cn(
+            'h-full min-h-9 w-full rounded-md border border-hmi-border bg-hmi-surface px-3 text-sm text-hmi-text ',
+            RUNTIME_FOCUS_CLASS,
+          )}
+          style={{ ...fieldStyle(config), paddingLeft: padding, paddingRight: padding }}
+        />
+      </label>
+    )
+  }
+
+  // Designer canvas: remains readOnly
   return (
     <label
       className={`flex h-full w-full flex-col justify-center gap-1 text-xs text-hmi-text-secondary${disabledClass(config)}`}
