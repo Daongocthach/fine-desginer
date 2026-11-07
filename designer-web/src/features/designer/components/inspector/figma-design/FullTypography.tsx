@@ -35,6 +35,8 @@ export function FullTypography({
         />
       </div>
 
+      <TextSpacingPair style={style} onConfigChange={onConfigChange} />
+
       <TextAlignRow style={style} onConfigChange={onConfigChange} hideAlign={hideAlign} />
 
       <ColorControl
@@ -65,7 +67,6 @@ export function FullTypography({
         defaultOpen={false}
       >
         {presets}
-        <TextSpacingPair style={style} onConfigChange={onConfigChange} />
 
         <div className={INSPECTOR_PAIR_CLASS}>
           <ToggleControl

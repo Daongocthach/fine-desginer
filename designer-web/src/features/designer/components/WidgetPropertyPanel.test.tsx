@@ -92,7 +92,7 @@ const openAdvanced = () => fireEvent.click(screen.getByRole('button', { name: 'N
 const TEXT_GROUPS = ['Nội dung', 'Kiểu chữ', 'Căn chỉnh & đoạn văn', 'Kích thước & vị trí']
 
 describe('WidgetPropertyPanel — Design', () => {
-  it('organizes TEXT into four visible sections and collapsed Advanced without font selection', () => {
+  it('organizes TEXT into four visible sections and collapsed Advanced and font selection', () => {
     renderPanel('design')
     expect(groupNames()).toEqual(TEXT_GROUPS)
     expect(blockNames()).toEqual([])
@@ -100,7 +100,7 @@ describe('WidgetPropertyPanel — Design', () => {
     for (const label of ['Cỡ chữ', 'Cao dòng', 'Giãn chữ', 'Tràn dòng', 'X', 'Y']) {
       expect(screen.getByLabelText(label)).toBeInTheDocument()
     }
-    expect(screen.queryByLabelText('Phông chữ')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Phông chữ')).toBeInTheDocument()
     expect(screen.getByText('Nguồn nội dung')).toBeInTheDocument()
     expect(screen.queryByText('Kiểu có sẵn')).not.toBeInTheDocument()
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()

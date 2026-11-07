@@ -4,7 +4,7 @@ import { resolveTextStyle } from '@/features/widgets/utils/text-style.utils'
 import { InspectorFlatSection } from '../../InspectorSection'
 import { ColorControl, FontSizeControl } from '../InspectorControls'
 import { INSPECTOR_PAIR_CLASS } from '../inspector-styles'
-import { FontWeightSelect } from '../figma-design/FontSelects'
+import { FontFamilySelect, FontWeightSelect } from '../figma-design/FontSelects'
 import { textDecorationValue } from '../figma-design/figma-design.utils'
 import { TextDecorationToggles } from '../figma-design/TextDecorationToggles'
 import { TextAlignRow, TextOverflowSelect, TextSpacingPair } from '../figma-design/TextFields'
@@ -36,7 +36,9 @@ export function TextStyleSections({
   return (
     <>
       <InspectorFlatSection title={t('designer.properties.typography')}>
+        <FontFamilySelect value={style.fontFamily} onChange={(fontFamily) => onConfigChange({ fontFamily })} />
         <div className={INSPECTOR_PAIR_CLASS}>
+          <FontWeightSelect value={style.fontWeight} onChange={(fontWeight) => onConfigChange({ fontWeight })} />
           <FontSizeControl
             label={t('designer.properties.fontSize')}
             value={style.fontSize}
@@ -44,8 +46,8 @@ export function TextStyleSections({
             max={400}
             onChange={(fontSize) => onConfigChange({ fontSize })}
           />
-          <FontWeightSelect value={style.fontWeight} onChange={(fontWeight) => onConfigChange({ fontWeight })} />
         </div>
+        {paragraph && <TextSpacingPair style={style} onConfigChange={onConfigChange} />}
         <ColorControl
           alpha
           label={t('designer.properties.textColor')}
@@ -74,7 +76,6 @@ export function TextStyleSections({
       {paragraph && (
         <InspectorFlatSection title={t('designer.inspector.groups.textParagraph')}>
           <TextAlignRow style={style} onConfigChange={onConfigChange} separateLabels />
-          <TextSpacingPair style={style} onConfigChange={onConfigChange} />
           {overflow && <TextOverflowSelect style={style} onConfigChange={onConfigChange} />}
         </InspectorFlatSection>
       )}

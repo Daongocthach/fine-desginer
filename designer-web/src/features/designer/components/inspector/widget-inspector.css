@@ -2,35 +2,32 @@
    Local tokens only; canvas and application typography stay unchanged. Dark theme keeps the app tokens. */
 :root:not(.dark) .widget-inspector-header,
 :root:not(.dark) .widget-inspector {
-  --primary: #635beb;
-  --primary-foreground: #fff;
   --background: #fff;
   --card: #fff;
-  --field: #fff;
-  --foreground: #202124;
-  --muted-foreground: #858b98;
-  --border: #e5e7eb;
-  --input: #e5e7eb;
-  --muted: #f5f5f8;
-  --accent: #f7f7fa;
-  --ring: #635beb;
+  --field: #f5f5f5;
+  --foreground: #202020;
+  --muted-foreground: #777;
+  --border: #e6e6e6;
+  --input: #dedede;
+  --muted: #f5f5f5;
+  --accent: #f5f5f5;
 }
 .widget-inspector-header,
 .widget-inspector {
-  --inspector-selected: color-mix(in srgb, var(--primary) 10%, var(--background));
+  --inspector-selected: var(--background);
   background: var(--background);
   color: var(--foreground);
   container-type: inline-size;
 }
 .widget-inspector .widget-inspector-section {
-  padding: 20px 14px;
+  padding: 20px;
   border-bottom: 1px solid var(--border);
 }
 .widget-inspector .widget-inspector-section:first-child {
   padding-top: 16px;
 }
 .widget-inspector .widget-inspector-section > h3 {
-  margin: 0 0 12px;
+  margin: 0 0 16px;
   font-size: 14px;
   font-weight: 600;
   line-height: 20px;
@@ -66,7 +63,7 @@
 }
 .widget-inspector [data-state='on'] {
   background: var(--inspector-selected);
-  color: var(--primary);
+  color: var(--foreground);
 }
 .widget-inspector .cm-editor {
   background: var(--field);
@@ -103,7 +100,7 @@
 .widget-inspector button[aria-pressed='true'],
 .widget-inspector [role='radio'][aria-checked='true'] {
   background: var(--inspector-selected);
-  color: var(--primary);
+  color: var(--foreground);
 }
 .widget-inspector-header button {
   width: 32px;
@@ -111,4 +108,31 @@
 }
 .widget-inspector-header input {
   color: var(--foreground);
+}
+
+/* Quiet field surfaces keep the values prominent, as in the reference inspector. */
+.widget-inspector .h-8\.5 {
+  border-color: transparent;
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+.widget-inspector .h-8\.5:hover {
+  border-color: var(--input);
+}
+.widget-inspector .h-8\.5:focus-within,
+.widget-inspector [role='combobox'][data-state='open'] {
+  border-color: var(--primary);
+  background: var(--background);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.widget-inspector input[type='number'] {
+  font-family: var(--font-sans);
+}
+.widget-inspector [data-state='on'],
+.widget-inspector button[aria-pressed='true'],
+.widget-inspector [role='radio'][aria-checked='true'] {
+  box-shadow:
+    inset 0 0 0 1px var(--input),
+    0 1px 2px rgb(0 0 0 / 4%);
 }
