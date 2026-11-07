@@ -1,6 +1,12 @@
+import { useRef, useState, type CSSProperties } from 'react'
+import { Maximize2 } from 'lucide-react'
+import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/common/components/ui/dialog'
 import { useTranslation } from 'react-i18next'
 import { resolveApiAssetUrl } from '@/services/api'
 import type { WidgetComponentProps, WidgetConfig } from '../types'
+
+const ICON_NAMES = new Set<string>(iconNames)
 
 const OBJECT_POSITIONS = new Set(['center', 'top', 'bottom', 'left', 'right'])
 
@@ -14,8 +20,11 @@ function matchingState(config: WidgetConfig, value: unknown): Record<string, unk
   )
 }
 
-export function ImageWidget({ widget, value, values, projectId }: WidgetComponentProps) {
+export function ImageWidget({ widget, value, values, projectId, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
+  const [expanded, setExpanded] = useState(false)
+  const [screenTheme, setScreenTheme] = useState('light')
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const config = widget.config
   // A state matching the bound/static `value` picks the image; otherwise a `src` binding
   // (dynamic image) wins over the static source.
@@ -39,11 +48,78 @@ export function ImageWidget({ widget, value, values, projectId }: WidgetComponen
         {t('designer.palette.items.IMAGE')}
       </div>
     )
+  const imageAlt = typeof alt === 'string' ? alt : (widget.name ?? t('designer.palette.items.IMAGE'))
+  const image = <img src={src} alt={imageAlt} style={{ width: '100%', height: '100%', objectFit, objectPosition }} />
+  if (config.zoomOnClick !== true) return image
+  const iconSize =
+    typeof config.zoomIconSize === 'number' && Number.isFinite(config.zoomIconSize)
+      ? Math.min(64, Math.max(8, config.zoomIconSize))
+      : 16
+  const customIcon =
+    typeof config.zoomIcon === 'string' && ICON_NAMES.has(config.zoomIcon) ? (config.zoomIcon as IconName) : undefined
+  const content = (
+    <>
+      {image}
+      {config.showZoomIcon !== false && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-2 right-2 flex items-center justify-center text-foreground"
+          style={{ color: typeof config.zoomIconColor === 'string' ? config.zoomIconColor : undefined }}
+        >
+          {customIcon ? (
+            <DynamicIcon name={customIcon} size={iconSize} fallback={() => <Maximize2 size={iconSize} />} />
+          ) : (
+            <Maximize2 size={iconSize} />
+          )}
+        </span>
+      )}
+    </>
+  )
+  if (!runtime || config.disabled === true) return <div className="relative h-full w-full">{content}</div>
   return (
-    <img
-      src={src}
-      alt={typeof alt === 'string' ? alt : (widget.name ?? t('designer.palette.items.IMAGE'))}
-      style={{ width: '100%', height: '100%', objectFit, objectPosition }}
-    />
+    <Dialog
+      open={expanded}
+      onOpenChange={(open) => {
+        if (open)
+          setScreenTheme(
+            triggerRef.current?.closest('[data-hmi-theme]')?.getAttribute('data-hmi-theme') === 'dark'
+              ? 'dark'
+              : 'light',
+          )
+        setExpanded(open)
+      }}
+    >
+      <DialogTrigger
+        ref={triggerRef}
+        type="button"
+        aria-label={t('designer.properties.expandImage')}
+        title={t('designer.properties.expandImage')}
+        className="relative block h-full w-full cursor-zoom-in border-0 bg-transparent p-0"
+      >
+        {content}
+      </DialogTrigger>
+      <DialogContent
+        data-hmi-theme={
+          config.zoomPopupTheme === 'dark' || config.zoomPopupTheme === 'light' ? config.zoomPopupTheme : screenTheme
+        }
+        style={
+          {
+            backgroundColor: 'var(--hmi-surface)',
+            color: 'var(--hmi-text)',
+            borderColor: 'var(--hmi-border)',
+            '--muted-foreground': 'var(--hmi-text-muted)',
+            '--muted': 'var(--hmi-surface-muted)',
+            '--foreground': 'var(--hmi-text)',
+          } as CSSProperties
+        }
+        aria-describedby={undefined}
+        className="hmi-theme flex max-h-[95dvh] w-[calc(100%-2rem)] max-w-[95vw] flex-col p-4"
+        onClick={(event) => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <DialogTitle className="sr-only">{imageAlt || t('designer.properties.expandImage')}</DialogTitle>
+        <img src={src} alt={imageAlt} className="max-h-[85dvh] w-full object-contain" />
+      </DialogContent>
+    </Dialog>
   )
 }

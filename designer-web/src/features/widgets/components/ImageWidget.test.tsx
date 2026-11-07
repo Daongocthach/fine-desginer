@@ -1,3 +1,4 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setAssetUrlRewriter } from '@/services/api'
 import { createReleaseAssetRewriter } from '@/features/runtime/utils/runtime-release.utils'
@@ -50,6 +51,85 @@ describe('ImageWidget asset references', () => {
       'src',
       `${window.location.origin}/runtime-releases/p1/r1/media/projects/p1/assets/image-id.webp`,
     )
+  })
+})
+
+describe('ImageWidget enlargement', () => {
+  it('opens the current image without cropping and closes the popup', () => {
+    renderWithProviders(
+      <ImageWidget
+        runtime
+        widget={widget('IMAGE', { src: '/default.png', objectFit: 'cover', zoomOnClick: true, states: STATES })}
+        value="on"
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Phóng to ảnh khi nhấn' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('img')).toHaveAttribute('src', expect.stringContaining('/on.png'))
+    expect(within(dialog).getByRole('img')).toHaveClass('object-contain')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows the configured icon in Design and can hide it while keeping runtime enlargement', () => {
+    const config = { src: '/default.png', zoomOnClick: true, zoomIconColor: '#ff0000', zoomIconSize: 32 }
+    const { container, rerender } = renderWithProviders(<ImageWidget widget={widget('IMAGE', config)} />)
+    const icon = container.querySelector('svg')!
+    expect(icon).toHaveAttribute('width', '32')
+    expect(icon.parentElement).toHaveStyle({ color: '#ff0000' })
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    rerender(<ImageWidget runtime widget={widget('IMAGE', { ...config, showZoomIcon: false })} />)
+    expect(container.querySelector('svg')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Phóng to ảnh khi nhấn' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('renders a chosen icon and falls back for an unknown icon', async () => {
+    const config = { src: '/default.png', zoomOnClick: true, zoomIcon: 'zoom-in' }
+    const { container, rerender } = renderWithProviders(<ImageWidget widget={widget('IMAGE', config)} />)
+    await waitFor(() => expect(container.querySelector('svg circle')).toBeInTheDocument())
+    rerender(<ImageWidget widget={widget('IMAGE', { ...config, zoomIcon: 'unknown-icon' })} />)
+    expect(container.querySelector('.lucide-maximize-2')).toBeInTheDocument()
+  })
+
+  it.each([undefined, 'light', 'dark'])('uses the widget popup theme %s', (zoomPopupTheme) => {
+    renderWithProviders(
+      <ImageWidget runtime widget={widget('IMAGE', { src: '/default.png', zoomOnClick: true, zoomPopupTheme })} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Phóng to ảnh khi nhấn' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveAttribute('data-hmi-theme', zoomPopupTheme ?? 'light')
+    expect(dialog).toHaveClass('hmi-theme')
+    expect(dialog.style.backgroundColor).toBe('var(--hmi-surface)')
+  })
+
+  it.each([undefined, 'screen', 'light', 'dark'])(
+    'follows a dark screen unless overridden with %s',
+    (zoomPopupTheme) => {
+      renderWithProviders(
+        <div data-hmi-theme="dark">
+          <ImageWidget runtime widget={widget('IMAGE', { src: '/default.png', zoomOnClick: true, zoomPopupTheme })} />
+        </div>,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Phóng to ảnh khi nhấn' }))
+      expect(screen.getByRole('dialog')).toHaveAttribute(
+        'data-hmi-theme',
+        zoomPopupTheme === 'light' ? 'light' : 'dark',
+      )
+    },
+  )
+
+  it.each([
+    { runtime: true, zoomOnClick: false },
+    { runtime: false, zoomOnClick: true },
+    { runtime: true, zoomOnClick: undefined },
+  ])('keeps enlargement inactive for %j', ({ runtime, zoomOnClick }) => {
+    renderWithProviders(
+      <ImageWidget runtime={runtime} widget={widget('IMAGE', { src: '/default.png', zoomOnClick })} />,
+    )
+    expect(screen.queryByRole('button', { name: 'Phóng to ảnh khi nhấn' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('img'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 

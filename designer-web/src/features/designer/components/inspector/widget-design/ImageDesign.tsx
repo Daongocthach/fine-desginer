@@ -7,13 +7,21 @@ import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-grou
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { resolveApiAssetUrl } from '@/services/api'
 import { cn } from '@/utils/cn'
-import { configString, readImageStates } from '../../../utils/inspector.utils'
+import { configNumber, configString, readImageStates } from '../../../utils/inspector.utils'
 import { PRESET_IMAGES } from '../../../constants/preset-images.constants'
 import { useImageUpload } from '../../../hooks/useImageUpload'
 import { FillField } from '../FigmaDesignSections'
+import { IconControl } from '../IconControl'
 import { ImageStateListEditor } from '../ImageStateListEditor'
 import { InlineTagBinding } from '../InlineTagBinding'
-import { SegmentedControl, SelectControl, TextControl } from '../InspectorControls'
+import {
+  ColorControl,
+  NumberControl,
+  SegmentedControl,
+  SelectControl,
+  TextControl,
+  ToggleControl,
+} from '../InspectorControls'
 import { AdvancedStyleSection } from './AdvancedStyleSection'
 import { AdvancedGeometryFields, Section } from './DesignFields'
 import { GeometrySection } from './GeometrySection'
@@ -78,6 +86,52 @@ export function ImageDesign({ widget, widgets, onConfigChange, onChange, onImage
           ]}
           onChange={(objectFit) => onConfigChange({ objectFit })}
         />
+        <ToggleControl
+          label={t('designer.properties.expandImage')}
+          value={config.zoomOnClick === true}
+          onChange={(zoomOnClick) => onConfigChange({ zoomOnClick })}
+        />
+        {config.zoomOnClick === true && (
+          <>
+            <SegmentedControl
+              label={t('designer.properties.zoomPopupTheme')}
+              value={configString(config, 'zoomPopupTheme', 'screen')}
+              options={[
+                { value: 'screen', label: t('designer.properties.zoomPopupScreen') },
+                { value: 'light', label: t('designer.properties.zoomPopupLight') },
+                { value: 'dark', label: t('designer.properties.zoomPopupDark') },
+              ]}
+              onChange={(zoomPopupTheme) => onConfigChange({ zoomPopupTheme })}
+            />
+            <ToggleControl
+              label={t('designer.properties.showZoomIcon')}
+              value={config.showZoomIcon !== false}
+              onChange={(showZoomIcon) => onConfigChange({ showZoomIcon })}
+            />
+            {config.showZoomIcon !== false && (
+              <>
+                <IconControl
+                  label={t('designer.properties.zoomIcon')}
+                  value={configString(config, 'zoomIcon', 'maximize-2')}
+                  onChange={(zoomIcon) => onConfigChange({ zoomIcon })}
+                />
+                <ColorControl
+                  label={t('designer.properties.zoomIconColor')}
+                  value={configString(config, 'zoomIconColor', 'var(--foreground)')}
+                  onChange={(zoomIconColor) => onConfigChange({ zoomIconColor })}
+                />
+                <NumberControl
+                  label={t('designer.properties.zoomIconSize')}
+                  value={configNumber(config, 'zoomIconSize', 16)}
+                  min={8}
+                  max={64}
+                  unit="px"
+                  onChange={(zoomIconSize) => onConfigChange({ zoomIconSize })}
+                />
+              </>
+            )}
+          </>
+        )}
         <FillField widget={widget} onConfigChange={onConfigChange} />
       </Section>
 
