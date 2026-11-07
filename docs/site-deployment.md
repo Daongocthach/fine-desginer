@@ -140,8 +140,10 @@ Trong thư mục `C:\FINE-Site` có các file `.bat` để thao tác nhanh:
 | Thao tác      | File / Lệnh                                           |
 | ------------- | ----------------------------------------------------- |
 | Khởi động/Mở  | Bấm đúp `MO-FINE-DESIGNER.bat` (tự mở trình duyệt)    |
+| Cập nhật mạng | Bấm đúp `CAP-NHAT.bat` (kéo layer mới từ ghcr.io)     |
 | Sao lưu       | Bấm đúp `SAO-LUU.bat` (lưu vào `C:\FINE-Site\backups`)|
 | Khôi phục     | Bấm đúp `KHOI-PHUC.bat` (nhập đường dẫn backup)       |
+| Gỡ cài đặt    | Bấm đúp `GO-CAI-DAT.bat` (hỏi sao lưu ra Desktop trước, xóa container, volume, image, chứng chỉ CA và `C:\FINE-Site`; Docker Desktop chỉ gỡ khi chọn) |
 | Trạng thái    | Mở terminal tại `C:\FINE-Site`: `docker compose ps`   |
 
 - **Tự khởi động cùng Windows**: Docker Desktop tự động khởi chạy lại các container (`restart: unless-stopped`) nếu bạn bật tùy chọn **"Start Docker Desktop when you sign in"** trong Settings của Docker Desktop.
@@ -152,6 +154,34 @@ Trong thư mục `C:\FINE-Site` có các file `.bat` để thao tác nhanh:
   (Container truy cập máy host qua `host.docker.internal` thay vì `127.0.0.1`).
 
 ### 4. Nâng cấp trên Windows
+
+Có hai hình thức nâng cấp:
+
+#### Cách 1: Cập nhật qua mạng (khuyến nghị khi máy có Internet)
+
+Docker chỉ tải các layer thay đổi từ GitHub Container Registry (`ghcr.io/daongocthach`), dung lượng tải thường chỉ 10–30 MB thay vì tải lại toàn bộ gói zip (~400 MB).
+
+1. **Phát hành từ máy Mac (văn phòng):**
+   - Đăng nhập registry một lần trên Mac:
+     ```bash
+     docker login ghcr.io -u <github-user>
+     ```
+     (Password là Personal Access Token có quyền `write:packages`).
+   - Chạy script phát hành (luôn build sạch từ commit HEAD):
+     ```bash
+     deploy/site/scripts/publish.sh
+     ```
+2. **Cập nhật trên máy Windows tại site:**
+   - Bấm đúp `C:\FINE-Site\CAP-NHAT.bat`.
+   - Nếu registry yêu cầu quyền truy cập (private), script sẽ hướng dẫn đăng nhập một lần:
+     - Username = tài khoản GitHub
+     - Password = Personal Access Token chỉ cần quyền `read:packages`
+   - Xác nhận nâng cấp: script sẽ tự động kéo layer mới, trích xuất cấu hình mới từ image, sao lưu hệ thống cũ, nạp bản mới và kiểm tra trạng thái dịch vụ (tự động rollback nếu khởi động thất bại).
+
+> [!NOTE]
+> Bản cài đang chạy từ gói cũ (chưa có `CAP-NHAT.bat` ở thư mục gốc) cần một lần chạy `NANG-CAP.bat` từ gói zip mới để cập nhật bộ script và có sẵn `CAP-NHAT.bat`.
+
+#### Cách 2: Nâng cấp offline bằng gói zip (khi máy không có Internet)
 
 Khi có gói cài phiên bản mới:
 1. Giải nén gói zip mới trên máy Windows.

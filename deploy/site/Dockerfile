@@ -69,9 +69,18 @@ COPY --from=server-build --chown=node:node /src/designer-server/scripts/cad-to-g
 COPY --chown=node:node deploy/site/server/ ./site/
 # Mặc định RUNTIME_TEMPLATE_DIR=../designer-web/dist-runtime → /app/designer-web/dist-runtime
 COPY --from=web-build --chown=node:node /src/designer-web/dist-runtime /app/designer-web/dist-runtime
+# Site bundle cho updater online
+COPY --chown=node:node deploy/site/docker-compose.yml deploy/site/.env.example /app/site-bundle/
+COPY --chown=node:node deploy/site/scripts/ /app/site-bundle/scripts/
+COPY --chown=node:node deploy/site/windows/ /app/site-bundle/windows/
+COPY --chown=node:node docs/site-deployment.md /app/site-bundle/docs/site-deployment.md
+RUN rm -f /app/site-bundle/scripts/package.sh \
+          /app/site-bundle/scripts/export-dev-data.sh \
+          /app/site-bundle/scripts/publish.sh \
+  && chmod +x /app/site-bundle/scripts/*.sh
 RUN chmod +x ./site/entrypoint.sh \
   && mkdir -p uploads storage/releases storage/work /home/node/.config \
-  && chown -R node:node uploads storage /home/node/.config
+  && chown -R node:node uploads storage /home/node/.config /app/site-bundle
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=90s --retries=5 \

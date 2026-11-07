@@ -85,7 +85,7 @@ $pkgBat = Join-Path $PACKAGE_DIR "windows\bat"
 if (Test-Path -LiteralPath $pkgBat) {
     Copy-Item "$pkgBat\*" $winBatDir -Force
     # Sao chep cac file bat van hanh ra goc FINE_HOME
-    foreach ($b in @("MO-FINE-DESIGNER.bat", "SAO-LUU.bat", "KHOI-PHUC.bat")) {
+    foreach ($b in @("MO-FINE-DESIGNER.bat", "SAO-LUU.bat", "KHOI-PHUC.bat", "GO-CAI-DAT.bat", "CAP-NHAT.bat")) {
         $srcBat = Join-Path $pkgBat $b
         if (Test-Path -LiteralPath $srcBat) {
             Copy-Item $srcBat $FINE_HOME -Force
@@ -105,6 +105,9 @@ Import-Images $PACKAGE_DIR
 $envFile = Join-Path $FINE_HOME ".env"
 Copy-Item (Join-Path $FINE_HOME ".env.example") $envFile -Force
 Set-EnvValue "FINE_VERSION" $VERSION
+$defaultReg = [Environment]::GetEnvironmentVariable("FINE_REGISTRY")
+if (-not $defaultReg) { $defaultReg = "ghcr.io/daongocthach" }
+Set-EnvValue "FINE_REGISTRY" $defaultReg
 
 # Tu dong tim cac dia chi IP LAN
 $ipList = New-Object System.Collections.Generic.List[string]
@@ -337,6 +340,8 @@ Write-Host "    neu ban bat tinh nang: 'Start Docker Desktop when you sign in'" 
 Write-Host "    trong Settings (General) cua Docker Desktop." -ForegroundColor Yellow
 Write-Host "  - Cac file bat van hanh tai ${FINE_HOME}:" -ForegroundColor Yellow
 Write-Host "    * MO-FINE-DESIGNER.bat: Mo trinh duyet va khoi dong neu chua chay" -ForegroundColor Yellow
+Write-Host "    * CAP-NHAT.bat:         Cap nhat phien ban moi qua mang (GitHub Registry)" -ForegroundColor Yellow
 Write-Host "    * SAO-LUU.bat:          Tao ban sao luu du lieu moi" -ForegroundColor Yellow
 Write-Host "    * KHOI-PHUC.bat:        Khoi phuc du lieu tu mot ban sao luu" -ForegroundColor Yellow
+Write-Host "    * GO-CAI-DAT.bat:       Go cai dat (hoi sao luu ra Desktop truoc)" -ForegroundColor Yellow
 Write-Host "========================================================================" -ForegroundColor Green

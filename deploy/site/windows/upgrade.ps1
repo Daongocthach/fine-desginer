@@ -1,10 +1,23 @@
 # upgrade.ps1 - Nang cap FINE Designer tai site len phien ban moi tren Windows
 # Tuong thich PowerShell 5.1 tro len. Chi dung ky tu ASCII.
 
-param([switch]$Yes)
+param(
+    [switch]$Yes,
+    [string]$PackageDir = "",
+    [switch]$NoImages
+)
 
-$PACKAGE_DIR = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 . (Join-Path $PSScriptRoot "common.ps1")
+
+if ($PackageDir) {
+    if (Test-Path -LiteralPath $PackageDir) {
+        $PACKAGE_DIR = (Resolve-Path -LiteralPath $PackageDir).Path
+    } else {
+        Die "Thu muc goi cai khong ton tai: $PackageDir"
+    }
+} else {
+    $PACKAGE_DIR = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+}
 
 Require-Docker
 
@@ -33,7 +46,18 @@ if (-not $Yes) {
     }
 }
 
-Test-Package $PACKAGE_DIR
+if (-not $NoImages) {
+    Test-Package $PACKAGE_DIR
+} else {
+    & cmd.exe /c "docker image inspect fine-designer/server:${NEW_VERSION} >nul 2>&1"
+    if ($LASTEXITCODE -ne 0) {
+        Die "Khong tim thay image fine-designer/server:${NEW_VERSION} trong Docker."
+    }
+    & cmd.exe /c "docker image inspect fine-designer/web:${NEW_VERSION} >nul 2>&1"
+    if ($LASTEXITCODE -ne 0) {
+        Die "Khong tim thay image fine-designer/web:${NEW_VERSION} trong Docker."
+    }
+}
 
 # 1. Sao luu truoc khi nang cap
 Log "Backup truoc khi nang cap..."
@@ -85,10 +109,21 @@ function Rollback-Upgrade {
 }
 
 # 3. Nap image va cap nhat file
-Import-Images $PACKAGE_DIR
+if (-not $NoImages) {
+    Import-Images $PACKAGE_DIR
+}
 Copy-Item (Join-Path $PACKAGE_DIR "docker-compose.yml") $FINE_HOME -Force
 Copy-Item (Join-Path $PACKAGE_DIR ".env.example") $FINE_HOME -Force
 Copy-Item (Join-Path $PACKAGE_DIR "VERSION") $FINE_HOME -Force
+
+$pkgScripts = Join-Path $PACKAGE_DIR "scripts"
+if (Test-Path -LiteralPath $pkgScripts) {
+    $targetScripts = Join-Path $FINE_HOME "scripts"
+    if (-not (Test-Path -LiteralPath $targetScripts)) {
+        New-Item -ItemType Directory -Path $targetScripts -Force | Out-Null
+    }
+    Copy-Item "$pkgScripts\*" $targetScripts -Force
+}
 
 $pkgWindows = Join-Path $PACKAGE_DIR "windows"
 if (Test-Path -LiteralPath $pkgWindows) {
@@ -100,7 +135,7 @@ if (Test-Path -LiteralPath $pkgWindows) {
 $pkgBat = Join-Path $PACKAGE_DIR "windows\bat"
 if (Test-Path -LiteralPath $pkgBat) {
     Copy-Item "$pkgBat\*" (Join-Path $FINE_HOME "windows\bat") -Force
-    foreach ($b in @("MO-FINE-DESIGNER.bat", "SAO-LUU.bat", "KHOI-PHUC.bat")) {
+    foreach ($b in @("MO-FINE-DESIGNER.bat", "SAO-LUU.bat", "KHOI-PHUC.bat", "GO-CAI-DAT.bat", "CAP-NHAT.bat")) {
         $srcBat = Join-Path $pkgBat $b
         if (Test-Path -LiteralPath $srcBat) {
             Copy-Item $srcBat $FINE_HOME -Force

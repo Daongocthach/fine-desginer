@@ -78,7 +78,7 @@ docker save --platform "$PLATFORM" -o "$STAGE/images/fine-designer-images.tar" \
 
 cp "$SITE_DIR/docker-compose.yml" "$SITE_DIR/.env.example" "$STAGE/"
 cp "$SITE_DIR"/scripts/*.sh "$STAGE/scripts/"
-rm -f "$STAGE/scripts/package.sh" "$STAGE/scripts/export-dev-data.sh"
+rm -f "$STAGE/scripts/package.sh" "$STAGE/scripts/export-dev-data.sh" "$STAGE/scripts/publish.sh"
 chmod +x "$STAGE"/scripts/*.sh
 
 if [ -d "$SITE_DIR/windows" ]; then
@@ -88,6 +88,7 @@ if [ -d "$SITE_DIR/windows" ]; then
     cp -r "$SITE_DIR/windows/bat" "$STAGE/windows/"
     [ -f "$SITE_DIR/windows/bat/CAI-DAT.bat" ] && cp "$SITE_DIR/windows/bat/CAI-DAT.bat" "$STAGE/"
     [ -f "$SITE_DIR/windows/bat/NANG-CAP.bat" ] && cp "$SITE_DIR/windows/bat/NANG-CAP.bat" "$STAGE/"
+    [ -f "$SITE_DIR/windows/bat/GO-CAI-DAT.bat" ] && cp "$SITE_DIR/windows/bat/GO-CAI-DAT.bat" "$STAGE/"
   fi
 fi
 
@@ -109,6 +110,7 @@ Linux:
 Windows (Docker Desktop):
   Cài mới:     Bấm đúp CAI-DAT.bat
   Nâng cấp:    Bấm đúp NANG-CAP.bat
+  Gỡ cài đặt:  Bấm đúp GO-CAI-DAT.bat
 Hướng dẫn:   docs/site-deployment.md
 EOF
 
