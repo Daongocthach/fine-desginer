@@ -4,6 +4,7 @@ import { ChevronRight, FileCode2, Folder, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
@@ -243,16 +244,10 @@ function ScriptFileItem({
         )}
         {usages.length > 0 && (
           <SimpleTooltip content={t('scripts.codeTab.usageCount', { count: usages.length })}>
-            <Badge variant="info" aria-label={t('scripts.codeTab.usageCount', { count: usages.length })}>
-              {usages.length}
-            </Badge>
+            <CountBadge value={usages.length} aria-label={t('scripts.codeTab.usageCount', { count: usages.length })} />
           </SimpleTooltip>
         )}
-        {unused && (
-          <Badge variant="offline">
-            {t('scripts.codeTab.unused')}
-          </Badge>
-        )}
+        {unused && <Badge variant="offline">{t('scripts.codeTab.unused')}</Badge>}
       </div>
       {file.analysis.functions.length > 0 && (
         <ul className="mt-1 flex flex-wrap gap-1 px-1" aria-label={t('scripts.codeTab.functions')}>

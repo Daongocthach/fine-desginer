@@ -137,7 +137,7 @@ export function ProjectTemplatesTab({
                 className="sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-card/90 px-3 py-1 text-xs font-semibold text-foreground backdrop-blur"
               >
                 <span>{group.title}</span>
-                <span className="ml-auto font-mono font-medium text-muted-foreground">{group.items.length}</span>
+                <CountBadge className="ml-auto" value={group.items.length} />
               </div>
               <div className="grid grid-cols-1 gap-2.5">
                 {group.items.map((template) => {

@@ -254,7 +254,7 @@ export function ProjectScreensTab({
         <section className="space-y-1.5">
           <div className="flex items-center gap-2 px-1 text-xs font-semibold text-foreground">
             <span>{t('designer.screensTab.pages')}</span>
-            <span className="ml-auto font-mono font-medium text-muted-foreground">{pages.length}</span>
+            <CountBadge className="ml-auto" value={pages.length} />
           </div>
           {pages.length === 0 ? (
             <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-2xs text-muted-foreground">

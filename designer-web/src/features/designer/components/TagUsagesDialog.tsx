@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, ArrowRightLeft, Link2Off, RefreshCw } from 'lucide-react'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Badge } from '@/common/components/ui/badge'
 import { Button, buttonVariants } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
@@ -168,13 +169,9 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
                 >
                   {t(`designer.tagUsages.views.${item}`)}
                   {item === 'broken' && report && report.broken.length > 0 && (
-                    <Badge variant="destructive" className="ml-1">
-                      {report.broken.length}
-                    </Badge>
+                    <CountBadge className="ml-1" value={report.broken.length} />
                   )}
-                  {item === 'unused' && report && (
-                    <span className="ml-1 text-muted-foreground">{report.unusedTagIds.length}</span>
-                  )}
+                  {item === 'unused' && report && <CountBadge className="ml-1" value={report.unusedTagIds.length} />}
                 </TabsTrigger>
               ))}
             </TabsList>

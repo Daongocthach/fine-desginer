@@ -346,11 +346,9 @@ export function ProjectDataTab({
                           : name
                       }
                     >
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{name}</span>
+                      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">{name}</span>
                     </SimpleTooltip>
-                    <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {group.count.toLocaleString()}
-                    </span>
+                    <CountBadge className="ml-auto" value={group.count.toLocaleString()} />
                   </Button>
                 )
               }

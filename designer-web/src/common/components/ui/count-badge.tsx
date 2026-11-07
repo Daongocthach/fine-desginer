@@ -1,5 +1,4 @@
 import * as React from 'react'
-import { Badge } from '@/common/components/ui/badge'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 
@@ -13,15 +12,16 @@ export interface CountBadgeProps extends Omit<React.HTMLAttributes<HTMLDivElemen
 }
 
 export function CountBadge({ value, tone = 'muted', label, className, ...props }: CountBadgeProps) {
-  const variant = tone === 'primary' ? 'primary' : 'offline'
+  const textClass = cn('shrink-0 text-2xs font-normal text-muted-foreground tabular-nums', className)
+  void tone
 
   if (label) {
     return (
       <>
         <SimpleTooltip content={label}>
-          <Badge aria-hidden="true" variant={variant} className={cn('tabular-nums', className)} {...props}>
-            {value}
-          </Badge>
+          <span aria-hidden="true" className={textClass} {...props}>
+            ({value})
+          </span>
         </SimpleTooltip>
         <span className="sr-only">{label}</span>
       </>
@@ -29,8 +29,8 @@ export function CountBadge({ value, tone = 'muted', label, className, ...props }
   }
 
   return (
-    <Badge variant={variant} className={cn('tabular-nums', className)} {...props}>
-      {value}
-    </Badge>
+    <span className={textClass} {...props}>
+      ({value})
+    </span>
   )
 }
