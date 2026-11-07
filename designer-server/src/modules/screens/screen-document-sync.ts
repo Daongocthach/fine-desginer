@@ -1,5 +1,9 @@
 import { Prisma } from '@prisma/client';
-import { convertLegacyScreen, type LegacyWidget } from '../../hmi-core';
+import {
+  convertLegacyScreen,
+  withoutRetiredActions,
+  type LegacyWidget,
+} from '../../hmi-core';
 
 export const designWidgetInclude = {
   definition: {
@@ -33,6 +37,7 @@ export async function syncScreenDocument(
       (widget) =>
         ({
           ...widget,
+          actions: withoutRetiredActions(widget.actions),
           createdAt: widget.createdAt,
         }) as unknown as LegacyWidget,
     ),

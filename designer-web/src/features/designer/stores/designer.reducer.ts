@@ -24,6 +24,7 @@ export interface DesignerState extends DesignerSnapshot {
   gridSize: number
   snapToGrid: boolean
   saveState: DesignerSaveState
+  saveRetryable: boolean
   serverVersion: number
   /**
    * The server rejected a save because the screen changed elsewhere since
@@ -114,7 +115,7 @@ export type DesignerAction =
   | { type: 'set-document-locked'; locked: boolean }
   | { type: 'save-start'; revision: number }
   | { type: 'save-success'; revision: number; serverVersion: number }
-  | { type: 'save-error'; revision: number; message: string }
+  | { type: 'save-error'; revision: number; message: string; retryable?: boolean }
   | { type: 'save-conflict'; message: string }
   | { type: 'apply-remote-changes'; changes: DesignChanges }
   | { type: 'adopt-server-version'; serverVersion: number }
@@ -133,6 +134,7 @@ export function createInitialDesignerState(snapshot: Partial<DesignerSnapshot> =
     gridSize: DEFAULT_GRID_SIZE,
     snapToGrid: false,
     saveState: 'idle',
+    saveRetryable: true,
     serverVersion: snapshot.screen?.designVersion ?? 1,
     saveConflict: false,
     documentLocked: false,
@@ -168,6 +170,7 @@ function withHistory(state: DesignerState, next: DesignerSnapshot, historyGroup?
     future: [],
     historyGroup: historyGroup ?? null,
     saveState: 'dirty',
+    saveRetryable: true,
     error: null,
     documentRevision: state.documentRevision + 1,
   }
@@ -473,22 +476,27 @@ function reduceDocument(state: DesignerState, action: DesignerAction): DesignerS
     case 'set-document-locked':
       return state.documentLocked === action.locked ? state : { ...state, documentLocked: action.locked }
     case 'save-start':
-      return { ...state, saveState: 'saving', error: null }
+      return { ...state, saveState: 'saving', error: null, saveRetryable: true }
     // A response for an older revision means the document changed meanwhile: it stays dirty and is saved again.
     // The version never goes back: a collaborator's newer save may have been adopted meanwhile.
     case 'save-success': {
       const serverVersion = Math.max(state.serverVersion, action.serverVersion)
       return state.documentRevision === action.revision
-        ? { ...state, saveState: 'saved', serverVersion, error: null }
-        : { ...state, saveState: 'dirty', serverVersion, error: null }
+        ? { ...state, saveState: 'saved', serverVersion, error: null, saveRetryable: true }
+        : { ...state, saveState: 'dirty', serverVersion, error: null, saveRetryable: true }
     }
     case 'save-error':
       return state.documentRevision === action.revision
-        ? { ...state, saveState: 'error', error: action.message }
+        ? {
+            ...state,
+            saveState: 'error',
+            error: action.message,
+            saveRetryable: action.retryable ?? true,
+          }
         : state
     // Unlike other errors this does not depend on the revision: every edit is based on the outdated version.
     case 'save-conflict':
-      return { ...state, saveState: 'error', saveConflict: true, error: action.message }
+      return { ...state, saveState: 'error', saveConflict: true, error: action.message, saveRetryable: false }
     // Changes another editor made (relayed by the collaboration socket). They
     // are not an undo step of this editor and do not make it save: the other
     // editor saves them. Undo/redo snapshots get them too, so undoing a local
@@ -516,7 +524,13 @@ function reduceDocument(state: DesignerState, action: DesignerAction): DesignerS
     case 'mark-dirty':
       return state.documentLocked
         ? state
-        : { ...state, saveState: 'dirty', error: null, documentRevision: state.documentRevision + 1 }
+        : {
+            ...state,
+            saveState: 'dirty',
+            saveRetryable: true,
+            error: null,
+            documentRevision: state.documentRevision + 1,
+          }
     case 'undo': {
       const previous = state.past.at(-1)
       if (!previous) return state
@@ -528,6 +542,7 @@ function reduceDocument(state: DesignerState, action: DesignerAction): DesignerS
         historyGroup: null,
         selectedIds: keepExistingIds(state.selectedIds, previous.widgets),
         saveState: 'dirty',
+        saveRetryable: true,
         documentRevision: state.documentRevision + 1,
       }
     }
@@ -542,6 +557,7 @@ function reduceDocument(state: DesignerState, action: DesignerAction): DesignerS
         historyGroup: null,
         selectedIds: keepExistingIds(state.selectedIds, next.widgets),
         saveState: 'dirty',
+        saveRetryable: true,
         documentRevision: state.documentRevision + 1,
       }
     }

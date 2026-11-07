@@ -1,4 +1,5 @@
 import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
+import { withoutRetiredActions } from '../../hmi-core/runtime-retired';
 import {
   assertTextTemplateShape,
   assertTextTemplateTags,
@@ -48,6 +49,7 @@ export class WidgetsService {
           migrateRetiredEquipment({
             ...row,
             config: this.jsonObject(row.config),
+            actions: withoutRetiredActions(row.actions),
           }),
         ),
       );
@@ -97,6 +99,7 @@ export class WidgetsService {
         migrateRetiredEquipment({
           ...row,
           config: this.jsonObject(row.config),
+          actions: withoutRetiredActions(row.actions),
         }),
       );
   }

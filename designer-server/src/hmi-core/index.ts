@@ -23,3 +23,4 @@ export * from './action-config-rules';
 export * from './document-action-checks';
 export * from './script-imports';
 export * from './popup-params';
+export * from './runtime-retired';

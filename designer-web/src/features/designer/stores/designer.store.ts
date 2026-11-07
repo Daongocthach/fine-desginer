@@ -49,7 +49,7 @@ export interface DesignerActions {
   setDocumentLocked: (locked: boolean) => void
   markSaving: (revision: number) => void
   markSaved: (revision: number, serverVersion: number) => void
-  markSaveError: (revision: number, message: string) => void
+  markSaveError: (revision: number, message: string, retryable?: boolean) => void
   /** The screen changed elsewhere: stop saving until the latest design is loaded. */
   markSaveConflict: (message: string) => void
   /** Applies another editor's changes without an undo step or a save. */
@@ -109,7 +109,8 @@ export function createDesignerStore(initial?: Partial<DesignerSnapshot>): Design
         setDocumentLocked: (locked) => dispatch({ type: 'set-document-locked', locked }),
         markSaving: (revision) => dispatch({ type: 'save-start', revision }),
         markSaved: (revision, serverVersion) => dispatch({ type: 'save-success', revision, serverVersion }),
-        markSaveError: (revision, message) => dispatch({ type: 'save-error', revision, message }),
+        markSaveError: (revision, message, retryable = true) =>
+          dispatch({ type: 'save-error', revision, message, retryable }),
         markSaveConflict: (message) => dispatch({ type: 'save-conflict', message }),
         applyRemoteChanges: (changes) => dispatch({ type: 'apply-remote-changes', changes }),
         adoptServerVersion: (serverVersion) => dispatch({ type: 'adopt-server-version', serverVersion }),

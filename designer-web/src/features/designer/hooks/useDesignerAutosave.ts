@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
 import { useSaveScreenDesign } from '@/features/screens/hooks'
-import { isDesignVersionConflict } from '@/features/screens/utils'
+import { isClientValidationError, isDesignVersionConflict } from '@/features/screens/utils'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import { getErrorMessage } from '@/services/api'
@@ -126,7 +126,8 @@ export function useDesignerAutosave({
         return
       }
       const message = getErrorMessage(error, t('designer.page.autosaveError'))
-      markSaveError(revision, message)
+      const retryable = !isClientValidationError(error)
+      markSaveError(revision, message, retryable)
       // One toast per failure streak; retries continue silently. A failure of an
       // older revision is not shown: newer edits are saved right after it.
       if (!errorNotifiedRef.current && store.getState().documentRevision === revision) {
@@ -168,6 +169,8 @@ export function useDesignerAutosave({
     const schedule = (saveState: DesignerSaveState) => {
       cancel()
       if (readOnly || (saveState !== 'dirty' && saveState !== 'error')) return
+      const state = store.getState()
+      if (saveState === 'error' && !state.saveRetryable) return
       const delay = saveState === 'error' ? AUTOSAVE_RETRY_DELAY_MS : AUTOSAVE_DELAY_MS
       const deadline = Date.now() + delay + MAX_GESTURE_SAVE_DEFERRAL_MS
       const attempt = () => {
@@ -183,6 +186,9 @@ export function useDesignerAutosave({
     }
     schedule(store.getState().saveState)
     const unsubscribe = store.subscribe((state, previous) => {
+      // A rejected design is not retried, so the next edit's failure is a new streak worth a toast.
+      if (state.documentRevision !== previous.documentRevision && previous.saveState === 'error' && !previous.saveRetryable)
+        errorNotifiedRef.current = false
       if (state.documentRevision !== previous.documentRevision || state.saveState !== previous.saveState)
         schedule(state.saveState)
     })

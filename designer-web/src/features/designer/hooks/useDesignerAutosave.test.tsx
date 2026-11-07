@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from '@/common/components/ui/sonner'
 import * as screenServices from '@/features/screens/services'
 import type { SavedScreenDesign, SaveScreenDesignPayload } from '@/features/screens/types'
 import { DESIGN_VERSION_CONFLICT } from '@/features/screens/utils/design-conflict.utils'
@@ -13,6 +14,9 @@ import { DesignerProvider, useDesignerStoreApi } from '../stores/designer.store'
 import { useDesignerAutosave } from './useDesignerAutosave'
 
 vi.mock('@/features/screens/services', () => ({ saveScreenDesign: vi.fn() }))
+vi.mock('@/common/components/ui/sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn() },
+}))
 // The leave prompt needs a data router; it is not what these tests cover.
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -79,6 +83,7 @@ describe('useDesignerAutosave', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.mocked(screenServices.saveScreenDesign).mockReset()
+    vi.mocked(toast.error).mockClear()
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -259,6 +264,35 @@ describe('useDesignerAutosave', () => {
     await act(async () => result.current.autosave.flush())
 
     expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(1)
+    expect(result.current.autosave.saveState).toBe('saved')
+  })
+
+  it('does not retry when the save fails with a client validation error (400), showing one toast until a new edit', async () => {
+    vi.mocked(screenServices.saveScreenDesign)
+      .mockRejectedValueOnce(new ApiError('Widget Sign in button: action "LOGIN" is not supported', { status: 400 }))
+      .mockResolvedValueOnce(savedDesign(2))
+    const { result } = renderAutosave()
+    const { actions } = result.current.store.getState()
+
+    act(() => actions.updateWidget('w1', { x: 50 }))
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS))
+
+    expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(1)
+    expect(result.current.autosave.saveState).toBe('error')
+    expect(result.current.store.getState().saveRetryable).toBe(false)
+    expect(toast.error).toHaveBeenCalledTimes(1)
+
+    // Advancing past the retry delay does NOT trigger a second PUT or another toast
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_RETRY_DELAY_MS * 2))
+    expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(1)
+    expect(toast.error).toHaveBeenCalledTimes(1)
+
+    // Making a new edit resumes autosaving and triggers a new PUT
+    act(() => actions.updateWidget('w1', { x: 60 }))
+    expect(result.current.store.getState().saveRetryable).toBe(true)
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS))
+    expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(2)
+    expect(savedX(1)).toBe(60)
     expect(result.current.autosave.saveState).toBe('saved')
   })
 })

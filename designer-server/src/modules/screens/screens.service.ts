@@ -1,5 +1,6 @@
 import {
   convertLegacyScreen,
+  withoutRetiredActions,
   type LegacyWidget,
   type ScreenDocument,
 } from '../../hmi-core';
@@ -399,7 +400,17 @@ export class ScreensService {
             },
           },
         });
-        return saved;
+        return {
+          ...saved,
+          ...(saved.widgets
+            ? {
+                widgets: saved.widgets.map((widget) => ({
+                  ...widget,
+                  actions: withoutRetiredActions(widget.actions),
+                })),
+              }
+            : {}),
+        };
       },
       { timeout: 30_000 },
     );

@@ -1,4 +1,5 @@
 import { migrateEquipmentDocument } from '../../hmi-core/retired-equipment';
+import { withoutRetiredActions } from '../../hmi-core/runtime-retired';
 import {
   BadRequestException,
   ConflictException,
@@ -20,6 +21,7 @@ import {
   type ConversionReport,
   type DocNode,
   type Issue,
+  type JsonValue,
   type LegacyWidget,
   type ScreenDocument,
 } from '../../hmi-core';
@@ -54,6 +56,21 @@ export interface CheckedDocument {
   records: ComponentVersionRecord[];
 }
 
+function stripDocumentRetiredActions(document: ScreenDocument): ScreenDocument {
+  if (!document?.nodes) return document;
+  for (const node of Object.values(document.nodes)) {
+    if (node.actions) {
+      node.actions = withoutRetiredActions(node.actions);
+    }
+    if (Array.isArray(node.meta?.legacyActions)) {
+      node.meta.legacyActions = withoutRetiredActions(
+        node.meta.legacyActions as Array<{ action?: unknown; type?: unknown }>,
+      ) as JsonValue;
+    }
+  }
+  return document;
+}
+
 /**
  * Draft ScreenDocuments: loading (with lazy legacy conversion), validation of
  * structure and references, optimistic-concurrency saves and the derived
@@ -83,8 +100,10 @@ export class DocumentsService {
     });
     if (!screen) throw new NotFoundException('Screen not found');
     if (screen.document) {
-      const document = migrateEquipmentDocument(
-        screen.document.document as unknown as ScreenDocument,
+      const document = stripDocumentRetiredActions(
+        migrateEquipmentDocument(
+          screen.document.document as unknown as ScreenDocument,
+        ),
       );
       // Screen size is owned by the project/screen row.
       return {
@@ -118,6 +137,7 @@ export class DocumentsService {
         (widget) =>
           ({
             ...widget,
+            actions: withoutRetiredActions(widget.actions),
             createdAt: widget.createdAt,
           }) as unknown as LegacyWidget,
       ),
@@ -138,7 +158,7 @@ export class DocumentsService {
     db: Tx | PrismaService = this.prisma,
     options: { forRelease?: boolean } = {},
   ): Promise<CheckedDocument> {
-    document = migrateEquipmentDocument(document);
+    document = stripDocumentRetiredActions(migrateEquipmentDocument(document));
     if (!document || typeof document !== 'object' || !document.nodes)
       throw new BadRequestException('document is required');
     if (JSON.stringify(document).length > MAX_DOCUMENT_JSON_LENGTH)
@@ -314,7 +334,7 @@ export class DocumentsService {
     input: ScreenDocument,
     userId: string | undefined,
   ) {
-    input = migrateEquipmentDocument(input);
+    input = stripDocumentRetiredActions(migrateEquipmentDocument(input));
     return this.prisma.$transaction(
       async (tx) => {
         // Same lock order as the widget-list adapter: screen, then document.

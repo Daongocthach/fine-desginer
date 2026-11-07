@@ -16,6 +16,7 @@ import { migrateRetiredEquipment } from './retired-equipment';
  */
 import { legacyComponentRef, LEGACY_NATIVE_TYPES } from './builtins';
 import { createDocument, isUuid } from './document';
+import { withoutRetiredActions } from './runtime-retired';
 import { migrateLegacyScript, sortActions } from './script-actions';
 import type {
   Binding,
@@ -209,10 +210,12 @@ export function convertLegacyScreen(
       actions: widget.actions,
     });
     const config = asObject(scriptMigration.config);
-    const widgetActions = sortActions([
-      ...(widget.actions ?? []),
-      ...scriptMigration.added,
-    ]);
+    const widgetActions = sortActions(
+      withoutRetiredActions([
+        ...(widget.actions ?? []),
+        ...scriptMigration.added,
+      ]),
+    );
     const parentId = parentOf.get(widget.id);
     const parent = parentId ? byId.get(parentId) : undefined;
     const width = finite(widget.width, 100);

@@ -139,4 +139,65 @@ describe('WidgetsService', () => {
       new BadRequestException('Parent widget must belong to the same screen'),
     );
   });
+
+  it('filters retired actions out of widget rows on read (findAll and findOne)', async () => {
+    const rawWidget = {
+      id: '30000000-0000-4000-8000-000000000001',
+      screenId: '10000000-0000-4000-8000-000000000001',
+      name: 'Auth Button',
+      type: 'BUTTON',
+      config: {},
+      actions: [
+        {
+          id: '40000000-0000-4000-8000-000000000001',
+          event: 'CLICK',
+          action: 'LOGIN',
+        },
+        {
+          id: '40000000-0000-4000-8000-000000000002',
+          event: 'CLICK',
+          action: 'NAVIGATE_SCREEN',
+          target: 's1',
+        },
+      ],
+      bindings: [],
+    };
+    const prisma = {
+      widget: {
+        findMany: jest.fn().mockResolvedValue([rawWidget]),
+        findUniqueOrThrow: jest.fn().mockResolvedValue(rawWidget),
+      },
+    } as unknown as PrismaService;
+    const service = new WidgetsService(prisma);
+    const user = {
+      id: 'u1',
+      sessionId: 's1',
+      role: 'ADMIN',
+      username: 'admin',
+      permissions: [],
+    };
+
+    const all = await service.findAll(
+      user,
+      '10000000-0000-4000-8000-000000000001',
+    );
+    expect(all[0].actions).toEqual([
+      {
+        id: '40000000-0000-4000-8000-000000000002',
+        event: 'CLICK',
+        action: 'NAVIGATE_SCREEN',
+        target: 's1',
+      },
+    ]);
+
+    const one = await service.findOne(rawWidget.id);
+    expect(one.actions).toEqual([
+      {
+        id: '40000000-0000-4000-8000-000000000002',
+        event: 'CLICK',
+        action: 'NAVIGATE_SCREEN',
+        target: 's1',
+      },
+    ]);
+  });
 });

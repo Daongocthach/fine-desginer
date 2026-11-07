@@ -7,3 +7,12 @@ export const DESIGN_VERSION_CONFLICT = 'DESIGN_VERSION_CONFLICT'
 export function isDesignVersionConflict(error: unknown): boolean {
   return error instanceof ApiError && error.status === 409 && error.code === DESIGN_VERSION_CONFLICT
 }
+
+/** True when the save was rejected due to client validation (400 or 422) and should not auto-retry. */
+export function isClientValidationError(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    return error.status === 400 || error.status === 422
+  }
+  const status = (error as { status?: unknown })?.status
+  return status === 400 || status === 422
+}

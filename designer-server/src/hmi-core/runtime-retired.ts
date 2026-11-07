@@ -18,6 +18,19 @@ export function isRetiredRuntimeAction(value: unknown): boolean {
   );
 }
 
+/** Drops retired runtime-auth actions (LOGIN, LOGOUT, ...) from one `actions` list; they are inert, so old screens stay loadable and savable. */
+export function withoutRetiredActions<
+  T extends { action?: unknown; type?: unknown },
+>(actions: readonly T[] | null | undefined): T[] {
+  if (!Array.isArray(actions)) return [];
+  return actions.filter(
+    (item) =>
+      !item ||
+      (!isRetiredRuntimeAction(item.action) &&
+        !isRetiredRuntimeAction(item.type)),
+  );
+}
+
 /** Read compatibility for old releases/packages. Never mutate immutable stored snapshots.
  * System Designer auth and script source strings are deliberately unrelated to this JSON cleanup.
  */

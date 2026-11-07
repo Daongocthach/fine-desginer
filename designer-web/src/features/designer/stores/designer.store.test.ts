@@ -103,6 +103,21 @@ describe('designer store', () => {
     expect(store.getState()).toMatchObject({ saveState: 'dirty', error: null })
   })
 
+  it('stores saveRetryable on markSaveError and resets on new edits', () => {
+    const store = storeWith()
+    const { actions } = store.getState()
+
+    actions.updateWidget('a', { x: 50 })
+    const revision = store.getState().documentRevision
+    actions.markSaving(revision)
+    actions.markSaveError(revision, 'client error', false)
+
+    expect(store.getState()).toMatchObject({ saveState: 'error', saveRetryable: false, error: 'client error' })
+
+    actions.updateWidget('a', { x: 60 })
+    expect(store.getState()).toMatchObject({ saveState: 'dirty', saveRetryable: true })
+  })
+
   it('never lets a save from before a reload mark later edits as saved', () => {
     const store = storeWith()
     const { actions } = store.getState()

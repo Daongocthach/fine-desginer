@@ -8,6 +8,7 @@ import {
 } from './dto/save-screen-design.dto';
 import { CreateScreenDto } from './dto/create-screen.dto';
 import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
+import { withoutRetiredActions } from '../../hmi-core/runtime-retired';
 import {
   MAX_ACTIONS_PER_SOURCE,
   normalizeAction,
@@ -228,7 +229,7 @@ export function prepareDesignActions(
   widgets: Array<ScreenDesignWidgetDto & { id: string }>,
 ) {
   return widgets.flatMap((widget) => {
-    const list = widget.actions ?? [];
+    const list = withoutRetiredActions(widget.actions);
     if (list.length > MAX_ACTIONS_PER_SOURCE)
       throw new BadRequestException(
         `Widget ${widget.name}: at most ${MAX_ACTIONS_PER_SOURCE} actions`,

@@ -6,6 +6,7 @@ import {
   isUuid,
   normalizeEventName,
   normalizeActionType,
+  withoutRetiredActions,
   ScreenDocument,
   ComponentVersionRecord,
   createResolver,
@@ -64,7 +65,7 @@ export function projectedActions(node: DocNode) {
     config: Prisma.InputJsonValue;
     sortOrder: number;
   }> = [];
-  (node.actions ?? []).forEach((action, index) =>
+  withoutRetiredActions(node.actions ?? []).forEach((action, index) =>
     rows.push({
       ...(node.meta?.legacyType && isUuid(action.id) ? { id: action.id } : {}),
       widgetId: node.id,
@@ -78,9 +79,11 @@ export function projectedActions(node: DocNode) {
           : index,
     }),
   );
-  const kept = Array.isArray(node.meta?.legacyActions)
-    ? node.meta.legacyActions
-    : [];
+  const kept = withoutRetiredActions(
+    Array.isArray(node.meta?.legacyActions)
+      ? (node.meta.legacyActions as Array<{ action?: unknown; type?: unknown }>)
+      : [],
+  );
   kept.forEach((item, index) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return;
     const legacy = item as Record<string, unknown>;
