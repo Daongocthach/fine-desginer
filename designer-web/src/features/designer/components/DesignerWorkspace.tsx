@@ -46,6 +46,7 @@ import {
 } from '../utils/symbol.utils'
 import { isContainer } from '../utils/widget-arrange.utils'
 import { snapValue } from '../utils/precision.utils'
+import { DesignerSaveFlushContext } from '../designer-save.context'
 import { useDesignerAutosave } from '../hooks/useDesignerAutosave'
 import { useDesignerCollaboration } from '../hooks/useDesignerCollaboration'
 import { useDesignerCommands } from '../hooks/useDesignerCommands'
@@ -650,336 +651,338 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   }, [setLeftSidebarOpen, setSidebarMode])
 
   return (
-    <DesignerSimulatorProvider
-      projectId={projectId}
-      active={simulator.active}
-      projectStopped={project?.status === 'STOPPED'}
-    >
-      <DesignerLayout
-        header={
-          <DesignerHeader
-            onlineUsers={activeOnlineUsers}
-            projectName={project?.name ?? projectName}
-            projectId={project?.id}
-            publishedAt={project?.publishedAt}
-            projectStatus={project?.status}
-            projectStatusPending={statusPending}
-            canControlProject={project?.accessPermission === 'ADMIN'}
-            onToggleProject={() => void toggleStatus(simulator.disable)}
-            canPublish={project?.accessPermission === 'ADMIN'}
-            publishPending={publishPending}
-            publishDisabled={hasUnsavedChanges}
-            onPublish={() => void publish()}
-            screenName={screen?.name}
-            screenId={screenId}
-            saveState={project?.accessPermission === 'VIEW' ? 'readOnly' : saveConflict ? 'conflict' : saveState}
-            simulatorEnabled={simulator.active}
-            onToggleSimulator={simulator.toggle}
-            onBeforePreview={flush}
-            navigation={
-              screen?.projectId &&
-              !phoneLayout && (
-                <ProjectNavBar
-                  isItemActive={(id) =>
-                    leftSidebarOpen && (sidebarMode === id || (id === 'widgets' && sidebarMode === 'components'))
-                  }
-                  onSelect={selectProjectNav}
-                />
-              )
-            }
-          />
-        }
-        footer={
-          phoneLayout &&
-          screen?.projectId && (
-            <DesignerMobileTabBar
-              active={activeMobileTab}
-              hasSelection={Boolean(primarySelectedId)}
-              onSelect={selectMobileTab}
-              onSelectMore={selectProjectNav}
-            />
-          )
-        }
+    <DesignerSaveFlushContext.Provider value={flush}>
+      <DesignerSimulatorProvider
+        projectId={projectId}
+        active={simulator.active}
+        projectStopped={project?.status === 'STOPPED'}
       >
-        <SidebarFrame
-          phone={phoneLayout}
-          open={leftSidebarOpen}
-          width={leftPanelWidth}
-          // Above the canvas rulers (z-30, later in the DOM), which would otherwise cover the collapse tab.
-          className="z-40"
-          sheetLabel={t(
-            `designer.mobile.tabs.${activeMobileTab === 'screens' || activeMobileTab === 'insert' ? activeMobileTab : 'more'}`,
-          )}
-          sheetExpanded={sheetExpanded}
-          onSheetExpandedChange={setSheetExpanded}
-          onClose={() => setLeftSidebarOpen(false)}
-          sheetToolbar={
-            activeMobileTab === 'insert' && (
-              <ToggleGroup
-                type="single"
-                size="sm"
-                value={sidebarMode === 'templates' ? 'templates' : 'widgets'}
-                onValueChange={(value) => value && setSidebarMode(value as 'widgets' | 'templates')}
-              >
-                {(['widgets', 'templates'] as const).map((id) => (
-                  <ToggleGroupItem
-                    key={id}
-                    value={id}
-                    className="px-3 data-[state=on]:border data-[state=on]:border-border data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground"
-                  >
-                    {t(`designer.sidebar.menu.${id}`)}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
+        <DesignerLayout
+          header={
+            <DesignerHeader
+              onlineUsers={activeOnlineUsers}
+              projectName={project?.name ?? projectName}
+              projectId={project?.id}
+              publishedAt={project?.publishedAt}
+              projectStatus={project?.status}
+              projectStatusPending={statusPending}
+              canControlProject={project?.accessPermission === 'ADMIN'}
+              onToggleProject={() => void toggleStatus(simulator.disable)}
+              canPublish={project?.accessPermission === 'ADMIN'}
+              publishPending={publishPending}
+              publishDisabled={hasUnsavedChanges}
+              onPublish={() => void publish()}
+              screenName={screen?.name}
+              screenId={screenId}
+              saveState={project?.accessPermission === 'VIEW' ? 'readOnly' : saveConflict ? 'conflict' : saveState}
+              simulatorEnabled={simulator.active}
+              onToggleSimulator={simulator.toggle}
+              onBeforePreview={flush}
+              navigation={
+                screen?.projectId &&
+                !phoneLayout && (
+                  <ProjectNavBar
+                    isItemActive={(id) =>
+                      leftSidebarOpen && (sidebarMode === id || (id === 'widgets' && sidebarMode === 'components'))
+                    }
+                    onSelect={selectProjectNav}
+                  />
+                )
+              }
+            />
+          }
+          footer={
+            phoneLayout &&
+            screen?.projectId && (
+              <DesignerMobileTabBar
+                active={activeMobileTab}
+                hasSelection={Boolean(primarySelectedId)}
+                onSelect={selectMobileTab}
+                onSelectMore={selectProjectNav}
+              />
             )
           }
         >
-          {screen?.projectId && (
-            <DesignerProjectSidebar
-              projectId={screen.projectId}
-              screenId={screenId}
-              openCodeAssetId={openCodeAssetId}
-              onCloseCodeAsset={() => setOpenCodeAssetId(undefined)}
-              tab={sidebarMode}
-              onShowTab={showSidebarTab}
-              onClose={() => setLeftSidebarOpen(false)}
-              onProjectLoaded={handleProjectLoaded}
-              onProjectSettingsSaved={handleProjectSettingsSaved}
-              localizationWriteDisabled={hasUnsavedChanges}
-              translatedEditingLanguage={
-                languages.find((language) => language.locale === editingLocale && !language.isDefault)?.displayName
-              }
-              templatesPanel={
-                <ProjectTemplatesTab
-                  screenWidth={screen.width}
-                  screenHeight={screen.height}
-                  onInsert={insertTemplate}
-                />
-              }
-              designerPanel={
-                <DesignerSidebar
-                  className="w-full border-r-0"
-                  hideModeTabs
-                  selectedWidgetId={primarySelectedId}
-                  symbolItems={symbolItems}
-                  onSymbolAction={handleSymbolAction}
-                  onWidgetClick={(item) => {
-                    if (item.type.toUpperCase() === 'ICON') {
-                      setIconPicker({ open: true, source: iconSetOf(item.defaultConfig ?? {}) })
-                      return
-                    }
-                    palettePointerDropIdRef.current += 1
-                    setPalettePointerDrop({ id: palettePointerDropIdRef.current, item })
-                  }}
-                  onWidgetPointerDrop={(item, point) => {
-                    palettePointerDropIdRef.current += 1
-                    setPalettePointerDrop({ id: palettePointerDropIdRef.current, item, ...point })
-                  }}
-                />
-              }
-              agentPanel={
-                <DesignerAgentPanel
-                  screenId={screenId}
-                  screenName={screen.name}
-                  widgetCount={widgetCount}
-                  onApplied={handleAgentApplied}
-                />
-              }
-            />
-          )}
-        </SidebarFrame>
-
-        {leftSidebarOpen && !phoneLayout && (
-          <SidebarResizer
-            side="left"
+          <SidebarFrame
+            phone={phoneLayout}
+            open={leftSidebarOpen}
             width={leftPanelWidth}
-            min={SIDEBAR_WIDTH_LIMITS.left.min}
-            max={SIDEBAR_WIDTH_LIMITS.left.max}
-            label={t('designer.tools.resizeLeftSidebar')}
-            onResize={(width) => setPreference('leftPanelWidth', width)}
-          />
-        )}
-        {!leftSidebarOpen && !phoneLayout && (
-          <SimpleTooltip content={t('designer.sidebar.expandSidebar')}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setLeftSidebarOpen(true)}
-              aria-label={t('designer.sidebar.expandSidebar')}
-              className={cn(EDGE_TOGGLE_CLASS_NAME, 'left-0 rounded-r-md border-l-0')}
-            >
-              <PanelLeftOpen size={16} />
-            </Button>
-          </SimpleTooltip>
-        )}
-
-        <DesignerCanvas
-          showGrid={showGrid}
-          gridColor={gridColor}
-          runtime={simulator.active}
-          locale={editingLocale}
-          projectLanguages={languages}
-          localeSwitchPending={switchDisabled}
-          onLocaleChange={changeLocale}
-          palettePointerDrop={palettePointerDrop}
-          zoomTarget={zoomTarget}
-          commands={commands}
-          tags={tagsQuery.data}
-          onBulkBinding={openBulkBinding}
-          onRepeatForTags={openTagArray}
-          onSaveComponent={projectId ? openSaveSymbol : undefined}
-          onShowShortcuts={openShortcuts}
-          onSymbolInsert={insertSymbol}
-        />
-
-        {!rightSidebarOpen && !phoneLayout && (
-          <SimpleTooltip content={t('designerHeader.toggleRightOpen')}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setRightSidebarOpen(true)}
-              aria-label={t('designerHeader.toggleRightOpen')}
-              className={cn(EDGE_TOGGLE_CLASS_NAME, 'right-0 rounded-l-md border-r-0')}
-            >
-              <PanelRightOpen size={16} />
-            </Button>
-          </SimpleTooltip>
-        )}
-
-        {rightSidebarOpen && !phoneLayout && (
-          <SidebarResizer
-            side="right"
-            width={rightSidebarWidth}
-            min={SIDEBAR_WIDTH_LIMITS.right.min}
-            max={SIDEBAR_WIDTH_LIMITS.right.max}
-            label={t('designer.tools.resizeRightSidebar')}
-            onResize={(width) => setPreference('rightSidebarWidth', width)}
-          />
-        )}
-        <SidebarFrame
-          phone={phoneLayout}
-          open={rightSidebarOpen}
-          width={rightSidebarWidth}
-          className="z-30"
-          sheetLabel={t('designer.mobile.tabs.properties')}
-          sheetExpanded={sheetExpanded}
-          onSheetExpandedChange={setSheetExpanded}
-          onClose={() => setRightSidebarOpen(false)}
-        >
-          <DesignerRightSidebar
-            tab={rightSidebarTab}
-            onTabChange={setRightSidebarTab}
-            onClose={() => setRightSidebarOpen(false)}
-            onZoomToWidget={handleZoomToWidget}
-            renderInspector={(tab) => (
-              <DesignerInspector
-                tab={tab}
+            // Above the canvas rulers (z-30, later in the DOM), which would otherwise cover the collapse tab.
+            className="z-40"
+            sheetLabel={t(
+              `designer.mobile.tabs.${activeMobileTab === 'screens' || activeMobileTab === 'insert' ? activeMobileTab : 'more'}`,
+            )}
+            sheetExpanded={sheetExpanded}
+            onSheetExpandedChange={setSheetExpanded}
+            onClose={() => setLeftSidebarOpen(false)}
+            sheetToolbar={
+              activeMobileTab === 'insert' && (
+                <ToggleGroup
+                  type="single"
+                  size="sm"
+                  value={sidebarMode === 'templates' ? 'templates' : 'widgets'}
+                  onValueChange={(value) => value && setSidebarMode(value as 'widgets' | 'templates')}
+                >
+                  {(['widgets', 'templates'] as const).map((id) => (
+                    <ToggleGroupItem
+                      key={id}
+                      value={id}
+                      className="px-3 data-[state=on]:border data-[state=on]:border-border data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground"
+                    >
+                      {t(`designer.sidebar.menu.${id}`)}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              )
+            }
+          >
+            {screen?.projectId && (
+              <DesignerProjectSidebar
+                projectId={screen.projectId}
                 screenId={screenId}
-                showGrid={showGrid}
-                gridColor={gridColor}
-                onShowGridChange={setShowGrid}
-                onGridColorChange={setGridColor}
-                onOpenCode={openCodeAsset}
-                onBulkBinding={openBulkBinding}
-                onRepeatForTags={openTagArray}
-                onSaveComponent={openSaveSymbol}
-                onOpenProjectSettings={openProjectSettings}
+                openCodeAssetId={openCodeAssetId}
+                onCloseCodeAsset={() => setOpenCodeAssetId(undefined)}
+                tab={sidebarMode}
+                onShowTab={showSidebarTab}
+                onClose={() => setLeftSidebarOpen(false)}
+                onProjectLoaded={handleProjectLoaded}
+                onProjectSettingsSaved={handleProjectSettingsSaved}
+                localizationWriteDisabled={hasUnsavedChanges}
+                translatedEditingLanguage={
+                  languages.find((language) => language.locale === editingLocale && !language.isDefault)?.displayName
+                }
+                templatesPanel={
+                  <ProjectTemplatesTab
+                    screenWidth={screen.width}
+                    screenHeight={screen.height}
+                    onInsert={insertTemplate}
+                  />
+                }
+                designerPanel={
+                  <DesignerSidebar
+                    className="w-full border-r-0"
+                    hideModeTabs
+                    selectedWidgetId={primarySelectedId}
+                    symbolItems={symbolItems}
+                    onSymbolAction={handleSymbolAction}
+                    onWidgetClick={(item) => {
+                      if (item.type.toUpperCase() === 'ICON') {
+                        setIconPicker({ open: true, source: iconSetOf(item.defaultConfig ?? {}) })
+                        return
+                      }
+                      palettePointerDropIdRef.current += 1
+                      setPalettePointerDrop({ id: palettePointerDropIdRef.current, item })
+                    }}
+                    onWidgetPointerDrop={(item, point) => {
+                      palettePointerDropIdRef.current += 1
+                      setPalettePointerDrop({ id: palettePointerDropIdRef.current, item, ...point })
+                    }}
+                  />
+                }
+                agentPanel={
+                  <DesignerAgentPanel
+                    screenId={screenId}
+                    screenName={screen.name}
+                    widgetCount={widgetCount}
+                    onApplied={handleAgentApplied}
+                  />
+                }
               />
             )}
+          </SidebarFrame>
+
+          {leftSidebarOpen && !phoneLayout && (
+            <SidebarResizer
+              side="left"
+              width={leftPanelWidth}
+              min={SIDEBAR_WIDTH_LIMITS.left.min}
+              max={SIDEBAR_WIDTH_LIMITS.left.max}
+              label={t('designer.tools.resizeLeftSidebar')}
+              onResize={(width) => setPreference('leftPanelWidth', width)}
+            />
+          )}
+          {!leftSidebarOpen && !phoneLayout && (
+            <SimpleTooltip content={t('designer.sidebar.expandSidebar')}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setLeftSidebarOpen(true)}
+                aria-label={t('designer.sidebar.expandSidebar')}
+                className={cn(EDGE_TOGGLE_CLASS_NAME, 'left-0 rounded-r-md border-l-0')}
+              >
+                <PanelLeftOpen size={16} />
+              </Button>
+            </SimpleTooltip>
+          )}
+
+          <DesignerCanvas
+            showGrid={showGrid}
+            gridColor={gridColor}
+            runtime={simulator.active}
+            locale={editingLocale}
+            projectLanguages={languages}
+            localeSwitchPending={switchDisabled}
+            onLocaleChange={changeLocale}
+            palettePointerDrop={palettePointerDrop}
+            zoomTarget={zoomTarget}
+            commands={commands}
+            tags={tagsQuery.data}
+            onBulkBinding={openBulkBinding}
+            onRepeatForTags={openTagArray}
+            onSaveComponent={projectId ? openSaveSymbol : undefined}
+            onShowShortcuts={openShortcuts}
+            onSymbolInsert={insertSymbol}
           />
-        </SidebarFrame>
-      </DesignerLayout>
-      <McpDraftNotice screenId={screenId} onApplied={handleAgentApplied} />
-      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
-      <BulkBindingDialog open={bulkBindingOpen} onOpenChange={setBulkBindingOpen} projectId={projectId} />
-      <TagArrayDialog
-        open={tagArray.open}
-        template={tagArray.template}
-        onOpenChange={(open) => setTagArray((current) => ({ ...current, open }))}
-        projectId={projectId}
-      />
-      <SaveSymbolDialog open={saveSymbolOpen} onOpenChange={setSaveSymbolOpen} projectId={projectId} />
-      <TemplateBindingDialog
-        request={pendingInsert}
-        tags={tagsQuery.data ?? []}
-        onCancel={() => setPendingInsert(null)}
-        onConfirm={(slotTags) => {
-          if (!pendingInsert) return
-          pendingInsert.place(slotTags ?? {})
-          setPendingInsert(null)
-          if (slotTags)
-            toast.success(
-              t('designer.templateBinding.inserted', { count: Object.values(slotTags).filter(Boolean).length }),
-            )
-        }}
-      />
-      <IconPickerDialog
-        open={iconPicker.open}
-        source={iconPicker.source}
-        onOpenChange={(open) => setIconPicker((current) => ({ ...current, open }))}
-        onSelect={(selection) => {
-          palettePointerDropIdRef.current += 1
-          const item =
-            selection.iconSet === 'gauge'
-              ? {
-                  type: 'ICON',
-                  label: t('designer.palette.items.SCADA_ICONS'),
-                  defaultSize: dialInsertDefaults(selection.style).size,
-                  defaultConfig: dialInsertDefaults(selection.style).config,
-                }
-              : selection.iconSet === 'pipe'
+
+          {!rightSidebarOpen && !phoneLayout && (
+            <SimpleTooltip content={t('designerHeader.toggleRightOpen')}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setRightSidebarOpen(true)}
+                aria-label={t('designerHeader.toggleRightOpen')}
+                className={cn(EDGE_TOGGLE_CLASS_NAME, 'right-0 rounded-l-md border-r-0')}
+              >
+                <PanelRightOpen size={16} />
+              </Button>
+            </SimpleTooltip>
+          )}
+
+          {rightSidebarOpen && !phoneLayout && (
+            <SidebarResizer
+              side="right"
+              width={rightSidebarWidth}
+              min={SIDEBAR_WIDTH_LIMITS.right.min}
+              max={SIDEBAR_WIDTH_LIMITS.right.max}
+              label={t('designer.tools.resizeRightSidebar')}
+              onResize={(width) => setPreference('rightSidebarWidth', width)}
+            />
+          )}
+          <SidebarFrame
+            phone={phoneLayout}
+            open={rightSidebarOpen}
+            width={rightSidebarWidth}
+            className="z-30"
+            sheetLabel={t('designer.mobile.tabs.properties')}
+            sheetExpanded={sheetExpanded}
+            onSheetExpandedChange={setSheetExpanded}
+            onClose={() => setRightSidebarOpen(false)}
+          >
+            <DesignerRightSidebar
+              tab={rightSidebarTab}
+              onTabChange={setRightSidebarTab}
+              onClose={() => setRightSidebarOpen(false)}
+              onZoomToWidget={handleZoomToWidget}
+              renderInspector={(tab) => (
+                <DesignerInspector
+                  tab={tab}
+                  screenId={screenId}
+                  showGrid={showGrid}
+                  gridColor={gridColor}
+                  onShowGridChange={setShowGrid}
+                  onGridColorChange={setGridColor}
+                  onOpenCode={openCodeAsset}
+                  onBulkBinding={openBulkBinding}
+                  onRepeatForTags={openTagArray}
+                  onSaveComponent={openSaveSymbol}
+                  onOpenProjectSettings={openProjectSettings}
+                />
+              )}
+            />
+          </SidebarFrame>
+        </DesignerLayout>
+        <McpDraftNotice screenId={screenId} onApplied={handleAgentApplied} />
+        <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+        <BulkBindingDialog open={bulkBindingOpen} onOpenChange={setBulkBindingOpen} projectId={projectId} />
+        <TagArrayDialog
+          open={tagArray.open}
+          template={tagArray.template}
+          onOpenChange={(open) => setTagArray((current) => ({ ...current, open }))}
+          projectId={projectId}
+        />
+        <SaveSymbolDialog open={saveSymbolOpen} onOpenChange={setSaveSymbolOpen} projectId={projectId} />
+        <TemplateBindingDialog
+          request={pendingInsert}
+          tags={tagsQuery.data ?? []}
+          onCancel={() => setPendingInsert(null)}
+          onConfirm={(slotTags) => {
+            if (!pendingInsert) return
+            pendingInsert.place(slotTags ?? {})
+            setPendingInsert(null)
+            if (slotTags)
+              toast.success(
+                t('designer.templateBinding.inserted', { count: Object.values(slotTags).filter(Boolean).length }),
+              )
+          }}
+        />
+        <IconPickerDialog
+          open={iconPicker.open}
+          source={iconPicker.source}
+          onOpenChange={(open) => setIconPicker((current) => ({ ...current, open }))}
+          onSelect={(selection) => {
+            palettePointerDropIdRef.current += 1
+            const item =
+              selection.iconSet === 'gauge'
                 ? {
                     type: 'ICON',
-                    label: t('designer.palette.items.PIPE_ICONS'),
-                    defaultSize: pipeInsertDefaults(selection.shape).size,
-                    defaultConfig: pipeInsertDefaults(selection.shape, selection.config).config,
+                    label: t('designer.palette.items.SCADA_ICONS'),
+                    defaultSize: dialInsertDefaults(selection.style).size,
+                    defaultConfig: dialInsertDefaults(selection.style).config,
                   }
-                : selection.iconSet === 'scada'
+                : selection.iconSet === 'pipe'
                   ? {
                       type: 'ICON',
-                      label: t('designer.palette.items.SCADA_ICONS'),
-                      defaultSize: scadaInsertDefaults(selection.symbol).size,
-                      defaultConfig: scadaInsertDefaults(selection.symbol).config,
+                      label: t('designer.palette.items.PIPE_ICONS'),
+                      defaultSize: pipeInsertDefaults(selection.shape).size,
+                      defaultConfig: pipeInsertDefaults(selection.shape, selection.config).config,
                     }
-                  : {
-                      type: 'ICON',
-                      label: t('designer.palette.items.LUCIDE_ICONS'),
-                      defaultSize: {
-                        width: Math.max(selection.config.size, 48),
-                        height: Math.max(selection.config.size, 48),
-                      },
-                      defaultConfig: { iconSet: 'lucide', icon: selection.icon, ...selection.config },
-                    }
-          setPalettePointerDrop({ id: palettePointerDropIdRef.current, item })
-        }}
-      />
-      <AlertDialog open={Boolean(symbolToDelete)} onOpenChange={(open) => !open && setSymbolToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('designer.symbols.deleteTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('designer.symbols.deleteDescription', { name: symbolToDelete?.name ?? '' })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (!symbolToDelete) return
-                deleteSymbol.mutate(symbolToDelete.id, {
-                  onSuccess: () => toast.success(t('designer.symbols.deleted', { name: symbolToDelete.name })),
-                  onError: (error) => toast.error(getErrorMessage(error, t('designer.symbols.deleteFailed'))),
-                })
-                setSymbolToDelete(null)
-              }}
-            >
-              {t('designer.symbols.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </DesignerSimulatorProvider>
+                  : selection.iconSet === 'scada'
+                    ? {
+                        type: 'ICON',
+                        label: t('designer.palette.items.SCADA_ICONS'),
+                        defaultSize: scadaInsertDefaults(selection.symbol).size,
+                        defaultConfig: scadaInsertDefaults(selection.symbol).config,
+                      }
+                    : {
+                        type: 'ICON',
+                        label: t('designer.palette.items.LUCIDE_ICONS'),
+                        defaultSize: {
+                          width: Math.max(selection.config.size, 48),
+                          height: Math.max(selection.config.size, 48),
+                        },
+                        defaultConfig: { iconSet: 'lucide', icon: selection.icon, ...selection.config },
+                      }
+            setPalettePointerDrop({ id: palettePointerDropIdRef.current, item })
+          }}
+        />
+        <AlertDialog open={Boolean(symbolToDelete)} onOpenChange={(open) => !open && setSymbolToDelete(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('designer.symbols.deleteTitle')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('designer.symbols.deleteDescription', { name: symbolToDelete?.name ?? '' })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (!symbolToDelete) return
+                  deleteSymbol.mutate(symbolToDelete.id, {
+                    onSuccess: () => toast.success(t('designer.symbols.deleted', { name: symbolToDelete.name })),
+                    onError: (error) => toast.error(getErrorMessage(error, t('designer.symbols.deleteFailed'))),
+                  })
+                  setSymbolToDelete(null)
+                }}
+              >
+                {t('designer.symbols.delete')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </DesignerSimulatorProvider>
+    </DesignerSaveFlushContext.Provider>
   )
 })

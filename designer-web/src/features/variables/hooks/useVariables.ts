@@ -57,7 +57,9 @@ export function useDeleteVariable(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => deleteProjectVariable(projectId, id),
-    onSuccess: () => invalidateVariables(queryClient, projectId),
+    onSuccess: () => {
+      void invalidateVariables(queryClient, projectId)
+    },
   })
 }
 

@@ -63,12 +63,13 @@ export function useDeleteTag() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id }: DeleteTagVariables) => deleteTag(id),
-    onSuccess: (_tag, { projectId }) =>
-      Promise.all([
+    onSuccess: (_tag, { projectId }) => {
+      void Promise.all([
         invalidateAfterTagChange(queryClient, projectId),
         queryClient.invalidateQueries({ queryKey: tagValueKeys.project(projectId) }),
         queryClient.invalidateQueries({ queryKey: widgetKeys.all }),
-      ]),
+      ])
+    },
   })
 }
 

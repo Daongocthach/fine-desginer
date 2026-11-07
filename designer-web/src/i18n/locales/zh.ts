@@ -3456,6 +3456,10 @@ export const zh: TranslationResource = {
         othersBroken:
           '其他 {{count}} 处引用（公式、写入、脚本、事件、文本…）将失效：请在“检查”页或变量交叉引用中修复。',
         waitForSave: '当前打开的画面有未保存的更改且使用了此变量：请等待保存完成后再删除。',
+        saveConflict: '正在打开的画面已在其他地方被修改：请加载最新版本后再删除。',
+        locked: 'AI 助手正在对当前打开的画面应用更改：请等待其完成。',
+        savingScreen: '正在保存正在打开的画面…',
+        saveFailed: '无法保存正在打开的画面，因此未删除变量。',
       },
       renameDialog: {
         title: '重命名变量',

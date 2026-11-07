@@ -3511,6 +3511,10 @@ export const en: TranslationResource = {
         othersBroken:
           '{{count}} other references (formulas, writes, scripts, events, text…) will become broken: fix them in the Problems tab or the tag cross-reference.',
         waitForSave: 'The open screen has unsaved changes and uses this tag: wait until it is saved, then delete.',
+        saveConflict: 'The open screen was changed elsewhere: load its latest version, then delete.',
+        locked: 'The AI assistant is applying changes to the open screen: wait until it finishes.',
+        savingScreen: 'Saving the open screen…',
+        saveFailed: 'The open screen could not be saved, so the tag was not deleted.',
       },
       renameDialog: {
         title: 'Rename tag',

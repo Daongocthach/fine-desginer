@@ -3501,6 +3501,10 @@ export const vi = {
         othersBroken:
           '{{count}} chỗ khác (công thức, lệnh ghi, script, sự kiện, văn bản…) sẽ thành tham chiếu hỏng: sửa ở tab Kiểm tra hoặc Tra cứu biến.',
         waitForSave: 'Màn hình đang mở có thay đổi chưa lưu và dùng biến này: đợi lưu xong rồi xóa.',
+        saveConflict: 'Màn hình đang mở đã thay đổi ở nơi khác: hãy tải phiên bản mới nhất rồi xóa.',
+        locked: 'Trợ lý AI đang áp dụng thay đổi cho màn hình đang mở: vui lòng đợi hoàn tất.',
+        savingScreen: 'Đang lưu màn hình đang mở…',
+        saveFailed: 'Không thể lưu màn hình đang mở nên biến chưa được xóa.',
       },
       renameDialog: {
         title: 'Đổi tên biến',

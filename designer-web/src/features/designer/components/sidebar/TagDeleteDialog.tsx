@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
@@ -12,11 +13,13 @@ import {
 } from '@/common/components/ui/alert-dialog'
 import { toast } from '@/common/components/ui/sonner'
 import { useDeleteTag } from '@/features/tags/hooks'
-import { useDesignerStore } from '@/features/designer/stores/designer.store'
+import { useDesignerStore, useDesignerStoreApi } from '@/features/designer/stores/designer.store'
+import { useDesignerSaveFlush } from '@/features/designer/designer-save.context'
 import { screenKeys } from '@/features/screens/screens.keys'
 import { getErrorMessage } from '@/services/api'
 import { tagUsageKeys } from '../../designer.keys'
 import { isDesignerDocumentClean } from '../../utils/design-sync.utils'
+import { waitForSavedDocument } from '../../utils/wait-for-saved-document'
 import { TagDeleteImpactNotice } from './TagDeleteImpactNotice'
 
 interface TagDeleteDialogProps {
@@ -31,21 +34,40 @@ export function TagDeleteDialog({ projectId, tag, onClose, onShowUsages }: TagDe
   const { t } = useTranslation()
   const deleteTag = useDeleteTag()
   const queryClient = useQueryClient()
-  // Deleting rewrites the documents bound to the tag: the open screen must be saved first, or its next save conflicts.
-  const openScreenBusy = useDesignerStore(
+  const store = useDesignerStoreApi()
+  const flush = useDesignerSaveFlush()
+  const [savingScreen, setSavingScreen] = useState(false)
+
+  const usedInOpenScreen = useDesignerStore(
     (state) =>
-      Boolean(tag) &&
-      !isDesignerDocumentClean(state) &&
-      state.widgets.some((widget) => widget.bindings?.some((binding) => binding.tagId === tag?.id)),
+      Boolean(tag) && state.widgets.some((widget) => widget.bindings?.some((binding) => binding.tagId === tag?.id)),
   )
+  const saveConflict = useDesignerStore((state) => state.saveConflict)
+  const documentLocked = useDesignerStore((state) => state.documentLocked)
+
+  const isPending = deleteTag.isPending || savingScreen
+  const deleteDisabled = isPending || (usedInOpenScreen && (saveConflict || documentLocked))
 
   const removeTag = async () => {
     if (!tag) return
+    if (usedInOpenScreen && !isDesignerDocumentClean(store.getState())) {
+      setSavingScreen(true)
+      try {
+        const result = await waitForSavedDocument(store, flush)
+        if (result !== 'saved') {
+          toast.error(t('designer.dataTab.deleteDialog.saveFailed'))
+          return
+        }
+      } finally {
+        setSavingScreen(false)
+      }
+    }
+
     try {
       const result = await deleteTag.mutateAsync({ id: tag.id, projectId })
 
       // The server removed the bindings from the screen documents: the open
-      // designer (saved, see `openScreenBusy`) loads its new version at once.
+      // designer (saved) loads its new version at once.
       void queryClient.invalidateQueries({ queryKey: screenKeys.all })
       void queryClient.invalidateQueries({ queryKey: tagUsageKeys.project(projectId) })
 
@@ -65,7 +87,7 @@ export function TagDeleteDialog({ projectId, tag, onClose, onShowUsages }: TagDe
   }
 
   return (
-    <AlertDialog open={Boolean(tag)} onOpenChange={(open) => !open && onClose()}>
+    <AlertDialog open={Boolean(tag)} onOpenChange={(open) => !open && !isPending && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('designer.dataTab.deleteDialog.title')}</AlertDialogTitle>
@@ -83,20 +105,27 @@ export function TagDeleteDialog({ projectId, tag, onClose, onShowUsages }: TagDe
             }}
           />
         )}
-        {openScreenBusy && (
-          <p className="text-xs text-muted-foreground">{t('designer.dataTab.deleteDialog.waitForSave')}</p>
+        {usedInOpenScreen && saveConflict && (
+          <p className="text-xs text-muted-foreground">{t('designer.dataTab.deleteDialog.saveConflict')}</p>
+        )}
+        {usedInOpenScreen && !saveConflict && documentLocked && (
+          <p className="text-xs text-muted-foreground">{t('designer.dataTab.deleteDialog.locked')}</p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={deleteTag.isPending}>{t('common.cancel')}</AlertDialogCancel>
+          <AlertDialogCancel disabled={isPending}>{t('common.cancel')}</AlertDialogCancel>
           <AlertDialogAction
-            disabled={deleteTag.isPending || openScreenBusy}
+            disabled={deleteDisabled}
             onClick={(event) => {
               event.preventDefault()
               void removeTag()
             }}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
-            {deleteTag.isPending ? t('common.deleting') : t('designer.dataTab.deleteTag')}
+            {savingScreen
+              ? t('designer.dataTab.deleteDialog.savingScreen')
+              : deleteTag.isPending
+                ? t('common.deleting')
+                : t('designer.dataTab.deleteTag')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
