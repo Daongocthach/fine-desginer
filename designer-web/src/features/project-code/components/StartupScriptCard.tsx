@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Play, Power } from 'lucide-react'
+import { Play } from 'lucide-react'
 import { Badge, type BadgeProps } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
@@ -64,7 +64,6 @@ export function StartupScriptCard({
   return (
     <Card className="space-y-2.5 border-border/70 p-3" aria-labelledby="startup-script-title">
       <div className="flex items-center gap-2">
-        <Power size={14} className="shrink-0 text-primary" aria-hidden="true" />
         <h3 id="startup-script-title" className="min-w-0 flex-1 truncate text-xs font-semibold">
           {t('scripts.startup.title')}
         </h3>
