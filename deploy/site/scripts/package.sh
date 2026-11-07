@@ -16,12 +16,16 @@ SITE_DIR="$REPO_ROOT/deploy/site"
 PLATFORM="linux/amd64"
 VERSION=""
 POSTGRES_IMAGE="postgres:17-alpine"
+DEV_DATA_DIR=""
+CREATE_ZIP=false
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION="$2"; shift 2 ;;
     --platform) PLATFORM="$2"; shift 2 ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    --with-dev-data) DEV_DATA_DIR="$2"; shift 2 ;;
+    --zip) CREATE_ZIP=true; shift 1 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "Tham số không hợp lệ: $1" >&2; exit 1 ;;
   esac
 done
@@ -29,6 +33,11 @@ done
 log() { printf '\033[1;34m[package]\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31m[lỗi]\033[0m %s\n' "$*" >&2; exit 1; }
 
+if ! docker buildx version >/dev/null 2>&1; then
+  if [ -x "/Applications/Docker.app/Contents/Resources/bin/docker" ]; then
+    export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+  fi
+fi
 command -v docker >/dev/null || die "Cần Docker"
 docker buildx version >/dev/null 2>&1 || die "Cần docker buildx"
 
@@ -64,20 +73,42 @@ log "Pull $POSTGRES_IMAGE ($PLATFORM)..."
 docker pull --platform "$PLATFORM" "$POSTGRES_IMAGE"
 
 log "Xuất images (docker save)..."
-docker save -o "$STAGE/images/fine-designer-images.tar" \
+docker save --platform "$PLATFORM" -o "$STAGE/images/fine-designer-images.tar" \
   "fine-designer/server:$VERSION" "fine-designer/web:$VERSION" "$POSTGRES_IMAGE"
 
 cp "$SITE_DIR/docker-compose.yml" "$SITE_DIR/.env.example" "$STAGE/"
 cp "$SITE_DIR"/scripts/*.sh "$STAGE/scripts/"
-rm -f "$STAGE/scripts/package.sh"
+rm -f "$STAGE/scripts/package.sh" "$STAGE/scripts/export-dev-data.sh"
 chmod +x "$STAGE"/scripts/*.sh
+
+if [ -d "$SITE_DIR/windows" ]; then
+  mkdir -p "$STAGE/windows"
+  cp "$SITE_DIR"/windows/*.ps1 "$STAGE/windows/"
+  if [ -d "$SITE_DIR/windows/bat" ]; then
+    cp -r "$SITE_DIR/windows/bat" "$STAGE/windows/"
+    [ -f "$SITE_DIR/windows/bat/CAI-DAT.bat" ] && cp "$SITE_DIR/windows/bat/CAI-DAT.bat" "$STAGE/"
+    [ -f "$SITE_DIR/windows/bat/NANG-CAP.bat" ] && cp "$SITE_DIR/windows/bat/NANG-CAP.bat" "$STAGE/"
+  fi
+fi
+
+if [ -n "$DEV_DATA_DIR" ]; then
+  [ -d "$DEV_DATA_DIR" ] || die "Thư mục dev-data không tồn tại: $DEV_DATA_DIR"
+  log "Chép dev data vào gói (import/)..."
+  mkdir -p "$STAGE/import"
+  (cd "$DEV_DATA_DIR" && cp -r . "$STAGE/import/")
+fi
+
 cp "$REPO_ROOT/docs/site-deployment.md" "$STAGE/docs/"
 printf '%s\n' "$VERSION" >"$STAGE/VERSION"
 cat >"$STAGE/README.txt" <<EOF
 FINE Designer $VERSION ($PLATFORM) — gói cài offline cho nhà máy
 
-Cài mới:     sudo ./scripts/install.sh
-Nâng cấp:    sudo ./scripts/upgrade.sh
+Linux:
+  Cài mới:     sudo ./scripts/install.sh
+  Nâng cấp:    sudo ./scripts/upgrade.sh
+Windows (Docker Desktop):
+  Cài mới:     Bấm đúp CAI-DAT.bat
+  Nâng cấp:    Bấm đúp NANG-CAP.bat
 Hướng dẫn:   docs/site-deployment.md
 EOF
 
@@ -85,9 +116,18 @@ log "Tạo checksum..."
 (cd "$STAGE" && find . -type f -print0 | sort -z | xargs -0 sha256sum >"$OUT/SHA256SUMS.tmp" && mv "$OUT/SHA256SUMS.tmp" SHA256SUMS)
 
 log "Nén gói..."
+if [ "$CREATE_ZIP" = true ]; then
+  log "Tạo gói zip cho Windows..."
+  (cd "$OUT" && zip -r -q "$NAME.zip" "$NAME")
+  (cd "$OUT" && sha256sum "$NAME.zip" >"$NAME.zip.sha256")
+fi
+
 tar -czf "$OUT/$NAME.tar.gz" -C "$OUT" "$NAME"
 (cd "$OUT" && sha256sum "$NAME.tar.gz" >"$NAME.tar.gz.sha256")
 rm -rf "$STAGE"
 
 log "Xong: $OUT/$NAME.tar.gz ($(du -h "$OUT/$NAME.tar.gz" | cut -f1))"
-log "Chép cả file .tar.gz và .sha256 sang USB. Tại site: sha256sum -c $NAME.tar.gz.sha256 && tar -xzf $NAME.tar.gz"
+if [ "$CREATE_ZIP" = true ]; then
+  log "Zip:  $OUT/$NAME.zip ($(du -h "$OUT/$NAME.zip" | cut -f1))"
+fi
+log "Chép file sang USB. Tại site Linux: sha256sum -c $NAME.tar.gz.sha256 && tar -xzf $NAME.tar.gz"

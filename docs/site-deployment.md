@@ -92,6 +92,72 @@ Sau khi cài:
 - Đặt lịch backup (mục bên dưới).
 - Mang dự án từ site khác sang bằng **Export/Import package** ([releases-runtime.md](releases-runtime.md#exportimport)). Gói không mang theo tài khoản, credential hay lịch sử; cần map lại datasource sang PLC của site mới rồi publish lại.
 
+## Cài trên Windows (Docker Desktop)
+
+Bản cài trên Windows 10/11 x64 chỉ dùng để **chạy và vận hành** (không dev). Máy Windows chỉ cần cài Docker Desktop, không cần Node.js, PostgreSQL hay pnpm.
+
+### 1. Đóng gói trên Mac (mang theo dữ liệu dev)
+
+Tại máy Mac văn phòng, chạy:
+
+```bash
+# Xuất dữ liệu dev hiện tại (database dump, uploads, storage, secrets)
+deploy/site/scripts/export-dev-data.sh
+
+# Đóng gói kèm dữ liệu dev thành file .zip
+deploy/site/scripts/package.sh --platform linux/amd64 --zip --with-dev-data deploy/site/out/dev-data
+```
+
+Kết quả trong `deploy/site/out/`:
+- `fine-designer-site-<version>-amd64.zip`
+- `fine-designer-site-<version>-amd64.zip.sha256`
+
+> [!WARNING]
+> Gói cài có chứa thư mục `import/` gồm secrets (`JWT_SECRET`, `DATABASE_CONNECTIONS_ENCRYPTION_KEY`) và toàn bộ database dev. **KHÔNG** đưa file zip này lên git, kho lưu trữ công khai hoặc các kênh chat công cộng.
+
+### 2. Cài đặt trên máy Windows
+
+1. Chép file `.zip` sang máy Windows và giải nén (ví dụ vào thư mục Downloads).
+2. Bấm đúp file `CAI-DAT.bat` trong thư mục vừa giải nén.
+3. Nếu máy chưa có Docker Desktop, script sẽ hỏi và tự động gọi `winget` để cài đặt. Sau khi winget cài xong:
+   - Khởi động lại Windows nếu được yêu cầu.
+   - Mở Docker Desktop từ Start menu một lần và chấp nhận điều khoản.
+   - Chờ Docker Desktop báo "Engine running", sau đó bấm đúp lại `CAI-DAT.bat`.
+4. Script sẽ tự động:
+   - Nạp các Docker images offline.
+   - Phát hiện các IP mạng LAN của máy và cổng khả dụng (nếu cổng 80/443 bận sẽ gợi ý chuyển sang 8080/8443).
+   - Nạp dữ liệu dev từ `import/`: khôi phục database, volume `uploads`, volume `storage` và áp dụng key mã hóa/JWT tương ứng (bỏ qua bước tạo admin vì đã có sẵn tài khoản từ dev).
+   - Khởi động các container (`postgres`, `server`, `web`).
+   - Cài đặt chứng chỉ `ca.crt` vào Trusted Root Certification Authorities của Windows (`Cert:\CurrentUser\Root`).
+   - Tạo shortcut `FINE Designer.url` trên Desktop và tự động mở trình duyệt.
+
+Thư mục cài đặt mặc định là `C:\FINE-Site` (có thể đổi bằng biến môi trường `FINE_HOME`).
+
+### 3. Vận hành trên Windows
+
+Trong thư mục `C:\FINE-Site` có các file `.bat` để thao tác nhanh:
+
+| Thao tác      | File / Lệnh                                           |
+| ------------- | ----------------------------------------------------- |
+| Khởi động/Mở  | Bấm đúp `MO-FINE-DESIGNER.bat` (tự mở trình duyệt)    |
+| Sao lưu       | Bấm đúp `SAO-LUU.bat` (lưu vào `C:\FINE-Site\backups`)|
+| Khôi phục     | Bấm đúp `KHOI-PHUC.bat` (nhập đường dẫn backup)       |
+| Trạng thái    | Mở terminal tại `C:\FINE-Site`: `docker compose ps`   |
+
+- **Tự khởi động cùng Windows**: Docker Desktop tự động khởi chạy lại các container (`restart: unless-stopped`) nếu bạn bật tùy chọn **"Start Docker Desktop when you sign in"** trong Settings của Docker Desktop.
+- **Trợ lý AI (9Router)**: Nếu chạy 9Router trên máy chủ Windows, sửa biến trong `C:\FINE-Site\.env`:
+  ```env
+  AI_BASE_URL="http://host.docker.internal:20128/v1"
+  ```
+  (Container truy cập máy host qua `host.docker.internal` thay vì `127.0.0.1`).
+
+### 4. Nâng cấp trên Windows
+
+Khi có gói cài phiên bản mới:
+1. Giải nén gói zip mới trên máy Windows.
+2. Bấm đúp `NANG-CAP.bat`.
+3. Script sẽ tự động sao lưu bản cũ, nạp image mới, cập nhật cấu hình và khởi động lại. Nếu bản mới gặp sự cố khi khởi động, script sẽ tự động rollback về phiên bản cũ và khôi phục database từ bản sao lưu vừa tạo.
+
 ## Kiểm tra kết nối PLC (không dùng ping)
 
 Nhiều nhà máy chặn ICMP, nên ping không trả lời không có nghĩa là mất kết nối. Hãy kiểm tra đúng cổng TCP:

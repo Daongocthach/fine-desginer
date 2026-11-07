@@ -1,0 +1,148 @@
+# upgrade.ps1 - Nang cap FINE Designer tai site len phien ban moi tren Windows
+# Tuong thich PowerShell 5.1 tro len. Chi dung ky tu ASCII.
+
+param([switch]$Yes)
+
+$PACKAGE_DIR = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+. (Join-Path $PSScriptRoot "common.ps1")
+
+Require-Docker
+
+$versionFile = Join-Path $PACKAGE_DIR "VERSION"
+if (-not (Test-Path -LiteralPath $versionFile)) {
+    Die "Chay script tu thu muc goi cai moi (thieu file VERSION)."
+}
+$envFile = Join-Path $FINE_HOME ".env"
+if (-not (Test-Path -LiteralPath $envFile)) {
+    Die "Chua co ban cai tai $FINE_HOME. Dung CAI-DAT.bat de cai dat."
+}
+
+$NEW_VERSION = (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim()
+$OLD_VERSION = Get-EnvValue "FINE_VERSION"
+
+Log "Nang cap $OLD_VERSION -> $NEW_VERSION tai $FINE_HOME"
+
+if ($NEW_VERSION -eq $OLD_VERSION) {
+    Warn "Phien ban giong ban dang chay; tiep tuc se cai lai."
+}
+
+if (-not $Yes) {
+    $ans = Read-Host "He thong se dung vai phut trong luc nang cap. Tiep tuc? [y/N]"
+    if ($ans -notmatch "^[yY]$") {
+        Die "Da huy nang cap."
+    }
+}
+
+Test-Package $PACKAGE_DIR
+
+# 1. Sao luu truoc khi nang cap
+Log "Backup truoc khi nang cap..."
+$backupScript = Join-Path $FINE_HOME "windows\backup.ps1"
+if (-not (Test-Path -LiteralPath $backupScript)) {
+    $backupScript = Join-Path $PACKAGE_DIR "windows\backup.ps1"
+}
+$backupOutput = & powershell -NoProfile -ExecutionPolicy Bypass -File $backupScript
+if ($LASTEXITCODE -ne 0) {
+    Die "Backup that bai, dung nang cap (chua thay doi gi tren he thong)."
+}
+$backupLines = $backupOutput | Where-Object { $_ -ne $null -and $_.ToString().Trim() -ne "" }
+$BACKUP_PATH = ($backupLines[-1]).ToString().Trim()
+
+if (-not (Test-Path -LiteralPath $BACKUP_PATH)) {
+    Die "Backup that bai, dung nang cap (chua thay doi gi tren he thong)."
+}
+Log "Backup: $BACKUP_PATH"
+
+# 2. Thu muc rollback
+$ROLLBACK_DIR = Join-Path $FINE_HOME ".rollback-$OLD_VERSION"
+if (Test-Path -LiteralPath $ROLLBACK_DIR) {
+    Remove-Item -LiteralPath $ROLLBACK_DIR -Recurse -Force
+}
+New-Item -ItemType Directory -Path $ROLLBACK_DIR -Force | Out-Null
+Copy-Item (Join-Path $FINE_HOME "docker-compose.yml") $ROLLBACK_DIR -Force
+if (Test-Path (Join-Path $FINE_HOME "windows")) {
+    Copy-Item (Join-Path $FINE_HOME "windows") $ROLLBACK_DIR -Recurse -Force
+}
+Copy-Item (Join-Path $FINE_HOME ".env") (Join-Path $ROLLBACK_DIR "env") -Force
+
+function Rollback-Upgrade {
+    Warn "Nang cap gap su co - quay ve $OLD_VERSION va khoi phuc database tu ban backup."
+    $failLog = Join-Path $FINE_HOME "upgrade-failed-$NEW_VERSION.log"
+    try {
+        & cmd.exe /c "docker compose --project-name $COMPOSE_PROJECT --project-directory ""$FINE_HOME"" -f ""$FINE_HOME\docker-compose.yml"" --env-file ""$FINE_HOME\.env"" logs --tail 200 server > ""$failLog"" 2>&1"
+    } catch {}
+    try {
+        Invoke-Dc down | Out-Null
+    } catch {}
+    Copy-Item (Join-Path $ROLLBACK_DIR "docker-compose.yml") (Join-Path $FINE_HOME "docker-compose.yml") -Force
+    if (Test-Path (Join-Path $ROLLBACK_DIR "windows")) {
+        Copy-Item (Join-Path $ROLLBACK_DIR "windows") $FINE_HOME -Recurse -Force
+    }
+    Copy-Item (Join-Path $ROLLBACK_DIR "env") (Join-Path $FINE_HOME ".env") -Force
+    $restoreScript = Join-Path $FINE_HOME "windows\restore.ps1"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $restoreScript -BackupDir $BACKUP_PATH -Yes
+    Die "Da quay ve $OLD_VERSION. Xem log loi tai: $failLog"
+}
+
+# 3. Nap image va cap nhat file
+Import-Images $PACKAGE_DIR
+Copy-Item (Join-Path $PACKAGE_DIR "docker-compose.yml") $FINE_HOME -Force
+Copy-Item (Join-Path $PACKAGE_DIR ".env.example") $FINE_HOME -Force
+Copy-Item (Join-Path $PACKAGE_DIR "VERSION") $FINE_HOME -Force
+
+$pkgWindows = Join-Path $PACKAGE_DIR "windows"
+if (Test-Path -LiteralPath $pkgWindows) {
+    Get-ChildItem -LiteralPath $pkgWindows -Filter "*.ps1" | ForEach-Object {
+        Copy-Item $_.FullName (Join-Path $FINE_HOME "windows") -Force
+    }
+}
+
+$pkgBat = Join-Path $PACKAGE_DIR "windows\bat"
+if (Test-Path -LiteralPath $pkgBat) {
+    Copy-Item "$pkgBat\*" (Join-Path $FINE_HOME "windows\bat") -Force
+    foreach ($b in @("MO-FINE-DESIGNER.bat", "SAO-LUU.bat", "KHOI-PHUC.bat")) {
+        $srcBat = Join-Path $pkgBat $b
+        if (Test-Path -LiteralPath $srcBat) {
+            Copy-Item $srcBat $FINE_HOME -Force
+        }
+    }
+}
+
+$pkgDocs = Join-Path $PACKAGE_DIR "docs"
+if (Test-Path -LiteralPath $pkgDocs) {
+    Copy-Item $pkgDocs $FINE_HOME -Recurse -Force
+}
+
+# Them cac bien moi tu .env.example
+$exampleLines = [System.IO.File]::ReadAllLines((Join-Path $PACKAGE_DIR ".env.example"))
+foreach ($el in $exampleLines) {
+    if ($el -match "^([A-Z_][A-Z0-9_]*)=(.*)$") {
+        $k = $matches[1]
+        $existing = Get-EnvValue $k
+        if ($existing -eq "") {
+            $v = $matches[2].Trim('"', "'")
+            Set-EnvValue $k $v
+            Log "Them bien moi vao .env: $k"
+        }
+    }
+}
+Set-EnvValue "FINE_VERSION" $NEW_VERSION
+
+# 4. Khoi dong phien ban moi va kiem tra
+Log "Khoi dong phien ban moi..."
+Invoke-Dc up -d --remove-orphans
+
+$srvOk = Wait-Healthy "server" 300
+$webOk = $false
+if ($srvOk) {
+    $webOk = Wait-Healthy "web" 60
+}
+
+if (-not $srvOk -or -not $webOk) {
+    Rollback-Upgrade
+}
+
+Log "Da nang cap thanh cong len $NEW_VERSION."
+Log "Ban sao luu truoc nang cap: $BACKUP_PATH"
+Log "Kiem tra nhanh: dang nhap trinh duyet, mo du an va kiem tra tag."
+Log "Co the don dep ban rollback cu khi he thong da on dinh: $ROLLBACK_DIR"
