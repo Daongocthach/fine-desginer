@@ -32,6 +32,11 @@ export function typeLabel(type: string): string {
   return type.toUpperCase()
 }
 
+export function formatTypeBadge(type: string): string {
+  const normalized = normalizeDataType(type)
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1)
+}
+
 export function toTableItem(tag: TagListItem, source: string): TableTagItem {
   return {
     id: tag.id,

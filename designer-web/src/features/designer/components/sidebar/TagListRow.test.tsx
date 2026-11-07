@@ -1,5 +1,7 @@
 import { screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { TagRowMenu } from './TagRowMenu'
+import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import type { TableTagItem } from '../../utils/tag-table-item.utils'
 import { TagListRow, type TagReading } from './TagListRow'
@@ -14,10 +16,46 @@ function renderRow(reading?: TagReading, isLast = false) {
 }
 
 describe('TagListRow', () => {
-  it('shows the name and the type in uppercase monospace', () => {
+  it('shows the name, type badge and has tabIndex 0', () => {
     renderRow()
     expect(screen.getByText('Pump.Running')).toBeInTheDocument()
-    expect(screen.getByText('BOOL')).toHaveClass('font-mono', 'uppercase', 'text-muted-foreground')
+    expect(screen.getByText('Bool')).toHaveClass('bg-muted', 'text-3xs', 'text-muted-foreground')
+    const row = document.querySelector<HTMLElement>('[data-tag-row="t1"]')!
+    expect(row).toHaveAttribute('tabindex', '0')
+  })
+
+  it('shows actions in the tooltip and runs them without a three-dot menu', async () => {
+    const user = userEvent.setup()
+    const onMonitor = vi.fn()
+    renderWithProviders(
+      <TagListRow
+        tag={tag}
+        isLast={false}
+        picking={false}
+        onDragStart={() => {}}
+        actions={null}
+        tooltipActions={
+          <TagRowMenu
+            name={tag.name}
+            isVariable
+            canEdit
+            showUsages
+            onMonitor={onMonitor}
+            onShowUsages={() => {}}
+            onCopySnippet={() => {}}
+            onEdit={() => {}}
+            onDelete={() => {}}
+          />
+        }
+      />,
+    )
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    await user.hover(document.querySelector<HTMLElement>('[data-tag-row="t1"]')!)
+    const action = await screen.findByRole('button', { name: 'Báo động & lịch sử' })
+    expect(screen.queryByText('OPC UA Simulator')).not.toBeInTheDocument()
+    expect(action).toHaveClass('w-full', 'justify-start')
+    await user.click(action)
+    expect(onMonitor).toHaveBeenCalledOnce()
   })
 
   it('colours true green, numbers in the foreground and null muted', () => {
@@ -35,6 +73,6 @@ describe('TagListRow', () => {
   it('marks a bad reading as unavailable', () => {
     const value = renderRow({ value: 1, quality: 'Bad' })
     expect(value).toHaveTextContent('—')
-    expect(value).toHaveClass('text-muted-foreground')
+    expect(value).toHaveClass('text-muted-foreground/50')
   })
 })

@@ -1,16 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { BellRing, Copy, ListTree, MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import { BellRing, Copy, Workflow, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/common/components/ui/dropdown-menu'
-
-interface TagRowMenuProps {
+import { Separator } from '@/common/components/ui/separator'
+export interface TagRowMenuProps {
   name: string
   isVariable: boolean
   canEdit: boolean
@@ -37,51 +29,59 @@ export function TagRowMenu({
 }: TagRowMenuProps) {
   const { t } = useTranslation()
   return (
-    <DropdownMenu modal={false}>
-      <SimpleTooltip content={t('designer.dataTab.tagActions', { name })}>
-        <DropdownMenuTrigger asChild>
+    <div className="flex flex-col">
+      <div className="truncate px-2 py-1.5 text-xs font-medium">{name}</div>
+      <Separator className="my-1" />
+      <Button
+        variant="ghost"
+        size="xs"
+        className="w-full justify-start [&_svg]:size-3.5 [&_svg]:text-muted-foreground"
+        onClick={onMonitor}
+      >
+        <BellRing aria-hidden="true" />
+        {t('monitoring.tagDialog.open')}
+      </Button>
+      {showUsages && (
+        <Button
+          variant="ghost"
+          size="xs"
+          className="w-full justify-start [&_svg]:size-3.5 [&_svg]:text-muted-foreground"
+          onClick={onShowUsages}
+        >
+          <Workflow aria-hidden="true" />
+          {t('designer.tagUsages.whereUsed')}
+        </Button>
+      )}
+      {(isVariable || canEdit) && <Separator className="my-1" />}
+      {isVariable && (
+        <Button
+          variant="ghost"
+          size="xs"
+          className="w-full justify-start [&_svg]:size-3.5 [&_svg]:text-muted-foreground"
+          onClick={onCopySnippet}
+        >
+          <Copy aria-hidden="true" />
+          {t('variables.copySnippet')}
+        </Button>
+      )}
+      {canEdit && (
+        <>
           <Button
-            type="button"
             variant="ghost"
-            size="icon-xs"
-            className="text-muted-foreground hover:text-foreground"
-            aria-label={t('designer.dataTab.tagActions', { name })}
+            size="xs"
+            className="w-full justify-start [&_svg]:size-3.5 [&_svg]:text-muted-foreground"
+            onClick={onEdit}
           >
-            <MoreVertical aria-hidden="true" />
+            <Pencil aria-hidden="true" />
+            {isVariable ? t('variables.edit') : t('designer.dataTab.renameTag')}
           </Button>
-        </DropdownMenuTrigger>
-      </SimpleTooltip>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={onMonitor}>
-          <BellRing aria-hidden="true" />
-          {t('monitoring.tagDialog.open')}
-        </DropdownMenuItem>
-        {showUsages && (
-          <DropdownMenuItem onSelect={onShowUsages}>
-            <ListTree aria-hidden="true" />
-            {t('designer.tagUsages.whereUsed')}
-          </DropdownMenuItem>
-        )}
-        {isVariable && (
-          <DropdownMenuItem onSelect={onCopySnippet}>
-            <Copy aria-hidden="true" />
-            {t('variables.copySnippet')}
-          </DropdownMenuItem>
-        )}
-        {canEdit && (
-          <>
-            <DropdownMenuItem onSelect={onEdit}>
-              <Pencil aria-hidden="true" />
-              {isVariable ? t('variables.edit') : t('designer.dataTab.renameTag')}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">
-              <Trash2 aria-hidden="true" />
-              {t('designer.dataTab.deleteTag')}
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <Separator className="my-1" />
+          <Button variant="ghost" size="xs" className="w-full justify-start [&_svg]:size-3.5" onClick={onDelete}>
+            <Trash2 className="text-destructive" aria-hidden="true" />
+            <span className="text-destructive">{t('designer.dataTab.deleteTag')}</span>
+          </Button>
+        </>
+      )}
+    </div>
   )
 }

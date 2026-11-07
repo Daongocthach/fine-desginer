@@ -3449,6 +3449,8 @@ export const vi = {
     },
     dataTab: {
       title: 'Quản lý biến',
+      variableType: 'Biến nội bộ',
+      tagType: 'Tag kết nối',
       refresh: 'Làm mới biến và kết nối',
       searchLabel: 'Tìm kiếm biến',
       searchPlaceholder: 'Tìm theo tên, kiểu biến hoặc kết nối…',
@@ -3483,6 +3485,9 @@ export const vi = {
         connection: 'Kết nối',
         address: 'Địa chỉ',
         externalId: 'External ID',
+        value: 'Giá trị',
+        quality: 'Chất lượng',
+        source: 'Nguồn',
       },
       deleteDialog: {
         title: 'Xóa biến?',

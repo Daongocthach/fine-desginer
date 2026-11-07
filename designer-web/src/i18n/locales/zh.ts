@@ -3405,6 +3405,8 @@ export const zh: TranslationResource = {
     },
     dataTab: {
       title: '变量管理',
+      variableType: '内部变量',
+      tagType: '连接变量',
       refresh: '刷新变量和连接',
       searchLabel: '搜索变量',
       searchPlaceholder: '按名称、数据类型或连接搜索…',
@@ -3439,6 +3441,9 @@ export const zh: TranslationResource = {
         connection: '连接',
         address: '地址',
         externalId: '外部 ID',
+        value: '值',
+        quality: '质量',
+        source: '来源',
       },
       deleteDialog: {
         title: '删除变量？',

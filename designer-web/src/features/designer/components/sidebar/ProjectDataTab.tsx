@@ -380,24 +380,24 @@ export function ProjectDataTab({
                     picking={Boolean(onPickTag)}
                     onDragStart={(event) => startTagDrag(event, [tag.id])}
                     actions={
-                      <>
-                        {onPickTag && (
-                          <Button type="button" variant="outline" size="xs" onClick={() => onPickTag(tag)}>
-                            {t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
-                          </Button>
-                        )}
-                        <TagRowMenu
-                          name={tag.name}
-                          isVariable={isVariable}
-                          canEdit={canEdit}
-                          showUsages={!onPickTag}
-                          onMonitor={() => setMonitoringTag(tag)}
-                          onShowUsages={() => setUsagesTagId(tag.id)}
-                          onCopySnippet={() => void copySetVar(tag.name)}
-                          onEdit={() => (variable ? setVariableForm({ variable }) : setRenamingTag(tag))}
-                          onDelete={() => setDeletingTag(tag)}
-                        />
-                      </>
+                      onPickTag && (
+                        <Button type="button" variant="outline" size="xs" onClick={() => onPickTag(tag)}>
+                          {t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
+                        </Button>
+                      )
+                    }
+                    tooltipActions={
+                      <TagRowMenu
+                        name={tag.name}
+                        isVariable={isVariable}
+                        canEdit={canEdit}
+                        showUsages={!onPickTag}
+                        onMonitor={() => setMonitoringTag(tag)}
+                        onShowUsages={() => setUsagesTagId(tag.id)}
+                        onCopySnippet={() => void copySetVar(tag.name)}
+                        onEdit={() => (variable ? setVariableForm({ variable }) : setRenamingTag(tag))}
+                        onDelete={() => setDeletingTag(tag)}
+                      />
                     }
                   />
                 </div>

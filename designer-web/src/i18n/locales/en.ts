@@ -3459,6 +3459,8 @@ export const en: TranslationResource = {
     },
     dataTab: {
       title: 'Tag manager',
+      variableType: 'Variable',
+      tagType: 'Tag',
       refresh: 'Refresh tags and connections',
       searchLabel: 'Search tags',
       searchPlaceholder: 'Search by name, data type or connection…',
@@ -3493,6 +3495,9 @@ export const en: TranslationResource = {
         connection: 'Connection',
         address: 'Address',
         externalId: 'External ID',
+        value: 'Value',
+        quality: 'Quality',
+        source: 'Source',
       },
       deleteDialog: {
         title: 'Delete tag?',

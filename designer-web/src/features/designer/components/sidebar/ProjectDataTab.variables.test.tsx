@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getProjectTagSummary, listProjectTagPage, readTagValues } from '@/features/tags/services'
@@ -83,12 +84,12 @@ describe('ProjectDataTab internal variables', () => {
     expect(await screen.findByRole('dialog', { name: 'Tạo biến nội bộ' })).toBeInTheDocument()
   })
 
-  it('shows the variable value in its row and edits it from the row menu', async () => {
+  it('shows the variable value in its row and edits it from the tooltip', async () => {
     renderTab()
     await waitFor(() => expect(document.querySelector('[data-tag-value="v1"]')).toHaveTextContent('{"temp":31}'))
-    const menu = screen.getByRole('button', { name: 'Thao tác với weather' })
-    fireEvent.pointerDown(menu, { button: 0, ctrlKey: false })
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Sửa tên / kiểu' }))
+    const user = userEvent.setup()
+    await user.hover(document.querySelector<HTMLElement>('[data-tag-row="v1"]')!)
+    await user.click(await screen.findByRole('button', { name: 'Sửa tên / kiểu' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
