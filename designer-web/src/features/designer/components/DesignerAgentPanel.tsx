@@ -49,6 +49,7 @@ import {
   useAgentConversationRuns,
   type AgentTask,
 } from '@/features/designer/hooks/useAgentConversationRuns'
+import { saveAgentPreferences, useAgentPreferences } from '@/features/designer/hooks/useAgentPreferences'
 import { useShallow } from 'zustand/react/shallow'
 import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../stores/designer.store'
 import { useProject } from '@/features/projects/hooks'
@@ -163,8 +164,14 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
   const [selectedId, setSelectedId] = useState<string | null>()
   const [view, setView] = useState<'chat' | 'list'>('chat')
   const [now, setNow] = useState(() => Date.now())
-  const skills = agentSkills(state.screen?.config?.agentSkills, settingsQuery.data?.defaultSkills ?? [])
-  const model = typeof state.screen?.config?.agentModel === 'string' ? state.screen.config.agentModel : ''
+  const preferences = useAgentPreferences()
+  // Saved once for every screen; screens saved before that keep their own choice as a fallback.
+  const skills = agentSkills(
+    preferences?.skills ?? state.screen?.config?.agentSkills,
+    settingsQuery.data?.defaultSkills ?? [],
+  )
+  const legacyModel = typeof state.screen?.config?.agentModel === 'string' ? state.screen.config.agentModel : ''
+  const model = preferences ? preferences.model : legacyModel
   const usageQuery = useAgentUsage(screenId, Boolean(settingsQuery.data?.connected))
   /** The model requests use: the chosen one, or the server default when automatic. */
   const activeModel = model || settingsQuery.data?.defaultModel || ''
@@ -1055,13 +1062,12 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
           usageRefreshing={usageQuery.isFetching}
           onRefreshUsage={() => void usageQuery.refetch()}
           onClose={() => setSettingsOpen(false)}
-          onSave={(nextSkills, nextModel) => {
-            if (state.screen)
-              actions.setScreen({
-                ...state.screen,
-                config: { ...state.screen.config, agentSkills: nextSkills, agentModel: nextModel },
-              })
-          }}
+          onSave={(nextSkills, nextModel) =>
+            saveAgentPreferences({
+              model: nextModel,
+              skills: nextSkills.map((skill) => ({ id: skill.id, enabled: skill.enabled })),
+            })
+          }
         />
       )}
       {openProposal && state.screen && (

@@ -32,9 +32,9 @@ import type {
 
 export function useAgentSettings(screenId: string) {
   return useQuery({
-    queryKey: designerAgentKeys.settings(screenId),
+    queryKey: designerAgentKeys.settings(),
     queryFn: ({ signal }) => getDesignerAgentSettings(screenId, signal),
-    staleTime: 30_000,
+    staleTime: 5 * 60_000,
     retry: false,
   })
 }
@@ -42,7 +42,7 @@ export function useAgentSettings(screenId: string) {
 /** Remaining provider quota, refreshed every minute while the panel is open. */
 export function useAgentUsage(screenId: string, enabled = true) {
   return useQuery({
-    queryKey: designerAgentKeys.usage(screenId),
+    queryKey: designerAgentKeys.usage(),
     queryFn: ({ signal }) => getDesignerAgentUsage(screenId, signal),
     enabled,
     staleTime: 30_000,

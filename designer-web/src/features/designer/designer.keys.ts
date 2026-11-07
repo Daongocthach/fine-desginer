@@ -1,8 +1,9 @@
 export const designerAgentKeys = {
   all: ['designer-agent'] as const,
   context: (screenId: string) => [...designerAgentKeys.all, 'context', screenId] as const,
-  settings: (screenId: string) => [...designerAgentKeys.all, 'settings', screenId] as const,
-  usage: (screenId: string) => [...designerAgentKeys.all, 'usage', screenId] as const,
+  /** The assistant's status and quota are the same for every screen. */
+  settings: () => [...designerAgentKeys.all, 'settings'] as const,
+  usage: () => [...designerAgentKeys.all, 'usage'] as const,
   conversations: (screenId: string) => [...designerAgentKeys.all, 'conversations', screenId] as const,
   progress: (screenId: string, requestId: string) =>
     [...designerAgentKeys.all, 'progress', screenId, requestId] as const,
