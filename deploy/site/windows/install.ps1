@@ -153,17 +153,21 @@ function Ask-Config {
         Set-EnvValue $Key $envVal
         return
     }
-    $current = Get-EnvValue $Key
-    if (-not $current) { $current = $DefaultValue }
+    # Gia tri tu dong phat hien (vd IP LAN) uu tien hon gia tri mau trong .env.example (10.10.1.20...)
+    $current = $DefaultValue
+    if (-not $current) { $current = Get-EnvValue $Key }
     $ans = Read-Host "$Question [$current]"
     if (-not $ans) { $ans = $current }
     Set-EnvValue $Key $ans
 }
 
-Ask-Config "SITE_NAME" "Ten nha may (khong dau, vd nha-may-1)" "nha-may-1"
 Ask-Config "SITE_ADDRESSES" "IP/ten may nguoi dung truy cap, cach nhau dau phay" $defaultSiteAddresses
-Ask-Config "MODBUS_ALLOWED_HOSTS" "Dai IP PLC Modbus duoc phep (IP hoac CIDR)" "192.168.1.0/24"
-Ask-Config "OPC_UA_ALLOWED_HOSTS" "OPC UA server duoc phep (IP/ten may)" "192.168.1.10"
+# Khong hoi: mac dinh cho phep moi PLC (*). Gioi han sau trong .env neu can,
+# hoac dat san bien moi truong SITE_NAME / MODBUS_ALLOWED_HOSTS / OPC_UA_ALLOWED_HOSTS truoc khi cai.
+foreach ($pair in @(@("SITE_NAME", "may-windows"), @("MODBUS_ALLOWED_HOSTS", "*"), @("OPC_UA_ALLOWED_HOSTS", "*"))) {
+    $fromEnv = [Environment]::GetEnvironmentVariable($pair[0])
+    if ($fromEnv) { Set-EnvValue $pair[0] $fromEnv } else { Set-EnvValue $pair[0] $pair[1] }
+}
 Set-EnvValue "CORS_ORIGINS" (Get-CorsOrigins)
 
 # 6. Sinh secrets
