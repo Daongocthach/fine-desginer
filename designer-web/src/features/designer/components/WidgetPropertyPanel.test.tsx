@@ -141,12 +141,12 @@ describe('WidgetPropertyPanel — Design', () => {
   it('reveals optional style controls only when Advanced is opened', () => {
     renderPanel('design', makeWidget({ type: 'BUTTON', config: { text: 'Go' } }))
     expect(screen.queryByText('Kiểu có sẵn')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Viền')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Màu viền')).not.toBeInTheDocument()
     openAdvanced()
     expect(screen.getByText('Kiểu có sẵn')).toBeInTheDocument()
-    expect(screen.getByLabelText('Viền')).toBeInTheDocument()
+    expect(screen.getByLabelText('Màu viền')).toBeInTheDocument()
     openAdvanced()
-    expect(screen.queryByLabelText('Viền')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Màu viền')).not.toBeInTheDocument()
   })
 
   it('edits the content of TEXT widgets with the text template field', () => {

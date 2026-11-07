@@ -7,7 +7,7 @@ interface DesignerLayoutProps {
   footer?: ReactNode
 }
 
-/** Class on <html> that switches to the designer's larger type scale (globals.css). */
+/** Class on <html> that applies the designer's compact UI tokens (globals.css). */
 const DESIGNER_TYPE_SCALE_CLASS = 'designer-type-scale'
 
 export function DesignerLayout({ header, children, footer }: DesignerLayoutProps) {

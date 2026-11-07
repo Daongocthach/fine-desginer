@@ -61,7 +61,7 @@ export function DetailList({ rows, className }: { rows: DetailRow[]; className?:
 
 const DETAIL_BADGE_TONE = {
   primary: 'bg-primary/10 text-primary',
-  neutral: 'bg-muted text-muted-foreground',
+  neutral: 'bg-transparent text-muted-foreground',
 } as const
 
 /** Short uppercase code such as FLOAT, INT16 or READ_WRITE. */

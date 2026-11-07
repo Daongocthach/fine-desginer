@@ -2694,7 +2694,7 @@ export const vi = {
         keypadAlways: 'Luôn dùng',
         keypadNever: 'Không dùng',
         fill: 'Màu nền',
-        border: 'Viền',
+        border: 'Màu viền',
         borderStyle: 'Kiểu viền',
         fontFamily: 'Phông chữ',
         fontDefault: 'Mặc định',

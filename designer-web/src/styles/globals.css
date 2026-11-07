@@ -59,11 +59,11 @@
   --color-hmi-bad: var(--hmi-bad);
   --color-hmi-info: var(--hmi-info);
   --color-hmi-neutral: var(--hmi-neutral);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 2px);
-  --radius-2xl: calc(var(--radius) + 4px);
+  --radius-sm: var(--ui-radius-sm, calc(var(--radius) - 4px));
+  --radius-md: var(--ui-radius-md, calc(var(--radius) - 2px));
+  --radius-lg: var(--ui-radius-lg, var(--radius));
+  --radius-xl: var(--ui-radius-xl, calc(var(--radius) + 2px));
+  --radius-2xl: var(--ui-radius-2xl, calc(var(--radius) + 4px));
 }
 
 :root {
@@ -489,19 +489,49 @@ input[type='number'] {
 
 /*
  * Designer page type scale (set on <html> while the designer is open, so dialogs and menus follow):
- * one step larger than the rest of the app. The canvas stage resets it, so widgets render at their
- * runtime size.
+ * compact controls and readable popup titles. Canvas/HMI previews reset it to their runtime scale.
  */
 .designer-type-scale {
-  --text-xs: 0.875rem;
-  --text-sm: 0.9375rem;
-  --ui-text-2xs: 0.8125rem;
-  --ui-text-3xs: 0.75rem;
+  /* Shared by editor controls and portalled dialogs/menus. */
+  --ui-radius-sm: 0.5rem;
+  --ui-radius-md: 0.5rem;
+  --ui-radius-lg: 0.5rem;
+  --ui-radius-xl: 0.5rem;
+  --ui-radius-2xl: 0.5rem;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.125rem;
+  --text-2xl: 1.25rem;
+  --text-3xl: 1.5rem;
+  --ui-text-2xs: 0.75rem;
+  --ui-text-3xs: 0.6875rem;
 }
 
-.designer-type-scale .designer-canvas-stage {
+.designer-type-scale body {
+  font-size: var(--text-xs);
+}
+
+.designer-type-scale :is(.designer-canvas-stage, .hmi-theme) {
+  font-size: 1rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --ui-text-2xs: 0.6875rem;
   --ui-text-3xs: 0.625rem;
+}
+
+/* Canvas widgets retain their own radius scale, including embedded HMI previews. */
+.designer-type-scale :is(.designer-canvas-stage, .hmi-theme) {
+  --ui-radius-sm: initial;
+  --ui-radius-md: initial;
+  --ui-radius-lg: initial;
+  --ui-radius-xl: initial;
+  --ui-radius-2xl: initial;
 }

@@ -2698,7 +2698,7 @@ export const en: TranslationResource = {
         keypadAlways: 'Always',
         keypadNever: 'Never',
         fill: 'Fill',
-        border: 'Border',
+        border: 'Border color',
         borderStyle: 'Border style',
         fontFamily: 'Font',
         fontDefault: 'Default',

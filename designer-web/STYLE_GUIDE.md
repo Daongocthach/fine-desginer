@@ -101,7 +101,7 @@ Success và warning đậm hơn bảng M3 gốc (`#16a34a`, `#d97706`) một b�
 
 ### Chữ
 
-Font Inter (đã đóng gói). Trong trình thiết kế `<html>` có class `designer-type-scale`: `text-3xs` 12px, `text-2xs` 13px, `text-xs` 14px, `text-sm` 15px; canvas trả về thang runtime. Vì vậy:
+Font Inter (đã đóng gói). Trong trình thiết kế `<html>` có class `designer-type-scale`: `text-3xs` 11px, `text-2xs` 12px, `text-xs` 13px, `text-sm`/`text-base` 14px, `text-lg` 16px. Chữ mặc định 13px, tiêu đề dialog 16px; popup, tooltip và menu qua portal dùng cùng thang chữ. Canvas và preview HMI trả về thang runtime. Không tăng cỡ chữ riêng cho editor khi thêm màn hình hay popup. Vì vậy:
 
 | Thành phần | Class |
 | --- | --- |
@@ -129,7 +129,7 @@ Status bar 56px (h-14)
 
 ### Panel trái (màn hình, layout template, widget)
 
-- Header panel `h-12 px-4 border-b` (tab Layout templates `h-14`, tiêu đề `text-base`): tiêu đề `text-sm font-semibold` + badge đếm `rounded-full bg-muted text-2xs text-muted-foreground`.
+- Header panel `h-12 px-4 border-b` (tab Layout templates `h-14`, tiêu đề `text-base`): tiêu đề `text-sm font-semibold` + số đếm dùng `CountBadge`: chữ `text-2xs font-normal text-muted-foreground`, bọc ngoặc đơn `(12)`, không nền/viền.
 - Ô tìm kiếm: `Input` mặc định (36px, `rounded-lg`, `startIcon`), vùng chứa `px-4 py-3 border-b`.
 - Card template: hàng tên `text-sm font-semibold` + nút ⋮ (xem trước, chèn, chọn theme sáng/tối) → thumbnail `h-24` → mô tả `text-xs` → kích thước `text-2xs`. Khung `rounded-lg border border-border bg-card p-3`, không bóng; hover `border-primary/40`; đang chọn `border-primary` (có thể thêm `bg-primary/5`). Thumbnail `rounded-md bg-muted`, giữ tỉ lệ, không kéo giãn. Khoảng cách card `gap-2.5`.
 - Chip lọc (nếu có): `Chip`/`Button size="xs"`, nền `bg-muted`, active `variant="default"`.
@@ -185,3 +185,9 @@ Status bar 56px (h-14)
 Thứ tự group của mọi widget: Nội dung → Bố cục → Kiểu → Hiệu ứng & nâng cao. Nhóm Hiệu ứng & nâng cao mặc định đóng.
 
 Quy ước chữ và màu: mọi chuỗi qua `t()`, không có fallback tiếng Việt trong `t(key, '…')`. Màu mặc định của inspector phải lấy từ cùng giá trị mà renderer dùng.
+
+### Chuẩn mặc định trang Design
+
+Trong trang Design, các token bo góc `sm`, `md`, `lg`, `xl`, `2xl` cùng ánh xạ về 8px, áp dụng cả dialog/menu qua portal. Khi viết mới dùng `rounded-lg` (8px theo thang shadcn hiện tại). Giữ `rounded-none` cho nhóm control liền nhau và `rounded-full` cho avatar, dấu trạng thái, tay nắm; canvas/HMI giữ thang bo góc riêng. Quy tắc này ưu tiên hơn các mức bo khác trong hướng dẫn editor ở trên.
+
+Badge trung tính (`secondary`, `outline`, `offline`, `archived`, `DetailBadge` neutral) dùng nền trong suốt, không tô xám; badge mặc định và trạng thái dùng màu primary hoặc màu trạng thái tương ứng.

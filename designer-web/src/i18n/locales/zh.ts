@@ -2658,7 +2658,7 @@ export const zh: TranslationResource = {
         keypadAlways: '始终',
         keypadNever: '从不',
         fill: '填充',
-        border: '边框',
+        border: '边框颜色',
         borderStyle: '边框样式',
         fontFamily: '字体',
         fontDefault: '默认',

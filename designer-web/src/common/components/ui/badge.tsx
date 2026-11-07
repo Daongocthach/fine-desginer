@@ -2,8 +2,7 @@ import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/utils/cn'
 
-const NEUTRAL =
-  'border-muted-foreground/25 bg-muted-foreground/10 text-muted-foreground dark:border-muted-foreground/30 dark:bg-muted-foreground/15'
+const NEUTRAL = 'border-muted-foreground/25 bg-transparent text-muted-foreground dark:border-muted-foreground/30'
 
 const badgeVariants = cva(
   'inline-flex items-center gap-1.5 border font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 select-none',
@@ -16,7 +15,7 @@ const badgeVariants = cva(
         secondary: NEUTRAL,
         outline: NEUTRAL,
         offline: NEUTRAL,
-        archived: 'border-muted-foreground/20 bg-muted-foreground/5 text-muted-foreground/80',
+        archived: 'border-muted-foreground/20 bg-transparent text-muted-foreground/80',
         destructive:
           'border-destructive/25 bg-destructive/10 text-destructive dark:border-destructive/30 dark:bg-destructive/15',
         active: 'border-success/25 bg-success/10 text-success dark:border-success/30 dark:bg-success/15',
@@ -25,8 +24,8 @@ const badgeVariants = cva(
       },
       // Kept for API compatibility; every badge uses the same corner radius and size.
       shape: {
-        default: 'rounded-md',
-        pill: 'rounded-md',
+        default: 'rounded-lg',
+        pill: 'rounded-lg',
       },
       size: {
         default: 'px-2.5 py-0.5 text-xs',
