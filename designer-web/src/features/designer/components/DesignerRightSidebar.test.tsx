@@ -172,6 +172,32 @@ describe('DesignerRightSidebar', () => {
     expect(screen.getByRole('button', { name: 'Nâng cao' })).toHaveAttribute('aria-expanded', 'true')
   })
 
+  it('restores each widget and tab scroll position after losing selection', () => {
+    const store = renderSidebar()
+    const select = (ids: string[]) => act(() => store().getState().actions.select(ids))
+    const scroller = () => screen.getByRole('tabpanel').querySelector('.overflow-y-auto') as HTMLElement
+    select(['A'])
+    scroller().scrollTop = 240
+    fireEvent.scroll(scroller())
+    select([])
+    select(['A'])
+    expect(scroller().scrollTop).toBe(240)
+    select(['B'])
+    expect(scroller().scrollTop).toBe(0)
+    scroller().scrollTop = 120
+    fireEvent.scroll(scroller())
+    select(['A'])
+    expect(scroller().scrollTop).toBe(240)
+    fireEvent.click(tab('Dữ liệu'))
+    expect(scroller().scrollTop).toBe(0)
+    scroller().scrollTop = 80
+    fireEvent.scroll(scroller())
+    fireEvent.click(tab('Thiết kế'))
+    expect(scroller().scrollTop).toBe(240)
+    fireEvent.click(tab('Dữ liệu'))
+    expect(scroller().scrollTop).toBe(80)
+  })
+
   it('keeps bulk editing in Design and asks for one widget in Operation', () => {
     const store = renderSidebar()
     act(() => store().getState().actions.select(['A', 'B']))

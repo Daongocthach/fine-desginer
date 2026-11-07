@@ -9,6 +9,7 @@ import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
 import { FOCUS_CHART_SERIES_EVENT } from '@/features/widgets/utils/chart-series.utils'
 import { FOCUS_MODEL_PART_EVENT } from '@/features/widgets/utils/model-3d.utils'
 import { InspectorSectionsContext, useInspectorSectionsState } from '../hooks/useInspectorSections'
+import { InspectorScrollContext } from '../hooks/useInspectorScroll'
 import { selectSelectedWidget } from '../stores/designer.selectors'
 import { useDesignerStore } from '../stores/designer.store'
 import type { InspectorTab, RightSidebarTab } from '../types'
@@ -64,6 +65,7 @@ export function DesignerRightSidebar({
     }
   }, [setTab])
   const sections = useInspectorSectionsState()
+  const [scrollPositions] = useState(() => new Map<string, number>())
   const labels: Record<RightSidebarTab, string> = {
     design: t('designer.rightSidebar.design'),
     operation: t('designer.rightSidebar.operation'),
@@ -83,45 +85,47 @@ export function DesignerRightSidebar({
           <PanelRightClose size={15} />
         </Button>
       </SimpleTooltip>
-      <InspectorSectionsContext.Provider value={sections}>
-        <Tabs
-          value={effectiveTab}
-          onValueChange={(value) => setTab(value as RightSidebarTab)}
-          className="min-h-0 flex-1 overflow-hidden flex flex-col"
-        >
-          <div className="flex h-12 shrink-0 items-center border-b border-border bg-card px-2">
-            <TabsList
-              aria-label={t('designer.rightSidebar.tabsLabel')}
-              className={cn(
-                'grid h-full w-full p-0 bg-transparent rounded-none',
-                tabOrder.length === 2 ? 'grid-cols-2' : 'grid-cols-3',
-              )}
-            >
-              {tabOrder.map((id) => (
-                <TabsTrigger
-                  key={id}
-                  value={id}
-                  className="relative h-full w-full rounded-none border-b-2 border-transparent px-2 py-0 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-none bg-transparent"
-                >
-                  {labels[id]}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-          <TabsContent value="design" className="min-h-0 flex-1 overflow-hidden mt-0 flex flex-col">
-            <InspectorSelectionHeader onSwitchTab={(targetTab) => setTab(targetTab)} />
-            <div className="min-h-0 flex-1 overflow-hidden">{renderInspector('design')}</div>
-          </TabsContent>
-          {tabOrder.includes('operation') && (
-            <TabsContent value="operation" className="min-h-0 flex-1 overflow-hidden mt-0">
-              {renderInspector('operation')}
+      <InspectorScrollContext.Provider value={scrollPositions}>
+        <InspectorSectionsContext.Provider value={sections}>
+          <Tabs
+            value={effectiveTab}
+            onValueChange={(value) => setTab(value as RightSidebarTab)}
+            className="min-h-0 flex-1 overflow-hidden flex flex-col"
+          >
+            <div className="flex h-12 shrink-0 items-center border-b border-border bg-card px-2">
+              <TabsList
+                aria-label={t('designer.rightSidebar.tabsLabel')}
+                className={cn(
+                  'grid h-full w-full p-0 bg-transparent rounded-none',
+                  tabOrder.length === 2 ? 'grid-cols-2' : 'grid-cols-3',
+                )}
+              >
+                {tabOrder.map((id) => (
+                  <TabsTrigger
+                    key={id}
+                    value={id}
+                    className="relative h-full w-full rounded-none border-b-2 border-transparent px-2 py-0 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-none bg-transparent"
+                  >
+                    {labels[id]}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+            <TabsContent value="design" className="min-h-0 flex-1 overflow-hidden mt-0 flex flex-col">
+              <InspectorSelectionHeader onSwitchTab={(targetTab) => setTab(targetTab)} />
+              <div className="min-h-0 flex-1 overflow-hidden">{renderInspector('design')}</div>
             </TabsContent>
-          )}
-          <TabsContent value="layers" className="min-h-0 flex-1 overflow-hidden mt-0">
-            <DesignerLayersPanel onZoomToWidget={onZoomToWidget} />
-          </TabsContent>
-        </Tabs>
-      </InspectorSectionsContext.Provider>
+            {tabOrder.includes('operation') && (
+              <TabsContent value="operation" className="min-h-0 flex-1 overflow-hidden mt-0">
+                {renderInspector('operation')}
+              </TabsContent>
+            )}
+            <TabsContent value="layers" className="min-h-0 flex-1 overflow-hidden mt-0">
+              <DesignerLayersPanel onZoomToWidget={onZoomToWidget} />
+            </TabsContent>
+          </Tabs>
+        </InspectorSectionsContext.Provider>
+      </InspectorScrollContext.Provider>
     </aside>
   )
 }

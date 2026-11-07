@@ -1,6 +1,7 @@
 import { HMI_COLORS } from '@/features/widgets/constants/hmi-colors.constants'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useInspectorScroll } from '../hooks/useInspectorScroll'
 import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
 import type { InspectorTab } from '../types'
 import { InspectorCardList, InspectorSection, InspectorToggle } from './InspectorSection'
@@ -53,9 +54,10 @@ const WRITE_CONTROL_TYPES = ['TOGGLE_BUTTON', 'SLIDER', 'ROCKER_BUTTON']
 export function WidgetPropertyPanel({ tab, onOpenCode, ...props }: WidgetPropertyPanelProps) {
   const { widget, onChange } = props
   const type = widget.type.toUpperCase()
+  const scrollRef = useInspectorScroll(widget.id, tab)
   return (
     <div className="flex h-full min-h-0 w-full select-none flex-col bg-background text-xs text-foreground">
-      <div className={INSPECTOR_SCROLL_CLASS_NAME}>
+      <div ref={scrollRef} className={INSPECTOR_SCROLL_CLASS_NAME}>
         {tab === 'design' ? (
           <InspectorCardList flat>
             <WidgetInspectorStyle>
