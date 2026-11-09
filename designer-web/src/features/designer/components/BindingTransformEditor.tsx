@@ -1,288 +1,103 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
-import { Input } from '@/common/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Switch } from '@/common/components/ui/switch'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { WidgetConfig } from '@/features/widgets/types'
 import type { TagOption } from '../utils/tag-picker.utils'
-import { TagPicker } from './TagPicker'
-import {
-  formulaProblem,
-  BINDING_RULE_OPERATORS,
-  type BindingRuleOperator,
-  type BindingValueRule,
-} from '@/features/widgets/utils/binding-values.utils'
+import { isColorBindingProperty } from '../utils/color-binding.utils'
+import { BindingFormulaEditor } from './binding-transform/BindingFormulaEditor'
+import { BindingNumberFormat, BindingRangeEditor } from './binding-transform/BindingNumberEditor'
+import { BindingRuleEditor } from './binding-transform/BindingRuleEditor'
+import { BindingTransformPreview } from './binding-transform/BindingTransformPreview'
 
 interface BindingTransformEditorProps {
   transform: WidgetConfig
+  property?: string
   disabled?: boolean
   onChange: (transform: WidgetConfig) => void
-  /** Tags of the project, for the formula's extra variables. */
   tags?: readonly TagOption[]
 }
 
-const FORMULA_NAMES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+type Task = 'rules' | 'format' | 'range' | 'formula'
 
-/**
- * Formula combining the bound tag (`value`) with up to 8 other tags, e.g.
- * `value && !a` (running and no fault) or `value > a` (above a set point).
- * It runs before scale, limits and rules, so rules can map its result.
- */
-function FormulaEditor({
+/** Task choices edit the existing transform contract without discarding other tasks. */
+export function BindingTransformEditor({
   transform,
+  property,
   disabled,
-  tags,
-  update,
-}: {
-  transform: WidgetConfig
-  disabled?: boolean
-  tags: readonly TagOption[]
-  update: (patch: WidgetConfig) => void
-}) {
+  onChange,
+  tags = [],
+}: BindingTransformEditorProps) {
   const { t } = useTranslation()
-  const formula = typeof transform.formula === 'string' ? transform.formula : ''
-  const variables =
-    transform.formulaTags && typeof transform.formulaTags === 'object' && !Array.isArray(transform.formulaTags)
-      ? (transform.formulaTags as Record<string, string>)
-      : {}
-  const names = Object.keys(variables)
-  const problem = formula.trim() ? formulaProblem(formula) : null
-  const setVariables = (next: Record<string, string>) =>
-    update({ formulaTags: Object.keys(next).length ? next : undefined })
-  const nextName = FORMULA_NAMES.find((name) => !(name in variables))
+  const colorMode = isColorBindingProperty(property)
+  const booleanMode = property === 'visible' || property === 'disabled' || property === 'enabled'
+  const [task, setTask] = useState<Task>(() =>
+    colorMode || booleanMode || (Array.isArray(transform.rules) && transform.rules.length) ? 'rules' : 'format',
+  )
+  const update = (patch: WidgetConfig) =>
+    onChange(Object.fromEntries(Object.entries({ ...transform, ...patch }).filter(([, value]) => value !== undefined)))
+  const active = {
+    rules: Array.isArray(transform.rules) && transform.rules.length > 0,
+    format: transform.decimals !== undefined || Boolean(transform.format),
+    range: ['scale', 'offset', 'min', 'max', 'multiplier'].some((key) => transform[key] !== undefined),
+    formula: Boolean(transform.formula),
+  }
+  const tasks: Task[] = colorMode || booleanMode ? ['rules', 'formula'] : ['format', 'range', 'rules', 'formula']
+  // Previously configured number operations remain reachable on color/boolean bindings.
+  if ((colorMode || booleanMode) && active.range) tasks.push('range')
+  if ((colorMode || booleanMode) && active.format) tasks.push('format')
   return (
-    <div className="space-y-1.5 rounded-md bg-muted/40 p-1.5">
-      <Input
-        label={t('designer.binding.formula')}
-        hint={problem ? undefined : t('designer.binding.formulaHint')}
-        error={problem ? t('designer.binding.formulaInvalid', { message: problem }) : undefined}
-        placeholder="value && !a"
-        defaultValue={formula}
-        onBlur={(event) => update({ formula: event.target.value.trim() ? event.target.value.trim() : undefined })}
-        disabled={disabled}
-        className="h-7 px-2 font-mono text-xs"
-        labelClassName="text-3xs"
-      />
-      {names.map((name) => (
-        <div key={name} className="flex items-end gap-1">
-          <span className="w-5 shrink-0 pb-1.5 text-center font-mono text-xs font-semibold">{name}</span>
-          <TagPicker
-            tags={tags}
-            value={variables[name]}
-            onChange={(tagId) => setVariables({ ...variables, [name]: tagId })}
-            ariaLabel={t('designer.binding.formulaTag', { name })}
-            className="min-w-0 flex-1"
-            disabled={disabled}
-          />
+    <div className="space-y-4">
+      <p className="text-xs text-muted-foreground">{t('designer.binding.guide.chooseTask')}</p>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t('designer.binding.guide.chooseTask')}>
+        {tasks.map((item) => (
           <Button
+            key={item}
             type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t('designer.binding.formulaRemoveTag', { name })}
-            onClick={() => {
-              const next = { ...variables }
-              delete next[name]
-              setVariables(next)
-            }}
-            disabled={disabled}
-            className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+            variant={task === item ? 'default' : 'outline'}
+            size="xs"
+            aria-pressed={task === item}
+            onClick={() => setTask(item)}
           >
-            <Trash2 size={12} />
+            {t(`designer.binding.guide.tasks.${item === 'rules' && colorMode ? 'colors' : item}`)}
+            {active[item] && <span aria-label={t('designer.binding.guide.active')}>●</span>}
           </Button>
-        </div>
-      ))}
-      {nextName && (
-        <TagPicker
-          tags={tags}
-          onChange={(tagId) => setVariables({ ...variables, [nextName]: tagId })}
-          disabled={disabled}
-          trigger={
-            <Button type="button" variant="outline" size="xs" className="h-6 gap-1 px-2 text-3xs" disabled={disabled}>
-              <Plus size={10} /> {t('designer.binding.formulaAddTag', { name: nextName })}
-            </Button>
-          }
-        />
+        ))}
+      </div>
+      {Object.values(active).filter(Boolean).length > 1 && (
+        <p className="text-xs text-muted-foreground">{t('designer.binding.guide.pipeline')}</p>
       )}
-    </div>
-  )
-}
-
-/** Optional number from a text field; empty text removes the setting. */
-function parseOptionalNumber(text: string): number | undefined {
-  if (text.trim() === '') return undefined
-  const value = Number(text)
-  return Number.isFinite(value) ? value : undefined
-}
-
-/** "true"/"false" and numbers keep their type; anything else is text. */
-function parseRuleValue(text: string): string | number | boolean {
-  const trimmed = text.trim()
-  if (trimmed === 'true') return true
-  if (trimmed === 'false') return false
-  const numeric = Number(trimmed)
-  return trimmed !== '' && Number.isFinite(numeric) ? numeric : text
-}
-
-function withoutUndefined(config: WidgetConfig): WidgetConfig {
-  return Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined))
-}
-
-/**
- * Value transform of one binding: scale/offset/limits/decimals for numbers,
- * invert for booleans, a `{value}` text format and value-mapping rules such as
- * thresholds that turn a value into a color or state.
- */
-export function BindingTransformEditor({ transform, disabled, onChange, tags }: BindingTransformEditorProps) {
-  const { t } = useTranslation()
-  const rules = Array.isArray(transform.rules) ? (transform.rules as BindingValueRule[]) : []
-  const update = (patch: WidgetConfig) => onChange(withoutUndefined({ ...transform, ...patch }))
-  const numberField = (key: 'scale' | 'offset' | 'min' | 'max' | 'decimals', label: string) => (
-    <Input
-      key={key}
-      label={label}
-      inputMode="decimal"
-      defaultValue={typeof transform[key] === 'number' ? String(transform[key]) : ''}
-      onBlur={(event) => update({ [key]: parseOptionalNumber(event.target.value) })}
-      disabled={disabled}
-      className="h-7 px-2 text-xs"
-      labelClassName="text-3xs"
-    />
-  )
-  const setRules = (next: BindingValueRule[]) => update({ rules: next.length ? next : undefined })
-
-  return (
-    <div className="space-y-2 rounded-lg border border-dashed border-border p-2">
-      {tags && <FormulaEditor transform={transform} disabled={disabled} tags={tags} update={update} />}
-      <div className="grid grid-cols-3 gap-1.5">
-        {numberField('scale', t('designer.binding.scale'))}
-        {numberField('offset', t('designer.binding.offset'))}
-        {numberField('decimals', t('designer.binding.decimals'))}
-        {numberField('min', t('designer.binding.min'))}
-        {numberField('max', t('designer.binding.max'))}
-        <div className="flex flex-col justify-end gap-1">
-          <span className="text-3xs font-medium text-muted-foreground">{t('designer.binding.invert')}</span>
+      {booleanMode && (
+        <div className="flex items-center gap-2 text-xs">
+          <span>{t('designer.binding.guide.invert')}</span>
           <Switch
             checked={transform.invert === true}
-            onCheckedChange={(checked) => update({ invert: checked || undefined })}
             disabled={disabled}
-            aria-label={t('designer.binding.invert')}
+            onCheckedChange={(value) => update({ invert: value || undefined })}
+            aria-label={t('designer.binding.guide.invert')}
           />
         </div>
-      </div>
-      <Input
-        label={t('designer.binding.format')}
-        hint={t('designer.binding.formatHint')}
-        placeholder="{value} °C"
-        defaultValue={typeof transform.format === 'string' ? transform.format : ''}
-        onBlur={(event) => update({ format: event.target.value.trim() ? event.target.value : undefined })}
-        disabled={disabled}
-        className="h-7 px-2 text-xs"
-        labelClassName="text-3xs"
-      />
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <span className="text-3xs font-semibold text-muted-foreground">{t('designer.binding.rules')}</span>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            className="h-6 gap-1 px-2 text-3xs"
+      )}
+      {!booleanMode && transform.invert === true && (
+        <div className="flex items-center gap-2 text-xs">
+          <span>{t('designer.binding.guide.invert')}</span>
+          <Switch
+            checked
             disabled={disabled}
-            onClick={() => setRules([...rules, { op: '>=', value: 0, result: '' }])}
-          >
-            <Plus size={10} /> {t('designer.binding.addRule')}
-          </Button>
-        </div>
-        {rules.length === 0 && <p className="text-3xs text-muted-foreground">{t('designer.binding.rulesHint')}</p>}
-        {rules.map((rule, index) => (
-          <div
-            key={`${index}:${rules.length}:${String(rule.value)}:${String(rule.result)}`}
-            className="flex items-end gap-1"
-          >
-            <Select
-              value={rule.op}
-              onValueChange={(op) =>
-                setRules(rules.map((item, i) => (i === index ? { ...item, op: op as BindingRuleOperator } : item)))
-              }
-              disabled={disabled}
-            >
-              <SelectTrigger
-                label={t('designer.binding.ruleWhen')}
-                labelClassName="text-3xs"
-                containerClassName="w-16 shrink-0"
-                className="h-7 px-2 text-xs"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="text-xs">
-                {BINDING_RULE_OPERATORS.map((op) => (
-                  <SelectItem key={op} value={op}>
-                    {op}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Input
-              label={t('designer.binding.ruleValue')}
-              labelClassName="text-3xs"
-              containerClassName="min-w-0 flex-1"
-              defaultValue={String(rule.value)}
-              onBlur={(event) =>
-                setRules(
-                  rules.map((item, i) => (i === index ? { ...item, value: parseRuleValue(event.target.value) } : item)),
-                )
-              }
-              disabled={disabled}
-              className="h-7 px-2 text-xs"
-            />
-            <Input
-              label={t('designer.binding.ruleResult')}
-              labelClassName="text-3xs"
-              containerClassName="min-w-0 flex-1"
-              placeholder="#ef4444"
-              defaultValue={String(rule.result)}
-              onBlur={(event) =>
-                setRules(
-                  rules.map((item, i) =>
-                    i === index ? { ...item, result: parseRuleValue(event.target.value) } : item,
-                  ),
-                )
-              }
-              disabled={disabled}
-              className="h-7 px-2 text-xs"
-            />
-            <SimpleTooltip content={t('designer.binding.removeRule', { index: index + 1 })}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t('designer.binding.removeRule', { index: index + 1 })}
-                onClick={() => setRules(rules.filter((_, i) => i !== index))}
-                disabled={disabled}
-                className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
-              >
-                <Trash2 size={12} />
-              </Button>
-            </SimpleTooltip>
-          </div>
-        ))}
-        {rules.length > 0 && (
-          <Input
-            label={t('designer.binding.defaultResult')}
-            labelClassName="text-3xs"
-            defaultValue={transform.defaultResult === undefined ? '' : String(transform.defaultResult)}
-            onBlur={(event) =>
-              update({
-                defaultResult: event.target.value.trim() === '' ? undefined : parseRuleValue(event.target.value),
-              })
-            }
-            disabled={disabled}
-            className="h-7 px-2 text-xs"
+            onCheckedChange={() => update({ invert: undefined })}
+            aria-label={t('designer.binding.guide.invert')}
           />
-        )}
-      </div>
+        </div>
+      )}
+      {task === 'rules' && (
+        <BindingRuleEditor transform={transform} colorMode={colorMode} disabled={disabled} update={update} />
+      )}
+      {task === 'format' && <BindingNumberFormat transform={transform} disabled={disabled} update={update} />}
+      {task === 'range' && <BindingRangeEditor transform={transform} disabled={disabled} update={update} />}
+      {task === 'formula' && (
+        <BindingFormulaEditor transform={transform} disabled={disabled} tags={tags} update={update} />
+      )}
+      <BindingTransformPreview transform={transform} colorMode={colorMode} />
     </div>
   )
 }

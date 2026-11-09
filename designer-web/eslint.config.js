@@ -75,7 +75,6 @@ const LEGACY_LONG_FILES = [
   'src/features/database-connections/components/DatabaseConnectionFormDialog.tsx',
   'src/features/datasources/components/modbus/ModbusManagerDialog.tsx',
   'src/features/datasources/components/modbus/ModbusTagRow.tsx',
-  'src/features/designer/components/DataBindingPanel.tsx',
   'src/features/designer/components/DesignerAgentPanel.tsx',
   'src/features/designer/components/DesignerHeader.tsx',
   'src/features/designer/components/DesignerLayersPanel.tsx',

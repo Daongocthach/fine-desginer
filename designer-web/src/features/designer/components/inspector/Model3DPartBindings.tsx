@@ -133,6 +133,7 @@ function PartBindingRow({
       {binding && (
         <CollapsibleContent>
           <BindingTransformEditor
+            property={name}
             transform={binding.transform ?? binding.config ?? {}}
             onChange={(transform) =>
               onBindingsChange(

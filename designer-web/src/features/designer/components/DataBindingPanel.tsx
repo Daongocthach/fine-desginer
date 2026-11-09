@@ -1,48 +1,22 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  ArrowDown,
-  ArrowLeftRight,
-  ArrowUp,
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Link2,
-  MoreHorizontal,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  Trash2,
-  Zap,
-} from 'lucide-react'
+import { ChevronLeft, ChevronRight, Link2, Plus, Search } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/common/components/ui/dropdown-menu'
 import { Input } from '@/common/components/ui/input'
-import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import { useProjectTags } from '@/features/tags/hooks'
-import { cn } from '@/utils/cn'
-import { useSimulatorOverrides, useSimulatorStatus } from '../hooks/useSimulatorValues'
+import { BindingCard } from './BindingCard'
 import { BindingTransformEditor } from './BindingTransformEditor'
-import { ForceValueDialog } from './ForceValueDialog'
 import { TagManagerDialog } from './TagManagerDialog'
 import { TagPicker } from './TagPicker'
-import type { TagOption } from '../utils/tag-picker.utils'
 import { bindablePropertiesOf, bindingPropertyLabel, defaultBindingPropertyOf } from '../utils/binding.utils'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
 import { getTextTemplate } from '@/features/widgets/utils/text-template'
-import { isBindingWritable, WRITABLE_CONTROL_TYPES } from '@/features/widgets/utils/binding-write.utils'
-import type { DesignerTag, DesignerWidget, WidgetBinding, WidgetConfig } from '@/features/widgets/types'
+import type { DesignerTag, DesignerWidget, WidgetBinding } from '@/features/widgets/types'
 
 export interface DataBindingPanelProps {
   projectId?: string
@@ -63,15 +37,6 @@ const emptyBindings: WidgetBinding[] = []
 const BINDINGS_PAGE_SIZE = 10
 /** The filter box appears once a widget has more bindings than this. */
 const FILTER_THRESHOLD = 4
-
-type BindingMode = 'READ' | 'WRITE' | 'TWO_WAY'
-
-function hasTransform(binding: WidgetBinding): boolean {
-  const transform = (binding.transform ?? binding.config ?? {}) as WidgetConfig
-  return Object.entries(transform).some(([, value]) =>
-    Array.isArray(value) ? value.length > 0 : value !== undefined && value !== '' && value !== null,
-  )
-}
 
 /**
  * Tag bindings of one widget. Each binding is a small card: which tag, which
@@ -362,13 +327,14 @@ export function DataBindingPanel({
       )}
 
       <Dialog open={transformIndex !== null} onOpenChange={(open) => !open && setTransformIndex(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{t('designer.binding.transform')}</DialogTitle>
+            <DialogTitle>{t('designer.binding.guide.title')}</DialogTitle>
           </DialogHeader>
           {transformIndex !== null && bindings[transformIndex] && (
             <div className="pt-2">
               <BindingTransformEditor
+                property={bindings[transformIndex].property}
                 transform={bindings[transformIndex].transform ?? bindings[transformIndex].config ?? {}}
                 disabled={disabled}
                 tags={tags}
@@ -381,227 +347,3 @@ export function DataBindingPanel({
     </div>
   )
 }
-
-interface BindingCardProps {
-  projectId?: string
-  widget: DesignerWidget
-  binding: WidgetBinding
-  index: number
-  tags: readonly TagOption[]
-  tagById: Map<string, TagOption>
-  availableProperties: string[]
-  duplicate: boolean
-  disabled: boolean
-  onUpdate: (index: number, patch: Partial<WidgetBinding>) => void
-  onRemove: (index: number) => void
-  onOpenTransform: (index: number) => void
-}
-
-const BindingCard = memo(function BindingCard({
-  projectId,
-  widget,
-  binding,
-  index,
-  tags,
-  tagById,
-  availableProperties,
-  duplicate,
-  disabled,
-  onUpdate,
-  onRemove,
-  onOpenTransform,
-}: BindingCardProps) {
-  const { t } = useTranslation()
-  const tag = binding.tagId ? tagById.get(binding.tagId) : undefined
-  const tagName = tag?.name ?? binding.tagId ?? '—'
-  const simulatorStatus = useSimulatorStatus()
-  const overrides = useSimulatorOverrides()
-  const forced = binding.tagId ? overrides.values[binding.tagId] : undefined
-  const [forceDialogOpen, setForceDialogOpen] = useState(false)
-  const number = index + 1
-
-  const widgetType = widget.type.toUpperCase()
-  const isWritableType = WRITABLE_CONTROL_TYPES.includes(widgetType)
-  const isValueProp = binding.property === 'value'
-  const tagAccess = tag?.access?.toUpperCase()
-  const isTagWritable = tagAccess === undefined || tagAccess === 'WRITE' || tagAccess === 'READ_WRITE'
-  const canWriteMode = isWritableType && isValueProp && isTagWritable
-  const writeDisabledReason =
-    !isWritableType || !isValueProp
-      ? t('designer.binding.writeNotSupported')
-      : !isTagWritable
-        ? t('designer.binding.tagReadOnly')
-        : undefined
-  const mode = (binding.bindingType ?? 'READ') as BindingMode
-  const writesWithRules = !isBindingWritable(binding) && (mode === 'WRITE' || mode === 'TWO_WAY')
-  const transformed = hasTransform(binding)
-  const canForce = simulatorStatus !== 'idle' && Boolean(binding.tagId) && mode !== 'WRITE'
-
-  // Properties of the widget, plus the current one if it is not in the list (older bindings).
-  const properties =
-    binding.property && !availableProperties.includes(binding.property)
-      ? [...availableProperties, binding.property]
-      : availableProperties
-  const propertyLabel = binding.property ? bindingPropertyLabel(t, binding.property) : '—'
-
-  const modes: Array<{ value: BindingMode; label: string; icon: typeof ArrowDown; enabled: boolean }> = [
-    { value: 'READ', label: t('designer.properties.bindingRead'), icon: ArrowDown, enabled: true },
-    { value: 'WRITE', label: t('designer.properties.bindingWrite'), icon: ArrowUp, enabled: canWriteMode },
-    { value: 'TWO_WAY', label: t('designer.properties.bindingTwoWay'), icon: ArrowLeftRight, enabled: canWriteMode },
-  ]
-
-  return (
-    <li className="group space-y-1.5 rounded-lg border border-border/80 bg-card p-2 transition-colors hover:border-border">
-      <ForceValueDialog
-        open={forceDialogOpen}
-        tagName={tagName}
-        initialValue={forced === undefined ? '' : String(forced)}
-        onOpenChange={setForceDialogOpen}
-        onSubmit={(value) => {
-          if (!binding.tagId) return
-          if (value === undefined) {
-            overrides.setValue(binding.tagId, undefined)
-            return
-          }
-          const num = Number(value)
-          overrides.setValue(
-            binding.tagId,
-            value === 'true' ? true : value === 'false' ? false : Number.isFinite(num) ? num : value,
-          )
-        }}
-      />
-
-      {/* Row 1: the tag (searchable picker) and delete */}
-      <div className="flex items-center gap-1">
-        <TagPicker
-          projectId={projectId}
-          tags={tags}
-          value={binding.tagId}
-          disabled={disabled}
-          ariaLabel={t('designer.binding.tagOf', { index: number })}
-          onChange={(tagId) => onUpdate(index, { tagId })}
-          className="min-w-0 flex-1"
-        />
-        <SimpleTooltip content={t('designer.properties.deleteBinding')}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t('designer.properties.deleteBindingIndex', { index: number })}
-            onClick={() => onRemove(index)}
-            disabled={disabled}
-            className="h-8 w-7 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2 size={13} />
-          </Button>
-        </SimpleTooltip>
-      </div>
-
-      {/* Row 2: property → direction, then the extra options */}
-      <div className="flex items-center gap-1">
-        <DropdownMenu modal={false}>
-          <SimpleTooltip content={duplicate ? t('designer.binding.duplicateProperty') : binding.property}>
-            <DropdownMenuTrigger asChild disabled={disabled}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                aria-label={t('designer.binding.propertyOf', { index: number })}
-                className={cn(
-                  'h-7 min-w-0 flex-1 justify-between gap-1 bg-muted/60 px-2 text-2xs font-medium text-foreground hover:bg-accent active:scale-100',
-                  duplicate && 'bg-warning/10 text-warning ring-1 ring-warning/40',
-                )}
-              >
-                <span className="truncate">{propertyLabel}</span>
-                <ChevronDown size={12} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-              </Button>
-            </DropdownMenuTrigger>
-          </SimpleTooltip>
-          <DropdownMenuContent align="start" className="max-h-64 w-48 overflow-y-auto text-xs">
-            {properties.map((prop) => (
-              <DropdownMenuItem key={prop} onSelect={() => onUpdate(index, { property: prop })}>
-                <Check className={cn('mr-1.5 h-3.5 w-3.5 text-primary', prop !== binding.property && 'invisible')} />
-                <span className="flex-1 truncate">{bindingPropertyLabel(t, prop)}</span>
-                <span className="ml-2 font-mono text-3xs text-muted-foreground">{prop}</span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <ToggleGroup
-          type="single"
-          value={mode}
-          onValueChange={(value) => value && onUpdate(index, { bindingType: value as BindingMode })}
-          aria-label={t('designer.binding.modeOf', { index: number })}
-          className="h-7 shrink-0 gap-0.5 rounded-md bg-muted/60 p-0.5"
-        >
-          {modes.map(({ value, label, icon: Icon, enabled }) => {
-            const active = mode === value
-            const title = enabled ? label : `${label} — ${writeDisabledReason ?? ''}`
-            return (
-              <SimpleTooltip key={value} content={title}>
-                <span className="inline-flex">
-                  <ToggleGroupItem
-                    value={value}
-                    aria-label={label}
-                    disabled={disabled || (!enabled && !active)}
-                    className={cn(
-                      'h-6 w-7 min-w-0 px-0 text-muted-foreground hover:bg-transparent hover:text-foreground',
-                      'data-[state=on]:bg-background data-[state=on]:text-primary data-[state=on]:shadow-xs data-[state=on]:hover:bg-background data-[state=on]:hover:text-primary',
-                    )}
-                  >
-                    <Icon size={12} aria-hidden="true" />
-                  </ToggleGroupItem>
-                </span>
-              </SimpleTooltip>
-            )
-          })}
-        </ToggleGroup>
-
-        <DropdownMenu modal={false}>
-          <SimpleTooltip content={t('designer.binding.moreOf', { index: number })}>
-            <DropdownMenuTrigger asChild disabled={disabled}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t('designer.binding.moreOf', { index: number })}
-                className={cn(
-                  'relative h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground',
-                  transformed && 'text-primary',
-                )}
-              >
-                {transformed ? <SlidersHorizontal size={13} /> : <MoreHorizontal size={14} />}
-                {forced !== undefined && (
-                  <span aria-hidden="true" className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-warning" />
-                )}
-              </Button>
-            </DropdownMenuTrigger>
-          </SimpleTooltip>
-          <DropdownMenuContent align="end" className="w-52 text-xs">
-            <DropdownMenuItem onSelect={() => onOpenTransform(index)}>
-              <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
-              <span className="flex-1">{t('designer.binding.transform')}</span>
-              {transformed && <Check className="h-3.5 w-3.5 text-primary" />}
-            </DropdownMenuItem>
-            {canForce && (
-              <DropdownMenuItem onSelect={() => setForceDialogOpen(true)}>
-                <Zap className="mr-1.5 h-3.5 w-3.5" />
-                <span className="flex-1">{t('designer.binding.forceValue')}</span>
-                {forced !== undefined && <span className="font-mono text-3xs">{String(forced)}</span>}
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onRemove(index)}>
-              <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-              {t('designer.properties.deleteBinding')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      {writesWithRules && (
-        <p className="px-0.5 text-3xs leading-snug text-warning">{t('designer.binding.writeWithRules')}</p>
-      )}
-    </li>
-  )
-})
