@@ -1,6 +1,25 @@
 import type { TranslationResource } from './vi'
 
 export const en: TranslationResource = {
+  queryTags: {
+    title: 'Queries',
+    name: 'Name',
+    connection: 'Connection',
+    key: 'Key',
+    pollInterval: 'Interval (ms)',
+    single: 'Single row',
+    run: 'Run',
+    sql: 'SQL',
+    empty: 'No results',
+    failed: 'Query failed',
+    truncated: 'Result exceeds 500 rows',
+    attached: 'Already a tag',
+    attach: 'Attach tag {{key}} / {{column}}',
+    deleteTitle: 'Delete query {{name}}?',
+    deleteDescription: 'Every tag from this query is deleted and unbound from its widgets.',
+    sqlPlaceholder: 'SELECT ... FROM ... WHERE ...',
+    namePlaceholder: 'e.g. furnace',
+  },
   common: {
     you: 'You',
     insertSymbol: 'Insert symbol',
@@ -4901,7 +4920,8 @@ export const en: TranslationResource = {
       deleteConfirmDescription: 'Backup {{name}} will be permanently deleted from the system.',
       deleteDatabase: 'Delete database',
       deleteDatabaseConfirmTitle: 'Delete database?',
-      deleteDatabaseConfirmDescription: 'runtime.db with all its tables and data will be permanently deleted. Backups are kept.',
+      deleteDatabaseConfirmDescription:
+        'runtime.db with all its tables and data will be permanently deleted. Backups are kept.',
       databaseDeleted: 'Database deleted',
       deleteDatabaseFailed: 'Could not delete the database',
       backupDeleted: 'Backup {{name}} deleted.',
@@ -4939,7 +4959,8 @@ export const en: TranslationResource = {
       removeColumn: 'Remove column',
       columnAdded: 'Column {{name}} added.',
       columnAddFailed: 'Failed to add column.',
-      invalidIdentifier: 'Name must be 1–64 characters (letters, numbers, _), starting with letter or _ and not starting with "sqlite_".',
+      invalidIdentifier:
+        'Name must be 1–64 characters (letters, numbers, _), starting with letter or _ and not starting with "sqlite_".',
       duplicateColumn: 'Duplicate column names are not allowed.',
       noColumns: 'Table must have at least 1 column.',
       secretColumn: 'Name must not end with _hash or be hash.',
@@ -4995,9 +5016,11 @@ export const en: TranslationResource = {
       },
       confirm: {
         truncateTitle: 'Truncate all data in table {{name}}?',
-        truncateDesc: 'This will permanently remove all rows in table {{name}}. The table structure will remain intact. This action cannot be undone.',
+        truncateDesc:
+          'This will permanently remove all rows in table {{name}}. The table structure will remain intact. This action cannot be undone.',
         dropTitle: 'Drop table {{name}}?',
-        dropDesc: 'This will permanently delete table {{name}} and its data from the database. This action cannot be undone.',
+        dropDesc:
+          'This will permanently delete table {{name}} and its data from the database. This action cannot be undone.',
         typeToConfirm: 'Type "{{name}}" in the box below to confirm:',
         namePlaceholder: 'Enter table name',
       },
@@ -5021,7 +5044,8 @@ export const en: TranslationResource = {
       truncatedBadge: 'Truncated',
       downloadCsv: 'Download CSV',
       dangerousWarningTitle: 'Confirm statement execution',
-      dangerousWarningDesc: 'The query contains statements that modify data or structure (DROP, DELETE, UPDATE, or ALTER). Are you sure you want to proceed?',
+      dangerousWarningDesc:
+        'The query contains statements that modify data or structure (DROP, DELETE, UPDATE, or ALTER). Are you sure you want to proceed?',
       confirmRun: 'Execute query',
       executeFailed: 'SQL execution failed.',
       batchSuccess: 'Successfully executed {{count}} statements',

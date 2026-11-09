@@ -49,6 +49,7 @@ export class ReaderState {
     readonly type: string,
     readonly rawConfig: unknown,
     private readonly host: ReaderHost,
+    readonly projectId?: string,
   ) {}
 
   get store(): TagValueStore {

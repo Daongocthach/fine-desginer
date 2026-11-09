@@ -5,6 +5,7 @@ import type { ReaderState } from './reader-state';
 
 /** The datasource row a driver tests. */
 export interface DriverDatasource {
+  projectId?: string;
   id: string;
   name: string;
   type: string;

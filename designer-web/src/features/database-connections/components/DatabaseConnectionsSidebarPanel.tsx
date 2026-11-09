@@ -13,6 +13,7 @@ import { SEARCH_DEBOUNCE_MS } from '../constants'
 import { useInfiniteDatabaseConnections } from '../hooks'
 import type { DatabaseConnection } from '../types'
 import { getDatabaseConnectionErrorMessage } from '../utils/database-connection-errors'
+import { DatabaseQueryTagList } from '@/features/datasources/components/DatabaseQueryTagList'
 import { DatabaseConnectionCard } from './DatabaseConnectionCard'
 import { DeleteDatabaseConnectionDialog } from './DeleteDatabaseConnectionDialog'
 import { DatabaseConnectionFormDialog } from './DatabaseConnectionFormDialog'
@@ -147,6 +148,15 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
             {query.isFetchingNextPage && <Spinner className="size-3.5" />}
             <span>{t('databaseConnections.sidebar.loadMore')}</span>
           </Button>
+        )}
+
+        {items.length > 0 && (
+          <DatabaseQueryTagList
+            projectId={projectId}
+            canEdit={canManage}
+            className="mt-4 border-t border-b-0 px-0 pt-3"
+            listClassName=""
+          />
         )}
       </div>
 

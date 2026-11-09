@@ -228,11 +228,25 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
       const started = this.readers.get(datasourceId);
       if (started?.configKey === configKey) return started;
     }
-    const state = new ReaderState(datasourceId, type, rawConfig, {
-      store: this.store,
-      logger: this.logger,
-      failing: this.failing,
-    });
+    const project = type === 'DATABASE_QUERY'
+      ? await this.prisma.datasource.findUnique({
+          where: { id: datasourceId },
+          select: { projectId: true },
+        })
+      : null;
+    const raced = this.readers.get(datasourceId);
+    if (raced?.configKey === configKey) return raced;
+    const state = new ReaderState(
+      datasourceId,
+      type,
+      rawConfig,
+      {
+        store: this.store,
+        logger: this.logger,
+        failing: this.failing,
+      },
+      project?.projectId,
+    );
     const reader = this.drivers.for(type)?.createReader?.(state);
     if (!reader) return undefined;
     const entry: Reader = { configKey, state, reader };

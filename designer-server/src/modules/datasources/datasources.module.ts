@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { DatabaseConnectionsModule } from '../database-connections/database-connections.module';
+import { DatabaseQueryService } from '../database-connections/query/database-query.service';
 import { AuthModule } from '../auth/auth.module';
 import { HmiModule } from '../hmi/hmi.module';
 import { RuntimeModule } from '../runtime/runtime.module';
@@ -29,7 +31,7 @@ import { TagValuesService } from './tag-values.service';
 import { TagWriteService } from './tag-write.service';
 
 @Module({
-  imports: [AuthModule, HmiModule, RuntimeModule],
+  imports: [AuthModule, HmiModule, RuntimeModule, DatabaseConnectionsModule],
   controllers: [
     DatasourcesController,
     ProjectTagValuesController,
@@ -45,6 +47,7 @@ import { TagWriteService } from './tag-write.service';
         MqttClientService,
         InternalVariableStore,
         ConfigService,
+        DatabaseQueryService,
       ],
       useFactory: (
         opcUa: OpcUaClientService,
@@ -53,8 +56,10 @@ import { TagWriteService } from './tag-write.service';
         mqtt: MqttClientService,
         variables: InternalVariableStore,
         config: ConfigService,
+        database: DatabaseQueryService,
       ): DriverClients => ({
         opcUa,
+        database,
         opcUaSubscriptions:
           config.get<boolean>('OPC_UA_SUBSCRIPTIONS_ENABLED') ?? true,
         modbus,

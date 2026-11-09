@@ -1,6 +1,25 @@
 import type { TranslationResource } from './vi'
 
 export const zh: TranslationResource = {
+  queryTags: {
+    title: '查询',
+    name: '名称',
+    connection: '连接',
+    key: '键',
+    pollInterval: '周期 (毫秒)',
+    single: '单行',
+    run: '运行',
+    sql: 'SQL',
+    empty: '无结果',
+    failed: '查询失败',
+    truncated: '结果超过500行',
+    attached: '已是标签',
+    attach: '绑定标签 {{key}} / {{column}}',
+    deleteTitle: '删除查询 {{name}}？',
+    deleteDescription: '此查询的所有标签都会被删除，并从绑定的组件中解除。',
+    sqlPlaceholder: 'SELECT ... FROM ... WHERE ...',
+    namePlaceholder: '例如：furnace',
+  },
   common: {
     you: '你',
     insertSymbol: '插入符号',

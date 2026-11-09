@@ -10,12 +10,15 @@ import { InternalDriver, SimulatorDriver } from './local.drivers';
 import { ModbusDriver } from './modbus.driver';
 import { MqttDriver } from './mqtt.driver';
 import { OpcUaDriver } from './opc-ua.driver';
+import { DatabaseQueryDriver } from './database-query.driver';
+import type { DatabaseQueryService } from '../../database-connections/query/database-query.service';
 
 /** Injection token of the clients the drivers use (see DatasourcesModule). */
 export const DRIVER_CLIENTS = Symbol('DRIVER_CLIENTS');
 
 /** Clients the drivers use; a missing one disables what needs it. */
 export interface DriverClients {
+  database?: DatabaseQueryService;
   opcUa?: OpcUaClientService;
   opcUaSubscriptions?: boolean;
   modbus?: ModbusClientService;
@@ -45,6 +48,7 @@ export class DatasourceDrivers {
       new MqttDriver(clients.mqtt),
       new InternalDriver(clients.variables),
       new SimulatorDriver(),
+      new DatabaseQueryDriver(clients.database),
     ];
     const enabled = clients.enabled && new Set(clients.enabled);
     for (const driver of drivers) {

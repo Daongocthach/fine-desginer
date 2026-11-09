@@ -14,6 +14,7 @@ import {
   redactDatasourceConfig,
 } from '../../common/security/datasource-config';
 import { PrismaService } from '../../database/prisma.service';
+import { assertDatabaseQueryConnection } from './database-query-connection';
 import { CreateDatasourceDto } from './dto/create-datasource.dto';
 import type { ModbusReadDto } from './dto/modbus-read.dto';
 import type { TestConnectionDto } from './dto/test-connection.dto';
@@ -82,6 +83,7 @@ export class DatasourcesService {
     const type = this.normalizeType(dto.type);
     this.assertDriverEnabled(type);
     const config = this.protocolConfig(type, dto.config ?? {});
+    await assertDatabaseQueryConnection(this.prisma, projectId, type, config);
     await this.assertConnectionUnique(projectId, name, type, config);
 
     const created = await this.prisma.datasource.create({
@@ -127,6 +129,7 @@ export class DatasourcesService {
       config = this.protocolConfig(type, this.jsonObject(merged));
     }
     await this.assertConnectionUnique(projectId, name, type, config, id);
+    await assertDatabaseQueryConnection(this.prisma, projectId, type, config);
 
     const updated = await this.prisma.datasource.update({
       where: { id },
@@ -265,6 +268,7 @@ export class DatasourcesService {
       name: true,
       type: true,
       status: true,
+      projectId: true,
       config: true,
       _count: { select: { tags: true } },
     });

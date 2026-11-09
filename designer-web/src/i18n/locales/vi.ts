@@ -1,4 +1,23 @@
 export const vi = {
+  queryTags: {
+    title: 'Truy vấn',
+    name: 'Tên',
+    connection: 'Kết nối',
+    key: 'Khoá',
+    pollInterval: 'Chu kỳ (ms)',
+    single: 'Một dòng',
+    run: 'Chạy',
+    sql: 'SQL',
+    empty: 'Không có kết quả',
+    failed: 'Không thể chạy truy vấn',
+    truncated: 'Kết quả vượt quá 500 dòng',
+    attached: 'Đã là tag',
+    attach: 'Gắn tag {{key}} / {{column}}',
+    deleteTitle: 'Xoá truy vấn {{name}}?',
+    deleteDescription: 'Mọi tag lấy từ truy vấn này và các widget đang gắn chúng sẽ bị gỡ.',
+    sqlPlaceholder: 'SELECT ... FROM ... WHERE ...',
+    namePlaceholder: 'Ví dụ: furnace',
+  },
   common: {
     you: 'Bạn',
     insertSymbol: 'Chèn ký hiệu',
@@ -4896,7 +4915,8 @@ export const vi = {
       deleteConfirmDescription: 'Bản sao lưu {{name}} sẽ bị xóa vĩnh viễn khỏi hệ thống.',
       deleteDatabase: 'Xoá database',
       deleteDatabaseConfirmTitle: 'Xoá database?',
-      deleteDatabaseConfirmDescription: 'runtime.db cùng mọi bảng và dữ liệu sẽ bị xoá vĩnh viễn. Các bản sao lưu vẫn được giữ lại.',
+      deleteDatabaseConfirmDescription:
+        'runtime.db cùng mọi bảng và dữ liệu sẽ bị xoá vĩnh viễn. Các bản sao lưu vẫn được giữ lại.',
       databaseDeleted: 'Đã xoá database',
       deleteDatabaseFailed: 'Không xoá được database',
       backupDeleted: 'Đã xóa bản sao lưu {{name}}.',
@@ -4934,7 +4954,8 @@ export const vi = {
       removeColumn: 'Xoá cột',
       columnAdded: 'Đã thêm cột {{name}}.',
       columnAddFailed: 'Không thể thêm cột.',
-      invalidIdentifier: 'Tên phải từ 1–64 ký tự (chữ, số, _), bắt đầu bằng chữ hoặc _ và không bắt đầu bằng "sqlite_".',
+      invalidIdentifier:
+        'Tên phải từ 1–64 ký tự (chữ, số, _), bắt đầu bằng chữ hoặc _ và không bắt đầu bằng "sqlite_".',
       duplicateColumn: 'Tên cột không được trùng lặp.',
       noColumns: 'Bảng phải có ít nhất 1 cột.',
       secretColumn: 'Tên không được kết thúc bằng _hash hoặc là hash.',
@@ -4990,9 +5011,11 @@ export const vi = {
       },
       confirm: {
         truncateTitle: 'Xóa toàn bộ dữ liệu bảng {{name}}?',
-        truncateDesc: 'Hành động này sẽ xoá sạch mọi bản ghi trong bảng {{name}}. Cấu trúc bảng sẽ được giữ nguyên. Thao tác này không thể hoàn tác.',
+        truncateDesc:
+          'Hành động này sẽ xoá sạch mọi bản ghi trong bảng {{name}}. Cấu trúc bảng sẽ được giữ nguyên. Thao tác này không thể hoàn tác.',
         dropTitle: 'Xóa bảng {{name}}?',
-        dropDesc: 'Hành động này sẽ xóa hoàn toàn bảng {{name}} và dữ liệu khỏi cơ sở dữ liệu. Thao tác này không thể hoàn tác.',
+        dropDesc:
+          'Hành động này sẽ xóa hoàn toàn bảng {{name}} và dữ liệu khỏi cơ sở dữ liệu. Thao tác này không thể hoàn tác.',
         typeToConfirm: 'Nhập "{{name}}" vào ô bên dưới để xác nhận:',
         namePlaceholder: 'Nhập đúng tên bảng',
       },
@@ -5016,7 +5039,8 @@ export const vi = {
       truncatedBadge: 'Đã cắt',
       downloadCsv: 'Tải CSV',
       dangerousWarningTitle: 'Xác nhận thực thi câu lệnh',
-      dangerousWarningDesc: 'Câu lệnh chứa thao tác thay đổi dữ liệu hoặc cấu trúc (DROP, DELETE, UPDATE hoặc ALTER). Bạn có chắc chắn muốn thực thi?',
+      dangerousWarningDesc:
+        'Câu lệnh chứa thao tác thay đổi dữ liệu hoặc cấu trúc (DROP, DELETE, UPDATE hoặc ALTER). Bạn có chắc chắn muốn thực thi?',
       confirmRun: 'Tiếp tục thực thi',
       executeFailed: 'Thực thi SQL thất bại.',
       batchSuccess: 'Thực thi thành công {{count}} câu lệnh',
