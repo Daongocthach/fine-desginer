@@ -109,6 +109,36 @@ if [ -n "$ENC_KEY" ]; then
   printf 'DATABASE_CONNECTIONS_ENCRYPTION_KEY="%s"\n' "$ENC_KEY" >> "$DEST/secrets.env"
 fi
 
+# 4b. AI (9router): API key, model, mat khau dashboard va cau hinh ~/.9router
+read_secret() {
+  # read_secret <KEY> <KEY_FILE> <file mac dinh>: gia tri truc tiep, neu trong thi doc file (tuong doi tu designer-server/)
+  local val file
+  val="$(get_env_val "$1" "$SERVER_ENV")"
+  if [ -z "$val" ]; then
+    file="$(get_env_val "$2" "$SERVER_ENV")"
+    file="${file:-$3}"
+    if [ -n "$file" ]; then
+      case "$file" in /*) ;; *) file="$SERVER_DIR/$file" ;; esac
+      [ -f "$file" ] && val="$(tr -d '\r\n' < "$file")"
+    fi
+  fi
+  printf '%s' "$val"
+}
+AI_KEY="$(read_secret AI_API_KEY AI_API_KEY_FILE .local/9router-api-key)"
+AI_MDL="$(get_env_val "AI_MODEL" "$SERVER_ENV")"
+AI_PASS="$(read_secret AI_ROUTER_PASSWORD AI_ROUTER_PASSWORD_FILE "")"
+[ -n "$AI_KEY" ] && printf 'AI_API_KEY="%s"\n' "$AI_KEY" >> "$DEST/secrets.env"
+[ -n "$AI_MDL" ] && printf 'AI_MODEL="%s"\n' "$AI_MDL" >> "$DEST/secrets.env"
+[ -n "$AI_PASS" ] && printf 'AI_ROUTER_PASSWORD="%s"\n' "$AI_PASS" >> "$DEST/secrets.env"
+if [ -d "$HOME/.9router" ]; then
+  log "Nen cau hinh 9router (9router.tar.gz)..."
+  COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs \
+    --exclude='./logs' --exclude='./runtime' --exclude='.DS_Store' \
+    -czf "$DEST/9router.tar.gz" -C "$HOME/.9router" .
+else
+  warn "Khong co ~/.9router - bo qua cau hinh AI."
+fi
+
 # 5. SHA256SUMS dinh dang sha256sum: <hash>  ./<file>
 log "Tao file SHA256SUMS..."
 (

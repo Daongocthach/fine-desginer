@@ -89,7 +89,7 @@ git worktree add --detach "$TMP_WORKTREE" HEAD >/dev/null
 
 log "Phát hành version $VERSION ($PLATFORM) lên $REGISTRY..."
 
-for target in server web; do
+for target in server web ai-router; do
   image_name="fine-designer-$target"
   log "Build và push image $target ($image_name)..."
   if ! docker buildx build --platform "$PLATFORM" \
@@ -111,4 +111,5 @@ log "  - $REGISTRY/fine-designer-server:$VERSION"
 log "  - $REGISTRY/fine-designer-server:latest"
 log "  - $REGISTRY/fine-designer-web:$VERSION"
 log "  - $REGISTRY/fine-designer-web:latest"
+log "  - $REGISTRY/fine-designer-ai-router:$VERSION (+ latest)"
 log "========================================================================"

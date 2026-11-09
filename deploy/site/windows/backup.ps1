@@ -69,7 +69,9 @@ if ($cpExit -ne 0 -or -not (Test-Path -LiteralPath $targetDump) -or (Get-Item -L
 
 # 3. Nen volume uploads va storage
 $image = "fine-designer/server:$version"
-foreach ($vol in @("uploads", "storage")) {
+$backupVols = @("uploads", "storage")
+if (Test-VolumeExists "${COMPOSE_PROJECT}_ai_router_data") { $backupVols += "ai_router_data" }
+foreach ($vol in $backupVols) {
     Log "Nen volume $vol..."
     $fullVol = "${COMPOSE_PROJECT}_${vol}"
     & docker run --rm --network none --entrypoint= --user 0:0 `
@@ -96,6 +98,9 @@ $filesToHash = New-Object System.Collections.Generic.List[string]
 $filesToHash.Add("database.dump")
 $filesToHash.Add("uploads.tar.gz")
 $filesToHash.Add("storage.tar.gz")
+if (Test-Path -LiteralPath (Join-Path $DEST "ai_router_data.tar.gz")) {
+    $filesToHash.Add("ai_router_data.tar.gz")
+}
 if (Test-Path -LiteralPath (Join-Path $DEST "certs.tar.gz")) {
     $filesToHash.Add("certs.tar.gz")
 }

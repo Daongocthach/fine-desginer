@@ -108,6 +108,8 @@ Set-EnvValue "FINE_VERSION" $VERSION
 $defaultReg = [Environment]::GetEnvironmentVariable("FINE_REGISTRY")
 if (-not $defaultReg) { $defaultReg = "ghcr.io/daongocthach" }
 Set-EnvValue "FINE_REGISTRY" $defaultReg
+# Tro ly AI: chay 9router trong container ai-router
+Enable-AiRouter
 
 # Tu dong tim cac dia chi IP LAN
 $ipList = New-Object System.Collections.Generic.List[string]
@@ -193,6 +195,7 @@ if (Test-Path -LiteralPath $importSecrets) {
         $usedImportSecrets = $true
     }
 }
+Import-AiSecrets $importSecrets
 if (-not (Get-EnvValue "JWT_SECRET")) {
     $jwtSec = (& docker run --rm --network none --entrypoint= $image openssl rand -hex 48).Trim()
     Set-EnvValue "JWT_SECRET" $jwtSec
@@ -285,6 +288,15 @@ if ($hasImport) {
     }
 }
 
+# 8b. Cau hinh 9router (tai khoan provider) mang tu Mac
+$import9r = Join-Path $PACKAGE_DIR "import\9router.tar.gz"
+if (Test-Path -LiteralPath $import9r) {
+    Log "Khoi phuc cau hinh 9router (Tro ly AI)..."
+    if (-not (Restore-VolumeFromTar "${COMPOSE_PROJECT}_ai_router_data" (Join-Path $PACKAGE_DIR "import") "9router.tar.gz" $image)) {
+        Warn "Khoi phuc cau hinh 9router that bai - dang nhap lai provider tai dashboard 9router."
+    }
+}
+
 # 9. Khoi dong ung dung
 Log "Khoi dong ung dung..."
 Invoke-Dc up -d
@@ -333,6 +345,7 @@ if ($hasImport) {
     Write-Host " Dang nhap:    $adminUser" -ForegroundColor Green
 }
 Write-Host " Chung chi CA: $FINE_HOME\certs\ca.crt" -ForegroundColor Green
+Write-Host " Tro ly AI:    dashboard 9router http://localhost:$(Get-EnvValue 'AI_ROUTER_PORT') (chi tren may nay)" -ForegroundColor Green
 Write-Host ""
 Write-Host " LUU Y CHO WINDOWS:" -ForegroundColor Yellow
 Write-Host "  - Docker Desktop se tu dong chay lai cac container sau khi khoi dong" -ForegroundColor Yellow

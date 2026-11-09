@@ -288,3 +288,50 @@ function Get-CorsOrigins {
     }
     return ($origins -join ",")
 }
+
+function Test-VolumeExists {
+    param([string]$Name)
+    & cmd.exe /c "docker volume inspect $Name >nul 2>&1"
+    return ($LASTEXITCODE -eq 0)
+}
+
+# Volume trong (hoac chua co) -> $true. Image dung de chay lenh ls.
+function Test-VolumeEmpty {
+    param([string]$Name, [string]$Image)
+    $out = & docker run --rm --network none --entrypoint= -v "${Name}:/data:ro" $Image ls -A /data
+    return (-not $out)
+}
+
+# Xoa noi dung volume roi giai nen <Dir>\<File> (tar.gz) vao, chown cho user node (1000).
+function Restore-VolumeFromTar {
+    param([string]$Name, [string]$Dir, [string]$File, [string]$Image)
+    & docker run --rm --network none --entrypoint= --user 0:0 `
+        -v "${Name}:/data" -v "${Dir}:/src:ro" `
+        $Image sh -eu -c "find /data -mindepth 1 -delete && tar -xzf /src/$File -C /data && chown -R 1000:1000 /data" | Out-Host
+    return ($LASTEXITCODE -eq 0)
+}
+
+# Bat container ai-router (9router): them profile "ai" va tro server sang no.
+function Enable-AiRouter {
+    $list = New-Object System.Collections.Generic.List[string]
+    foreach ($p in ((Get-EnvValue "COMPOSE_PROFILES") -split ",")) {
+        $p = $p.Trim()
+        if ($p -and -not $list.Contains($p)) { $list.Add($p) }
+    }
+    if (-not $list.Contains("ai")) { $list.Add("ai") }
+    Set-EnvValue "COMPOSE_PROFILES" ($list -join ",")
+    Set-EnvValue "AI_BASE_URL" "http://ai-router:20128/v1"
+}
+
+# Lay AI_API_KEY / AI_MODEL / AI_ROUTER_PASSWORD tu file secrets.env cua goi cai.
+function Import-AiSecrets {
+    param([string]$SecretsFile, [switch]$OnlyIfEmpty)
+    if (-not (Test-Path -LiteralPath $SecretsFile)) { return }
+    foreach ($k in @("AI_API_KEY", "AI_MODEL", "AI_ROUTER_PASSWORD")) {
+        $v = Get-EnvValue $k $SecretsFile
+        if (-not $v) { continue }
+        if ($OnlyIfEmpty -and (Get-EnvValue $k)) { continue }
+        Set-EnvValue $k $v
+        Log "Da dat $k tu goi cai."
+    }
+}

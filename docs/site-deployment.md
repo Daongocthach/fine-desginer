@@ -143,15 +143,15 @@ Trong thư mục `C:\FINE-Site` có các file `.bat` để thao tác nhanh:
 | Cập nhật mạng | Bấm đúp `CAP-NHAT.bat` (kéo layer mới từ ghcr.io)     |
 | Sao lưu       | Bấm đúp `SAO-LUU.bat` (lưu vào `C:\FINE-Site\backups`)|
 | Khôi phục     | Bấm đúp `KHOI-PHUC.bat` (nhập đường dẫn backup)       |
-| Gỡ cài đặt    | Bấm đúp `GO-CAI-DAT.bat` (hỏi sao lưu ra Desktop trước, xóa container, volume, image, chứng chỉ CA và `C:\FINE-Site`; Docker Desktop chỉ gỡ khi chọn) |
+| Gỡ cài đặt    | Bấm đúp `GO-CAI-DAT.bat` (hỏi sao lưu ra Desktop trước, xóa container, volume, image, chứng chỉ CA và `C:\FINE-Site`; không gỡ Docker Desktop) |
 | Trạng thái    | Mở terminal tại `C:\FINE-Site`: `docker compose ps`   |
 
 - **Tự khởi động cùng Windows**: Docker Desktop tự động khởi chạy lại các container (`restart: unless-stopped`) nếu bạn bật tùy chọn **"Start Docker Desktop when you sign in"** trong Settings của Docker Desktop.
-- **Trợ lý AI (9Router)**: Nếu chạy 9Router trên máy chủ Windows, sửa biến trong `C:\FINE-Site\.env`:
-  ```env
-  AI_BASE_URL="http://host.docker.internal:20128/v1"
-  ```
-  (Container truy cập máy host qua `host.docker.internal` thay vì `127.0.0.1`).
+- **Trợ lý AI (9Router)**: chạy sẵn trong container `ai-router` (profile `ai`, `COMPOSE_PROFILES="ai"` trong `.env`; server dùng `AI_BASE_URL="http://ai-router:20128/v1"`).
+  - Cấu hình 9Router (tài khoản provider), `AI_API_KEY`, `AI_MODEL`, `AI_ROUTER_PASSWORD` được mang từ Mac qua `import/9router.tar.gz` và `import/secrets.env` (`export-dev-data.sh` tạo). Cài mới luôn nạp; nâng cấp chỉ nạp khi máy chưa có (không ghi đè).
+  - Dashboard 9Router: `http://localhost:20128` (chỉ mở trên chính máy Windows; đổi cổng bằng `AI_ROUTER_PORT`). Đổi model bằng `AI_MODEL` trong `.env` rồi `docker compose up -d server`.
+  - Nâng cấp từ bản chưa có AI: nếu `AI_BASE_URL` còn trỏ `127.0.0.1`/`localhost`, `NANG-CAP.bat`/`CAP-NHAT.bat` tự bật `ai-router`. Muốn dùng 9Router ở máy khác thì đặt `AI_BASE_URL` sang địa chỉ đó (vd `http://192.168.0.205:20128/v1`) và bỏ `ai` khỏi `COMPOSE_PROFILES`.
+  - Volume `ai_router_data` được sao lưu, khôi phục và xóa cùng các volume khác.
 
 ### 4. Nâng cấp trên Windows
 

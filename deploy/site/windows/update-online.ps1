@@ -103,6 +103,16 @@ if ($LASTEXITCODE -ne 0) {
     Die "Gan tag fine-designer/web:$ver that bai."
 }
 
+Log "Tai image ai-router phien ban $ver..."
+& docker pull "$reg/fine-designer-ai-router:$ver"
+if ($LASTEXITCODE -ne 0) {
+    Die "Khong the tai image $reg/fine-designer-ai-router:$ver."
+}
+& docker tag "$reg/fine-designer-ai-router:$ver" "fine-designer/ai-router:$ver"
+if ($LASTEXITCODE -ne 0) {
+    Die "Gan tag fine-designer/ai-router:$ver that bai."
+}
+
 # 6. Tao thu muc tam, extract site-bundle tu image server va ghi VERSION
 $tmpDir = Join-Path $env:TEMP "fine-update-$ver"
 if (Test-Path -LiteralPath $tmpDir) {

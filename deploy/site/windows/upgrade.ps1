@@ -57,6 +57,10 @@ if (-not $NoImages) {
     if ($LASTEXITCODE -ne 0) {
         Die "Khong tim thay image fine-designer/web:${NEW_VERSION} trong Docker."
     }
+    & cmd.exe /c "docker image inspect fine-designer/ai-router:${NEW_VERSION} >nul 2>&1"
+    if ($LASTEXITCODE -ne 0) {
+        Die "Khong tim thay image fine-designer/ai-router:${NEW_VERSION} trong Docker."
+    }
 }
 
 # 1. Sao luu truoc khi nang cap
@@ -162,6 +166,29 @@ foreach ($el in $exampleLines) {
     }
 }
 Set-EnvValue "FINE_VERSION" $NEW_VERSION
+
+# Tro ly AI: bat container ai-router neu server van tro vao 127.0.0.1/localhost (khong dung duoc trong Docker).
+# Giu nguyen neu nguoi dung da tro AI_BASE_URL sang may khac.
+$aiUrl = Get-EnvValue "AI_BASE_URL"
+$aiProfiles = @((Get-EnvValue "COMPOSE_PROFILES") -split "," | ForEach-Object { $_.Trim() })
+if (($aiProfiles -notcontains "ai") -and ((-not $aiUrl) -or ($aiUrl -match "(127\.0\.0\.1|localhost):20128"))) {
+    Log "Bat Tro ly AI (container ai-router)..."
+    Enable-AiRouter
+}
+Import-AiSecrets (Join-Path $PACKAGE_DIR "import\secrets.env") -OnlyIfEmpty
+$import9r = Join-Path $PACKAGE_DIR "import\9router.tar.gz"
+if (Test-Path -LiteralPath $import9r) {
+    $aiVol = "${COMPOSE_PROJECT}_ai_router_data"
+    $aiImg = "fine-designer/server:$NEW_VERSION"
+    if (Test-VolumeEmpty $aiVol $aiImg) {
+        Log "Khoi phuc cau hinh 9router tu goi cai..."
+        if (-not (Restore-VolumeFromTar $aiVol (Join-Path $PACKAGE_DIR "import") "9router.tar.gz" $aiImg)) {
+            Warn "Khoi phuc cau hinh 9router that bai - dang nhap lai provider tai dashboard 9router."
+        }
+    } else {
+        Log "Da co cau hinh 9router - giu nguyen."
+    }
+}
 
 # 4. Khoi dong phien ban moi va kiem tra
 Log "Khoi dong phien ban moi..."

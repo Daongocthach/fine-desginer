@@ -2,8 +2,9 @@
 #
 # FINE Designer — images cho bản cài tại nhà máy (site), build từ thư mục gốc repo:
 #
-#   docker buildx build -f deploy/site/Dockerfile --target server -t fine-designer/server:<ver> .
-#   docker buildx build -f deploy/site/Dockerfile --target web    -t fine-designer/web:<ver> .
+#   docker buildx build -f deploy/site/Dockerfile --target server    -t fine-designer/server:<ver> .
+#   docker buildx build -f deploy/site/Dockerfile --target web       -t fine-designer/web:<ver> .
+#   docker buildx build -f deploy/site/Dockerfile --target ai-router -t fine-designer/ai-router:<ver> .
 #
 # Bình thường không gọi tay; dùng deploy/site/scripts/package.sh (build + đóng gói offline).
 # Image chạy hoàn toàn không cần Internet: font, ảnh, runtime template đều nằm trong image.
@@ -99,3 +100,17 @@ COPY --from=web-build /src/designer-web/dist /usr/share/nginx/html
 EXPOSE 80 443
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \
   CMD wget -q --spider http://127.0.0.1/nginx-health || exit 1
+
+# ---------------------------------------------------------------------------
+# Image ai-router: 9router AI gateway
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS ai-router
+ARG NINEROUTER_VERSION=0.5.86
+RUN npm install -g 9router@${NINEROUTER_VERSION} --no-audit --no-fund && npm cache clean --force \
+  && mkdir -p /home/node/.9router && chown -R node:node /home/node/.9router
+USER node
+ENV HOME=/home/node
+EXPOSE 20128
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=5 \
+  CMD node -e "fetch('http://127.0.0.1:20128/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+CMD ["9router", "-n", "--skip-update", "-p", "20128", "-H", "0.0.0.0", "-l"]

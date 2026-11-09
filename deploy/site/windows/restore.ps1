@@ -86,7 +86,7 @@ if ($restoreExit -ne 0) {
 }
 
 $image = "fine-designer/server:$BACKUP_VERSION"
-foreach ($vol in @("uploads", "storage")) {
+foreach ($vol in @("uploads", "storage", "ai_router_data")) {
     $tarPath = Join-Path $BackupDir "$vol.tar.gz"
     if (Test-Path -LiteralPath $tarPath) {
         Log "Khoi phuc volume $vol..."

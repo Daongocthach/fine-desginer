@@ -3,7 +3,7 @@
 #
 # Xoa: container, volume (database, uploads, storage), image fine-designer, chung chi CA da cai,
 # shortcut Desktop va thu muc cai dat (FINE_HOME). Mac dinh sao luu truoc ra Desktop.
-# Docker Desktop chi bi go khi nguoi dung dong y o cau hoi cuoi.
+# KHONG go Docker Desktop (co the dang dung cho viec khac); muon go thi go tay trong Settings > Apps.
 
 param([switch]$Yes)
 
@@ -54,7 +54,7 @@ if ($hasDocker -and (Test-Path -LiteralPath (Join-Path $FINE_HOME "docker-compos
     if ($LASTEXITCODE -ne 0) { Warn "docker compose down bao loi - tiep tuc xoa phan con lai." }
 }
 if ($hasDocker) {
-    foreach ($v in @("postgres_data", "uploads", "storage", "opcua_pki")) {
+    foreach ($v in @("postgres_data", "uploads", "storage", "opcua_pki", "ai_router_data")) {
         & cmd.exe /c "docker volume rm ${COMPOSE_PROJECT}_$v >nul 2>&1"
     }
 }
@@ -89,16 +89,7 @@ foreach ($s in @("FINE Designer.url")) {
     if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }
 }
 
-# 6. Docker Desktop (tuy chon)
-if ($hasDocker -and -not $Yes) {
-    $dd = Read-Host "Go luon Docker Desktop? (chi chon y neu khong dung Docker cho viec khac) [y/N]"
-    if ($dd -match "^[yY]$") {
-        Log "Go Docker Desktop qua winget..."
-        & winget uninstall -e --id Docker.DockerDesktop
-    }
-}
-
-# 7. Thu muc cai dat: xoa sau khi script va file .bat da thoat (file dang chay bi khoa)
+# 6. Thu muc cai dat: xoa sau khi script va file .bat da thoat (file dang chay bi khoa)
 Set-Location $env:TEMP
 Log "Da go FINE Designer."
 if (Test-Path -LiteralPath $FINE_HOME) {

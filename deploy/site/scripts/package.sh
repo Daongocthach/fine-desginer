@@ -61,7 +61,7 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE/images" "$STAGE/scripts" "$STAGE/docs"
 
 log "Version $VERSION, platform $PLATFORM"
-for target in server web; do
+for target in server web ai-router; do
   log "Build image $target..."
   docker buildx build --platform "$PLATFORM" \
     -f "$SITE_DIR/Dockerfile" --target "$target" \
@@ -74,7 +74,7 @@ docker pull --platform "$PLATFORM" "$POSTGRES_IMAGE"
 
 log "Xuất images (docker save)..."
 docker save --platform "$PLATFORM" -o "$STAGE/images/fine-designer-images.tar" \
-  "fine-designer/server:$VERSION" "fine-designer/web:$VERSION" "$POSTGRES_IMAGE"
+  "fine-designer/server:$VERSION" "fine-designer/web:$VERSION" "fine-designer/ai-router:$VERSION" "$POSTGRES_IMAGE"
 
 cp "$SITE_DIR/docker-compose.yml" "$SITE_DIR/.env.example" "$STAGE/"
 cp "$SITE_DIR"/scripts/*.sh "$STAGE/scripts/"
