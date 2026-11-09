@@ -32,6 +32,15 @@
         "cd designer-server && node dist/main.js"
       ],
       "port": 3000
+    },
+    {
+      "name": "server-runtime-ports",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd designer-server && RUNTIME_PORT_FIRST=9001 RUNTIME_PORT_LAST=9005 RUNTIME_PORT_LISTEN=true node dist/main.js"
+      ],
+      "port": 3000
     }
   ]
 }
