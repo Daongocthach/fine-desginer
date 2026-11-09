@@ -59,20 +59,6 @@ export class AuthService {
     @Optional() private readonly audit?: AuditService,
   ) {}
 
-  /** Too many failed sign-ins for this username in the last 15 minutes. */
-  private async lockedOut(username: string): Promise<boolean> {
-    if (!this.audit) return false;
-    const max = this.config.get<number>('LOGIN_MAX_FAILURES') ?? 5;
-    const failures = await this.prisma.auditLog.count({
-      where: {
-        action: 'auth.login_failed',
-        target: username,
-        createdAt: { gte: new Date(Date.now() - 15 * 60_000) },
-      },
-    });
-    return failures >= max;
-  }
-
   async register(dto: RegisterDto, metadata: SessionMetadata) {
     if (this.config.get<boolean>('ALLOW_REGISTRATION') === false)
       throw new ForbiddenException(
@@ -102,10 +88,6 @@ export class AuthService {
 
   async login(dto: LoginDto, metadata: SessionMetadata) {
     const username = dto.username.trim().toLowerCase();
-    if (await this.lockedOut(username))
-      throw new UnauthorizedException(
-        'Too many failed sign-ins; try again in 15 minutes',
-      );
     const user = await this.prisma.user.findUnique({
       where: { username },
       select: { ...publicUserSelect, passwordHash: true },
