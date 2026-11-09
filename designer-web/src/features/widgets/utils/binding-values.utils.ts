@@ -196,7 +196,9 @@ export function resolveWidgetBindingValues(
       const isBad = !q.startsWith('GOOD') && !q.startsWith('UNCERTAIN')
       if (isBad) return values
     }
-    values[binding.property] = applyTransform(applyFormula(reading.value, reading.quality, binding, snapshot), binding)
+    const resolved = applyTransform(applyFormula(reading.value, reading.quality, binding, snapshot), binding)
+    // No reading yet (device offline): keep the widget's static config (e.g. "--") instead of blanking it.
+    if (resolved !== undefined && resolved !== null) values[binding.property] = resolved
     return values
   }, {})
   // A text template is the text source: a legacy `text` binding does not override it.

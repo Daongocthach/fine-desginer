@@ -50,6 +50,13 @@ describe('binding values', () => {
     expect(primaryBindingValue({})).toBeUndefined()
   })
 
+  it('leaves the static config in place while a bound tag has no reading', () => {
+    const values = resolveWidgetBindingValues(widget, { t1: reading(null, 'a', 'Bad'), t2: reading(undefined) })
+    expect(values).not.toHaveProperty('text')
+    expect(values).not.toHaveProperty('value')
+    expect(resolveWidgetBindingValues(widget, { t1: reading(0) }).text).toBe(0)
+  })
+
   it('compares only the readings of tags the widget reads', () => {
     const before: TagValueSnapshot = { t1: reading(1), t2: reading(2), t3: reading(3), other: reading(0) }
 
