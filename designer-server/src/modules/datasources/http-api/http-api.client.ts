@@ -1,0 +1,77 @@
+import { Injectable } from '@nestjs/common';
+import { httpApiConfig } from './http-api.config';
+import { httpJsonToTable, type CellTable } from './http-json-to-table';
+
+export type HttpApiOutcome = CellTable & { success: boolean; message?: string };
+const LIMIT = 2 * 1024 * 1024;
+
+@Injectable()
+export class HttpApiClient {
+  async execute(raw: Record<string, unknown>): Promise<HttpApiOutcome> {
+    const config = httpApiConfig(raw);
+    const failure = (message: string): HttpApiOutcome => ({
+      success: false,
+      message,
+      columns: [],
+      rows: [],
+      truncated: false,
+    });
+    try {
+      const response = await fetch(config.url, {
+        method: config.method,
+        headers: config.headers,
+        body: config.body,
+        signal: AbortSignal.timeout(10000),
+        redirect: 'follow',
+      });
+      if (
+        response.url &&
+        !['http:', 'https:'].includes(new URL(response.url).protocol)
+      )
+        return failure('Invalid URL');
+      if (!response.ok) {
+        await response.body?.cancel();
+        return failure(`HTTP ${response.status}`);
+      }
+      const reader = response.body?.getReader();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      if (reader)
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            size += value.byteLength;
+            if (size > LIMIT) {
+              await reader.cancel();
+              return failure('response too large');
+            }
+            chunks.push(value);
+          }
+        } finally {
+          reader.releaseLock();
+        }
+      let json: unknown;
+      try {
+        json = JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+      } catch {
+        return failure('invalid JSON');
+      }
+      try {
+        return { success: true, ...httpJsonToTable(json, config.rowsPath) };
+      } catch {
+        return failure('rowsPath not found');
+      }
+    } catch (error) {
+      const name =
+        error && typeof error === 'object' && 'name' in error
+          ? error.name
+          : undefined;
+      return failure(
+        name === 'TimeoutError' || name === 'AbortError'
+          ? 'request timeout'
+          : 'HTTP request failed',
+      );
+    }
+  }
+}

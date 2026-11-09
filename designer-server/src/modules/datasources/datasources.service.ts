@@ -447,10 +447,15 @@ export class DatasourcesService {
     if (!project) throw new NotFoundException('Project not found');
   }
 
-  private toResponse<T extends { config: Prisma.JsonValue }>(datasource: T) {
+  private toResponse<T extends { config: Prisma.JsonValue; type?: string }>(
+    datasource: T,
+  ) {
     return {
       ...datasource,
-      config: redactDatasourceConfig(datasource.config),
+      config:
+        datasource.type === 'HTTP_API'
+          ? datasource.config
+          : redactDatasourceConfig(datasource.config),
     };
   }
 

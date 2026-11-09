@@ -1,3 +1,8 @@
+import {
+  CellTableReader,
+  cellAddress as databaseCellAddress,
+} from './cell-table-reader';
+export { cellAddress as databaseCellAddress } from './cell-table-reader';
 import { BadRequestException } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import { DATABASE_TYPES } from '../../database-connections/database-connections.constants';
@@ -13,8 +18,6 @@ import type {
   DriverTagInput,
 } from './datasource-driver';
 import type { ReaderState } from './reader-state';
-import type { StoredTagValue } from '../tag-value-store.service';
-import { TAG_ERROR_TTL_MS, TAG_LIVE_TTL_MS } from '../tag-values.constants';
 
 export function databaseQueryConfig(config: Record<string, unknown>) {
   if (typeof config.connectionId !== 'string' || !isUUID(config.connectionId))
@@ -42,16 +45,6 @@ export function databaseQueryConfig(config: Record<string, unknown>) {
         ? Math.max(1000, Math.min(60000, config.pollIntervalMs))
         : 5000,
   };
-}
-
-export function databaseCellAddress(address: string): [string, string] {
-  const parts = address.split('/');
-  try {
-    if (parts.length !== 2 || !parts[1]) throw new Error();
-    return [decodeURIComponent(parts[0]), decodeURIComponent(parts[1])];
-  } catch {
-    throw new BadRequestException('Invalid database cell address');
-  }
 }
 
 export class DatabaseQueryDriver implements DatasourceDriver {
@@ -114,144 +107,20 @@ export class DatabaseQueryDriver implements DatasourceDriver {
   }
   createReader(state: ReaderState): DatasourceReader | undefined {
     return this.queries
-      ? new DatabaseQueryReader(this.queries, state)
+      ? new CellTableReader(
+          () =>
+            this.queries!.executeForRuntime({
+              projectId: state.projectId ?? '',
+              ...databaseQueryConfig(
+                state.rawConfig as Record<string, unknown>,
+              ),
+              maxRows: 500,
+            }),
+          state,
+          databaseQueryConfig(state.rawConfig as Record<string, unknown>),
+          'Database query failed',
+          'Database query result truncated',
+        )
       : undefined;
-  }
-}
-
-class DatabaseQueryReader implements DatasourceReader {
-  private nextPoll = 0;
-  private pending?: Promise<void>;
-  private watched: string[] = [];
-  private last = new Map<string, StoredTagValue>();
-  private result?: Awaited<
-    ReturnType<DatabaseQueryService['executeForRuntime']>
-  >;
-  private error?: string;
-  private queryError?: string;
-  private readonly config;
-  constructor(
-    private readonly queries: DatabaseQueryService,
-    private readonly state: ReaderState,
-  ) {
-    this.config = databaseQueryConfig(
-      state.rawConfig as Record<string, unknown>,
-    );
-  }
-  async cycle(keys: string[], now: number): Promise<void> {
-    this.watched = keys;
-    this.state.forgetUnwatched(keys);
-    const watched = new Set(keys);
-    for (const key of this.last.keys())
-      if (!watched.has(key)) this.last.delete(key);
-    if (!keys.length) return;
-    if (now < this.nextPoll) {
-      if (!this.error)
-        await this.state.store.markLive(
-          this.state.datasourceId,
-          TAG_LIVE_TTL_MS,
-        );
-      return;
-    }
-    await this.read(keys, now);
-  }
-  async readMissing(keys: string[]) {
-    if (!keys.length) return new Map<string, StoredTagValue>();
-    this.watched = [...new Set([...this.watched, ...keys])];
-    await this.read(keys, Date.now());
-    return new Map(
-      keys.flatMap((key) =>
-        this.last.has(key) ? [[key, this.last.get(key)!] as const] : [],
-      ),
-    );
-  }
-  async stop() {
-    await this.pending;
-  }
-  private async read(keys: string[], now: number) {
-    if (!this.pending) {
-      this.nextPoll = now + this.config.pollIntervalMs;
-      this.pending = this.query().finally(() => {
-        this.pending = undefined;
-      });
-    }
-    await this.pending;
-    if (this.state.stopped) return;
-    const values = this.map([...new Set([...this.watched, ...keys])]);
-    await this.state.writeChanged(values);
-    if (this.error) await this.state.failed(this.error, TAG_ERROR_TTL_MS);
-    else {
-      this.state.recovered();
-      await this.state.store.markLive(this.state.datasourceId, TAG_LIVE_TTL_MS);
-    }
-  }
-  private async query() {
-    try {
-      this.result = await this.queries.executeForRuntime({
-        projectId: this.state.projectId ?? '',
-        ...this.config,
-        maxRows: 500,
-      });
-      this.queryError = !this.result.success
-        ? (this.result.message ?? 'Database query failed')
-        : this.result.truncated
-          ? 'Database query result truncated'
-          : undefined;
-      this.error = this.queryError;
-    } catch {
-      this.result = undefined;
-      this.error = 'Database query failed';
-      this.queryError = this.error;
-    }
-  }
-  private map(keys: string[]) {
-    const values = new Map<string, StoredTagValue>();
-    const now = Date.now();
-    for (const address of keys) {
-      let value = this.last.get(address)?.value ?? null;
-      let quality = 'Bad';
-      let reason = this.queryError;
-      if (!reason && this.result) {
-        try {
-          const [key, columnKey] = databaseCellAddress(address);
-          const column = this.result.columns.find(
-            (item) => item.key === columnKey,
-          );
-          const row =
-            this.config.keyColumn === null
-              ? this.result.rows[0]
-              : this.result.rows.find(
-                  (item) => String(item[this.config.keyColumn!]) === key,
-                );
-          if (!column) reason = 'column not found';
-          else if (!row) reason = 'row not found';
-          else {
-            value = row[columnKey];
-            if (
-              column.type === 'number' &&
-              typeof value === 'string' &&
-              value.trim() &&
-              Number.isFinite(Number(value))
-            )
-              value = Number(value);
-            quality = value == null ? 'Uncertain' : 'Good';
-          }
-        } catch {
-          reason = 'Invalid database cell address';
-        }
-      }
-      const reading = {
-        value,
-        quality,
-        readAt: now,
-        timestamp: new Date(now).toISOString(),
-      };
-      values.set(address, reading);
-      this.last.set(address, reading);
-    }
-    // A missing row or column is the tag's own problem (quality Bad); only a
-    // failed query marks the whole datasource as failing.
-    this.error = this.queryError;
-    return values;
   }
 }

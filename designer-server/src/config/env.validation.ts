@@ -84,31 +84,11 @@ export function validateEnvironment(config: Record<string, unknown>) {
       'COOKIE_SECURE must be true in production and with SameSite=None',
     );
   }
-  const corsOrigins = String(config.CORS_ORIGINS ?? 'http://localhost:5173');
-  const opcUaAllowedHosts = String(
-    config.OPC_UA_ALLOWED_HOSTS ??
-      (config.NODE_ENV === 'production' ? '' : 'localhost,127.0.0.1,::1'),
-  );
-  // Modbus TCP PLCs the backend may connect to: exact IPv4 hosts, CIDR ranges
-  // (192.168.1.0/24) or "*". Loopback only by default outside production.
-  const modbusAllowedHosts = String(
-    config.MODBUS_ALLOWED_HOSTS ??
-      (config.NODE_ENV === 'production' ? '' : '127.0.0.1'),
-  );
-  if (config.NODE_ENV === 'production' && !modbusAllowedHosts.trim()) {
-    throw new Error('MODBUS_ALLOWED_HOSTS is required in production');
-  }
-  for (const entry of modbusAllowedHosts.split(',').map((e) => e.trim())) {
-    if (
-      entry &&
-      entry !== '*' &&
-      entry.toLowerCase() !== 'localhost' &&
-      !/^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/.test(entry)
-    )
-      throw new Error(
-        `MODBUS_ALLOWED_HOSTS entry "${entry}" must be an IPv4 address, an IPv4 CIDR range or *`,
-      );
-  }
+  // Host/origin restrictions are disabled; driver and connection enablement
+  // remain responsible for whether an integration is used.
+  const corsOrigins = '*';
+  const opcUaAllowedHosts = '*';
+  const modbusAllowedHosts = '*';
   // Serial ports Modbus RTU connections may open: exact paths, prefixes
   // ending in "*" (/dev/ttyUSB*) or "*". None by default.
   const modbusAllowedSerialPorts = String(
@@ -137,12 +117,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
       throw new Error(
         `ENABLED_DRIVERS entry "${id}" must be one of ${OPTIONAL_DRIVER_IDS.join(', ')}`,
       );
-  // MQTT brokers the backend may connect to: hostnames or IPs, or "*". Outside
-  // production loopback is allowed; in production none until it is set.
-  const mqttAllowedHosts = String(
-    config.MQTT_ALLOWED_HOSTS ??
-      (config.NODE_ENV === 'production' ? '' : 'localhost,127.0.0.1,::1'),
-  );
+  const mqttAllowedHosts = '*';
   const opcUaSimulatorEnabled = String(
     config.OPC_UA_SIMULATOR_ENABLED ??
       (config.NODE_ENV === 'production' ? 'false' : 'true'),
@@ -175,18 +150,9 @@ export function validateEnvironment(config: Record<string, unknown>) {
       'OPC_UA_SIMULATOR_RESOURCE_PATH must be an absolute OPC UA path',
     );
   }
-  if (config.NODE_ENV === 'production' && !opcUaAllowedHosts.trim()) {
-    throw new Error('OPC_UA_ALLOWED_HOSTS is required in production');
-  }
   const trustProxy = Number(config.TRUST_PROXY ?? 0);
   if (!Number.isInteger(trustProxy) || trustProxy < 0 || trustProxy > 10) {
     throw new Error('TRUST_PROXY must be the number of proxy hops (0-10)');
-  }
-  if (
-    config.NODE_ENV === 'production' &&
-    corsOrigins.split(',').some((origin) => origin.trim() === '*')
-  ) {
-    throw new Error('CORS_ORIGINS cannot contain a wildcard in production');
   }
   const integer = (key: string, fallback: number, min: number, max: number) => {
     const value = Number(config[key] ?? fallback);

@@ -1,4 +1,19 @@
 export const vi = {
+  httpApiTags: {
+    title: 'HTTP API',
+    method: 'Phương thức',
+    get: 'GET',
+    post: 'POST',
+    url: 'URL',
+    rowsPath: 'Dòng',
+    headersBody: 'Headers / Body',
+    headers: 'Headers',
+    body: 'Body',
+    invalidHeaders: 'Headers không hợp lệ',
+    invalidConfig: 'Cấu hình không hợp lệ',
+    deleteTitle: 'Xóa HTTP API “{{name}}”?',
+    deleteDescription: 'Các tag và liên kết của HTTP API này cũng sẽ bị xóa.',
+  },
   queryTags: {
     title: 'Truy vấn',
     name: 'Tên',

@@ -1,6 +1,21 @@
 import type { TranslationResource } from './vi'
 
 export const zh: TranslationResource = {
+  httpApiTags: {
+    title: 'HTTP API',
+    method: '方法',
+    get: 'GET',
+    post: 'POST',
+    url: 'URL',
+    rowsPath: '行',
+    headersBody: '请求头 / 请求体',
+    headers: '请求头',
+    body: '请求体',
+    invalidHeaders: '请求头无效',
+    invalidConfig: '配置无效',
+    deleteTitle: '删除 HTTP API “{{name}}”？',
+    deleteDescription: '此 HTTP API 的标签及绑定也将被删除。',
+  },
   queryTags: {
     title: '查询',
     name: '名称',

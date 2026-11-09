@@ -1,17 +1,16 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Textarea } from '@/common/components/ui/textarea'
 import { Dialog, DialogContent, DialogTitle } from '@/common/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { getErrorMessage } from '@/services/api'
 import type { Tag } from '@/features/tags/types'
 import type { Datasource } from '../types'
 import { POLL_INTERVAL_MS, useDatabaseQueryTags } from '../hooks/useDatabaseQueryTags'
-import { databaseCellTag } from '../utils/database-query.utils'
+import { CellTagTable } from './CellTagTable'
 import { DeleteDatabaseQueryDialog } from './DeleteDatabaseQueryDialog'
 
 export function DatabaseQueryTagDialog({
@@ -138,73 +137,13 @@ export function DatabaseQueryTagDialog({
           disabled={model.busy}
           onChange={(event) => model.setSql(event.target.value)}
         />
-        <div className="min-h-0 flex-1 overflow-auto" aria-busy={model.busy}>
-          {message ? (
-            <p role="alert" className="py-12 text-center text-xs text-destructive">
-              {message}
-            </p>
-          ) : !result?.rows.length ? (
-            <p className="py-12 text-center text-xs text-muted-foreground">
-              {t(model.run.isPending ? 'common.loading' : 'queryTags.empty')}
-            </p>
-          ) : (
-            <Table wrapperClassName="overflow-visible">
-              <TableHeader className="sticky top-0 z-10 bg-popover">
-                <TableRow>
-                  {result.columns.map((column) => (
-                    <TableHead key={column.key} className={column.type === 'number' ? 'pr-12 text-right' : ''}>
-                      {column.name}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {result.rows.map((row, index) => (
-                  <TableRow key={index}>
-                    {result.columns.map((column) => {
-                      const key = model.keyColumn === null ? '' : String(row[model.keyColumn])
-                      const address = databaseCellTag(model.name, key, column).address
-                      const attached = model.tags.some(
-                        (tag) => tag.datasourceId === model.datasourceId && tag.externalId === address,
-                      )
-                      const canPick =
-                        Boolean(onPickTag) &&
-                        column.key !== model.keyColumn &&
-                        (model.keyColumn === null
-                          ? index === 0
-                          : result.columns.some((item) => item.key === model.keyColumn))
-                      return (
-                        <TableCell key={column.key} className="group/cell relative pr-12 tabular-nums">
-                          <div className={column.type === 'number' ? 'text-right' : ''}>
-                            {String(row[column.key] ?? '')}
-                          </div>
-                          {attached && column.key !== model.keyColumn && (
-                            <span
-                              aria-label={t('queryTags.attached')}
-                              className="absolute right-10 top-1/2 size-1.5 rounded-full bg-primary"
-                            />
-                          )}
-                          {canPick && (
-                            <Button
-                              size="icon-xs"
-                              variant="ghost"
-                              disabled={model.busy || !model.valid || !model.tagsReady}
-                              aria-label={t('queryTags.attach', { key, column: column.name })}
-                              className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100 disabled:opacity-0"
-                              onClick={() => model.pick.mutate({ key, column })}
-                            >
-                              <Plus className="size-3.5" />
-                            </Button>
-                          )}
-                        </TableCell>
-                      )
-                    })}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </div>
+        <CellTagTable
+          model={model}
+          result={result}
+          message={message}
+          loading={model.run.isPending}
+          canPickTag={Boolean(onPickTag)}
+        />
         <DeleteDatabaseQueryDialog
           name={model.name}
           open={confirmDelete}

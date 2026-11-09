@@ -109,3 +109,27 @@ describe('validateEnvironment - Runtime ports', () => {
     ).toThrow('RUNTIME_PORT_LISTEN must be true or false');
   });
 });
+
+describe('validateEnvironment - unrestricted integration hosts', () => {
+  it.each(['test', 'production'])(
+    'ignores legacy host/origin lists in %s',
+    (environment) => {
+      const config = validateEnvironment({
+        DATABASE_URL: 'postgresql://postgres:password@localhost:5432/test',
+        JWT_SECRET: 'a-very-long-secret-key-that-is-at-least-32-chars-long',
+        NODE_ENV: environment,
+        COOKIE_SECURE: 'true',
+        CORS_ORIGINS: 'http://old-host',
+        OPC_UA_ALLOWED_HOSTS: 'localhost',
+        MODBUS_ALLOWED_HOSTS: '127.0.0.1',
+        MQTT_ALLOWED_HOSTS: 'localhost',
+        ENABLED_DRIVERS: 'mqtt',
+      });
+      expect(config.CORS_ORIGINS).toBe('*');
+      expect(config.OPC_UA_ALLOWED_HOSTS).toBe('*');
+      expect(config.MODBUS_ALLOWED_HOSTS).toBe('*');
+      expect(config.MQTT_ALLOWED_HOSTS).toBe('*');
+      expect(config.ENABLED_DRIVERS).toEqual(['mqtt']);
+    },
+  );
+});

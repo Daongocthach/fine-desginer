@@ -16,19 +16,21 @@ export function DeleteDatabaseQueryDialog({
   open,
   onOpenChange,
   onConfirm,
+  translationPrefix = 'queryTags',
 }: {
   name: string
   open: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
+  translationPrefix?: 'queryTags' | 'httpApiTags'
 }) {
   const { t } = useTranslation()
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="max-w-[calc(100%-2rem)] sm:max-w-md">
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('queryTags.deleteTitle', { name })}</AlertDialogTitle>
-          <AlertDialogDescription>{t('queryTags.deleteDescription')}</AlertDialogDescription>
+          <AlertDialogTitle>{t(`${translationPrefix}.deleteTitle`, { name })}</AlertDialogTitle>
+          <AlertDialogDescription>{t(`${translationPrefix}.deleteDescription`)}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>

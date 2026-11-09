@@ -1,4 +1,6 @@
 import { ModbusWriteDto } from './dto/modbus-write.dto';
+import { HttpApiPreviewDto } from './dto/http-api-preview.dto';
+import { HttpApiClient } from './http-api/http-api.client';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import {
@@ -47,7 +49,19 @@ export class DatasourcesController {
   constructor(
     private readonly service: DatasourcesService,
     private readonly diagnostics: DatasourceDiagnosticsService,
+    private readonly http: HttpApiClient,
   ) {}
+
+  @Post('http-api/preview')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Preview HTTP API JSON as a table' })
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  preview(
+    @Param('projectId', ParseUUIDPipe) _projectId: string,
+    @Body() dto: HttpApiPreviewDto,
+  ) {
+    return this.http.execute({ ...dto });
+  }
 
   @Get()
   @ApiOperation({ summary: 'Connections of the project' })

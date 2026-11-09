@@ -1,6 +1,21 @@
 import type { TranslationResource } from './vi'
 
 export const en: TranslationResource = {
+  httpApiTags: {
+    title: 'HTTP API',
+    method: 'Method',
+    get: 'GET',
+    post: 'POST',
+    url: 'URL',
+    rowsPath: 'Rows',
+    headersBody: 'Headers / Body',
+    headers: 'Headers',
+    body: 'Body',
+    invalidHeaders: 'Invalid headers',
+    invalidConfig: 'Invalid configuration',
+    deleteTitle: 'Delete HTTP API “{{name}}”?',
+    deleteDescription: 'Its tags and bindings will also be deleted.',
+  },
   queryTags: {
     title: 'Queries',
     name: 'Name',

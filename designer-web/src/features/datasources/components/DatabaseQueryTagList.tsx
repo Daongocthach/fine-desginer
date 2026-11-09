@@ -7,6 +7,7 @@ import { useProjectDatasources } from '../hooks/useDatasources'
 import { useCanManageConnections } from '../hooks/useCanManageConnections'
 import type { Datasource } from '../types'
 import { DatabaseQueryTagDialog } from './DatabaseQueryTagDialog'
+import { HttpApiTagDialog } from './HttpApiTagDialog'
 
 export function DatabaseQueryTagList({
   projectId,
@@ -14,6 +15,7 @@ export function DatabaseQueryTagList({
   onPickTag,
   className,
   listClassName = 'max-h-32',
+  type = 'DATABASE_QUERY',
 }: {
   projectId: string
   canEdit: boolean
@@ -21,6 +23,7 @@ export function DatabaseQueryTagList({
   onPickTag?: (tag: Tag) => void
   className?: string
   listClassName?: string
+  type?: 'DATABASE_QUERY' | 'HTTP_API'
 }) {
   const { t } = useTranslation()
   const query = useProjectDatasources(projectId)
@@ -29,7 +32,7 @@ export function DatabaseQueryTagList({
   return (
     <div className={cn('shrink-0 border-b border-border px-3 py-2', className)}>
       <div className="flex items-center justify-between text-xs font-semibold">
-        <span>{t('queryTags.title')}</span>
+        <span>{t(type === 'HTTP_API' ? 'httpApiTags.title' : 'queryTags.title')}</span>
         {canManage && (
           <Button size="xs" variant="ghost" onClick={() => setEditing({ datasource: null })}>
             {t('common.create')}
@@ -38,7 +41,7 @@ export function DatabaseQueryTagList({
       </div>
       <div className={cn('overflow-auto', listClassName)}>
         {query.data
-          ?.filter((item) => item.type === 'DATABASE_QUERY')
+          ?.filter((item) => item.type === type)
           .map((datasource) => (
             <Button
               key={datasource.id}
@@ -52,8 +55,16 @@ export function DatabaseQueryTagList({
             </Button>
           ))}
       </div>
-      {editing && (
+      {editing && type === 'DATABASE_QUERY' && (
         <DatabaseQueryTagDialog
+          projectId={projectId}
+          datasource={editing.datasource}
+          onPickTag={onPickTag}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {editing && type === 'HTTP_API' && (
+        <HttpApiTagDialog
           projectId={projectId}
           datasource={editing.datasource}
           onPickTag={onPickTag}

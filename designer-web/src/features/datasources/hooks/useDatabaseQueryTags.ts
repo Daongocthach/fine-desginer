@@ -3,16 +3,18 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useProjectTags, useCreateTag } from '@/features/tags/hooks/useTags'
 import { useDatabaseConnections } from '@/features/database-connections/hooks/useDatabaseConnections'
 import { executeDatabaseQuery } from '@/features/database-connections/services/database-connection.service'
-import type { DatabaseQueryColumn, DatabaseQueryResult } from '@/features/database-connections/types'
+import type { DatabaseQueryResult } from '@/features/database-connections/types'
 import type { Tag } from '@/features/tags/types'
 import { tagKeys } from '@/features/tags/tags.keys'
 import { createDatasource, deleteDatasource, updateDatasource } from '../services'
 import { datasourceKeys } from '../datasources.keys'
 import type { Datasource } from '../types'
 import { databaseCellTag } from '../utils/database-query.utils'
+import type { CellColumn } from '../utils/cell-tag.utils'
+import { POLL_INTERVAL_MS } from '../constants/table-tags.constants'
 
 /** Poll interval of a saved query, in ms. The server clamps to the same range. */
-export const POLL_INTERVAL_MS = { default: 5000, min: 1000, max: 60000 } as const
+export { POLL_INTERVAL_MS } from '../constants/table-tags.constants'
 
 export function useDatabaseQueryTags(
   projectId: string,
@@ -70,7 +72,7 @@ export function useDatabaseQueryTags(
     run.mutate()
   }, [run])
   const pick = useMutation({
-    mutationFn: async ({ key, column }: { key: string; column: DatabaseQueryColumn }) => {
+    mutationFn: async ({ key, column }: { key: string; column: CellColumn }) => {
       const datasource = await saveQuery()
       const cell = databaseCellTag(datasource.name, key, column)
       const existing = tags.data?.find(

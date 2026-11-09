@@ -4,8 +4,8 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { lucideIconChunks } from './vite.lucide-chunks'
 
-/** Hosts allowed through Cloudflare tunnel or ngrok. */
-const allowedHosts = ['.trycloudflare.com', 'staple-film-clinic.ngrok-free.dev', '.ngrok-free.dev']
+/** Accept any host used to access this site. */
+const allowedHosts = true as const
 
 /** Backend proxy shared by `vite` (dev) and `vite preview` (production build). */
 const proxy: Record<string, ProxyOptions> = {

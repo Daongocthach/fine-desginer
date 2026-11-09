@@ -285,6 +285,9 @@ export function ProjectDataTab({
       </div>
 
       {onPickTag && <DatabaseQueryTagList projectId={projectId} canEdit={canEdit} onPickTag={onPickTag} />}
+      {onPickTag && (
+        <DatabaseQueryTagList type="HTTP_API" projectId={projectId} canEdit={canEdit} onPickTag={onPickTag} />
+      )}
       {/* Virtual group and tag rows */}
       <div
         ref={setScrollContainer}
@@ -388,26 +391,29 @@ export function ProjectDataTab({
                     onDragStart={(event) => startTagDrag(event, [tag.id])}
                     actions={
                       onPickTag && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          className={cn(
-                            'size-7 rounded-full transition-colors',
-                            attachedTagIds.includes(tag.id)
-                              ? 'text-primary hover:bg-primary/10'
-                              : 'text-muted-foreground hover:bg-primary/10 hover:text-primary',
-                          )}
-                          aria-label={t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
-                          title={t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
-                          onClick={() => onPickTag(tag)}
+                        <SimpleTooltip
+                          content={t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
                         >
-                          {attachedTagIds.includes(tag.id) ? (
-                            <CheckCircle2 className="size-4" aria-hidden="true" />
-                          ) : (
-                            <PlusCircle className="size-4" aria-hidden="true" />
-                          )}
-                        </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            className={cn(
+                              'size-7 rounded-full transition-colors',
+                              attachedTagIds.includes(tag.id)
+                                ? 'text-primary hover:bg-primary/10'
+                                : 'text-muted-foreground hover:bg-primary/10 hover:text-primary',
+                            )}
+                            aria-label={t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
+                            onClick={() => onPickTag(tag)}
+                          >
+                            {attachedTagIds.includes(tag.id) ? (
+                              <CheckCircle2 className="size-4" aria-hidden="true" />
+                            ) : (
+                              <PlusCircle className="size-4" aria-hidden="true" />
+                            )}
+                          </Button>
+                        </SimpleTooltip>
                       )
                     }
                     tooltipActions={

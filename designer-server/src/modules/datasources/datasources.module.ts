@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { HttpApiClient } from './http-api/http-api.client';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseConnectionsModule } from '../database-connections/database-connections.module';
 import { DatabaseQueryService } from '../database-connections/query/database-query.service';
@@ -48,6 +49,7 @@ import { TagWriteService } from './tag-write.service';
         InternalVariableStore,
         ConfigService,
         DatabaseQueryService,
+        HttpApiClient,
       ],
       useFactory: (
         opcUa: OpcUaClientService,
@@ -57,9 +59,11 @@ import { TagWriteService } from './tag-write.service';
         variables: InternalVariableStore,
         config: ConfigService,
         database: DatabaseQueryService,
+        http: HttpApiClient,
       ): DriverClients => ({
         opcUa,
         database,
+        http,
         opcUaSubscriptions:
           config.get<boolean>('OPC_UA_SUBSCRIPTIONS_ENABLED') ?? true,
         modbus,
@@ -70,6 +74,7 @@ import { TagWriteService } from './tag-write.service';
       }),
     },
     DatasourceDrivers,
+    HttpApiClient,
     DatasourceDiagnosticsService,
     DatasourcesService,
     ModbusClientService,
