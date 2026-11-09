@@ -1,7 +1,7 @@
 import { SidebarPanelTitle, SidebarAddButton } from '@/common/components/ui/sidebar-panel'
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, RefreshCw, Search, X } from 'lucide-react'
+import { CheckCircle2, ChevronDown, PlusCircle, RefreshCw, Search, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
@@ -35,6 +35,8 @@ import { TagUsagesDialog } from '../TagUsagesDialog'
 import { TagDeleteDialog } from './TagDeleteDialog'
 import { TagListRow, TAG_ROW_GRID } from './TagListRow'
 import { TagRowMenu } from './TagRowMenu'
+import { useUsedTagIds } from '../../hooks/useUsedTagIds'
+import { DatabaseQueryTagList } from '@/features/datasources/components/DatabaseQueryTagList'
 import { useShowTagUsagesOnCanvas } from '../../hooks/useShowTagUsagesOnCanvas'
 
 export interface ProjectDataTabProps {
@@ -80,6 +82,7 @@ export function ProjectDataTab({
   onClose,
 }: ProjectDataTabProps) {
   const { t } = useTranslation()
+  const usedTagIds = useUsedTagIds(projectId)
   const refreshTagList = useRefreshTagList(projectId)
   const screenId = useDesignerStore((state) => state.screen?.id)
   const [search, setSearch] = useState('')
@@ -281,6 +284,7 @@ export function ProjectDataTab({
         </div>
       </div>
 
+      {onPickTag && <DatabaseQueryTagList projectId={projectId} canEdit={canEdit} onPickTag={onPickTag} />}
       {/* Virtual group and tag rows */}
       <div
         ref={setScrollContainer}
@@ -377,14 +381,32 @@ export function ProjectDataTab({
                 <div key={tag.id} style={style} className="pl-[15px]">
                   <TagListRow
                     tag={tag}
+                    used={usedTagIds.has(tag.id.toLowerCase())}
                     reading={tagValues.data?.values[tag.id]}
                     isLast={row.position === group.count - 1}
                     picking={Boolean(onPickTag)}
                     onDragStart={(event) => startTagDrag(event, [tag.id])}
                     actions={
                       onPickTag && (
-                        <Button type="button" variant="outline" size="xs" onClick={() => onPickTag(tag)}>
-                          {t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          className={cn(
+                            'size-7 rounded-full transition-colors',
+                            attachedTagIds.includes(tag.id)
+                              ? 'text-primary hover:bg-primary/10'
+                              : 'text-muted-foreground hover:bg-primary/10 hover:text-primary',
+                          )}
+                          aria-label={t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
+                          title={t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
+                          onClick={() => onPickTag(tag)}
+                        >
+                          {attachedTagIds.includes(tag.id) ? (
+                            <CheckCircle2 className="size-4" aria-hidden="true" />
+                          ) : (
+                            <PlusCircle className="size-4" aria-hidden="true" />
+                          )}
                         </Button>
                       )
                     }

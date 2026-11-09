@@ -3390,6 +3390,7 @@ export const en: TranslationResource = {
       replaceProject: 'Replace in whole project',
       replaceProjectGo: 'Yes, replace everywhere',
       open: 'Tag cross-reference',
+      usedBadge: 'In use',
       whereUsed: 'Where used',
       replaceMenu: 'Replace tag…',
       notUsed: 'This tag is not used anywhere',

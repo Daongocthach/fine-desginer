@@ -24,6 +24,15 @@ describe('TagListRow', () => {
     expect(row).toHaveAttribute('tabindex', '0')
   })
 
+  it('marks used tags with a small badge and leaves unused tags unmarked', () => {
+    const { rerender } = renderWithProviders(
+      <TagListRow tag={tag} used isLast={false} picking={false} onDragStart={() => {}} actions={null} />,
+    )
+    expect(screen.getByText('Đã gắn')).toBeInTheDocument()
+    rerender(<TagListRow tag={tag} isLast={false} picking={false} onDragStart={() => {}} actions={null} />)
+    expect(screen.queryByText('Đã gắn')).not.toBeInTheDocument()
+  })
+
   it('shows actions in the tooltip and runs them without a three-dot menu', async () => {
     const user = userEvent.setup()
     const onMonitor = vi.fn()

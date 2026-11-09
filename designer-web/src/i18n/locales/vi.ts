@@ -3382,6 +3382,7 @@ export const vi = {
       replaceProject: 'Thay trong toàn dự án',
       replaceProjectGo: 'Đồng ý, thay tất cả',
       open: 'Tra cứu biến',
+      usedBadge: 'Đã gắn',
       whereUsed: 'Nơi dùng',
       replaceMenu: 'Đổi biến…',
       notUsed: 'Biến này chưa được dùng ở đâu',

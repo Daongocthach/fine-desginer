@@ -1,4 +1,6 @@
 import type { DragEvent, ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Badge } from '@/common/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/common/components/ui/tooltip'
 import { formatVariableValue } from '@/features/variables/utils/variable.utils'
 import { cn } from '@/utils/cn'
@@ -15,6 +17,7 @@ export interface TagReading {
 
 export interface TagListRowProps {
   tag: TableTagItem
+  used?: boolean
   reading?: TagReading
   isLast: boolean
   /** Picking adds an attach button next to the menu, so the row keeps more room on the right. */
@@ -26,7 +29,17 @@ export interface TagListRowProps {
 }
 
 /** One tag of the tag manager: tree connector, name, badge type, live value and actions. */
-export function TagListRow({ tag, reading, isLast, picking, onDragStart, actions, tooltipActions }: TagListRowProps) {
+export function TagListRow({
+  tag,
+  used = false,
+  reading,
+  isLast,
+  picking,
+  onDragStart,
+  actions,
+  tooltipActions,
+}: TagListRowProps) {
+  const { t } = useTranslation()
   const hasValue = Boolean(reading) && !/^bad/i.test(reading!.quality) && reading!.value !== undefined
   const valueText = hasValue ? formatVariableValue(reading!.value, 120) : '—'
   const value = hasValue ? reading!.value : undefined
@@ -52,10 +65,17 @@ export function TagListRow({ tag, reading, isLast, picking, onDragStart, actions
             className={cn(
               'grid h-full w-full cursor-grab items-center gap-2 rounded-lg pl-2 text-xs transition-colors hover:bg-accent/60 focus:bg-accent/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
               TAG_ROW_GRID,
-              picking ? 'pr-24' : 'pr-2',
+              picking ? 'pr-10' : 'pr-2',
             )}
           >
-            <span className="truncate text-xs font-normal text-foreground">{tag.name}</span>
+            <span className="flex min-w-0 items-center gap-1">
+              <span className="truncate text-xs font-normal text-foreground">{tag.name}</span>
+              {used && (
+                <Badge variant="active" className="shrink-0 px-1 py-0 text-3xs leading-4">
+                  {t('designer.tagUsages.usedBadge')}
+                </Badge>
+              )}
+            </span>
             <span className="inline-flex items-center justify-center rounded bg-muted px-1 py-px text-3xs font-medium leading-none text-muted-foreground truncate">
               {formatTypeBadge(tag.type)}
             </span>

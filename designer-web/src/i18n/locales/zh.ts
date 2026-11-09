@@ -3338,6 +3338,7 @@ export const zh: TranslationResource = {
       replaceProject: '在整个项目中替换',
       replaceProjectGo: '确定，全部替换',
       open: '变量交叉引用',
+      usedBadge: '已使用',
       whereUsed: '引用位置',
       replaceMenu: '替换变量…',
       notUsed: '该变量未被使用',
