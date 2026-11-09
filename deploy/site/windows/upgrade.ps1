@@ -4,7 +4,8 @@
 param(
     [switch]$Yes,
     [string]$PackageDir = "",
-    [switch]$NoImages
+    [switch]$NoImages,
+    [switch]$ReplaceData
 )
 
 . (Join-Path $PSScriptRoot "common.ps1")
@@ -39,7 +40,30 @@ if ($NEW_VERSION -eq $OLD_VERSION) {
     Warn "Phien ban giong ban dang chay; tiep tuc se cai lai."
 }
 
-if (-not $Yes) {
+if ($ReplaceData) {
+    $importDir = Join-Path $PACKAGE_DIR "import"
+    foreach ($required in @("database.dump", "uploads.tar.gz", "storage.tar.gz", "secrets.env", "SHA256SUMS")) {
+        if (-not (Test-Path -LiteralPath (Join-Path $importDir $required))) {
+            Die "Goi ghi de du lieu thieu import\$required. Hay export va dong goi lai."
+        }
+    }
+    Test-Package $importDir
+    foreach ($key in @("JWT_SECRET", "DATABASE_CONNECTIONS_ENCRYPTION_KEY")) {
+        if (-not (Get-EnvValue $key (Join-Path $importDir "secrets.env"))) {
+            Die "Goi import thieu khoa $key. Chua thay doi du lieu may dich."
+        }
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $PACKAGE_DIR "windows\import-package-data.ps1"))) {
+        Die "Goi thieu windows\import-package-data.ps1."
+    }
+    Warn "GHI DE toan bo database (project, script, tai khoan, lich su), uploads va storage bang du lieu trong goi."
+    if (-not $Yes) {
+        $confirm = Read-Host "Go REPLACE de xac nhan (se backup truoc khi ghi de)"
+        if ($confirm -cne "REPLACE") { Die "Da huy ghi de du lieu." }
+    }
+}
+
+if (-not $Yes -and -not $ReplaceData) {
     $ans = Read-Host "He thong se dung vai phut trong luc nang cap. Tiep tuc? [y/N]"
     if ($ans -notmatch "^[yY]$") {
         Die "Da huy nang cap."
@@ -193,6 +217,14 @@ if (Test-Path -LiteralPath $import9r) {
     } else {
         Log "Da co cau hinh 9router - giu nguyen."
     }
+}
+
+# Nap du lieu nguon chi khi nguoi dung chon ro rang. Helper chay rieng de
+# bat duoc exit code va rollback ca database, volumes va khoa ma hoa khi loi.
+if ($ReplaceData) {
+    $importScript = Join-Path $PACKAGE_DIR "windows\import-package-data.ps1"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $importScript -ImportDir (Join-Path $PACKAGE_DIR "import")
+    if ($LASTEXITCODE -ne 0) { Rollback-Upgrade }
 }
 
 # 4. Khoi dong phien ban moi va kiem tra

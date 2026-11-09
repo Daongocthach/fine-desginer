@@ -88,6 +88,7 @@ if [ -d "$SITE_DIR/windows" ]; then
     cp -r "$SITE_DIR/windows/bat" "$STAGE/windows/"
     [ -f "$SITE_DIR/windows/bat/CAI-DAT.bat" ] && cp "$SITE_DIR/windows/bat/CAI-DAT.bat" "$STAGE/"
     [ -f "$SITE_DIR/windows/bat/NANG-CAP.bat" ] && cp "$SITE_DIR/windows/bat/NANG-CAP.bat" "$STAGE/"
+    cp "$SITE_DIR/windows/bat/NANG-CAP-VA-GHI-DE-DU-LIEU.bat" "$STAGE/"
     [ -f "$SITE_DIR/windows/bat/GO-CAI-DAT.bat" ] && cp "$SITE_DIR/windows/bat/GO-CAI-DAT.bat" "$STAGE/"
   fi
 fi
@@ -109,7 +110,8 @@ Linux:
   Nâng cấp:    sudo ./scripts/upgrade.sh
 Windows (Docker Desktop):
   Cài mới:     Bấm đúp CAI-DAT.bat
-  Nâng cấp:    Bấm đúp NANG-CAP.bat
+  Nâng cấp, giữ dữ liệu máy đích: Bấm đúp NANG-CAP.bat
+  Nâng cấp và thay toàn bộ dữ liệu từ gói: NANG-CAP-VA-GHI-DE-DU-LIEU.bat (backup trước, gõ REPLACE)
   Gỡ cài đặt:  Bấm đúp GO-CAI-DAT.bat
 Hướng dẫn:   docs/site-deployment.md
 EOF

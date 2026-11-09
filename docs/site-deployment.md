@@ -190,6 +190,27 @@ Khi có gói cài phiên bản mới:
 2. Bấm đúp `NANG-CAP.bat`.
 3. Script sẽ tự động sao lưu bản cũ, nạp image mới, cập nhật cấu hình và khởi động lại. Nếu bản mới gặp sự cố khi khởi động, script sẽ tự động rollback về phiên bản cũ và khôi phục database từ bản sao lưu vừa tạo.
 
+### Nâng cấp và ghi đè toàn bộ dữ liệu từ máy Mac
+
+Trên Mac, export dữ liệu mới rồi đóng gói kèm dữ liệu:
+
+```bash
+deploy/site/scripts/export-dev-data.sh deploy/site/out/dev-data-replace
+deploy/site/scripts/package.sh --platform linux/amd64 --zip --with-dev-data deploy/site/out/dev-data-replace
+```
+
+Trên Windows đã cài FINE, giải nén gói mới và chạy **`NANG-CAP-VA-GHI-DE-DU-LIEU.bat`**.
+Gõ `REPLACE` khi được hỏi. Script kiểm tra dữ liệu và khóa mã hóa trong gói,
+sao lưu máy đích trước khi cập nhật, rồi thay toàn bộ database (mọi project,
+script, tài khoản và lịch sử), uploads và storage. Đăng nhập bằng tài khoản từ Mac.
+Giữ cấu hình mạng, chứng chỉ HTTPS, mật khẩu PostgreSQL và cấu hình AI đã có ở máy đích.
+Nếu nhập dữ liệu hoặc kiểm tra khởi động thất bại, script gọi quy trình rollback
+để khôi phục phiên bản, cấu hình và dữ liệu cũ từ backup.
+
+`NANG-CAP.bat` vẫn giữ dữ liệu máy đích như trước. Không dùng `CAI-DAT.bat`
+để ghi đè một bản đã cài. Sau khi chuyển dữ liệu, kiểm tra lại IP kết nối PLC/datasource
+và các cổng runtime theo mạng của máy đích.
+
 ## Kiểm tra kết nối PLC (không dùng ping)
 
 Nhiều nhà máy chặn ICMP, nên ping không trả lời không có nghĩa là mất kết nối. Hãy kiểm tra đúng cổng TCP:
