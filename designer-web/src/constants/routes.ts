@@ -33,6 +33,8 @@ export const ROUTE_PATTERNS = {
   preview: '/preview/:screenId',
   runtime: '/runtime/:projectId',
   runtimeScreen: '/runtime/:projectId/:screenId',
+  runtimeRoot: '/',
+  runtimeRootScreen: '/:screenId',
 } as const
 
 /** Builders for routes with parameters. */

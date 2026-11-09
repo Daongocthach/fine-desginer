@@ -664,6 +664,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
               projectName={project?.name ?? projectName}
               projectId={project?.id}
               publishedAt={project?.publishedAt}
+              runtimePort={project?.runtimePort}
               projectStatus={project?.status}
               projectStatusPending={statusPending}
               canControlProject={project?.accessPermission === 'ADMIN'}

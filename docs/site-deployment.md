@@ -15,9 +15,11 @@ deploy/site/scripts/package.sh  ──USB──▶  scripts/install.sh | upgrade
 
 | Service    | Image                         | Vai trò                                                      | Cổng ra mạng |
 | ---------- | ----------------------------- | ------------------------------------------------------------ | ------------ |
-| `web`      | `fine-designer/web:<ver>`     | nginx: SPA, HTTPS, proxy `/api` (kể cả WebSocket), `/uploads`, `/runtime*` | 80 → 443     |
+| `web`      | `fine-designer/web:<ver>`     | nginx: SPA, HTTPS, proxy `/api` (kể cả WebSocket), `/uploads`, `/runtime*`, cổng runtime riêng | 80 → 443, 9001–9050 (HTTP thuần) |
 | `server`   | `fine-designer/server:<ver>`  | API NestJS; tự chạy `prisma migrate deploy` khi khởi động; chứa runtime template | không        |
 | `postgres` | `postgres:17-alpine`          | Database                                                     | không        |
+
+Dải cổng Runtime (`RUNTIME_PORT_FIRST`–`RUNTIME_PORT_LAST`, mặc định 9001–9050) phải trống: chỉ một cổng bị chiếm là container `web` không khởi động. Installer Windows tự dời sang dải trống khi cài mới hoặc lần đầu nâng cấp lên bản có tính năng này; các lần sau (project có thể đã gán cổng) chỉ cảnh báo. Script Linux chỉ cảnh báo. Mở dải cổng này trên firewall cho mạng LAN. Chi tiết: [runtime-ports.md](runtime-ports.md).
 
 Volume: `postgres_data`, `uploads`, `storage` (release và import), `opcua_pki` (chứng chỉ OPC UA client).
 

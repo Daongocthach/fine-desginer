@@ -231,8 +231,61 @@ export function validateEnvironment(config: Record<string, unknown>) {
     );
   }
 
+  const rawFirst = config.RUNTIME_PORT_FIRST;
+  const rawLast = config.RUNTIME_PORT_LAST;
+  const hasFirst =
+    rawFirst !== undefined && rawFirst !== null && String(rawFirst).trim() !== '';
+  const hasLast =
+    rawLast !== undefined && rawLast !== null && String(rawLast).trim() !== '';
+
+  let runtimePortFirst: number | undefined;
+  let runtimePortLast: number | undefined;
+
+  if (hasFirst !== hasLast) {
+    throw new Error(
+      'Both RUNTIME_PORT_FIRST and RUNTIME_PORT_LAST must be configured together',
+    );
+  }
+
+  if (hasFirst && hasLast) {
+    const first = Number(rawFirst);
+    const last = Number(rawLast);
+    if (
+      !Number.isInteger(first) ||
+      !Number.isInteger(last) ||
+      first < 1024 ||
+      first > 65535 ||
+      last < 1024 ||
+      last > 65535
+    ) {
+      throw new Error(
+        'RUNTIME_PORT_FIRST and RUNTIME_PORT_LAST must be integers between 1024 and 65535',
+      );
+    }
+    if (first > last) {
+      throw new Error(
+        'RUNTIME_PORT_FIRST must be less than or equal to RUNTIME_PORT_LAST',
+      );
+    }
+    if (last - first + 1 > 200) {
+      throw new Error('The runtime port range cannot exceed 200 ports');
+    }
+    runtimePortFirst = first;
+    runtimePortLast = last;
+  }
+
+  const runtimePortListen = String(
+    config.RUNTIME_PORT_LISTEN ?? 'false',
+  ).trim().toLowerCase();
+  if (!['true', 'false'].includes(runtimePortListen)) {
+    throw new Error('RUNTIME_PORT_LISTEN must be true or false');
+  }
+
   return {
     ...config,
+    RUNTIME_PORT_FIRST: runtimePortFirst,
+    RUNTIME_PORT_LAST: runtimePortLast,
+    RUNTIME_PORT_LISTEN: runtimePortListen === 'true',
     DATABASE_CONNECTIONS_ENCRYPTION_KEY: dbCredentialsKey || undefined,
     // Release builds and project packages (see README "Publish, export, import").
     RELEASE_STORAGE_DIR: directory('RELEASE_STORAGE_DIR', 'storage/releases'),

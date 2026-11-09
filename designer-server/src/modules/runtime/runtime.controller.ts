@@ -108,6 +108,7 @@ export class RuntimeController {
         status: true,
         publishedAt: true,
         activePublicationId: true,
+        runtimePort: true,
       },
     });
     if (!project) throw new NotFoundException('Project not found');

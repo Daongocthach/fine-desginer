@@ -109,4 +109,9 @@ describe('RuntimeShell', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument()
     publicationState.data.snapshot.screens = screens
   })
+
+  it('renders correctly in rootMode with defaultProjectId', () => {
+    renderWithProviders(<RuntimeShell rootMode={true} defaultProjectId="p-1" />)
+    expect(screen.getByText('25.4')).toBeInTheDocument()
+  })
 })

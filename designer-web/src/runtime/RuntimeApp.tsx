@@ -2,8 +2,14 @@ import { useMemo } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Toaster } from '@/common/components/ui/sonner'
-import { ROUTE_PATTERNS } from '@/constants/routes'
 import { RuntimeShell } from '@/features/runtime/components/RuntimeShell'
+import {
+  createRuntimeScreenPath,
+  isServerRuntimePath,
+  type RuntimeScreenPathBuilder,
+} from '@/features/runtime/utils/runtime-navigation.utils'
+import { readRuntimeBuildMeta } from '@/features/runtime/utils/runtime-release.utils'
+import { createRuntimeRoutes } from '@/features/runtime/utils/runtime-routes.utils'
 import { QueryProvider } from '@/providers/query/QueryProvider'
 import { selectResolvedTheme, ThemeProvider, useThemeStore } from '@/providers/theme'
 
@@ -16,21 +22,42 @@ function RuntimeNotFound() {
   )
 }
 
+export interface RuntimeAppProps {
+  releaseId?: string
+  projectId?: string
+  pathname?: string
+  runtimeScreenPath?: RuntimeScreenPathBuilder
+}
+
 /**
  * Standalone Runtime: only the runtime routes, the operator view and the
  * runtime session client. No designer, editor or admin UI, and no designer
  * session: the runtime has its own accounts.
  */
-export function RuntimeApp({ releaseId }: { releaseId?: string }) {
+export function RuntimeApp({ releaseId, projectId, pathname, runtimeScreenPath }: RuntimeAppProps) {
   const resolvedTheme = useThemeStore(selectResolvedTheme)
+  const currentPath = pathname ?? (typeof window !== 'undefined' ? window.location.pathname : '/')
+  const rootMode = !isServerRuntimePath(currentPath)
+  const metaProjectId = projectId ?? (typeof document !== 'undefined' ? readRuntimeBuildMeta().projectId : '')
+
   const router = useMemo(() => {
-    const element = <RuntimeShell pinnedReleaseId={releaseId} />
-    return createBrowserRouter([
-      { path: ROUTE_PATTERNS.runtime, element },
-      { path: ROUTE_PATTERNS.runtimeScreen, element },
-      { path: '*', element: <RuntimeNotFound /> },
-    ])
-  }, [releaseId])
+    const pathBuilder = runtimeScreenPath ?? createRuntimeScreenPath(rootMode)
+    const element = (
+      <RuntimeShell
+        pinnedReleaseId={releaseId}
+        rootMode={rootMode}
+        defaultProjectId={metaProjectId}
+        runtimeScreenPath={pathBuilder}
+      />
+    )
+    const routes = createRuntimeRoutes({
+      rootMode,
+      element,
+      notFoundElement: <RuntimeNotFound />,
+    })
+    return createBrowserRouter(routes)
+  }, [metaProjectId, releaseId, rootMode, runtimeScreenPath])
+
   return (
     <QueryProvider>
       <ThemeProvider>

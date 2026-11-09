@@ -152,6 +152,9 @@ if (Test-Path -LiteralPath $pkgDocs) {
     Copy-Item $pkgDocs $FINE_HOME -Recurse -Force
 }
 
+# Dai cong Runtime: phai doc truoc khi nap bien moi tu .env.example (buoc do se ghi mac dinh 9001-9050).
+$hadRuntimePorts = [bool](Get-EnvValue "RUNTIME_PORT_FIRST")
+
 # Them cac bien moi tu .env.example
 $exampleLines = [System.IO.File]::ReadAllLines((Join-Path $PACKAGE_DIR ".env.example"))
 foreach ($el in $exampleLines) {
@@ -166,6 +169,8 @@ foreach ($el in $exampleLines) {
     }
 }
 Set-EnvValue "FINE_VERSION" $NEW_VERSION
+# Lan dau len ban co cong Runtime: chua project nao gan cong nen duoc doi dai neu bi chiem.
+Resolve-RuntimePortRange -Relocate:(-not $hadRuntimePorts)
 
 # Tro ly AI: bat container ai-router neu server van tro vao 127.0.0.1/localhost (khong dung duoc trong Docker).
 # Giu nguyen neu nguoi dung da tro AI_BASE_URL sang may khac.

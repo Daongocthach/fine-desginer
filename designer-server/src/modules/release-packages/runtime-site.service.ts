@@ -38,6 +38,7 @@ export class RuntimeSiteService {
   private readonly logger = new Logger(RuntimeSiteService.name);
   private readonly readyReleases = new Set<string>();
   private readonly indexCache = new Map<string, string>();
+  private readonly rootModeReleases = new Map<string, boolean>();
   private templateCache: { mtimeMs: number; html: string } | null = null;
 
   constructor(
@@ -45,6 +46,73 @@ export class RuntimeSiteService {
     private readonly releases: ReleasesService,
     private readonly storage: ReleaseStorage,
   ) {}
+
+  portMiddleware(): (req: Request, res: Response, next: () => void) => void {
+    return (req, res, next) => {
+      this.handlePortRequest(req, res, next).catch((error: unknown) => {
+        this.logger.error(
+          `Runtime port request failed: ${this.storage.sanitize(String(error))}`,
+        );
+        if (!res.headersSent) this.unavailable(res);
+      });
+    };
+  }
+
+  async handlePortRequest(
+    req: Request,
+    res: Response,
+    next: () => void,
+  ): Promise<void> {
+    const rawPort = req.headers['x-fine-runtime-port'];
+    if (!rawPort) return next();
+
+    const portStr = Array.isArray(rawPort) ? rawPort[0] : rawPort;
+    const port = parseInt(portStr.trim(), 10);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      return next();
+    }
+
+    const path = req.path || '/';
+    const bypassPrefixes = [
+      '/api/',
+      '/uploads/',
+      '/runtime/',
+      '/runtime-releases/',
+      '/runtime-template/',
+    ];
+    if (
+      bypassPrefixes.some(
+        (prefix) => path === prefix.slice(0, -1) || path.startsWith(prefix),
+      )
+    ) {
+      return next();
+    }
+
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      this.notFound(res);
+      return;
+    }
+
+    const project = await this.prisma.project.findUnique({
+      where: { runtimePort: port },
+      select: { id: true },
+    });
+
+    if (!project) {
+      res
+        .status(404)
+        .type('text/html; charset=utf-8')
+        .setHeader('Cache-Control', 'no-store')
+        .send(
+          '<!doctype html><html lang="vi"><meta charset="utf-8"><title>FINE Runtime</title>' +
+            '<body style="font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">' +
+            '<p>Cổng này chưa gắn với project nào.</p></body></html>',
+        );
+      return;
+    }
+
+    await this.entry(project.id, res, true);
+  }
 
   router(): Router {
     const router = Router();
@@ -73,14 +141,21 @@ export class RuntimeSiteService {
     return router;
   }
 
-  async entry(projectId: string, res: Response) {
+  /**
+   * @param rootMode served at `/` of a dedicated runtime port: releases built
+   * before root mode existed fall back to the shared template, which has it.
+   */
+  async entry(projectId: string, res: Response, rootMode = false) {
     if (!isUuid(projectId)) return this.notFound(res);
     try {
       const releaseId = await this.releases
         .activeId(projectId)
         .catch(() => null);
+      const useRelease =
+        releaseId &&
+        (!rootMode || (await this.supportsRootMode(projectId, releaseId)));
       const html =
-        (releaseId && (await this.releaseIndex(projectId, releaseId))) ||
+        (useRelease && (await this.releaseIndex(projectId, releaseId))) ||
         (await this.templateIndex(projectId));
       if (!html) return this.unavailable(res);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -94,6 +169,29 @@ export class RuntimeSiteService {
       );
       this.unavailable(res);
     }
+  }
+
+  /** Whether a release's Runtime build can run at `/` (runtime-build.json `features`). */
+  private async supportsRootMode(projectId: string, releaseId: string) {
+    const key = `${projectId}/${releaseId}`;
+    const cached = this.rootModeReleases.get(key);
+    if (cached !== undefined) return cached;
+    let supported = false;
+    try {
+      const build = JSON.parse(
+        await readFile(
+          join(this.storage.distDir(projectId, releaseId), 'runtime-build.json'),
+          'utf8',
+        ),
+      ) as { features?: unknown };
+      supported =
+        Array.isArray(build.features) && build.features.includes('root-mode');
+    } catch {
+      supported = false;
+    }
+    if (this.rootModeReleases.size > 500) this.rootModeReleases.clear();
+    this.rootModeReleases.set(key, supported);
+    return supported;
   }
 
   /** index.html of a READY release with a dist, or null (LEGACY, missing folder). */

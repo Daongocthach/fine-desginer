@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -14,10 +15,12 @@ import {
 import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
 import { getErrorMessage } from '@/services/api'
+import { projectKeys } from '../projects.keys'
 import { useReleaseBuild } from '../hooks/useProjectReleases'
 import { usePublishProject } from '../hooks/useProjects'
 import type { Project, ProjectRelease } from '../types'
 import { ReleaseBuildProgress } from './releases/ReleaseBuildProgress'
+import { ProjectRuntimeAddressSection } from './runtime-port/ProjectRuntimeAddressSection'
 
 /**
  * Fixes the current design as a new release and follows its Runtime build.
@@ -26,6 +29,7 @@ import { ReleaseBuildProgress } from './releases/ReleaseBuildProgress'
  */
 export function PublishProjectDialog({ project, onClose }: { project: Project | null; onClose: () => void }) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const publishProject = usePublishProject()
   // The build is followed even after the dialog is closed ("run in background").
   const [tracked, setTracked] = useState<{ projectId: string; releaseId: string } | null>(null)
@@ -38,16 +42,23 @@ export function PublishProjectDialog({ project, onClose }: { project: Project | 
     (release: ProjectRelease) => {
       // A build that finished in the background does not reappear when the dialog opens again.
       if (!open.current) setTracked(null)
-      if (release.status === 'READY') toast.success(t('projects.toast.buildReady', { version: release.version }))
-      else
+      if (release.status === 'READY') {
+        toast.success(t('projects.toast.buildReady', { version: release.version }))
+        if (project?.id) {
+          void queryClient.invalidateQueries({ queryKey: projectKeys.detail(project.id) })
+          void queryClient.invalidateQueries({ queryKey: projectKeys.runtimePort(project.id) })
+          void queryClient.invalidateQueries({ queryKey: projectKeys.list() })
+        }
+      } else {
         toast.error(
           t('projects.toast.buildFailed', {
             version: release.version,
             message: release.buildError ?? t('errors.generic'),
           }),
         )
+      }
     },
-    [t],
+    [project, queryClient, t],
   )
   const build = useReleaseBuild(tracked?.projectId, tracked?.releaseId, notify)
   // Only the build of the project this dialog shows.
@@ -64,6 +75,8 @@ export function PublishProjectDialog({ project, onClose }: { project: Project | 
     try {
       const published = await publishProject.mutateAsync(project.id)
       setTracked({ projectId: project.id, releaseId: published.release.id })
+      void queryClient.invalidateQueries({ queryKey: projectKeys.detail(project.id) })
+      void queryClient.invalidateQueries({ queryKey: projectKeys.runtimePort(project.id) })
       toast.info(t('projects.toast.publishQueued', { name: project.name, version: published.release.version }))
     } catch (error) {
       toast.error(getErrorMessage(error, t('projects.toast.publishFailed')))
@@ -90,6 +103,7 @@ export function PublishProjectDialog({ project, onClose }: { project: Project | 
         ) : (
           <p className="text-xs text-muted-foreground">{t('projects.publishModal.hint')}</p>
         )}
+        {project && <ProjectRuntimeAddressSection project={project} />}
         <AlertDialogFooter>
           {releaseId ? (
             <Button type="button" variant={build.pending ? 'outline' : 'default'} onClick={close}>

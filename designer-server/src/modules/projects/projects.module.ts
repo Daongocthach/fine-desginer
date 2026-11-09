@@ -15,6 +15,7 @@ import { ProjectTagReplaceService } from './project-tag-replace.service';
 import { ProjectTagUsagesController } from './project-tag-usages.controller';
 import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
+import { RuntimePortService } from './runtime-port.service';
 
 @Module({
   imports: [
@@ -38,6 +39,8 @@ import { ProjectsService } from './projects.service';
     ProjectLocalizationService,
     ProjectSymbolsService,
     ProjectTagReplaceService,
+    RuntimePortService,
   ],
+  exports: [RuntimePortService],
 })
 export class ProjectsModule {}

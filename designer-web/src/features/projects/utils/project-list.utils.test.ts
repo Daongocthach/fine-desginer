@@ -25,6 +25,7 @@ function project(extra: Partial<Project>): Project {
     status: 'STOPPED',
     publishedAt: null,
     publishedVersion: null,
+    runtimePort: null,
     screenWidth: 1920,
     screenHeight: 1080,
     createdAt: at,

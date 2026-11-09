@@ -11,6 +11,7 @@ import {
 } from '@/common/components/ui/dropdown-menu'
 import { paths } from '@/constants/routes'
 import type { Project } from '../../types'
+import { formatRuntimeHostPort, runtimePublicUrl } from '../../utils/runtime-port.utils'
 import type { ProjectActionHandler } from './project-actions'
 
 /** Row menu of the project table. */
@@ -69,11 +70,26 @@ export function ProjectActionsMenu({ project, onAction }: { project: Project; on
         )}
         <DropdownMenuSeparator />
         {project.publishedAt && (
-          <DropdownMenuItem asChild className="flex cursor-pointer items-center gap-2.5">
-            <Link reloadDocument to={paths.runtime(project.id)}>
-              <Eye size={14} />
-              <span>{t('projects.actions.openPublished')}</span>
-            </Link>
+          <DropdownMenuItem asChild className="flex cursor-pointer items-center justify-between gap-2.5">
+            {project.runtimePort ? (
+              <a
+                href={runtimePublicUrl(project)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between w-full"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Eye size={14} />
+                  <span>{t('projects.actions.openPublished')}</span>
+                </span>
+                <span className="text-3xs text-muted-foreground font-mono">{formatRuntimeHostPort(project)}</span>
+              </a>
+            ) : (
+              <Link reloadDocument to={paths.runtime(project.id)}>
+                <Eye size={14} />
+                <span>{t('projects.actions.openPublished')}</span>
+              </Link>
+            )}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem

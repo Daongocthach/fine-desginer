@@ -33,13 +33,14 @@ Worker chạy trong process backend, lưu trạng thái job ở publication row,
 
 | URL                                                 | Vai trò                                        |
 | --------------------------------------------------- | ---------------------------------------------- |
+| `http://<host>:<cổng>/`                             | Runtime theo cổng riêng (HTTP thuần, dải 9001–9050) |
 | `/runtime/:projectId[/...]`                         | Entry của release active, no-store             |
 | `/runtime-releases/:projectId/:releaseId/...`       | Static dist của READY release, cache immutable |
 | `/runtime-template/...`                             | Static template cho legacy                     |
 | `/api/runtime/:projectId/publication?releaseId=...` | Publication đã kiểm tra quyền                  |
 | `/api/runtime/:projectId/state`                     | Trạng thái vận hành                            |
 
-Static entry không thay thế kiểm tra quyền API. Tab giữ releaseId đã tải; publication/write có thể trả `409 RELEASE_OUTDATED` khi active release thay đổi. Người vận hành cần tải lại tab.
+Mỗi project đã publish có thể mở Runtime tại cổng riêng `http://<host>:<cổng>/` (cấp tự động khi publish lần đầu, sửa được qua API), chạy HTTP thuần, song song với `/runtime/<projectId>` (xem [runtime-ports.md](runtime-ports.md)). Static entry không thay thế kiểm tra quyền API. Tab giữ releaseId đã tải; publication/write có thể trả `409 RELEASE_OUTDATED` khi active release thay đổi. Người vận hành cần tải lại tab.
 
 ## Runtime access
 

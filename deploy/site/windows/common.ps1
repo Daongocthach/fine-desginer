@@ -272,6 +272,55 @@ chmod 644 ca.crt server.crt
     }
 }
 
+# Cong TCP dang LISTEN boi tien trinh khong phai Docker (cong cua chinh stack FINE khong tinh la bi chiem).
+function Get-ForeignListenPorts {
+    $ports = New-Object System.Collections.Generic.HashSet[int]
+    try {
+        $dockerNames = @("com.docker.backend", "com.docker.proxy", "wslrelay", "vpnkit", "docker-proxy", "dockerd")
+        foreach ($c in (Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)) {
+            $name = ""
+            try { $name = (Get-Process -Id $c.OwningProcess -ErrorAction Stop).ProcessName } catch {}
+            if ($dockerNames -notcontains $name) { [void]$ports.Add([int]$c.LocalPort) }
+        }
+    } catch {}
+    return ,$ports
+}
+
+# Dai cong Runtime rieng tung project (RUNTIME_PORT_FIRST..RUNTIME_PORT_LAST, mac dinh 9001-9050).
+# -Relocate: dai chua tung dung (cai moi / lan dau len ban co tinh nang nay) -> neu bi chiem thi tu doi
+# sang dai trong cung kich thuoc. Khong -Relocate: project co the da gan cong trong dai -> chi canh bao.
+function Resolve-RuntimePortRange {
+    param([switch]$Relocate)
+    $first = 9001
+    $last = 9050
+    $f = Get-EnvValue "RUNTIME_PORT_FIRST"
+    $l = Get-EnvValue "RUNTIME_PORT_LAST"
+    if ($f -match '^\d+$' -and $l -match '^\d+$') { $first = [int]$f; $last = [int]$l }
+    $size = $last - $first + 1
+    $busy = Get-ForeignListenPorts
+    $taken = @($first..$last | Where-Object { $busy.Contains($_) })
+    if ($taken.Count -eq 0) {
+        Set-EnvValue "RUNTIME_PORT_FIRST" "$first"
+        Set-EnvValue "RUNTIME_PORT_LAST" "$last"
+        return
+    }
+    $list = ($taken | Select-Object -First 5) -join ", "
+    if (-not $Relocate) {
+        Warn "Cong Runtime $list (dai $first-$last) dang bi chuong trinh khac chiem: container web se KHONG khoi dong duoc. Tat chuong trinh do, hoac doi RUNTIME_PORT_FIRST/LAST trong .env roi gan lai cong cho cac project."
+        return
+    }
+    for ($start = $first + 100; $start + $size - 1 -le 65000; $start += 100) {
+        $end = $start + $size - 1
+        if (-not @($start..$end | Where-Object { $busy.Contains($_) })) {
+            Warn "Cong Runtime $list dang bi chiem. Doi dai cong Runtime sang $start-$end."
+            Set-EnvValue "RUNTIME_PORT_FIRST" "$start"
+            Set-EnvValue "RUNTIME_PORT_LAST" "$end"
+            return
+        }
+    }
+    Die "Khong tim duoc dai $size cong trong cho Runtime. Dat RUNTIME_PORT_FIRST/LAST trong .env bang tay."
+}
+
 function Get-CorsOrigins {
     $addresses = Get-EnvValue "SITE_ADDRESSES"
     $port = Get-EnvValue "HTTPS_PORT"

@@ -5,7 +5,12 @@ import { RefreshCw } from 'lucide-react'
 import { Alert } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
-import { paths } from '@/constants/routes'
+import {
+  createRuntimeScreenPath,
+  RuntimeScreenPathContext,
+  useRuntimeScreenPath,
+  type RuntimeScreenPathBuilder,
+} from '../utils/runtime-navigation.utils'
 import { MonitoringSourceContext, runtimeMonitoringSource } from '@/features/monitoring/hooks/useMonitoring'
 import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
 import { RuntimeCodeContext } from '@/features/project-code/hooks/useRuntimeCodeAssets'
@@ -46,7 +51,7 @@ import {
 } from '../hooks/useRuntimeData'
 import { useRuntimeReleaseReload } from '../hooks/useRuntimeReleaseReload'
 import { writeRuntimeTagValue } from '../services/runtime.service'
-import { hasNewerRelease, isReleaseOutdated } from '../utils/runtime-release.utils'
+import { hasNewerRelease, isReleaseOutdated, readRuntimeBuildMeta } from '../utils/runtime-release.utils'
 import { composeMasterWidgets, masterScreenIdOf, resolveScaleMode } from '../utils/runtime-stage.utils'
 import { RuntimeActionsProvider } from './RuntimeActionsProvider'
 import { RuntimeLiveStatus } from './RuntimeLiveStatus'
@@ -118,15 +123,42 @@ export interface RuntimeShellProps {
    * tab pins itself to the release it loads first.
    */
   pinnedReleaseId?: string
+  /**
+   * Whether the shell runs in standalone root mode (served on its own port).
+   * In rootMode, route paths are `/` and `/:screenId`, and projectId is read
+   * from the runtime build meta instead of URL params.
+   */
+  rootMode?: boolean
+  /** Project ID for rootMode, overriding meta tag if provided (e.g. in tests). */
+  defaultProjectId?: string
+  /** Custom screen path builder function. */
+  runtimeScreenPath?: RuntimeScreenPathBuilder
 }
 
 /**
  * Runtime of a published project. Operates without project runtime auth; anyone who
  * opens a published runtime can use it without signing in.
  */
-export function RuntimeShell({ pinnedReleaseId }: RuntimeShellProps) {
+export function RuntimeShell({
+  pinnedReleaseId,
+  rootMode = false,
+  defaultProjectId,
+  runtimeScreenPath: customRuntimeScreenPath,
+}: RuntimeShellProps) {
   const { t } = useTranslation()
-  const { projectId, screenId } = useParams<{ projectId: string; screenId?: string }>()
+  const params = useParams<{ projectId?: string; screenId?: string }>()
+  const contextBuilder = useRuntimeScreenPath()
+  const buildScreenPath = useMemo(
+    () => customRuntimeScreenPath ?? contextBuilder ?? createRuntimeScreenPath(Boolean(rootMode)),
+    [contextBuilder, customRuntimeScreenPath, rootMode],
+  )
+  const metaProjectId = useMemo(() => {
+    if (defaultProjectId) return defaultProjectId
+    return typeof document !== 'undefined' ? readRuntimeBuildMeta().projectId : ''
+  }, [defaultProjectId])
+
+  const projectId = rootMode ? metaProjectId : params.projectId
+  const screenId = params.screenId
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [writeOutdated, setWriteOutdated] = useState(false)
@@ -273,11 +305,12 @@ export function RuntimeShell({ pinnedReleaseId }: RuntimeShellProps) {
       if (!snapshotProjectId) return
       const matched = snapshot?.screens?.find((s) => s.id === target || s.name === target)
       const targetScreenId = matched ? matched.id : target
+      const basePath = buildScreenPath(snapshotProjectId, targetScreenId)
       navigate(
-        `${paths.runtime(snapshotProjectId, targetScreenId)}${runtimeLocale ? `?lang=${encodeURIComponent(runtimeLocale)}` : ''}`,
+        `${basePath}${runtimeLocale ? `?lang=${encodeURIComponent(runtimeLocale)}` : ''}`,
       )
     },
-    [clearPopups, navigate, runtimeLocale, snapshot, snapshotProjectId],
+    [buildScreenPath, clearPopups, navigate, runtimeLocale, snapshot, snapshotProjectId],
   )
 
   const changeLocale = useCallback(
@@ -316,7 +349,14 @@ export function RuntimeShell({ pinnedReleaseId }: RuntimeShellProps) {
       <RuntimeMessage
         tone="error"
         action={
-          <Button type="button" size="sm" onClick={() => navigate(paths.runtime(project.id))}>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              const basePath = buildScreenPath(project.id)
+              navigate(`${basePath}${runtimeLocale ? `?lang=${encodeURIComponent(runtimeLocale)}` : ''}`)
+            }}
+          >
             {t('runtime.openStartScreen')}
           </Button>
         }
@@ -327,7 +367,8 @@ export function RuntimeShell({ pinnedReleaseId }: RuntimeShellProps) {
   if (!activeScreenId || !screen) return <RuntimeMessage>{t('runtime.loadingStartup')}</RuntimeMessage>
 
   return (
-    <RuntimeCodeContext.Provider value={snapshot.codeAssets}>
+    <RuntimeScreenPathContext.Provider value={buildScreenPath}>
+      <RuntimeCodeContext.Provider value={snapshot.codeAssets}>
       <TagListTableContext.Provider value={tagListData}>
         <DataTableSourceContext.Provider value={dataTableSource}>
           <MonitoringSourceContext.Provider value={monitoringSource}>
@@ -415,5 +456,6 @@ export function RuntimeShell({ pinnedReleaseId }: RuntimeShellProps) {
         </DataTableSourceContext.Provider>
       </TagListTableContext.Provider>
     </RuntimeCodeContext.Provider>
-  )
+  </RuntimeScreenPathContext.Provider>
+)
 }

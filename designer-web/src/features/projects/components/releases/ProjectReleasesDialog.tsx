@@ -28,6 +28,7 @@ import {
 } from '../../hooks/useProjectReleases'
 import type { Project, ProjectRelease } from '../../types'
 import { isServableRelease } from '../../utils/release.utils'
+import { ProjectRuntimeAddressSection } from '../runtime-port/ProjectRuntimeAddressSection'
 import { ReleaseStatusBadge } from './ReleaseStatusBadge'
 
 type Confirm = { kind: 'activate' | 'export'; release: ProjectRelease } | null
@@ -98,6 +99,8 @@ function ReleasesContent({ project }: { project: Project }) {
           {t('projects.releases.description', { name: project.name })}
         </DialogDescription>
       </DialogHeader>
+
+      <ProjectRuntimeAddressSection project={project} />
 
       {releasesQuery.isError && (
         <ErrorBanner message={getErrorMessage(releasesQuery.error, t('projects.releases.loadError'))} />

@@ -34,7 +34,7 @@ async function start() {
   if (config && config.releaseId === meta.releaseId) setAssetUrlRewriter(createReleaseAssetRewriter(meta.base, config))
   createRoot(rootElement).render(
     <StrictMode>
-      <RuntimeApp releaseId={meta.releaseId || undefined} />
+      <RuntimeApp releaseId={meta.releaseId || undefined} projectId={meta.projectId || undefined} />
     </StrictMode>,
   )
 }

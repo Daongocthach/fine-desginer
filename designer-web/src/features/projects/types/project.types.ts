@@ -23,6 +23,8 @@ export interface Project {
   publishedAt: string | null
   /** Version runtime serves (null until a release is READY). */
   publishedVersion: string | null
+  /** Dedicated HTTP runtime port (null if unassigned or disabled). */
+  runtimePort: number | null
   /** Latest release with its build status; QUEUED/BUILDING while a publish runs. */
   latestRelease?: ProjectReleaseSummary | null
   screenWidth: number
@@ -73,6 +75,12 @@ export interface ProjectPublication {
 
 /** Publishing queues a build: the release becomes active only when it is READY. */
 export type PublishProjectResponse = Project & { release: ProjectRelease }
+
+export interface ProjectRuntimePortConfig {
+  runtimePort: number | null
+  first: number | null
+  last: number | null
+}
 
 export interface ProjectPayload {
   name: string

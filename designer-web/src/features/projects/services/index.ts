@@ -21,8 +21,10 @@ export {
   deleteProject,
   getProject,
   getProjectPublication,
+  getRuntimePort,
   listProjects,
   publishProject,
+  setRuntimePort,
   updateProject,
   uploadProjectThumbnail,
 } from './project.service'

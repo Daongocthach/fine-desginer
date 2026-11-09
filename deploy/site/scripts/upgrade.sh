@@ -91,6 +91,7 @@ env_set FINE_VERSION "$NEW_VERSION"
 
 # 4. Khởi động phiên bản mới (migration chạy trong entrypoint của server).
 trap rollback ERR
+check_runtime_ports
 dc up -d --remove-orphans
 wait_healthy server 300
 wait_healthy web 60

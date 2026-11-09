@@ -163,3 +163,20 @@ check_time_sync() {
     fi
   fi
 }
+
+# Cảnh báo nếu dải cổng Runtime (RUNTIME_PORT_FIRST..LAST) đang bị tiến trình ngoài Docker chiếm:
+# container web sẽ không khởi động được.
+check_runtime_ports() {
+  local first last busy p
+  first="$(env_get RUNTIME_PORT_FIRST)"; first="${first:-9001}"
+  last="$(env_get RUNTIME_PORT_LAST)"; last="${last:-9050}"
+  command -v ss >/dev/null 2>&1 || return 0
+  busy="$(ss -Hltnp 2>/dev/null | grep -v -E 'docker-proxy|dockerd' | awk '{n=split($4,a,":"); print a[n]}' || true)"
+  for p in $busy; do
+    if [ "$p" -ge "$first" ] 2>/dev/null && [ "$p" -le "$last" ]; then
+      warn "Cổng Runtime $p (dải $first-$last) đang bị chương trình khác chiếm: container web sẽ không khởi động."
+      warn "Tắt chương trình đó hoặc đổi RUNTIME_PORT_FIRST/LAST trong .env."
+      return 0
+    fi
+  done
+}

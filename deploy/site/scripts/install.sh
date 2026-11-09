@@ -88,6 +88,7 @@ log "Chạy migration và tạo tài khoản quản trị..."
 dc run --rm --no-deps -e FINE_ADMIN_USERNAME -e FINE_ADMIN_PASSWORD server node site/bootstrap-admin.cjs
 unset FINE_ADMIN_PASSWORD
 
+check_runtime_ports
 log "Khởi động ứng dụng..."
 dc up -d
 wait_healthy server 240 || die "Server không healthy. Chạy scripts/diagnostics.sh và gửi file kết quả."

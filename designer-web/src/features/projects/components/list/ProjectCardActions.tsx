@@ -5,6 +5,7 @@ import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { paths } from '@/constants/routes'
 import type { Project } from '../../types'
+import { formatRuntimeHostPort, runtimePublicUrl } from '../../utils/runtime-port.utils'
 import type { ProjectActionHandler } from './project-actions'
 
 const neutralClassName = 'h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-accent'
@@ -75,15 +76,36 @@ export function ProjectCardActions({ project, onAction }: { project: Project; on
         </Button>
       </SimpleTooltip>
       {project.publishedAt && (
-        <SimpleTooltip content={t('projects.actions.openPublished')}>
+        <SimpleTooltip
+          content={
+            project.runtimePort
+              ? `${t('projects.actions.openPublished')} (${formatRuntimeHostPort(project)})`
+              : t('projects.actions.openPublished')
+          }
+        >
           <Button asChild type="button" variant="ghost" size="icon" className={publishClassName}>
-            <Link
-              reloadDocument
-              to={paths.runtime(project.id)}
-              aria-label={t('projects.actions.openPublishedNamed', { name: project.name })}
-            >
-              <Eye size={14} />
-            </Link>
+            {project.runtimePort ? (
+              <a
+                href={runtimePublicUrl(project)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={
+                  project.runtimePort
+                    ? `${t('projects.actions.openPublishedNamed', { name: project.name })} (${formatRuntimeHostPort(project)})`
+                    : t('projects.actions.openPublishedNamed', { name: project.name })
+                }
+              >
+                <Eye size={14} />
+              </a>
+            ) : (
+              <Link
+                reloadDocument
+                to={paths.runtime(project.id)}
+                aria-label={t('projects.actions.openPublishedNamed', { name: project.name })}
+              >
+                <Eye size={14} />
+              </Link>
+            )}
           </Button>
         </SimpleTooltip>
       )}

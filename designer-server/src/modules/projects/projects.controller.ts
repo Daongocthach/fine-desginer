@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UploadedFile,
   UseInterceptors,
@@ -26,7 +27,12 @@ import {
   ProjectTagSearchQueryDto,
 } from './dto/project-tag-list.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
+import {
+  ProjectRuntimePortResponseDto,
+  UpdateProjectRuntimePortDto,
+} from './dto/update-runtime-port.dto';
 import { ProjectsService } from './projects.service';
+import { RuntimePortService } from './runtime-port.service';
 import { PublishProjectDto } from '../hmi/dto/hmi.dto';
 import { ReleasesService } from '../hmi/releases.service';
 
@@ -37,6 +43,7 @@ export class ProjectsController {
   constructor(
     private readonly service: ProjectsService,
     private readonly releases: ReleasesService,
+    private readonly runtimePorts: RuntimePortService,
   ) {}
   @Get() findAll(@CurrentUser() user: AuthUser) {
     return this.service.findAll(user);
@@ -73,7 +80,25 @@ export class ProjectsController {
     @CurrentUser() user: AuthUser,
   ) {
     const release = await this.releases.publish(id, user, dto);
+    try {
+      await this.runtimePorts.allocate(id);
+    } catch {
+      // Port exhaustion or allocation failure must not prevent publishing
+    }
     return { ...(await this.service.findOne(id, user)), release };
+  }
+  @Get(':id/runtime-port')
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  getRuntimePort(@Param('id', ParseUUIDPipe) id: string): Promise<ProjectRuntimePortResponseDto> {
+    return this.runtimePorts.get(id);
+  }
+  @Put(':id/runtime-port')
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  setRuntimePort(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateProjectRuntimePortDto,
+  ): Promise<ProjectRuntimePortResponseDto> {
+    return this.runtimePorts.set(id, dto.port);
   }
   /** The release runtime serves (activated release, or the latest). */
   @Get(':id/publication')

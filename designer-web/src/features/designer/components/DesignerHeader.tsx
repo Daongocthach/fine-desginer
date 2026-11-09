@@ -43,6 +43,7 @@ import { FineLogo } from '@/common/components/FineLogo'
 import { Badge } from '@/common/components/ui/badge'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import { ProjectStatusBadge } from '@/features/projects/components/list/ProjectStatusBadge'
+import { formatRuntimeHostPort, runtimePublicUrl } from '@/features/projects/utils'
 import { Button } from '@/common/components/ui/button'
 import { Separator } from '@/common/components/ui/separator'
 import { Spinner } from '@/common/components/ui/spinner'
@@ -69,6 +70,7 @@ interface DesignerHeaderProps {
   screenId?: string
   projectId?: string
   publishedAt?: string | null
+  runtimePort?: number | null
   /** `conflict`: the screen was saved elsewhere and this copy can no longer be saved. */
   /** `readOnly`: VIEW access, changes are not saved. */
   saveState?: 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict' | 'readOnly' | string
@@ -98,6 +100,7 @@ export function DesignerHeader({
   screenId,
   projectId,
   publishedAt,
+  runtimePort,
   saveState = 'idle',
   simulatorEnabled = false,
   simulatorStatus: simulatorStatusProp,
@@ -273,11 +276,28 @@ export function DesignerHeader({
               </DropdownMenuItem>
             )}
             {publishedAt && projectId && (
-              <DropdownMenuItem asChild className="flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer">
-                <Link to={paths.runtime(projectId ?? '')} target="_blank" rel="noreferrer">
-                  <MonitorPlay size={14} />
-                  <span>{t('designerHeader.runtime')}</span>
-                </Link>
+              <DropdownMenuItem asChild className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs cursor-pointer">
+                {runtimePort != null ? (
+                  <a
+                    href={runtimePublicUrl({ id: projectId, runtimePort })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between w-full"
+                  >
+                    <span className="flex items-center gap-2">
+                      <MonitorPlay size={14} />
+                      <span>{t('designerHeader.runtime')}</span>
+                    </span>
+                    <span className="text-3xs text-muted-foreground font-mono">
+                      {formatRuntimeHostPort({ runtimePort })}
+                    </span>
+                  </a>
+                ) : (
+                  <Link to={paths.runtime(projectId ?? '')} target="_blank" rel="noreferrer">
+                    <MonitorPlay size={14} />
+                    <span>{t('designerHeader.runtime')}</span>
+                  </Link>
+                )}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -450,18 +470,35 @@ export function DesignerHeader({
                 className="flex items-center justify-between px-2.5 py-2 text-xs cursor-pointer"
               >
                 {publishedAt ? (
-                  <Link
-                    to={paths.runtime(projectId ?? '')}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-between w-full"
-                  >
-                    <span className="flex items-center gap-2">
-                      <MonitorPlay size={14} className="text-primary" />
-                      <span>{t('designerHeader.runtime')}</span>
-                    </span>
-                    <span className="text-3xs text-muted-foreground">{t('designerHeader.opensInNewTab')}</span>
-                  </Link>
+                  runtimePort != null ? (
+                    <a
+                      href={runtimePublicUrl({ id: projectId, runtimePort })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between w-full"
+                    >
+                      <span className="flex items-center gap-2">
+                        <MonitorPlay size={14} className="text-primary" />
+                        <span>{t('designerHeader.runtime')}</span>
+                      </span>
+                      <span className="text-3xs text-muted-foreground font-mono">
+                        {formatRuntimeHostPort({ runtimePort })}
+                      </span>
+                    </a>
+                  ) : (
+                    <Link
+                      to={paths.runtime(projectId ?? '')}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between w-full"
+                    >
+                      <span className="flex items-center gap-2">
+                        <MonitorPlay size={14} className="text-primary" />
+                        <span>{t('designerHeader.runtime')}</span>
+                      </span>
+                      <span className="text-3xs text-muted-foreground">{t('designerHeader.opensInNewTab')}</span>
+                    </Link>
+                  )
                 ) : (
                   <div className="flex items-center justify-between w-full opacity-60">
                     <span className="flex items-center gap-2">

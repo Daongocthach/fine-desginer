@@ -1,5 +1,11 @@
 import { api } from '@/services/api'
-import type { Project, ProjectPayload, ProjectPublication, PublishProjectResponse } from '../types'
+import type {
+  Project,
+  ProjectPayload,
+  ProjectPublication,
+  ProjectRuntimePortConfig,
+  PublishProjectResponse,
+} from '../types'
 
 export function listProjects(signal?: AbortSignal) {
   return api.get<Project[]>('/projects', { signal })
@@ -37,4 +43,12 @@ export function uploadProjectThumbnail(id: string, image: File) {
 
 export function deleteProject(id: string) {
   return api.delete<Project>(`/projects/${id}`)
+}
+
+export function getRuntimePort(projectId: string, signal?: AbortSignal) {
+  return api.get<ProjectRuntimePortConfig>(`/projects/${projectId}/runtime-port`, { signal })
+}
+
+export function setRuntimePort(projectId: string, port: number | null) {
+  return api.put<ProjectRuntimePortConfig>(`/projects/${projectId}/runtime-port`, { port })
 }

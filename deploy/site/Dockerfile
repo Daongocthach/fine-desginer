@@ -96,6 +96,8 @@ FROM ${NGINX_IMAGE} AS web
 RUN rm -f /etc/nginx/conf.d/default.conf
 # Image nginx chính thức render templates/*.template → conf.d/ bằng envsubst lúc khởi động.
 COPY deploy/site/nginx/fine-designer.conf.template /etc/nginx/templates/fine-designer.conf.template
+COPY deploy/site/nginx/30-fine-runtime-ports.sh /docker-entrypoint.d/30-fine-runtime-ports.sh
+RUN chmod +x /docker-entrypoint.d/30-fine-runtime-ports.sh
 COPY --from=web-build /src/designer-web/dist /usr/share/nginx/html
 EXPOSE 80 443
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \
@@ -114,3 +116,4 @@ EXPOSE 20128
 HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:20128/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 CMD ["9router", "-n", "--skip-update", "-p", "20128", "-H", "0.0.0.0", "-l"]
+

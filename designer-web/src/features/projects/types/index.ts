@@ -21,6 +21,7 @@ export type {
   ProjectPayload,
   ProjectPermission,
   ProjectPublication,
+  ProjectRuntimePortConfig,
   ProjectStatusType,
   PublishProjectResponse,
   UpdateProjectMemberPayload,

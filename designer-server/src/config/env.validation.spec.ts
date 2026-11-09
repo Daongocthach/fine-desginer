@@ -1,0 +1,111 @@
+import { validateEnvironment } from './env.validation';
+
+describe('validateEnvironment - Runtime ports', () => {
+  const baseConfig: Record<string, unknown> = {
+    DATABASE_URL: 'postgresql://postgres:password@localhost:5432/test',
+    JWT_SECRET: 'a-very-long-secret-key-that-is-at-least-32-chars-long',
+    NODE_ENV: 'test',
+  };
+
+  it('leaves runtime ports undefined when both are empty or omitted', () => {
+    const config = validateEnvironment({ ...baseConfig });
+    expect(config.RUNTIME_PORT_FIRST).toBeUndefined();
+    expect(config.RUNTIME_PORT_LAST).toBeUndefined();
+    expect(config.RUNTIME_PORT_LISTEN).toBe(false);
+
+    const configWithBlanks = validateEnvironment({
+      ...baseConfig,
+      RUNTIME_PORT_FIRST: '',
+      RUNTIME_PORT_LAST: '   ',
+    });
+    expect(configWithBlanks.RUNTIME_PORT_FIRST).toBeUndefined();
+    expect(configWithBlanks.RUNTIME_PORT_LAST).toBeUndefined();
+  });
+
+  it('throws when only RUNTIME_PORT_FIRST is set', () => {
+    expect(() =>
+      validateEnvironment({
+        ...baseConfig,
+        RUNTIME_PORT_FIRST: '9001',
+      }),
+    ).toThrow('Both RUNTIME_PORT_FIRST and RUNTIME_PORT_LAST must be configured together');
+  });
+
+  it('throws when only RUNTIME_PORT_LAST is set', () => {
+    expect(() =>
+      validateEnvironment({
+        ...baseConfig,
+        RUNTIME_PORT_LAST: '9050',
+      }),
+    ).toThrow('Both RUNTIME_PORT_FIRST and RUNTIME_PORT_LAST must be configured together');
+  });
+
+  it('throws when port is out of valid range (1024-65535)', () => {
+    expect(() =>
+      validateEnvironment({
+        ...baseConfig,
+        RUNTIME_PORT_FIRST: '80',
+        RUNTIME_PORT_LAST: '9050',
+      }),
+    ).toThrow('RUNTIME_PORT_FIRST and RUNTIME_PORT_LAST must be integers between 1024 and 65535');
+
+    expect(() =>
+      validateEnvironment({
+        ...baseConfig,
+        RUNTIME_PORT_FIRST: '9001',
+        RUNTIME_PORT_LAST: '70000',
+      }),
+    ).toThrow('RUNTIME_PORT_FIRST and RUNTIME_PORT_LAST must be integers between 1024 and 65535');
+  });
+
+  it('throws when FIRST is greater than LAST', () => {
+    expect(() =>
+      validateEnvironment({
+        ...baseConfig,
+        RUNTIME_PORT_FIRST: '9050',
+        RUNTIME_PORT_LAST: '9001',
+      }),
+    ).toThrow('RUNTIME_PORT_FIRST must be less than or equal to RUNTIME_PORT_LAST');
+  });
+
+  it('throws when port range exceeds 200 ports', () => {
+    expect(() =>
+      validateEnvironment({
+        ...baseConfig,
+        RUNTIME_PORT_FIRST: '9001',
+        RUNTIME_PORT_LAST: '9202', // 202 ports
+      }),
+    ).toThrow('The runtime port range cannot exceed 200 ports');
+  });
+
+  it('validates and converts valid port range and handles RUNTIME_PORT_LISTEN', () => {
+    const config = validateEnvironment({
+      ...baseConfig,
+      RUNTIME_PORT_FIRST: '9001',
+      RUNTIME_PORT_LAST: '9050',
+      RUNTIME_PORT_LISTEN: 'true',
+    });
+    expect(config.RUNTIME_PORT_FIRST).toBe(9001);
+    expect(config.RUNTIME_PORT_LAST).toBe(9050);
+    expect(config.RUNTIME_PORT_LISTEN).toBe(true);
+
+    const configListenFalse = validateEnvironment({
+      ...baseConfig,
+      RUNTIME_PORT_FIRST: 9001,
+      RUNTIME_PORT_LAST: 9001, // exactly 1 port
+      RUNTIME_PORT_LISTEN: 'false',
+    });
+    expect(configListenFalse.RUNTIME_PORT_FIRST).toBe(9001);
+    expect(configListenFalse.RUNTIME_PORT_LAST).toBe(9001);
+    expect(configListenFalse.RUNTIME_PORT_LISTEN).toBe(false);
+  });
+
+  it('throws on invalid RUNTIME_PORT_LISTEN', () => {
+    expect(() =>
+      validateEnvironment({
+        ...baseConfig,
+        RUNTIME_PORT_LISTEN: 'yes',
+      }),
+    ).toThrow('RUNTIME_PORT_LISTEN must be true or false');
+  });
+});

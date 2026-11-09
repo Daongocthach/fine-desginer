@@ -149,6 +149,8 @@ if ($port443Busy) {
     Warn "Cong 443 dang bi chiem boi tien trinh khac tren Windows. De xuat su dung HTTPS_PORT=8443."
     Set-EnvValue "HTTPS_PORT" "8443"
 }
+# Dai cong Runtime rieng tung project: tu doi dai neu bi chiem (chua project nao duoc gan cong).
+Resolve-RuntimePortRange -Relocate
 
 # Ham hoi cau hinh
 function Ask-Config {

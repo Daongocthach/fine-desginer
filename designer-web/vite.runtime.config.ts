@@ -28,7 +28,8 @@ function runtimeTemplate(): Plugin {
       this.emitFile({
         type: 'asset',
         fileName: 'runtime-build.json',
-        source: `${JSON.stringify({ name: 'fine-runtime', version: packageJson.version, buildId }, null, 2)}\n`,
+        // features: capabilities the server checks before using a release (root-mode: runs at `/` on a runtime port).
+        source: `${JSON.stringify({ name: 'fine-runtime', version: packageJson.version, buildId, features: ['root-mode'] }, null, 2)}\n`,
       })
     },
     closeBundle() {

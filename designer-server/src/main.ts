@@ -12,6 +12,8 @@ import { AppModule } from './app.module';
 import { APP_OPTIONS } from './app.options';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { RuntimeSiteService } from './modules/release-packages/runtime-site.service';
+import { startRuntimePortListeners } from './modules/projects/runtime-port-listener';
+import type * as http from 'node:http';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(
     AppModule,
@@ -40,6 +42,8 @@ async function bootstrap() {
     immutable: true,
     maxAge: '1y',
   });
+  // Runtime entry on dedicated project port
+  app.use(app.get(RuntimeSiteService).portMiddleware());
   // Runtime entry and release/template static files (outside /api).
   app.use(app.get(RuntimeSiteService).router());
   app.setGlobalPrefix('api');
@@ -108,5 +112,11 @@ async function bootstrap() {
     );
   }
   await app.listen(config.get<number>('PORT', 3000));
+  const portListeners = startRuntimePortListeners(app, config);
+  if (portListeners) {
+    (app.getHttpServer() as http.Server).on('close', () => {
+      void portListeners.close();
+    });
+  }
 }
 void bootstrap();
