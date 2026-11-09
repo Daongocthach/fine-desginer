@@ -103,6 +103,20 @@ describe('ImageWidget enlargement', () => {
     expect(dialog.style.backgroundColor).toBe('var(--hmi-surface)')
   })
 
+  it.each([
+    { background: '#0B1822', theme: 'dark' },
+    { background: 'rgb(240, 240, 240)', theme: 'light' },
+  ])('fills the popup with the image background $background', ({ background, theme }) => {
+    renderWithProviders(
+      <ImageWidget runtime widget={widget('IMAGE', { src: '/default.png', zoomOnClick: true, background })} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Phóng to ảnh khi nhấn' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.style.backgroundColor).not.toBe('var(--hmi-surface)')
+    expect(dialog.style.backgroundColor).toBeTruthy()
+    expect(dialog).toHaveAttribute('data-hmi-theme', theme)
+  })
+
   it.each([undefined, 'screen', 'light', 'dark'])(
     'follows a dark screen unless overridden with %s',
     (zoomPopupTheme) => {

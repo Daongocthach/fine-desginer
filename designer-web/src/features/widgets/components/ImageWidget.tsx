@@ -3,12 +3,25 @@ import { Maximize2 } from 'lucide-react'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/common/components/ui/dialog'
 import { useTranslation } from 'react-i18next'
+import { parseColor } from '@/common/components/ui/color-input.utils'
 import { resolveApiAssetUrl } from '@/services/api'
 import type { WidgetComponentProps, WidgetConfig } from '../types'
 
 const ICON_NAMES = new Set<string>(iconNames)
 
 const OBJECT_POSITIONS = new Set(['center', 'top', 'bottom', 'left', 'right'])
+
+/**
+ * The image's own opaque background colour (hex or rgb), so the zoom popup matches the image
+ * on the screen; `dark` picks the popup theme that keeps its text and close button readable.
+ */
+function popupBackground(background: unknown): { color: string; dark: boolean } | undefined {
+  if (typeof background !== 'string' || !/^\s*(#|rgba?\()/i.test(background)) return undefined
+  const { hex, alpha } = parseColor(background)
+  if (alpha < 100) return undefined
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  return { color: background, dark: 0.299 * r + 0.587 * g + 0.114 * b < 140 }
+}
 
 /** The `config.states` entry whose value equals the current value (compared as text). */
 function matchingState(config: WidgetConfig, value: unknown): Record<string, unknown> | undefined {
@@ -76,6 +89,15 @@ export function ImageWidget({ widget, value, values, projectId, runtime }: Widge
     </>
   )
   if (!runtime || config.disabled === true) return <div className="relative h-full w-full">{content}</div>
+  const backdrop = popupBackground(config.background)
+  const popupTheme =
+    config.zoomPopupTheme === 'dark' || config.zoomPopupTheme === 'light'
+      ? config.zoomPopupTheme
+      : backdrop
+        ? backdrop.dark
+          ? 'dark'
+          : 'light'
+        : screenTheme
   return (
     <Dialog
       open={expanded}
@@ -99,12 +121,10 @@ export function ImageWidget({ widget, value, values, projectId, runtime }: Widge
         {content}
       </DialogTrigger>
       <DialogContent
-        data-hmi-theme={
-          config.zoomPopupTheme === 'dark' || config.zoomPopupTheme === 'light' ? config.zoomPopupTheme : screenTheme
-        }
+        data-hmi-theme={popupTheme}
         style={
           {
-            backgroundColor: 'var(--hmi-surface)',
+            backgroundColor: backdrop?.color ?? 'var(--hmi-surface)',
             color: 'var(--hmi-text)',
             borderColor: 'var(--hmi-border)',
             '--muted-foreground': 'var(--hmi-text-muted)',
