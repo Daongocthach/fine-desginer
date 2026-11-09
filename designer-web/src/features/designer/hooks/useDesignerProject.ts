@@ -2,8 +2,7 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
 import { PROJECT_REFRESH_MS } from '@/features/projects/constants'
-import { useProject, usePublishProject, useReleaseBuild, useUpdateProject } from '@/features/projects/hooks'
-import type { ProjectRelease } from '@/features/projects/types'
+import { useProject, useUpdateProject } from '@/features/projects/hooks'
 import { getErrorMessage } from '@/services/api'
 
 /**
@@ -14,9 +13,7 @@ export function useDesignerProject(projectId: string | undefined) {
   const { t } = useTranslation()
   const { data: project } = useProject(projectId, { refetchInterval: PROJECT_REFRESH_MS })
   const updateProject = useUpdateProject()
-  const publishProject = usePublishProject()
   const { mutateAsync: updateProjectAsync } = updateProject
-  const { mutateAsync: publishProjectAsync } = publishProject
 
   /** `onStart` runs before a stopped project is started (e.g. to turn the simulator off). */
   const toggleStatus = useCallback(
@@ -36,39 +33,18 @@ export function useDesignerProject(projectId: string | undefined) {
     [project, t, updateProjectAsync],
   )
 
-  // Publishing queues a build; success is reported only once the release is READY.
-  const [releaseId, setReleaseId] = useState<string>()
-  const notifyBuild = useCallback(
-    (release: ProjectRelease) => {
-      if (release.status === 'READY') toast.success(t('designer.page.buildReady', { version: release.version }))
-      else
-        toast.error(
-          t('designer.page.buildFailed', {
-            version: release.version,
-            message: release.buildError ?? t('errors.generic'),
-          }),
-        )
-    },
-    [t],
-  )
-  const build = useReleaseBuild(projectId, releaseId, notifyBuild)
-
-  const publish = useCallback(async () => {
-    if (!project) return
-    try {
-      const published = await publishProjectAsync(project.id)
-      setReleaseId(published.release.id)
-      toast.info(t('designer.page.publishQueued', { version: published.release.version }))
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('designer.page.publishError')))
-    }
-  }, [project, publishProjectAsync, t])
+  // Publish opens the same dialog as the projects page (release build progress + runtime port).
+  const [publishOpen, setPublishOpen] = useState(false)
+  const publish = useCallback(() => setPublishOpen(true), [])
+  const closePublish = useCallback(() => setPublishOpen(false), [])
 
   return {
     project,
     toggleStatus,
     publish,
+    publishOpen,
+    closePublish,
     statusPending: updateProject.isPending,
-    publishPending: publishProject.isPending || build.pending,
+    publishPending: publishOpen,
   }
 }

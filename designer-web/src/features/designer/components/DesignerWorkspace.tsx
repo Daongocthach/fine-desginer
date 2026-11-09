@@ -18,6 +18,7 @@ import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
 import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
+import { PublishProjectDialog } from '@/features/projects/components/PublishProjectDialog'
 import type { Project } from '@/features/projects/types'
 import { useProjectTags } from '@/features/tags/hooks'
 import { getErrorMessage } from '@/services/api'
@@ -309,7 +310,8 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
 
     return Array.from(map.values())
   }, [currentUser, onlineUsers, collabPeers])
-  const { project, toggleStatus, publish, statusPending, publishPending } = useDesignerProject(projectId)
+  const { project, toggleStatus, publish, publishOpen, closePublish, statusPending, publishPending } =
+    useDesignerProject(projectId)
   const simulator = useDesignerSimulator(project)
   const {
     languages,
@@ -672,7 +674,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
               canPublish={project?.accessPermission === 'ADMIN'}
               publishPending={publishPending}
               publishDisabled={hasUnsavedChanges}
-              onPublish={() => void publish()}
+              onPublish={publish}
               screenName={screen?.name}
               screenId={screenId}
               saveState={project?.accessPermission === 'VIEW' ? 'readOnly' : saveConflict ? 'conflict' : saveState}
@@ -896,6 +898,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
         </DesignerLayout>
         <McpDraftNotice screenId={screenId} onApplied={handleAgentApplied} />
         <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+        <PublishProjectDialog project={publishOpen ? (project ?? null) : null} onClose={closePublish} />
         <BulkBindingDialog open={bulkBindingOpen} onOpenChange={setBulkBindingOpen} projectId={projectId} />
         <TagArrayDialog
           open={tagArray.open}

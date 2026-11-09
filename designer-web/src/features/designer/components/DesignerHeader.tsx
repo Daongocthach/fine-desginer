@@ -125,7 +125,6 @@ export function DesignerHeader({
   const toggleTheme = useThemeStore((state) => state.toggleTheme)
   const user = useAuthStore(selectCurrentUser)
   const [projectStatusDialogOpen, setProjectStatusDialogOpen] = useState(false)
-  const [publishDialogOpen, setPublishDialogOpen] = useState(false)
   const isDarkMode = resolvedTheme === 'dark'
   const isAutosaving = saveState === 'dirty' || saveState === 'saving'
   const saveFailed = saveState === 'error' || saveState === 'conflict'
@@ -267,7 +266,7 @@ export function DesignerHeader({
             {(canPublish || (publishedAt && projectId)) && <DropdownMenuSeparator />}
             {canPublish && onPublish && (
               <DropdownMenuItem
-                onClick={() => setPublishDialogOpen(true)}
+                onClick={() => onPublish?.()}
                 disabled={publishPending || publishDisabled}
                 className="flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer"
               >
@@ -514,7 +513,7 @@ export function DesignerHeader({
             {/* Xuất bản */}
             {onPublish && (
               <DropdownMenuItem
-                onClick={() => setPublishDialogOpen(true)}
+                onClick={() => onPublish?.()}
                 disabled={!canPublish || publishPending || publishDisabled}
                 className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer"
               >
@@ -611,28 +610,6 @@ export function DesignerHeader({
               className={projectStatus === 'RUNNING' ? 'bg-destructive text-destructive-foreground' : undefined}
             >
               {projectStatus === 'RUNNING' ? t('designerHeader.stopProject') : t('designerHeader.startProject')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={publishDialogOpen} onOpenChange={setPublishDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('designerHeader.publishDialogTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('designerHeader.publishDialogDescription')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={publishPending}
-              onClick={(event) => {
-                event.preventDefault()
-                onPublish?.()
-                setPublishDialogOpen(false)
-              }}
-            >
-              {publishPending ? t('designerHeader.publishing') : t('designerHeader.publish')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -82,7 +82,7 @@ export function ProjectRuntimeAddressSection({ project, className }: ProjectRunt
   const canUnassign = !isSaving && activePort != null
 
   return (
-    <div className={cn('rounded-xl border border-border bg-card p-3.5 text-card-foreground space-y-3', className)}>
+    <div className={cn('min-w-0 rounded-xl border border-border bg-card p-3.5 text-card-foreground space-y-3', className)}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Globe size={16} className="text-primary shrink-0" aria-hidden="true" />
