@@ -3319,6 +3319,10 @@ export const en: TranslationResource = {
       replaceProjectGo: 'Yes, replace everywhere',
       open: 'Tag cross-reference',
       whereUsed: 'Where used',
+      replaceMenu: 'Replace tag…',
+      notUsed: 'This tag is not used anywhere',
+      pointed: 'Pointing at {{count}} widgets · used on {{screens}} screens',
+      details: 'View details',
       title: 'Tag cross-reference',
       description: 'Where tags are used across the project, broken references and unused tags.',
       views: {

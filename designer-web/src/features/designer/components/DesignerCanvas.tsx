@@ -54,7 +54,7 @@ interface DesignerCanvasProps {
   onLocaleChange?: (locale: string) => void
   onWidgetSelect?: (widgetId: string) => void
   palettePointerDrop?: PalettePointerDrop | null
-  zoomTarget?: { id: number; widgetId: string } | null
+  zoomTarget?: { id: number; widgetIds: readonly string[] } | null
   /** Live values; defaults to the simulator values of `DesignerSimulatorProvider`. */
   tagValues?: TagValueSnapshot
   /** Editing commands; enables the selection toolbar and the context menu. */

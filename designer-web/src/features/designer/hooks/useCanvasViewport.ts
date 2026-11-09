@@ -14,7 +14,7 @@ interface UseCanvasViewportOptions {
   zoom: number
   widgets: readonly DesignerWidget[]
   actions: DesignerActions
-  zoomTarget?: { id: number; widgetId: string } | null
+  zoomTarget?: { id: number; widgetIds: readonly string[] } | null
   scrollportRef: RefObject<HTMLDivElement | null>
   canvasRef: RefObject<HTMLDivElement | null>
   stageRef: RefObject<HTMLDivElement | null>
@@ -111,13 +111,22 @@ export function useCanvasViewport({
   }, [centerCanvas, zoom])
 
   const zoomToWidget = useCallback(
-    (widgetId: string) => {
+    (widgetIds: readonly string[]) => {
       const scrollport = scrollportRef.current
       const canvas = canvasRef.current
       if (!scrollport || !canvas) return
 
-      const target = widgets.find((w) => w.id === widgetId)
-      if (!target) return
+      // Bounding box of all the widgets, so that every one of them fits in view.
+      const targets = widgets.filter((w) => widgetIds.includes(w.id))
+      if (!targets.length) return
+      const left = Math.min(...targets.map((w) => w.x))
+      const top = Math.min(...targets.map((w) => w.y))
+      const target = {
+        x: left,
+        y: top,
+        width: Math.max(...targets.map((w) => w.x + w.width)) - left,
+        height: Math.max(...targets.map((w) => w.y + w.height)) - top,
+      }
 
       const PADDING = 120
       const availableWidth = Math.max(100, scrollport.clientWidth - PADDING)
@@ -145,10 +154,12 @@ export function useCanvasViewport({
         actions.setZoom(targetZoom)
       } else {
         scrollToAnchor(scrollport, canvas, anchor, zoom)
-        window.requestAnimationFrame(() => {
-          scrollToAnchor(scrollport, canvas, anchor, zoom)
-        })
       }
+      // Settle after the new zoom is laid out and after the centering of a screen that just opened
+      // (e.g. a widget opened from "Where used"), which would otherwise move the widget off-centre.
+      window.requestAnimationFrame(() =>
+        window.requestAnimationFrame(() => scrollToAnchor(scrollport, canvas, anchor, targetZoom)),
+      )
     },
     [actions, canvasRef, scrollportRef, widgets, zoom],
   )
@@ -157,7 +168,7 @@ export function useCanvasViewport({
   useEffect(() => {
     if (!zoomTarget || processedZoomTargetRef.current === zoomTarget.id) return
     processedZoomTargetRef.current = zoomTarget.id
-    zoomToWidget(zoomTarget.widgetId)
+    zoomToWidget(zoomTarget.widgetIds)
   }, [zoomTarget, zoomToWidget])
 
   // A screen opens fitted to the viewport (never above 100%) so its edges are not cut off.

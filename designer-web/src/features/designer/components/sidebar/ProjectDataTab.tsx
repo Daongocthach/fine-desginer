@@ -35,6 +35,7 @@ import { TagUsagesDialog } from '../TagUsagesDialog'
 import { TagDeleteDialog } from './TagDeleteDialog'
 import { TagListRow, TAG_ROW_GRID } from './TagListRow'
 import { TagRowMenu } from './TagRowMenu'
+import { useShowTagUsagesOnCanvas } from '../../hooks/useShowTagUsagesOnCanvas'
 
 export interface ProjectDataTabProps {
   projectId: string
@@ -92,6 +93,7 @@ export function ProjectDataTab({
   const [renamingTag, setRenamingTag] = useState<TableTagItem | null>(null)
   const [monitoringTag, setMonitoringTag] = useState<TableTagItem | null>(null)
   const [usagesTagId, setUsagesTagId] = useState<string>()
+  const showUsagesOnCanvas = useShowTagUsagesOnCanvas({ projectId, screenId, onShowDetails: setUsagesTagId })
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
 
   // Internal variables are tags of the project's INTERNAL connection, listed here as their own group.
@@ -393,7 +395,8 @@ export function ProjectDataTab({
                         canEdit={canEdit}
                         showUsages={!onPickTag}
                         onMonitor={() => setMonitoringTag(tag)}
-                        onShowUsages={() => setUsagesTagId(tag.id)}
+                        onWhereUsed={() => void showUsagesOnCanvas(tag.id)}
+                        onReplaceTag={() => setUsagesTagId(tag.id)}
                         onCopySnippet={() => void copySetVar(tag.name)}
                         onEdit={() => (variable ? setVariableForm({ variable }) : setRenamingTag(tag))}
                         onDelete={() => setDeletingTag(tag)}

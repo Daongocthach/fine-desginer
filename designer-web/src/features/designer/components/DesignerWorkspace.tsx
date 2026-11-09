@@ -174,12 +174,26 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const primarySelectedId = useDesignerStore(selectPrimarySelectedId)
   const projectId = screen?.projectId
   const [openCodeAssetId, setOpenCodeAssetId] = useState<string>()
-  // `?select=<widgetId>` (e.g. a code usage opened from the Code tab) selects that widget once loaded.
+  const [zoomTarget, setZoomTarget] = useState<{ id: number; widgetIds: readonly string[] } | null>(null)
+  const zoomTargetIdRef = useRef(0)
+
+  /** Zooms the canvas so that the widget(s) fit in view, centred. */
+  const handleZoomToWidget = useCallback((widgetIds: string | readonly string[]) => {
+    zoomTargetIdRef.current += 1
+    setZoomTarget({ id: zoomTargetIdRef.current, widgetIds: typeof widgetIds === 'string' ? [widgetIds] : widgetIds })
+  }, [])
+
+  // `?select=<widgetId>[,<widgetId>...]` (e.g. a code usage or "where used" of a tag) selects those widgets once loaded.
   const [searchParams, setSearchParams] = useSearchParams()
   const selectRequest = searchParams.get('select')
   useEffect(() => {
     if (!selectRequest || !widgetCount) return
-    if (store.getState().widgets.some((widget) => widget.id === selectRequest)) actions.select([selectRequest])
+    const widgetIds = new Set(store.getState().widgets.map((widget) => widget.id))
+    const existing = selectRequest.split(',').filter((id) => widgetIds.has(id))
+    if (existing.length) {
+      actions.select(existing)
+      handleZoomToWidget(existing)
+    }
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current)
@@ -188,7 +202,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
       },
       { replace: true },
     )
-  }, [actions, selectRequest, setSearchParams, store, widgetCount])
+  }, [actions, handleZoomToWidget, selectRequest, setSearchParams, store, widgetCount])
   const showGrid = useDesignerPreferences((prefs) => prefs.showGrid)
   const gridColor = useDesignerPreferences((prefs) => prefs.gridColor)
   const leftSidebarOpen = useDesignerPreferences((prefs) => prefs.leftSidebarOpen)
@@ -260,14 +274,6 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     handledPaletteDropRef.current = palettePointerDrop.id
     if (phoneLayout) setPreference('leftSidebarOpen', false)
   }, [palettePointerDrop, phoneLayout, setPreference])
-  const [zoomTarget, setZoomTarget] = useState<{ id: number; widgetId: string } | null>(null)
-  const zoomTargetIdRef = useRef(0)
-
-  const handleZoomToWidget = useCallback((widgetId: string) => {
-    zoomTargetIdRef.current += 1
-    setZoomTarget({ id: zoomTargetIdRef.current, widgetId })
-  }, [])
-
   const onlineUsers = useProjectPresence(projectId, currentUser)
   const collabPeers = useCollaborationStore(selectCollaborationPeers)
 

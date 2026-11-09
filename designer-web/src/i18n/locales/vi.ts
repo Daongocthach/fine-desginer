@@ -3310,6 +3310,10 @@ export const vi = {
       replaceProjectGo: 'Đồng ý, thay tất cả',
       open: 'Tra cứu biến',
       whereUsed: 'Nơi dùng',
+      replaceMenu: 'Đổi biến…',
+      notUsed: 'Biến này chưa được dùng ở đâu',
+      pointed: 'Đang trỏ {{count}} widget · dùng ở {{screens}} màn hình',
+      details: 'Xem chi tiết',
       title: 'Tra cứu biến',
       description: 'Biến được dùng ở đâu trong dự án, liên kết hỏng và biến chưa dùng.',
       views: {

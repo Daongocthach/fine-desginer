@@ -3268,6 +3268,10 @@ export const zh: TranslationResource = {
       replaceProjectGo: '确定，全部替换',
       open: '变量交叉引用',
       whereUsed: '引用位置',
+      replaceMenu: '替换变量…',
+      notUsed: '该变量未被使用',
+      pointed: '已定位 {{count}} 个控件 · 用于 {{screens}} 个画面',
+      details: '查看详情',
       title: '变量交叉引用',
       description: '变量在项目中的使用位置、失效引用和未使用的变量。',
       views: {

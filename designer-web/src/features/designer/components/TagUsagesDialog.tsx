@@ -70,12 +70,8 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
 
   const openUsage = (usage: TagUsage) => {
     if (!usage.screenId) return
-    if (usage.screenId === screenId && usage.widgetId) {
-      actions.select([usage.widgetId])
-      onOpenChange(false)
-      return
-    }
     onOpenChange(false)
+    // `?select=` selects the widget and brings it into view on the canvas (also on the open screen).
     navigate(
       `${paths.designer(usage.screenId)}${usage.widgetId ? `?select=${encodeURIComponent(usage.widgetId)}` : ''}`,
     )

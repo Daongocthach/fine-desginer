@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { BellRing, Copy, Workflow, Pencil, Trash2 } from 'lucide-react'
+import { ArrowRightLeft, BellRing, Copy, Workflow, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Separator } from '@/common/components/ui/separator'
 export interface TagRowMenuProps {
@@ -9,7 +9,10 @@ export interface TagRowMenuProps {
   /** Hidden while picking: the usages dialog picks tags through the tag manager itself. */
   showUsages: boolean
   onMonitor: () => void
-  onShowUsages: () => void
+  /** Points the canvas at the widgets using the tag. */
+  onWhereUsed: () => void
+  /** Opens the tag cross-reference dialog (replace tag). */
+  onReplaceTag: () => void
   onCopySnippet: () => void
   onEdit: () => void
   onDelete: () => void
@@ -22,7 +25,8 @@ export function TagRowMenu({
   canEdit,
   showUsages,
   onMonitor,
-  onShowUsages,
+  onWhereUsed,
+  onReplaceTag,
   onCopySnippet,
   onEdit,
   onDelete,
@@ -46,10 +50,21 @@ export function TagRowMenu({
           variant="ghost"
           size="xs"
           className="w-full justify-start [&_svg]:size-3.5 [&_svg]:text-muted-foreground"
-          onClick={onShowUsages}
+          onClick={onWhereUsed}
         >
           <Workflow aria-hidden="true" />
           {t('designer.tagUsages.whereUsed')}
+        </Button>
+      )}
+      {showUsages && (
+        <Button
+          variant="ghost"
+          size="xs"
+          className="w-full justify-start [&_svg]:size-3.5 [&_svg]:text-muted-foreground"
+          onClick={onReplaceTag}
+        >
+          <ArrowRightLeft aria-hidden="true" />
+          {t('designer.tagUsages.replaceMenu')}
         </Button>
       )}
       {(isVariable || canEdit) && <Separator className="my-1" />}

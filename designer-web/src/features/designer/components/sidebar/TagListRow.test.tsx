@@ -41,7 +41,8 @@ describe('TagListRow', () => {
             canEdit
             showUsages
             onMonitor={onMonitor}
-            onShowUsages={() => {}}
+            onWhereUsed={() => {}}
+            onReplaceTag={() => {}}
             onCopySnippet={() => {}}
             onEdit={() => {}}
             onDelete={() => {}}
@@ -56,6 +57,41 @@ describe('TagListRow', () => {
     expect(action).toHaveClass('w-full', 'justify-start')
     await user.click(action)
     expect(onMonitor).toHaveBeenCalledOnce()
+  })
+
+  it('opens the replace-tag dialog from its own menu item', async () => {
+    const user = userEvent.setup()
+    const onWhereUsed = vi.fn()
+    const onReplaceTag = vi.fn()
+    renderWithProviders(
+      <TagListRow
+        tag={tag}
+        isLast={false}
+        picking={false}
+        onDragStart={() => {}}
+        actions={null}
+        tooltipActions={
+          <TagRowMenu
+            name={tag.name}
+            isVariable={false}
+            canEdit={false}
+            showUsages
+            onMonitor={() => {}}
+            onWhereUsed={onWhereUsed}
+            onReplaceTag={onReplaceTag}
+            onCopySnippet={() => {}}
+            onEdit={() => {}}
+            onDelete={() => {}}
+          />
+        }
+      />,
+    )
+    await user.hover(document.querySelector<HTMLElement>('[data-tag-row="t1"]')!)
+    await user.click(await screen.findByRole('button', { name: 'Đổi biến…' }))
+    expect(onReplaceTag).toHaveBeenCalledOnce()
+    expect(onWhereUsed).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Nơi dùng' }))
+    expect(onWhereUsed).toHaveBeenCalledOnce()
   })
 
   it('colours true green, numbers in the foreground and null muted', () => {
