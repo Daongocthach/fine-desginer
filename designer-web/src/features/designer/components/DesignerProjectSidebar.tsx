@@ -252,7 +252,10 @@ export function DesignerProjectSidebar({
                 canManage={project?.accessPermission === 'ADMIN'}
               />
             ) : tab === 'restApi' ? (
-              <RestApiSidebarPanel projectId={projectId} canEdit={project?.accessPermission !== 'VIEW'} />
+              <RestApiSidebarPanel
+                projectId={projectId}
+                canEdit={Boolean(project && project.accessPermission !== 'VIEW')}
+              />
             ) : tab === 'tags' || tab === 'data' ? (
               <ProjectDataTab projectId={projectId} canEdit={Boolean(project && project.accessPermission !== 'VIEW')} />
             ) : tab === 'code' ? (

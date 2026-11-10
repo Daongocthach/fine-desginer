@@ -23,6 +23,23 @@ Không thêm bảng/migration. Mỗi request đã lưu = một datasource `type 
 - **Tên HTTP_API là duy nhất trong dự án** (vì script gọi theo tên). Tạo/sửa trùng tên một HTTP_API khác của cùng dự án → `409 Conflict`, message `HTTP API "<name>" already exists`.
 - Tên hàm khuyến nghị dạng định danh (`get_products`), nhưng server không ép.
 
+## Kiểu body (raw / form-data / x-www-form-urlencoded)
+
+Thêm vào `config` của HTTP_API, **tương thích ngược** (datasource cũ không có hai field này = raw):
+
+| Field | Kiểu | Ghi chú |
+| --- | --- | --- |
+| `bodyType` | `'raw' \| 'form-data' \| 'urlencoded'`, mặc định `'raw'` | `'none'` không lưu: body rỗng = `null` |
+| `body` | string \| null | chỉ dùng khi `raw` (JSON/text) |
+| `formFields` | `{ key: string; value: string; enabled: boolean }[]`, ≤ 100 dòng | chỉ dùng khi `form-data` hoặc `urlencoded` |
+
+- `form-data`: text fields, gửi `multipart/form-data` (Node `FormData`; **không** đặt `Content-Type` thủ công — boundary do fetch sinh; nếu người dùng đặt `Content-Type` trong headers thì bỏ header đó khi gửi). Không hỗ trợ upload file.
+- `urlencoded`: `application/x-www-form-urlencoded` qua `URLSearchParams`; nếu chưa có `Content-Type` thì tự đặt.
+- Dòng `enabled: false` bỏ qua. `key` rỗng (sau trim) bị bỏ qua. Key/value có thể chứa `{{tên}}` (thay như URL, không encode thêm khi là form-urlencoded vì `URLSearchParams` tự encode; với form-data giá trị thô).
+- Với `raw`: giữ nguyên hành vi hiện tại (kể cả tự thêm `Content-Type: application/json` khi body là JSON).
+- GET vẫn không gửi body (kể cả form). Tag driver chỉ GET/POST như cũ.
+- Web: Body tab có select kiểu body; `raw` dùng textarea, hai kiểu form dùng bảng key/value (`RestKeyValueTable`). Lưu/Gửi map đúng `bodyType`, `body`, `formFields`.
+
 ## Biến `{{tên}}`
 
 Tên biến: `[A-Za-z_][A-Za-z0-9_]*`, cho phép khoảng trắng trong ngoặc (`{{ id }}`).
@@ -49,6 +66,7 @@ type HttpApiSendResult =
 
 - Giới hạn như cũ: timeout 10 s, response ≤ 2 MB (quá → `success:false`, `response too large`), chỉ http/https, `redirect: 'follow'`.
 - `json` có khi body parse được JSON (bỏ qua content-type). Body rỗng → `body: ''`, không có `json`.
+- Như Postman: body parse được JSON mà chưa có header `Content-Type` → tự gửi `Content-Type: application/json` (`withJsonContentType`).
 - `success:true` nghĩa là **có response HTTP** (kể cả 404/500). `success:false` là lỗi mạng/timeout/URL.
 
 ## Endpoint

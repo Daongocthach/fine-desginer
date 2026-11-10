@@ -33,7 +33,7 @@ describe('DesignerMobileTabBar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Khác' }))
     const items = screen.getAllByRole('menuitem')
     // Screens, widgets and templates have tabs of their own.
-    expect(items).toHaveLength(8)
+    expect(items).toHaveLength(9)
     await userEvent.click(items[0])
     expect(onSelectMore).toHaveBeenCalledWith('communication')
   })

@@ -1,7 +1,10 @@
 import type { Datasource } from '@/features/datasources/types'
-import type { HttpApiMethod } from '@/features/datasources/services/http-api.service'
+import type { HttpApiBodyType, HttpApiFormField, HttpApiMethod } from '@/features/datasources/services/http-api.service'
 
 export type RestMethod = HttpApiMethod
+
+/** `none` is the editor's choice only: it is saved as `raw` with a null body. */
+export type RestBodyType = 'none' | HttpApiBodyType
 
 /** One line of the Params or Headers table. Disabled lines stay in the table but not in the URL or request. */
 export interface RestRow {
@@ -19,7 +22,10 @@ export interface RestDraft {
   url: string
   params: RestRow[]
   headers: RestRow[]
+  bodyType: RestBodyType
   body: string
+  /** Lines of a `form-data` or `urlencoded` body. */
+  formFields: RestRow[]
   vars: Record<string, string>
 }
 
@@ -31,6 +37,9 @@ export interface SendHttpApiPayload {
   method: RestMethod
   headers: Record<string, string>
   body: string | null
+  bodyType: HttpApiBodyType
+  /** Only with `form-data` or `urlencoded`: enabled lines with a key. */
+  formFields?: HttpApiFormField[]
   vars?: Record<string, RestVarValue>
 }
 

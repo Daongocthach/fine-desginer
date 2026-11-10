@@ -285,9 +285,6 @@ export function ProjectDataTab({
       </div>
 
       {onPickTag && <DatabaseQueryTagList projectId={projectId} canEdit={canEdit} onPickTag={onPickTag} />}
-      {onPickTag && (
-        <DatabaseQueryTagList type="HTTP_API" projectId={projectId} canEdit={canEdit} onPickTag={onPickTag} />
-      )}
       {/* Virtual group and tag rows */}
       <div
         ref={setScrollContainer}

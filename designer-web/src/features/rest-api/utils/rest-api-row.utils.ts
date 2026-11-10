@@ -1,3 +1,4 @@
+import type { HttpApiFormField } from '@/features/datasources/services/http-api.service'
 import type { RestRow } from '../types/rest-api.types'
 
 let rowSeq = 0
@@ -18,6 +19,28 @@ export function enabledRecord(rows: readonly RestRow[]): Record<string, string> 
   return Object.fromEntries(
     rows.filter((row) => row.enabled && row.key.trim()).map((row) => [row.key.trim(), row.value.trim()]),
   )
+}
+
+/** Lines of a stored `formFields` list; a line without `enabled` counts as on. */
+export function rowsFromFormFields(value: unknown): RestRow[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object') return []
+    const field = item as Record<string, unknown>
+    return [createRestRow(String(field.key ?? ''), String(field.value ?? ''), field.enabled !== false)]
+  })
+}
+
+/** Lines as saved: blank keys dropped, keys trimmed, the enabled flag kept so the table reads back the same. */
+export function formFieldsOf(rows: readonly RestRow[]): HttpApiFormField[] {
+  return rows
+    .filter((row) => row.key.trim())
+    .map((row) => ({ key: row.key.trim(), value: row.value, enabled: row.enabled }))
+}
+
+/** The fields a form body sends: enabled lines with a key. */
+export function sentFormFields(rows: readonly RestRow[]): HttpApiFormField[] {
+  return formFieldsOf(rows).filter((field) => field.enabled)
 }
 
 export function updateRestRow(rows: readonly RestRow[], id: string, patch: Partial<Omit<RestRow, 'id'>>): RestRow[] {

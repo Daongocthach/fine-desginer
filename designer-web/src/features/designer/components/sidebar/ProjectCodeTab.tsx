@@ -17,7 +17,6 @@ import type { CodeAsset, CodeUsage } from '@/features/project-code/types'
 import { preloadCodeEditor } from '@/features/project-code/utils/code-editor-loader.utils'
 import { CodeEditorDialog } from '@/features/project-code/components/CodeEditorDialog'
 import { StartupScriptCard } from '@/features/project-code/components/StartupScriptCard'
-import { DatabaseQueryTagList } from '@/features/datasources/components/DatabaseQueryTagList'
 import { buildScriptTree, type ScriptFileInfo, type ScriptFolder } from '@/features/project-code/utils/code-tree.utils'
 
 /**
@@ -124,14 +123,6 @@ export function ProjectCodeTab({
           {query.data && !hasScripts && <p className="text-xs text-muted-foreground">{t('designer.codeTab.empty')}</p>}
           <FolderView folder={tree} depth={0} onOpen={open} onOpenUsage={openUsage} />
         </section>
-        {/* HTTP APIs scripts call with `ctx.api(name)`; same list as the Database tab. */}
-        <DatabaseQueryTagList
-          type="HTTP_API"
-          projectId={projectId}
-          canEdit={canEdit}
-          className="border-t border-b-0 px-0 pt-3"
-          listClassName=""
-        />
         {legacyHtml.length > 0 && (
           <details className="rounded-lg border border-border/70 p-2 text-xs">
             <summary className="cursor-pointer font-semibold">

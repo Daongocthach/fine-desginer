@@ -20,9 +20,12 @@ function decodePart(text: string): string {
   }
 }
 
-/** Encodes a query part but keeps `{{` and `}}` readable, so variables stay visible in the URL. */
+/** Encodes a query part, but leaves each `{{variable}}` token as typed so variables stay visible in the URL. */
 function encodePart(text: string): string {
-  return encodeURIComponent(text).replace(/%7B%7B/gi, '{{').replace(/%7D%7D/gi, '}}')
+  return text
+    .split(/(\{\{[^{}]*\}\})/)
+    .map((piece, index) => (index % 2 === 1 ? piece : encodeURIComponent(piece)))
+    .join('')
 }
 
 /**

@@ -34,12 +34,12 @@ export function HttpApiTagDialog({
   const message = model.restOnly
     ? t('httpApiTags.restOnly')
     : model.error
-    ? getErrorMessage(model.error, t('queryTags.failed'))
-    : result && !result.success
-      ? (result.message ?? t('queryTags.failed'))
-      : result?.truncated
-        ? t('queryTags.truncated')
-        : undefined
+      ? getErrorMessage(model.error, t('queryTags.failed'))
+      : result && !result.success
+        ? (result.message ?? t('queryTags.failed'))
+        : result?.truncated
+          ? t('queryTags.truncated')
+          : undefined
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
