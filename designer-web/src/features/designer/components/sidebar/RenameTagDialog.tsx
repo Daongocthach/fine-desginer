@@ -3,14 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
 import { TAG_NAME_MAX_LENGTH } from '@/features/datasources/utils/opc-ua.utils'
@@ -33,7 +26,7 @@ interface RenameTagDialogProps {
 export function RenameTagDialog({ projectId, tag, onClose }: RenameTagDialogProps) {
   return (
     <Dialog open={Boolean(tag)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" aria-describedby={undefined}>
         {tag && <RenameTagForm key={tag.id} projectId={projectId} tag={tag} onClose={onClose} />}
       </DialogContent>
     </Dialog>
@@ -73,7 +66,6 @@ function RenameTagForm({ projectId, tag, onClose }: { projectId: string; tag: Re
     <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
       <DialogHeader>
         <DialogTitle>{t('designer.dataTab.renameDialog.title')}</DialogTitle>
-        <DialogDescription className="sr-only">{t('designer.dataTab.renameDialog.description')}</DialogDescription>
       </DialogHeader>
 
       <FormErrorAlert message={errors.root?.server?.message} className="p-2.5 text-xs" />

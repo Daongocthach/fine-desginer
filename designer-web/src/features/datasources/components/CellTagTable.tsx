@@ -44,7 +44,10 @@ export function CellTagTable({
           <TableHeader className="sticky top-0 z-10 bg-popover">
             <TableRow>
               {result.columns.map((column) => (
-                <TableHead key={column.key} className={column.type === 'number' ? 'pr-12 text-right' : ''}>
+                <TableHead
+                  key={column.key}
+                  className={column.type === 'number' ? 'h-9 pl-3 pr-12 text-right' : 'h-9 px-3'}
+                >
                   {column.name ?? column.key}
                 </TableHead>
               ))}
@@ -66,7 +69,7 @@ export function CellTagTable({
                       ? index === 0
                       : result.columns.some((item) => item.key === model.keyColumn))
                   return (
-                    <TableCell key={column.key} className="group/cell relative pr-12 tabular-nums">
+                    <TableCell key={column.key} className="group/cell relative py-2 pl-3 pr-12 tabular-nums">
                       <div className={column.type === 'number' ? 'text-right' : ''}>
                         {String(row[column.key] ?? '')}
                       </div>

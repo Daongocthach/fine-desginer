@@ -110,6 +110,7 @@ describe('DatabaseQueryTagDialog', () => {
     expect(await screen.findByText('812')).toBeInTheDocument()
     expect(executeDatabaseQuery).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('button', { name: /Gắn tag/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cài đặt' }))
     fireEvent.click(screen.getByRole('button', { name: 'Xóa' }))
     expect(deleteDatasource).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByRole('button', { name: 'Xóa', hidden: false }))
@@ -118,6 +119,7 @@ describe('DatabaseQueryTagDialog', () => {
   })
   it('saves the poll interval typed by the user', async () => {
     renderWithProviders(<DatabaseQueryTagDialog projectId="p" datasource={datasource} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Cài đặt' }))
     const interval = screen.getByLabelText('Chu kỳ (ms)')
     expect(interval).toHaveValue(5000)
     expect(await screen.findByText('812')).toBeInTheDocument()
@@ -134,6 +136,7 @@ describe('DatabaseQueryTagDialog', () => {
     renderWithProviders(
       <DatabaseQueryTagDialog projectId="p" datasource={null} onPickTag={vi.fn()} onClose={vi.fn()} />,
     )
+    fireEvent.click(screen.getByRole('button', { name: 'Cài đặt' }))
     expect(await screen.findByText('MES')).toBeInTheDocument()
   })
 })

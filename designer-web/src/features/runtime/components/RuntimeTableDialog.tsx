@@ -13,14 +13,7 @@ import {
 } from '@/common/components/ui/alert-dialog'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogBar, DialogContent, DialogFooter } from '@/common/components/ui/dialog'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import {
   Table,
@@ -106,46 +99,39 @@ export function RuntimeTableDialog({
   return (
     <>
       <Dialog open={Boolean(tableName)} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="flex max-h-[85vh] max-w-4xl flex-col gap-3">
-          <DialogHeader>
-            <DialogTitle>{t('runtime.database.tableDialogTitle', { name: tableName ?? '' })}</DialogTitle>
-            <DialogDescription>{t('runtime.database.tableDialogDescription')}</DialogDescription>
-          </DialogHeader>
+        <DialogContent
+          showCloseButton={false}
+          aria-describedby={undefined}
+          className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 p-0"
+        >
+          <DialogBar
+            title={t('runtime.database.tableDialogTitle', { name: tableName ?? '' })}
+            onClose={onClose}
+            actions={
+              isEditable ? (
+                <>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setShowAddColumn(true)}>
+                    <Plus className="size-3.5" />
+                    {t('runtime.database.addColumn')}
+                  </Button>
+                  <Button type="button" size="sm" onClick={() => setEditingRow({ rowId: null })}>
+                    <Plus className="size-3.5" />
+                    {t('runtime.database.addRow')}
+                  </Button>
+                </>
+              ) : undefined
+            }
+          />
 
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              {data?.editable === false && (
-                <Badge variant="outline" className="text-2xs text-muted-foreground font-normal">
-                  {t('runtime.database.readOnlyTable')}
-                </Badge>
-              )}
+          {data?.editable === false && (
+            <div className="flex h-12 shrink-0 items-center border-b border-border px-4">
+              <Badge variant="outline" className="text-2xs font-normal text-muted-foreground">
+                {t('runtime.database.readOnlyTable')}
+              </Badge>
             </div>
-            {isEditable && (
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 gap-1 px-2.5 text-xs"
-                  onClick={() => setShowAddColumn(true)}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  {t('runtime.database.addColumn')}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-7 gap-1 px-2.5 text-xs"
-                  onClick={() => setEditingRow({ rowId: null })}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  {t('runtime.database.addRow')}
-                </Button>
-              </div>
-            )}
-          </div>
+          )}
 
-          <div className="min-h-0 flex-1 overflow-auto rounded-md border border-border">
+          <div className="min-h-0 flex-1 overflow-auto">
             {isPending ? (
               <p role="status" className="p-4 text-center text-sm text-muted-foreground">
                 {t('runtime.database.loading')}
@@ -227,7 +213,7 @@ export function RuntimeTableDialog({
             )}
           </div>
 
-          <DialogFooter className="flex items-center justify-between gap-2 border-t border-border pt-2 sm:justify-between">
+          <DialogFooter className="flex h-12 shrink-0 items-center justify-between gap-2 border-t border-border px-4 pt-0 sm:justify-between">
             <span className="text-xs text-muted-foreground">
               {data ? t('runtime.database.totalRows', { count: data.total }) : ''}
             </span>

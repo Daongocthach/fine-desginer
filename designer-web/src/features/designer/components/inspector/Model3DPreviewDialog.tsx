@@ -3,14 +3,7 @@ import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Spinner } from '@/common/components/ui/spinner'
 import type { Model3DPart } from '@/features/widgets/types'
 import { model3DSettings, modelFormatOf } from '@/features/widgets/utils/model-3d.utils'
@@ -46,10 +39,9 @@ export function Model3DPreviewDialog({ preview, onCancel, onConfirm }: Model3DPr
 
   return (
     <Dialog open={Boolean(preview)} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent aria-describedby={undefined} className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t('designer.model3d.previewTitle')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('designer.model3d.previewHint')}</DialogDescription>
         </DialogHeader>
         <div className="h-[min(60vh,480px)] overflow-hidden rounded-lg border border-border bg-muted/30">
           {preview && (

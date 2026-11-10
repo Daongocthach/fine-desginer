@@ -5,14 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { FormErrorAlert, FormSelect, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
 import { getErrorMessage } from '@/services/api'
@@ -139,7 +132,7 @@ function ConnectionForm({
   })
 
   return (
-    <DialogContent className="max-h-[92dvh] w-[500px] max-w-[calc(100vw-1.5rem)] overflow-y-auto p-5 sm:p-6">
+    <DialogContent className="max-h-[92dvh] w-[500px] max-w-[calc(100vw-1.5rem)] overflow-y-auto" aria-describedby={undefined}>
       <form onSubmit={(event) => void onSubmit(event)} noValidate>
         <DialogHeader>
           <DialogTitle>
@@ -147,10 +140,9 @@ function ConnectionForm({
               ? t('connections.form.editTitle', { protocol: protocolInfo.label })
               : t('connections.form.createTitle', { protocol: protocolInfo.label })}
           </DialogTitle>
-          <DialogDescription className="sr-only">{t('connections.form.description')}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-5">
+        <div className="space-y-4 py-4">
           {/* The title already names a fixed protocol; the picker only shows when it can change. */}
           {protocolSelectable && !editing && (
             <FormSelect

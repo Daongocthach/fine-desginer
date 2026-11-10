@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ColorInput } from '@/common/components/ui/color-input'
-import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { DialogBar, DialogContent } from '@/common/components/ui/dialog'
 import {
   PIPE_DEFAULTS,
   PIPE_FLOW_ANIMATIONS,
@@ -52,7 +52,7 @@ function previewFrame(size: { width: number; height: number }) {
  * (3D/flat, flow effect, colors) applied to the inserted pipe. Everything stays editable
  * in the inspector afterwards.
  */
-export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial }: PipePickerBodyProps) {
+export function PipePickerBody({ onOpenChange, onSelect, current, initial }: PipePickerBodyProps) {
   const { t } = useTranslation()
   const [render, setRender] = useState<PipeRenderStyle>(initial?.pipeRender ?? PIPE_DEFAULTS.render)
   const [animation, setAnimation] = useState<PipeFlowAnimation>(initial?.flowAnimation ?? PIPE_DEFAULTS.animation)
@@ -83,17 +83,12 @@ export function PipePickerBody({ onOpenChange, onSelect, mode, current, initial 
   )
 
   return (
-    <DialogContent className="flex h-[88vh] max-h-[820px] w-[min(1140px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:rounded-xl">
-      <DialogHeader className="border-b border-border/80 bg-muted/20 px-6 py-4">
-        <DialogTitle className="text-base font-semibold text-foreground">
-          {t('designer.palette.iconDialog.pipeTitle')}
-        </DialogTitle>
-        <DialogDescription className="sr-only">
-          {mode === 'replace'
-            ? t('designer.palette.iconDialog.replaceDescription')
-            : t('designer.palette.iconDialog.pipeDescription')}
-        </DialogDescription>
-      </DialogHeader>
+    <DialogContent
+      showCloseButton={false}
+      aria-describedby={undefined}
+      className="flex h-[88vh] max-h-[820px] w-[min(1140px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:rounded-xl"
+    >
+      <DialogBar title={t('designer.palette.iconDialog.pipeTitle')} onClose={() => onOpenChange(false)} />
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
         <aside className="w-full shrink-0 space-y-4 overflow-y-auto border-b border-border/80 bg-muted/30 p-4 md:w-72 md:border-r md:border-b-0">

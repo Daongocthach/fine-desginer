@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { Dialog, DialogBar, DialogContent } from '@/common/components/ui/dialog'
 import { Textarea } from '@/common/components/ui/textarea'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { useExecuteDatabaseQuery } from '../hooks'
@@ -49,6 +49,11 @@ export function DatabaseTableQueryDialog({
         : result.detail || result.message || t('databaseConnections.schema.queryFailed')
       : null
 
+  const runQuery = () => {
+    query.reset()
+    mutate({ connectionId, payload: { query: sql.trim(), maxRows: limit } })
+  }
+
   return (
     <Dialog
       open
@@ -56,80 +61,82 @@ export function DatabaseTableQueryDialog({
         if (!open) onClose()
       }}
     >
-      <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-5xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t('databaseConnections.schema.queryTitle', { table: schemaTableKey(table) })}</DialogTitle>
-          <DialogDescription>{t('databaseConnections.schema.queryHint', { count: limit })}</DialogDescription>
-        </DialogHeader>
-        <Textarea
-          label="SQL"
-          value={sql}
-          onChange={(event) => setSql(event.target.value)}
-          className="min-h-28 font-mono text-xs"
-          disabled={query.isPending}
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 border-0 p-0"
+      >
+        <DialogBar
+          title={t('databaseConnections.schema.queryTitle', { table: schemaTableKey(table) })}
+          onClose={onClose}
+          actions={
+            <Button size="sm" disabled={query.isPending || !sql.trim()} onClick={runQuery}>
+              {t(query.isPending ? 'databaseConnections.schema.queryRunning' : 'databaseConnections.schema.runQuery')}
+            </Button>
+          }
         />
-        <Button
-          className="justify-self-start"
-          disabled={query.isPending || !sql.trim()}
-          onClick={() => {
-            query.reset()
-            mutate({ connectionId, payload: { query: sql.trim(), maxRows: limit } })
-          }}
-        >
-          {t(query.isPending ? 'databaseConnections.schema.queryRunning' : 'databaseConnections.schema.runQuery')}
-        </Button>
-        {query.isPending && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {t('databaseConnections.schema.queryRunning')}
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {!query.isPending && result?.success && (
-          <>
-            <p role="status" className="text-sm text-muted-foreground">
-              {t('databaseConnections.schema.querySummary', { count: result.rowCount, duration: result.durationMs })}
+        <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+          <p className="text-xs text-muted-foreground">{t('databaseConnections.schema.queryHint', { count: limit })}</p>
+          <Textarea
+            label="SQL"
+            value={sql}
+            onChange={(event) => setSql(event.target.value)}
+            className="h-28 resize-none font-mono text-xs"
+            disabled={query.isPending}
+          />
+          {query.isPending && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {t('databaseConnections.schema.queryRunning')}
             </p>
-            {result.truncated && (
-              <p className="text-sm text-muted-foreground">{t('databaseConnections.schema.queryTruncated')}</p>
-            )}
-            {result.rows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t('databaseConnections.schema.queryEmpty')}</p>
-            ) : (
-              <Table wrapperClassName="max-h-[45dvh] rounded-lg border border-border">
-                <TableHeader className="sticky top-0 bg-muted">
-                  <TableRow>
-                    {result.columns.map((column) => (
-                      <TableHead key={column.key} className="whitespace-nowrap">
-                        {column.name}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {result.rows.map((row, index) => (
-                    <TableRow key={index}>
+          )}
+          {error && (
+            <p role="alert" className="text-xs text-destructive">
+              {error}
+            </p>
+          )}
+          {!query.isPending && result?.success && (
+            <>
+              <p role="status" className="text-xs text-muted-foreground">
+                {t('databaseConnections.schema.querySummary', { count: result.rowCount, duration: result.durationMs })}
+              </p>
+              {result.truncated && (
+                <p className="text-xs text-muted-foreground">{t('databaseConnections.schema.queryTruncated')}</p>
+              )}
+              {result.rows.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{t('databaseConnections.schema.queryEmpty')}</p>
+              ) : (
+                <Table wrapperClassName="min-h-0 flex-1 rounded-lg border border-border">
+                  <TableHeader className="sticky top-0 bg-muted">
+                    <TableRow>
                       {result.columns.map((column) => (
-                        <SimpleTooltip key={column.key} content={String(row[column.key] ?? 'NULL')}>
-                          <TableCell className="max-w-80 truncate whitespace-nowrap font-mono text-xs">
-                            {row[column.key] === null || row[column.key] === undefined ? (
-                              <span className="text-muted-foreground">NULL</span>
-                            ) : (
-                              String(row[column.key])
-                            )}
-                          </TableCell>
-                        </SimpleTooltip>
+                        <TableHead key={column.key} className="h-9 whitespace-nowrap px-3">
+                          {column.name}
+                        </TableHead>
                       ))}
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </>
-        )}
+                  </TableHeader>
+                  <TableBody>
+                    {result.rows.map((row, index) => (
+                      <TableRow key={index}>
+                        {result.columns.map((column) => (
+                          <SimpleTooltip key={column.key} content={String(row[column.key] ?? 'NULL')}>
+                            <TableCell className="max-w-80 truncate whitespace-nowrap px-3 py-2 font-mono text-xs">
+                              {row[column.key] === null || row[column.key] === undefined ? (
+                                <span className="text-muted-foreground">NULL</span>
+                              ) : (
+                                String(row[column.key])
+                              )}
+                            </TableCell>
+                          </SimpleTooltip>
+                        ))}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   )

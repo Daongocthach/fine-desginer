@@ -7,14 +7,13 @@ import { CodeEditorHeader } from './CodeEditorHeader'
 function setup(canEdit = true) {
   const callbacks = {
     onNameChange: vi.fn(),
-    onTestRunChange: vi.fn(),
     onWordWrapChange: vi.fn(),
     onMinimapChange: vi.fn(),
     onThemeChange: vi.fn(),
     onHelpChange: vi.fn(),
     onFullscreenChange: vi.fn(),
     onFormat: vi.fn(async () => {}),
-    onClose: vi.fn(),
+    onDelete: vi.fn(),
   }
   renderWithProviders(
     <CodeEditorHeader
@@ -24,8 +23,8 @@ function setup(canEdit = true) {
       pending={false}
       dirty={false}
       usages={[]}
-      canTest
-      showTestRun={false}
+      canDelete={canEdit}
+      confirmDelete={false}
       wordWrap
       showMinimap={false}
       editorTheme="light"
@@ -49,13 +48,12 @@ describe('CodeEditorHeader', () => {
     expect(callbacks.onWordWrapChange).toHaveBeenCalledWith(false)
   })
 
-  it('keeps test run and close accessible from the header', async () => {
+  it('moves deleting the saved file into the Actions menu', async () => {
     const callbacks = setup()
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { pressed: false }))
-    expect(callbacks.onTestRunChange).toHaveBeenCalledWith(true)
-    await user.click(screen.getByRole('button', { name: 'Đóng' }))
-    expect(callbacks.onClose).toHaveBeenCalledOnce()
+    await user.click(screen.getByRole('button', { name: 'Thao tác' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Xóa file' }))
+    expect(callbacks.onDelete).toHaveBeenCalledOnce()
   })
 
   it('disables name editing and formatting for read-only users', async () => {

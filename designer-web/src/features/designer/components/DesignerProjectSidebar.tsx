@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogTitle } from '@/common/components/ui/dialog'
 import { toast } from '@/common/components/ui/sonner'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -296,12 +296,10 @@ export function DesignerProjectSidebar({
       <Dialog open={localizationOpen} onOpenChange={setLocalizationDialogOpen}>
         <DialogContent
           showCloseButton={false}
+          aria-describedby={undefined}
           className="flex flex-col h-[min(820px,calc(100dvh-32px))] w-[min(1280px,calc(100vw-32px))] max-w-none gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-xl"
         >
           <DialogTitle className="sr-only">{t('designer.sidebar.localizationDialogTitle')}</DialogTitle>
-          <DialogDescription className="sr-only">
-            {t('designer.sidebar.localizationDialogDescription')}
-          </DialogDescription>
           <ProjectLocalizationPanel
             projectId={projectId}
             canEdit={project?.accessPermission !== 'VIEW' && !localizationWriteDisabled}

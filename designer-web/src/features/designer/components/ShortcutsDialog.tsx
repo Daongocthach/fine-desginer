@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Kbd } from '@/common/components/ui/kbd'
 import { formatShortcut, type ShortcutToken } from '../utils/shortcut.utils'
 
@@ -108,10 +108,12 @@ export function ShortcutsDialog({ open, onOpenChange }: ShortcutsDialogProps) {
   const { t } = useTranslation()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[min(720px,calc(100dvh-32px))] w-[min(760px,calc(100vw-32px))] max-w-none overflow-y-auto">
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-[min(720px,calc(100dvh-32px))] w-[min(760px,calc(100vw-32px))] max-w-none overflow-y-auto"
+      >
         <DialogHeader>
           <DialogTitle>{t('designer.shortcuts.title')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('designer.shortcuts.description')}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-5 sm:grid-cols-2">
           {SHORTCUT_GROUPS.map((group) => (

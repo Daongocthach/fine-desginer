@@ -38,7 +38,7 @@ export function TagMultiSelectDialog<T extends MultiSelectTag>({
 }: TagMultiSelectDialogProps<T>) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] max-w-xl flex-col gap-3">
+      <DialogContent className="flex max-h-[85dvh] max-w-lg flex-col gap-3">
         {/* Remounted on every open: the selection starts empty. */}
         {open && <TagMultiSelectBody {...props} onClose={() => onOpenChange(false)} />}
       </DialogContent>
@@ -99,7 +99,7 @@ function TagMultiSelectBody<T extends MultiSelectTag>({
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="text-base">{title}</DialogTitle>
+        <DialogTitle>{title}</DialogTitle>
         {description && <DialogDescription className="sr-only">{description}</DialogDescription>}
       </DialogHeader>
       <Input

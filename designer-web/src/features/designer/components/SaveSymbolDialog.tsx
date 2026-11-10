@@ -1,14 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { FormErrorAlert } from '@/common/components/form/FormErrorAlert'
 import { Input } from '@/common/components/ui/input'
 import { Textarea } from '@/common/components/ui/textarea'
@@ -69,13 +62,12 @@ export function SaveSymbolDialog({ open, onOpenChange, projectId }: SaveSymbolDi
         onOpenChange(next)
       }}
     >
-      <DialogContent className="w-[min(480px,calc(100vw-32px))]">
+      <DialogContent aria-describedby={undefined} className="w-[min(480px,calc(100vw-32px))]">
         <DialogHeader>
           <DialogTitle>{t('designer.symbols.saveTitle')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('designer.symbols.saveDescription')}</DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-3"
+          className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault()
             submit()

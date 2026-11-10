@@ -1,22 +1,20 @@
 import { useDeferredValue, useMemo, useState, type UIEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
-import { ImageOff, RotateCcw, Search, X } from 'lucide-react'
-import { Slider } from '@/common/components/ui/slider'
+import { Search, Settings2, X } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
-import { ColorInput } from '@/common/components/ui/color-input'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { DialogBar, Dialog, DialogContent } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
-import { Label } from '@/common/components/ui/label'
-import { Switch } from '@/common/components/ui/switch'
+import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
 import { Toggle } from '@/common/components/ui/toggle'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { SCADA_SYMBOL_CATEGORIES, SCADA_SYMBOLS } from '@/features/widgets/constants/scada-symbols.constants'
-import { scadaSymbolUrl, type IconSet } from '@/features/widgets/utils/scada-symbols.utils'
+import { type IconSet } from '@/features/widgets/utils/scada-symbols.utils'
 import { cn } from '@/utils/cn'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import lucideCategoriesJson from '../constants/lucide-categories.json'
 import type { PipeIconSelection } from './PipePickerBody'
+import { IconCustomizerFields, ScadaThumbnail } from './IconPickerParts'
 import { PIPE_DEFAULTS, PIPE_SHAPES, type PipeShape } from '@/features/widgets/constants/flex-pipe.constants'
 import { FlexPipeView } from '@/features/widgets/components/FlexPipeView'
 import { ScadaDialView } from '@/features/widgets/components/ScadaDialView'
@@ -153,7 +151,6 @@ function IconPickerBody({
   onOpenChange,
   onSelect,
   source = 'lucide',
-  mode = 'insert',
   current,
   initialConfig,
   initialPipe,
@@ -296,81 +293,66 @@ function IconPickerBody({
   }
 
   return (
-    <DialogContent className="flex h-[88vh] max-h-[820px] w-[min(1140px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:rounded-xl">
-      <DialogHeader className="border-b border-border/80 bg-muted/20 px-6 py-4">
-        <DialogTitle className="text-base font-semibold text-foreground">
-          {scada ? t('designer.palette.iconDialog.scadaTitle') : t('designer.palette.iconDialog.title')}
-        </DialogTitle>
-        <DialogDescription className="sr-only">
-          {mode === 'replace'
-            ? t('designer.palette.iconDialog.replaceDescription')
-            : scada
-              ? t('designer.palette.iconDialog.scadaDescription')
-              : t('designer.palette.iconDialog.description')}
-        </DialogDescription>
-      </DialogHeader>
+    <DialogContent
+      showCloseButton={false}
+      aria-describedby={undefined}
+      className="flex h-[88vh] max-h-[820px] w-[min(1140px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:rounded-xl"
+    >
+      <DialogBar
+        title={scada ? t('designer.palette.iconDialog.scadaTitle') : t('designer.palette.iconDialog.title')}
+        onClose={() => onOpenChange(false)}
+      />
+
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
+        <div className="relative min-w-0 flex-1">
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t('designer.palette.iconDialog.searchPlaceholder')}
+            aria-label={t('designer.palette.iconDialog.searchPlaceholder')}
+            startIcon={<Search size={15} className="text-muted-foreground" />}
+            autoFocus
+            className="h-8 bg-background pr-9 pl-9 text-xs shadow-2xs sm:text-sm"
+          />
+          {search && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => setSearch('')}
+              className="absolute top-1/2 right-2.5 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              aria-label={t('common.clear')}
+            >
+              <X size={13} />
+            </Button>
+          )}
+        </div>
+        {!scada && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button type="button" variant="outline" size="icon-sm" aria-label={t('nav.settings')}>
+                <Settings2 size={16} />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-80 p-3">
+              <IconCustomizerFields
+                color={color}
+                onColorChange={setColor}
+                strokeWidth={strokeWidth}
+                onStrokeWidthChange={setStrokeWidth}
+                size={size}
+                onSizeChange={setSize}
+                absoluteStrokeWidth={absoluteStrokeWidth}
+                onAbsoluteStrokeWidthChange={setAbsoluteStrokeWidth}
+                onReset={resetCustomizer}
+              />
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
         <aside className="w-full shrink-0 space-y-4 overflow-y-auto border-b border-border/80 bg-muted/30 p-4 md:w-72 md:border-r md:border-b-0">
-          {!scada && (
-            <div className="space-y-3.5 rounded-lg border border-border/80 bg-background p-4 shadow-xs">
-              <div className="flex items-center justify-between border-b border-border/40 pb-1">
-                <span className="text-sm font-semibold text-foreground">
-                  {t('designer.palette.iconDialog.customizer')}
-                </span>
-                <SimpleTooltip content={t('designer.palette.iconDialog.reset')}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={resetCustomizer}
-                    aria-label={t('designer.palette.iconDialog.reset')}
-                    className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                  >
-                    <RotateCcw size={14} />
-                  </Button>
-                </SimpleTooltip>
-              </div>
-              <ColorInput
-                label={t('designer.palette.iconDialog.color')}
-                value={color}
-                onValueChange={setColor}
-                showOpacity={false}
-                className="h-8 font-mono text-xs"
-                swatchClassName="h-8 w-8"
-              />
-              <RangeField
-                label={t('designer.palette.iconDialog.strokeWidth')}
-                value={strokeWidth}
-                min={0.5}
-                max={3.5}
-                step={0.25}
-                onChange={setStrokeWidth}
-              />
-              <RangeField
-                label={t('designer.palette.iconDialog.size')}
-                value={size}
-                min={16}
-                max={64}
-                step={2}
-                onChange={setSize}
-              />
-              <div className="flex items-center justify-between pt-1">
-                <Label
-                  htmlFor="icon-absolute-stroke-switch"
-                  className="cursor-pointer select-none text-xs font-medium text-foreground"
-                >
-                  {t('designer.palette.iconDialog.absoluteStrokeWidth')}
-                </Label>
-                <Switch
-                  id="icon-absolute-stroke-switch"
-                  checked={absoluteStrokeWidth}
-                  onCheckedChange={setAbsoluteStrokeWidth}
-                />
-              </div>
-            </div>
-          )}
-
           <nav aria-label={t('designer.palette.iconDialog.categories')} className="space-y-1.5">
             <div className="px-1 py-0.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
               {t('designer.palette.iconDialog.categories')}
@@ -383,30 +365,6 @@ function IconPickerBody({
         </aside>
 
         <main className="flex min-h-0 flex-1 flex-col space-y-3.5 p-5">
-          <div className="relative">
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={t('designer.palette.iconDialog.searchPlaceholder')}
-              aria-label={t('designer.palette.iconDialog.searchPlaceholder')}
-              startIcon={<Search size={15} className="text-muted-foreground" />}
-              autoFocus
-              className="h-10 bg-background pr-9 pl-9 text-xs shadow-2xs sm:text-sm"
-            />
-            {search && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={() => setSearch('')}
-                className="absolute top-1/2 right-2.5 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label={t('common.clear')}
-              >
-                <X size={13} />
-              </Button>
-            )}
-          </div>
-
           <p role="status" className="px-1 font-mono text-2xs text-muted-foreground">
             {t('designer.palette.iconDialog.countInfo', { shown: visible.length, total: filtered.length })}
           </p>
@@ -512,71 +470,5 @@ function IconPickerBody({
         </main>
       </div>
     </DialogContent>
-  )
-}
-
-function RangeField({
-  label,
-  value,
-  min,
-  max,
-  step,
-  onChange,
-}: {
-  label: string
-  value: number
-  min: number
-  max: number
-  step: number
-  onChange: (value: number) => void
-}) {
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between text-xs">
-        <span className="font-medium text-foreground">{label}</span>
-        <span className="font-mono text-2xs text-muted-foreground">{value}px</span>
-      </div>
-      <Slider
-        min={min}
-        max={max}
-        step={step}
-        value={[value]}
-        onValueChange={([next]) => onChange(next)}
-        aria-label={label}
-      />
-    </div>
-  )
-}
-
-/** Lazy SCADA preview with loading and error states; keeps the aspect ratio. */
-function ScadaThumbnail({ id }: { id: string }) {
-  const { t } = useTranslation()
-  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
-  const url = scadaSymbolUrl(id)
-  return (
-    <span
-      className={cn(
-        // Fixed-color symbols are drawn for light screens: preview them on white in both themes.
-        'relative flex h-20 w-full items-center justify-center rounded-lg bg-hmi-surface p-1',
-        state === 'loading' && 'animate-pulse',
-      )}
-    >
-      {url && state !== 'error' ? (
-        <img
-          src={url}
-          alt=""
-          loading="lazy"
-          draggable={false}
-          onLoad={() => setState('ready')}
-          onError={() => setState('error')}
-          className="h-full w-full object-contain"
-        />
-      ) : (
-        <span className="flex flex-col items-center gap-1 text-3xs text-muted-foreground">
-          <ImageOff size={16} aria-hidden="true" />
-          {t('designer.palette.iconDialog.previewError')}
-        </span>
-      )}
-    </span>
   )
 }

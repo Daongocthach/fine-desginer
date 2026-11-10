@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
+import { Settings2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import {
   Dialog,
@@ -13,6 +14,7 @@ import {
 import { Input } from '@/common/components/ui/input'
 import { Label } from '@/common/components/ui/label'
 import { NumberInput } from '@/common/components/ui/number-input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
 import { Switch } from '@/common/components/ui/switch'
 import { toast } from '@/common/components/ui/sonner'
 import { useProjectTags } from '@/features/tags/hooks'
@@ -128,7 +130,7 @@ export function TagArrayDialog({ open, onOpenChange, projectId, template }: TagA
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[min(780px,calc(100dvh-32px))] w-[min(760px,calc(100vw-32px))] max-w-none overflow-y-auto">
+      <DialogContent aria-describedby={undefined} className="max-h-[85dvh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t('designer.tagArray.title')}</DialogTitle>
           <DialogDescription className="sr-only">
@@ -149,32 +151,56 @@ export function TagArrayDialog({ open, onOpenChange, projectId, template }: TagA
                 height: definition.height,
               })}
             </p>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="flex items-end gap-2">
               <Input
                 label={t('designer.bulkBinding.tagFilter')}
                 error={tags.error ? t('designer.bulkBinding.invalidPattern') : undefined}
                 placeholder="Tag0 · /^Area_A\\./"
                 value={pattern}
                 onChange={(event) => setPattern(event.target.value)}
+                containerClassName="min-w-0 flex-1"
               />
-              <NumberInput label={t('designer.bulkBinding.skip')} min={0} value={skip} onValueChange={setSkip} />
-              <NumberInput
-                label={t('designer.tagArray.limit')}
-                hint={t('designer.tagArray.limitHint')}
-                min={0}
-                value={limit}
-                onValueChange={setLimit}
-              />
-              <NumberInput
-                label={t('designer.tagArray.columns')}
-                hint={t('designer.tagArray.columnsHint', { count: autoColumns })}
-                min={0}
-                max={200}
-                value={columns}
-                onValueChange={setColumns}
-              />
-              <NumberInput label={t('designer.tagArray.gapX')} min={0} value={gapX} onValueChange={setGapX} unit="px" />
-              <NumberInput label={t('designer.tagArray.gapY')} min={0} value={gapY} onValueChange={setGapY} unit="px" />
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button type="button" variant="outline" size="icon-sm" aria-label={t('common.settings')}>
+                    <Settings2 size={14} aria-hidden="true" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80 space-y-3 p-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <NumberInput label={t('designer.bulkBinding.skip')} min={0} value={skip} onValueChange={setSkip} />
+                    <NumberInput
+                      label={t('designer.tagArray.limit')}
+                      hint={t('designer.tagArray.limitHint')}
+                      min={0}
+                      value={limit}
+                      onValueChange={setLimit}
+                    />
+                    <NumberInput
+                      label={t('designer.tagArray.columns')}
+                      hint={t('designer.tagArray.columnsHint', { count: autoColumns })}
+                      min={0}
+                      max={200}
+                      value={columns}
+                      onValueChange={setColumns}
+                    />
+                    <NumberInput
+                      label={t('designer.tagArray.gapX')}
+                      min={0}
+                      value={gapX}
+                      onValueChange={setGapX}
+                      unit="px"
+                    />
+                    <NumberInput
+                      label={t('designer.tagArray.gapY')}
+                      min={0}
+                      value={gapY}
+                      onValueChange={setGapY}
+                      unit="px"
+                    />
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
             {source?.origin && (
               <Label className="flex items-center gap-2 text-sm font-normal text-inherit">

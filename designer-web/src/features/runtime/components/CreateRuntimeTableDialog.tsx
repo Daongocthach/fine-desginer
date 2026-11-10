@@ -1,16 +1,11 @@
 import { useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Settings2, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
+import { Badge } from '@/common/components/ui/badge'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Label } from '@/common/components/ui/label'
 import {
@@ -185,15 +180,14 @@ export function CreateRuntimeTableDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[85vh] max-w-3xl flex-col gap-4">
+      <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col gap-4" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('runtime.database.createTableTitle')}</DialogTitle>
-          <DialogDescription>{t('runtime.database.createTableDescription')}</DialogDescription>
         </DialogHeader>
 
         <form id="create-table-form" onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="table-name" className="text-xs font-medium">
+            <Label htmlFor="table-name" className="text-xs font-medium text-muted-foreground">
               {t('runtime.database.tableName')} <span className="text-destructive">*</span>
             </Label>
             <Input
@@ -262,32 +256,60 @@ export function CreateRuntimeTableDialog({
                       </Select>
                     </div>
 
-                    <Label className="flex items-center gap-1.5 whitespace-nowrap text-2xs cursor-pointer select-none">
-                      <Checkbox
-                        checked={col.primaryKey}
-                        onCheckedChange={(checked) => handleColumnChange(col.id, 'primaryKey', Boolean(checked))}
-                      />
-                      <span>PK</span>
-                    </Label>
+                    {col.primaryKey && (
+                      <Badge variant="secondary" className="h-4 px-1 text-3xs font-semibold">
+                        PK
+                      </Badge>
+                    )}
+                    {col.notNull && (
+                      <Badge variant="outline" className="h-4 px-1 text-3xs font-normal">
+                        NOT NULL
+                      </Badge>
+                    )}
 
-                    <Label className="flex items-center gap-1.5 whitespace-nowrap text-2xs cursor-pointer select-none">
-                      <Checkbox
-                        checked={col.notNull}
-                        onCheckedChange={(checked) => handleColumnChange(col.id, 'notNull', Boolean(checked))}
-                      />
-                      <span>NOT NULL</span>
-                    </Label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon-sm"
+                          aria-label={`${t('nav.settings')} ${index + 1}`}
+                        >
+                          <Settings2 className="size-4" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent align="end" className="w-80 space-y-3 p-3">
+                        <Label className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                          <Checkbox
+                            checked={col.primaryKey}
+                            onCheckedChange={(checked) => handleColumnChange(col.id, 'primaryKey', Boolean(checked))}
+                          />
+                          <span>PK</span>
+                        </Label>
 
-                    <div className="min-w-[100px] flex-1">
-                      <Input
-                        value={col.defaultValue}
-                        onChange={(e) => handleColumnChange(col.id, 'defaultValue', e.target.value)}
-                        placeholder={t('runtime.database.defaultValue')}
-                        disabled={col.type === 'BLOB'}
-                        className="h-7 text-xs"
-                        aria-label={`${t('runtime.database.defaultValue')} ${index + 1}`}
-                      />
-                    </div>
+                        <Label className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                          <Checkbox
+                            checked={col.notNull}
+                            onCheckedChange={(checked) => handleColumnChange(col.id, 'notNull', Boolean(checked))}
+                          />
+                          <span>NOT NULL</span>
+                        </Label>
+
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-medium text-muted-foreground">
+                            {t('runtime.database.defaultValue')}
+                          </Label>
+                          <Input
+                            value={col.defaultValue}
+                            onChange={(e) => handleColumnChange(col.id, 'defaultValue', e.target.value)}
+                            placeholder={t('runtime.database.defaultValue')}
+                            disabled={col.type === 'BLOB'}
+                            className="h-8 text-xs"
+                            aria-label={`${t('runtime.database.defaultValue')} ${index + 1}`}
+                          />
+                        </div>
+                      </PopoverContent>
+                    </Popover>
 
                     <SimpleTooltip content={t('runtime.database.removeColumn')}>
                       <Button
@@ -314,16 +336,11 @@ export function CreateRuntimeTableDialog({
             </p>
           )}
 
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button type="button" variant="outline" size="sm" onClick={() => handleOpenChange(false)}>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               {t('common.cancel')}
             </Button>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={createTable.isPending}
-              className="ml-2"
-            >
+            <Button type="submit" disabled={createTable.isPending}>
               {createTable.isPending ? t('runtime.database.creating') : t('runtime.database.createTable')}
             </Button>
           </DialogFooter>

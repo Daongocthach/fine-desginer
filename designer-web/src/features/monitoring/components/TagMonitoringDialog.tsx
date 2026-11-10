@@ -2,14 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { Switch } from '@/common/components/ui/switch'
@@ -40,10 +33,12 @@ export function TagMonitoringDialog({ projectId, tag, canEdit, onClose }: TagMon
   const query = useTagMonitoring(projectId, tag?.id)
   return (
     <Dialog open={Boolean(tag)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="flex max-h-[88dvh] max-w-3xl flex-col gap-3 overflow-hidden">
+      <DialogContent
+        aria-describedby={undefined}
+        className="flex max-h-[88dvh] max-w-3xl flex-col gap-3 overflow-hidden"
+      >
         <DialogHeader>
           <DialogTitle>{t('monitoring.tagDialog.title', { name: tag?.name ?? '' })}</DialogTitle>
-          <DialogDescription className="sr-only">{t('monitoring.tagDialog.description')}</DialogDescription>
         </DialogHeader>
         {query.error ? (
           <p role="alert" className="text-sm text-destructive">

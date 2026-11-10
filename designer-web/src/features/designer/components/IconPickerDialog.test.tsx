@@ -30,9 +30,10 @@ describe('IconPickerDialog', () => {
     )
   })
 
-  it('renders the Lucide customizer controls', () => {
+  it('renders the Lucide customizer controls in the settings popover', () => {
     render(<IconPickerDialog open onOpenChange={vi.fn()} onSelect={vi.fn()} />)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cài đặt' }))
     expect(screen.getByText('Tùy chỉnh')).toBeInTheDocument()
     expect(screen.getByLabelText(/Độ dày nét/i)).toBeInTheDocument()
     expect(screen.getByText('Nét vẽ tuyệt đối')).toBeInTheDocument()
@@ -48,7 +49,8 @@ describe('IconPickerDialog', () => {
     const handleSelect = vi.fn()
     const handleOpenChange = vi.fn()
     render(<IconPickerDialog open onOpenChange={handleOpenChange} onSelect={handleSelect} />)
-    // Sliders are driven by keyboard (see setSlider).
+    // The customizer sliders live in the settings popover; sliders are driven by keyboard (see setSlider).
+    fireEvent.click(screen.getByRole('button', { name: 'Cài đặt' }))
     setSlider(screen.getByRole('slider', { name: /Độ dày nét/i }), 10) // 0.5 + 10 × 0.25 = 3
     setSlider(screen.getByRole('slider', { name: /^Kích thước$/i }), 16) // 16 + 16 × 2 = 48
     search('activity')

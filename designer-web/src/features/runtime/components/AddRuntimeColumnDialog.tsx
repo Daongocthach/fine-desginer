@@ -2,14 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Label } from '@/common/components/ui/label'
 import {
@@ -112,15 +105,14 @@ export function AddRuntimeColumnDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('runtime.database.addColumnTitle', { table: tableName })}</DialogTitle>
-          <DialogDescription>{t('runtime.database.addColumnDescription')}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="col-name" className="text-xs font-medium">
+            <Label htmlFor="col-name" className="text-xs font-medium text-muted-foreground">
               {t('runtime.database.columnName')} <span className="text-destructive">*</span>
             </Label>
             <Input
@@ -138,7 +130,7 @@ export function AddRuntimeColumnDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium">{t('runtime.database.columnType')}</Label>
+            <Label className="text-xs font-medium text-muted-foreground">{t('runtime.database.columnType')}</Label>
             <Select value={type} onValueChange={(val: SQLiteColumnType) => setType(val)}>
               <SelectTrigger className="h-8 text-xs">
                 <SelectValue />
@@ -165,7 +157,7 @@ export function AddRuntimeColumnDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="col-default" className="text-xs font-medium">
+            <Label htmlFor="col-default" className="text-xs font-medium text-muted-foreground">
               {t('runtime.database.defaultValue')} {notNull && <span className="text-destructive">*</span>}
             </Label>
             <Input
@@ -188,11 +180,11 @@ export function AddRuntimeColumnDialog({
             </p>
           )}
 
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button type="button" variant="outline" size="sm" onClick={() => handleOpenChange(false)}>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" size="sm" disabled={addColumn.isPending} className="ml-2">
+            <Button type="submit" disabled={addColumn.isPending}>
               {addColumn.isPending ? t('runtime.database.creating') : t('runtime.database.addColumn')}
             </Button>
           </DialogFooter>

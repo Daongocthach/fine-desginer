@@ -1,4 +1,4 @@
-import { ChevronDown, X } from 'lucide-react'
+import { ChevronDown, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
@@ -23,9 +23,10 @@ interface CodeEditorHeaderProps {
   dirty: boolean
   revision?: number
   usages: CodeUsage[]
-  canTest: boolean
-  showTestRun: boolean
-  onTestRunChange: (value: boolean) => void
+  /** Deleting is offered in the Actions menu only for saved assets the user can edit. */
+  canDelete: boolean
+  confirmDelete: boolean
+  onDelete: () => void
   wordWrap: boolean
   onWordWrapChange: (value: boolean) => void
   showMinimap: boolean
@@ -37,9 +38,9 @@ interface CodeEditorHeaderProps {
   isFullscreen: boolean
   onFullscreenChange: (value: boolean) => void
   onFormat: () => Promise<void>
-  onClose: () => void
 }
 
+/** Toolbar row under the dialog bar: file name (editable) and status on the left, Actions menu on the right. */
 export function CodeEditorHeader({
   name,
   onNameChange,
@@ -49,9 +50,9 @@ export function CodeEditorHeader({
   dirty,
   revision,
   usages,
-  canTest,
-  showTestRun,
-  onTestRunChange,
+  canDelete,
+  confirmDelete,
+  onDelete,
   wordWrap,
   onWordWrapChange,
   showMinimap,
@@ -63,11 +64,10 @@ export function CodeEditorHeader({
   isFullscreen,
   onFullscreenChange,
   onFormat,
-  onClose,
 }: CodeEditorHeaderProps) {
   const { t } = useTranslation()
   return (
-    <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-background px-4 py-3">
+    <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-4">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <Input
           id="code-file-name"
@@ -90,66 +90,69 @@ export function CodeEditorHeader({
           <span className="hidden font-mono text-3xs text-muted-foreground lg:inline">r{revision}</span>
         )}
       </div>
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        {canTest && (
-          <Button variant="outline" size="sm" aria-pressed={showTestRun} onClick={() => onTestRunChange(!showTestRun)}>
-            {t('scripts.testRun.toggle')}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm" className="shrink-0">
+            {t('common.actions')}
+            <ChevronDown size={14} aria-hidden="true" />
           </Button>
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm">
-              {t('common.actions')}
-              <ChevronDown size={14} aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
-            <DropdownMenuItem disabled={!canEdit || pending} onSelect={() => void onFormat()}>
-              {t('codeEditor.format')}
-              <span className="ml-auto text-3xs text-muted-foreground">⇧⌥F</span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuCheckboxItem checked={wordWrap} onCheckedChange={onWordWrapChange}>
-              {t('codeEditor.wordWrapShort')}
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem checked={showMinimap} onCheckedChange={onMinimapChange}>
-              {t('codeEditor.minimapShort')}
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuItem onSelect={() => onThemeChange(editorTheme === 'vs-dark' ? 'light' : 'vs-dark')}>
-              {editorTheme === 'vs-dark' ? t('codeEditor.themeLight') : t('codeEditor.themeDark')}
-            </DropdownMenuItem>
-            <DropdownMenuCheckboxItem checked={showHelp} onCheckedChange={onHelpChange}>
-              {t('codeEditor.help')}
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuItem onSelect={() => onFullscreenChange(!isFullscreen)}>
-              {isFullscreen ? t('codeEditor.exitFullscreen') : t('codeEditor.fullscreen')}
-            </DropdownMenuItem>
-            {usages.length > 0 && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>{t('codeEditor.linkedWidgets', { count: usages.length })}</DropdownMenuLabel>
-                {usages.map((usage, index) => (
-                  <DropdownMenuItem
-                    key={`${usage.widgetId ?? usage.handlerId ?? ''}:${index}`}
-                    className="flex-col items-start gap-0.5"
-                  >
-                    <span className="max-w-full break-words">{usageLabel(usage, t)}</span>
-                    <span className="text-3xs text-muted-foreground">
-                      {usage.screenName
-                        ? t('codeEditor.usageScreen', { name: usage.screenName })
-                        : t('scripts.usage.startup')}
-                      {usage.event ? ` · ${t(`scripts.events.${usage.event}`, usage.event)}` : ''}
-                    </span>
-                  </DropdownMenuItem>
-                ))}
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button variant="ghost" size="icon-sm" disabled={pending} onClick={onClose} aria-label={t('common.close')}>
-          <X size={16} aria-hidden="true" />
-        </Button>
-      </div>
-    </header>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-64">
+          <DropdownMenuItem disabled={!canEdit || pending} onSelect={() => void onFormat()}>
+            {t('codeEditor.format')}
+            <span className="ml-auto text-3xs text-muted-foreground">⇧⌥F</span>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuCheckboxItem checked={wordWrap} onCheckedChange={onWordWrapChange}>
+            {t('codeEditor.wordWrapShort')}
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem checked={showMinimap} onCheckedChange={onMinimapChange}>
+            {t('codeEditor.minimapShort')}
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuItem onSelect={() => onThemeChange(editorTheme === 'vs-dark' ? 'light' : 'vs-dark')}>
+            {editorTheme === 'vs-dark' ? t('codeEditor.themeLight') : t('codeEditor.themeDark')}
+          </DropdownMenuItem>
+          <DropdownMenuCheckboxItem checked={showHelp} onCheckedChange={onHelpChange}>
+            {t('codeEditor.help')}
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuItem onSelect={() => onFullscreenChange(!isFullscreen)}>
+            {isFullscreen ? t('codeEditor.exitFullscreen') : t('codeEditor.fullscreen')}
+          </DropdownMenuItem>
+          {usages.length > 0 && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{t('codeEditor.linkedWidgets', { count: usages.length })}</DropdownMenuLabel>
+              {usages.map((usage, index) => (
+                <DropdownMenuItem
+                  key={`${usage.widgetId ?? usage.handlerId ?? ''}:${index}`}
+                  className="flex-col items-start gap-0.5"
+                >
+                  <span className="max-w-full break-words">{usageLabel(usage, t)}</span>
+                  <span className="text-3xs text-muted-foreground">
+                    {usage.screenName
+                      ? t('codeEditor.usageScreen', { name: usage.screenName })
+                      : t('scripts.usage.startup')}
+                    {usage.event ? ` · ${t(`scripts.events.${usage.event}`, usage.event)}` : ''}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+            </>
+          )}
+          {canDelete && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                disabled={pending}
+                onSelect={onDelete}
+                className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+              >
+                <Trash2 size={14} aria-hidden="true" />
+                {confirmDelete ? t('codeEditor.confirmDelete') : t('codeEditor.delete')}
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   )
 }

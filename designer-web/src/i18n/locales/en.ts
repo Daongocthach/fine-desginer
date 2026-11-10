@@ -37,6 +37,7 @@ export const en: TranslationResource = {
   },
   common: {
     you: 'You',
+    settings: 'Settings',
     insertSymbol: 'Insert symbol',
     save: 'Save',
     cancel: 'Cancel',
@@ -1315,7 +1316,7 @@ export const en: TranslationResource = {
         communication: 'Communication',
         tags: 'Tag manager',
         database: 'Database',
-        code: 'Project code',
+        code: 'Code',
         agent: 'AI assistant',
         languages: 'Project languages',
         access: 'Runtime data',

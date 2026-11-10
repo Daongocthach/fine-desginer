@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw, X } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
+import { Dialog, DialogBar, DialogContent } from '@/common/components/ui/dialog'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useProjectTags } from '@/features/tags/hooks'
 import { getErrorMessage } from '@/services/api'
@@ -32,7 +32,8 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
     <Dialog open={datasource !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[680px] max-h-[92dvh] w-[1040px] max-w-[96vw] flex-col gap-0 overflow-hidden rounded-xl border border-border bg-background p-0 shadow-xl sm:max-w-[96vw]"
+        aria-describedby={undefined}
+        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 overflow-hidden p-0"
       >
         {datasource && (
           <OpcUaBrowser
@@ -85,19 +86,14 @@ function OpcUaBrowser({
 
   return (
     <>
-      <DialogDescription className="sr-only">{t('ioBrowser.title')}</DialogDescription>
-      <header className="flex shrink-0 items-center gap-3 border-b border-border px-6 py-4">
-        <div className="min-w-0 flex-1">
-          <SimpleTooltip content={datasource.name}>
-            <DialogTitle className="truncate text-base font-semibold text-foreground">{datasource.name}</DialogTitle>
+      <DialogBar
+        title={
+          <SimpleTooltip content={endpoint || datasource.name}>
+            <span className="block truncate">{datasource.name}</span>
           </SimpleTooltip>
-          {endpoint && (
-            <SimpleTooltip content={endpoint}>
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">{endpoint}</p>
-            </SimpleTooltip>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        }
+        onClose={onClose}
+        actions={
           <SimpleTooltip content={t('ioBrowser.refresh')}>
             <Button
               type="button"
@@ -110,11 +106,8 @@ function OpcUaBrowser({
               <RefreshCw className={cn('size-4', rootLoading && 'animate-spin')} aria-hidden="true" />
             </Button>
           </SimpleTooltip>
-          <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('ioBrowser.closeAria')}>
-            <X className="size-4" aria-hidden="true" />
-          </Button>
-        </div>
-      </header>
+        }
+      />
 
       <div className="flex min-h-0 flex-1 divide-x divide-border">
         <div className="flex min-h-0 w-[54%] flex-col">
@@ -153,7 +146,7 @@ function OpcUaBrowser({
           />
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-background p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto p-6">
           {showDetails && (
             <OpcUaNodeDetails
               node={selectedNode}

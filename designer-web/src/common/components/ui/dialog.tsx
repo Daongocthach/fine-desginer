@@ -69,13 +69,52 @@ const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 )
 DialogFooter.displayName = 'DialogFooter'
 
+/**
+ * Header bar of a large designer dialog (tool / editor / table popups):
+ * title on the left, optional actions, close button on the right. No subtitle.
+ * Use with `<DialogContent showCloseButton={false} className="... gap-0 p-0">`.
+ */
+const DialogBar = ({
+  title,
+  actions,
+  onClose,
+  className,
+}: {
+  title: React.ReactNode
+  /** Primary actions shown before the close button (keep to 1–3 buttons, size "sm"). */
+  actions?: React.ReactNode
+  /** Close handler; defaults to the dialog's own close. */
+  onClose?: () => void
+  className?: string
+}) => {
+  const { t } = useTranslation()
+  const closeButton = (
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label={t('common.close')}
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <X className="size-4" />
+    </button>
+  )
+  return (
+    <div className={cn('flex h-12 shrink-0 items-center gap-2 border-b border-border pl-4 pr-2', className)}>
+      <DialogTitle className="min-w-0 flex-1 truncate">{title}</DialogTitle>
+      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {onClose ? closeButton : <DialogPrimitive.Close asChild>{closeButton}</DialogPrimitive.Close>}
+    </div>
+  )
+}
+DialogBar.displayName = 'DialogBar'
+
 const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('text-lg font-bold leading-none tracking-tight text-foreground', className)}
+    className={cn('text-base font-semibold leading-6 text-foreground', className)}
     {...props}
   />
 ))
@@ -100,4 +139,5 @@ export {
   DialogFooter,
   DialogTitle,
   DialogDescription,
+  DialogBar,
 }

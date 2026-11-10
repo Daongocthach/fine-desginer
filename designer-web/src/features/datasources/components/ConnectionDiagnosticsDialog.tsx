@@ -5,7 +5,7 @@ import { Activity } from 'lucide-react'
 import { Badge, type BadgeProps } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { Dialog, DialogBar, DialogContent } from '@/common/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { getErrorMessage } from '@/services/api'
 import { useDatasourceDiagnostics } from '../hooks/useDatasourceDiagnostics'
@@ -117,26 +117,31 @@ export function ConnectionDiagnosticsButton({ projectId }: { projectId: string }
         </Button>
       </SimpleTooltip>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[92dvh] w-[960px] max-w-[calc(100vw-1.5rem)] overflow-y-auto p-5 sm:p-6">
-          <DialogHeader>
-            <DialogTitle>{t('connections.diagnostics.title')}</DialogTitle>
-            <DialogDescription className="sr-only">{t('connections.diagnostics.description')}</DialogDescription>
-          </DialogHeader>
-          {query.isError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {getErrorMessage(query.error, t('connections.diagnostics.loadFailed'))}
-            </p>
-          ) : query.isPending ? (
-            <p className="text-sm text-muted-foreground">{t('connections.diagnostics.loading')}</p>
-          ) : rows.length ? (
-            <DiagnosticsTable rows={rows} />
-          ) : (
-            <p className="text-sm text-muted-foreground">{t('connections.diagnostics.empty')}</p>
-          )}
+        <DialogContent
+          showCloseButton={false}
+          aria-describedby={undefined}
+          className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 overflow-hidden p-0"
+        >
+          <DialogBar title={t('connections.diagnostics.title')} />
+          <div className="min-h-0 flex-1 overflow-auto p-4">
+            {query.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {getErrorMessage(query.error, t('connections.diagnostics.loadFailed'))}
+              </p>
+            ) : query.isPending ? (
+              <p className="text-sm text-muted-foreground">{t('connections.diagnostics.loading')}</p>
+            ) : rows.length ? (
+              <DiagnosticsTable rows={rows} />
+            ) : (
+              <p className="text-sm text-muted-foreground">{t('connections.diagnostics.empty')}</p>
+            )}
+          </div>
           {query.data && (
-            <p className="text-3xs text-muted-foreground">
-              {t('connections.diagnostics.checkedAt', { time: time(query.data.checkedAt) })}
-            </p>
+            <div className="flex h-10 shrink-0 items-center border-t border-border px-4">
+              <p className="text-3xs text-muted-foreground">
+                {t('connections.diagnostics.checkedAt', { time: time(query.data.checkedAt) })}
+              </p>
+            </div>
           )}
         </DialogContent>
       </Dialog>

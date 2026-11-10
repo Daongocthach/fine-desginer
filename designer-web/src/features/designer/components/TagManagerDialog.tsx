@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/common/components/ui/dialog'
+import { Dialog, DialogBar, DialogContent, DialogDescription } from '@/common/components/ui/dialog'
 import { DesignerProvider } from '../stores/designer.store'
 import { ProjectDataTab } from './sidebar/ProjectDataTab'
 
@@ -26,19 +26,16 @@ export function TagManagerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[min(820px,calc(100dvh-32px))] w-[min(760px,calc(100vw-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-xl p-0"
+        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 overflow-hidden p-0"
       >
-        <DialogTitle className="sr-only">{t('designer.sidebar.tagManagerDialogTitle')}</DialogTitle>
+        <DialogBar title={t('designer.sidebar.tagManagerDialogTitle')} onClose={() => onOpenChange(false)} />
         <DialogDescription className="sr-only">
           {description ?? t('designer.sidebar.tagManagerDialogDescription')}
         </DialogDescription>
         <DesignerProvider key={projectId} initial={{}}>
-          <ProjectDataTab
-            projectId={projectId}
-            onPickTag={onPickTag}
-            attachedTagIds={attachedTagIds}
-            onClose={() => onOpenChange(false)}
-          />
+          <div className="flex min-h-0 flex-1 flex-col">
+            <ProjectDataTab projectId={projectId} onPickTag={onPickTag} attachedTagIds={attachedTagIds} />
+          </div>
         </DesignerProvider>
       </DialogContent>
     </Dialog>

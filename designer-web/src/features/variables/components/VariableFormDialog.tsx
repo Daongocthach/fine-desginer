@@ -1,14 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
@@ -62,13 +55,10 @@ export function VariableFormDialog({ projectId, variable, onOpenChange }: Variab
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md rounded-xl border border-border bg-card p-6 shadow-xl">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-md">
         <form onSubmit={(event) => void submit(event)} className="space-y-4" noValidate>
           <DialogHeader>
-            <DialogTitle className="text-base font-semibold tracking-tight text-foreground">
-              {variable ? t('variables.form.editTitle') : t('variables.form.createTitle')}
-            </DialogTitle>
-            <DialogDescription className="sr-only">{t('variables.form.description')}</DialogDescription>
+            <DialogTitle>{variable ? t('variables.form.editTitle') : t('variables.form.createTitle')}</DialogTitle>
           </DialogHeader>
 
           <Input

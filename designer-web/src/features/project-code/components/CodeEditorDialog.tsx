@@ -1,10 +1,9 @@
 import { lazy, Suspense } from 'react'
 import { Trans } from 'react-i18next'
-import { Save, Trash2, AlertTriangle, Info } from 'lucide-react'
+import { Save, AlertTriangle, Info } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Spinner } from '@/common/components/ui/spinner'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
+import { Dialog, DialogBar, DialogContent } from '@/common/components/ui/dialog'
 import type { CodeAsset } from '../types'
 import { ScriptTestRunPanel } from './ScriptTestRunPanel'
 import { CodeEditorHeader } from './CodeEditorHeader'
@@ -74,6 +73,8 @@ export function CodeEditorDialog({
     error,
     handleDelete,
   } = useCodeEditor({ projectId, asset, kind, onClose, canEdit, inline, onInlineSave })
+  const canTest = kind === 'SCRIPT' && !inline
+  const fallbackTitle = asset ? t('codeEditor.titleEdit', { kind }) : t('codeEditor.titleCreate', { kind })
 
   return (
     <Dialog
@@ -84,16 +85,42 @@ export function CodeEditorDialog({
     >
       <DialogContent
         showCloseButton={false}
+        aria-describedby={undefined}
         className={
           isFullscreen
             ? 'fixed left-0 top-0 translate-x-0 translate-y-0 w-screen h-screen max-w-none max-h-none rounded-none border-0 p-0 flex flex-col gap-0 shadow-none bg-background text-foreground z-50 duration-150'
-            : 'fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[95vw] max-w-6xl h-[90vh] max-h-[90vh] rounded-xl border border-border p-0 flex flex-col gap-0 shadow-2xl bg-background text-foreground z-50 duration-150 overflow-hidden'
+            : 'fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-32px)] max-w-none h-[calc(100dvh-32px)] max-h-none rounded-xl border border-border p-0 flex flex-col gap-0 shadow-2xl bg-background text-foreground z-50 duration-150 overflow-hidden'
         }
       >
-        <DialogTitle className="sr-only">
-          {asset ? t('codeEditor.titleEdit', { kind }) : t('codeEditor.titleCreate', { kind })}
-        </DialogTitle>
-        <DialogDescription className="sr-only">{t('codeEditor.description')}</DialogDescription>
+        <DialogBar
+          title={fallbackTitle}
+          actions={
+            <>
+              {canTest && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={showTestRun}
+                  onClick={() => setShowTestRun(!showTestRun)}
+                >
+                  {t('scripts.testRun.toggle')}
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  size="sm"
+                  disabled={pending || !name.trim() || !dirty}
+                  onClick={() => void persist()}
+                  className="gap-1.5 font-medium"
+                >
+                  <Save size={14} />
+                  <span>{pending ? t('common.saving') : t('codeEditor.save')}</span>
+                </Button>
+              )}
+            </>
+          }
+          onClose={() => void close()}
+        />
 
         <CodeEditorHeader
           name={name}
@@ -104,9 +131,9 @@ export function CodeEditorDialog({
           dirty={dirty}
           revision={baseRevision}
           usages={asset?.usages ?? []}
-          showTestRun={showTestRun}
-          onTestRunChange={setShowTestRun}
-          canTest={kind === 'SCRIPT' && !inline}
+          canDelete={Boolean(asset && canEdit)}
+          confirmDelete={confirmDelete}
+          onDelete={() => void handleDelete()}
           wordWrap={wordWrap}
           onWordWrapChange={setWordWrap}
           showMinimap={showMinimap}
@@ -118,7 +145,6 @@ export function CodeEditorDialog({
           isFullscreen={isFullscreen}
           onFullscreenChange={setIsFullscreen}
           onFormat={handleFormat}
-          onClose={() => void close()}
         />
 
         {/* Thanh gợi ý API / Cú pháp (mở rộng khi click Help) */}
@@ -279,34 +305,6 @@ export function CodeEditorDialog({
               <span className="text-muted-foreground hidden sm:inline">
                 {dirty ? t('codeEditor.dirtyStatus') : t('codeEditor.cleanStatus')}
               </span>
-            )}
-          </div>
-
-          {/* Các nút hành động chính */}
-          <div className="flex items-center gap-2">
-            {asset && canEdit && (
-              <SimpleTooltip content={t('codeEditor.deleteTitle')}>
-                <Button variant="destructive" size="sm" disabled={pending} onClick={() => void handleDelete()}>
-                  <Trash2 size={14} />
-                  <span>{confirmDelete ? t('codeEditor.confirmDelete') : t('codeEditor.delete')}</span>
-                </Button>
-              </SimpleTooltip>
-            )}
-
-            <Button variant="outline" size="sm" disabled={pending} onClick={() => void close()}>
-              {t('common.close')}
-            </Button>
-
-            {canEdit && (
-              <Button
-                size="sm"
-                disabled={pending || !name.trim() || !dirty}
-                onClick={() => void persist()}
-                className="gap-1.5 font-medium"
-              >
-                <Save size={14} />
-                <span>{pending ? t('common.saving') : t('codeEditor.save')}</span>
-              </Button>
             )}
           </div>
         </footer>

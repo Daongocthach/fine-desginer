@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowRightLeft, Link2Off, RefreshCw } from 'lucide-react
 import { CountBadge } from '@/common/components/ui/count-badge'
 import { Badge } from '@/common/components/ui/badge'
 import { Button, buttonVariants } from '@/common/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { Dialog, DialogBar, DialogContent } from '@/common/components/ui/dialog'
 import { toast } from '@/common/components/ui/sonner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
 import { paths } from '@/constants/routes'
@@ -145,17 +145,18 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85dvh] max-w-2xl flex-col gap-3 overflow-hidden">
-        <DialogHeader>
-          <DialogTitle>{t('designer.tagUsages.title')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('designer.tagUsages.description')}</DialogDescription>
-        </DialogHeader>
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 overflow-hidden p-0"
+      >
+        <DialogBar title={t('designer.tagUsages.title')} />
         <Tabs
           value={view}
           onValueChange={(next) => isView(next) && setView(next)}
-          className="flex min-h-0 flex-1 flex-col gap-3"
+          className="flex min-h-0 flex-1 flex-col gap-0"
         >
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
             <TabsList className="flex-wrap gap-1.5">
               {VIEWS.map((item) => (
                 <TabsTrigger
@@ -183,11 +184,11 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
             </Button>
           </div>
           {usagesQuery.error && (
-            <p role="alert" className="text-xs text-destructive">
+            <p role="alert" className="px-4 pt-3 text-xs text-destructive">
               {getErrorMessage(usagesQuery.error, t('designer.tagUsages.loadError'))}
             </p>
           )}
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
             <TabsContent value="tag" className="space-y-3">
               <TagPicker
                 projectId={projectId}

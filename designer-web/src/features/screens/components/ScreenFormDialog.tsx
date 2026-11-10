@@ -85,9 +85,7 @@ function ScreenForm({
   return (
     <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
       <DialogHeader>
-        <DialogTitle className="text-lg font-bold tracking-tight text-foreground">
-          {isEdit ? t('screens.form.editTitle') : t('screens.form.createTitle')}
-        </DialogTitle>
+        <DialogTitle>{isEdit ? t('screens.form.editTitle') : t('screens.form.createTitle')}</DialogTitle>
       </DialogHeader>
 
       <FormErrorAlert message={errors.root?.server?.message} className="p-2.5 text-xs" />

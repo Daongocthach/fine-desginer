@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type * as Monaco from 'monaco-editor'
-import { AlertTriangle, Database, Maximize2, Minimize2, Minus, X } from 'lucide-react'
+import { AlertTriangle, Maximize2, Minimize2, Minus, Play } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -13,7 +13,8 @@ import {
   AlertDialogTitle,
 } from '@/common/components/ui/alert-dialog'
 import { Button } from '@/common/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { Dialog, DialogBar, DialogContent } from '@/common/components/ui/dialog'
+import { Spinner } from '@/common/components/ui/spinner'
 import { loadMonacoEditor } from '@/features/project-code/utils/code-editor-loader.utils'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import { cn } from '@/utils/cn'
@@ -251,61 +252,69 @@ export function RuntimeQueryToolDialog({
       <Dialog open={open} onOpenChange={(val) => !val && onClose()}>
         <DialogContent
           showCloseButton={false}
+          aria-describedby={undefined}
           className={cn(
-            'flex flex-col p-0 gap-0 transition-all duration-200 border-border bg-background shadow-2xl',
+            'flex flex-col gap-0 p-0 transition-all duration-200 border-border bg-background shadow-2xl',
             isFullscreen
               ? 'inset-0 left-0 top-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 rounded-none'
-              : 'h-[92dvh] max-w-7xl w-[96vw] rounded-xl',
+              : 'h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none',
             isMinimized && 'h-auto',
           )}
         >
-          <DialogHeader className="flex shrink-0 flex-row items-center justify-between space-y-0 border-b border-border bg-muted/30 px-4 py-3 sm:px-6">
-            <div className="flex min-w-0 items-center gap-3">
-              <Database className="size-5 shrink-0 text-primary" />
-              <DialogTitle className="truncate text-base font-bold sm:text-lg">
-                {t('runtime.sqlTool.title')}
-              </DialogTitle>
-              <DialogDescription className="sr-only">{t('runtime.sqlTool.title')}</DialogDescription>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('runtime.sqlTool.minimize')}
-                onClick={() => setIsMinimized((value) => !value)}
-              >
-                <Minus className="size-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('runtime.fullscreen')}
-                onClick={() => {
-                  setIsFullscreen((value) => !value)
-                  setIsMinimized(false)
-                }}
-              >
-                {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-              </Button>
-              <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('common.close')}>
-                <X className="size-4" />
-              </Button>
-            </div>
-          </DialogHeader>
+          <DialogBar
+            title={t('runtime.sqlTool.title')}
+            onClose={onClose}
+            actions={
+              <>
+                <RuntimeQueryToolbar
+                  maxRows={maxRows}
+                  history={history}
+                  onMaxRowsChange={setMaxRows}
+                  onSelectHistory={handleSelectHistory}
+                  onClearHistory={handleClearHistory}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={executeMutation.isPending}
+                  onClick={handleRun}
+                  className="gap-1.5"
+                >
+                  {executeMutation.isPending ? (
+                    <Spinner className="size-3.5" />
+                  ) : (
+                    <Play className="size-3.5 fill-current" />
+                  )}
+                  <span>{t('runtime.sqlTool.run')}</span>
+                  <span className="hidden text-3xs opacity-80 sm:inline">(Ctrl+Enter)</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('runtime.sqlTool.minimize')}
+                  onClick={() => setIsMinimized((value) => !value)}
+                >
+                  <Minus className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('runtime.fullscreen')}
+                  onClick={() => {
+                    setIsFullscreen((value) => !value)
+                    setIsMinimized(false)
+                  }}
+                >
+                  {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+                </Button>
+              </>
+            }
+          />
           <div className={cn('flex min-h-0 flex-1 flex-col', isMinimized && 'hidden')}>
-            <RuntimeQueryToolbar
-              running={executeMutation.isPending}
-              maxRows={maxRows}
-              history={history}
-              onRun={handleRun}
-              onMaxRowsChange={setMaxRows}
-              onSelectHistory={handleSelectHistory}
-              onClearHistory={handleClearHistory}
-            />
             {/* Main Area: Split Editor (top) & Results (bottom) */}
-            <div className="flex min-h-0 flex-1 flex-col gap-4 px-3 pb-4 sm:px-6 sm:pb-6">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
               {/* Editor Area (~45% height) */}
               <div className="relative h-[38%] min-h-[160px] shrink-0 overflow-hidden rounded-lg border border-border bg-muted/10">
                 <Suspense

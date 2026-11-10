@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { X } from 'lucide-react'
+import { Settings2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Textarea } from '@/common/components/ui/textarea'
-import { Dialog, DialogContent, DialogTitle } from '@/common/components/ui/dialog'
+import { Dialog, DialogBar, DialogContent } from '@/common/components/ui/dialog'
+import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { getErrorMessage } from '@/services/api'
 import type { Tag } from '@/features/tags/types'
@@ -27,7 +28,7 @@ export function HttpApiTagDialog({
 }) {
   const { t } = useTranslation()
   const model = useHttpApiTags(projectId, datasource, onPickTag, onClose)
-  const [expanded, setExpanded] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const { result } = model
   const message = model.error
@@ -42,100 +43,104 @@ export function HttpApiTagDialog({
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-3 border-0 p-4"
+        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 border-0 p-0"
       >
-        <DialogTitle className="sr-only">{t('httpApiTags.title')}</DialogTitle>
-        <div className="flex shrink-0 flex-wrap items-end gap-2">
+        <DialogBar
+          title={datasource?.name || t('httpApiTags.title')}
+          onClose={onClose}
+          actions={
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={model.busy || !model.canRun}
+                onClick={() => model.run.mutate()}
+              >
+                {t('queryTags.run')}
+              </Button>
+              <Button size="sm" disabled={model.busy || !model.valid} onClick={() => model.save.mutate()}>
+                {t('common.save')}
+              </Button>
+            </>
+          }
+        />
+        <div className="flex shrink-0 items-end gap-2 border-b border-border px-4 py-3">
           <Input
             label={t('queryTags.name')}
             value={model.name}
             onChange={(event) => model.setName(event.target.value)}
             disabled={model.busy}
-            containerClassName="min-w-32 flex-1"
+            containerClassName="w-48"
           />
-          <Select
-            value={model.method}
-            onValueChange={(value) => model.setMethod(value === 'POST' ? 'POST' : 'GET')}
-            disabled={model.busy}
-          >
-            <SelectTrigger label={t('httpApiTags.method')} containerClassName="w-24">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="GET">{t('httpApiTags.get')}</SelectItem>
-              <SelectItem value="POST">{t('httpApiTags.post')}</SelectItem>
-            </SelectContent>
-          </Select>
           <Input
             label={t('httpApiTags.url')}
             value={model.url}
             onChange={(event) => model.setUrl(event.target.value)}
             disabled={model.busy}
-            containerClassName="min-w-60 flex-[3]"
+            containerClassName="min-w-0 flex-1"
           />
-          <Input
-            label={t('httpApiTags.rowsPath')}
-            value={model.rowsPath}
-            onChange={(event) => model.setRowsPath(event.target.value)}
-            disabled={model.busy}
-            containerClassName="w-28"
-          />
-          <Select
-            value={model.keyColumn ?? '__single__'}
-            onValueChange={(value) => model.setKeyColumn(value === '__single__' ? null : value)}
-            disabled={model.busy}
-          >
-            <SelectTrigger label={t('queryTags.key')} containerClassName="min-w-28">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__single__">{t('queryTags.single')}</SelectItem>
-              {model.keyColumn && !result?.columns.some((column) => column.key === model.keyColumn) && (
-                <SelectItem value={model.keyColumn}>{model.keyColumn}</SelectItem>
-              )}
-              {result?.columns
-                .filter((column) => column.key)
-                .map((column) => (
-                  <SelectItem key={column.key} value={column.key}>
-                    {column.key}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-          <Input
-            label={t('queryTags.pollInterval')}
-            type="number"
-            min={POLL_INTERVAL_MS.min}
-            max={POLL_INTERVAL_MS.max}
-            step={500}
-            value={Number.isNaN(model.pollIntervalMs) ? '' : model.pollIntervalMs}
-            onChange={(event) =>
-              model.setPollIntervalMs(event.target.value === '' ? Number.NaN : Number(event.target.value))
-            }
-            disabled={model.busy}
-            containerClassName="w-28"
-          />
-          <Button variant="outline" disabled={model.busy || !model.canRun} onClick={() => model.run.mutate()}>
-            {t('queryTags.run')}
-          </Button>
-          {model.saved && !onPickTag && (
-            <Button variant="ghost" disabled={model.busy} onClick={() => setConfirmDelete(true)}>
-              {t('common.delete')}
-            </Button>
-          )}
-          <Button disabled={model.busy || !model.valid} onClick={() => model.save.mutate()}>
-            {t('common.save')}
-          </Button>
-          <Button variant="ghost" size="icon" aria-label={t('common.close')} onClick={onClose}>
-            <X className="size-4" />
-          </Button>
-        </div>
-        <div className="shrink-0">
-          <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            {t('httpApiTags.headersBody')}
-          </Button>
-          {expanded && (
-            <div className="grid gap-2 md:grid-cols-2">
+          <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="icon-sm" aria-label={t('nav.settings')}>
+                <Settings2 className="size-4" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-80 space-y-3 p-3">
+              <div className="grid grid-cols-2 gap-3">
+                <Select
+                  value={model.method}
+                  onValueChange={(value) => model.setMethod(value === 'POST' ? 'POST' : 'GET')}
+                  disabled={model.busy}
+                >
+                  <SelectTrigger label={t('httpApiTags.method')}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="GET">{t('httpApiTags.get')}</SelectItem>
+                    <SelectItem value="POST">{t('httpApiTags.post')}</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Input
+                  label={t('httpApiTags.rowsPath')}
+                  value={model.rowsPath}
+                  onChange={(event) => model.setRowsPath(event.target.value)}
+                  disabled={model.busy}
+                />
+                <Select
+                  value={model.keyColumn ?? '__single__'}
+                  onValueChange={(value) => model.setKeyColumn(value === '__single__' ? null : value)}
+                  disabled={model.busy}
+                >
+                  <SelectTrigger label={t('queryTags.key')}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__single__">{t('queryTags.single')}</SelectItem>
+                    {model.keyColumn && !result?.columns.some((column) => column.key === model.keyColumn) && (
+                      <SelectItem value={model.keyColumn}>{model.keyColumn}</SelectItem>
+                    )}
+                    {result?.columns
+                      .filter((column) => column.key)
+                      .map((column) => (
+                        <SelectItem key={column.key} value={column.key}>
+                          {column.key}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                <Input
+                  label={t('queryTags.pollInterval')}
+                  type="number"
+                  min={POLL_INTERVAL_MS.min}
+                  max={POLL_INTERVAL_MS.max}
+                  step={500}
+                  value={Number.isNaN(model.pollIntervalMs) ? '' : model.pollIntervalMs}
+                  onChange={(event) =>
+                    model.setPollIntervalMs(event.target.value === '' ? Number.NaN : Number(event.target.value))
+                  }
+                  disabled={model.busy}
+                />
+              </div>
               <Textarea
                 label={t('httpApiTags.headers')}
                 value={model.headersText}
@@ -155,8 +160,24 @@ export function HttpApiTagDialog({
                   className="font-mono"
                 />
               )}
-            </div>
-          )}
+              {model.saved && !onPickTag && (
+                <div className="flex justify-end border-t border-border pt-3">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    disabled={model.busy}
+                    onClick={() => {
+                      setSettingsOpen(false)
+                      setConfirmDelete(true)
+                    }}
+                  >
+                    {t('common.delete')}
+                  </Button>
+                </div>
+              )}
+            </PopoverContent>
+          </Popover>
         </div>
         <CellTagTable
           model={model}

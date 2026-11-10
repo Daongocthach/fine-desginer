@@ -3,14 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Label } from '@/common/components/ui/label'
 import { Textarea } from '@/common/components/ui/textarea'
@@ -218,19 +211,19 @@ export function RuntimeRowEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[85vh] max-w-lg flex-col gap-4">
+      <DialogContent className="flex max-h-[85vh] max-w-lg flex-col gap-4" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>
             {isEdit ? t('runtime.database.editRow') : t('runtime.database.addRow')}
           </DialogTitle>
-          <DialogDescription>
-            {tableName}
-            {isEdit && rowId !== null ? ` (rowid: ${rowId})` : ''}
-          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+          <p className="text-xs text-muted-foreground">
+            {tableName}
+            {isEdit && rowId !== null ? ` (rowid: ${rowId})` : ''}
+          </p>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
             {visibleColumns.map((col) => {
               const state = fieldStates[col.name] ?? { value: '', isNull: true }
               const isBlob = col.type.toUpperCase() === 'BLOB'
@@ -307,11 +300,11 @@ export function RuntimeRowEditorDialog({
             </p>
           )}
 
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button type="button" variant="outline" size="sm" onClick={() => handleOpenChange(false)}>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" size="sm" disabled={isPending} className="ml-2">
+            <Button type="submit" disabled={isPending}>
               {isPending
                 ? t('runtime.database.saving')
                 : isEdit

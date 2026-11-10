@@ -15,7 +15,7 @@ import {
 } from '@/common/components/ui/alert-dialog'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { toast } from '@/common/components/ui/sonner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { getErrorMessage } from '@/services/api'
@@ -89,15 +89,12 @@ function ReleasesContent({ project }: { project: Project }) {
   }
 
   return (
-    <DialogContent className="max-w-3xl">
+    <DialogContent aria-describedby={undefined} className="max-w-3xl">
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
-          <History size={18} aria-hidden="true" />
+          <History size={16} aria-hidden="true" />
           {t('projects.releases.title')}
         </DialogTitle>
-        <DialogDescription className="sr-only">
-          {t('projects.releases.description', { name: project.name })}
-        </DialogDescription>
       </DialogHeader>
 
       <ProjectRuntimeAddressSection project={project} />

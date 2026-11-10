@@ -35,6 +35,7 @@ export const vi = {
   },
   common: {
     you: 'Bạn',
+    settings: 'Cài đặt',
     insertSymbol: 'Chèn ký hiệu',
     save: 'Lưu',
     cancel: 'Hủy',
@@ -1313,7 +1314,7 @@ export const vi = {
         communication: 'Truyền thông',
         tags: 'Quản lý biến',
         database: 'Cơ sở dữ liệu',
-        code: 'Mã dự án',
+        code: 'Code',
         agent: 'Trợ lý AI',
         languages: 'Ngôn ngữ dự án',
         access: 'Dữ liệu vận hành',

@@ -121,7 +121,7 @@ describe('ProjectCommunicationTab with Modbus TCP', () => {
     const user = userEvent.setup()
     renderTab()
     await user.click(await screen.findByText('PLC Mitsubishi - Line 01'))
-    expect(await screen.findByRole('dialog')).toHaveTextContent('192.168.1.10:502 · Unit 1')
+    expect(await screen.findByRole('dialog')).toHaveTextContent('192.168.1.10:502')
     expect(datasourceServices.browseOpcUa).not.toHaveBeenCalled()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })

@@ -13,16 +13,9 @@ import {
 } from '@/common/components/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/common/components/ui/dropdown-menu'
+import { Dialog, DialogBar, DialogContent } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { toast } from '@/common/components/ui/sonner'
@@ -148,7 +141,8 @@ export function ModbusManagerDialog({ datasource, onClose, ...props }: ModbusMan
     >
       <DialogContent
         showCloseButton={false}
-        className="flex h-[760px] max-h-[92dvh] w-[1180px] max-w-[96vw] flex-col gap-0 overflow-hidden rounded-xl border border-border bg-background p-0 shadow-xl sm:max-w-[96vw]"
+        aria-describedby={undefined}
+        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 overflow-hidden p-0"
       >
         {datasource && (
           <ManagerBody
@@ -210,6 +204,7 @@ function ManagerBody({
   const stored = useModbusTestResult(projectId, datasource.id)
   const status = useModbusStatusView(datasource, stored.data, test.isPending)
   const [testOpen, setTestOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const runTest = () => {
     setTestOpen(true)
     test.mutate({ datasourceId: datasource.id })
@@ -355,103 +350,107 @@ function ManagerBody({
 
   return (
     <>
-      <DialogDescription className="sr-only">{t('modbus.manager.description')}</DialogDescription>
+      <DialogBar title={datasource.name} onClose={requestClose} />
 
-      {/* Header */}
-      <header className="shrink-0 border-b border-border px-6 py-3">
-        <div className="flex items-center justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <SimpleTooltip content={datasource.name}>
-              <DialogTitle className="truncate text-base font-semibold text-foreground">{datasource.name}</DialogTitle>
-            </SimpleTooltip>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {modbusEndpointLabel(datasource)} · {t('modbus.form.unitShort', { unitId: config.unitId })}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1">
-            <DropdownMenu>
-              <SimpleTooltip content={status.label}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="relative"
-                    aria-label={`${t('modbus.manager.connectionMenu')} · ${status.label}`}
-                  >
-                    <Settings2 className="size-4" aria-hidden="true" />
-                    {STATUS_DOT[status.kind] && (
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-background',
-                          STATUS_DOT[status.kind],
-                        )}
-                      />
+      {/* Toolbar: endpoint on the left, connection status and settings on the right */}
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
+        <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
+          {modbusEndpointLabel(datasource)}
+        </span>
+        <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
+          <SimpleTooltip content={status.label}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                className="relative"
+                aria-label={`${t('modbus.manager.connectionMenu')} · ${status.label}`}
+              >
+                <Settings2 className="size-4" aria-hidden="true" />
+                {STATUS_DOT[status.kind] && (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-background',
+                      STATUS_DOT[status.kind],
                     )}
-                  </Button>
-                </DropdownMenuTrigger>
-              </SimpleTooltip>
-              <DropdownMenuContent align="end" className="w-60">
-                <DropdownMenuLabel className="font-normal">
-                  <span className="block truncate font-medium text-foreground">{modbusEndpointLabel(datasource)}</span>
-                  <span className="mt-0.5 block truncate text-muted-foreground">
-                    {t('modbus.form.unitShort', { unitId: config.unitId })}
-                    <span aria-hidden="true"> · </span>
-                    {t('modbus.manager.pollEvery', { ms: config.pollIntervalMs })}
-                  </span>
-                  <span className="mt-1.5 flex items-center gap-1.5 text-muted-foreground">
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'size-1.5 shrink-0 rounded-full',
-                        STATUS_DOT[status.kind] ?? 'bg-muted-foreground/40',
-                      )}
-                    />
-                    <span className="truncate">{status.label}</span>
-                  </span>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={runTest} disabled={test.isPending}>
-                  <Activity className="size-4" aria-hidden="true" />
-                  {t('modbus.manager.testConnection')}
-                </DropdownMenuItem>
-                {canEdit && onConfigure && (
-                  <DropdownMenuItem onSelect={() => onConfigure(datasource)}>
-                    <Settings2 className="size-4" aria-hidden="true" />
-                    {t('modbus.manager.configure')}
-                  </DropdownMenuItem>
+                  />
                 )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Button type="button" variant="ghost" size="icon-sm" onClick={requestClose} aria-label={t('common.close')}>
-              <X className="size-4" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-
-        {testOpen && (
-          <div className="relative mt-3">
-            <ModbusTestResultView status={status} config={config} className="pr-10" />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => setTestOpen(false)}
-              aria-label={t('modbus.manager.hideTest')}
-              className="absolute top-1.5 right-1.5 text-muted-foreground"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </Button>
-            {test.error && (
-              <p role="alert" className="mt-1.5 text-xs text-destructive">
-                {modbusApiErrorMessage(t, test.error, t('modbus.test.failed'))}
+              </Button>
+            </PopoverTrigger>
+          </SimpleTooltip>
+          <PopoverContent align="end" className="w-72 space-y-3 p-3">
+            <div className="space-y-1.5 text-xs">
+              <p className="font-mono text-foreground break-all">{modbusEndpointLabel(datasource)}</p>
+              <p className="text-muted-foreground">
+                {t('modbus.form.unitShort', { unitId: config.unitId })}
+                <span aria-hidden="true"> · </span>
+                {t('modbus.manager.pollEvery', { ms: config.pollIntervalMs })}
               </p>
-            )}
-          </div>
-        )}
-      </header>
+              <p className="flex items-center gap-1.5 text-muted-foreground">
+                <span
+                  aria-hidden="true"
+                  className={cn('size-1.5 shrink-0 rounded-full', STATUS_DOT[status.kind] ?? 'bg-muted-foreground/40')}
+                />
+                <span className="truncate">{status.label}</span>
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="justify-start"
+                disabled={test.isPending}
+                onClick={() => {
+                  setSettingsOpen(false)
+                  runTest()
+                }}
+              >
+                <Activity className="size-4" aria-hidden="true" />
+                {t('modbus.manager.testConnection')}
+              </Button>
+              {canEdit && onConfigure && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="justify-start"
+                  onClick={() => {
+                    setSettingsOpen(false)
+                    onConfigure(datasource)
+                  }}
+                >
+                  <Settings2 className="size-4" aria-hidden="true" />
+                  {t('modbus.manager.configure')}
+                </Button>
+              )}
+            </div>
+          </PopoverContent>
+        </Popover>
+      </div>
+
+      {testOpen && (
+        <div className="relative shrink-0 border-b border-border px-6 py-3">
+          <ModbusTestResultView status={status} config={config} className="pr-10" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => setTestOpen(false)}
+            aria-label={t('modbus.manager.hideTest')}
+            className="absolute top-1.5 right-7 text-muted-foreground"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </Button>
+          {test.error && (
+            <p role="alert" className="mt-1.5 text-xs text-destructive">
+              {modbusApiErrorMessage(t, test.error, t('modbus.test.failed'))}
+            </p>
+          )}
+        </div>
+      )}
 
       <Tabs
         value={view}

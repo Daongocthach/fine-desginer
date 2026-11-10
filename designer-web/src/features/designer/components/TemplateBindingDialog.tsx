@@ -3,14 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link2, Sparkles } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { Toggle } from '@/common/components/ui/toggle'
@@ -49,7 +42,10 @@ interface TemplateBindingDialogProps {
 export function TemplateBindingDialog({ request, tags, onCancel, onConfirm }: TemplateBindingDialogProps) {
   return (
     <Dialog open={Boolean(request)} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="flex max-h-[calc(100dvh-32px)] w-[min(760px,calc(100vw-32px))] max-w-none flex-col gap-4">
+      <DialogContent
+        aria-describedby={undefined}
+        className="flex max-h-[calc(100dvh-32px)] w-[min(760px,calc(100vw-32px))] max-w-none flex-col gap-4"
+      >
         {request && (
           <TemplateBindingForm
             key={`${request.name}:${request.slots.map((slot) => slot.key).join('|')}`}
@@ -96,7 +92,6 @@ function TemplateBindingForm({
           <Link2 size={16} className="text-primary" aria-hidden="true" />
           {t('designer.templateBinding.title', { name: request.name })}
         </DialogTitle>
-        <DialogDescription className="sr-only">{t('designer.templateBinding.description')}</DialogDescription>
       </DialogHeader>
 
       <div className="space-y-2">
@@ -176,10 +171,7 @@ function TemplateBindingForm({
                         onClear={() => setOverrides((current) => ({ ...current, [slot.key]: '' }))}
                         className="min-w-0 flex-1"
                       />
-                      <Badge
-                        variant="active"
-                        className={cn('shrink-0', !isAuto && 'invisible')}
-                      >
+                      <Badge variant="active" className={cn('shrink-0', !isAuto && 'invisible')}>
                         {t('designer.templateBinding.autoMatched')}
                       </Badge>
                     </div>

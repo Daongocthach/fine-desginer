@@ -327,7 +327,7 @@ export function DataBindingPanel({
       )}
 
       <Dialog open={transformIndex !== null} onOpenChange={(open) => !open && setTransformIndex(null)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent aria-describedby={undefined} className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t('designer.binding.guide.title')}</DialogTitle>
           </DialogHeader>

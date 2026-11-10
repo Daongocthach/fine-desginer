@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { AgentGlossaryOperation, AgentProposal, AgentTagOperation } from '@/features/designer/types'
 import { useProjectGlossary, useProjectLanguages } from '@/features/projects/hooks/useProjectLocalization'
 import { applyGlossaryToWidgets } from '@/features/projects/utils/project-glossary.utils'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Button } from '@/common/components/ui/button'
 import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
 import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
@@ -75,16 +75,18 @@ export function AgentProposalDialog({
         if (!open) onClose()
       }}
     >
-      <DialogContent className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-5xl flex-col rounded-md">
+      <DialogContent aria-describedby={undefined} className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-5xl flex-col">
         <DialogHeader>
           <DialogTitle>{title ?? t('designer.agent.proposal.title')}</DialogTitle>
-          <DialogDescription>{proposal.normalizedProposal.assistantMessage}</DialogDescription>
         </DialogHeader>
         <p className="text-sm">
           {screenUpdated
             ? t('designer.agent.proposal.summaryWithScreen', summaryValues)
             : t('designer.agent.proposal.summary', summaryValues)}
         </p>
+        {proposal.normalizedProposal.assistantMessage && (
+          <p className="text-xs text-muted-foreground">{proposal.normalizedProposal.assistantMessage}</p>
+        )}
         {proposal.lint && (
           <p className="text-xs text-muted-foreground">
             {t('designer.agent.proposal.lint', { score: proposal.lint.score })}
@@ -152,7 +154,7 @@ export function AgentProposalDialog({
           </details>
         )}
         <p className="text-xs text-muted-foreground">{t('designer.agent.proposal.note')}</p>
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           {onDiscard && (
             <Button
               variant="outline"
@@ -175,7 +177,7 @@ export function AgentProposalDialog({
                   ? t('designer.agent.proposal.applyWithTags', { count: changeCount })
                   : t('designer.agent.proposal.apply', { count: proposal.operations.length })}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

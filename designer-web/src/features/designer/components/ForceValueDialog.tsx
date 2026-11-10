@@ -34,7 +34,7 @@ export function ForceValueDialog({ open, tagName, initialValue, onOpenChange, on
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{t('designer.binding.forceValue')}</DialogTitle>
         </DialogHeader>

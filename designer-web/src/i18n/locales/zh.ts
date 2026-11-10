@@ -37,6 +37,7 @@ export const zh: TranslationResource = {
   },
   common: {
     you: '你',
+    settings: '设置',
     insertSymbol: '插入符号',
     save: '保存',
     cancel: '取消',
@@ -1299,7 +1300,7 @@ export const zh: TranslationResource = {
         communication: '通信',
         tags: '变量管理',
         database: '数据库',
-        code: '项目代码',
+        code: '代码',
         agent: 'AI 助手',
         languages: '项目语言',
         access: '运行数据',

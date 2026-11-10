@@ -2,14 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@/common/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Label } from '@/common/components/ui/label'
 import { NumberInput } from '@/common/components/ui/number-input'
@@ -109,10 +102,12 @@ export function BulkBindingDialog({ open, onOpenChange, projectId }: BulkBinding
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[min(780px,calc(100dvh-32px))] w-[min(860px,calc(100vw-32px))] max-w-none overflow-y-auto">
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-[min(780px,calc(100dvh-32px))] w-[min(860px,calc(100vw-32px))] max-w-none overflow-y-auto"
+      >
         <DialogHeader>
           <DialogTitle>{t('designer.bulkBinding.title')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('designer.bulkBinding.description')}</DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-3 sm:grid-cols-3">

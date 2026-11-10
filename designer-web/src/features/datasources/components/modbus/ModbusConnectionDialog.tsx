@@ -7,14 +7,7 @@ import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
 import { CONNECTION_NAME_MAX_LENGTH } from '../../constants/connection-protocols.constants'
@@ -174,14 +167,13 @@ function ConnectionForm({
       : null
 
   return (
-    <DialogContent className="max-h-[92dvh] w-[500px] max-w-[calc(100vw-1.5rem)] overflow-y-auto p-5 sm:p-6">
+    <DialogContent className="max-h-[92dvh] w-[500px] max-w-[calc(100vw-1.5rem)] overflow-y-auto" aria-describedby={undefined}>
       <form onSubmit={(event) => void onSubmit(event)} noValidate>
         <DialogHeader>
           <DialogTitle>{editing ? t('modbus.form.editTitle') : t('modbus.form.createTitle')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('modbus.form.description')}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-5">
+        <div className="space-y-4 py-4">
           {legacyEndpoint && (
             <Alert variant="warning" role="status" className="py-2">
               <AlertDescription>{t('modbus.form.legacyEndpoint', { endpoint: legacyEndpoint })}</AlertDescription>
@@ -292,15 +284,15 @@ function CreatedStep({
   const { t } = useTranslation()
   const config = modbusConfigOf(datasource)
   return (
-    <DialogContent className="max-h-[92dvh] w-[500px] max-w-[calc(100vw-1.5rem)] overflow-y-auto p-5 sm:p-6">
+    <DialogContent className="max-h-[92dvh] w-[500px] max-w-[calc(100vw-1.5rem)] overflow-y-auto" aria-describedby={undefined}>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <CheckCircle2 aria-hidden="true" className="size-5 text-success" />
           {t('modbus.created.title')}
         </DialogTitle>
-        <DialogDescription>{t('modbus.created.description')}</DialogDescription>
       </DialogHeader>
       <div className="space-y-4 py-4">
+        <p className="text-sm text-muted-foreground">{t('modbus.created.description')}</p>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5">
           <p className="text-sm font-semibold text-foreground break-words">{datasource.name}</p>
           <p className="mt-0.5 font-mono text-xs text-muted-foreground">

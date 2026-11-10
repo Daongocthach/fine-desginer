@@ -8,7 +8,7 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from 'react'
-import { Languages, Search, Sparkles, Trash2, X } from 'lucide-react'
+import { Search, Sparkles, Trash2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
@@ -370,19 +370,8 @@ function GlossaryEditor({
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-background text-foreground">
-      <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-            <Languages size={18} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold tracking-tight">{t('localization.title')}</h2>
-            <p className="truncate text-xs text-muted-foreground">
-              {t('localization.glossary.termCount', { count: currentTerms.length })} ·{' '}
-              {t('localization.languageCount', { count: languages.length })}
-            </p>
-          </div>
-        </div>
+      <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border pl-4 pr-2">
+        <h2 className="min-w-0 truncate text-base font-semibold">{t('localization.title')}</h2>
         <div className="flex shrink-0 items-center gap-2">
           {canEdit && (
             <span role="status" aria-live="polite" className="flex items-center gap-1.5 text-xs text-muted-foreground">

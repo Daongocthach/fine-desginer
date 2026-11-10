@@ -6,14 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/common/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Label } from '@/common/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
@@ -633,7 +626,7 @@ function DatabaseConnectionForm({
         </div>
       )}
 
-      <DialogFooter className="flex-col gap-2 pt-2 sm:flex-row">
+      <DialogFooter>
         {step === 1 ? (
           <>
             <Button type="button" variant="outline" onClick={onClose}>
@@ -694,12 +687,11 @@ export function DatabaseConnectionFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => void handleOpenChange(nextOpen)}>
-      <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>
             {connection ? t('databaseConnections.form.editTitle') : t('databaseConnections.form.createTitle')}
           </DialogTitle>
-          <DialogDescription className="sr-only">{t('databaseConnections.form.description')}</DialogDescription>
         </DialogHeader>
 
         {open && (
