@@ -26,7 +26,11 @@ type Posted = { channel: string; type: string; [key: string]: unknown }
 
 /** A host whose frame is driven by the test: messages to the frame are recorded, replies are dispatched. */
 function createHost(
-  options: { mode?: 'live' | 'mock'; bridge?: Partial<ScriptHostBridge>; callApi?: (name: string) => Promise<unknown> } = {},
+  options: {
+    mode?: 'live' | 'mock'
+    bridge?: Partial<ScriptHostBridge>
+    callApi?: (name: string, vars?: Record<string, unknown>) => Promise<unknown>
+  } = {},
 ) {
   const posted: Posted[] = []
   const bridge: ScriptHostBridge = {
@@ -413,7 +417,9 @@ describe('ctx.api', () => {
     await vi.waitFor(() => expect(replyTo(posted, 1)).toBeDefined())
     expect(callApi).toHaveBeenCalledWith('running_products')
     expect(replyTo(posted, 1)).toMatchObject({ value: [{ product: 'A' }] })
-    expect(host.console.get().some((entry) => entry.level === 'command' && entry.text === 'api("running_products")')).toBe(true)
+    expect(
+      host.console.get().some((entry) => entry.level === 'command' && entry.text === 'api("running_products")'),
+    ).toBe(true)
     fromFrame({ type: 'result', callId })
     await run
     host.dispose()
@@ -426,6 +432,37 @@ describe('ctx.api', () => {
     await vi.waitFor(() => expect(replyTo(posted, 2)).toBeDefined())
     expect(replyTo(posted, 2)).toMatchObject({ error: 'HTTP 500' })
     expect(replyTo(posted, 2)?.value).toBeUndefined()
+    fromFrame({ type: 'result', callId })
+    await run
+    host.dispose()
+  })
+
+  it('passes the vars of ctx.api(name, vars) to the HTTP API and records them in the console', async () => {
+    const callApi = vi.fn(() => Promise.resolve({ ok: true }))
+    const { host, posted, fromFrame, callId, run } = await startRun({ mode: 'mock', callApi })
+    fromFrame({ type: 'call', callId, replyId: 4, op: 'api', args: ['update_product', { id: 42, qty: '10' }] })
+    await vi.waitFor(() => expect(replyTo(posted, 4)).toBeDefined())
+    expect(callApi).toHaveBeenCalledWith('update_product', { id: 42, qty: '10' })
+    expect(replyTo(posted, 4)).toMatchObject({ value: { ok: true } })
+    expect(
+      host.console
+        .get()
+        .some((entry) => entry.level === 'command' && entry.text === 'api("update_product", {"id":42,"qty":"10"})'),
+    ).toBe(true)
+    fromFrame({ type: 'result', callId })
+    await run
+    host.dispose()
+  })
+
+  it('an empty or non-object vars argument is treated as no vars', async () => {
+    const callApi = vi.fn(() => Promise.resolve(null))
+    const { host, posted, fromFrame, callId, run } = await startRun({ mode: 'mock', callApi })
+    fromFrame({ type: 'call', callId, replyId: 5, op: 'api', args: ['running_products', {}] })
+    fromFrame({ type: 'call', callId, replyId: 6, op: 'api', args: ['running_products', 'x'] })
+    await vi.waitFor(() => expect(replyTo(posted, 6)).toBeDefined())
+    expect(callApi).toHaveBeenNthCalledWith(1, 'running_products')
+    expect(callApi).toHaveBeenNthCalledWith(2, 'running_products')
+    expect(host.console.get().some((entry) => entry.text === 'api("running_products")')).toBe(true)
     fromFrame({ type: 'result', callId })
     await run
     host.dispose()

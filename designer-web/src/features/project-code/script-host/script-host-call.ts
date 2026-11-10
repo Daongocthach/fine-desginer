@@ -27,8 +27,8 @@ export async function answerScriptCall(
       : op === 'widgetValue'
         ? `widget(${JSON.stringify(args[0] || request.widget?.id || '')}).value()`
         : op === 'api'
-        ? apiCommand(args)
-        : `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`
+          ? apiCommand(args)
+          : `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`
   if (op === 'api') {
     await answerApiCall(deps, command, String(args[0]), plainVars(args[1]))
     return
@@ -100,7 +100,7 @@ async function answerApiCall(
   if (deps.mode === 'mock') deps.log('command', command)
   let value: unknown
   try {
-    value = await deps.callApi(name, vars)
+    value = vars === undefined ? await deps.callApi(name) : await deps.callApi(name, vars)
   } catch (error) {
     deps.reply(undefined, (error instanceof Error ? error.message : String(error)).slice(0, 500))
     return
