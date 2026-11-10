@@ -29,6 +29,7 @@ import { glossaryAttachPatch } from '../utils/glossary-token.utils'
 import { ProjectScreensTab } from './sidebar/ProjectScreensTab'
 import { ProjectCommunicationTab } from './sidebar/ProjectCommunicationTab'
 import { DatabaseConnectionsSidebarPanel } from '@/features/database-connections/components/DatabaseConnectionsSidebarPanel'
+import { RestApiSidebarPanel } from '@/features/rest-api/components/RestApiSidebarPanel'
 import { ProjectDataTab } from './sidebar/ProjectDataTab'
 import { TagWatchPanel } from './sidebar/TagWatchPanel'
 import { ProjectCodeTab } from './sidebar/ProjectCodeTab'
@@ -250,6 +251,8 @@ export function DesignerProjectSidebar({
                 projectId={projectId}
                 canManage={project?.accessPermission === 'ADMIN'}
               />
+            ) : tab === 'restApi' ? (
+              <RestApiSidebarPanel projectId={projectId} canEdit={project?.accessPermission !== 'VIEW'} />
             ) : tab === 'tags' || tab === 'data' ? (
               <ProjectDataTab projectId={projectId} canEdit={Boolean(project && project.accessPermission !== 'VIEW')} />
             ) : tab === 'code' ? (

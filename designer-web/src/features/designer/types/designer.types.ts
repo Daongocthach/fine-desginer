@@ -24,6 +24,7 @@ export type ProjectSidebarTab =
   | 'screens'
   | 'communication'
   | 'database'
+  | 'restApi'
   | 'tags'
   | 'code'
   | 'alarms'

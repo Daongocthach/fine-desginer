@@ -158,13 +158,6 @@ export function DatabaseConnectionsSidebarPanel({ projectId, canManage }: Databa
             listClassName=""
           />
         )}
-        <DatabaseQueryTagList
-          type="HTTP_API"
-          projectId={projectId}
-          canEdit={canManage}
-          className="mt-4 border-t border-b-0 px-0 pt-3"
-          listClassName=""
-        />
       </div>
 
       {formState && (

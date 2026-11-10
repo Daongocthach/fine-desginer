@@ -40,6 +40,7 @@ const VALID_SIDEBAR_TABS = new Set<string>([
   'screens',
   'communication',
   'database',
+  'restApi',
   'tags',
   'data',
   'code',

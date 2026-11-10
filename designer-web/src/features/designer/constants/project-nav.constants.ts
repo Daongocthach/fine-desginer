@@ -3,6 +3,7 @@ import {
   Blocks,
   Code2,
   Database,
+  Globe,
   Languages,
   LayoutTemplate,
   Link2,
@@ -67,6 +68,13 @@ export const PROJECT_NAV_ITEMS: readonly ProjectNavItemDef[] = [
     kind: 'tab',
     labelKey: 'designer.sidebar.databaseLabel',
     menuLabelKey: 'designer.sidebar.menu.database',
+  },
+  {
+    id: 'restApi',
+    icon: Globe,
+    kind: 'tab',
+    labelKey: 'designer.sidebar.restApiLabel',
+    menuLabelKey: 'designer.sidebar.menu.restApi',
   },
   {
     id: 'code',
