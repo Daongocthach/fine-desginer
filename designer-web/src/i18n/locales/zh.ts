@@ -2891,6 +2891,8 @@ export const zh: TranslationResource = {
         dynamicImage: '动态图像',
         iconPosition: '图标位置',
         hoverFill: '悬停填充',
+        menuBackground: '菜单背景',
+        menuTextColor: '菜单文字颜色',
         pressedFill: '按下填充',
         disabledFill: '禁用填充',
         defaultOn: '默认开启',

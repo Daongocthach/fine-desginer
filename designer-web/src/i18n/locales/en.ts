@@ -2932,6 +2932,8 @@ export const en: TranslationResource = {
         dynamicImage: 'Dynamic image',
         iconPosition: 'Icon position',
         hoverFill: 'Hover fill',
+        menuBackground: 'Menu background',
+        menuTextColor: 'Menu text color',
         pressedFill: 'Pressed fill',
         disabledFill: 'Disabled fill',
         defaultOn: 'On by default',

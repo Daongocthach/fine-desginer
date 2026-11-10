@@ -1,6 +1,8 @@
+import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { useScreenLocalValues, useWidgetLocalValue } from '@/features/project-code/script-host/screen-local-values'
 import { cn } from '@/utils/cn'
 import type { WidgetComponentProps } from '../../types'
 import {
@@ -12,19 +14,36 @@ import {
 } from '../../utils/control-widgets.utils'
 import { widgetText as text } from '../../utils/widget-values.utils'
 
+/** Colours of the open menu; unset colours keep the theme's popover colours. */
+function menuStyle(config: { menuBackground?: unknown; menuTextColor?: unknown }): CSSProperties {
+  const style: CSSProperties = {}
+  if (typeof config.menuBackground === 'string' && config.menuBackground) style.backgroundColor = config.menuBackground
+  if (typeof config.menuTextColor === 'string' && config.menuTextColor) style.color = config.menuTextColor
+  return style
+}
+
+/**
+ * A select with a write tag sends its choice to the tag. Without one, in runtime and preview, the choice
+ * is kept on the screen (scripts read it with `ctx.widget(name).value`); the configured value is the default.
+ */
 export function SelectWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const options = optionList(config.options)
-  const selected = String(value ?? config.value ?? options[0]?.value ?? '')
+  const screenValues = useScreenLocalValues()
+  const { localValue, setLocalValue } = useWidgetLocalValue(widget, config.value)
+  const localChoice = !onValueChange && screenValues !== null
+  const current = localChoice && localValue !== undefined ? localValue : value
+  const selected = String(current ?? config.value ?? options[0]?.value ?? '')
   const selectedLabel = options.find((option) => option.value === selected)?.label ?? selected
-  if (onValueChange) {
+  if (onValueChange || localChoice) {
     // Radix forbids '' as an item value; '' as the select value shows the placeholder.
     const items = options.filter((option) => option.value !== '')
+    const change = (next: string) => (onValueChange ? void onValueChange(next) : setLocalValue(next))
     return (
       <Select
         value={items.some((option) => option.value === selected) ? selected : ''}
-        onValueChange={(next) => void onValueChange(next)}
+        onValueChange={change}
       >
         <SelectTrigger
           aria-label={controlName(widget, t('designer.palette.items.SELECT'))}
@@ -34,7 +53,7 @@ export function SelectWidget({ widget, value, onValueChange, writePending }: Wid
         >
           <SelectValue placeholder={text(config.placeholder, t('widgets.fallback.select'))} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent style={menuStyle(config)}>
           {items.map((option) => (
             <SelectItem key={option.value} value={option.value}>
               {option.label}

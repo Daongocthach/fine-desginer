@@ -2929,6 +2929,8 @@ export const vi = {
         dynamicImage: 'Ảnh động',
         iconPosition: 'Vị trí icon',
         hoverFill: 'Nền khi rê',
+        menuBackground: 'Nền menu',
+        menuTextColor: 'Màu chữ menu',
         pressedFill: 'Nền khi nhấn',
         disabledFill: 'Nền khi tắt',
         defaultOn: 'Bật mặc định',

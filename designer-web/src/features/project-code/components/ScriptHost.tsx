@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
 import { useProjectCode } from '../hooks/useProjectCode'
@@ -43,8 +43,13 @@ export function ScriptHost({
   const bridgeRef = useRef(bridge)
   const callApiRef = useRef(callApi)
   const showErrorsRef = useRef(showErrors)
-  useEffect(() => {
+  // Children wait for the code list, so SCREEN_OPEN never runs before its scripts are known.
+  const ready = assets !== undefined || query.data !== undefined || query.isError || !projectId
+  // Layout effect: runs before the children's passive effects (SCREEN_OPEN), so they see the list.
+  useLayoutEffect(() => {
     assetsRef.current = assets ?? query.data ?? []
+  })
+  useEffect(() => {
     bridgeRef.current = bridge
     callApiRef.current = callApi
     showErrorsRef.current = showErrors
@@ -85,5 +90,6 @@ export function ScriptHost({
     host.retain()
     return () => host.release(CLOSE_GRACE_MS)
   }, [host])
+  if (!ready) return null
   return <ScriptHostContext.Provider value={host}>{children}</ScriptHostContext.Provider>
 }

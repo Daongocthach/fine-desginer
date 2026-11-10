@@ -8,7 +8,7 @@ import { DEFAULT_VALUE_DECIMALS } from '@/features/widgets/utils/widget-values.u
 import { configNumber, configString, inputValueFor, readOptions } from '../../../utils/inspector.utils'
 import { useBindingsChange } from '../../../hooks/useBindingsChange'
 import { InlineTagBinding } from '../InlineTagBinding'
-import { NumberControl, SelectControl, TextControl, ToggleControl } from '../InspectorControls'
+import { ColorControl, NumberControl, SelectControl, TextControl, ToggleControl } from '../InspectorControls'
 import { OptionListEditor } from '../OptionListEditor'
 import type { TypeDesignProps } from './widget-design.types'
 
@@ -181,6 +181,24 @@ export function InputDesign({ widget, onConfigChange, onChange, projectId, widge
             onChange={(padding) => onConfigChange({ padding })}
           />
         ) : undefined}
+        {type === 'SELECT' && (
+          <>
+            <ColorControl
+              label={t('designer.inspector.fields.menuBackground')}
+              value={configString(config, 'menuBackground') || undefined}
+              fallback="#ffffff"
+              onChange={(menuBackground) => onConfigChange({ menuBackground })}
+              onClear={() => onConfigChange({ menuBackground: undefined })}
+            />
+            <ColorControl
+              label={t('designer.inspector.fields.menuTextColor')}
+              value={configString(config, 'menuTextColor') || undefined}
+              fallback="#0f172a"
+              onChange={(menuTextColor) => onConfigChange({ menuTextColor })}
+              onClear={() => onConfigChange({ menuTextColor: undefined })}
+            />
+          </>
+        )}
         <WriteConfirmFields config={config} onConfigChange={onConfigChange} />
         <AdvancedGeometryFields widget={widget} widgets={widgets} onChange={onChange} onConfigChange={onConfigChange} />
       </AdvancedStyleSection>
