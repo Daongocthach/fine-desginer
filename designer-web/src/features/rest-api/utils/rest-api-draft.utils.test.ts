@@ -208,7 +208,9 @@ describe('body kinds', () => {
   })
 
   it('changes the saved snapshot when the body kind changes', () => {
-    expect(persistedSnapshot({ ...base, bodyType: 'raw' })).not.toBe(persistedSnapshot({ ...base, bodyType: 'urlencoded' }))
+    expect(persistedSnapshot({ ...base, bodyType: 'raw' })).not.toBe(
+      persistedSnapshot({ ...base, bodyType: 'urlencoded' }),
+    )
     expect(persistedSnapshot({ ...base, formFields: [] })).not.toBe(
       persistedSnapshot({ ...base, formFields: [createRestRow('a', '1')] }),
     )

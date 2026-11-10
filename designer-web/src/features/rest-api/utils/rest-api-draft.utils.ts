@@ -4,13 +4,7 @@ import { POLL_INTERVAL_MS } from '@/features/datasources/constants/table-tags.co
 import { validHttpUrl } from '@/features/datasources/utils/http-api.utils'
 import { REST_BODY_TYPES, REST_HEADER_LIMIT, REST_METHODS } from '../constants/rest-api.constants'
 import type { RestBodyType, RestDraft, RestMethod, SendHttpApiPayload } from '../types/rest-api.types'
-import {
-  enabledRecord,
-  formFieldsOf,
-  rowsFromFormFields,
-  rowsFromRecord,
-  sentFormFields,
-} from './rest-api-row.utils'
+import { enabledRecord, formFieldsOf, rowsFromFormFields, rowsFromRecord, sentFormFields } from './rest-api-row.utils'
 import { paramsFromUrl } from './rest-api-url.utils'
 import { varsForSend, withVarPlaceholders } from './rest-api-vars.utils'
 

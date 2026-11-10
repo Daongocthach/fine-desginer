@@ -46,11 +46,7 @@ export function RestBodyEditor({
   return (
     <div className="space-y-2">
       {noBody && <p className="text-xs text-muted-foreground">{t('restApi.bodyNoGet')}</p>}
-      <Select
-        value={bodyType}
-        onValueChange={(value) => onBodyTypeChange(toRestBodyType(value))}
-        disabled={off}
-      >
+      <Select value={bodyType} onValueChange={(value) => onBodyTypeChange(toRestBodyType(value))} disabled={off}>
         <SelectTrigger aria-label={t('restApi.bodyTypeLabel')} className="w-64">
           <SelectValue />
         </SelectTrigger>

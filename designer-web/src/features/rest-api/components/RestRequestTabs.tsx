@@ -44,10 +44,18 @@ export function RestRequestTabs({
   return (
     <Tabs value={tab} onValueChange={setTab} className={cn('flex flex-col', className)}>
       <TabsList className={REST_TABS_LIST_CLASS}>
-        <TabsTrigger value="params" className={REST_TAB_TRIGGER_CLASS}>{t('restApi.tabs.params')}</TabsTrigger>
-        <TabsTrigger value="headers" className={REST_TAB_TRIGGER_CLASS}>{t('restApi.tabs.headers')}</TabsTrigger>
-        <TabsTrigger value="body" className={REST_TAB_TRIGGER_CLASS}>{t('restApi.tabs.body')}</TabsTrigger>
-        <TabsTrigger value="vars" className={REST_TAB_TRIGGER_CLASS}>{t('restApi.tabs.vars')}</TabsTrigger>
+        <TabsTrigger value="params" className={REST_TAB_TRIGGER_CLASS}>
+          {t('restApi.tabs.params')}
+        </TabsTrigger>
+        <TabsTrigger value="headers" className={REST_TAB_TRIGGER_CLASS}>
+          {t('restApi.tabs.headers')}
+        </TabsTrigger>
+        <TabsTrigger value="body" className={REST_TAB_TRIGGER_CLASS}>
+          {t('restApi.tabs.body')}
+        </TabsTrigger>
+        <TabsTrigger value="vars" className={REST_TAB_TRIGGER_CLASS}>
+          {t('restApi.tabs.vars')}
+        </TabsTrigger>
       </TabsList>
       <TabsContent value="params" className="min-h-0 flex-1 overflow-y-auto p-3">
         <RestKeyValueTable rows={draft.params} onChange={onParamsChange} disabled={!canEdit} />

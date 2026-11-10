@@ -24,7 +24,8 @@ export function draftVarNames(draft: RestDraft): string[] {
   const headerValues = draft.headers.filter((row) => row.enabled).map((row) => row.value)
   if (draft.method === 'GET') return extractVarNames([draft.url, ...headerValues])
   const body = draft.bodyType === 'raw' ? [draft.body] : []
-  const fields = draft.bodyType === 'form-data' || draft.bodyType === 'urlencoded' ? sentFormFields(draft.formFields) : []
+  const fields =
+    draft.bodyType === 'form-data' || draft.bodyType === 'urlencoded' ? sentFormFields(draft.formFields) : []
   const fieldTexts = fields.flatMap((field) => [field.key, field.value])
   return extractVarNames([draft.url, ...headerValues, ...body, ...fieldTexts])
 }
