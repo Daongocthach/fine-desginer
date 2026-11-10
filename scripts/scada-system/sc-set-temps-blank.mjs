@@ -16,8 +16,10 @@ import { toDesignWidget } from './ac-set-furnace-row.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'http://localhost:3000/api';
 const ORIGIN = 'http://localhost:5173';
-const EMPTY = '---';
-const MOCK_READING = /^-?\d+\.\d+$/;
+const EMPTY = '--';
+const MOCK_READING = /^(-?\d+\.\d+|---)$/;
+/** Temperature value cells are named strong2..strong19; header cells ("strong 1", "sandcoreSetNumber 1") are not. */
+const VALUE_CELL = /^strong\d+$/;
 
 const SCREENS = [
   { name: 'SC Set 1', id: '8f2c5ca2-a5b6-43a4-81ea-1b60ff171558' },
@@ -43,7 +45,7 @@ async function login() {
   return api;
 }
 
-const isMock = w => w.type === 'TEXT' && MOCK_READING.test(String(w.config?.text ?? '').trim());
+const isMock = w => w.type === 'TEXT' && VALUE_CELL.test(w.name) && MOCK_READING.test(String(w.config?.text ?? '').trim());
 
 async function main() {
   const api = await login();
