@@ -137,7 +137,11 @@ describe('HTTP_API normalizeConfig', () => {
     [{ key: 1, value: 'b', enabled: true }],
     [{ key: 'a', value: 'b', enabled: 'yes' }],
     [null],
-    Array.from({ length: 101 }, () => ({ key: 'a', value: 'b', enabled: true })),
+    Array.from({ length: 101 }, () => ({
+      key: 'a',
+      value: 'b',
+      enabled: true,
+    })),
   ])('rejects invalid formFields %p', (formFields) => {
     expect(() =>
       driver.normalizeConfig('', { url, method: 'POST', formFields }),
