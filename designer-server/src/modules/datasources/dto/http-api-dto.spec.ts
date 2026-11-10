@@ -46,7 +46,9 @@ describe('HTTP API request DTOs', () => {
     await expect(
       check(CallHttpApiDto, {
         name: 'get_product',
-        vars: Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`v${i}`, i])),
+        vars: Object.fromEntries(
+          Array.from({ length: 51 }, (_, i) => [`v${i}`, i]),
+        ),
       }),
     ).rejects.toThrow();
   });
@@ -55,5 +57,47 @@ describe('HTTP API request DTOs', () => {
     await expect(
       check(CallHttpApiDto, { name: 'get_product' }),
     ).resolves.toMatchObject({ name: 'get_product' });
+  });
+});
+
+describe('HTTP API send body DTO', () => {
+  const base = { url: 'https://x/a', method: 'POST' };
+  it('accepts a form body with bodyType and rows', async () => {
+    await expect(
+      check(SendHttpApiDto, {
+        ...base,
+        bodyType: 'urlencoded',
+        formFields: [{ key: 'a', value: '{{b}}', enabled: true }],
+      }),
+    ).resolves.toMatchObject({ bodyType: 'urlencoded' });
+  });
+  it('refuses an unknown bodyType', async () => {
+    await expect(
+      check(SendHttpApiDto, { ...base, bodyType: 'binary' }),
+    ).rejects.toThrow();
+  });
+  it('refuses malformed or oversized formFields', async () => {
+    await expect(
+      check(SendHttpApiDto, {
+        ...base,
+        formFields: [{ key: 'a', value: 1, enabled: true }],
+      }),
+    ).rejects.toThrow();
+    await expect(
+      check(SendHttpApiDto, {
+        ...base,
+        formFields: [{ key: 'a', value: 'b', enabled: true, extra: 1 }],
+      }),
+    ).rejects.toThrow();
+    await expect(
+      check(SendHttpApiDto, {
+        ...base,
+        formFields: Array.from({ length: 101 }, () => ({
+          key: 'a',
+          value: 'b',
+          enabled: true,
+        })),
+      }),
+    ).rejects.toThrow();
   });
 });

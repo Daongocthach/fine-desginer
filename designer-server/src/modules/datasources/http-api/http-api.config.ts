@@ -2,9 +2,32 @@ import { BadRequestException } from '@nestjs/common';
 
 export const HTTP_API_METHODS = ['GET', 'POST', 'PUT', 'DELETE'] as const;
 export type HttpApiMethod = (typeof HTTP_API_METHODS)[number];
+export const HTTP_API_BODY_TYPES = ['raw', 'form-data', 'urlencoded'] as const;
+export type HttpApiBodyType = (typeof HTTP_API_BODY_TYPES)[number];
+export type HttpApiFormField = { key: string; value: string; enabled: boolean };
+const MAX_FORM_FIELDS = 100;
 
 /** A `{{name}}` placeholder; the URL check treats it as a short token. */
 const PLACEHOLDER = /\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*\}\}/g;
+
+/** Rows of a form body; a missing list is empty. */
+function parseFormFields(value: unknown): HttpApiFormField[] {
+  if (value == null) return [];
+  if (!Array.isArray(value) || value.length > MAX_FORM_FIELDS)
+    throw new BadRequestException('Invalid formFields');
+  return value.map((item: unknown) => {
+    const row = item as Record<string, unknown> | null;
+    if (
+      !row ||
+      typeof row !== 'object' ||
+      typeof row.key !== 'string' ||
+      typeof row.value !== 'string' ||
+      typeof row.enabled !== 'boolean'
+    )
+      throw new BadRequestException('Invalid formFields');
+    return { key: row.key, value: row.value, enabled: row.enabled };
+  });
+}
 
 export function httpApiConfig(config: Record<string, unknown>) {
   try {
@@ -36,8 +59,12 @@ export function httpApiConfig(config: Record<string, unknown>) {
     )
       throw new BadRequestException('Invalid headers');
   }
+  const bodyType = config.bodyType ?? 'raw';
+  if (!HTTP_API_BODY_TYPES.includes(bodyType as HttpApiBodyType))
+    throw new BadRequestException('Invalid bodyType');
   if (config.body != null && typeof config.body !== 'string')
     throw new BadRequestException('Invalid body');
+  const formFields = parseFormFields(config.formFields);
   if (config.rowsPath != null && typeof config.rowsPath !== 'string')
     throw new BadRequestException('Invalid rowsPath');
   if (
@@ -47,18 +74,19 @@ export function httpApiConfig(config: Record<string, unknown>) {
     throw new BadRequestException('Invalid keyColumn');
   if (
     config.description != null &&
-    (typeof config.description !== 'string' ||
-      config.description.length > 500)
+    (typeof config.description !== 'string' || config.description.length > 500)
   )
     throw new BadRequestException('Invalid description');
   return {
     url: config.url as string,
     method: method as HttpApiMethod,
     headers: headers as Record<string, string>,
+    bodyType: bodyType as HttpApiBodyType,
     body:
       method === 'GET'
         ? null
         : ((config.body as string | null | undefined) ?? null),
+    formFields: method === 'GET' ? [] : formFields,
     rowsPath: (config.rowsPath as string | undefined) ?? '',
     keyColumn: (config.keyColumn as string | undefined) ?? null,
     pollIntervalMs:

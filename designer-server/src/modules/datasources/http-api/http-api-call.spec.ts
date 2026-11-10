@@ -64,9 +64,14 @@ describe('POST HTTP API call (designer)', () => {
     const rawData = { items: [1, 2, 3] };
     http.send.mockResolvedValue(ok(JSON.stringify(rawData)));
 
-    const result = await controller.call(projectId, { name: 'running_products' });
+    const result = await controller.call(projectId, {
+      name: 'running_products',
+    });
 
-    expect(service.findHttpApi).toHaveBeenCalledWith(projectId, 'running_products');
+    expect(service.findHttpApi).toHaveBeenCalledWith(
+      projectId,
+      'running_products',
+    );
     expect(http.send).toHaveBeenCalledWith(datasource.config, {});
     expect(result).toEqual({ success: true, data: rawData, status: 200 });
   });
@@ -84,13 +89,17 @@ describe('POST HTTP API call (designer)', () => {
 
   it('returns the text body as data on a non-JSON 2xx and null when empty', async () => {
     http.send.mockResolvedValueOnce(ok('plain text'));
-    expect(await controller.call(projectId, { name: 'running_products' })).toEqual({
+    expect(
+      await controller.call(projectId, { name: 'running_products' }),
+    ).toEqual({
       success: true,
       data: 'plain text',
       status: 200,
     });
     http.send.mockResolvedValueOnce(ok('', 204));
-    expect(await controller.call(projectId, { name: 'running_products' })).toEqual({
+    expect(
+      await controller.call(projectId, { name: 'running_products' }),
+    ).toEqual({
       success: true,
       data: null,
       status: 204,
@@ -100,9 +109,15 @@ describe('POST HTTP API call (designer)', () => {
   it('returns { success: false, message, status } for a non-2xx answer', async () => {
     http.send.mockResolvedValue(ok('{"error":"x"}', 500));
 
-    const result = await controller.call(projectId, { name: 'running_products' });
+    const result = await controller.call(projectId, {
+      name: 'running_products',
+    });
 
-    expect(result).toEqual({ success: false, message: 'HTTP 500', status: 500 });
+    expect(result).toEqual({
+      success: false,
+      message: 'HTTP 500',
+      status: 500,
+    });
   });
 
   it('returns { success: false, message } for transport failures', async () => {
@@ -112,15 +127,21 @@ describe('POST HTTP API call (designer)', () => {
       durationMs: 10000,
     });
 
-    const result = await controller.call(projectId, { name: 'running_products' });
+    const result = await controller.call(projectId, {
+      name: 'running_products',
+    });
 
     expect(result).toEqual({ success: false, message: 'request timeout' });
   });
 
   it('returns a failed call for a missing variable instead of an error status', async () => {
-    http.send.mockRejectedValue(new BadRequestException('missing variable "id"'));
+    http.send.mockRejectedValue(
+      new BadRequestException('missing variable "id"'),
+    );
 
-    const result = await controller.call(projectId, { name: 'running_products' });
+    const result = await controller.call(projectId, {
+      name: 'running_products',
+    });
 
     expect(result).toEqual({
       success: false,
@@ -133,9 +154,9 @@ describe('POST HTTP API call (designer)', () => {
       new NotFoundException('HTTP API "missing" not found'),
     );
 
-    await expect(controller.call(projectId, { name: 'missing' })).rejects.toThrow(
-      'HTTP API "missing" not found',
-    );
+    await expect(
+      controller.call(projectId, { name: 'missing' }),
+    ).rejects.toThrow('HTTP API "missing" not found');
   });
 
   describe('POST HTTP API send', () => {
@@ -144,7 +165,9 @@ describe('POST HTTP API call (designer)', () => {
         permission: ProjectPermission.EDIT,
         resource: 'project',
       });
-      expect(Reflect.getMetadata(HTTP_CODE_METADATA, controller.send)).toBe(200);
+      expect(Reflect.getMetadata(HTTP_CODE_METADATA, controller.send)).toBe(
+        200,
+      );
       expect(Reflect.getMetadata('__guards__', controller.send)).toEqual([
         UserThrottlerGuard,
       ]);

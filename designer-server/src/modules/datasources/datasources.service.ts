@@ -23,6 +23,7 @@ import type { ConnectionTestResult } from './drivers/datasource-driver';
 import { DatasourceDrivers } from './drivers/datasource-drivers';
 import { urlEndpointKey } from './drivers/endpoint-key';
 import { assertHttpApiNameFree } from './http-api/http-api-name';
+import { connectionNameKey } from './connection-name';
 import { OPC_UA_TYPE } from './drivers/opc-ua.driver';
 import { ModbusClientService } from './modbus/modbus-client.service';
 import { InternalVariableStore } from './internal/internal-variable-store.service';
@@ -95,8 +96,6 @@ export class DatasourcesService {
     this.assertDriverEnabled(type);
     const config = this.protocolConfig(type, dto.config ?? {});
     await assertDatabaseQueryConnection(this.prisma, projectId, type, config);
-    if (type === 'HTTP_API')
-      await assertHttpApiNameFree(this.prisma, projectId, name);
     await this.assertConnectionUnique(projectId, name, type, config);
 
     const created = await this.prisma.datasource.create({
@@ -141,8 +140,6 @@ export class DatasourcesService {
         : mergeDatasourceConfig(current.config, dto.config);
       config = this.protocolConfig(type, this.jsonObject(merged));
     }
-    if (type === 'HTTP_API')
-      await assertHttpApiNameFree(this.prisma, projectId, name, id);
     await this.assertConnectionUnique(projectId, name, type, config, id);
     await assertDatabaseQueryConnection(this.prisma, projectId, type, config);
 
@@ -487,11 +484,11 @@ export class DatasourcesService {
       select: { name: true, type: true, config: true },
     });
 
-    const nameKey = this.normalizeConnectionName(name);
+    assertHttpApiNameFree(existingConnections, type, name);
+    const nameKey = connectionNameKey(name);
     if (
       existingConnections.some(
-        (connection) =>
-          this.normalizeConnectionName(connection.name) === nameKey,
+        (connection) => connectionNameKey(connection.name) === nameKey,
       )
     ) {
       throw new ConflictException({
@@ -513,10 +510,6 @@ export class DatasourcesService {
         code: 'CONNECTION_ENDPOINT_TAKEN',
       });
     }
-  }
-
-  private normalizeConnectionName(value: string): string {
-    return value.normalize('NFKC').trim().toLowerCase();
   }
 
   /** Refuses a protocol this site switched off (ENABLED_DRIVERS). */

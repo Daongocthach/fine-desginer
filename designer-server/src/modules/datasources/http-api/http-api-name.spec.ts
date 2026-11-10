@@ -7,42 +7,33 @@ import { assertHttpApiNameFree } from './http-api-name';
 jest.mock('../opc-ua-client.service', () => ({ OpcUaClientService: class {} }));
 
 describe('assertHttpApiNameFree', () => {
-  const projectId = 'p';
-  const existing = [{ name: 'get_products' }, { name: 'Update_Qty' }];
-  const prisma = {
-    datasource: { findMany: jest.fn().mockResolvedValue(existing) },
-  };
+  const connections = [
+    { name: 'get_products', type: 'HTTP_API' },
+    { name: 'Update_Qty', type: 'HTTP_API' },
+    { name: 'plc', type: 'MODBUS_TCP' },
+  ];
 
-  beforeEach(() => {
-    prisma.datasource.findMany.mockClear();
+  it('allows a new HTTP API name', () => {
+    expect(() =>
+      assertHttpApiNameFree(connections, 'HTTP_API', 'get_orders'),
+    ).not.toThrow();
   });
 
-  it('allows a new name and scopes the lookup to HTTP_API of the project', async () => {
-    await expect(
-      assertHttpApiNameFree(prisma as never, projectId, 'get_orders'),
-    ).resolves.toBeUndefined();
-    expect(prisma.datasource.findMany).toHaveBeenCalledWith({
-      where: { projectId, type: 'HTTP_API', id: undefined },
-      select: { name: true },
-    });
+  it('refuses a name another HTTP API uses, ignoring case and spaces', () => {
+    expect(() =>
+      assertHttpApiNameFree(connections, 'HTTP_API', '  GET_PRODUCTS '),
+    ).toThrow(
+      new ConflictException('HTTP API "  GET_PRODUCTS " already exists'),
+    );
+    expect(() =>
+      assertHttpApiNameFree(connections, 'HTTP_API', 'update_qty'),
+    ).toThrow(ConflictException);
   });
 
-  it('refuses a name already used, ignoring case and surrounding spaces', async () => {
-    await expect(
-      assertHttpApiNameFree(prisma as never, projectId, '  GET_PRODUCTS '),
-    ).rejects.toThrow(new ConflictException('HTTP API "  GET_PRODUCTS " already exists'));
-    await expect(
-      assertHttpApiNameFree(prisma as never, projectId, 'update_qty'),
-    ).rejects.toBeInstanceOf(ConflictException);
-  });
-
-  it('excludes the datasource being updated from the check', async () => {
-    prisma.datasource.findMany.mockResolvedValueOnce([]);
-    await assertHttpApiNameFree(prisma as never, projectId, 'get_products', 'ds-1');
-    expect(prisma.datasource.findMany).toHaveBeenCalledWith({
-      where: { projectId, type: 'HTTP_API', id: { not: 'ds-1' } },
-      select: { name: true },
-    });
+  it('does not decide for other connection types', () => {
+    expect(() =>
+      assertHttpApiNameFree(connections, 'MODBUS_TCP', 'get_products'),
+    ).not.toThrow();
   });
 });
 
@@ -50,21 +41,25 @@ describe('HTTP_API create and update name conflict', () => {
   const projectId = '10000000-0000-4000-8000-000000000001';
   const config = { url: 'https://factory.local/api' };
 
-  function serviceWith(rows: Array<{ id: string; name: string; type: string }>) {
+  function serviceWith(
+    rows: Array<{ id: string; name: string; type: string }>,
+  ) {
     const prisma = {
       project: { findUnique: jest.fn().mockResolvedValue({ id: projectId }) },
       datasource: {
-        findMany: jest.fn().mockImplementation(({ where }) =>
-          Promise.resolve(
-            rows
-              .filter(
-                (row) =>
-                  (where.type === undefined || row.type === where.type) &&
-                  (!where.id || where.id.not !== row.id),
-              )
-              .map((row) => ({ name: row.name, type: row.type, config })),
+        findMany: jest
+          .fn()
+          .mockImplementation(({ where }) =>
+            Promise.resolve(
+              rows
+                .filter(
+                  (row) =>
+                    (where.type === undefined || row.type === where.type) &&
+                    (!where.id || where.id.not !== row.id),
+                )
+                .map((row) => ({ name: row.name, type: row.type, config })),
+            ),
           ),
-        ),
         findFirst: jest.fn().mockResolvedValue({
           id: 'ds-2',
           projectId,

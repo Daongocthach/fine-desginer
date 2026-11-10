@@ -4,6 +4,7 @@ import {
   type ValidationArguments,
   type ValidationOptions,
 } from 'class-validator';
+import type { HttpApiFormField } from './http-api.config';
 
 export type HttpApiVarValue = string | number | boolean | null;
 export type HttpApiVars = Record<string, HttpApiVarValue>;
@@ -20,8 +21,7 @@ export function checkHttpApiVars(vars: unknown): string | null {
   if (entries.length > MAX_VARS) return 'Too many variables';
   for (const [, value] of entries) {
     if (typeof value === 'string') {
-      if (value.length > MAX_VALUE_LENGTH)
-        return 'Variable value is too long';
+      if (value.length > MAX_VALUE_LENGTH) return 'Variable value is too long';
     } else if (
       value !== null &&
       typeof value !== 'number' &&
@@ -53,9 +53,15 @@ export function httpApiVarNames(config: {
   url: string;
   headers: Record<string, string>;
   body?: string | null;
+  formFields?: Pick<HttpApiFormField, 'key' | 'value'>[];
 }): string[] {
   const names = new Set<string>();
-  const texts = [config.url, ...Object.values(config.headers), config.body ?? ''];
+  const texts = [
+    config.url,
+    ...Object.values(config.headers),
+    config.body ?? '',
+    ...(config.formFields ?? []).flatMap((field) => [field.key, field.value]),
+  ];
   for (const text of texts)
     for (const match of text.matchAll(VAR_PATTERN)) names.add(match[1]);
   return [...names];
@@ -67,7 +73,12 @@ export function httpApiVarNames(config: {
  * are inserted raw. A placeholder without a value is refused.
  */
 export function applyHttpApiVars<
-  T extends { url: string; headers: Record<string, string>; body: string | null },
+  T extends {
+    url: string;
+    headers: Record<string, string>;
+    body: string | null;
+    formFields?: HttpApiFormField[];
+  },
 >(config: T, vars: HttpApiVars = {}): T {
   const invalid = checkHttpApiVars(vars);
   if (invalid) throw new BadRequestException(invalid);
@@ -78,7 +89,7 @@ export function applyHttpApiVars<
       const value = String(vars[name]);
       return encode ? encodeURIComponent(value) : value;
     });
-  // Same order as httpApiVarNames: url, headers, body.
+  // Same order as httpApiVarNames: url, headers, body, form fields.
   const url = replace(config.url, true);
   const headers: Record<string, string> = {};
   for (const [key, value] of Object.entries(config.headers)) {
@@ -92,5 +103,10 @@ export function applyHttpApiVars<
     url,
     headers,
     body: config.body == null ? null : replace(config.body, false),
+    formFields: config.formFields?.map((field) => ({
+      ...field,
+      key: replace(field.key, false),
+      value: replace(field.value, false),
+    })),
   };
 }

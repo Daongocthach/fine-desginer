@@ -111,7 +111,11 @@ describe('POST HTTP API call (runtime)', () => {
       name: 'running_products',
     });
 
-    expect(result).toEqual({ success: false, message: 'HTTP 404', status: 404 });
+    expect(result).toEqual({
+      success: false,
+      message: 'HTTP 404',
+      status: 404,
+    });
     expect(JSON.stringify(result)).not.toContain('private');
   });
 
@@ -134,12 +138,17 @@ describe('POST HTTP API call (runtime)', () => {
   it('returns a failed call for a missing variable', async () => {
     access.assertPublished!.mockResolvedValue(undefined);
     prisma.datasource.findFirst.mockResolvedValue(datasource);
-    http.send!.mockRejectedValue(new BadRequestException('missing variable "id"'));
+    http.send!.mockRejectedValue(
+      new BadRequestException('missing variable "id"'),
+    );
 
     const result = await controller.callHttpApi(projectId, {
       name: 'running_products',
     });
 
-    expect(result).toEqual({ success: false, message: 'missing variable "id"' });
+    expect(result).toEqual({
+      success: false,
+      message: 'missing variable "id"',
+    });
   });
 });

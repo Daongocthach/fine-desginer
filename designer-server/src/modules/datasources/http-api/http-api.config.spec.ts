@@ -8,7 +8,9 @@ describe('HTTP_API normalizeConfig', () => {
       url,
       method: 'GET',
       headers: {},
+      bodyType: 'raw',
       body: null,
+      formFields: [],
       rowsPath: '',
       keyColumn: null,
       pollIntervalMs: 5000,
@@ -79,9 +81,9 @@ describe('HTTP_API normalizeConfig', () => {
     expect(() =>
       driver.normalizeConfig('', { url, description: 'x'.repeat(501) }),
     ).toThrow('Invalid description');
-    expect(() =>
-      driver.normalizeConfig('', { url, description: 5 }),
-    ).toThrow('Invalid description');
+    expect(() => driver.normalizeConfig('', { url, description: 5 })).toThrow(
+      'Invalid description',
+    );
   });
   it('accepts placeholders in the URL but still rejects other schemes', () => {
     expect(
@@ -102,4 +104,52 @@ describe('HTTP_API normalizeConfig', () => {
       expect(() => driver.normalizeConfig('', { url, ...fields })).toThrow();
     },
   );
+  it('keeps bodyType and formFields for a form POST', () => {
+    const formFields = [
+      { key: 'name', value: '{{name}}', enabled: true },
+      { key: 'off', value: 'x', enabled: false },
+    ];
+    expect(
+      driver.normalizeConfig('', {
+        url,
+        method: 'POST',
+        bodyType: 'urlencoded',
+        body: 'ignored when not raw',
+        formFields,
+      }),
+    ).toMatchObject({ bodyType: 'urlencoded', formFields });
+    expect(
+      driver.normalizeConfig('', { url, method: 'POST', bodyType: 'form-data' })
+        .bodyType,
+    ).toBe('form-data');
+  });
+  it('refuses an unknown bodyType', () => {
+    expect(() =>
+      driver.normalizeConfig('', { url, method: 'POST', bodyType: 'none' }),
+    ).toThrow('Invalid bodyType');
+    expect(() =>
+      driver.normalizeConfig('', { url, method: 'POST', bodyType: 1 }),
+    ).toThrow('Invalid bodyType');
+  });
+  it.each([
+    'not-an-array',
+    [{ key: 'a', value: 'b' }],
+    [{ key: 1, value: 'b', enabled: true }],
+    [{ key: 'a', value: 'b', enabled: 'yes' }],
+    [null],
+    Array.from({ length: 101 }, () => ({ key: 'a', value: 'b', enabled: true })),
+  ])('rejects invalid formFields %p', (formFields) => {
+    expect(() =>
+      driver.normalizeConfig('', { url, method: 'POST', formFields }),
+    ).toThrow('Invalid formFields');
+  });
+  it('drops body and formFields for a GET', () => {
+    expect(
+      driver.normalizeConfig('', {
+        url,
+        bodyType: 'form-data',
+        formFields: [{ key: 'a', value: 'b', enabled: true }],
+      }),
+    ).toMatchObject({ method: 'GET', body: null, formFields: [] });
+  });
 });

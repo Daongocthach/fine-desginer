@@ -3,7 +3,10 @@ import { HttpApiClient } from './http-api.client';
 
 describe('HttpApiClient.send', () => {
   const client = new HttpApiClient();
-  const config = { url: 'https://factory.local/api/items/{{id}}', method: 'GET' };
+  const config = {
+    url: 'https://factory.local/api/items/{{id}}',
+    method: 'GET',
+  };
   let fetchMock: jest.SpyInstance;
 
   beforeEach(() => {
@@ -58,7 +61,9 @@ describe('HttpApiClient.send', () => {
   });
 
   it('returns the text without json when the body is not JSON', async () => {
-    fetchMock.mockResolvedValue(new Response('<html>ok</html>', { status: 200 }));
+    fetchMock.mockResolvedValue(
+      new Response('<html>ok</html>', { status: 200 }),
+    );
     const result = await client.send(config, { id: 1 });
     expect(result.success && 'json' in result).toBe(false);
     expect(result).toMatchObject({ success: true, body: '<html>ok</html>' });
@@ -102,7 +107,10 @@ describe('HttpApiClient.send', () => {
     );
     const result = await client.send(config, { id: 1 });
     expect(timeout).toHaveBeenCalledWith(10000);
-    expect(result).toMatchObject({ success: false, message: 'request timeout' });
+    expect(result).toMatchObject({
+      success: false,
+      message: 'request timeout',
+    });
     expect(JSON.stringify(result)).not.toContain('private');
   });
 
@@ -146,7 +154,11 @@ describe('HttpApiClient.send', () => {
       }),
     );
     await client.send(
-      { url: 'https://factory.local/api/items/1', method: 'DELETE', body: null },
+      {
+        url: 'https://factory.local/api/items/1',
+        method: 'DELETE',
+        body: null,
+      },
       {},
     );
     expect(fetchMock).toHaveBeenLastCalledWith(
@@ -170,5 +182,29 @@ describe('HttpApiClient.send', () => {
       client.send({ url: 'https://factory.local/a', method: 'PATCH' }),
     ).rejects.toThrow('Invalid method');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('withJsonContentType', () => {
+  const { withJsonContentType } =
+    jest.requireActual<typeof import('./http-api.client')>('./http-api.client');
+  it('adds application/json for a JSON body without Content-Type', () => {
+    expect(
+      withJsonContentType({ headers: {}, body: '{"a":1}' }).headers,
+    ).toEqual({ 'Content-Type': 'application/json' });
+  });
+  it('keeps an explicit Content-Type and non-JSON bodies', () => {
+    expect(
+      withJsonContentType({
+        headers: { 'content-type': 'text/plain' },
+        body: '{}',
+      }).headers,
+    ).toEqual({ 'content-type': 'text/plain' });
+    expect(withJsonContentType({ headers: {}, body: 'a=1' }).headers).toEqual(
+      {},
+    );
+    expect(withJsonContentType({ headers: {}, body: null }).headers).toEqual(
+      {},
+    );
   });
 });

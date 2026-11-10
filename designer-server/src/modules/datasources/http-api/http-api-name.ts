@@ -1,30 +1,24 @@
 import { ConflictException } from '@nestjs/common';
-import type { PrismaService } from '../../../database/prisma.service';
-
-function nameKey(value: string): string {
-  return value.normalize('NFKC').trim().toLowerCase();
-}
+import { connectionNameKey } from '../connection-name';
 
 /**
  * HTTP API names are unique per project because scripts call them by name.
- * `excludeId` is the datasource being updated, so it does not conflict with
- * itself.
+ * `connections` are the other connections of the project (the service passes
+ * them already loaded, without the datasource being updated).
  */
-export async function assertHttpApiNameFree(
-  prisma: Pick<PrismaService, 'datasource'>,
-  projectId: string,
+export function assertHttpApiNameFree(
+  connections: Array<{ name: string; type: string }>,
+  type: string,
   name: string,
-  excludeId?: string,
-): Promise<void> {
-  const others = await prisma.datasource.findMany({
-    where: {
-      projectId,
-      type: 'HTTP_API',
-      id: excludeId ? { not: excludeId } : undefined,
-    },
-    select: { name: true },
-  });
-  const key = nameKey(name);
-  if (others.some((other) => nameKey(other.name) === key))
+): void {
+  if (type !== 'HTTP_API') return;
+  const key = connectionNameKey(name);
+  if (
+    connections.some(
+      (connection) =>
+        connection.type === 'HTTP_API' &&
+        connectionNameKey(connection.name) === key,
+    )
+  )
     throw new ConflictException(`HTTP API "${name}" already exists`);
 }

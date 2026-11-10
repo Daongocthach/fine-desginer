@@ -33,7 +33,10 @@ describe('applyHttpApiVars', () => {
     expect(result.url).toBe(
       'https://factory.local/api/items/a%2Fb%20c?name=T%C3%AAn%20%22x%22',
     );
-    expect(result.headers).toEqual({ 'X-Line': '2', Accept: 'application/json' });
+    expect(result.headers).toEqual({
+      'X-Line': '2',
+      Accept: 'application/json',
+    });
     expect(result.body).toBe('{"name": "Tên "x"", "qty": 3}');
   });
   it('turns null into the text null in every position', () => {
@@ -105,5 +108,40 @@ describe('checkHttpApiVars', () => {
     expect(checkHttpApiVars('x')).toBe('Invalid vars');
     expect(checkHttpApiVars({ a: [1] })).toBe('Invalid variable value');
     expect(checkHttpApiVars({ a: undefined })).toBe('Invalid variable value');
+  });
+});
+
+describe('form fields placeholders', () => {
+  const form = {
+    url: 'https://x/a',
+    headers: {},
+    body: null,
+    formFields: [
+      { key: '{{field}}', value: '{{name}} & {{qty}}', enabled: true },
+      { key: 'plain', value: 'no vars', enabled: false },
+    ],
+  };
+  it('lists names from form field keys and values', () => {
+    expect(httpApiVarNames(form)).toEqual(['field', 'name', 'qty']);
+  });
+  it('replaces keys and values raw, without encoding', () => {
+    const result = applyHttpApiVars(form, {
+      field: 'a b',
+      name: 'Tên & "x"',
+      qty: 2,
+    });
+    expect(result.formFields).toEqual([
+      { key: 'a b', value: 'Tên & "x" & 2', enabled: true },
+      { key: 'plain', value: 'no vars', enabled: false },
+    ]);
+  });
+  it('refuses a missing variable used in a form field', () => {
+    expect(() => applyHttpApiVars(form, { field: 'a', name: 'b' })).toThrow(
+      new BadRequestException('missing variable "qty"'),
+    );
+  });
+  it('leaves a config without formFields without the key', () => {
+    const plain = { url: 'https://x/a', headers: {}, body: null };
+    expect(applyHttpApiVars(plain, {}).formFields).toBeUndefined();
   });
 });

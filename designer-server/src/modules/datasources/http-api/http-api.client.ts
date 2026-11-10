@@ -2,15 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { applyHttpApiVars, type HttpApiVars } from './http-api-vars';
 import { httpApiConfig } from './http-api.config';
 import { httpJsonToTable, type CellTable } from './http-json-to-table';
-import {
-  readHttpApiBody,
-  requestHttpApi,
-} from './http-api-transport';
+import { readHttpApiBody, requestHttpApi } from './http-api-transport';
+
+export { withJsonContentType } from './http-api-body';
 
 export type HttpApiOutcome = CellTable & { success: boolean; message?: string };
 export type HttpApiFetchOutcome =
-  | { success: true; json: unknown }
-  | { success: false; message: string };
+  { success: true; json: unknown } | { success: false; message: string };
 
 /** Raw answer of one request; `success` means an HTTP response arrived. */
 export type HttpApiSendResult =
@@ -97,7 +95,10 @@ export class HttpApiClient {
       };
     }
     try {
-      return { success: true, ...httpJsonToTable(result.json, config.rowsPath) };
+      return {
+        success: true,
+        ...httpJsonToTable(result.json, config.rowsPath),
+      };
     } catch {
       return {
         success: false,

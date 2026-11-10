@@ -1,3 +1,4 @@
+import { httpApiRequestParts } from './http-api-body';
 import type { HttpApiConfig } from './http-api.config';
 
 export const HTTP_API_TIMEOUT_MS = 10_000;
@@ -20,11 +21,12 @@ export function httpApiFailureMessage(error: unknown): string {
 export async function requestHttpApi(
   config: HttpApiConfig,
 ): Promise<{ success: true; response: Response } | HttpApiTransportFailure> {
+  const parts = httpApiRequestParts(config);
   try {
     const response = await fetch(config.url, {
       method: config.method,
-      headers: config.headers,
-      body: config.body,
+      headers: parts.headers,
+      body: parts.body,
       signal: AbortSignal.timeout(HTTP_API_TIMEOUT_MS),
       redirect: 'follow',
     });

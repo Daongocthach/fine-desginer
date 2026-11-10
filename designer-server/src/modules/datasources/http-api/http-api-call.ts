@@ -27,7 +27,12 @@ export function httpApiCallResponse(
 
 /** Sends a saved HTTP API with vars; a missing variable is a failed call. */
 export async function callSavedHttpApi(
-  http: { send(raw: Record<string, unknown>, vars?: HttpApiVars): Promise<HttpApiSendResult> },
+  http: {
+    send(
+      raw: Record<string, unknown>,
+      vars?: HttpApiVars,
+    ): Promise<HttpApiSendResult>;
+  },
   config: Record<string, unknown>,
   vars: HttpApiVars = {},
 ): Promise<HttpApiCallResponse> {

@@ -207,7 +207,11 @@ describe('HttpApiDriver methods', () => {
         'ds',
         'HTTP_API',
         { ...config, method, body: '{}' },
-        { store: new TagValueStore(), logger: new Logger(), failing: new Set() },
+        {
+          store: new TagValueStore(),
+          logger: new Logger(),
+          failing: new Set(),
+        },
         'project',
       );
       const reader = driver.createReader(state)!;
@@ -231,7 +235,9 @@ describe('HttpApiDriver methods', () => {
   );
   it('still reads GET and POST tags through execute', async () => {
     const { driver, execute } = setup();
-    expect(driver.normalizeConfig('', { url: 'https://factory.local/api' }).method).toBe('GET');
+    expect(
+      driver.normalizeConfig('', { url: 'https://factory.local/api' }).method,
+    ).toBe('GET');
     await driver.test({
       id: 'ds',
       name: 'api',
