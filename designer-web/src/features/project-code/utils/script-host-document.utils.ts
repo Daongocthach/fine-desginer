@@ -132,7 +132,7 @@ export function scriptHostDocument(): string {
       getVar: (name) => call(callId, 'getVar', [String(name)]),
       setVar: (name, value) => call(callId, 'setVar', [String(name), clone(value)]),
       login: (username, password) => call(callId, 'login', [String(username ?? ''), String(password ?? '')]),
-      api: (name) => call(callId, 'api', [String(name)]),
+      api: (name, vars) => call(callId, 'api', [String(name), clone(vars ?? {})]),
       navigate: (screenId) => notify('navigate', [String(screenId)]),
       openPopup: (popupId) => notify('openPopup', [String(popupId)]),
       closePopup: () => notify('closePopup', []),

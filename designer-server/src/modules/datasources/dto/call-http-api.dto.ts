@@ -1,6 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsHttpApiVars, type HttpApiVars } from '../http-api/http-api-vars';
 
 export class CallHttpApiDto {
   @ApiProperty({
@@ -12,4 +13,13 @@ export class CallHttpApiDto {
   @MinLength(1)
   @MaxLength(200)
   name: string;
+
+  @ApiPropertyOptional({
+    type: Object,
+    description: 'Values for the {{name}} placeholders of the request',
+    example: { id: 42 },
+  })
+  @IsOptional()
+  @IsHttpApiVars()
+  vars?: HttpApiVars;
 }

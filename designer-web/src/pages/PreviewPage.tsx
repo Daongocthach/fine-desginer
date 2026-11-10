@@ -139,7 +139,10 @@ export default function PreviewPage() {
   // Scripts write internal variables with the designer connection, like tag writes.
   const writeVariable = useDesignerVariableWriter(screen?.projectId, 'designer')
   const previewProjectId = screen?.projectId
-  const callApi = useCallback((name: string) => callProjectHttpApi(previewProjectId ?? '', name), [previewProjectId])
+  const callApi = useCallback(
+    (name: string, vars?: Record<string, unknown>) => callProjectHttpApi(previewProjectId ?? '', name, vars),
+    [previewProjectId],
+  )
   // Scripts write with the designer connection; failures reject with the server error.
   const scriptWriters = useMemo<ScriptWriters | null>(
     () =>

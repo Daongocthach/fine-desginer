@@ -91,8 +91,8 @@ export interface ScriptHostOptions {
   screen: { id: string; name: string }
   getAssets: () => readonly ScriptAsset[]
   getBridge: () => ScriptHostBridge | null
-  /** `ctx.api(name)`: calls a project HTTP API; without it the call is refused as unavailable. */
-  callApi?: (name: string) => Promise<unknown>
+  /** `ctx.api(name, vars?)`: calls a project HTTP API; without it the call is refused as unavailable. */
+  callApi?: (name: string, vars?: Record<string, unknown>) => Promise<unknown>
   messages?: ScriptHostMessages
   /** Errors of runs (the runtime shows them as toasts). */
   onError?: (message: string, request: ScriptRunRequest) => void

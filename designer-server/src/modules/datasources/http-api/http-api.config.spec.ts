@@ -12,6 +12,7 @@ describe('HTTP_API normalizeConfig', () => {
       rowsPath: '',
       keyColumn: null,
       pollIntervalMs: 5000,
+      description: '',
     });
     expect(
       driver.normalizeConfig('', { url, pollIntervalMs: 1 }).pollIntervalMs,
@@ -62,7 +63,40 @@ describe('HTTP_API normalizeConfig', () => {
       'Invalid headers',
     );
   });
-  it.each([{ method: 'PUT' }, { body: 5 }, { rowsPath: 1 }, { keyColumn: '' }])(
+  it('accepts PUT and DELETE and keeps their body', () => {
+    expect(
+      driver.normalizeConfig('', { url, method: 'PUT', body: '{"a":1}' }),
+    ).toMatchObject({ method: 'PUT', body: '{"a":1}' });
+    expect(
+      driver.normalizeConfig('', { url, method: 'DELETE', body: 'x' }),
+    ).toMatchObject({ method: 'DELETE', body: 'x' });
+  });
+  it('keeps the description and limits it to 500 characters', () => {
+    expect(
+      driver.normalizeConfig('', { url, description: 'Lấy sản phẩm' })
+        .description,
+    ).toBe('Lấy sản phẩm');
+    expect(() =>
+      driver.normalizeConfig('', { url, description: 'x'.repeat(501) }),
+    ).toThrow('Invalid description');
+    expect(() =>
+      driver.normalizeConfig('', { url, description: 5 }),
+    ).toThrow('Invalid description');
+  });
+  it('accepts placeholders in the URL but still rejects other schemes', () => {
+    expect(
+      driver.normalizeConfig('', { url: 'http://{{host}}/api/{{ id }}' }).url,
+    ).toBe('http://{{host}}/api/{{ id }}');
+    expect(() =>
+      driver.normalizeConfig('', { url: 'ftp://{{host}}/a' }),
+    ).toThrow('Invalid URL');
+  });
+  it('rejects unknown methods', () => {
+    expect(() => driver.normalizeConfig('', { url, method: 'PATCH' })).toThrow(
+      'Invalid method',
+    );
+  });
+  it.each([{ body: 5 }, { rowsPath: 1 }, { keyColumn: '' }])(
     'rejects invalid fields %p',
     (fields) => {
       expect(() => driver.normalizeConfig('', { url, ...fields })).toThrow();

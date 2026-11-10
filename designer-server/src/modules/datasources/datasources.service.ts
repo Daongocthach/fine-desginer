@@ -22,6 +22,7 @@ import { UpdateDatasourceDto } from './dto/update-datasource.dto';
 import type { ConnectionTestResult } from './drivers/datasource-driver';
 import { DatasourceDrivers } from './drivers/datasource-drivers';
 import { urlEndpointKey } from './drivers/endpoint-key';
+import { assertHttpApiNameFree } from './http-api/http-api-name';
 import { OPC_UA_TYPE } from './drivers/opc-ua.driver';
 import { ModbusClientService } from './modbus/modbus-client.service';
 import { InternalVariableStore } from './internal/internal-variable-store.service';
@@ -94,6 +95,8 @@ export class DatasourcesService {
     this.assertDriverEnabled(type);
     const config = this.protocolConfig(type, dto.config ?? {});
     await assertDatabaseQueryConnection(this.prisma, projectId, type, config);
+    if (type === 'HTTP_API')
+      await assertHttpApiNameFree(this.prisma, projectId, name);
     await this.assertConnectionUnique(projectId, name, type, config);
 
     const created = await this.prisma.datasource.create({
@@ -138,6 +141,8 @@ export class DatasourcesService {
         : mergeDatasourceConfig(current.config, dto.config);
       config = this.protocolConfig(type, this.jsonObject(merged));
     }
+    if (type === 'HTTP_API')
+      await assertHttpApiNameFree(this.prisma, projectId, name, id);
     await this.assertConnectionUnique(projectId, name, type, config, id);
     await assertDatabaseQueryConnection(this.prisma, projectId, type, config);
 

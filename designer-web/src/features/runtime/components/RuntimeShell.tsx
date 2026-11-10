@@ -261,7 +261,10 @@ export function RuntimeShell({
     [markWriteOutdated, projectId, shownReleaseId],
   )
 
-  const callApi = useCallback((name: string) => callRuntimeHttpApi(projectId ?? '', name), [projectId])
+  const callApi = useCallback(
+    (name: string, vars?: Record<string, unknown>) => callRuntimeHttpApi(projectId ?? '', name, vars),
+    [projectId],
+  )
 
   const scriptWriters = useMemo<ScriptWriters>(
     () => ({

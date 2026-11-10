@@ -1,75 +1,87 @@
 import { Injectable } from '@nestjs/common';
+import { applyHttpApiVars, type HttpApiVars } from './http-api-vars';
 import { httpApiConfig } from './http-api.config';
 import { httpJsonToTable, type CellTable } from './http-json-to-table';
+import {
+  readHttpApiBody,
+  requestHttpApi,
+} from './http-api-transport';
 
 export type HttpApiOutcome = CellTable & { success: boolean; message?: string };
 export type HttpApiFetchOutcome =
   | { success: true; json: unknown }
   | { success: false; message: string };
 
-const LIMIT = 2 * 1024 * 1024;
+/** Raw answer of one request; `success` means an HTTP response arrived. */
+export type HttpApiSendResult =
+  | {
+      success: true;
+      status: number;
+      statusText: string;
+      durationMs: number;
+      headers: Record<string, string>;
+      body: string;
+      json?: unknown;
+      truncated: false;
+    }
+  | { success: false; message: string; durationMs: number };
 
 @Injectable()
 export class HttpApiClient {
   async fetchJson(raw: Record<string, unknown>): Promise<HttpApiFetchOutcome> {
     const config = httpApiConfig(raw);
-    const failure = (message: string): HttpApiFetchOutcome => ({
-      success: false,
-      message,
-    });
-    try {
-      const response = await fetch(config.url, {
-        method: config.method,
-        headers: config.headers,
-        body: config.body,
-        signal: AbortSignal.timeout(10000),
-        redirect: 'follow',
-      });
-      if (
-        response.url &&
-        !['http:', 'https:'].includes(new URL(response.url).protocol)
-      )
-        return failure('Invalid URL');
-      if (!response.ok) {
-        await response.body?.cancel();
-        return failure(`HTTP ${response.status}`);
-      }
-      const reader = response.body?.getReader();
-      const chunks: Uint8Array[] = [];
-      let size = 0;
-      if (reader)
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            size += value.byteLength;
-            if (size > LIMIT) {
-              await reader.cancel();
-              return failure('response too large');
-            }
-            chunks.push(value);
-          }
-        } finally {
-          reader.releaseLock();
-        }
-      let json: unknown;
-      try {
-        json = JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
-      } catch {
-        return failure('invalid JSON');
-      }
-      return { success: true, json };
-    } catch (error) {
-      const name =
-        error && typeof error === 'object' && 'name' in error
-          ? error.name
-          : undefined;
-      return failure(
-        name === 'TimeoutError' || name === 'AbortError'
-          ? 'request timeout'
-          : 'HTTP request failed',
-      );
+    const sent = await requestHttpApi(config);
+    if (!sent.success) return sent;
+    const { response } = sent;
+    if (!response.ok) {
+      await response.body?.cancel();
+      return { success: false, message: `HTTP ${response.status}` };
     }
+    const body = await readHttpApiBody(response);
+    if (!body.success) return body;
+    let json: unknown;
+    try {
+      json = JSON.parse(body.bytes.toString('utf8')) as unknown;
+    } catch {
+      return { success: false, message: 'invalid JSON' };
+    }
+    return { success: true, json };
+  }
+
+  /**
+   * Sends a saved or draft request with `{{name}}` values applied. Unlike
+   * `fetchJson`, the raw answer is returned for any HTTP status.
+   */
+  async send(
+    raw: Record<string, unknown>,
+    vars: HttpApiVars = {},
+  ): Promise<HttpApiSendResult> {
+    const started = Date.now();
+    const elapsed = () => Date.now() - started;
+    const config = httpApiConfig(applyHttpApiVars(httpApiConfig(raw), vars));
+    const sent = await requestHttpApi(config);
+    if (!sent.success)
+      return { success: false, message: sent.message, durationMs: elapsed() };
+    const body = await readHttpApiBody(sent.response);
+    if (!body.success)
+      return { success: false, message: body.message, durationMs: elapsed() };
+    const text = body.bytes.toString('utf8');
+    let parsed: { json: unknown } | undefined;
+    try {
+      parsed = { json: JSON.parse(text) as unknown };
+    } catch {
+      parsed = undefined;
+    }
+    return {
+      success: true,
+      status: sent.response.status,
+      statusText: sent.response.statusText,
+      durationMs: elapsed(),
+      headers: Object.fromEntries(sent.response.headers.entries()),
+      body: text,
+      truncated: false,
+      ...parsed,
+    };
   }
 
   async execute(raw: Record<string, unknown>): Promise<HttpApiOutcome> {

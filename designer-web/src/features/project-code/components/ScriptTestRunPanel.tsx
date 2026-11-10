@@ -62,7 +62,7 @@ export function ScriptTestRunPanel({
         screen: { id: 'test-run', name: t('scripts.testRun.screenName') },
         getAssets: () => assetsRef.current,
         getBridge: () => null,
-        callApi: (name) => callProjectHttpApi(projectIdRef.current, name),
+        callApi: (name, vars) => callProjectHttpApi(projectIdRef.current, name, vars),
         messages: {
           timeout: (seconds) => t('scripts.host.timeout', { seconds }),
           reset: t('scripts.host.reset'),

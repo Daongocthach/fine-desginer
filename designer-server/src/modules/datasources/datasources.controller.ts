@@ -1,7 +1,9 @@
 import { ModbusWriteDto } from './dto/modbus-write.dto';
 import { HttpApiPreviewDto } from './dto/http-api-preview.dto';
 import { CallHttpApiDto } from './dto/call-http-api.dto';
+import { SendHttpApiDto } from './dto/send-http-api.dto';
 import { HttpApiClient } from './http-api/http-api.client';
+import { callSavedHttpApi } from './http-api/http-api-call';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import {
@@ -73,11 +75,27 @@ export class DatasourcesController {
     @Body() dto: CallHttpApiDto,
   ) {
     const datasource = await this.service.findHttpApi(projectId, dto.name);
-    const result = await this.http.fetchJson(
+    return callSavedHttpApi(
+      this.http,
       (datasource.config as Record<string, unknown>) ?? {},
+      dto.vars ?? {},
     );
-    if (!result.success) return { success: false, message: result.message };
-    return { success: true, data: result.json };
+  }
+
+  @Post('http-api/send')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Send an HTTP API request as edited, without saving it',
+  })
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  send(
+    @Param('projectId', ParseUUIDPipe) _projectId: string,
+    @Body() dto: SendHttpApiDto,
+  ) {
+    const { vars, ...config } = dto;
+    return this.http.send({ ...config }, vars ?? {});
   }
 
   @Get()

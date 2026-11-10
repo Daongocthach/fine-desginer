@@ -20,6 +20,7 @@ import { UserThrottlerGuard } from '../../common/guards/user-throttler.guard';
 import { PrismaService } from '../../database/prisma.service';
 import { CallHttpApiDto } from '../datasources/dto/call-http-api.dto';
 import { HttpApiClient } from '../datasources/http-api/http-api.client';
+import { callSavedHttpApi } from '../datasources/http-api/http-api-call';
 import { RuntimeLoginRequestDto } from './dto/runtime-login.dto';
 import { RuntimeTagListQueryDto } from './dto/runtime-tag-list.dto';
 import { RuntimeLoginService } from './runtime-login.service';
@@ -136,10 +137,10 @@ export class RuntimeController {
     if (!datasource) {
       throw new NotFoundException(`HTTP API "${dto.name}" not found`);
     }
-    const result = await this.http.fetchJson(
+    return callSavedHttpApi(
+      this.http,
       (datasource.config as Record<string, unknown>) ?? {},
+      dto.vars ?? {},
     );
-    if (!result.success) return { success: false, message: result.message };
-    return { success: true, data: result.json };
   }
 }

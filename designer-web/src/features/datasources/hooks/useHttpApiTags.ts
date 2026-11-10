@@ -58,7 +58,9 @@ export function useHttpApiTags(
     keyColumn,
     pollIntervalMs,
   }
-  const canRun = validHttpUrl(url) && !headersInvalid
+  // A REST function with PUT/DELETE is not a tag: this dialog must not run or overwrite it.
+  const restOnly = initial?.config?.method === 'PUT' || initial?.config?.method === 'DELETE'
+  const canRun = validHttpUrl(url) && !headersInvalid && !restOnly
   const valid =
     canRun &&
     !!name.trim() &&
@@ -67,8 +69,9 @@ export function useHttpApiTags(
     pollIntervalMs <= POLL_INTERVAL_MS.max
   const saveApi = async () => {
     if (!valid) throw new Error(t('httpApiTags.invalidConfig'))
-    const payload = { name: name.trim(), type: 'HTTP_API', config: { ...config } }
-    if (saved?.name === payload.name && JSON.stringify(saved.config) === JSON.stringify(config)) return saved
+    // Keeps the keys this dialog does not edit (e.g. the REST description).
+    const payload = { name: name.trim(), type: 'HTTP_API', config: { ...saved?.config, ...config } }
+    if (saved?.name === payload.name && JSON.stringify(saved.config) === JSON.stringify(payload.config)) return saved
     const next = saved
       ? await updateDatasource(projectId, saved.id, payload)
       : await createDatasource(projectId, { ...payload, externalId: crypto.randomUUID() })
@@ -134,6 +137,7 @@ export function useHttpApiTags(
     result: source === resultSource ? result : undefined,
     headersInvalid,
     canRun,
+    restOnly,
     valid,
     tags: tags.data ?? [],
     tagsReady: tags.isSuccess,

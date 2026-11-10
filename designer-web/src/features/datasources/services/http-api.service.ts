@@ -1,13 +1,18 @@
 import { api } from '@/services/api'
 
+/** Methods of a saved HTTP API. Tags read with GET or POST only; PUT and DELETE are REST client functions. */
+export type HttpApiMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'
+
 export interface HttpApiConfig {
   url: string
-  method: 'GET' | 'POST'
+  method: HttpApiMethod
   headers: Record<string, string>
   body: string | null
   rowsPath: string
   keyColumn: string | null
   pollIntervalMs: number
+  /** Shown in the REST API tab; set by the REST client, kept when a tag saves the connection. */
+  description?: string
 }
 export interface HttpApiPreview {
   success: boolean

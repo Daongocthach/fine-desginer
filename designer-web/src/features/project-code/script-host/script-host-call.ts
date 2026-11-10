@@ -5,8 +5,8 @@ export interface ScriptCallDeps {
   /** `mock` (test run): nothing is written, the command is recorded. */
   mode: 'live' | 'mock'
   bridge: ScriptHostBridge | null
-  /** Calls a project HTTP API by its datasource name (`ctx.api`); absent where it is not available. */
-  callApi?: (name: string) => Promise<unknown>
+  /** Calls a project HTTP API by its datasource name with optional `{{name}}` values (`ctx.api`); absent where it is not available. */
+  callApi?: (name: string, vars?: Record<string, unknown>) => Promise<unknown>
   messages: ScriptHostMessages
   loginOnlyInRuntime: string
   reply: (value?: unknown, error?: string) => void
@@ -26,9 +26,11 @@ export async function answerScriptCall(
       ? `login(${JSON.stringify(args[0])}, "••••")`
       : op === 'widgetValue'
         ? `widget(${JSON.stringify(args[0] || request.widget?.id || '')}).value()`
+        : op === 'api'
+        ? apiCommand(args)
         : `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`
   if (op === 'api') {
-    await answerApiCall(deps, command, String(args[0]))
+    await answerApiCall(deps, command, String(args[0]), plainVars(args[1]))
     return
   }
   // Live runs only write the tags the action declares.
@@ -71,8 +73,26 @@ export async function answerScriptCall(
   }
 }
 
-/** `ctx.api(name)`: the value is the JSON the HTTP API returned; a failure reaches the script as its error. */
-async function answerApiCall(deps: ScriptCallDeps, command: string, name: string) {
+/** `api("name")`, or `api("name", {...})` when the script passed values. */
+function apiCommand(args: unknown[]): string {
+  const vars = plainVars(args[1])
+  const values = vars ? `, ${JSON.stringify(vars)}` : ''
+  return `api(${JSON.stringify(String(args[0]))}${values})`
+}
+
+/** The `vars` of a call when it is a plain object; anything else means no values. */
+function plainVars(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  return Object.keys(value).length ? (value as Record<string, unknown>) : undefined
+}
+
+/** `ctx.api(name, vars?)`: the value is the JSON the HTTP API returned; a failure reaches the script as its error. */
+async function answerApiCall(
+  deps: ScriptCallDeps,
+  command: string,
+  name: string,
+  vars: Record<string, unknown> | undefined,
+) {
   if (!deps.callApi) {
     deps.reply(undefined, deps.messages.unavailable)
     return
@@ -80,7 +100,7 @@ async function answerApiCall(deps: ScriptCallDeps, command: string, name: string
   if (deps.mode === 'mock') deps.log('command', command)
   let value: unknown
   try {
-    value = await deps.callApi(name)
+    value = await deps.callApi(name, vars)
   } catch (error) {
     deps.reply(undefined, (error instanceof Error ? error.message : String(error)).slice(0, 500))
     return
