@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { RuntimeController } from './runtime.controller';
 import { RuntimePublicationService } from './runtime-publication.service';
@@ -9,8 +9,26 @@ describe('POST HTTP API call (runtime)', () => {
   const projectId = '10000000-0000-4000-8000-000000000001';
   let access: { assertPublished: jest.Mock };
   let prisma: { datasource: { findFirst: jest.Mock } };
-  let http: { fetchJson: jest.Mock };
+  let http: { send: jest.Mock };
   let controller: RuntimeController;
+
+  const datasource = {
+    id: 'ds-1',
+    projectId,
+    name: 'running_products',
+    type: 'HTTP_API',
+    config: { url: 'https://factory.local/api/{{id}}' },
+  };
+  const answer = (status: number, body: string) => ({
+    success: true,
+    status,
+    statusText: '',
+    durationMs: 1,
+    headers: {},
+    body,
+    truncated: false,
+    ...(body !== '' ? { json: JSON.parse(body) as unknown } : {}),
+  });
 
   beforeEach(() => {
     access = {
@@ -22,7 +40,7 @@ describe('POST HTTP API call (runtime)', () => {
       },
     };
     http = {
-      fetchJson: jest.fn(),
+      send: jest.fn(),
     };
     controller = new RuntimeController(
       access as unknown as RuntimePublicationService,
@@ -41,7 +59,7 @@ describe('POST HTTP API call (runtime)', () => {
       controller.callHttpApi(projectId, { name: 'running_products' }),
     ).rejects.toThrow('No active release for project');
     expect(prisma.datasource.findFirst).not.toHaveBeenCalled();
-    expect(http.fetchJson).not.toHaveBeenCalled();
+    expect(http.send).not.toHaveBeenCalled();
   });
 
   it('throws 404 with message when datasource is not found in published project', async () => {
@@ -53,17 +71,11 @@ describe('POST HTTP API call (runtime)', () => {
     ).rejects.toThrow('HTTP API "nonexistent" not found');
   });
 
-  it('returns 200 with { success: true, data } when published and fetch succeeds', async () => {
+  it('returns 200 with { success: true, data, status } when published and the call succeeds', async () => {
     access.assertPublished!.mockResolvedValue(undefined);
     const rawData = { products: ['A', 'B'] };
-    prisma.datasource.findFirst.mockResolvedValue({
-      id: 'ds-1',
-      projectId,
-      name: 'running_products',
-      type: 'HTTP_API',
-      config: { url: 'https://factory.local/api' },
-    });
-    http.fetchJson!.mockResolvedValue({ success: true, json: rawData });
+    prisma.datasource.findFirst.mockResolvedValue(datasource);
+    http.send!.mockResolvedValue(answer(200, JSON.stringify(rawData)));
 
     const result = await controller.callHttpApi(projectId, {
       name: 'running_products',
@@ -73,24 +85,43 @@ describe('POST HTTP API call (runtime)', () => {
     expect(prisma.datasource.findFirst).toHaveBeenCalledWith({
       where: { projectId, type: 'HTTP_API', name: 'running_products' },
     });
-    expect(http.fetchJson).toHaveBeenCalledWith({
-      url: 'https://factory.local/api',
-    });
-    expect(result).toEqual({ success: true, data: rawData });
+    expect(http.send).toHaveBeenCalledWith(datasource.config, {});
+    expect(result).toEqual({ success: true, data: rawData, status: 200 });
   });
 
-  it('returns 200 with { success: false, message } when fetch fails safely', async () => {
+  it('passes vars to the saved request', async () => {
     access.assertPublished!.mockResolvedValue(undefined);
-    prisma.datasource.findFirst.mockResolvedValue({
-      id: 'ds-1',
-      projectId,
+    prisma.datasource.findFirst.mockResolvedValue(datasource);
+    http.send!.mockResolvedValue(answer(200, '{"ok":true}'));
+
+    await controller.callHttpApi(projectId, {
       name: 'running_products',
-      type: 'HTTP_API',
-      config: { url: 'https://factory.local/api' },
+      vars: { id: 'a b' },
     });
-    http.fetchJson!.mockResolvedValue({
+
+    expect(http.send).toHaveBeenCalledWith(datasource.config, { id: 'a b' });
+  });
+
+  it('returns { success: false, status, message } for a non-2xx answer', async () => {
+    access.assertPublished!.mockResolvedValue(undefined);
+    prisma.datasource.findFirst.mockResolvedValue(datasource);
+    http.send!.mockResolvedValue(answer(404, '{"error":"private"}'));
+
+    const result = await controller.callHttpApi(projectId, {
+      name: 'running_products',
+    });
+
+    expect(result).toEqual({ success: false, message: 'HTTP 404', status: 404 });
+    expect(JSON.stringify(result)).not.toContain('private');
+  });
+
+  it('returns { success: false, message } when the call fails safely', async () => {
+    access.assertPublished!.mockResolvedValue(undefined);
+    prisma.datasource.findFirst.mockResolvedValue(datasource);
+    http.send!.mockResolvedValue({
       success: false,
       message: 'request timeout',
+      durationMs: 10000,
     });
 
     const result = await controller.callHttpApi(projectId, {
@@ -98,5 +129,17 @@ describe('POST HTTP API call (runtime)', () => {
     });
 
     expect(result).toEqual({ success: false, message: 'request timeout' });
+  });
+
+  it('returns a failed call for a missing variable', async () => {
+    access.assertPublished!.mockResolvedValue(undefined);
+    prisma.datasource.findFirst.mockResolvedValue(datasource);
+    http.send!.mockRejectedValue(new BadRequestException('missing variable "id"'));
+
+    const result = await controller.callHttpApi(projectId, {
+      name: 'running_products',
+    });
+
+    expect(result).toEqual({ success: false, message: 'missing variable "id"' });
   });
 });
