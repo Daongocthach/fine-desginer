@@ -240,6 +240,22 @@ describe('TextTemplateField', () => {
     expect(editor().state.selection.main.head).toBe(8)
   })
 
+  it('shows a value table for a map source, with its rows and fallback', () => {
+    setup(
+      textWidget({
+        textTemplate: {
+          version: 1,
+          source: '{{temp | map:"1":"AA":"2":"AB" | fallback:"--"}}',
+          variables: [{ alias: 'temp', tagId: 'tag-oven' }],
+        },
+      }),
+    )
+    expect(screen.getByText('Bảng giá trị')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('AA')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('AB')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('--')).toBeInTheDocument()
+  })
+
   it('sets the decimals of a token from its Format menu', async () => {
     const user = userEvent.setup()
     const { widgetConfig } = setup(

@@ -1,83 +1,38 @@
 import { SymbolPicker } from '@/common/components/ui/symbol-picker'
-import { Link2, MoreHorizontal, TriangleAlert } from 'lucide-react'
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { MoreHorizontal, TriangleAlert } from 'lucide-react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/utils/cn'
 import { Button } from '@/common/components/ui/button'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/common/components/ui/alert-dialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/common/components/ui/dropdown-menu'
-import { Input } from '@/common/components/ui/input'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/common/components/ui/dropdown-menu'
 import { Popover, PopoverAnchor, PopoverContent } from '@/common/components/ui/popover'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useProjectGlossary } from '@/features/projects/hooks/useProjectLocalization'
-import { glossaryToken } from '@/features/projects/utils/project-glossary.utils'
-import { useProjectTags } from '@/features/tags/hooks'
-import type { DesignerWidget, TextTemplateConfig, TextTemplateIssue } from '@/features/widgets/types'
-import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
-import {
-  aliasForTag,
-  createTextTemplate,
-  getTextTemplate,
-  removeTemplateVariable,
-  setTemplateVariable,
-  getParsedTextTemplate,
-  TEXT_TEMPLATE_MAX_SOURCE_LENGTH,
-  textTemplateIssues,
-} from '@/features/widgets/utils/text-template'
-import {
-  FOCUS_TEXT_TEMPLATE_EVENT,
-  INSERT_GLOSSARY_TOKEN_EVENT,
-  OPEN_GLOSSARY_TERM_EVENT,
-  type GlossaryTokenRequest,
-} from '../../constants/text-template.constants'
-import { withGlossaryToken } from '../../utils/glossary-token.utils'
-import { useInspectorSection } from '../../hooks/useInspectorSections'
+import type { DesignerWidget, TextTemplateConfig } from '@/features/widgets/types'
+import { aliasForTag, createTextTemplate, getTextTemplate, removeTemplateVariable, setTemplateVariable, TEXT_TEMPLATE_MAX_SOURCE_LENGTH, textTemplateIssues } from '@/features/widgets/utils/text-template'
+import { OPEN_GLOSSARY_TERM_EVENT } from '../../constants/text-template.constants'
 import { useDesignerActions, useDesignerStore } from '../../stores/designer.store'
+import { parseValueMapSource } from '@/features/widgets/utils/text-template/text-template.value-map.utils'
 import type { TagOption } from '../../utils/tag-picker.utils'
-import {
-  convertLegacyTextBinding,
-  editorSourceOf,
-  legacyTextBinding,
-  placeholderDecimals,
-  replaceSourceRange,
-  setPlaceholderDecimals,
-  staticTextConfig,
-  type LegacyConversionChange,
-} from '../../utils/text-template-field.utils'
-import { TagTokenDetails } from '../inspector/TagTokenDetails'
+import { editorSourceOf, legacyTextBinding, placeholderDecimals, replaceSourceRange, setPlaceholderDecimals, staticTextConfig, templateAliasCount } from '../../utils/text-template-field.utils'
 import { TagManagerDialog } from '../TagManagerDialog'
-import { TagSearchCommand } from './TagSearchCommand'
 import { TextTemplateEditor, type TextTemplateEditorHandle, type TextTemplateRange } from './TextTemplateEditor'
-
-type PopoverState =
-  | { kind: 'token'; alias?: string; from: number; to: number; mode?: 'details' | 'search' }
-  /** `range` is fixed when the popover opens: the caret if the editor had focus, else the end. */
-  | { kind: 'insert'; range: TextTemplateRange }
-  | null
+import { TemplatePopoverBody, type PopoverState } from './TemplatePopoverBody'
+import { LegacyTextContent } from './LegacyTextContent'
+import { ValueTableMode, ValueTableSwitch } from './ValueTableControls'
+import { useGlossaryInsertion, useTemplateFocusRequest } from './useTemplateEditorEvents'
+import { issueMessage, useTemplateTags } from './text-template-field.hooks'
 
 /** Tag manager popup: insert a new variable at `range`, or link the tag of `alias`. */
 type TagDialogState = { kind: 'insert'; range: TextTemplateRange } | { kind: 'link'; alias: string } | null
 
 const MAX_LISTED_ISSUES = 3
 
-interface TextTemplateFieldProps {
+export interface TextTemplateFieldProps {
   widget: DesignerWidget
   projectId?: string
 }
+
 
 /**
  * Content of a TEXT widget: text with `{{alias | filter}}` placeholders linked
@@ -87,22 +42,15 @@ interface TextTemplateFieldProps {
 export function TextTemplateField({ widget, projectId }: TextTemplateFieldProps) {
   const legacy = legacyTextBinding(widget)
   if (legacy && !getTextTemplate(widget)) return <LegacyTextContent widget={widget} projectId={projectId} />
-  return <TemplateContent widget={widget} projectId={projectId} />
-}
-
-function useTemplateTags(projectId?: string) {
-  const { t } = useTranslation()
-  const query = useProjectTags(projectId)
-  const tags = useMemo(
-    () => (query.data ?? []).filter((tag) => tagBelongsToProject(tag, projectId)),
-    [projectId, query.data],
+  const template = getTextTemplate(widget)
+  if (template?.variables.length === 1 && parseValueMapSource(template.source))
+    return <ValueTableMode widget={widget} projectId={projectId} template={template} />
+  return (
+    <>
+      {template?.variables.length === 1 && <ValueTableSwitch widget={widget} template={template} />}
+      <TemplateContent widget={widget} projectId={projectId} />
+    </>
   )
-  const error = query.error ? t('designer.textTemplate.loadTagsError') : null
-  return { tags, loading: query.isLoading, error, retry: () => void query.refetch() }
-}
-
-function issueMessage(t: (key: string, options?: Record<string, unknown>) => string, issue: TextTemplateIssue) {
-  return t(`designer.textTemplate.issues.${issue.code}`, { ...issue.params, close: '}}' })
 }
 
 function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
@@ -143,8 +91,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
   const [popover, setPopover] = useState<PopoverState>(null)
   const [tagDialog, setTagDialog] = useState<TagDialogState>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [, setContentSectionOpen] = useInspectorSection('design.content', true)
-  const [highlighted, setHighlighted] = useState(false)
+  const highlighted = useTemplateFocusRequest(widget.id, hostRef, editorRef)
 
   const labelId = useId()
   const issuesId = useId()
@@ -175,38 +122,6 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
     if (!popoverRef.current) editorRef.current?.focus()
   }, [source])
 
-  useEffect(() => {
-    let timer: number | undefined
-    const focusEditor = (event: Event) => {
-      if ((event as CustomEvent<{ widgetId?: string }>).detail?.widgetId !== widget.id) return
-
-      // Ensure the Design -> Content section is open
-      setContentSectionOpen(true)
-
-      // Highlight the content field with a soft visual ring
-      setHighlighted(true)
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => setHighlighted(false), 2000)
-
-      // Smoothly scroll the content section / field into view in the inspector
-      const scrollToField = () => {
-        const sectionEl =
-          hostRef.current?.closest('[data-inspector-section]') || hostRef.current?.closest('section') || hostRef.current
-        sectionEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        editorRef.current?.focus()
-        editorRef.current?.setSelection(Number.MAX_SAFE_INTEGER)
-      }
-
-      scrollToField()
-      window.requestAnimationFrame(scrollToField)
-    }
-    window.addEventListener(FOCUS_TEXT_TEMPLATE_EVENT, focusEditor)
-    return () => {
-      window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, focusEditor)
-      window.clearTimeout(timer)
-    }
-  }, [setContentSectionOpen, widget.id])
-
   /** Typing: one undo step per focus session of the editor. */
   const handleSourceChange = (next: string) => {
     setNotice(null)
@@ -224,36 +139,11 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
     actions.updateWidgetConfig(widget.id, { textTemplate: next })
   }
 
+  useGlossaryInsertion({ widgetId: widget.id, documentLocked, source, base, editorRef, commit })
+
   const insertionRange = (): TextTemplateRange =>
     editorRef.current?.getSelection() ?? { from: source.length, to: source.length }
 
-  // The glossary attaches a term to this widget: at the caret if the user placed one, else to the text.
-  const insertGlossaryRef = useRef<(request: GlossaryTokenRequest) => boolean>(() => false)
-  useLayoutEffect(() => {
-    insertGlossaryRef.current = ({ key, texts }) => {
-      if (documentLocked) return false
-      const selection = editorRef.current?.getSelection()
-      if (!selection) {
-        const next = withGlossaryToken(source, key, texts)
-        if (next === null || next.length > TEXT_TEMPLATE_MAX_SOURCE_LENGTH) return false
-        commit({ ...base, source: next }, next.length)
-        return true
-      }
-      const result = replaceSourceRange(source, selection.from, selection.to, glossaryToken(key))
-      if (!result) return false
-      commit({ ...base, source: result.source }, result.cursor)
-      return true
-    }
-  })
-  useEffect(() => {
-    const insert = (event: Event) => {
-      const request = (event as CustomEvent<GlossaryTokenRequest>).detail
-      if (request?.widgetId !== widget.id) return
-      if (insertGlossaryRef.current(request)) event.preventDefault()
-    }
-    window.addEventListener(INSERT_GLOSSARY_TOKEN_EVENT, insert)
-    return () => window.removeEventListener(INSERT_GLOSSARY_TOKEN_EVENT, insert)
-  }, [widget.id])
 
   /** `{+}` button: at the caret while the editor is focused, otherwise at the end of the text. */
   const toggleInsert = () => {
@@ -339,80 +229,28 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
       : []
   const listedIssues = issues.slice(0, MAX_LISTED_ISSUES)
 
-  let popoverContent: ReactNode = null
-  if (popover?.kind === 'insert') {
-    popoverContent = (
-      <TagSearchCommand
+  const popoverContent =
+    popover && (popover.kind === 'insert' || popover.kind === 'token') ? (
+      <TemplatePopoverBody
+        popover={popover}
         tags={tags}
         loading={loading}
         error={error}
         onRetry={retry}
-        onSelect={(tag) => insertVariable(tag, popover.range)}
+        tagById={tagById}
+        tokenAlias={tokenAlias}
+        tokenTagId={tokenTagId}
+        tokenUses={tokenUses}
+        tokenIssues={tokenIssues}
+        decimals={popover.kind === 'token' ? placeholderDecimals(source, popover.from) : null}
+        documentLocked={documentLocked}
+        onInsert={insertVariable}
+        onChangeDecimals={changeDecimals}
+        onChooseTag={chooseTagFor}
+        onLink={linkAlias}
+        onUnlink={unlinkAlias}
       />
-    )
-  } else if (popover?.kind === 'token' && tokenAlias && tokenTagId && popover.mode !== 'search') {
-    popoverContent = (
-      <TagTokenDetails
-        tagId={tokenTagId}
-        tag={tagById.get(tokenTagId)}
-        decimals={placeholderDecimals(source, popover.from)}
-        onDecimalsChange={changeDecimals}
-        disabled={documentLocked}
-        onChangeTag={() => chooseTagFor(tokenAlias, popover.from, popover.to)}
-        onUnbind={() => unlinkAlias(tokenAlias)}
-      >
-        {tokenUses > 1 && (
-          <p className="text-2xs text-muted-foreground">
-            {t('designer.textTemplate.sharedAlias', { alias: tokenAlias })}
-          </p>
-        )}
-      </TagTokenDetails>
-    )
-  } else if (popover?.kind === 'token') {
-    popoverContent = (
-      <div className="flex flex-col gap-2">
-        <p className="truncate text-sm font-semibold">
-          {tokenAlias
-            ? t('designer.textTemplate.variable', { alias: tokenAlias })
-            : t('designer.textTemplate.invalidToken')}
-        </p>
-        {tokenIssues.map((issue, index) => (
-          <p key={index} className="flex items-start gap-1.5 text-destructive">
-            <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-            {issueMessage(t, issue)}
-          </p>
-        ))}
-        {tokenAlias && (
-          <>
-            {tokenUses > 1 && (
-              <p className="text-2xs text-muted-foreground">
-                {t('designer.textTemplate.sharedAlias', { alias: tokenAlias })}
-              </p>
-            )}
-            <TagSearchCommand
-              tags={tags}
-              loading={loading}
-              error={error}
-              onRetry={retry}
-              selectedTagId={tokenTagId}
-              onSelect={(tag) => linkAlias(tokenAlias, tag)}
-            />
-            {tokenTagId && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="self-start text-destructive hover:text-destructive"
-                onClick={() => unlinkAlias(tokenAlias)}
-              >
-                {t('designer.textTemplate.unlink')}
-              </Button>
-            )}
-          </>
-        )}
-      </div>
-    )
-  }
+    ) : null
 
   return (
     <div className="group/template flex min-w-0 flex-col gap-2">
@@ -597,115 +435,6 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
             .join(', ')}
         </p>
       )}
-    </div>
-  )
-}
-
-function templateAliasCount(source: string, alias: string): number {
-  return getParsedTextTemplate(source).placeholders.filter((placeholder) => placeholder.alias === alias).length
-}
-
-const CHANGE_KEYS: Record<LegacyConversionChange, string> = {
-  decimals: 'designer.textTemplate.changes.decimals',
-  transform: 'designer.textTemplate.changes.transform',
-  rules: 'designer.textTemplate.changes.rules',
-  invert: 'designer.textTemplate.changes.invert',
-  write: 'designer.textTemplate.changes.write',
-}
-
-/** Text widget fed by a legacy `text` binding: unchanged editing plus an explicit conversion. */
-function LegacyTextContent({ widget, projectId }: TextTemplateFieldProps) {
-  const { t } = useTranslation()
-  const actions = useDesignerActions()
-  const documentLocked = useDesignerStore((state) => state.documentLocked)
-  const { tags } = useTemplateTags(projectId)
-  const binding = legacyTextBinding(widget)!
-  const tag = tags.find((item) => item.id === binding.tagId) ?? {
-    id: binding.tagId!,
-    name: binding.tag?.name ?? 'tag',
-  }
-  const conversion = convertLegacyTextBinding(binding, tag, widget.config.text)
-  const [confirming, setConfirming] = useState(false)
-
-  useEffect(() => {
-    const focusLegacy = (event: Event) => {
-      if ((event as CustomEvent<{ widgetId?: string }>).detail?.widgetId !== widget.id) return
-      const target = document.getElementById(`legacy-text-input-${widget.id}`)
-      target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      target?.focus()
-    }
-    window.addEventListener(FOCUS_TEXT_TEMPLATE_EVENT, focusLegacy)
-    return () => window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, focusLegacy)
-  }, [widget.id])
-
-  const convert = () => {
-    setConfirming(false)
-    actions.endHistoryGroup()
-    // Template and binding removal are one undo step; the binding cannot come back by itself.
-    actions.applyChanges({
-      patches: [
-        {
-          id: widget.id,
-          patch: { bindings: (widget.bindings ?? []).filter((item) => item !== binding) },
-          config: { textTemplate: conversion.template },
-        },
-      ],
-    })
-  }
-
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <Input
-        enableSymbols
-        id={`legacy-text-input-${widget.id}`}
-        label={t('designer.properties.text')}
-        value={typeof widget.config.text === 'string' ? widget.config.text : ''}
-        onChange={(event) =>
-          actions.updateWidgetConfig(
-            widget.id,
-            { text: event.target.value },
-            { historyGroup: `config:${widget.id}:text` },
-          )
-        }
-        className="h-8 text-xs"
-      />
-      <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-2.5">
-        <p className="flex items-start gap-1.5 text-2xs text-muted-foreground">
-          <Link2 className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 break-words">{t('designer.textTemplate.legacyTitle', { tag: tag.name })}</span>
-        </p>
-        <p className="text-2xs text-muted-foreground">{t('designer.textTemplate.legacyDescription')}</p>
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          className="self-start"
-          disabled={documentLocked}
-          onClick={() => (conversion.changes.length > 0 ? setConfirming(true) : convert())}
-        >
-          {t('designer.textTemplate.convert')}
-        </Button>
-      </div>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('designer.textTemplate.convertTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('designer.textTemplate.convertChanges')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <ul className="list-disc space-y-1 pl-5 text-sm text-foreground">
-            {conversion.changes.map((change) => (
-              <li key={change}>{t(CHANGE_KEYS[change])}</li>
-            ))}
-          </ul>
-          <code className="block break-all rounded-md bg-muted px-2 py-1 font-mono text-xs">
-            {conversion.template.source}
-          </code>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={convert}>{t('designer.textTemplate.convertConfirm')}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   )
 }

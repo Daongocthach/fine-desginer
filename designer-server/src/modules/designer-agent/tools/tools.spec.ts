@@ -744,9 +744,11 @@ describe('agent tools', () => {
       { bindings: [{ widgetId: 'Text A', property: 'text', tag: 'p101_run' }] },
       tools,
     );
-    expect(draft.widget('t').bindings).toEqual([
-      expect.objectContaining({ property: 'text', tagId: P101_RUN }),
-    ]);
+    // TEXT readings are stored as a text template (current style), not a legacy `text` binding.
+    expect(draft.widget('t').bindings).toEqual([]);
+    expect(draft.widget('t').config?.textTemplate).toMatchObject({
+      variables: [{ tagId: P101_RUN }],
+    });
     await expect(
       runTool(
         'bind_tags',
@@ -754,6 +756,53 @@ describe('agent tools', () => {
         tools,
       ),
     ).rejects.toThrow('không có tag "P101"');
+  });
+
+  it('writes a value table for TEXT value rules, as a text template', async () => {
+    const { draft, tools } = workspace(
+      [widget('t', 'Status', 'TEXT')],
+      fakePrisma(TAGS),
+    );
+    tools.explicitTags = true;
+    await runTool(
+      'bind_tags',
+      {
+        bindings: [
+          {
+            widgetId: 'Status',
+            property: 'text',
+            tag: 'p101_run',
+            rules: [
+              { op: '==', value: 1, result: 'AA' },
+              { op: '==', value: 2, result: 'AB' },
+            ],
+            defaultResult: '--',
+          },
+        ],
+      },
+      tools,
+    );
+    expect(draft.widget('t').config?.textTemplate).toMatchObject({
+      source: '{{value | map:"1":"AA":"2":"AB" | fallback:"--"}}',
+      variables: [{ alias: 'value', tagId: P101_RUN }],
+    });
+    expect(draft.widget('t').bindings).toEqual([]);
+  });
+
+  it('refuses value rules other than == for TEXT', async () => {
+    const { tools } = workspace([widget('t', 'Status', 'TEXT')], fakePrisma(TAGS));
+    tools.explicitTags = true;
+    await expect(
+      runTool(
+        'bind_tags',
+        {
+          bindings: [
+            { widgetId: 'Status', property: 'text', tag: 'p101_run', rules: [{ op: '>', value: 1, result: 'X' }] },
+          ],
+        },
+        tools,
+      ),
+    ).rejects.toThrow('chỉ đổi giá trị bằng luật "=="');
   });
 
   it('gives a chart one series per named tag, with tag names in the legend', async () => {

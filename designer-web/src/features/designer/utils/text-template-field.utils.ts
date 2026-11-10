@@ -166,3 +166,8 @@ export function setPlaceholderDecimals(source: string, from: number, decimals: n
   const next = `{{${[placeholder.alias, ...filters].join(' | ')}}}`
   return replaceSourceRange(source, placeholder.from, placeholder.to, next)?.source ?? null
 }
+
+/** Placeholders of `alias` in the source (a link shared by several placeholders). */
+export function templateAliasCount(source: string, alias: string): number {
+  return getParsedTextTemplate(source).placeholders.filter((placeholder) => placeholder.alias === alias).length
+}

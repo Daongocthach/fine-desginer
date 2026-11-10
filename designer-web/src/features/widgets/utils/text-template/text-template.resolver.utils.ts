@@ -2,6 +2,7 @@ import type { TagValueSnapshot, TagValueState } from '@/features/tags/types/tag-
 import type {
   DesignerWidget,
   ParsedTextTemplate,
+  TextTemplateArg,
   TextTemplateConfig,
   TextTemplateIssue,
   TextTemplatePlaceholderSegment,
@@ -127,6 +128,12 @@ function formatFixed(value: number, digits: number): string {
   return /^-0(\.0+)?$/.test(text) ? text.slice(1) : text
 }
 
+/** Index of the key argument of the first `map` pair whose key equals `key`, or -1. */
+function filterPairIndex(args: TextTemplateArg[], key: string): number {
+  for (let index = 0; index + 1 < args.length; index += 2) if (args[index].value === key) return index
+  return -1
+}
+
 /** Text of one valid placeholder, or undefined when the value is unavailable for its filters. */
 function applyFilters(placeholder: TextTemplatePlaceholderSegment, reading: TagValueState | undefined) {
   let available = usableReading(reading)
@@ -141,6 +148,12 @@ function applyFilters(placeholder: TextTemplatePlaceholderSegment, reading: TagV
     if (filter.name === 'fixed') {
       if (typeof value === 'number' && Number.isFinite(value)) value = formatFixed(value, Number(filter.args[0].value))
       else available = false
+    } else if (filter.name === 'map') {
+      // Equal values only: the first pair whose value matches the reading gives the text; no match is unavailable.
+      const key = typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? String(value) : undefined
+      const pair = key === undefined ? -1 : filterPairIndex(filter.args, key)
+      if (pair < 0) available = false
+      else value = filter.args[pair + 1].value
     } else if (filter.name === 'bool') {
       // Only real booleans and the numbers 1/0; the string "false" is not coerced.
       if (value === true || value === 1) value = filter.args[0].value

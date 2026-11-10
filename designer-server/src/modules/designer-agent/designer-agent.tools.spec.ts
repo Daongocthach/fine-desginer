@@ -221,9 +221,9 @@ describe('Designer agent with tools', () => {
         target: created.screenId,
       }),
     ]);
-    expect(widgets.find((item) => item.name === 'Text A')!.bindings).toEqual([
-      expect.objectContaining({ property: 'text', tagId: RUN }),
-    ]);
+    const textA = widgets.find((item) => item.name === 'Text A')!;
+    expect(textA.bindings).toEqual([]);
+    expect(textA.config?.textTemplate).toMatchObject({ variables: [{ tagId: RUN }] });
 
     const realId = randomUUID();
     const create = jest.fn(async () => ({ id: realId }));

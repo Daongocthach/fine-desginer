@@ -8,6 +8,7 @@ import type {
 import type { AgentDesignOperationDto } from '../dto/agent-design-operation.dto';
 import { applyDesignOperations } from './design-operations';
 import { relayoutAndFit } from './fit-layout';
+import { textValueTemplate } from './text-value-template';
 
 /** Tag changes of a proposal. CREATE_TAG ids are placeholders until applied. */
 export type AgentTagOperation =
@@ -210,6 +211,26 @@ export class AgentDraft {
     config: Record<string, unknown> = {},
   ) {
     const target = this.widget(widgetId);
+    // Current style: a TEXT reading is a text template, never a legacy `text` binding.
+    if (
+      target.type.toUpperCase() === 'TEXT' &&
+      property === 'text' &&
+      bindingType === 'READ'
+    ) {
+      target.config = {
+        ...(target.config ?? {}),
+        textTemplate: textValueTemplate(
+          tagId,
+          target.config?.text,
+          config.rules,
+          config.defaultResult,
+        ),
+      };
+      target.bindings = (target.bindings ?? []).filter(
+        (item) => item.property !== 'text',
+      );
+      return;
+    }
     const bindings = (target.bindings ?? []).filter(
       (item) => item.property !== property,
     );
