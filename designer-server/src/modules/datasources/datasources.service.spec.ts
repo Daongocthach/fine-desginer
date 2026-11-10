@@ -477,6 +477,43 @@ describe('DatasourcesService', () => {
     expect(tagValues.clear).toHaveBeenCalledWith('b');
     expect(tagMetadata.invalidate).toHaveBeenCalledWith(projectA);
   });
+  it('finds an HTTP_API datasource by name within the project', async () => {
+    const findFirst = jest.fn().mockResolvedValue({
+      id: datasourceId,
+      projectId: projectA,
+      name: 'running_products',
+      type: 'HTTP_API',
+      config: { url: 'https://factory.local/api' },
+    });
+    const service = new DatasourcesService(
+      {
+        project: { findUnique: jest.fn().mockResolvedValue({ id: projectA }) },
+        datasource: { findFirst },
+      } as unknown as PrismaService,
+      {} as OpcUaClientService,
+    );
+
+    const result = await service.findHttpApi(projectA, 'running_products');
+
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { projectId: projectA, type: 'HTTP_API', name: 'running_products' },
+    });
+    expect(result).toEqual(expect.objectContaining({ id: datasourceId }));
+  });
+
+  it('throws 404 when no HTTP_API datasource has that name in the project', async () => {
+    const service = new DatasourcesService(
+      {
+        project: { findUnique: jest.fn().mockResolvedValue({ id: projectA }) },
+        datasource: { findFirst: jest.fn().mockResolvedValue(null) },
+      } as unknown as PrismaService,
+      {} as OpcUaClientService,
+    );
+
+    await expect(service.findHttpApi(projectA, 'missing')).rejects.toThrow(
+      new NotFoundException('HTTP API "missing" not found'),
+    );
+  });
 });
 
 describe('DatasourcesService credential handling', () => {
@@ -670,4 +707,5 @@ describe('DatasourcesService delete', () => {
       ],
     });
   });
+
 });

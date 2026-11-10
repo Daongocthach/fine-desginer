@@ -7,3 +7,4 @@ export {
   updateProjectCode,
   updateProjectStartup,
 } from './project-code.service'
+export { callProjectHttpApi, callRuntimeHttpApi } from './script-http-api.service'

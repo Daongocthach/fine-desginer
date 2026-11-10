@@ -8,6 +8,7 @@ import { useEventHandlers } from '@/features/event-handlers/hooks'
 import { MonitoringSourceContext, PREVIEW_MONITORING_SOURCE } from '@/features/monitoring/hooks/useMonitoring'
 import { ScriptConsolePanel } from '@/features/project-code/components/ScriptConsolePanel'
 import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
+import { callProjectHttpApi } from '@/features/project-code/services'
 import type { ScriptHostController } from '@/features/project-code/script-host/script-host'
 import { useProject, useProjectGlossary, useProjectLanguages, useProjectTranslations } from '@/features/projects/hooks'
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
@@ -138,6 +139,7 @@ export default function PreviewPage() {
   // Scripts write internal variables with the designer connection, like tag writes.
   const writeVariable = useDesignerVariableWriter(screen?.projectId, 'designer')
   const previewProjectId = screen?.projectId
+  const callApi = useCallback((name: string) => callProjectHttpApi(previewProjectId ?? '', name), [previewProjectId])
   // Scripts write with the designer connection; failures reject with the server error.
   const scriptWriters = useMemo<ScriptWriters | null>(
     () =>
@@ -240,6 +242,7 @@ export default function PreviewPage() {
                       onOpenPopup={popups.open}
                       onClosePopup={popups.close}
                       onWriteTag={writeTag}
+                      callApi={callApi}
                       showErrors={!consoleOpen}
                       onScreenHost={setScreenHost}
                     >

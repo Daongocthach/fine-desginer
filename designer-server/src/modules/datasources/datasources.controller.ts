@@ -1,5 +1,6 @@
 import { ModbusWriteDto } from './dto/modbus-write.dto';
 import { HttpApiPreviewDto } from './dto/http-api-preview.dto';
+import { CallHttpApiDto } from './dto/call-http-api.dto';
 import { HttpApiClient } from './http-api/http-api.client';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
@@ -61,6 +62,22 @@ export class DatasourcesController {
     @Body() dto: HttpApiPreviewDto,
   ) {
     return this.http.execute({ ...dto });
+  }
+
+  @Post('http-api/call')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Call a saved HTTP API datasource by name' })
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  async call(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: CallHttpApiDto,
+  ) {
+    const datasource = await this.service.findHttpApi(projectId, dto.name);
+    const result = await this.http.fetchJson(
+      (datasource.config as Record<string, unknown>) ?? {},
+    );
+    if (!result.success) return { success: false, message: result.message };
+    return { success: true, data: result.json };
   }
 
   @Get()

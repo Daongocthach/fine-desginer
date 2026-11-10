@@ -18,6 +18,8 @@ import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
 import { UserThrottlerGuard } from '../../common/guards/user-throttler.guard';
 import { PrismaService } from '../../database/prisma.service';
+import { CallHttpApiDto } from '../datasources/dto/call-http-api.dto';
+import { HttpApiClient } from '../datasources/http-api/http-api.client';
 import { RuntimeLoginRequestDto } from './dto/runtime-login.dto';
 import { RuntimeTagListQueryDto } from './dto/runtime-tag-list.dto';
 import { RuntimeLoginService } from './runtime-login.service';
@@ -32,6 +34,7 @@ export class RuntimeController {
     private readonly access: RuntimePublicationService,
     private readonly prisma: PrismaService,
     private readonly loginService: RuntimeLoginService,
+    private readonly http: HttpApiClient,
   ) {}
 
   @Post('login')
@@ -113,5 +116,30 @@ export class RuntimeController {
     });
     if (!project) throw new NotFoundException('Project not found');
     return project;
+  }
+
+  @Post('http-api/call')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Call a saved HTTP API datasource of the published project',
+  })
+  async callHttpApi(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: CallHttpApiDto,
+  ) {
+    await this.access.assertPublished(projectId);
+    const datasource = await this.prisma.datasource.findFirst({
+      where: { projectId, type: 'HTTP_API', name: dto.name },
+    });
+    if (!datasource) {
+      throw new NotFoundException(`HTTP API "${dto.name}" not found`);
+    }
+    const result = await this.http.fetchJson(
+      (datasource.config as Record<string, unknown>) ?? {},
+    );
+    if (!result.success) return { success: false, message: result.message };
+    return { success: true, data: result.json };
   }
 }

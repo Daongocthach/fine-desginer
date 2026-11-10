@@ -223,6 +223,7 @@ export function CodeEditorDialog({
 
         {showTestRun && kind === 'SCRIPT' && (
           <ScriptTestRunPanel
+            projectId={projectId}
             asset={{ id: asset?.id ?? 'unsaved-script', name: name.trim() || 'script.js', kind: 'SCRIPT', source }}
             scripts={(projectCode.data ?? []).filter((item) => item.kind === 'SCRIPT')}
           />

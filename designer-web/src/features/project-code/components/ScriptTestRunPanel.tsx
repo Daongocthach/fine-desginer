@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spinner } from '@/common/components/ui/spinner'
 import { Textarea } from '@/common/components/ui/textarea'
 import { SCREEN_EVENTS, WIDGET_EVENTS } from '@/features/widgets/utils/event-actions.utils'
+import { callProjectHttpApi } from '../services'
 import { ScriptHostController, type ScriptAsset } from '../script-host/script-host'
 import { parseScriptExports } from '../utils/script-exports'
 import { ScriptConsolePanel } from './ScriptConsolePanel'
@@ -25,13 +26,16 @@ function parseJsonObject(text: string): Record<string, unknown> | undefined {
 /**
  * "Test run" of the script being edited: runs a chosen function with a fake
  * event and JSON values/args in a mock script host. Tag writes, variables and
- * navigation are not executed, only recorded in the console; `fetch` runs for
- * real under the frame's CSP.
+ * navigation are not executed, only recorded in the console; `fetch` and
+ * `ctx.api` run for real under the frame's CSP.
  */
 export function ScriptTestRunPanel({
+  projectId,
   asset,
   scripts,
 }: {
+  /** Project whose HTTP APIs `ctx.api` calls (for real, as in the designer). */
+  projectId: string
   /** The edited script, with its unsaved name and source. */
   asset: ScriptAsset
   /** Other scripts of the project (imports). */
@@ -45,9 +49,11 @@ export function ScriptTestRunPanel({
   const [argsText, setArgsText] = useState('{}')
   const [running, setRunning] = useState(false)
   const assetsRef = useRef<readonly ScriptAsset[]>([])
+  const projectIdRef = useRef(projectId)
   const lastSource = useRef<string | undefined>(undefined)
   useEffect(() => {
     assetsRef.current = [asset, ...scripts.filter((script) => script.id !== asset.id)]
+    projectIdRef.current = projectId
   })
   const [host] = useState(
     () =>
@@ -56,6 +62,7 @@ export function ScriptTestRunPanel({
         screen: { id: 'test-run', name: t('scripts.testRun.screenName') },
         getAssets: () => assetsRef.current,
         getBridge: () => null,
+        callApi: (name) => callProjectHttpApi(projectIdRef.current, name),
         messages: {
           timeout: (seconds) => t('scripts.host.timeout', { seconds }),
           reset: t('scripts.host.reset'),

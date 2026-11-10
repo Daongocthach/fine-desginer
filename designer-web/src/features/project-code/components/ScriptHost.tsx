@@ -17,6 +17,7 @@ export function ScriptHost({
   projectId,
   screen,
   bridge,
+  callApi,
   assets,
   mode = 'live',
   showErrors = true,
@@ -26,6 +27,8 @@ export function ScriptHost({
   projectId?: string
   screen: { id: string; name: string }
   bridge: ScriptHostBridge | null
+  /** `ctx.api(name)`: the HTTP API call of the page (designer or runtime endpoint); absent = unavailable. */
+  callApi?: (name: string) => Promise<unknown>
   /** Code assets to run; defaults to the project's (the published ones inside runtime). */
   assets?: readonly ScriptAsset[]
   mode?: 'live' | 'mock'
@@ -38,10 +41,12 @@ export function ScriptHost({
   const query = useProjectCode(assets ? undefined : projectId)
   const assetsRef = useRef<readonly ScriptAsset[]>([])
   const bridgeRef = useRef(bridge)
+  const callApiRef = useRef(callApi)
   const showErrorsRef = useRef(showErrors)
   useEffect(() => {
     assetsRef.current = assets ?? query.data ?? []
     bridgeRef.current = bridge
+    callApiRef.current = callApi
     showErrorsRef.current = showErrors
   })
   const [host] = useState(
@@ -51,6 +56,9 @@ export function ScriptHost({
         screen,
         getAssets: () => assetsRef.current,
         getBridge: () => bridgeRef.current,
+        callApi: callApi
+          ? (name) => (callApiRef.current ? callApiRef.current(name) : Promise.reject(new Error(t('scripts.host.unavailable'))))
+          : undefined,
         messages: {
           timeout: (seconds) => t('scripts.host.timeout', { seconds }),
           reset: t('scripts.host.reset'),

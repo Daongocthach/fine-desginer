@@ -13,6 +13,7 @@ import {
 } from '../utils/runtime-navigation.utils'
 import { MonitoringSourceContext, runtimeMonitoringSource } from '@/features/monitoring/hooks/useMonitoring'
 import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
+import { callRuntimeHttpApi } from '@/features/project-code/services'
 import { RuntimeCodeContext } from '@/features/project-code/hooks/useRuntimeCodeAssets'
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
 import { applyGlossaryToWidgets, localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
@@ -260,6 +261,8 @@ export function RuntimeShell({
     [markWriteOutdated, projectId, shownReleaseId],
   )
 
+  const callApi = useCallback((name: string) => callRuntimeHttpApi(projectId ?? '', name), [projectId])
+
   const scriptWriters = useMemo<ScriptWriters>(
     () => ({
       writeTag: async (tagId, value) => {
@@ -386,6 +389,7 @@ export function RuntimeShell({
                       onOpenPopup={popups.open}
                       onClosePopup={popups.close}
                       onWriteTag={writeTag}
+                      callApi={callApi}
                     >
                       <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
                         {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (

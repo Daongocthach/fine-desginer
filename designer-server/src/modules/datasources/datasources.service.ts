@@ -77,6 +77,16 @@ export class DatasourcesService {
     });
     return datasources.map((datasource) => this.toResponse(datasource));
   }
+  async findHttpApi(projectId: string, name: string) {
+    await this.assertProject(projectId);
+    const datasource = await this.prisma.datasource.findFirst({
+      where: { projectId, type: 'HTTP_API', name },
+    });
+    if (!datasource) {
+      throw new NotFoundException(`HTTP API "${name}" not found`);
+    }
+    return datasource;
+  }
   async create(projectId: string, dto: CreateDatasourceDto) {
     await this.assertProject(projectId);
     const name = dto.name.trim();

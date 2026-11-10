@@ -22,7 +22,7 @@ export const SCRIPT_HOST_CHANNEL = 'fine-script'
  * `reply {replyId, value, error}`, `tags {callId, tags}` (changed values of
  * a session), `end {callId}` (its widget is gone), `close` (screen closes),
  * `ping`. Out: `ready`, `result {callId, error, durationMs, keep}`,
- * `call {callId, replyId, op, args}` (writeTag, getVar, setVar, login, widgetValue),
+ * `call {callId, replyId, op, args}` (writeTag, getVar, setVar, login, widgetValue, api),
  * `notify {callId, op, args}` (navigate, openPopup, closePopup, setText,
  * widget, log), `error {callId, error}` (a listener failed), `ended {callId}`,
  * `closed`, `pong` and `log {level, args}` (console of the frame).
@@ -132,6 +132,7 @@ export function scriptHostDocument(): string {
       getVar: (name) => call(callId, 'getVar', [String(name)]),
       setVar: (name, value) => call(callId, 'setVar', [String(name), clone(value)]),
       login: (username, password) => call(callId, 'login', [String(username ?? ''), String(password ?? '')]),
+      api: (name) => call(callId, 'api', [String(name)]),
       navigate: (screenId) => notify('navigate', [String(screenId)]),
       openPopup: (popupId) => notify('openPopup', [String(popupId)]),
       closePopup: () => notify('closePopup', []),

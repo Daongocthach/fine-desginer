@@ -36,6 +36,7 @@ export function ScriptRuntime({
   onOpenPopup,
   onClosePopup,
   onWriteTag,
+  callApi,
   showErrors = true,
   onScreenHost,
   children,
@@ -50,6 +51,8 @@ export function ScriptRuntime({
   onClosePopup?: () => void
   /** Tag writer of the page (WRITE_TAG actions of handlers). */
   onWriteTag?: TagWriter
+  /** `ctx.api(name)` of the page: the designer or the runtime HTTP API endpoint. */
+  callApi?: (name: string) => Promise<unknown>
   showErrors?: boolean
   onScreenHost?: (host: ScriptHostController) => void
   children: ReactNode
@@ -98,6 +101,7 @@ export function ScriptRuntime({
       projectId={projectId}
       screen={screen}
       bridge={bridge}
+      callApi={callApi}
       showErrors={showErrors}
       onReady={onScreenHost}
     >

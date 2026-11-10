@@ -3,18 +3,19 @@ import { httpApiConfig } from './http-api.config';
 import { httpJsonToTable, type CellTable } from './http-json-to-table';
 
 export type HttpApiOutcome = CellTable & { success: boolean; message?: string };
+export type HttpApiFetchOutcome =
+  | { success: true; json: unknown }
+  | { success: false; message: string };
+
 const LIMIT = 2 * 1024 * 1024;
 
 @Injectable()
 export class HttpApiClient {
-  async execute(raw: Record<string, unknown>): Promise<HttpApiOutcome> {
+  async fetchJson(raw: Record<string, unknown>): Promise<HttpApiFetchOutcome> {
     const config = httpApiConfig(raw);
-    const failure = (message: string): HttpApiOutcome => ({
+    const failure = (message: string): HttpApiFetchOutcome => ({
       success: false,
       message,
-      columns: [],
-      rows: [],
-      truncated: false,
     });
     try {
       const response = await fetch(config.url, {
@@ -57,11 +58,7 @@ export class HttpApiClient {
       } catch {
         return failure('invalid JSON');
       }
-      try {
-        return { success: true, ...httpJsonToTable(json, config.rowsPath) };
-      } catch {
-        return failure('rowsPath not found');
-      }
+      return { success: true, json };
     } catch (error) {
       const name =
         error && typeof error === 'object' && 'name' in error
@@ -72,6 +69,31 @@ export class HttpApiClient {
           ? 'request timeout'
           : 'HTTP request failed',
       );
+    }
+  }
+
+  async execute(raw: Record<string, unknown>): Promise<HttpApiOutcome> {
+    const config = httpApiConfig(raw);
+    const result = await this.fetchJson(raw);
+    if (!result.success) {
+      return {
+        success: false,
+        message: result.message,
+        columns: [],
+        rows: [],
+        truncated: false,
+      };
+    }
+    try {
+      return { success: true, ...httpJsonToTable(result.json, config.rowsPath) };
+    } catch {
+      return {
+        success: false,
+        message: 'rowsPath not found',
+        columns: [],
+        rows: [],
+        truncated: false,
+      };
     }
   }
 }

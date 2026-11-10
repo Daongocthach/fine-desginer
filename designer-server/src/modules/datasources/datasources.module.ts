@@ -100,6 +100,7 @@ import { TagWriteService } from './tag-write.service';
     InternalVariableStore,
     TagValueStore,
     TagWriteService,
+    HttpApiClient,
   ],
 })
 export class DatasourcesModule {}

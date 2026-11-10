@@ -1,5 +1,6 @@
 import { bundleScript } from '../utils/script-bundle.utils'
 import { SCRIPT_HOST_CHANNEL, scriptHostDocument } from '../utils/script-host-document.utils'
+import { answerScriptCall } from './script-host-call'
 import { allowedWidgetProps, withWidgetProps, type ScriptWidgetProps } from './script-widgets'
 
 /** A run of an exported function of a project script. */
@@ -90,6 +91,8 @@ export interface ScriptHostOptions {
   screen: { id: string; name: string }
   getAssets: () => readonly ScriptAsset[]
   getBridge: () => ScriptHostBridge | null
+  /** `ctx.api(name)`: calls a project HTTP API; without it the call is refused as unavailable. */
+  callApi?: (name: string) => Promise<unknown>
   messages?: ScriptHostMessages
   /** Errors of runs (the runtime shows them as toasts). */
   onError?: (message: string, request: ScriptRunRequest) => void
@@ -488,56 +491,20 @@ export class ScriptHostController {
   }
 
   private async call(request: ScriptRunRequest, replyId: number, op: string, args: unknown[]) {
-    const reply = (value?: unknown, error?: string) =>
-      this.post({ channel: SCRIPT_HOST_CHANNEL, type: 'reply', replyId, value, error })
     const origin = this.origin(request)
-    const command =
-      op === 'login'
-        ? `login(${JSON.stringify(args[0])}, "••••")`
-        : op === 'widgetValue'
-          ? `widget(${JSON.stringify(args[0] || request.widget?.id || '')}).value()`
-          : `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`
-    // Live runs only write the tags the action declares.
-    if (this.options.mode === 'live' && op === 'writeTag' && !(request.writeTagIds ?? []).includes(String(args[0]))) {
-      reply(undefined, this.messages.writeNotAllowed(String(args[0])))
-      return
-    }
-    const bridge = this.options.getBridge()
-    if (this.options.mode === 'mock' || !bridge) {
-      if (op === 'login') {
-        this.log({
-          level: 'warn',
-          text: this.messages.loginOnlyInRuntime ?? DEFAULT_SCRIPT_HOST_MESSAGES.loginOnlyInRuntime!,
-          ...origin,
-        })
-        reply(null)
-        return
-      }
-      // Test run: nothing is written, the command is recorded.
-      this.log({ level: 'command', text: command, ...origin })
-      if (this.options.mode === 'mock') reply(op === 'getVar' || op === 'widgetValue' ? null : undefined)
-      else reply(undefined, this.messages.unavailable)
-      return
-    }
-    try {
-      if (op === 'writeTag') await bridge.writeTag(String(args[0]), args[1])
-      else if (op === 'setVar') await bridge.setVar(String(args[0]), args[1])
-      else if (op === 'getVar') {
-        reply(await bridge.getVar(String(args[0])))
-        return
-      } else if (op === 'login') {
-        const user = bridge.login ? await bridge.login(String(args[0]), String(args[1])) : null
-        reply(user)
-        return
-      } else if (op === 'widgetValue') {
-        const target = (typeof args[0] === 'string' && args[0]) || (request.widget?.id ?? '')
-        const val = bridge.getWidgetValue ? await bridge.getWidgetValue(target) : null
-        reply(val)
-        return
-      } else throw new Error(this.messages.unavailable)
-      reply()
-    } catch (error) {
-      reply(undefined, (error instanceof Error ? error.message : String(error)).slice(0, 500))
-    }
+    await answerScriptCall(
+      {
+        mode: this.options.mode,
+        bridge: this.options.getBridge(),
+        callApi: this.options.callApi,
+        messages: this.messages,
+        loginOnlyInRuntime: this.messages.loginOnlyInRuntime ?? DEFAULT_SCRIPT_HOST_MESSAGES.loginOnlyInRuntime!,
+        reply: (value, error) => this.post({ channel: SCRIPT_HOST_CHANNEL, type: 'reply', replyId, value, error }),
+        log: (level, text) => this.log({ level, text, ...origin }),
+      },
+      request,
+      op,
+      args,
+    )
   }
 }
