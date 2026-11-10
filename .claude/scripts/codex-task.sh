@@ -18,9 +18,9 @@ QUY TẮC BẮT BUỘC (Claude giao việc):
 prompt="$(cat "$brief")$rules"
 common=(--json -o "$log.md" -s workspace-write -c 'approval_policy="never"' --skip-git-repo-check)
 if [ -n "$sess" ]; then
-  codex exec resume "${common[@]}" "$sess" "$prompt" >"$log.jsonl" 2>"$log.err"
+  codex exec resume "${common[@]}" "$sess" "$prompt" </dev/null >"$log.jsonl" 2>"$log.err"
 else
-  codex exec "${common[@]}" "$prompt" >"$log.jsonl" 2>"$log.err"
+  codex exec "${common[@]}" "$prompt" </dev/null >"$log.jsonl" 2>"$log.err"
 fi
 code=$?
 python3 - "$log.jsonl" <<'EOF'
