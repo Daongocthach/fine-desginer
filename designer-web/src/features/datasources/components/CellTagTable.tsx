@@ -30,7 +30,8 @@ export function CellTagTable({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="min-h-0 flex-1 overflow-auto" aria-busy={model.busy}>
+    <div className="flex min-h-0 flex-1 flex-col p-3">
+      <div className="scrollbar-visible min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-card" aria-busy={model.busy}>
       {message ? (
         <p role="alert" className="py-12 text-center text-xs text-destructive">
           {message}
@@ -41,7 +42,7 @@ export function CellTagTable({
         </p>
       ) : (
         <Table wrapperClassName="overflow-visible">
-          <TableHeader className="sticky top-0 z-10 bg-popover">
+          <TableHeader className="sticky top-0 z-10 bg-primary/10">
             <TableRow>
               {result.columns.map((column) => (
                 <TableHead
@@ -101,6 +102,7 @@ export function CellTagTable({
           </TableBody>
         </Table>
       )}
+      </div>
     </div>
   )
 }

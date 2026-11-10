@@ -13,7 +13,7 @@ export function TableGridTable({ editor }: { editor: TableGridEditor }) {
   const view = gridViewStyle(viewConfig)
   return (
     <div ref={gridFrameRef} className="relative min-h-0 flex-1">
-      <div className="h-full overflow-auto rounded-lg border border-border bg-hmi-surface shadow-inner">
+      <div className="scrollbar-visible h-full overflow-auto rounded-lg border border-border bg-hmi-surface shadow-inner">
         <table
           className="border-collapse text-hmi-text-secondary"
           style={{

@@ -376,6 +376,13 @@ a {
   height: 4px;
 }
 
+/* Always-visible scrollbar: the global `* { scrollbar-color }` makes Chrome/macOS use overlay bars that hide until scrolled.
+   `auto` lets the ::-webkit-scrollbar rules above draw a persistent bar that reserves its space. */
+.scrollbar-visible {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
 /* Table widgets: the scrollbar stays invisible until the table is hovered, so it does not cut into the header or the rounded border. */
 /* Firefox: standard properties. */
 .table-scroll,

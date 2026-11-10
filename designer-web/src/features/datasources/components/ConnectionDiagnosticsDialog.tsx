@@ -35,9 +35,9 @@ function connectionText(t: TFunction, row: DatasourceDiagnostics): string {
 function DiagnosticsTable({ rows }: { rows: DatasourceDiagnostics[] }) {
   const { t } = useTranslation()
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="scrollbar-visible overflow-x-auto rounded-lg border border-border bg-card">
       <Table className="text-xs">
-        <TableHeader>
+        <TableHeader className="bg-primary/10">
           <TableRow>
             <TableHead>{t('connections.diagnostics.columns.name')}</TableHead>
             <TableHead>{t('connections.diagnostics.columns.state')}</TableHead>

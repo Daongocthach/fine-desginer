@@ -22,7 +22,7 @@ export function TableGridHeaderRow({ editor, view }: TableGridHeaderRowProps) {
     <tr style={{ height: layout.headerHeight, background: view.headerBackground, color: view.headerColor }}>
       <th
         scope="col"
-        className="relative border border-hmi-border-subtle bg-hmi-surface-muted text-3xs font-medium text-hmi-neutral"
+        className="relative border border-hmi-border-subtle bg-primary/10 text-3xs font-medium text-hmi-neutral"
         style={{ borderColor: view.gridLinesColor }}
       >
         #

@@ -31,7 +31,9 @@ export function HttpApiTagDialog({
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const { result } = model
-  const message = model.error
+  const message = model.restOnly
+    ? t('httpApiTags.restOnly')
+    : model.error
     ? getErrorMessage(model.error, t('queryTags.failed'))
     : result && !result.success
       ? (result.message ?? t('queryTags.failed'))

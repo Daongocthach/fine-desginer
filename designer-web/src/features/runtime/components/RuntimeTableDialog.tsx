@@ -131,7 +131,7 @@ export function RuntimeTableDialog({
             </div>
           )}
 
-          <div className="min-h-0 flex-1 overflow-auto">
+          <div className="scrollbar-visible min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-card">
             {isPending ? (
               <p role="status" className="p-4 text-center text-sm text-muted-foreground">
                 {t('runtime.database.loading')}
@@ -146,7 +146,7 @@ export function RuntimeTableDialog({
               </p>
             ) : (
               <Table>
-                <TableHeader>
+                <TableHeader className="bg-primary/10">
                   <TableRow>
                     {data.columns.map((col) => (
                       <TableHead key={col} className="whitespace-nowrap font-semibold">

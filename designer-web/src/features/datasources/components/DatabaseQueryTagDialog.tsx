@@ -70,7 +70,7 @@ export function DatabaseQueryTagDialog({
             </>
           }
         />
-        <div className="flex shrink-0 items-end gap-2 border-b border-border px-4 py-3">
+        <div className="flex shrink-0 items-end gap-2 px-4 py-3">
           <Input
             label={t('queryTags.name')}
             placeholder={t('queryTags.namePlaceholder')}
@@ -160,7 +160,7 @@ export function DatabaseQueryTagDialog({
             </PopoverContent>
           </Popover>
         </div>
-        <div className="shrink-0 border-b border-border p-4">
+        <div className="shrink-0 p-4">
           <Textarea
             label={t('queryTags.sql')}
             labelClassName="sr-only"

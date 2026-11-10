@@ -115,9 +115,9 @@ function ReleasesContent({ project }: { project: Project }) {
           {!releases.some((release) => release.exportable) && (
             <p className="text-xs text-warning">{t('projects.releases.noExportable')}</p>
           )}
-          <div className="max-h-[55vh] overflow-auto rounded-xl border">
+          <div className="scrollbar-visible max-h-[55vh] overflow-auto rounded-xl border bg-card">
             <Table>
-              <TableHeader>
+              <TableHeader className="bg-primary/10">
                 <TableRow>
                   <TableHead>{t('projects.releases.version')}</TableHead>
                   <TableHead>{t('projects.releases.createdAt')}</TableHead>

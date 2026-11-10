@@ -533,7 +533,7 @@ function ManagerBody({
             )}
 
             {/* List */}
-            <div className="min-h-0 flex-1 overflow-auto px-6">
+            <div className="scrollbar-visible min-h-0 flex-1 overflow-auto px-6">
               {tagsQuery.isLoading ? (
                 <p role="status" className="p-10 text-center text-sm text-muted-foreground">
                   {t('modbus.manager.loading')}
@@ -556,7 +556,7 @@ function ManagerBody({
               ) : (
                 <div className="border-t border-border/70">
                   <Table wrapperClassName="overflow-visible" className={canEdit ? 'min-w-[1080px]' : undefined}>
-                    <TableHeader className="sticky top-0 z-10 bg-background/95 backdrop-blur [&_th]:text-xs [&_th]:font-medium [&_th]:tracking-normal [&_th]:normal-case">
+                    <TableHeader className="sticky top-0 z-10 bg-primary/10 backdrop-blur [&_th]:text-xs [&_th]:font-medium [&_th]:tracking-normal [&_th]:normal-case">
                       {canEdit ? (
                         <TableRow className="hover:bg-transparent">
                           {sortHeader('name', t('modbus.columns.name'), 'min-w-40')}

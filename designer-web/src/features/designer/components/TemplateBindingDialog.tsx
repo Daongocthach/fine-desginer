@@ -135,9 +135,9 @@ function TemplateBindingForm({
         {t('designer.templateBinding.matched', { matched, total: slots.length })}
       </p>
 
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border">
+      <div className="scrollbar-visible min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-card">
         <Table wrapperClassName="overflow-visible" className="table-fixed text-xs">
-          <TableHeader className="sticky top-0 z-10 bg-muted/80 backdrop-blur">
+          <TableHeader className="sticky top-0 z-10 bg-primary/10 backdrop-blur">
             <TableRow className="hover:bg-transparent">
               <TableHead className={cn(SLOT_HEAD_CLASS, 'w-[38%]')}>{t('designer.templateBinding.slot')}</TableHead>
               <TableHead className={SLOT_HEAD_CLASS}>{t('designer.templateBinding.tag')}</TableHead>
