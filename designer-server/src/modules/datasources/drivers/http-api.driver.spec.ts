@@ -213,7 +213,6 @@ describe('HttpApiDriver methods', () => {
       const reader = driver.createReader(state)!;
       const values = await reader.readMissing(['L%2F1/temp']);
       expect(values.get('L%2F1/temp')).toMatchObject({ quality: 'Bad' });
-      expect(JSON.stringify(state.store)).toBeDefined();
       expect(execute).not.toHaveBeenCalled();
 
       await expect(

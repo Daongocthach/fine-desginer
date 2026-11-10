@@ -37,6 +37,7 @@ describe('assertHttpApiNameFree', () => {
   });
 
   it('excludes the datasource being updated from the check', async () => {
+    prisma.datasource.findMany.mockResolvedValueOnce([]);
     await assertHttpApiNameFree(prisma as never, projectId, 'get_products', 'ds-1');
     expect(prisma.datasource.findMany).toHaveBeenCalledWith({
       where: { projectId, type: 'HTTP_API', id: { not: 'ds-1' } },
@@ -58,7 +59,7 @@ describe('HTTP_API create and update name conflict', () => {
             rows
               .filter(
                 (row) =>
-                  row.type === where.type &&
+                  (where.type === undefined || row.type === where.type) &&
                   (!where.id || where.id.not !== row.id),
               )
               .map((row) => ({ name: row.name, type: row.type, config })),
