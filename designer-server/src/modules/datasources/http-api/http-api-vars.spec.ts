@@ -142,7 +142,6 @@ describe('form fields placeholders', () => {
   });
   it('leaves a config without formFields without the key', () => {
     const plain = { url: 'https://x/a', headers: {}, body: null };
-    const result: { formFields?: unknown } = applyHttpApiVars(plain, {});
-    expect(result.formFields).toBeUndefined();
+    expect(applyHttpApiVars(plain, {})).toEqual(plain);
   });
 });
