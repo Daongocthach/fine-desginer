@@ -194,3 +194,53 @@ it('tests the API once and reports connection failure safely', async () => {
     message: 'HTTP 503',
   });
 });
+
+describe('HttpApiDriver methods', () => {
+  it.each(['PUT', 'DELETE'])(
+    'refuses %s for tags without calling the API',
+    async (method) => {
+      const execute = jest.fn();
+      const driver = new HttpApiDriver({
+        execute,
+      } as unknown as HttpApiClient);
+      const state = new ReaderState(
+        'ds',
+        'HTTP_API',
+        { ...config, method, body: '{}' },
+        { store: new TagValueStore(), logger: new Logger(), failing: new Set() },
+        'project',
+      );
+      const reader = driver.createReader(state)!;
+      const values = await reader.readMissing(['L%2F1/temp']);
+      expect(values.get('L%2F1/temp')).toMatchObject({ quality: 'Bad' });
+      expect(JSON.stringify(state.store)).toBeDefined();
+      expect(execute).not.toHaveBeenCalled();
+
+      await expect(
+        driver.test({
+          id: 'ds',
+          name: 'api',
+          config: { url: 'https://factory.local/api', method },
+          _count: { tags: 0 },
+        } as never),
+      ).resolves.toMatchObject({
+        connected: false,
+        message: 'Method not supported for tags',
+      });
+      expect(execute).not.toHaveBeenCalled();
+    },
+  );
+  it('still reads GET and POST tags through execute', async () => {
+    const { driver, execute } = setup();
+    expect(driver.normalizeConfig('', { url: 'https://factory.local/api' }).method).toBe('GET');
+    await driver.test({
+      id: 'ds',
+      name: 'api',
+      config: { url: 'https://factory.local/api', method: 'POST' },
+      _count: { tags: 0 },
+    } as never);
+    expect(execute).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+});
