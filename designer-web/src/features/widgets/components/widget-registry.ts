@@ -22,6 +22,7 @@ import {
 } from './ControlWidgets'
 import { AlarmInfoWidget, AlarmListWidget, TagTableWidget } from './DataWidgets'
 import { DataTableWidget } from './DataTableWidget'
+import { HttpTableWidget } from './HttpTableWidget'
 import { LanguageSelectorWidget } from './LanguageSelectorWidget'
 import { PopupWidget } from './PopupWidget'
 import { ScreenContainerWidget } from './ScreenContainerWidget'
@@ -78,6 +79,7 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   ALARM_INFO: AlarmInfoWidget,
   TAG_TABLE: TagTableWidget,
   DATA_TABLE: DataTableWidget,
+  HTTP_TABLE: HttpTableWidget,
   MODEL_3D: Model3DWidget,
 }
 

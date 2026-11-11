@@ -15,3 +15,4 @@ export {
   useNavigationSelection,
   type NavigationSelectionContextValue,
 } from './useNavigationSelection'
+export * from './useHttpTableRows'

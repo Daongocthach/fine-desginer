@@ -89,6 +89,7 @@ export const LEGACY_NATIVE_TYPES = [
   'ALARM_INFO',
   'TAG_TABLE',
   'DATA_TABLE',
+  'HTTP_TABLE',
   'REALTIME_TREND',
   'AREA_CHART',
   'PIE_CHART',

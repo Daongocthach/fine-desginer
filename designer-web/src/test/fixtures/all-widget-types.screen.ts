@@ -248,6 +248,20 @@ const ENTRIES: readonly FixtureEntry[] = [
     height: 320,
     config: { title: 'Database Table', dataMaxRows: 100, dataRefreshMs: 0, dataPageSize: 10, dataShowSearch: true },
   },
+  {
+    key: 'HTTP_TABLE',
+    type: 'HTTP_TABLE',
+    width: 640,
+    height: 320,
+    config: {
+      title: 'HTTP Table',
+      httpDatasource: '',
+      httpColumns: [],
+      httpPageSize: 10,
+      httpRefreshMs: 0,
+      httpShowSearch: true,
+    },
+  },
   { key: 'ALARM_LIST', type: 'ALARM_LIST', width: 640, height: 320, config: {} },
   {
     key: 'ALARM_INFO',

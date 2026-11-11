@@ -12,6 +12,7 @@ import {
   CheckSquare2,
   Clock3,
   DatabaseZap,
+  Table2,
   PieChart,
   ScatterChart,
   Factory,
@@ -329,6 +330,22 @@ const CORE_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
       dataRefreshMs: 0,
       dataPageSize: 10,
       dataShowSearch: true,
+    },
+  },
+  {
+    type: 'HTTP_TABLE',
+    label: 'HTTP Table',
+    category: 'Data',
+    icon: Table2,
+    defaultSize: { width: 640, height: 320 },
+    // Same defaults as the widget_definitions row (migration 055).
+    defaultConfig: {
+      title: 'HTTP Table',
+      httpDatasource: '',
+      httpColumns: [],
+      httpPageSize: 10,
+      httpRefreshMs: 0,
+      httpShowSearch: true,
     },
   },
 ]

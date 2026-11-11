@@ -11,6 +11,9 @@ export const widgetKeys = {
     offset: number,
     limit: number,
   ) => [...widgetKeys.all, 'tag-list', dataKey, projectId, widgetId, q, datasourceId, offset, limit] as const,
+  /** Rows of an HTTP table: `source` is the call source (see `HttpTableSource.key`). */
+  httpTable: (source: string, projectId: string, widgetId: string, datasource: string) =>
+    [...widgetKeys.all, 'http-table', source, projectId, widgetId, datasource] as const,
   /** Rows of a DATA_TABLE; `sourceKey` is the session/source (see `DataTableSource.key`). */
   dataTable: (
     sourceKey: string,

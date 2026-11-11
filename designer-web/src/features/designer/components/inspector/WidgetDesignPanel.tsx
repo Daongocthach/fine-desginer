@@ -1,4 +1,5 @@
 import { DataTableDesign } from './DataTableDesign'
+import { HttpTableDesign } from './HttpTableDesign'
 import { Model3DDesign } from './Model3DDesign'
 import { GeometrySection } from './widget-design/GeometrySection'
 import { AdvancedStyleSection } from './widget-design/AdvancedStyleSection'
@@ -61,6 +62,21 @@ export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
       return <TableDesign {...props} />
     case 'ALARM_LIST':
       return <AlarmListDesign {...props} />
+    case 'HTTP_TABLE':
+      return props.projectId ? (
+        <HttpTableDesign
+          key={widget.id}
+          widget={widget}
+          projectId={props.projectId}
+          onConfigChange={onConfigChange}
+          widgets={widgets}
+          onChange={onChange}
+        />
+      ) : (
+        <>
+          <GeometrySection ratioLock widget={widget} widgets={widgets} onChange={onChange} />
+        </>
+      )
     case 'DATA_TABLE':
       return props.projectId ? (
         <DataTableDesign

@@ -29,6 +29,8 @@ import { readProjectVariable, useDesignerVariableWriter, VariableWriterContext }
 import { useProjectSessionVariables, useSessionVariables } from '@/features/variables/hooks/useSessionVariables'
 import {
   DataTableSourceContext,
+  HttpTableSourceContext,
+  PREVIEW_HTTP_TABLE_SOURCE,
   DESIGNER_TAG_LIST_DATA,
   PREVIEW_DATA_TABLE_SOURCE,
   TagListTableContext,
@@ -254,6 +256,7 @@ export default function PreviewPage() {
   return (
     <TagListTableContext.Provider value={PREVIEW_TAG_LIST_DATA}>
       <DataTableSourceContext.Provider value={PREVIEW_DATA_TABLE_SOURCE}>
+        <HttpTableSourceContext.Provider value={PREVIEW_HTTP_TABLE_SOURCE}>
         <MonitoringSourceContext.Provider value={PREVIEW_MONITORING_SOURCE}>
           <WidgetWriteGuardProvider>
             <VariableWriterContext.Provider value={writeVariable}>
@@ -367,6 +370,7 @@ export default function PreviewPage() {
             </VariableWriterContext.Provider>
           </WidgetWriteGuardProvider>
         </MonitoringSourceContext.Provider>
+        </HttpTableSourceContext.Provider>
       </DataTableSourceContext.Provider>
     </TagListTableContext.Provider>
   )
