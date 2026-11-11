@@ -47,6 +47,8 @@ function savedDesign(version: number): SavedScreenDesign {
     height: 600,
     isStartup: true,
     designVersion: version,
+    sortOrder: 0,
+    groupId: null,
     createdAt: '',
     updatedAt: '',
     widgets: [],

@@ -7,3 +7,10 @@ export {
   updateScreen,
   uploadScreenImage,
 } from './screen.service'
+export {
+  createScreenGroup,
+  deleteScreenGroup,
+  listScreenGroups,
+  saveScreenLayout,
+  updateScreenGroup,
+} from './screen-group.service'

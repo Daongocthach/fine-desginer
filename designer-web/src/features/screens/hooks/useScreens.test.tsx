@@ -15,6 +15,8 @@ const saved = {
   projectId: 'p1',
   name: 'Main',
   designVersion: 7,
+  sortOrder: 0,
+  groupId: null,
   widgets: [{ id: 'w1', type: 'TEXT', x: 0, y: 0, width: 10, height: 10, rotation: 0, zIndex: 0, config: {} }],
 } as unknown as SavedScreenDesign
 
@@ -27,6 +29,8 @@ const createdScreen: Screen = {
   height: 1080,
   isStartup: false,
   designVersion: 1,
+  sortOrder: 0,
+  groupId: null,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 }

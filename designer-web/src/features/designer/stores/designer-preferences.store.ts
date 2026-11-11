@@ -16,11 +16,7 @@ export interface DesignerPreferences {
   showRulers: boolean
   /** Widget types inserted last, newest first. */
   recentWidgetTypes: string[]
-  /** Screens tab layout: thumbnail cards or a compact list. */
-  screensView: ScreensView
 }
-
-export type ScreensView = 'grid' | 'list'
 
 export const SIDEBAR_WIDTH_LIMITS = {
   left: { min: 220, max: 560, default: 320 },
@@ -65,7 +61,6 @@ const DEFAULT_PREFERENCES: DesignerPreferences = {
   gridColor: DEFAULT_GRID_COLOR,
   showRulers: true,
   recentWidgetTypes: [],
-  screensView: 'grid',
 }
 
 function clamp(value: unknown, min: number, max: number, fallback: number): number {
@@ -112,7 +107,6 @@ export function parseDesignerPreferences(raw: string | null): DesignerPreference
     recentWidgetTypes: Array.isArray(parsed.recentWidgetTypes)
       ? parsed.recentWidgetTypes.filter((type): type is string => typeof type === 'string').slice(0, RECENT_LIMIT)
       : [],
-    screensView: parsed.screensView === 'list' ? 'list' : 'grid',
   }
 }
 

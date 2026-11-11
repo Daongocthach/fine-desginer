@@ -5,4 +5,12 @@ export type {
   SaveScreenDesignPayload,
   SaveScreenWidgetPayload,
 } from './screen-design.types'
-export type { Screen, ScreenConfig, ScreenPayload, ScreenStatus, ScreenType } from './screen.types'
+export type {
+  Screen,
+  ScreenConfig,
+  ScreenGroup,
+  ScreenLayoutPayload,
+  ScreenPayload,
+  ScreenStatus,
+  ScreenType,
+} from './screen.types'

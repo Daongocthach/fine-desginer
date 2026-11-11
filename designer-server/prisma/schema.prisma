@@ -159,6 +159,7 @@ model Project {
   members         ProjectMember[]
   tags            Tag[]
   screens         Screen[]
+  screenGroups    ScreenGroup[]
   codeAssets      ProjectCodeAsset[]
   /// Screen event handlers. Rows with a null screenId were project-level events, now retired.
   eventHandlers   EventHandler[]
@@ -360,6 +361,11 @@ model Screen {
   background    String?  @db.VarChar(100)
   config        Json     @default("{}")
   designVersion Int      @default(1) @map("design_version")
+  /// Position in the designer's screen list (inside its group, or among ungrouped screens).
+  sortOrder     Int      @default(0) @map("sort_order")
+  /// One-level group of the screen; null when ungrouped.
+  groupId       String?  @map("group_id") @db.Uuid
+  group         ScreenGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   /// Derived projection of the document (localization, code usage); written only by DocumentsService.
   widgets       Widget[]
@@ -371,7 +377,29 @@ model Screen {
 
   @@index([name], map: "idx_screens_name")
   @@index([projectId], map: "idx_screens_project_id")
+  @@index([groupId], map: "idx_screens_group_id")
   @@map("screens")
+}
+
+/// One-level group of screens in the designer's screen list.
+model ScreenGroup {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  name      String   @db.VarChar(200)
+  sortOrder Int      @default(0) @map("sort_order")
+  collapsed Boolean  @default(false)
+  /// Parent group (nested groups); null for a top-level group.
+  parentId  String?  @map("parent_id") @db.Uuid
+  parent    ScreenGroup?  @relation("ScreenGroupTree", fields: [parentId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  children  ScreenGroup[] @relation("ScreenGroupTree")
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  screens   Screen[]
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([projectId], map: "idx_screen_groups_project_id")
+  @@index([parentId], map: "idx_screen_groups_parent_id")
+  @@map("screen_groups")
 }
 
 model WidgetDefinition {

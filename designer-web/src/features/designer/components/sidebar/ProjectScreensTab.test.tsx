@@ -12,9 +12,9 @@ vi.mock('react-router-dom', async (original) => ({
 }))
 
 const screens: Screen[] = [
-  { id: 's1', projectId: 'p1', name: 'Overview', type: 'PAGE', width: 1920, height: 1080, isStartup: true } as Screen,
-  { id: 's2', projectId: 'p1', name: 'Alarms', type: 'PAGE', width: 1920, height: 1080, isStartup: false } as Screen,
-  { id: 's3', projectId: 'p1', name: 'Diagnostics', type: 'PAGE', width: 1920, height: 1080, isStartup: false } as Screen,
+  { id: 's1', projectId: 'p1', name: 'Overview', type: 'PAGE', width: 1920, height: 1080, isStartup: true, sortOrder: 0, groupId: null, createdAt: '2026-01-01T00:00:00Z' } as Screen,
+  { id: 's2', projectId: 'p1', name: 'Alarms', type: 'PAGE', width: 1920, height: 1080, isStartup: false, sortOrder: 0, groupId: null, createdAt: '2026-01-01T00:00:00Z' } as Screen,
+  { id: 's3', projectId: 'p1', name: 'Diagnostics', type: 'PAGE', width: 1920, height: 1080, isStartup: false, sortOrder: 0, groupId: null, createdAt: '2026-01-01T00:00:00Z' } as Screen,
 ]
 
 describe('ProjectScreensTab', () => {

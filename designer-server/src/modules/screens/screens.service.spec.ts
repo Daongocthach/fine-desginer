@@ -28,7 +28,11 @@ describe('ScreensService', () => {
         widgetBinding: { deleteMany: jest.fn(), createMany: jest.fn() },
         widgetAction: { deleteMany: jest.fn(), createMany: jest.fn() },
         project: { findUniqueOrThrow: findProject },
-        screen: { updateMany, create },
+        screen: {
+          updateMany,
+          create,
+          findFirst: jest.fn().mockResolvedValue(null),
+        },
       }),
     );
     const service = new ScreensService({

@@ -33,6 +33,10 @@ export interface Screen {
   config?: ScreenConfig
   /** Incremented by the server on every saved design. */
   designVersion: number
+  /** Position in the designer's screen list (inside its group, or among ungrouped screens). */
+  sortOrder: number
+  /** Group of the screen (one level); null when ungrouped. */
+  groupId: string | null
   createdAt: string
   updatedAt: string
 }
@@ -47,4 +51,22 @@ export interface ScreenPayload {
   isStartup?: boolean
   background?: string
   config?: ScreenConfig
+}
+
+export interface ScreenGroup {
+  id: string
+  projectId: string
+  name: string
+  /** Parent group for nested groups; null for a top-level group. */
+  parentId: string | null
+  sortOrder: number
+  collapsed: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+/** Whole arrangement of the screen list: group order, and each screen's group and position. */
+export interface ScreenLayoutPayload {
+  groups: Array<{ id: string; parentId: string | null; sortOrder: number }>
+  screens: Array<{ id: string; groupId: string | null; sortOrder: number }>
 }

@@ -60,7 +60,7 @@ export class ScreensService {
     }
     return this.prisma.screen.findMany({
       where,
-      orderBy: [{ isStartup: 'desc' }, { createdAt: 'asc' }],
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
   }
   async create(dto: CreateScreenDto) {
@@ -76,10 +76,16 @@ export class ScreensService {
           data: { isStartup: false },
         });
       }
+      const last = await tx.screen.findFirst({
+        where: { projectId: dto.projectId },
+        orderBy: { sortOrder: 'desc' },
+        select: { sortOrder: true },
+      });
       return tx.screen.create({
         data: {
           ...createData(dto),
           type,
+          sortOrder: (last?.sortOrder ?? 0) + 1,
           isStartup: dto.isStartup,
           width: project.screenWidth,
           height: project.screenHeight,
