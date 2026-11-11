@@ -462,50 +462,25 @@ export function DesignerHeader({
 
             {/* Runtime */}
             {projectId && (
+              // window.open inside onSelect: a Radix item wrapping an <a> can lose the new-tab click when the menu closes.
               <DropdownMenuItem
-                asChild={Boolean(publishedAt)}
                 disabled={!publishedAt}
+                onSelect={() =>
+                  window.open(runtimePublicUrl({ id: projectId, runtimePort }), '_blank', 'noopener,noreferrer')
+                }
                 className="flex items-center justify-between px-2.5 py-2 text-xs cursor-pointer"
               >
-                {publishedAt ? (
-                  runtimePort != null ? (
-                    <a
-                      href={runtimePublicUrl({ id: projectId, runtimePort })}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between w-full"
-                    >
-                      <span className="flex items-center gap-2">
-                        <MonitorPlay size={14} className="text-primary" />
-                        <span>{t('designerHeader.runtime')}</span>
-                      </span>
-                      <span className="text-3xs text-muted-foreground font-mono">
-                        {formatRuntimeHostPort({ runtimePort })}
-                      </span>
-                    </a>
-                  ) : (
-                    <Link
-                      to={paths.runtime(projectId ?? '')}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center justify-between w-full"
-                    >
-                      <span className="flex items-center gap-2">
-                        <MonitorPlay size={14} className="text-primary" />
-                        <span>{t('designerHeader.runtime')}</span>
-                      </span>
-                      <span className="text-3xs text-muted-foreground">{t('designerHeader.opensInNewTab')}</span>
-                    </Link>
-                  )
-                ) : (
-                  <div className="flex items-center justify-between w-full opacity-60">
-                    <span className="flex items-center gap-2">
-                      <MonitorPlay size={14} className="text-muted-foreground" />
-                      <span>{t('designerHeader.runtime')}</span>
-                    </span>
-                    <span className="text-3xs text-muted-foreground">{t('designerHeader.notPublished')}</span>
-                  </div>
-                )}
+                <span className="flex items-center gap-2">
+                  <MonitorPlay size={14} className={publishedAt ? 'text-primary' : 'text-muted-foreground'} />
+                  <span>{t('designerHeader.runtime')}</span>
+                </span>
+                <span className="text-3xs text-muted-foreground font-mono">
+                  {!publishedAt
+                    ? t('designerHeader.notPublished')
+                    : runtimePort != null
+                      ? formatRuntimeHostPort({ runtimePort })
+                      : t('designerHeader.opensInNewTab')}
+                </span>
               </DropdownMenuItem>
             )}
 

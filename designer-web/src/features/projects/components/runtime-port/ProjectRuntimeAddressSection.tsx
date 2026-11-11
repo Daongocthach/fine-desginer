@@ -114,15 +114,15 @@ export function ProjectRuntimeAddressSection({ project, className }: ProjectRunt
             </Button>
           </SimpleTooltip>
           <SimpleTooltip content={t('projects.runtimePort.open')}>
-            <Button asChild type="button" variant="outline" size="icon" className="h-8 w-8 shrink-0">
-              <a
-                href={currentUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t('projects.runtimePort.open')}
-              >
-                <ExternalLink size={14} />
-              </a>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              onClick={() => window.open(currentUrl, '_blank', 'noopener,noreferrer')}
+              aria-label={t('projects.runtimePort.open')}
+            >
+              <ExternalLink size={14} />
             </Button>
           </SimpleTooltip>
         </div>
