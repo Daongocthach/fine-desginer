@@ -19,7 +19,8 @@ export function useNavigationButtonState({
   const config = widget.config
   const popup = widget.type.toUpperCase() === 'POPUP_BUTTON'
   const targetScreenId = text(config.targetScreenId)
-  // Runtime: the item picked last in its group, else the one targeting the shown screen, else the designed one.
+  // Runtime: the item picked last in its group. Wherever a screen is shown (runtime, preview, the designer's
+  // master underlay): the one targeting that screen. Else the designed one.
   const navigation = useNavigationSelection()
   const groupId = widget.parentWidgetId ?? ''
   const clickAction = findClickScreenAction(widget.actions)
@@ -30,7 +31,7 @@ export function useNavigationButtonState({
   const isActive =
     picked !== undefined
       ? picked === widget.id
-      : runtime && !popup && destination && navigation?.screenId
+      : !popup && destination && navigation?.screenId
         ? destination === navigation.screenId
         : config.active === true
 
