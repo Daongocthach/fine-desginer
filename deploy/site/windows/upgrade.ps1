@@ -1,4 +1,4 @@
-# upgrade.ps1 - Nang cap FINE Designer tai site len phien ban moi tren Windows
+# upgrade.ps1 - Nang cap FineDesign tai site len phien ban moi tren Windows
 # Tuong thich PowerShell 5.1 tro len. Chi dung ky tu ASCII.
 
 param(
@@ -73,17 +73,17 @@ if (-not $Yes -and -not $ReplaceData) {
 if (-not $NoImages) {
     Test-Package $PACKAGE_DIR
 } else {
-    & cmd.exe /c "docker image inspect fine-designer/server:${NEW_VERSION} >nul 2>&1"
+    & cmd.exe /c "docker image inspect fine-design/server:${NEW_VERSION} >nul 2>&1"
     if ($LASTEXITCODE -ne 0) {
-        Die "Khong tim thay image fine-designer/server:${NEW_VERSION} trong Docker."
+        Die "Khong tim thay image fine-design/server:${NEW_VERSION} trong Docker."
     }
-    & cmd.exe /c "docker image inspect fine-designer/web:${NEW_VERSION} >nul 2>&1"
+    & cmd.exe /c "docker image inspect fine-design/web:${NEW_VERSION} >nul 2>&1"
     if ($LASTEXITCODE -ne 0) {
-        Die "Khong tim thay image fine-designer/web:${NEW_VERSION} trong Docker."
+        Die "Khong tim thay image fine-design/web:${NEW_VERSION} trong Docker."
     }
-    & cmd.exe /c "docker image inspect fine-designer/ai-router:${NEW_VERSION} >nul 2>&1"
+    & cmd.exe /c "docker image inspect fine-design/ai-router:${NEW_VERSION} >nul 2>&1"
     if ($LASTEXITCODE -ne 0) {
-        Die "Khong tim thay image fine-designer/ai-router:${NEW_VERSION} trong Docker."
+        Die "Khong tim thay image fine-design/ai-router:${NEW_VERSION} trong Docker."
     }
 }
 
@@ -163,7 +163,7 @@ if (Test-Path -LiteralPath $pkgWindows) {
 $pkgBat = Join-Path $PACKAGE_DIR "windows\bat"
 if (Test-Path -LiteralPath $pkgBat) {
     Copy-Item "$pkgBat\*" (Join-Path $FINE_HOME "windows\bat") -Force
-    foreach ($b in @("MO-FINE-DESIGNER.bat", "SAO-LUU.bat", "KHOI-PHUC.bat", "GO-CAI-DAT.bat", "CAP-NHAT.bat")) {
+    foreach ($b in @("MO-FINE-DESIGN.bat", "SAO-LUU.bat", "KHOI-PHUC.bat", "GO-CAI-DAT.bat", "CAP-NHAT.bat")) {
         $srcBat = Join-Path $pkgBat $b
         if (Test-Path -LiteralPath $srcBat) {
             Copy-Item $srcBat $FINE_HOME -Force
@@ -208,7 +208,7 @@ Import-AiSecrets (Join-Path $PACKAGE_DIR "import\secrets.env") -OnlyIfEmpty
 $import9r = Join-Path $PACKAGE_DIR "import\9router.tar.gz"
 if (Test-Path -LiteralPath $import9r) {
     $aiVol = "${COMPOSE_PROJECT}_ai_router_data"
-    $aiImg = "fine-designer/server:$NEW_VERSION"
+    $aiImg = "fine-design/server:$NEW_VERSION"
     if (Test-VolumeEmpty $aiVol $aiImg) {
         Log "Khoi phuc cau hinh 9router tu goi cai..."
         if (-not (Restore-VolumeFromTar $aiVol (Join-Path $PACKAGE_DIR "import") "9router.tar.gz" $aiImg)) {

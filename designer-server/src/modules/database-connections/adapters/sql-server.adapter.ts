@@ -89,7 +89,7 @@ class SqlServerTestSession extends BaseTestSession {
         requestTimeout: QUERY_TIMEOUT_MS,
         cancelTimeout: 1000,
         maxRetriesOnTransientErrors: 0,
-        appName: 'FINE Designer connection test',
+        appName: 'FineDesign connection test',
       },
     });
 

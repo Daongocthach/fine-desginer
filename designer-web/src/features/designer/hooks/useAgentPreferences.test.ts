@@ -23,7 +23,7 @@ describe('useAgentPreferences', () => {
   })
 
   it('ignores malformed storage', () => {
-    localStorage.setItem('fine-designer.agent-preferences', '{bad')
+    localStorage.setItem('fine-design.agent-preferences', '{bad')
     expect(renderHook(() => useAgentPreferences()).result.current).toBeNull()
   })
 })

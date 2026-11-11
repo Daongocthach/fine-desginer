@@ -4,7 +4,6 @@ import { ChevronRight, FileCode2, Folder, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
-import { CountBadge } from '@/common/components/ui/count-badge'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
@@ -231,7 +230,7 @@ function ScriptFileItem({
             className="min-w-0 flex-1 justify-start px-1"
             onClick={() => onOpen(file.asset)}
           >
-            <FileCode2 size={13} className="shrink-0 text-warning" />
+            <FileCode2 size={13} className="shrink-0 text-muted-foreground" />
             <span className="truncate font-mono">{file.fileName}</span>
           </Button>
         </SimpleTooltip>
@@ -242,32 +241,18 @@ function ScriptFileItem({
             </Badge>
           </SimpleTooltip>
         )}
-        {usages.length > 0 && (
-          <SimpleTooltip content={t('scripts.codeTab.usageCount', { count: usages.length })}>
-            <CountBadge value={usages.length} aria-label={t('scripts.codeTab.usageCount', { count: usages.length })} />
-          </SimpleTooltip>
-        )}
         {unused && <Badge variant="offline">{t('scripts.codeTab.unused')}</Badge>}
       </div>
-      {file.analysis.functions.length > 0 && (
-        <ul className="mt-1 flex flex-wrap gap-1 px-1" aria-label={t('scripts.codeTab.functions')}>
-          {file.analysis.functions.map((fn) => (
-            <li key={fn.name} className="rounded bg-muted px-1 font-mono text-3xs text-muted-foreground">
-              {fn.name}()
-            </li>
-          ))}
-        </ul>
-      )}
       {(usages.length > 0 || file.importedBy.length > 0) && (
-        <details className="mt-1 px-1 text-2xs">
+        <details className="mt-1 min-w-0 px-1 text-2xs">
           <summary className="cursor-pointer text-muted-foreground">{t('scripts.codeTab.whereUsed')}</summary>
-          <ul className="mt-1 space-y-0.5">
+          <ul className="mt-1 min-w-0 space-y-0.5">
             {usages.map((usage, index) => (
-              <li key={`${usage.widgetId ?? usage.handlerId ?? ''}:${usage.event ?? ''}:${index}`}>
+              <li key={`${usage.widgetId ?? usage.handlerId ?? ''}:${usage.event ?? ''}:${index}`} className="min-w-0">
                 <Button
                   variant="link"
                   size="xs"
-                  className="h-auto p-0 text-2xs"
+                  className="h-auto max-w-full min-w-0 justify-start p-0 text-left text-2xs whitespace-normal break-words"
                   disabled={!usage.screenId}
                   onClick={() => onOpenUsage(usage)}
                 >
@@ -280,7 +265,7 @@ function ScriptFileItem({
               </li>
             ))}
             {file.importedBy.map((name) => (
-              <li key={name} className="text-muted-foreground">
+              <li key={name} className="break-words text-muted-foreground">
                 {t('scripts.codeTab.importedBy', { name })}
               </li>
             ))}

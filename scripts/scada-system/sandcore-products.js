@@ -1,7 +1,7 @@
-// Product code of the SC Set 1/2/3 screens. Options come from the running products API.
+// Product code of the SC Set 1/2/3/4 screens. Options come from the running products API.
 // The default is the first code the API returns; when the API fails or returns nothing, the widget shows N/A.
 const FALLBACK = 'N/A';
-const SETS = [1, 2, 3];
+const SETS = [1, 2, 3, 4];
 
 export async function loadProductCodes(ctx) {
   let codes = [];

@@ -77,8 +77,7 @@ export function AgentSettingsDialog({
             <h3 id="agent-model-heading" className="text-sm font-semibold">
               {t('designer.agent.settings.modelHeading')}
             </h3>
-            <div className="overflow-hidden rounded-lg border border-border">
-              <Table className="table-fixed">
+            <Table className="table-fixed">
                 <TableBody>
                   <TableRow>
                     <TableHead
@@ -151,7 +150,6 @@ export function AgentSettingsDialog({
                   </TableRow>
                 </TableBody>
               </Table>
-            </div>
           </section>
 
           {settings.connected && usage && (
@@ -181,8 +179,7 @@ export function AgentSettingsDialog({
               ) : !usage.accounts.length ? (
                 <p className="text-xs leading-5 text-muted-foreground">{t('designer.agent.usage.noAccounts')}</p>
               ) : (
-                <div className="overflow-hidden rounded-lg border border-border">
-                  <Table className="table-fixed">
+                <Table className="table-fixed">
                     <TableHeader className="bg-muted/30">
                       <TableRow>
                         <TableHead className="px-3 text-xs font-medium normal-case tracking-normal">
@@ -250,7 +247,6 @@ export function AgentSettingsDialog({
                       ])}
                     </TableBody>
                   </Table>
-                </div>
               )}
             </section>
           )}
@@ -264,40 +260,38 @@ export function AgentSettingsDialog({
                 {t('designer.agent.settings.enabledCount', { enabled: enabledCount, total: skills.length })}
               </span>
             </div>
-            <div className="overflow-hidden rounded-lg border border-border">
-              <Table className="table-fixed">
-                <TableHeader className="bg-muted/30">
-                  <TableRow>
-                    <TableHead className="px-3 text-xs font-medium normal-case tracking-normal">
-                      {t('table.name')}
-                    </TableHead>
-                    <TableHead className="w-20 px-3 text-center text-xs font-medium normal-case tracking-normal">
-                      {t('table.status')}
-                    </TableHead>
+            <Table className="table-fixed">
+              <TableHeader className="bg-muted/30">
+                <TableRow>
+                  <TableHead className="px-3 text-xs font-medium normal-case tracking-normal">
+                    {t('table.name')}
+                  </TableHead>
+                  <TableHead className="w-20 px-3 text-center text-xs font-medium normal-case tracking-normal">
+                    {t('table.status')}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {skills.map((skill) => (
+                  <TableRow key={skill.id}>
+                    <TableCell className="break-words p-3 font-medium">
+                      <Label htmlFor={`agent-skill-${skill.id}`} className="cursor-pointer text-xs text-inherit">
+                        {skill.name}
+                      </Label>
+                    </TableCell>
+                    <TableCell className="p-3 text-center">
+                      <Checkbox
+                        id={`agent-skill-${skill.id}`}
+                        checked={skill.enabled}
+                        disabled={!canEdit}
+                        onCheckedChange={(checked) => toggleSkill(skill.id, checked === true)}
+                        aria-label={t('designer.agent.settings.enableSkill', { name: skill.name })}
+                      />
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {skills.map((skill) => (
-                    <TableRow key={skill.id}>
-                      <TableCell className="break-words p-3 font-medium">
-                        <Label htmlFor={`agent-skill-${skill.id}`} className="cursor-pointer text-xs text-inherit">
-                          {skill.name}
-                        </Label>
-                      </TableCell>
-                      <TableCell className="p-3 text-center">
-                        <Checkbox
-                          id={`agent-skill-${skill.id}`}
-                          checked={skill.enabled}
-                          disabled={!canEdit}
-                          onCheckedChange={(checked) => toggleSkill(skill.id, checked === true)}
-                          aria-label={t('designer.agent.settings.enableSkill', { name: skill.name })}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                ))}
+              </TableBody>
+            </Table>
           </section>
         </div>
 

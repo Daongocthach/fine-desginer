@@ -123,7 +123,7 @@ FROM (
 JOIN tags t ON t.id::text = i.tag_id
 ON CONFLICT (tag_id) DO NOTHING;
 SQL
-  } | dc exec -T postgres psql -U fine -d fine_designer -v ON_ERROR_STOP=1 -q; then
+  } | dc exec -T postgres psql -U fine -d fine_design -v ON_ERROR_STOP=1 -q; then
     log "Đã nạp giá trị biến nội bộ."
   else
     warn "Không nạp được giá trị biến nội bộ. File: $REDIS_VARIABLES"
@@ -132,4 +132,4 @@ fi
 
 log "Đã nâng cấp lên $NEW_VERSION. Backup trước nâng cấp: $BACKUP_PATH"
 log "Kiểm tra nhanh: đăng nhập, mở một dự án, xem runtime và giá trị tag."
-log "Image cũ vẫn giữ để có thể quay lại; dọn khi đã ổn định: docker image rm fine-designer/server:$OLD_VERSION fine-designer/web:$OLD_VERSION"
+log "Image cũ vẫn giữ để có thể quay lại; dọn khi đã ổn định: docker image rm fine-design/server:$OLD_VERSION fine-design/web:$OLD_VERSION"

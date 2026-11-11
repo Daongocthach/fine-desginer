@@ -1,4 +1,4 @@
--- FINE Designer - Widget catalog and common Designer properties.
+-- FineDesign - Widget catalog and common Designer properties.
 BEGIN;
 
 CREATE TABLE "widget_definitions" (

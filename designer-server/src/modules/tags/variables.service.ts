@@ -11,7 +11,9 @@ import {
   INTERNAL_DATASOURCE_NAME,
   INTERNAL_TYPE,
   variableNameKey,
+  variableScope,
   variableValueKey,
+  type VariableScope,
 } from '../datasources/internal/internal-variable';
 import { InternalVariableStore } from '../datasources/internal/internal-variable-store.service';
 import { TagMetadataCache } from '../datasources/tag-metadata-cache.service';
@@ -29,13 +31,22 @@ const VARIABLE_SELECT = {
   name: true,
   dataType: true,
   access: true,
+  config: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.TagSelect;
 
-export type VariableResponse = Prisma.TagGetPayload<{
-  select: typeof VARIABLE_SELECT;
-}>;
+type VariableRow = Prisma.TagGetPayload<{ select: typeof VARIABLE_SELECT }>;
+
+/** A variable as the API returns it: its scope, not the raw tag config. */
+export type VariableResponse = Omit<VariableRow, 'config'> & {
+  scope: VariableScope;
+};
+
+function toResponse(row: VariableRow): VariableResponse {
+  const { config, ...variable } = row;
+  return { ...variable, scope: variableScope(config) };
+}
 
 /**
  * Internal variables of a project: tags of the project's INTERNAL datasource,
@@ -52,12 +63,13 @@ export class VariablesService {
     @Optional() private readonly store?: TagValueStore,
   ) {}
 
-  list(projectId: string): Promise<VariableResponse[]> {
-    return this.prisma.tag.findMany({
+  async list(projectId: string): Promise<VariableResponse[]> {
+    const rows = await this.prisma.tag.findMany({
       where: { projectId, datasource: { type: INTERNAL_TYPE } },
       select: VARIABLE_SELECT,
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
+    return rows.map(toResponse);
   }
 
   async create(
@@ -75,12 +87,12 @@ export class VariablesService {
           address: dto.name,
           dataType: dto.dataType,
           access: 'READ_WRITE',
-          config: {},
+          config: { scope: dto.scope ?? 'PROJECT' },
         },
         select: VARIABLE_SELECT,
       });
       this.tagMetadata.invalidate(projectId);
-      return variable;
+      return toResponse(variable);
     } catch (error) {
       throw duplicateName(error, dto.name);
     }
@@ -94,7 +106,9 @@ export class VariablesService {
     const current = await this.find(projectId, id);
     const typeChanged =
       dto.dataType !== undefined && dto.dataType !== current.dataType;
-    let variable: VariableResponse;
+    const scopeChanged =
+      dto.scope !== undefined && dto.scope !== variableScope(current.config);
+    let variable: VariableRow;
     try {
       variable = await this.prisma.tag.update({
         where: { id },
@@ -107,16 +121,24 @@ export class VariablesService {
               }
             : {}),
           ...(typeChanged ? { dataType: dto.dataType } : {}),
+          ...(scopeChanged
+            ? {
+                config: {
+                  ...((current.config as Record<string, unknown>) ?? {}),
+                  scope: dto.scope,
+                },
+              }
+            : {}),
         },
         select: VARIABLE_SELECT,
       });
     } catch (error) {
       throw duplicateName(error, dto.name ?? current.name);
     }
-    // A value of the old type does not fit the new one.
-    if (typeChanged) await this.reset(variable);
+    // A value of the old type (or of the other scope) does not carry over.
+    if (typeChanged || scopeChanged) await this.reset(variable);
     this.tagMetadata.invalidate(projectId);
-    return variable;
+    return toResponse(variable);
   }
 
   async remove(
@@ -129,10 +151,10 @@ export class VariablesService {
     );
     await this.values?.remove(current.datasourceId, [variableValueKey(id)]);
     this.tagMetadata.invalidate(projectId);
-    return { ...current, cleanup };
+    return { ...toResponse(current), cleanup };
   }
 
-  private async reset(variable: VariableResponse): Promise<void> {
+  private async reset(variable: VariableRow): Promise<void> {
     const key = variableValueKey(variable.id);
     await this.values?.remove(variable.datasourceId, [key]);
     const now = Date.now();
@@ -152,7 +174,7 @@ export class VariablesService {
     );
   }
 
-  private async find(projectId: string, id: string) {
+  private async find(projectId: string, id: string): Promise<VariableRow> {
     const variable = await this.prisma.tag.findFirst({
       where: { id, projectId, datasource: { type: INTERNAL_TYPE } },
       select: VARIABLE_SELECT,

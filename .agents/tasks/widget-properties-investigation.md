@@ -1,4 +1,4 @@
-# Điều tra: kiểm soát widget properties trong FINE Designer hiện nay
+# Điều tra: kiểm soát widget properties trong FineDesign hiện nay
 
 Chỉ đọc mã nguồn. Không sửa file, không chạy migration/seed, không truy vấn DB thật. Mọi nhận định về dữ liệu DB đều suy ra từ file migration.
 

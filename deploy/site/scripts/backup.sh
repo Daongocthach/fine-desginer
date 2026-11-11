@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Sao lưu toàn bộ dữ liệu của site: database, ảnh upload, release đã build, .env, chứng chỉ.
 #
-#   sudo /opt/fine-designer/scripts/backup.sh [thư-mục-đích]
+#   sudo /opt/fine-design/scripts/backup.sh [thư-mục-đích]
 #
 # Chạy được khi hệ thống đang hoạt động (pg_dump nhất quán). Nên đặt cron mỗi đêm, ví dụ:
-#   15 2 * * * root /opt/fine-designer/scripts/backup.sh >> /var/log/fine-backup.log 2>&1
+#   15 2 * * * root /opt/fine-design/scripts/backup.sh >> /var/log/fine-backup.log 2>&1
 # In ra đường dẫn bản backup ở dòng cuối (upgrade.sh dùng).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -32,7 +32,7 @@ dc ps --status running -q postgres | grep -q . || dc up -d postgres
 wait_healthy postgres 120 || die "PostgreSQL không chạy"
 
 log "Dump database..."
-dc exec -T postgres pg_dump -U fine -d fine_designer -Fc >"$DEST/database.dump"
+dc exec -T postgres pg_dump -U fine -d fine_design -Fc >"$DEST/database.dump"
 [ -s "$DEST/database.dump" ] || die "Dump database rỗng"
 
 IMAGE="$(server_image)"

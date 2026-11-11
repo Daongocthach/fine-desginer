@@ -1,5 +1,5 @@
 -- ============================================================================
--- FINE Designer - Web SCADA / HMI Designer
+-- FineDesign - Web SCADA / HMI Designer
 -- Seed Data: 001_demo_data.sql
 -- Description: Sample baseline data for development, testing, and validation.
 -- ============================================================================

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Khôi phục site từ một bản backup (backup.sh). GHI ĐÈ toàn bộ dữ liệu hiện tại.
 #
-#   sudo /opt/fine-designer/scripts/restore.sh <thư-mục-backup> [--yes]
+#   sudo /opt/fine-design/scripts/restore.sh <thư-mục-backup> [--yes]
 #
 # Image của phiên bản trong backup (VERSION) phải có sẵn trên máy (docker images).
 # .env và chứng chỉ không bị ghi đè; bản trong backup nằm ở <backup>/env, certs.tar.gz
@@ -23,8 +23,8 @@ require_docker
 
 BACKUP_VERSION="$(cat "$BACKUP/VERSION")"
 CURRENT_VERSION="$(env_get FINE_VERSION)"
-docker image inspect "fine-designer/server:$BACKUP_VERSION" >/dev/null 2>&1 \
-  || die "Chưa có image fine-designer/server:$BACKUP_VERSION. Nạp gói cài phiên bản $BACKUP_VERSION trước (docker load)."
+docker image inspect "fine-design/server:$BACKUP_VERSION" >/dev/null 2>&1 \
+  || die "Chưa có image fine-design/server:$BACKUP_VERSION. Nạp gói cài phiên bản $BACKUP_VERSION trước (docker load)."
 
 if [ "$CONFIRM" != "--yes" ]; then
   [ -t 0 ] || die "Thêm --yes để chạy không tương tác."
@@ -46,12 +46,12 @@ wait_healthy postgres 120 || die "PostgreSQL không chạy"
 
 log "Khôi phục database..."
 dc exec -T postgres psql -U fine -d postgres -v ON_ERROR_STOP=1 -q \
-  -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'fine_designer' AND pid <> pg_backend_pid();" \
-  -c "DROP DATABASE IF EXISTS fine_designer;" \
-  -c "CREATE DATABASE fine_designer OWNER fine;" >/dev/null
-dc exec -T postgres pg_restore -U fine -d fine_designer --no-owner --exit-on-error <"$BACKUP/database.dump"
+  -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'fine_design' AND pid <> pg_backend_pid();" \
+  -c "DROP DATABASE IF EXISTS fine_design;" \
+  -c "CREATE DATABASE fine_design OWNER fine;" >/dev/null
+dc exec -T postgres pg_restore -U fine -d fine_design --no-owner --exit-on-error <"$BACKUP/database.dump"
 
-IMAGE="fine-designer/server:$BACKUP_VERSION"
+IMAGE="fine-design/server:$BACKUP_VERSION"
 for volume in uploads storage; do
   [ -f "$BACKUP/${volume}.tar.gz" ] || continue
   log "Khôi phục volume $volume..."

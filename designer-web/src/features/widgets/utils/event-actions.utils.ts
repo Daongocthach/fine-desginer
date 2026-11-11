@@ -11,6 +11,7 @@ import type { DesignerWidget, WidgetAction } from '../types'
  * PART_CLICK: a part of the widget was clicked (MODEL_3D); the action's `config.partKey` names the part.
  * PRESS / RELEASE: pointer down / up (RELEASE always follows a PRESS: pointer up or cancel, focus or
  * page lost, widget removed). WHILE_PRESSED: every `config.intervalMs` while held, first run at press.
+ * KEY: a key was pressed inside the widget's frame (child inputs included); the action's `config.key` names it.
  */
 export const WIDGET_EVENTS = [
   'CLICK',
@@ -22,6 +23,7 @@ export const WIDGET_EVENTS = [
   'PRESS',
   'RELEASE',
   'WHILE_PRESSED',
+  'KEY',
 ] as const
 /**
  * CONNECTION_LOST / CONNECTION_RESTORED: the live data went stale / fresh again.
@@ -62,7 +64,32 @@ export const DESIGNER_WIDGET_EVENTS = [
   'PRESS',
   'RELEASE',
   'WHILE_PRESSED',
+  'KEY',
 ] as const
+
+/** Keys a KEY action can name (`config.key`); any single printable character is valid too. */
+export const KEY_NAMES = [
+  'Enter',
+  'Escape',
+  'Tab',
+  'Delete',
+  'Backspace',
+  'F1',
+  'F2',
+  'F3',
+  'F4',
+  'F5',
+  'F6',
+  'F7',
+  'F8',
+  'F9',
+  'F10',
+  'F11',
+  'F12',
+] as const
+export type KeyName = (typeof KEY_NAMES)[number]
+/** Default key of a new KEY action. */
+export const DEFAULT_KEY_NAME: KeyName = 'Enter'
 
 export const LEGACY_SCRIPT_KEYS = ['scriptAssetId', 'scriptFunction', 'scriptEvent'] as const
 export const MIN_TIMER_INTERVAL_MS = 1000
@@ -224,6 +251,22 @@ export function withMigratedScript<T extends DesignerWidget>(widget: T): T {
 /** Chain of `event`, in run order. */
 export function actionsForEvent(actions: readonly WidgetAction[] | undefined, event: string): WidgetAction[] {
   return sortActions((actions ?? []).filter((action) => normalizeEventName(action.event) === event))
+}
+
+/** Key a KEY action waits for (`config.key`), or undefined when unset. */
+export function actionKeyName(action: WidgetAction): string | undefined {
+  const key = record(action.config).key
+  return typeof key === 'string' && key ? key : undefined
+}
+
+/** KEY name (see KEY_NAMES) or one printable character (not a control character). */
+export function isValidKeyName(name: unknown): name is string {
+  if (typeof name !== 'string') return false
+  if ((KEY_NAMES as readonly string[]).includes(name)) return true
+  const characters = [...name]
+  if (characters.length !== 1) return false
+  const code = characters[0].codePointAt(0) ?? 0
+  return code >= 0x20 && code !== 0x7f
 }
 
 /** Part a PART_CLICK action belongs to (`config.partKey`). */

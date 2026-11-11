@@ -785,12 +785,12 @@ describe('DesignerCanvas – chart legend', () => {
   it('selects the series in the inspector when its legend item is pressed', () => {
     const { container } = renderCanvas([chart()])
     const listener = vi.fn()
-    window.addEventListener('fine-designer:focus-chart-series', listener)
+    window.addEventListener('fine-design:focus-chart-series', listener)
 
     pointer('pointerdown', legendItem(container, 's2'), 10, 10)
     pointer('pointerup', window, 10, 10)
 
-    window.removeEventListener('fine-designer:focus-chart-series', listener)
+    window.removeEventListener('fine-design:focus-chart-series', listener)
     expect(listener).toHaveBeenCalledTimes(1)
     expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ widgetId: 'chart', seriesId: 's2' })
   })

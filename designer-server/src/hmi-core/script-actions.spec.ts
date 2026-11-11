@@ -114,7 +114,7 @@ describe('event and action names', () => {
 
   it('lists the new events and actions', () => {
     expect(WIDGET_EVENTS).toEqual(
-      expect.arrayContaining(['PRESS', 'RELEASE', 'WHILE_PRESSED']),
+      expect.arrayContaining(['PRESS', 'RELEASE', 'WHILE_PRESSED', 'KEY']),
     );
     expect(SCREEN_EVENTS).toEqual(
       expect.arrayContaining([

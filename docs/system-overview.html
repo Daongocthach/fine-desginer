@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FINE Designer · Tổng quan hệ thống</title>
+<title>FineDesign · Tổng quan hệ thống</title>
 <style>
 :root{color-scheme:light;--bg:#fff;--fg:#09090b;--muted:#f4f4f5;--muted-fg:#71717a;--text:#3f3f46;--border:#e4e4e7;--accent:#2563eb;--accent-soft:#eff6ff;--radius:6px;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.6;color:var(--fg);background:var(--bg)}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg)}
@@ -32,7 +32,7 @@ footer{border-top:1px solid var(--border);padding-top:16px;color:var(--muted-fg)
 </head>
 <body>
 <header>
-  <div class="eyebrow">FINE Designer · Cẩm nang bàn giao</div>
+  <div class="eyebrow">FineDesign · Cẩm nang bàn giao</div>
   <h1>Tổng quan hệ thống</h1>
   <p>Web SCADA/HMI: thiết kế màn hình, kết nối PLC, publish release, người vận hành dùng Runtime. Mỗi xưởng chạy một site độc lập trên LAN, offline (AI cần dịch vụ riêng).</p>
   <nav>
@@ -45,7 +45,7 @@ footer{border-top:1px solid var(--border);padding-top:16px;color:var(--muted-fg)
   <h2>1. Kiến trúc</h2>
   <p>3 container Docker trên một máy chủ Linux tại xưởng. Trình duyệt chỉ nói chuyện với <code>web</code>; chỉ <code>server</code> kết nối PLC và database.</p>
   <div class="diagram">
-    <svg viewBox="0 0 900 330" role="img" aria-label="Sơ đồ kiến trúc FINE Designer">
+    <svg viewBox="0 0 900 330" role="img" aria-label="Sơ đồ kiến trúc FineDesign">
       <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker></defs>
       <rect class="box" x="10" y="120" width="160" height="80" rx="6"/>
       <text class="t" x="90" y="152" text-anchor="middle">Trình duyệt</text>
@@ -163,9 +163,9 @@ footer{border-top:1px solid var(--border);padding-top:16px;color:var(--muted-fg)
   <div class="step">
     <h3><span class="num">3</span>Cài đặt</h3>
     <p>Script sẽ hỏi tên xưởng, IP truy cập, IP các PLC; tự tạo mật khẩu, chứng chỉ HTTPS và tài khoản quản trị đầu tiên.</p>
-    <div class="cmd"><button type="button">Copy</button><pre><code>sha256sum -c fine-designer-site-1.4.0-amd64.tar.gz.sha256
-tar -xzf fine-designer-site-1.4.0-amd64.tar.gz
-cd fine-designer-site-1.4.0-amd64
+    <div class="cmd"><button type="button">Copy</button><pre><code>sha256sum -c fine-design-site-1.4.0-amd64.tar.gz.sha256
+tar -xzf fine-design-site-1.4.0-amd64.tar.gz
+cd fine-design-site-1.4.0-amd64
 sudo ./scripts/install.sh</code></pre></div>
     <p class="muted">Xong thì mở trình duyệt vào <code>https://&lt;ip-máy-chủ&gt;</code> và đăng nhập bằng tài khoản vừa tạo.</p>
   </div>
@@ -173,7 +173,7 @@ sudo ./scripts/install.sh</code></pre></div>
   <div class="step">
     <h3><span class="num">4</span>Kiểm tra kết nối PLC</h3>
     <p>Thử đúng cổng của PLC (502 là Modbus, 4840 là OPC UA). Không dùng ping vì nhiều xưởng chặn ping.</p>
-    <div class="cmd"><button type="button">Copy</button><pre><code>sudo /opt/fine-designer/scripts/check-plc.sh &lt;ip-plc&gt; 502 4840</code></pre></div>
+    <div class="cmd"><button type="button">Copy</button><pre><code>sudo /opt/fine-design/scripts/check-plc.sh &lt;ip-plc&gt; 502 4840</code></pre></div>
   </div>
 
   <div class="step">
@@ -184,14 +184,14 @@ sudo ./scripts/install.sh</code></pre></div>
 
   <div class="step">
     <h3><span class="num">6</span>Đặt lịch backup hằng đêm</h3>
-    <p>Backup lúc 2 giờ 15 sáng mỗi ngày. Nhớ chép thêm <code>/opt/fine-designer/.env</code> và thư mục <code>backups/</code> ra USB hoặc ổ khác.</p>
-    <div class="cmd"><button type="button">Copy</button><pre><code>echo '15 2 * * * root /opt/fine-designer/scripts/backup.sh &gt;&gt; /var/log/fine-backup.log 2&gt;&amp;1' | sudo tee /etc/cron.d/fine-backup</code></pre></div>
+    <p>Backup lúc 2 giờ 15 sáng mỗi ngày. Nhớ chép thêm <code>/opt/fine-design/.env</code> và thư mục <code>backups/</code> ra USB hoặc ổ khác.</p>
+    <div class="cmd"><button type="button">Copy</button><pre><code>echo '15 2 * * * root /opt/fine-design/scripts/backup.sh &gt;&gt; /var/log/fine-backup.log 2&gt;&amp;1' | sudo tee /etc/cron.d/fine-backup</code></pre></div>
   </div>
 
   <div class="step">
     <h3><span class="num">7</span>Gắn AI Agent (không bắt buộc)</h3>
     <p>Cần một AI gateway trong mạng nội bộ (ví dụ 9Router). Không gắn thì các lệnh nhanh <code>/…</code> vẫn dùng được. Sửa 3 dòng trong file cấu hình rồi khởi động lại server:</p>
-    <div class="cmd"><button type="button">Copy</button><pre><code>cd /opt/fine-designer
+    <div class="cmd"><button type="button">Copy</button><pre><code>cd /opt/fine-design
 sudo nano .env
 # Sửa 3 dòng:
 #   AI_BASE_URL="http://&lt;ip-gateway&gt;:20128/v1"
@@ -200,11 +200,11 @@ sudo nano .env
 sudo docker compose up -d server</code></pre></div>
     <p class="muted">Không ghi <code>127.0.0.1</code>: trong container địa chỉ đó là chính container. Kiểm tra bằng cách chat thử trong panel Trợ lý.</p>
     <p>Muốn dùng Claude Code: vào <em>Cài đặt → Token truy cập (MCP)</em> tạo token, rồi chạy trên máy cá nhân:</p>
-    <div class="cmd"><button type="button">Copy</button><pre><code>claude mcp add --transport http fine-designer https://&lt;ip-máy-chủ&gt;/api/mcp --header "Authorization: Bearer &lt;TOKEN&gt;"</code></pre></div>
+    <div class="cmd"><button type="button">Copy</button><pre><code>claude mcp add --transport http fine-design https://&lt;ip-máy-chủ&gt;/api/mcp --header "Authorization: Bearer &lt;TOKEN&gt;"</code></pre></div>
   </div>
 
   <h3>Lệnh hay dùng sau khi cài</h3>
-  <div class="cmd"><button type="button">Copy</button><pre><code>cd /opt/fine-designer
+  <div class="cmd"><button type="button">Copy</button><pre><code>cd /opt/fine-design
 sudo docker compose ps                          # xem trạng thái
 sudo docker compose logs -f --tail 200 server   # xem log
 sudo docker compose restart server web          # khởi động lại

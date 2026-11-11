@@ -1,6 +1,6 @@
 /**
  * Config checks of the SCADA events and actions (normalizeAction /
- * assertActionReferences in widget-actions.ts): PRESS/RELEASE/WHILE_PRESSED,
+ * assertActionReferences in widget-actions.ts): PRESS/RELEASE/WHILE_PRESSED/KEY,
  * alarm and connection screen events, ACK_ALARMS, NOTIFY, SET_LANGUAGE and
  * the WRITE_TAG bit modes.
  */
@@ -12,6 +12,7 @@ import {
   isBitWriteMode,
   isNonIntegerDataType,
   isUuid,
+  keyProblem,
   localeProblem,
   MAX_REPEAT_INTERVAL_MS,
   MIN_REPEAT_INTERVAL_MS,
@@ -45,6 +46,7 @@ export function normalizeScadaConfig(
     Object.assign(config, notifyConfig(config));
   }
   if (action === 'SET_LANGUAGE') fail(label, localeProblem(config.locale));
+  if (event === 'KEY') fail(label, keyProblem(config));
   if (event === 'WHILE_PRESSED') {
     const interval = config.intervalMs;
     if (

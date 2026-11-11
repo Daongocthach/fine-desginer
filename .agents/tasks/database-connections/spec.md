@@ -1,12 +1,12 @@
 # Database Connections — Giai đoạn 1 (spec gốc từ người dùng)
 
-Triển khai hoàn chỉnh giai đoạn 1 của chức năng Database Connections trong FINE Designer: quản lý cấu hình và kiểm tra kết nối database bên ngoài theo từng project.
+Triển khai hoàn chỉnh giai đoạn 1 của chức năng Database Connections trong FineDesign: quản lý cấu hình và kiểm tra kết nối database bên ngoài theo từng project.
 
 Hãy thực hiện code, không chỉ đưa ra kế hoạch. Đọc AGENTS.md ở workspace và các package liên quan trước khi sửa. Khảo sát source hiện tại để tái sử dụng conventions, component, API client, auth, phân quyền và cách tổ chức giao diện.
 
 ## A. BỐI CẢNH VÀ QUYẾT ĐỊNH KIẾN TRÚC
 
-FINE Designer gồm:
+FineDesign gồm:
 - designer-web: React, TypeScript, Vite, Tailwind CSS, shadcn/ui.
 - designer-server: NestJS, Prisma.
 - PostgreSQL nội bộ lưu cấu hình ứng dụng.

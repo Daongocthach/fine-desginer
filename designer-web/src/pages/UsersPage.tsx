@@ -4,7 +4,6 @@ import { Plus, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
-import { Card } from '@/common/components/ui/card'
 import { Input } from '@/common/components/ui/input'
 import { useAccessRoles, type AccessRole } from '@/features/access-control'
 import { filterUsers, manageableRoleCodes, useUsers } from '@/features/users'
@@ -44,7 +43,7 @@ export default function UsersPage() {
         </Button>
       }
     >
-      <div className="space-y-5">
+      <div className="flex-1 min-h-0 flex flex-col gap-4">
         {usersQuery.isError && (
           <Alert variant="destructive" className="p-3 text-sm">
             <AlertDescription className="text-sm">
@@ -60,21 +59,23 @@ export default function UsersPage() {
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('users.searchPlaceholder')}
         />
-        <Card className="overflow-hidden rounded-xl">
-          {usersQuery.isLoading ? (
+        {usersQuery.isLoading ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
             <LoadingState message={t('users.loading')} className="rounded-none border-0" />
-          ) : visibleUsers.length === 0 ? (
-            <p className="p-6 text-sm text-muted-foreground">{t('users.empty')}</p>
-          ) : (
-            <UsersTable
-              users={visibleUsers}
-              currentUserId={currentUser?.id}
-              canManage={(user) => manageable.has(user.role)}
-              onEdit={(user) => setForm({ user })}
-              onDelete={setDeletingUser}
-            />
-          )}
-        </Card>
+          </div>
+        ) : visibleUsers.length === 0 ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
+            <p className="text-sm text-muted-foreground">{t('users.empty')}</p>
+          </div>
+        ) : (
+          <UsersTable
+            users={visibleUsers}
+            currentUserId={currentUser?.id}
+            canManage={(user) => manageable.has(user.role)}
+            onEdit={(user) => setForm({ user })}
+            onDelete={setDeletingUser}
+          />
+        )}
       </div>
 
       <UserFormDialog

@@ -12,7 +12,7 @@ describe('mcp-setup.utils', () => {
   it('builds the Claude Code command with a placeholder or the token', () => {
     const url = 'http://host/api/mcp'
     expect(claudeMcpCommand(url)).toBe(
-      'claude mcp add --transport http fine-designer http://host/api/mcp --header "Authorization: Bearer <TOKEN>"',
+      'claude mcp add --transport http fine-design http://host/api/mcp --header "Authorization: Bearer <TOKEN>"',
     )
     expect(claudeMcpCommand(url, 'fdp_abc')).toContain('Bearer fdp_abc"')
   })
@@ -21,8 +21,8 @@ describe('mcp-setup.utils', () => {
     const config = JSON.parse(vscodeMcpConfig('http://host/api/mcp')) as {
       servers: Record<string, { url: string; headers: Record<string, string> }>
     }
-    expect(config.servers['fine-designer'].url).toBe('http://host/api/mcp')
-    expect(config.servers['fine-designer'].headers.Authorization).toBe('Bearer ${input:fine-designer-token}')
+    expect(config.servers['fine-design'].url).toBe('http://host/api/mcp')
+    expect(config.servers['fine-design'].headers.Authorization).toBe('Bearer ${input:fine-design-token}')
   })
 
   it('maps the form to the create payload', () => {

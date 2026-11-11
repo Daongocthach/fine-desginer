@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Đóng gói FINE Designer để mang đi cài tại nhà máy KHÔNG có Internet.
+# Đóng gói FineDesign để mang đi cài tại nhà máy KHÔNG có Internet.
 # Chạy ở văn phòng (máy có Internet và Docker buildx), từ gốc repo:
 #
 #   deploy/site/scripts/package.sh [--version 1.4.0] [--platform linux/amd64]
 #
-# Kết quả: deploy/site/out/fine-designer-site-<version>-<arch>.tar.gz (+ .sha256)
+# Kết quả: deploy/site/out/fine-design-site-<version>-<arch>.tar.gz (+ .sha256)
 # gồm images (server, web, postgres), docker-compose.yml, .env.example, scripts, docs.
 # Platform phải khớp CPU máy chủ tại site (thường linux/amd64; IPC ARM: linux/arm64).
 # Build khác kiến trúc máy văn phòng cần QEMU/binfmt (docker run --privileged tonistiigi/binfmt --install all).
@@ -54,7 +54,7 @@ fi
 
 ARCH="${PLATFORM#linux/}"
 ARCH="${ARCH//\//-}"
-NAME="fine-designer-site-${VERSION}-${ARCH}"
+NAME="fine-design-site-${VERSION}-${ARCH}"
 OUT="$SITE_DIR/out"
 STAGE="$OUT/$NAME"
 rm -rf "$STAGE"
@@ -66,15 +66,15 @@ for target in server web ai-router; do
   docker buildx build --platform "$PLATFORM" \
     -f "$SITE_DIR/Dockerfile" --target "$target" \
     --label "org.opencontainers.image.version=$VERSION" \
-    -t "fine-designer/$target:$VERSION" --load "$REPO_ROOT"
+    -t "fine-design/$target:$VERSION" --load "$REPO_ROOT"
 done
 
 log "Pull $POSTGRES_IMAGE ($PLATFORM)..."
 docker pull --platform "$PLATFORM" "$POSTGRES_IMAGE"
 
 log "Xuất images (docker save)..."
-docker save --platform "$PLATFORM" -o "$STAGE/images/fine-designer-images.tar" \
-  "fine-designer/server:$VERSION" "fine-designer/web:$VERSION" "fine-designer/ai-router:$VERSION" "$POSTGRES_IMAGE"
+docker save --platform "$PLATFORM" -o "$STAGE/images/fine-design-images.tar" \
+  "fine-design/server:$VERSION" "fine-design/web:$VERSION" "fine-design/ai-router:$VERSION" "$POSTGRES_IMAGE"
 
 cp "$SITE_DIR/docker-compose.yml" "$SITE_DIR/.env.example" "$STAGE/"
 cp "$SITE_DIR"/scripts/*.sh "$STAGE/scripts/"
@@ -103,7 +103,7 @@ fi
 cp "$REPO_ROOT/docs/site-deployment.md" "$STAGE/docs/"
 printf '%s\n' "$VERSION" >"$STAGE/VERSION"
 cat >"$STAGE/README.txt" <<EOF
-FINE Designer $VERSION ($PLATFORM) — gói cài offline cho nhà máy
+FineDesign $VERSION ($PLATFORM) — gói cài offline cho nhà máy
 
 Linux:
   Cài mới:     sudo ./scripts/install.sh

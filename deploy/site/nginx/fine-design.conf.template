@@ -1,4 +1,4 @@
-# FINE Designer — reverse proxy cho bản cài tại nhà máy.
+# FineDesign — reverse proxy cho bản cài tại nhà máy.
 #
 # - Phục vụ designer-web (SPA) và chuyển /api, /uploads, /runtime* về container server.
 # - HTTPS bằng chứng chỉ do install.sh tạo (CA nội bộ), vì backend production bắt buộc

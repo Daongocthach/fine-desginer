@@ -1,5 +1,5 @@
 /**
- * Script thiết lập Project với 50.000 Tags cho FINE Designer.
+ * Script thiết lập Project với 50.000 Tags cho FineDesign.
  *
  * Tính năng:
  * - Tạo hoặc tái sử dụng Project "Project 50k Tags" (PRJ-50K-TAGS)

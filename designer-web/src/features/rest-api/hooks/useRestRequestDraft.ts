@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { paramsFromUrl, urlWithParams } from '../utils/rest-api-url.utils'
+import type { HttpApiAuth } from '@/features/datasources/services/http-api.service'
 import type { RestDraft, RestRow } from '../types/rest-api.types'
 
 /**
@@ -21,10 +22,16 @@ export function useRestRequestDraft(initial: RestDraft) {
     [],
   )
 
+  /** Patches the auth of the draft; the other auth fields are kept. */
+  const setAuth = useCallback(
+    (patch: Partial<HttpApiAuth>) => setDraft((prev) => ({ ...prev, auth: { ...prev.auth, ...patch } })),
+    [],
+  )
+
   const setVar = useCallback(
     (name: string, value: string) => setDraft((prev) => ({ ...prev, vars: { ...prev.vars, [name]: value } })),
     [],
   )
 
-  return { draft, setDraft, update, setUrl, setParams, setVar }
+  return { draft, setDraft, update, setUrl, setParams, setAuth, setVar }
 }

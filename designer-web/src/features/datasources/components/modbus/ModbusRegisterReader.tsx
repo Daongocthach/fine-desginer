@@ -321,10 +321,9 @@ export function ModbusRegisterReader({
             </p>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-auto px-5">
-            <div className="overflow-hidden rounded-lg border border-border">
-              <Table wrapperClassName="overflow-visible">
-                <TableHeader className="sticky top-0 z-10 bg-muted/70 backdrop-blur">
+          <div className="flex min-h-0 flex-1 flex-col px-5 pb-3">
+            <Table>
+                <TableHeader className="sticky top-0 z-10 bg-card [&_tr]:bg-muted/70">
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="h-10 w-10 px-3">
                       <Checkbox
@@ -436,7 +435,6 @@ export function ModbusRegisterReader({
                   })}
                 </TableBody>
               </Table>
-            </div>
           </div>
 
           <div className="shrink-0 space-y-2 border-t border-border px-5 py-3">

@@ -29,7 +29,7 @@ export function TableGridTable({ editor }: { editor: TableGridEditor }) {
             ))}
             {canAddColumn && <col style={{ width: ADD_COLUMN_WIDTH }} />}
           </colgroup>
-          <thead className="sticky top-0 z-20">
+          <thead className="sticky top-0 z-20 bg-hmi-surface">
             <TableGridHeaderRow editor={editor} view={view} />
           </thead>
           <tbody style={{ color: view.textColor }}>

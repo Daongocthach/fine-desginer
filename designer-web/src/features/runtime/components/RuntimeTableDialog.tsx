@@ -131,21 +131,26 @@ export function RuntimeTableDialog({
             </div>
           )}
 
-          <div className="scrollbar-visible min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-card">
-            {isPending ? (
-              <p role="status" className="p-4 text-center text-sm text-muted-foreground">
+          {isPending ? (
+            <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-4">
+              <p role="status" className="text-center text-sm text-muted-foreground">
                 {t('runtime.database.loading')}
               </p>
-            ) : isError ? (
-              <p role="alert" className="p-4 text-center text-sm text-destructive">
+            </div>
+          ) : isError ? (
+            <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-4">
+              <p role="alert" className="text-center text-sm text-destructive">
                 {getErrorMessage(error, t('runtime.database.loadError'))}
               </p>
-            ) : !data || data.rows.length === 0 ? (
-              <p className="p-4 text-center text-sm text-muted-foreground">
+            </div>
+          ) : !data || data.rows.length === 0 ? (
+            <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-4">
+              <p className="text-center text-sm text-muted-foreground">
                 {t('runtime.database.emptyTable')}
               </p>
-            ) : (
-              <Table>
+            </div>
+          ) : (
+            <Table>
                 <TableHeader className="bg-primary/10">
                   <TableRow>
                     {data.columns.map((col) => (
@@ -211,7 +216,6 @@ export function RuntimeTableDialog({
                 </TableBody>
               </Table>
             )}
-          </div>
 
           <DialogFooter className="flex h-12 shrink-0 items-center justify-between gap-2 border-t border-border px-4 pt-0 sm:justify-between">
             <span className="text-xs text-muted-foreground">

@@ -21,8 +21,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
       secretOrKey: config.getOrThrow<string>('JWT_SECRET'),
-      issuer: 'fine-designer-server',
-      audience: 'fine-designer-api',
+      issuer: 'fine-design-server',
+      audience: 'fine-design-api',
     });
   }
 

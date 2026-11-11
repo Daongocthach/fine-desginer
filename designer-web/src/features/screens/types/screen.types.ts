@@ -1,4 +1,4 @@
-export type ScreenType = 'PAGE'
+export type ScreenType = 'PAGE' | 'POPUP'
 
 export type ScreenStatus = 'ACTIVE' | 'WARNING' | 'OFFLINE'
 

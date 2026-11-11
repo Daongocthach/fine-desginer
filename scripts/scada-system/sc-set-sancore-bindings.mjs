@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Live data for the SC Set 1/2/3 screens (Sandcore, project SCADA_SYSTEM) from datasource "sancore_realtime"
+ * Live data for the SC Set 1/2/3/4 screens (Sandcore, project SCADA_SYSTEM) from datasource "sancore_realtime"
  * (DATABASE_QUERY on [dbo].[sandcore_realtime]).
  *  - Datasource keyColumn -> MACHINE, so each cell is addressed as "<MACHINE>/<TEMPn>".
  *  - One READ tag per used cell, created on the datasource (idempotent: existing externalId is reused).
@@ -43,6 +43,10 @@ const SETS = [
   { name: 'SC Set 3', id: 'd897a860-5f18-492f-8939-670bf8908bfc', cells: [
     ...pair('S-MC3-AL-L', 'T17', i => `strong${i + 2}`),
     ...pair('S-MC3-AL-R', 'T01', i => `strong${i + 11}`),
+  ] },
+  { name: 'SC Set 4', id: 'a7032c45-89b1-487b-b8a8-39f6081ebee1', cells: [
+    ...pair('S-MC4-AL-L', 'T17', i => `strong${i + 2}`),
+    ...pair('S-MC4-AL-R', 'T01', i => `strong${i + 11}`),
   ] },
 ];
 

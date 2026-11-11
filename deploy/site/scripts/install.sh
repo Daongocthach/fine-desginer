@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Cài FINE Designer lần đầu tại một nhà máy, KHÔNG cần Internet.
+# Cài FineDesign lần đầu tại một nhà máy, KHÔNG cần Internet.
 #
 # Chạy từ thư mục gói đã giải nén (chép vào bằng USB/ổ mạng nội bộ):
 #   sudo ./scripts/install.sh
 #
 # Biến môi trường tùy chọn (cài không hỏi):
-#   FINE_HOME=/opt/fine-designer   thư mục cài
+#   FINE_HOME=/opt/fine-design   thư mục cài
 #   FINE_ADMIN_USERNAME=admin      tài khoản quản trị đầu tiên
 #   FINE_ADMIN_PASSWORD=...        mật khẩu (10-72 ký tự); trống thì hỏi
 #   SITE_NAME, SITE_ADDRESSES, MODBUS_ALLOWED_HOSTS, OPC_UA_ALLOWED_HOSTS: ghi vào .env
@@ -27,7 +27,7 @@ fi
 verify_package "$PACKAGE_DIR"
 check_time_sync
 
-log "Cài FINE Designer $VERSION vào $FINE_HOME"
+log "Cài FineDesign $VERSION vào $FINE_HOME"
 mkdir -p "$FINE_HOME/scripts" "$FINE_HOME/certs" "$FINE_HOME/backups"
 chmod 700 "$FINE_HOME/certs" "$FINE_HOME/backups"
 cp "$PACKAGE_DIR/docker-compose.yml" "$PACKAGE_DIR/.env.example" "$PACKAGE_DIR/VERSION" "$FINE_HOME/"
@@ -98,7 +98,7 @@ FIRST_ADDRESS="$(env_get CORS_ORIGINS | cut -d, -f1)"
 cat <<EOF
 
 ========================================================================
- FINE Designer $VERSION đã chạy tại $FINE_HOME
+ FineDesign $VERSION đã chạy tại $FINE_HOME
  Truy cập:     $FIRST_ADDRESS
  Đăng nhập:    $FINE_ADMIN_USERNAME
  Chứng chỉ CA: $FINE_HOME/certs/ca.crt

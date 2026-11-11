@@ -159,7 +159,7 @@ export const HELP_CONTENT: LocalizedContent<HelpCenterContent> = {
         items: [
           {
             id: 'protocols',
-            question: 'FINE Designer hỗ trợ những giao thức nào?',
+            question: 'FineDesign hỗ trợ những giao thức nào?',
             answer:
               'OPC UA, Modbus TCP và MQTT truyền dữ liệu thời gian thực: kiểm tra kết nối, khai báo tag, đọc và ghi giá trị. MQTT đọc từng topic (lấy được một trường trong payload JSON) và ghi bằng cách publish. Kết nối TCP/IP lưu được cấu hình nhưng chưa truyền dữ liệu.',
           },
@@ -376,7 +376,7 @@ export const HELP_CONTENT: LocalizedContent<HelpCenterContent> = {
         items: [
           {
             id: 'protocols',
-            question: 'Which protocols does FINE Designer support?',
+            question: 'Which protocols does FineDesign support?',
             answer:
               'OPC UA, Modbus TCP and MQTT deliver real-time data: test the connection, declare tags, read and write values. MQTT reads one topic per tag (optionally one field of a JSON payload) and writes by publishing. TCP/IP connections can be saved but do not deliver data yet.',
           },
@@ -592,7 +592,7 @@ export const HELP_CONTENT: LocalizedContent<HelpCenterContent> = {
         items: [
           {
             id: 'protocols',
-            question: 'FINE Designer 支持哪些协议？',
+            question: 'FineDesign 支持哪些协议？',
             answer:
               'OPC UA、Modbus TCP 和 MQTT 可传输实时数据：测试连接、声明标签、读取和写入数值。MQTT 每个标签读取一个主题（可读取 JSON 负载中的一个字段），写入时发布消息。TCP/IP 连接可以保存配置，但暂时不会传输数据。',
           },

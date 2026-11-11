@@ -62,7 +62,7 @@ export default function AuditLogsPage() {
         </Button>
       }
     >
-      <div className="space-y-4">
+      <div className="flex-1 min-h-0 flex flex-col gap-4">
         <div className="max-w-xs">
           <Select value={action || ALL} onValueChange={(value) => setAction(value === ALL ? '' : value)}>
             <SelectTrigger label={t('auditLogs.filter')} className="h-9 text-sm">
@@ -78,13 +78,17 @@ export default function AuditLogsPage() {
           </Select>
         </div>
         {query.isLoading ? (
-          <LoadingState message={t('auditLogs.loading')} />
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
+            <LoadingState message={t('auditLogs.loading')} />
+          </div>
         ) : query.error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(query.error, t('auditLogs.loadError'))}
-          </p>
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
+            <p role="alert" className="text-sm text-destructive">
+              {getErrorMessage(query.error, t('auditLogs.loadError'))}
+            </p>
+          </div>
         ) : (
-          <Table wrapperClassName="rounded-xl border border-border" className="text-left">
+          <Table className="text-left">
             <TableHeader className="bg-muted/50">
               <TableRow className="hover:bg-transparent">
                 <TableHead className={HEAD_CLASS}>{t('auditLogs.table.time')}</TableHead>

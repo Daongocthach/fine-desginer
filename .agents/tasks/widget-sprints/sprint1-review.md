@@ -84,6 +84,6 @@ Not tested: `RuntimeShell` mounting `RuntimeLiveStatus`, the roles-query error s
 - Tests: `WidgetRenderer.test.tsx`, `sample-data.test.tsx`, `IndicatorWidget.test.tsx`, `widget-values.utils.test.ts`, `binding-values.utils.test.ts`, `widget-fallbacks.test.tsx`, `RuntimeLiveStatus.test.tsx`, `palette.constants.test.ts`, `WidgetOperationPanel.test.tsx`, `WidgetPropertyPanel.test.tsx`, `screens.service.spec.ts`, `legacy-converter.spec.ts`.
 - `designer-web/tsconfig.tsbuildinfo`: build side effect.
 
-Full diff: `git diff` in `/Users/finepro/Workspace/fine-designer`.
+Full diff: `git diff` in `/Users/finepro/Workspace/fine-design`.
 
 </details>

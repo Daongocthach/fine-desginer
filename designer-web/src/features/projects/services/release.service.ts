@@ -19,6 +19,11 @@ export function activateProjectRelease(projectId: string, releaseId: string) {
   return api.post<ActivateReleaseResult>(`${releasePath(projectId, releaseId)}/activate`)
 }
 
+/** Deletes a release that is neither live nor building. */
+export function deleteProjectRelease(projectId: string, releaseId: string) {
+  return api.delete<{ id: string; version: string; deleted: true }>(releasePath(projectId, releaseId))
+}
+
 /** Queues the Runtime build of a LEGACY or FAILED release. */
 export function rebuildProjectRelease(projectId: string, releaseId: string) {
   return api.post<ProjectRelease>(`${releasePath(projectId, releaseId)}/build`)

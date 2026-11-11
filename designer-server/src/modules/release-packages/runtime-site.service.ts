@@ -104,7 +104,7 @@ export class RuntimeSiteService {
         .type('text/html; charset=utf-8')
         .setHeader('Cache-Control', 'no-store')
         .send(
-          '<!doctype html><html lang="vi"><meta charset="utf-8"><title>FINE Runtime</title>' +
+          '<!doctype html><html lang="vi"><meta charset="utf-8"><title>FineDesign Runtime</title>' +
             '<body style="font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">' +
             '<p>Cổng này chưa gắn với project nào.</p></body></html>',
         );
@@ -334,7 +334,7 @@ export class RuntimeSiteService {
       .type('text/html')
       .setHeader('Cache-Control', 'no-store')
       .send(
-        '<!doctype html><html lang="vi"><meta charset="utf-8"><title>FINE Runtime</title>' +
+        '<!doctype html><html lang="vi"><meta charset="utf-8"><title>FineDesign Runtime</title>' +
           '<body style="font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">' +
           '<p>Runtime chưa sẵn sàng. / Runtime is not available.</p></body></html>',
       );

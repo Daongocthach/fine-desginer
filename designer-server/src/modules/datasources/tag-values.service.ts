@@ -12,6 +12,7 @@ import { TagValueCollector } from './tag-value-collector.service';
 import { StoredTagValue, TagValueStore } from './tag-value-store.service';
 import { TAG_STALE_AFTER_MS } from './tag-values.constants';
 import { isLiveDatasourceType, tagValueKey } from './tag-value-key';
+import { isClientOnlyVariable } from './internal/internal-variable';
 
 export interface TagValueReading {
   value: unknown;
@@ -90,7 +91,11 @@ export class TagValuesService {
     if (!project) throw new NotFoundException('Project not found');
 
     const groups = new Map<string, DatasourceGroup>();
-    for (const { datasourceId, datasource, ...tag } of tags) {
+    // Session variables have no value on the server (see assertServerTag).
+    const serverTags = tags.filter(
+      (tag) => !isClientOnlyVariable(tag.datasource.type, tag.config),
+    );
+    for (const { datasourceId, datasource, ...tag } of serverTags) {
       const group = groups.get(datasourceId) ?? {
         type: datasource.type.trim().toUpperCase(),
         config: datasource.config,

@@ -216,7 +216,7 @@ export async function readPackageZip(
   const manifestBuffer = json.get(MANIFEST_FILE);
   if (!manifestBuffer)
     throw packageError(
-      'manifest.json is missing: this is not a FINE Designer package',
+      'manifest.json is missing: this is not a FineDesign package',
       'PACKAGE_INVALID',
     );
   let manifest: PackageManifest;
@@ -226,7 +226,7 @@ export async function readPackageZip(
     throw packageError('manifest.json is not valid JSON');
   }
   if (manifest?.kind !== PACKAGE_KIND)
-    throw packageError('manifest.json is not a FINE Designer package manifest');
+    throw packageError('manifest.json is not a FineDesign package manifest');
   if (!SUPPORTED_PACKAGE_FORMATS.includes(manifest.packageFormat))
     throw new UnprocessableEntityException({
       message: `Package format ${String(manifest.packageFormat)} is not supported by this server (supported: ${SUPPORTED_PACKAGE_FORMATS.join(', ')})`,

@@ -23,14 +23,15 @@ interface ProbeRow {
 }
 
 /**
- * Public health check shown on the sign-in page, so a failed login can be
- * diagnosed without an account. The probes run only once the panel is opened.
+ * Public health check on the sign-in page. Shown only when the backend cannot be
+ * reached, so a failed login can be diagnosed without an account.
  */
 export function LoginHealthPanel() {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const backend = useBackendHealth({ enabled: open })
-  const ai = useAiHealth({ enabled: open })
+  const backend = useBackendHealth()
+  const down = backend.isError || backend.data?.ok === false
+  const [open, setOpen] = useState(true)
+  const ai = useAiHealth({ enabled: down })
 
   const fetching = backend.isFetching || ai.isFetching
   const latency = (ms?: number) => (ms !== undefined ? `${ms} ms` : '')
@@ -51,6 +52,8 @@ export function LoginHealthPanel() {
   ]
 
   const refresh = () => void Promise.all([backend.refetch(), ai.refetch()])
+
+  if (!down) return null
 
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen}>

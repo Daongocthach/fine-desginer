@@ -1,4 +1,4 @@
-# FINE Designer Web
+# FineDesign Web
 
 Frontend React 19 + TypeScript 5.9 + Vite 7, dùng Tailwind CSS 4 và shadcn/ui. TanStack Query quản lý server state, Zustand quản lý state dùng chung, React Hook Form + Zod cho form; giao diện hỗ trợ vi/en/zh.
 

@@ -7,7 +7,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from '@/common/components/ui/sonner'
 import { getErrorMessage } from '@/services/api'
 import { useCreateVariable, useUpdateVariable } from '../hooks'
-import { VARIABLE_DATA_TYPES, type ProjectVariable, type VariableDataType } from '../types'
+import {
+  VARIABLE_DATA_TYPES,
+  VARIABLE_SCOPES,
+  type ProjectVariable,
+  type VariableDataType,
+  type VariableScope,
+} from '../types'
 import { VARIABLE_NAME_MAX_LENGTH, variableNameError } from '../utils/variable.utils'
 
 interface VariableFormDialogProps {
@@ -17,11 +23,12 @@ interface VariableFormDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
-/** Create or edit a variable: only a name and a data type (the value starts as null). */
+/** Create or edit a variable: a name, a data type and a scope (the value starts as null). */
 export function VariableFormDialog({ projectId, variable, onOpenChange }: VariableFormDialogProps) {
   const { t } = useTranslation()
   const [name, setName] = useState(variable?.name ?? '')
   const [dataType, setDataType] = useState<VariableDataType>(variable?.dataType ?? 'NUMBER')
+  const [scope, setScope] = useState<VariableScope>(variable?.scope ?? 'PROJECT')
   const [touched, setTouched] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const create = useCreateVariable(projectId)
@@ -29,6 +36,7 @@ export function VariableFormDialog({ projectId, variable, onOpenChange }: Variab
   const pending = create.isPending || update.isPending
   const nameError = variableNameError(name)
   const typeChanged = Boolean(variable && variable.dataType !== dataType)
+  const scopeChanged = Boolean(variable && variable.scope !== scope)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -41,10 +49,11 @@ export function VariableFormDialog({ projectId, variable, onOpenChange }: Variab
           id: variable.id,
           ...(name.trim() !== variable.name ? { name: name.trim() } : {}),
           ...(typeChanged ? { dataType } : {}),
+          ...(scopeChanged ? { scope } : {}),
         })
         toast.success(t('variables.toast.updated'))
       } else {
-        await create.mutateAsync({ name: name.trim(), dataType })
+        await create.mutateAsync({ name: name.trim(), dataType, scope })
         toast.success(t('variables.toast.created', { name: name.trim() }))
       }
       onOpenChange(false)
@@ -92,6 +101,25 @@ export function VariableFormDialog({ projectId, variable, onOpenChange }: Variab
               {VARIABLE_DATA_TYPES.map((type) => (
                 <SelectItem key={type} value={type} className="text-xs rounded-lg">
                   {t(`variables.types.${type}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={scope} onValueChange={(value) => setScope(value as VariableScope)}>
+            <SelectTrigger
+              id="variable-scope"
+              label={t('variables.scope.label')}
+              required
+              hint={scopeChanged ? t('variables.scope.changeHint') : t(`variables.scope.description.${scope}`)}
+              className="text-xs"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="rounded-xl">
+              {VARIABLE_SCOPES.map((item) => (
+                <SelectItem key={item} value={item} className="text-xs rounded-lg">
+                  {t(`variables.scope.${item === 'SESSION' ? 'session' : 'project'}`)}
                 </SelectItem>
               ))}
             </SelectContent>

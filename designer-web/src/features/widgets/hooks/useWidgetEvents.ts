@@ -2,8 +2,10 @@ import type { PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useScriptHost } from '@/features/project-code/script-host/script-host.context'
 import type { TagValueSnapshot } from '@/features/tags/types'
+import { useScreenLocalValues } from '@/features/project-code/script-host/screen-local-values'
 import { createEventQueue, runActionChain } from '../utils/action-chain.utils'
 import {
+  actionKeyName,
   actionPartKey,
   actionsForEvent,
   DEFAULT_VALUE_CHANGE_DEBOUNCE_MS,
@@ -14,6 +16,15 @@ import { useRuntimeActions } from './useRuntimeActions'
 import type { DesignerWidget, TagWriter, WidgetAction } from '../types'
 
 export type WidgetEventData = ActionEventData
+
+/**
+ * A value the widget committed just before a key press (the typed text of an input).
+ * `saved` settles when the commit is written (a bound tag write); the KEY chain runs after it.
+ */
+export interface TypedKeyValue {
+  value: unknown
+  saved: Promise<unknown>
+}
 
 /** Pointer events: run in press order, never ask before writing (a dialog would end the press). */
 export const PRESS_EVENTS = ['PRESS', 'RELEASE', 'WHILE_PRESSED'] as const
@@ -37,7 +48,7 @@ export interface UseWidgetEventsOptions {
   values?: TagValueSnapshot
   /** The control already writes this tag itself: a CLICK write of the same tag is skipped. */
   skipWriteTagId?: string
-  /** The widget asks before writing (a button's "require confirmation"). */
+  /** The widget asks before writing (a button's "require confirmation"). KEY chains ask only for their own writes. */
   widgetConfirms: boolean
   widgetConfirmMessage?: string
   requestWrite: (request: WriteRequest) => Promise<boolean>
@@ -65,6 +76,8 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
     actionsRef.current = runtimeActions
   })
   const [queue] = useState(createEventQueue)
+  // Screen-local values: a KEY chain reads the typed text through `ctx.widget(...).value()` (see dispatchKey).
+  const localValues = useScreenLocalValues()
   const { widget, runtime } = options
   const chains = useMemo(() => {
     const actions = widget.actions ?? []
@@ -77,6 +90,7 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
       PRESS: actionsForEvent(actions, 'PRESS'),
       RELEASE: actionsForEvent(actions, 'RELEASE'),
       WHILE_PRESSED: actionsForEvent(actions, 'WHILE_PRESSED'),
+      KEY: actionsForEvent(actions, 'KEY'),
     }
   }, [widget.actions])
 
@@ -100,7 +114,7 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
               confirm: true,
               message: message || current.widgetConfirmMessage,
             }),
-      alwaysConfirm: !pressEvent && current.widgetConfirms,
+      alwaysConfirm: !pressEvent && event !== 'KEY' && current.widgetConfirms,
       skipWriteTagId: current.skipWriteTagId,
       widget: { id: current.widget.id, name: current.widgetName },
       boundValues: current.boundValues,
@@ -109,7 +123,7 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
   }, [])
 
   const dispatch = useCallback(
-    (event: Exclude<keyof typeof chains, PressEvent>, data: WidgetEventData = {}) => {
+    (event: Exclude<keyof typeof chains, PressEvent | 'KEY'>, data: WidgetEventData = {}) => {
       if (!latest.current.runtime || latest.current.disabled) return
       // PART_CLICK runs the chain of the clicked part only, each part with its own queue.
       const part = event === 'PART_CLICK' ? data.targetId : undefined
@@ -119,6 +133,37 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
       queue.enqueue(queueKey, () => runActionChain(chain, (action) => execute(action, event, data)))
     },
     [chains, execute, queue],
+  )
+
+  /**
+   * KEY: runs the actions whose `config.key` is `key`, in the widget's KEY queue. The chain waits for the
+   * typed value's save, and that value is what `ctx.widget(...).value()` returns during the chain.
+   * Not gated by the widget's own confirmation; respects `disabled` and runtime like CLICK.
+   */
+  const dispatchKey = useCallback(
+    (key: string, typed?: TypedKeyValue) => {
+      const current = latest.current
+      if (!current.runtime || current.disabled) return
+      const chain = chains.KEY.filter((action) => actionKeyName(action) === key)
+      if (!chain.length) return
+      const widgetId = current.widget.id
+      const run = () => runActionChain(chain, (action) => execute(action, 'KEY', { key, value: typed?.value }))
+      queue.enqueue(`KEY:${key}`, async () => {
+        if (!typed) return run()
+        await typed.saved.then(
+          () => undefined,
+          () => undefined,
+        )
+        if (typed.value === undefined || !localValues) return run()
+        localValues.setDraft(widgetId, String(typed.value))
+        try {
+          return await run()
+        } finally {
+          localValues.setDraft(widgetId, null)
+        }
+      })
+    },
+    [chains, execute, localValues, queue],
   )
 
   /**
@@ -168,5 +213,5 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
     return () => clearTimeout(timer)
   }, [chains.VALUE_CHANGE.length, dispatch, runtime, valueOptions.debounceMs, valueOptions.tagIds, watched])
 
-  return { chains, dispatch, runPressEvent }
+  return { chains, dispatch, dispatchKey, runPressEvent }
 }

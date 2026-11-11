@@ -302,8 +302,8 @@ export class AuthService {
       },
       {
         expiresIn: this.config.get<string>('JWT_EXPIRES_IN', '15m') as never,
-        issuer: 'fine-designer-server',
-        audience: 'fine-designer-api',
+        issuer: 'fine-design-server',
+        audience: 'fine-design-api',
       },
     );
   }

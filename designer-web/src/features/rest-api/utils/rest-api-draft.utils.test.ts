@@ -13,6 +13,7 @@ import {
   toRestMethod,
 } from './rest-api-draft.utils'
 import { filterRestFunctions, isNameTaken, toRestFunctions } from './rest-api-function.utils'
+import { createSaveRow } from './rest-api-auth.utils'
 import { buildScriptSnippet } from './rest-api-snippet.utils'
 
 function datasource(id: string, name: string, type: string, config: Record<string, unknown> | null): Datasource {
@@ -43,6 +44,8 @@ describe('draft to config', () => {
       pollIntervalMs: 5000,
       extra: 1,
       description: 'desc',
+      auth: { type: 'none' },
+      saveToVariables: [],
     })
   })
 
@@ -77,6 +80,8 @@ describe('send payload', () => {
       headers: {},
       bodyType: 'raw',
       body: null,
+      auth: { type: 'none' },
+      saveToVariables: [],
       vars: undefined,
     })
   })
@@ -272,5 +277,63 @@ describe('script snippet', () => {
         name: 'a"b',
       }),
     ).toBe('await ctx.api("update", { id: 42, qty: 1.5, ok: true, name: "a\\"b", empty: null })')
+  })
+})
+
+describe('auth and save to variables', () => {
+  const bearer = {
+    ...emptyRestDraft(),
+    name: 'me',
+    method: 'GET' as const,
+    url: 'https://x/me',
+    auth: { type: 'bearer' as const, variable: ' api_token ', loginFunction: 'login', refreshFunction: '' },
+    saveToVariables: [createSaveRow(' access_token ', ' api_token '), createSaveRow('', 'blank_path')],
+  }
+
+  it('writes the auth and the complete save lines to the config', () => {
+    expect(draftHttpConfig(bearer, null)).toMatchObject({
+      auth: { type: 'bearer', variable: 'api_token', loginFunction: 'login' },
+      saveToVariables: [{ path: 'access_token', variable: 'api_token' }],
+    })
+    expect(draftHttpConfig(bearer, null).auth).not.toHaveProperty('refreshFunction')
+  })
+
+  it('writes only the type for none, but keeps the save lines', () => {
+    const config = draftHttpConfig({ ...bearer, auth: { ...bearer.auth, type: 'none' } }, null)
+    expect(config.auth).toEqual({ type: 'none' })
+    expect(config.saveToVariables).toEqual([{ path: 'access_token', variable: 'api_token' }])
+  })
+
+  it('round-trips auth and save lines through the saved config', () => {
+    const config = draftHttpConfig(bearer, null)
+    const draft = draftFromDatasource(datasource('1', 'me', 'HTTP_API', config))
+    expect(draft.auth).toEqual({ type: 'bearer', variable: 'api_token', loginFunction: 'login' })
+    expect(draft.saveToVariables.map(({ path, variable }) => [path, variable])).toEqual([['access_token', 'api_token']])
+    expect(draftHttpConfig(draft, null)).toEqual(config)
+  })
+
+  it('reads a datasource saved before auth existed as no auth and no save lines', () => {
+    const draft = draftFromDatasource(datasource('2', 'old', 'HTTP_API', { url: 'https://x', method: 'GET' }))
+    expect(draft.auth).toEqual({ type: 'none' })
+    expect(draft.saveToVariables).toEqual([])
+    expect(
+      draftFromDatasource(datasource('3', 'odd', 'HTTP_API', { auth: { type: 'oauth' }, saveToVariables: 'x' })),
+    ).toMatchObject({ auth: { type: 'none' }, saveToVariables: [] })
+  })
+
+  it('sends the auth and the complete save lines with the request', () => {
+    const payload = draftSendPayload(bearer, [])
+    expect(payload.auth).toEqual({ type: 'bearer', variable: 'api_token', loginFunction: 'login' })
+    expect(payload.saveToVariables).toEqual([{ path: 'access_token', variable: 'api_token' }])
+  })
+
+  it('changes the saved snapshot when auth or a save line changes, not when a blank line is added', () => {
+    const base = persistedSnapshot(bearer)
+    expect(persistedSnapshot({ ...bearer, auth: { ...bearer.auth, loginFunction: 'other' } })).not.toBe(base)
+    expect(persistedSnapshot({ ...bearer, auth: { ...bearer.auth, type: 'none' } })).not.toBe(base)
+    expect(
+      persistedSnapshot({ ...bearer, saveToVariables: [...bearer.saveToVariables, createSaveRow('p', 'v')] }),
+    ).not.toBe(base)
+    expect(persistedSnapshot({ ...bearer, saveToVariables: [...bearer.saveToVariables, createSaveRow()] })).toBe(base)
   })
 })

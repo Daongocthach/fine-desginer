@@ -61,6 +61,8 @@ export const WIDGET_PURPOSES: Record<string, string> = {
   NAVIGATION_BUTTON: 'go to another screen; menus and tabs',
   POPUP_BUTTON: 'open a POPUP',
   LANGUAGE_SELECTOR: 'switch the HMI language',
+  SCREEN_CONTAINER:
+    'embed another screen of the project; pages map a page value (true/false, 0/1/2, state name) to screenId; set config.page for a static preview, or bind the page property to a tag or variable',
   REALTIME_TREND: 'live line trend of tags over time',
   AREA_CHART: 'trend over time as filled areas, stacked totals',
   CHART: 'bar chart comparing values (per line, per shift)',

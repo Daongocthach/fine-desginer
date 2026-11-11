@@ -10,6 +10,12 @@ import {
   type HttpApiOutcome,
 } from '../http-api/http-api.client';
 import { httpApiConfig, type HttpApiConfig } from '../http-api/http-api.config';
+import { bearerHeaders } from '../http-api/http-api-bearer';
+
+/** Reads the bearer token of a project's internal variable. */
+export interface HttpApiTokens {
+  read(projectId: string, name: string): Promise<string | null>;
+}
 
 /** Tags only read; PUT and DELETE are refused before any request is sent. */
 const TAG_METHODS = ['GET', 'POST'];
@@ -29,7 +35,11 @@ export class HttpApiDriver implements DatasourceDriver {
   readonly types = ['HTTP_API'];
   readonly live = true;
   readonly configHasSecrets = false;
-  constructor(private readonly client = new HttpApiClient()) {}
+  constructor(
+    private readonly client = new HttpApiClient(),
+    /** Tokens for `auth` bearer; without it no Authorization is added. */
+    private readonly tokens?: HttpApiTokens,
+  ) {}
   normalizeConfig(_type: string, config: Record<string, unknown>) {
     return httpApiConfig(config);
   }
@@ -50,15 +60,31 @@ export class HttpApiDriver implements DatasourceDriver {
       config: {},
     };
   }
-  /** One tag read: refuses methods that are not for reading. */
-  private readOutcome(config: HttpApiConfig): Promise<HttpApiOutcome> {
-    return TAG_METHODS.includes(config.method)
-      ? this.client.execute(config)
-      : Promise.resolve(refusedForTags());
+  /**
+   * One tag read: refuses methods that are not for reading. With bearer auth
+   * and a known project the token is sent (never a login); otherwise the read
+   * goes out at once without extra headers.
+   */
+  private readOutcome(
+    config: HttpApiConfig,
+    projectId?: string,
+  ): Promise<HttpApiOutcome> {
+    if (!TAG_METHODS.includes(config.method))
+      return Promise.resolve(refusedForTags());
+    const tokens = this.tokens;
+    if (config.auth.type !== 'bearer' || !projectId || !tokens)
+      return this.client.execute(config, {});
+    return tokens
+      .read(projectId, config.auth.variable)
+      .catch(() => null)
+      .then((token) =>
+        this.client.execute(config, bearerHeaders(config.headers, token)),
+      );
   }
   async test(datasource: DriverDatasource) {
     const result = await this.readOutcome(
       httpApiConfig(datasource.config as Record<string, unknown>),
+      datasource.projectId,
     );
     const connected = result.success && !result.truncated;
     return {
@@ -78,7 +104,7 @@ export class HttpApiDriver implements DatasourceDriver {
   createReader(state: ReaderState) {
     const config = httpApiConfig(state.rawConfig as Record<string, unknown>);
     return new CellTableReader(
-      () => this.readOutcome(config),
+      () => this.readOutcome(config, state.projectId),
       state,
       config,
       'HTTP request failed',

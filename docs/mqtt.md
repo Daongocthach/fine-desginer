@@ -1,6 +1,6 @@
 # MQTT
 
-Tài liệu cấu hình và thử nghiệm MQTT trong FINE Designer. Server đăng ký (subscribe) topic của các tag đang được xem, nhận giá trị khi broker đẩy về, và ghi bằng cách publish. Không hỗ trợ QoS 2, topic wildcard cho tag, Sparkplug B hay chứng chỉ client (mTLS).
+Tài liệu cấu hình và thử nghiệm MQTT trong FineDesign. Server đăng ký (subscribe) topic của các tag đang được xem, nhận giá trị khi broker đẩy về, và ghi bằng cách publish. Không hỗ trợ QoS 2, topic wildcard cho tag, Sparkplug B hay chứng chỉ client (mTLS).
 
 ## Luồng sử dụng
 

@@ -43,8 +43,8 @@ export class OpcUaSimulatorService implements OnModuleInit, OnModuleDestroy {
       securityPolicies: [SecurityPolicy.None],
       buildInfo: {
         productName: 'FINE OPC UA Simulator',
-        productUri: 'urn:fine-designer:opcua-simulator',
-        manufacturerName: 'FINE Designer',
+        productUri: 'urn:fine-design:opcua-simulator',
+        manufacturerName: 'FineDesign',
         softwareVersion: '0.1.0',
         buildNumber: '1',
         buildDate: new Date(),

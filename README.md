@@ -1,4 +1,4 @@
-# FINE Designer
+# FineDesign
 
 Ứng dụng Web SCADA/HMI để thiết kế màn hình, kết nối dữ liệu công nghiệp và vận hành dự án đã xuất bản. Tài liệu này đối chiếu với source trong workspace ngày 23/10/2026; không phải cam kết rằng mọi tính năng đã được kiểm thử trên môi trường triển khai.
 

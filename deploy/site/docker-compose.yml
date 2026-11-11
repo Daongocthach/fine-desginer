@@ -1,10 +1,10 @@
-# FINE Designer — bản cài tại một nhà máy (site).
+# FineDesign — bản cài tại một nhà máy (site).
 #
 # Mọi image được nạp sẵn từ gói offline (docker load), compose không build và không pull.
 # Cấu hình nằm trong .env cạnh file này (install.sh tạo từ .env.example).
 # Chỉ container "web" mở cổng ra mạng; PostgreSQL chỉ nằm trong mạng nội bộ của Docker.
 
-name: fine-designer
+name: fine-design
 
 x-logging: &logging
   driver: json-file
@@ -18,21 +18,21 @@ services:
     pull_policy: never
     restart: unless-stopped
     environment:
-      POSTGRES_DB: fine_designer
+      POSTGRES_DB: fine_design
       POSTGRES_USER: fine
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD chưa đặt trong .env}
       TZ: ${TZ:-Asia/Ho_Chi_Minh}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fine -d fine_designer"]
+      test: ["CMD-SHELL", "pg_isready -U fine -d fine_design"]
       interval: 5s
       timeout: 5s
       retries: 20
     logging: *logging
 
   server:
-    image: fine-designer/server:${FINE_VERSION:?FINE_VERSION chưa đặt trong .env}
+    image: fine-design/server:${FINE_VERSION:?FINE_VERSION chưa đặt trong .env}
     pull_policy: never
     restart: unless-stopped
     depends_on:
@@ -46,7 +46,7 @@ services:
       NODE_ENV: production
       PORT: 3000
       TZ: ${TZ:-Asia/Ho_Chi_Minh}
-      DATABASE_URL: postgresql://fine:${POSTGRES_PASSWORD}@postgres:5432/fine_designer
+      DATABASE_URL: postgresql://fine:${POSTGRES_PASSWORD}@postgres:5432/fine_design
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET chưa đặt trong .env}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
       REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
@@ -88,7 +88,7 @@ services:
     logging: *logging
 
   web:
-    image: fine-designer/web:${FINE_VERSION}
+    image: fine-design/web:${FINE_VERSION}
     pull_policy: never
     restart: unless-stopped
     depends_on:
@@ -110,7 +110,7 @@ services:
     logging: *logging
 
   ai-router:
-    image: fine-designer/ai-router:${FINE_VERSION}
+    image: fine-design/ai-router:${FINE_VERSION}
     pull_policy: never
     restart: unless-stopped
     profiles: ["ai"]

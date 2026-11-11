@@ -13,6 +13,7 @@ import type { ProjectLanguage } from '@/features/projects/types'
 import { useScriptHost, useScriptWidgetProps } from '@/features/project-code/script-host/script-host.context'
 import { splitWidgetProps } from '@/features/project-code/script-host/script-widgets'
 import { useWidgetEvents } from '../hooks/useWidgetEvents'
+import { usePendingKeyCommit } from '../hooks/usePendingKeyCommit'
 import { useWidgetPress } from '../hooks/useWidgetPress'
 import { actionTypeOf, eventOptionsOf, withMigratedScript } from '../utils/event-actions.utils'
 import { TriangleAlert } from 'lucide-react'
@@ -121,7 +122,9 @@ function WidgetRendererComponent({
     onClosePopup,
     onWriteTag,
   })
-  const { PRESS, RELEASE, WHILE_PRESSED } = events.chains
+  const { PRESS, RELEASE, WHILE_PRESSED, KEY } = events.chains
+  const keyEnabled = Boolean(runtime && KEY.length)
+  const pendingKey = usePendingKeyCommit()
   const press = useWidgetPress({
     enabled: Boolean(runtime && !boundDisabled && (PRESS.length || RELEASE.length || WHILE_PRESSED.length)),
     repeat: WHILE_PRESSED.length > 0,
@@ -179,6 +182,8 @@ function WidgetRendererComponent({
           )
         }
       : undefined
+  // Every commit goes through here, so a KEY press can wait for the write it caused.
+  const trackedValueChange = onValueChange ? pendingKey.track(onValueChange) : undefined
   // CLICK chain: runnable actions only (a write of the tag the control writes itself is skipped).
   const clickRunnable = events.chains.CLICK.some((action) => {
     const type = actionTypeOf(action)
@@ -235,7 +240,7 @@ function WidgetRendererComponent({
           onLocaleChange,
           onNavigate: componentOnNavigate,
           onClosePopup,
-          onValueChange,
+          onValueChange: trackedValueChange,
           writePending: onValueChange ? write.writing : undefined,
           onPartClick: partClickEnabled ? dispatchPartClick : undefined,
         })
@@ -273,6 +278,14 @@ function WidgetRendererComponent({
       'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hmi-accent',
     blinkPeriod !== undefined && 'hmi-blink',
   )
+  // Frame keydown: KEY chains (any key pressed inside the frame, child inputs included), then the
+  // Enter/Space click of a focused frame. The input's own commit ran first (child handlers run before this).
+  const handleFrameKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (keyEnabled) events.dispatchKey(event.key, pendingKey.take())
+    if (!actionEnabled || event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+    event.preventDefault()
+    executeClickAction()
+  }
   const frame = createElement(
     'div',
     {
@@ -284,13 +297,9 @@ function WidgetRendererComponent({
       onClickCapture: actionEnabled ? executeClickAction : undefined,
       // PRESS / RELEASE / WHILE_PRESSED; CLICK still fires (no preventDefault).
       onPointerDown: press?.onPointerDown,
-      onKeyDown: actionEnabled
-        ? (event: KeyboardEvent<HTMLDivElement>) => {
-            if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
-            event.preventDefault()
-            executeClickAction()
-          }
-        : undefined,
+      // Capture: forget a commit left over from an earlier event, before the child's commit of this key.
+      onKeyDownCapture: keyEnabled ? pendingKey.clear : undefined,
+      onKeyDown: keyEnabled || actionEnabled ? handleFrameKeyDown : undefined,
       style: {
         background: typeof config.background === 'string' ? config.background : undefined,
         borderColor: typeof config.borderColor === 'string' ? config.borderColor : undefined,

@@ -3,7 +3,7 @@ import { cn } from '@/utils/cn'
 import type { RestFunction } from '../types/rest-api.types'
 import { RestMethodBadge } from './RestMethodBadge'
 
-/** Saved requests as rows: method, name and the description. Shared by the sidebar and the client dialog. */
+/** Saved requests as rows: method chip and name. Shared by the sidebar and the client dialog. */
 export function RestApiFunctionList({
   items,
   selectedId,
@@ -16,7 +16,7 @@ export function RestApiFunctionList({
   className?: string
 }) {
   return (
-    <ul className={cn('space-y-1', className)}>
+    <ul className={cn('space-y-0.5', className)}>
       {items.map((item) => {
         const selected = item.id === selectedId
         return (
@@ -26,15 +26,15 @@ export function RestApiFunctionList({
               variant="ghost"
               aria-current={selected ? 'true' : undefined}
               onClick={() => onSelect(item)}
-              className={cn('h-auto w-full justify-start gap-2 px-2 py-1.5 text-left', selected && 'bg-accent')}
+              className={cn(
+                'relative h-auto w-full items-start justify-start gap-2.5 rounded-md px-2.5 py-2 text-left font-normal text-foreground',
+                selected
+                  ? 'bg-muted before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary'
+                  : 'hover:bg-accent/60',
+              )}
             >
-              <RestMethodBadge method={item.method} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-medium">{item.name}</span>
-                {item.description && (
-                  <span className="block truncate text-2xs font-normal text-muted-foreground">{item.description}</span>
-                )}
-              </span>
+              <RestMethodBadge method={item.method} className="mt-px" />
+              <span className="min-w-0 flex-1 truncate text-xs font-medium">{item.name}</span>
             </Button>
           </li>
         )

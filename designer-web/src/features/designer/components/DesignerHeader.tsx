@@ -18,7 +18,7 @@ import {
   Upload,
   Users,
 } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -120,7 +120,6 @@ export function DesignerHeader({
   const contextSimulatorStatus = useSimulatorStatus()
   const simulatorStatus = simulatorStatusProp ?? contextSimulatorStatus
   const currentLang = SUPPORTED_LANGUAGES.find((l) => i18n.language?.startsWith(l.code)) || SUPPORTED_LANGUAGES[0]
-  const navigate = useNavigate()
   const resolvedTheme = useThemeStore(selectResolvedTheme)
   const toggleTheme = useThemeStore((state) => state.toggleTheme)
   const user = useAuthStore(selectCurrentUser)
@@ -528,8 +527,14 @@ export function DesignerHeader({
               disabled={!screenId}
               onClick={() => {
                 if (!screenId) return
+                // Open the tab inside the click so the browser does not block it; its address is set after the save.
+                const previewTab = window.open('about:blank', '_blank')
                 // Preview shows the saved design, so pending edits are saved first.
-                void Promise.resolve(onBeforePreview?.()).finally(() => navigate(paths.preview(screenId)))
+                void Promise.resolve(onBeforePreview?.()).finally(() => {
+                  const url = new URL(paths.preview(screenId), window.location.origin).toString()
+                  if (previewTab) previewTab.location.href = url
+                  else window.open(url, '_blank')
+                })
               }}
               className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer"
             >

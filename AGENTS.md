@@ -1,6 +1,6 @@
-# AGENTS.md — FINE Designer
+# AGENTS.md — FineDesign
 
-Hướng dẫn chung cho AI coding agents làm việc trong workspace `fine-designer`.
+Hướng dẫn chung cho AI coding agents làm việc trong workspace `fine-design`.
 
 Các thư mục chính có hướng dẫn riêng:
 
@@ -15,7 +15,7 @@ Khi làm trong một thư mục con, áp dụng cả file này và `AGENTS.md` g
 
 ## Tổng quan kiến trúc
 
-FINE Designer là ứng dụng Web SCADA/HMI gồm:
+FineDesign là ứng dụng Web SCADA/HMI gồm:
 
 - `designer-web/`: React + TypeScript + Vite + Tailwind CSS + shadcn/ui.
 - `designer-server/`: NestJS + Prisma.

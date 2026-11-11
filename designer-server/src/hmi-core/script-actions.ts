@@ -22,6 +22,8 @@ export const WIDGET_EVENTS = [
   'RELEASE',
   // Repeats every config.intervalMs while the widget is held.
   'WHILE_PRESSED',
+  // A key was pressed while the widget has focus (keydown inside its frame); config.key names it.
+  'KEY',
 ] as const;
 export const SCREEN_EVENTS = [
   'SCREEN_OPEN',

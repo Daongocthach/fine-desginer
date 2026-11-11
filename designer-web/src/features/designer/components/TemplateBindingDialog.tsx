@@ -135,9 +135,8 @@ function TemplateBindingForm({
         {t('designer.templateBinding.matched', { matched, total: slots.length })}
       </p>
 
-      <div className="scrollbar-visible min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-card">
-        <Table wrapperClassName="overflow-visible" className="table-fixed text-xs">
-          <TableHeader className="sticky top-0 z-10 bg-primary/10 backdrop-blur">
+      <Table className="table-fixed text-xs">
+          <TableHeader className="sticky top-0 z-10 bg-card [&_tr]:bg-primary/10">
             <TableRow className="hover:bg-transparent">
               <TableHead className={cn(SLOT_HEAD_CLASS, 'w-[38%]')}>{t('designer.templateBinding.slot')}</TableHead>
               <TableHead className={SLOT_HEAD_CLASS}>{t('designer.templateBinding.tag')}</TableHead>
@@ -181,7 +180,6 @@ function TemplateBindingForm({
             })}
           </TableBody>
         </Table>
-      </div>
 
       <DialogFooter className="gap-2 sm:justify-between">
         <Button type="button" variant="ghost" onClick={() => onConfirm(null)}>

@@ -1,6 +1,6 @@
 import { version } from '../../package.json'
 
-export const APP_NAME = 'FINE Designer'
+export const APP_NAME = 'FineDesign'
 
 /** Version of this frontend build, from package.json. */
 export const APP_VERSION = version

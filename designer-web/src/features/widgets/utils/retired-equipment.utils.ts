@@ -137,7 +137,7 @@ export function migrateRetiredEquipment<T extends ConvertibleWidget>(widget: T):
   return result
 }
 
-/** Symbols drawn for FINE Designer; every other `symbol` comes from the retired third-party library. */
+/** Symbols drawn for FineDesign; every other `symbol` comes from the retired third-party library. */
 const TEMPLATE_SYMBOLS = new Set([
   'template-motor-pump',
   'template-motor',

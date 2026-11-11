@@ -174,6 +174,7 @@ export class StartupScriptsService
 
   private host(projectId: string, record: StartupRun): StartupScriptHost {
     const read = async (tagId: string) => {
+      await this.writer.assertServerTag(projectId, tagId);
       const response = await this.values.read(projectId, {
         tagIds: [tagId],
         mode: 'live',

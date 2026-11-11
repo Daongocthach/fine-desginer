@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Product code of SC Set 1/2/3 (project SCADA_SYSTEM):
+ * Product code of SC Set 1/2/3/4 (project SCADA_SYSTEM):
  *  - uploads scripts/scada-system/sandcore-products.js as the project script "sandcore-products.js"
  *    (options from running_products; first code is the default; N/A when the API has no code);
- *  - sets the widgets sET1..3ProductCode to the N/A default so the dropdown never shows "auto".
+ *  - sets the widgets sET1..4ProductCode to the N/A default so the dropdown never shows "auto".
+ *  - clears flipY on the SELECT widgets (a flipped widget draws its text upside down).
  *
  * Node >= 22. HTTP only, idempotent. Run: node scripts/scada-system/sc-set-product-code.mjs
  */
@@ -24,6 +25,7 @@ const SCREENS = [
   { name: 'SC Set 1', id: '8f2c5ca2-a5b6-43a4-81ea-1b60ff171558', widget: 'sET1ProductCode' },
   { name: 'SC Set 2', id: '9d955ee7-0b1c-47d4-974d-824028917645', widget: 'sET2ProductCode' },
   { name: 'SC Set 3', id: 'd897a860-5f18-492f-8939-670bf8908bfc', widget: 'sET3ProductCode' },
+  { name: 'SC Set 4', id: 'a7032c45-89b1-487b-b8a8-39f6081ebee1', widget: 'sET4ProductCode' },
 ];
 
 async function login() {
@@ -61,10 +63,13 @@ async function setDefault(api, s) {
   const target = before.find(w => w.name === s.widget);
   assert(target, `${s.name}: missing widget ${s.widget}`);
   const options = [{ label: FALLBACK, value: FALLBACK }];
-  if (target.config?.value === FALLBACK && JSON.stringify(target.config?.options) === JSON.stringify(options))
+  if (target.config?.value === FALLBACK && JSON.stringify(target.config?.options) === JSON.stringify(options) && !('flipY' in (target.config ?? {})))
     return { screen: s.name, status: 'unchanged' };
-  const list = before.map(w => w.id === target.id
-    ? { ...w, config: { ...(w.config ?? {}), value: FALLBACK, options } } : w);
+  const list = before.map(w => {
+    if (w.id !== target.id) return w;
+    const { flipY, ...config } = w.config ?? {};
+    return { ...w, config: { ...config, value: FALLBACK, options } };
+  });
   await api('PUT', `/screens/${s.id}/design`, { expectedVersion: screen.designVersion, widgets: list.map(toDesignWidget) });
   const after = (await api('GET', `/widgets?screenId=${s.id}`)).items ?? (await api('GET', `/widgets?screenId=${s.id}`));
   const saved = after.find(w => w.name === s.widget);

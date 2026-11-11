@@ -13,6 +13,8 @@ export const screenSchema = z.object({
   theme: z.enum(['light', 'dark']).optional(),
   /** Root (startup) screen; the server keeps one per project. */
   isStartup: z.boolean(),
+  /** Popup screen: opened by OPEN_POPUP actions, never a navigation target. Fixed at creation. */
+  isPopup: z.boolean().optional(),
 })
 
 export type ScreenFormValues = z.input<typeof screenSchema>

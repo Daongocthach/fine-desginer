@@ -29,7 +29,7 @@ export function ProjectResolutionTable({
           const preset = PROJECT_RESOLUTION_PRESETS.find((item) => item.noteKey === value)
           if (preset) onSelect(preset.width, preset.height)
         }}
-        className="gap-0 overflow-hidden rounded-lg border border-border"
+        className="gap-0"
       >
         <Table>
           <TableBody>

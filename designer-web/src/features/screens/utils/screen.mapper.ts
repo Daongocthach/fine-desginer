@@ -21,6 +21,7 @@ export function toScreenFormValues(
     description: screen?.description || '',
     background: screen?.background || DEFAULT_SCREEN_BACKGROUND,
     isStartup: screen?.isStartup ?? false,
+    isPopup: screen?.type === 'POPUP',
   }
 }
 
@@ -37,7 +38,7 @@ export function toScreenPayload(values: ScreenFormValues, projectId: string, scr
     name: values.name,
     description: values.description || undefined,
     background: values.background || DEFAULT_SCREEN_BACKGROUND,
-    type: 'PAGE',
+    type: values.isPopup ? 'POPUP' : 'PAGE',
     width: values.width,
     height: values.height,
     isStartup: Boolean(screen?.isStartup) || values.isStartup,

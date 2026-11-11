@@ -15,7 +15,9 @@ import { parseScriptExports } from '@/features/project-code/utils/script-exports
 import type { WidgetAction } from '@/features/widgets/types'
 import {
   ACTION_TYPES,
+  actionKeyName,
   actionTypeOf,
+  DEFAULT_KEY_NAME,
   DEFAULT_VALUE_CHANGE_DEBOUNCE_MS,
   eventOptionsOf,
   MIN_TIMER_INTERVAL_MS,
@@ -31,6 +33,7 @@ import {
 } from '../../utils/event-actions-editor.utils'
 import type { TagOption } from '../../utils/tag-picker.utils'
 import { RunScriptActionForm, TagListField, TargetSelect, WriteTagActionForm } from './ActionForms'
+import { KeyNameField } from './KeyNameField'
 import { PopupParamsForm } from './PopupParamsForm'
 import { NotifyActionForm, RepeatIntervalField, SetLanguageActionForm, type LanguageOption } from './ScadaActionForms'
 import type { DesignerWidget } from '@/features/widgets/types'
@@ -268,7 +271,10 @@ function EventChain({
                 <div className="flex items-center gap-1">
                   <GripVertical size={14} className="shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate text-xs font-medium">
-                    {index + 1}. {t(`scripts.actionTypes.${type}`, type)}
+                    {index + 1}.{' '}
+                    {event === 'KEY' &&
+                      `${t('scripts.actions.onKey', { key: actionKeyName(action) ?? DEFAULT_KEY_NAME })}: `}
+                    {t(`scripts.actionTypes.${type}`, type)}
                   </span>
                   <Button
                     type="button"
@@ -301,6 +307,9 @@ function EventChain({
                     <Trash2 size={13} />
                   </Button>
                 </div>
+                {event === 'KEY' && (
+                  <KeyNameField action={action} disabled={disabled} onChange={(next) => replace(index, next)} />
+                )}
                 {type === 'NAVIGATE_SCREEN' && (
                   <TargetSelect
                     label={t('designer.actionsPanel.targetView')}

@@ -31,6 +31,7 @@ export {
 export { cancelProjectImport, commitProjectImport, inspectProjectImport } from './project-import.service'
 export {
   activateProjectRelease,
+  deleteProjectRelease,
   downloadProjectRelease,
   getProjectRelease,
   listProjectReleases,

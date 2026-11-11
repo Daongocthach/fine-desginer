@@ -181,9 +181,9 @@ export function BulkBindingDialog({ open, onOpenChange, projectId }: BulkBinding
           </p>
         )}
         {pairs.length > 0 && (
-          <div className="scrollbar-visible max-h-64 overflow-auto rounded-lg border border-border bg-card">
-            <Table wrapperClassName="overflow-visible" className="text-xs">
-              <TableHeader className="sticky top-0 bg-primary/10">
+          <div className="space-y-1.5">
+            <Table wrapperClassName="max-h-64" className="text-xs">
+              <TableHeader className="sticky top-0 bg-card [&_tr]:bg-primary/10">
                 <TableRow className="hover:bg-transparent">
                   <TableHead className={PREVIEW_HEAD_CLASS}>#</TableHead>
                   <TableHead className={PREVIEW_HEAD_CLASS}>{t('designer.bulkBinding.widget')}</TableHead>
@@ -207,7 +207,7 @@ export function BulkBindingDialog({ open, onOpenChange, projectId }: BulkBinding
               </TableBody>
             </Table>
             {pairs.length > PREVIEW_ROWS && (
-              <p className="px-3 py-1.5 text-2xs text-muted-foreground">
+              <p className="px-1 text-2xs text-muted-foreground">
                 {t('designer.bulkBinding.more', { count: pairs.length - PREVIEW_ROWS })}
               </p>
             )}

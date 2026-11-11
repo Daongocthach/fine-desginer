@@ -1,4 +1,4 @@
-# start.ps1 - Khoi dong FINE Designer va mo trinh duyet tren Windows
+# start.ps1 - Khoi dong FineDesign va mo trinh duyet tren Windows
 # Tuong thich PowerShell 5.1 tro len. Chi dung ky tu ASCII.
 
 . (Join-Path $PSScriptRoot "common.ps1")
@@ -10,7 +10,7 @@ if (-not (Test-Path -LiteralPath $envFile)) {
     Die "Khong tim thay ban cai tai $FINE_HOME. Vui long chay CAI-DAT.bat truoc."
 }
 
-Log "Khoi dong FINE Designer..."
+Log "Khoi dong FineDesign..."
 Invoke-Dc up -d
 
 if (-not (Wait-Healthy "server" 240)) {

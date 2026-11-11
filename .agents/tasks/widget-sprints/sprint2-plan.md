@@ -6,13 +6,13 @@ Thực thi: 5 FEAT tuần tự (artifact ở `.agents/tasks/widget-sprints/task-
 
 ## 0. Quy tắc (nhắc lại từ plan.md §0, bắt buộc)
 
-- Làm ở `/Users/finepro/Workspace/fine-designer` (không worktree). Không `git add/commit/push/stash/checkout/restore/reset`. Không đọc `.env`. Không `prisma migrate/deploy`, seed, reset DB.
+- Làm ở `/Users/finepro/Workspace/fine-design` (không worktree). Không `git add/commit/push/stash/checkout/restore/reset`. Không đọc `.env`. Không `prisma migrate/deploy`, seed, reset DB.
 - Không sửa `dist/`, `node_modules/`, Prisma Client. `designer-web/tsconfig.tsbuildinfo` sẽ bị `npm run build` ghi lại: không sửa tay, không revert, nêu trong báo cáo là "không đưa vào commit".
 - Prettier chỉ chạy trên file mình sửa: FE `npx prettier --write <file>`, BE `pnpm exec prettier --write <file>`. Không chạy `npm run format`, `pnpm lint`, `pnpm format`. Không đụng `designer-server/src/modules/screens/screens.service.ts` trong Sprint 2 (tránh thêm churn; reflow cũ của Sprint 1 để nguyên và nêu trong báo cáo).
 - Mọi chuỗi UI mới qua `t()` và có key ở cả `designer-web/src/i18n/locales/vi.ts`, `en.ts`, `zh.ts`. UI dùng shadcn/ui (`designer-web/src/common/components/ui/`: `Button`, `AlertDialog`, `Select`, `Input`, `Switch`, `Checkbox`…) và Tailwind token.
 - Lệnh kiểm tra:
-  - FE: `cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run <đường dẫn> && npm run validate && npm test` (`npm run build` ở bước tích hợp). `format:check` hiện đã fail ở 2 file không thuộc sprint (`DesignerWorkspace.tsx`, `widget-styles.test.tsx`): không sửa, ghi nhận; mọi file Sprint 2 phải sạch prettier.
-  - BE: `cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- <pattern> && pnpm build && pnpm exec eslint <file đã sửa>`; `pnpm test` đầy đủ ở bước tích hợp; `pnpm test:e2e` không chạy (chưa xác nhận DB local).
+  - FE: `cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run <đường dẫn> && npm run validate && npm test` (`npm run build` ở bước tích hợp). `format:check` hiện đã fail ở 2 file không thuộc sprint (`DesignerWorkspace.tsx`, `widget-styles.test.tsx`): không sửa, ghi nhận; mọi file Sprint 2 phải sạch prettier.
+  - BE: `cd /Users/finepro/Workspace/fine-design/designer-server && pnpm test -- <pattern> && pnpm build && pnpm exec eslint <file đã sửa>`; `pnpm test` đầy đủ ở bước tích hợp; `pnpm test:e2e` không chạy (chưa xác nhận DB local).
 - Xong task nào thì đặt `done: true` cho id đó trong `checklist.json`.
 
 ## 1. Khảo sát: hiện trạng đã xác nhận
@@ -94,7 +94,7 @@ Binding cũ trên property không còn trong danh sách vẫn được giữ và
 - [ ] 6. i18n `widgets.states.alarm` (vi "Báo động", en "Alarm", zh "报警"). Test mới `widgets/components/widget-bound-values.test.tsx` (render qua `WidgetRenderer` với `values`) + cập nhật/bổ sung `designer/utils/binding.utils.test.ts` (tạo nếu chưa có).
   Files: `designer-web/src/features/widgets/utils/widget-values.utils.ts`, `widget-values.utils.test.ts`, `widgets/components/IndustrialWidgets.tsx`, `IndicatorWidget.tsx`, `GaugeWidget.tsx`, `DashboardWidgets.tsx`, `ControlWidgets.tsx`, `widget-bound-values.test.tsx` (mới), `designer/utils/binding.utils.ts`, `binding.utils.test.ts`, `i18n/locales/{vi,en,zh}.ts`.
   Acceptance: MOTOR bind `state`=1 → màu running, `0` → stopped, `'stopped'` → stopped; bind `alarm`=true → màu alarm + nhãn "Báo động"; VALVE `'open'` → active; CIRCUIT_BREAKER `'closed'` → active; CONVEYOR có `running` trong bindable; TANK min 0 max 200 value 50 → 25% + label hiển thị + bind `color` đổi màu fill; PIPE `flowing`=`'0'` → không chảy, `1` → chảy; LED bind `color` → chấm có màu đó; LINEAR_GAUGE `trackColor` áp vào track; TOGGLE bind `value`=1 → textOn; SLIDER bind 70 → range value 70 + label; CHECKBOX bind 1 → checked; BUTTON bind `text` → nhãn đổi, bind `disabled`=1 → disabled; mọi property trong bảng E12 có ít nhất một renderer đọc (test duyệt bảng).
-  Verify: `cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets src/features/designer/utils && npm run validate && npm test`.
+  Verify: `cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/widgets src/features/designer/utils && npm run validate && npm test`.
 
 ### FEAT-002 — S2-07: server kiểm quyền + giới hạn ghi runtime (#3, #4). Độc lập với FE.
 
@@ -104,7 +104,7 @@ Binding cũ trên property không còn trong danh sách vẫn được giữ và
 - [ ] 4. Spec: `write-limits.spec.ts` (mới), bổ sung `runtime-access.service.spec.ts`, và `runtime-tag-values.controller.spec.ts` (mới, mock `TagValuesService`, `TagWriteService`, `RuntimeAccessService`).
   Files: `designer-server/src/modules/runtime/write-limits.ts`, `write-limits.spec.ts`, `runtime-access.service.ts`, `runtime-access.service.spec.ts`, `designer-server/src/modules/datasources/runtime-tag-values.controller.ts`, `runtime-tag-values.controller.spec.ts`.
   Acceptance: NUMERIC_INPUT TWO_WAY min 0 max 100 → ghi 150 bị 400, 50 qua; binding scale 10 + max 100 → giới hạn tag 10; 2 widget ghi cùng tag, 1 không khai báo → không giới hạn; action increment `config.max` 10 → 11 bị 400; bool/string không kiểm; viewer `canWrite=false` → 403; tag ngoài `writableTagIds` → 403; SWITCH binding TWO_WAY → tag thuộc `writableTagIds`, chỉ READ → không; RADIO_GROUP/CHECKBOX_GROUP có binding ghi vẫn được đếm; viewer unrestricted vẫn bị kiểm giới hạn. Tag `access=READ` → 403 đã có ở `tag-write.service.spec.ts` (chạy lại, không sửa). DTO/Swagger không đổi.
-  Verify: `cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test -- runtime write-limits runtime-tag-values tag-write && pnpm build && pnpm exec eslint src/modules/runtime/write-limits.ts src/modules/runtime/runtime-access.service.ts src/modules/datasources/runtime-tag-values.controller.ts`.
+  Verify: `cd /Users/finepro/Workspace/fine-design/designer-server && pnpm test -- runtime write-limits runtime-tag-values tag-write && pnpm build && pnpm exec eslint src/modules/runtime/write-limits.ts src/modules/runtime/runtime-access.service.ts src/modules/datasources/runtime-tag-values.controller.ts`.
 
 ### FEAT-003 — S2-03 + S2-04: hạ tầng ghi + an toàn ghi (#3, #4). Sau FEAT-001.
 
@@ -119,7 +119,7 @@ Binding cũ trên property không còn trong danh sách vẫn được giữ và
 - [ ] 9. i18n: `widgets.write.{confirmTitle, confirmDefault, confirm, cancel, pending}`, `designer.inspector.fields.{requireConfirm, confirmMessage, step}`, `designer.actionsPanel.{writeMin, writeMax, writeConfirm, writeConfirmMessage}`.
   Files: `designer-web/src/features/widgets/types/widget-component.types.ts`, `widgets/utils/binding-write.utils.ts` (+test), `widgets/utils/widget-actions.utils.ts` (+test), `widgets/hooks/useWidgetWrite.ts`, `widgets/hooks/useWidgetWriteGuard.ts`, `widgets/components/WidgetWriteGuardProvider.tsx` (+test), `widgets/components/WidgetRenderer.tsx` (+`WidgetRenderer.test.tsx`), `widgets/components/RuntimeWidgetCanvas.tsx`, `screens/components/RuntimePopupDialog.tsx`, `runtime/hooks/useRuntimeData.ts` (+test), `tags/hooks/useTagWriter.ts` (+test), `runtime/components/RuntimeShell.tsx`, `pages/PreviewPage.tsx`, `designer/components/inspector/WidgetDesignPanel.tsx`, `designer/components/WidgetPropertyPanel.tsx`, `designer/components/WidgetActionsPanel.tsx`, `i18n/locales/{vi,en,zh}.ts`.
   Acceptance: `toTagWriteValue` scale 10 + offset 2: UI 52 → 5; tag number + UI true → 1; tag bool + UI 0 → false; rules → `undefined`; hook writer resolve `false` khi service lỗi và vẫn toast, `onOutdated` khi 409 `RELEASE_OUTDATED`; `confirm:true` → AlertDialog, Huỷ → không gọi `onWriteTag`, Đồng ý → gọi đúng 1 lần; action increment max 10 tại 10 → không ghi, `confirm` trên action → hỏi; ghi lỗi → giá trị hiển thị về giá trị tag; ghi thành công → giữ giá trị mới tới khi snapshot đổi; popup screen ở runtime nhận `onWriteTag`; test WRITE_TAG/disabled cũ trong `WidgetRenderer.test.tsx` vẫn pass.
-  Verify: `cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets src/features/runtime src/features/tags src/features/designer && npm run validate && npm test`.
+  Verify: `cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/widgets src/features/runtime src/features/tags src/features/designer && npm run validate && npm test`.
 
 ### FEAT-004 — S2-05a + S2-05b + S2-06: control ghi tag + a11y + inspector cảnh báo (#3, #4, B4). Sau FEAT-003.
 
@@ -129,7 +129,7 @@ Binding cũ trên property không còn trong danh sách vẫn được giữ và
 - [ ] 4. S2-06: `DataBindingPanel.tsx` (menu chế độ) và `inspector/InlineTagBinding.tsx`: disable WRITE/TWO_WAY khi property ≠ `value` hoặc type ∉ `WRITABLE_CONTROL_TYPES` hoặc tag `access` không phải `WRITE`/`READ_WRITE`, kèm lý do (`designer.binding.writeNotSupported`, `designer.binding.tagReadOnly`); binding ghi có `rules`/`format` → hint `designer.binding.writeWithRules`. Binding đã lưu không bị đổi tự động.
   Files: `designer-web/src/features/widgets/components/ControlWidgets.tsx`, `ButtonWidget.tsx`, `widgets/constants/runtime-controls.constants.ts` (mới), `widgets/components/runtime-controls.test.tsx` (mới), `designer/components/inspector/WidgetDesignPanel.tsx`, `designer/components/DataBindingPanel.tsx` (+`DataBindingPanel.test.tsx`), `designer/components/inspector/InlineTagBinding.tsx`, `i18n/locales/{vi,en,zh}.ts`.
   Acceptance: SWITCH TWO_WAY tag bool false → click gọi `onWriteTag(tagId, true)`; tag số 0 → ghi 1; Space trên switch → ghi; RADIO_GROUP chọn "manual" → ghi `'manual'`; SELECT runtime chọn bằng bàn phím → ghi; binding READ → click không ghi; `runtime=false` → không ghi, không có role tương tác mới; NUMERIC_INPUT 150 khi max 100 + Enter → không ghi + alert; 42 + Enter → ghi 42; Esc → không ghi; SLIDER nhiều `change` rồi `pointerup` → ghi đúng 1 lần; ROCKER + tại max → không vượt max; momentary pointerdown ghi true, pointerup ghi false, unmount khi đang nhấn ghi false; control runtime có `RUNTIME_HIT_TARGET_CLASS`; TEXT `text` → WRITE/TWO_WAY disabled; SWITCH `value` + tag READ_WRITE → chọn được; tag READ → disabled.
-  Verify: `cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/components/runtime-controls.test.tsx src/features/designer/components/DataBindingPanel.test.tsx && npm run validate && npm test`.
+  Verify: `cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/widgets/components/runtime-controls.test.tsx src/features/designer/components/DataBindingPanel.test.tsx && npm run validate && npm test`.
 
 ### FEAT-005 — S2-08 + follow-up Sprint 1: chất lượng dữ liệu từng widget (#5). Sau FEAT-003.
 
@@ -142,12 +142,12 @@ Binding cũ trên property không còn trong danh sách vẫn được giữ và
 - [ ] 7. Test `RuntimeShell.test.tsx` (mới; mock `../hooks/useRuntimeData`, `../hooks/useRuntimeSession` nếu cần, `@/features/tags/hooks`): `RuntimeLiveStatus` chỉ mount khi project `RUNNING` + có publication, nhận `error`/`partialErrors`; canvas nhận writer; stale → widget có `data-quality="stale"`.
   Files: `designer-web/src/features/widgets/constants/live-data.constants.ts` (mới), `widgets/components/LiveDataStatusBadge.tsx`, `widgets/utils/binding-values.utils.ts` (+test), `widgets/hooks/useLiveDataStale.ts` (mới), `widgets/components/WidgetRenderer.tsx` (+test), `runtime/components/RuntimeLiveStatus.tsx` (+test), `runtime/components/RuntimeShell.tsx`, `runtime/components/RuntimeShell.test.tsx` (mới), `pages/PreviewPage.tsx`, `designer/components/WidgetOperationPanel.tsx` (+test), `i18n/locales/{vi,en,zh}.ts`.
   Acceptance: snapshot quality `Bad` → `data-quality="bad"` + sr-only + `title`; tag thiếu → `noValue`; value null → `noValue`; stale context true → `stale`; widget không bind → không wrapper; `runtime=false` → không đánh dấu; badge gọi `onStaleChange(true)` sau > 5 s (fake timers) và `false` khi có dữ liệu mới; widget còn `allowedRoleIds` cũ khi project không có role → nút xoá hiện và xoá được; roles query lỗi → hiện lỗi, không hiện "chưa có vai trò"; RuntimeShell test pass.
-  Verify: `cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets src/features/runtime src/features/designer/components/WidgetOperationPanel.test.tsx && npm run validate && npm test`.
+  Verify: `cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/widgets src/features/runtime src/features/designer/components/WidgetOperationPanel.test.tsx && npm run validate && npm test`.
 
 ### S2-09 — Kiểm tra tích hợp (vòng fixer, lần 1)
 
-- FE: `cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test && npm run build`.
-- BE: `cd /Users/finepro/Workspace/fine-designer/designer-server && pnpm test && pnpm build`.
+- FE: `cd /Users/finepro/Workspace/fine-design/designer-web && npm run validate && npm test && npm run build`.
+- BE: `cd /Users/finepro/Workspace/fine-design/designer-server && pnpm test && pnpm build`.
 - Ghi kết quả vào `.agents/tasks/widget-sprints/sprint2-verification.md`; `checklist.json` S2-01..S2-09 `done: true`.
 - Chưa kiểm được (ghi rõ): ghi PLC thật (cần `opcua-simulator/` + DB đã xác nhận), `pnpm test:e2e`, kiểm tra trình duyệt/touch thật.
 

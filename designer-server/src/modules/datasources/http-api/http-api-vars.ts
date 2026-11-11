@@ -48,19 +48,33 @@ export function IsHttpApiVars(options?: ValidationOptions) {
     });
 }
 
+/** Only enabled rows with a key are sent, so only they need values. */
+function isActiveField(field: { key: string; enabled?: boolean }): boolean {
+  return field.enabled !== false && field.key.trim() !== '';
+}
+
+function activeFormFields<T extends { key: string; enabled?: boolean }>(
+  fields: T[] | undefined,
+): T[] {
+  return (fields ?? []).filter(isActiveField);
+}
+
 /** Names of the `{{name}}` placeholders of a config, in order of appearance. */
 export function httpApiVarNames(config: {
   url: string;
   headers: Record<string, string>;
   body?: string | null;
-  formFields?: Pick<HttpApiFormField, 'key' | 'value'>[];
+  formFields?: Pick<HttpApiFormField, 'key' | 'value' | 'enabled'>[];
 }): string[] {
   const names = new Set<string>();
   const texts = [
     config.url,
     ...Object.values(config.headers),
     config.body ?? '',
-    ...(config.formFields ?? []).flatMap((field) => [field.key, field.value]),
+    ...activeFormFields(config.formFields).flatMap((field) => [
+      field.key,
+      field.value,
+    ]),
   ];
   for (const text of texts)
     for (const match of text.matchAll(VAR_PATTERN)) names.add(match[1]);
@@ -103,10 +117,14 @@ export function applyHttpApiVars<
     url,
     headers,
     body: config.body == null ? null : replace(config.body, false),
-    formFields: config.formFields?.map((field) => ({
-      ...field,
-      key: replace(field.key, false),
-      value: replace(field.value, false),
-    })),
+    formFields: config.formFields?.map((field) =>
+      isActiveField(field)
+        ? {
+            ...field,
+            key: replace(field.key, false),
+            value: replace(field.value, false),
+          }
+        : field,
+    ),
   };
 }

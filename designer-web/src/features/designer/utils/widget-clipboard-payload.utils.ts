@@ -11,7 +11,7 @@ export interface ClipboardTagRef {
  * clipboard), so they can be pasted into another screen, project or tab.
  */
 export interface WidgetClipboardPayload {
-  fineDesignerClipboard: 1
+  fineDesignClipboard: 1
   sourceScreenId?: string
   sourceProjectId?: string
   widgets: DesignerWidget[]
@@ -67,7 +67,7 @@ export function createClipboardPayload(
     if (tag) tags[id] = { name: tag.name, address: tag.address }
   }
   return {
-    fineDesignerClipboard: 1,
+    fineDesignClipboard: 1,
     sourceScreenId: source.screenId,
     sourceProjectId: source.projectId,
     widgets: widgets.map((widget) => structuredClone(widget)),
@@ -77,17 +77,17 @@ export function createClipboardPayload(
 
 /** Parses stored or pasted text; anything that is not a widget clipboard yields null. */
 export function parseClipboardPayload(text: string | null | undefined): WidgetClipboardPayload | null {
-  if (!text || !text.includes('fineDesignerClipboard')) return null
+  if (!text || !text.includes('fineDesignClipboard')) return null
   try {
     const value: unknown = JSON.parse(text)
-    if (!isRecord(value) || value.fineDesignerClipboard !== 1 || !Array.isArray(value.widgets)) return null
+    if (!isRecord(value) || value.fineDesignClipboard !== 1 || !Array.isArray(value.widgets)) return null
     const widgets = value.widgets.filter(
       (widget): widget is DesignerWidget =>
         isRecord(widget) && typeof widget.id === 'string' && typeof widget.type === 'string',
     )
     if (widgets.length === 0) return null
     return {
-      fineDesignerClipboard: 1,
+      fineDesignClipboard: 1,
       sourceScreenId: typeof value.sourceScreenId === 'string' ? value.sourceScreenId : undefined,
       sourceProjectId: typeof value.sourceProjectId === 'string' ? value.sourceProjectId : undefined,
       widgets: widgets.map((widget) => ({ ...widget, config: isRecord(widget.config) ? widget.config : {} })),

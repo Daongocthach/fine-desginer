@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phát hành Docker images của FINE Designer lên registry (mặc định ghcr.io/daongocthach).
+# Phát hành Docker images của FineDesign lên registry (mặc định ghcr.io/daongocthach).
 # Chạy ở máy Mac văn phòng từ gốc repo:
 #
 #   deploy/site/scripts/publish.sh [--registry ghcr.io/daongocthach] [--version 1.4.0] [--platform linux/amd64]
@@ -68,7 +68,7 @@ EOF
 
 # Kiểm tra quyền truy cập registry
 log "Kiểm tra quyền truy cập registry $REGISTRY..."
-inspect_out="$(docker buildx imagetools inspect "$REGISTRY/fine-designer-server:latest" 2>&1 || true)"
+inspect_out="$(docker buildx imagetools inspect "$REGISTRY/fine-design-server:latest" 2>&1 || true)"
 if echo "$inspect_out" | grep -Ei "failed to authorize|unauthorized|denied|403 forbidden|401 unauthorized" >/dev/null 2>&1; then
   warn "Chưa đăng nhập hoặc token không có quyền truy cập $REGISTRY."
   print_login_guide
@@ -90,7 +90,7 @@ git worktree add --detach "$TMP_WORKTREE" HEAD >/dev/null
 log "Phát hành version $VERSION ($PLATFORM) lên $REGISTRY..."
 
 for target in server web ai-router; do
-  image_name="fine-designer-$target"
+  image_name="fine-design-$target"
   log "Build và push image $target ($image_name)..."
   if ! docker buildx build --platform "$PLATFORM" \
     -f "$TMP_WORKTREE/deploy/site/Dockerfile" \
@@ -107,9 +107,9 @@ done
 
 log "========================================================================"
 log "Đã phát hành thành công phiên bản $VERSION lên $REGISTRY:"
-log "  - $REGISTRY/fine-designer-server:$VERSION"
-log "  - $REGISTRY/fine-designer-server:latest"
-log "  - $REGISTRY/fine-designer-web:$VERSION"
-log "  - $REGISTRY/fine-designer-web:latest"
-log "  - $REGISTRY/fine-designer-ai-router:$VERSION (+ latest)"
+log "  - $REGISTRY/fine-design-server:$VERSION"
+log "  - $REGISTRY/fine-design-server:latest"
+log "  - $REGISTRY/fine-design-web:$VERSION"
+log "  - $REGISTRY/fine-design-web:latest"
+log "  - $REGISTRY/fine-design-ai-router:$VERSION (+ latest)"
 log "========================================================================"

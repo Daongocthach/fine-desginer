@@ -1,7 +1,7 @@
-# uninstall.ps1 - Go cai dat FINE Designer tren Windows (Docker Desktop).
+# uninstall.ps1 - Go cai dat FineDesign tren Windows (Docker Desktop).
 # Tuong thich PowerShell 5.1 tro len. Chi dung ky tu ASCII.
 #
-# Xoa: container, volume (database, uploads, storage), image fine-designer, chung chi CA da cai,
+# Xoa: container, volume (database, uploads, storage), image fine-design, chung chi CA da cai,
 # shortcut Desktop va thu muc cai dat (FINE_HOME). Mac dinh sao luu truoc ra Desktop.
 # KHONG go Docker Desktop (co the dang dung cho viec khac); muon go thi go tay trong Settings > Apps.
 
@@ -14,7 +14,7 @@ $hasInstall = Test-Path -LiteralPath (Join-Path $FINE_HOME ".env")
 $hasDocker = [bool](Get-Command docker -ErrorAction SilentlyContinue)
 
 Write-Host ""
-Warn "Se GO CAI DAT FINE Designer tai $FINE_HOME"
+Warn "Se GO CAI DAT FineDesign tai $FINE_HOME"
 Warn "Toan bo du lieu (du an, tai khoan, database, file upload, release) se bi XOA."
 if (-not $Yes) {
     $ans = Read-Host "Go XOA de tiep tuc"
@@ -59,11 +59,11 @@ if ($hasDocker) {
     }
 }
 
-# 3. Image cua FINE Designer (postgres:17-alpine chi xoa neu khong con container nao dung)
+# 3. Image cua FineDesign (postgres:17-alpine chi xoa neu khong con container nao dung)
 if ($hasDocker) {
-    Log "Xoa Docker images cua FINE Designer..."
+    Log "Xoa Docker images cua FineDesign..."
     $images = & docker images --format "{{.Repository}}:{{.Tag}}" |
-        Where-Object { $_ -like "fine-designer/*" }
+        Where-Object { $_ -like "fine-design/*" }
     foreach ($img in $images) { & cmd.exe /c "docker image rm $img >nul 2>&1" }
     & cmd.exe /c "docker image rm postgres:17-alpine >nul 2>&1"
 }
@@ -77,21 +77,21 @@ if (Test-Path -LiteralPath $caCrt) {
     } catch {}
 }
 $certs = Get-ChildItem Cert:\CurrentUser\Root -ErrorAction SilentlyContinue |
-    Where-Object { ($thumb -and $_.Thumbprint -eq $thumb) -or $_.Subject -like "CN=FINE Designer CA*" }
+    Where-Object { ($thumb -and $_.Thumbprint -eq $thumb) -or $_.Subject -like "CN=FineDesign CA*" }
 foreach ($c in $certs) {
     Log "Go chung chi CA: $($c.Subject) (Windows co the hoi xac nhan)"
     try { Remove-Item -LiteralPath $c.PSPath -Force } catch { Warn "Khong go duoc chung chi: $_" }
 }
 
 # 5. Shortcut Desktop
-foreach ($s in @("FINE Designer.url")) {
+foreach ($s in @("FineDesign.url")) {
     $p = Join-Path $desktop $s
     if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }
 }
 
 # 6. Thu muc cai dat: xoa sau khi script va file .bat da thoat (file dang chay bi khoa)
 Set-Location $env:TEMP
-Log "Da go FINE Designer."
+Log "Da go FineDesign."
 if (Test-Path -LiteralPath $FINE_HOME) {
     Write-Host "Thu muc $FINE_HOME se duoc xoa sau khi dong cua so nay."
     Read-Host "Bam Enter de dong" | Out-Null

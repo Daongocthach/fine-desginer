@@ -5,7 +5,7 @@ describe('HealthController', () => {
     const res = await new HealthController().check();
     expect(res).toMatchObject({
       status: 'ok',
-      service: 'fine-designer-server',
+      service: 'fine-design-server',
       database: { status: 'down' },
     });
     expect(res.system).toBeDefined();
@@ -54,7 +54,7 @@ describe('HealthController', () => {
       );
       await expect(controller.ready(res as any)).resolves.toEqual({
         status: 'ok',
-        service: 'fine-designer-server',
+        service: 'fine-design-server',
         checks: { database: 'up' },
       });
       expect(res.status).not.toHaveBeenCalled();

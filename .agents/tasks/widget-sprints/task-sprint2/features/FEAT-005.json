@@ -23,8 +23,8 @@
     "`npx vitest run src/features/widgets src/features/runtime src/features/designer/components/WidgetOperationPanel.test.tsx`, `npm run validate` (except the 2 known files) and `npm test` pass"
   ],
   "verification": [
-    "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets src/features/runtime src/features/designer/components/WidgetOperationPanel.test.tsx",
-    "cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test"
+    "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/widgets src/features/runtime src/features/designer/components/WidgetOperationPanel.test.tsx",
+    "cd /Users/finepro/Workspace/fine-design/designer-web && npm run validate && npm test"
   ],
   "blocked_reason": null,
   "findings": ""

@@ -1,4 +1,4 @@
-# update-online.ps1 - Cap nhat FINE Designer qua mang tu container registry (ghcr.io)
+# update-online.ps1 - Cap nhat FineDesign qua mang tu container registry (ghcr.io)
 # Tuong thich PowerShell 5.1 tro len. Chi dung ky tu ASCII.
 
 param(
@@ -24,7 +24,7 @@ if (-not $reg) {
 
 # 3. Pull image server:latest de kiem tra phien ban
 Log "Kiem tra phien ban moi tu registry $reg..."
-& docker pull "$reg/fine-designer-server:latest"
+& docker pull "$reg/fine-design-server:latest"
 if ($LASTEXITCODE -ne 0) {
     $regHost = ($reg -split "/")[0]
     Warn "Khong the tai image tu $reg."
@@ -39,7 +39,7 @@ if ($LASTEXITCODE -ne 0) {
         Die "Dang nhap $regHost that bai."
     }
     Log "Thu tai lai image sau khi dang nhap..."
-    & docker pull "$reg/fine-designer-server:latest"
+    & docker pull "$reg/fine-design-server:latest"
     if ($LASTEXITCODE -ne 0) {
         Die "Van khong the tai image tu $reg sau khi dang nhap."
     }
@@ -47,7 +47,7 @@ if ($LASTEXITCODE -ne 0) {
 
 # 4. Doc nhan org.opencontainers.image.version
 # PS 5.1 lam hong dau ngoac kep trong template --format nen dung template khong co ngoac kep
-$rawLabels = (& docker image inspect --format="{{json .Config.Labels}}" "$reg/fine-designer-server:latest")
+$rawLabels = (& docker image inspect --format="{{json .Config.Labels}}" "$reg/fine-design-server:latest")
 $ver = ""
 if ($rawLabels) {
     try {
@@ -62,7 +62,7 @@ if ($rawLabels) {
 }
 
 if (-not $ver) {
-    Die "Khong doc duoc phien ban (nhan org.opencontainers.image.version) tu image $reg/fine-designer-server:latest."
+    Die "Khong doc duoc phien ban (nhan org.opencontainers.image.version) tu image $reg/fine-design-server:latest."
 }
 
 $curVer = Get-EnvValue "FINE_VERSION"
@@ -82,35 +82,35 @@ if (-not $Yes) {
 
 # 5. Pull ca 2 image va tag thanh ten local
 Log "Tai image server phien ban $ver..."
-& docker pull "$reg/fine-designer-server:$ver"
+& docker pull "$reg/fine-design-server:$ver"
 if ($LASTEXITCODE -ne 0) {
-    Die "Khong the tai image $reg/fine-designer-server:$ver."
+    Die "Khong the tai image $reg/fine-design-server:$ver."
 }
 
 Log "Tai image web phien ban $ver..."
-& docker pull "$reg/fine-designer-web:$ver"
+& docker pull "$reg/fine-design-web:$ver"
 if ($LASTEXITCODE -ne 0) {
-    Die "Khong the tai image $reg/fine-designer-web:$ver."
+    Die "Khong the tai image $reg/fine-design-web:$ver."
 }
 
-Log "Gan tag image sang fine-designer/server:${ver} va web:${ver}..."
-& docker tag "$reg/fine-designer-server:$ver" "fine-designer/server:$ver"
+Log "Gan tag image sang fine-design/server:${ver} va web:${ver}..."
+& docker tag "$reg/fine-design-server:$ver" "fine-design/server:$ver"
 if ($LASTEXITCODE -ne 0) {
-    Die "Gan tag fine-designer/server:$ver that bai."
+    Die "Gan tag fine-design/server:$ver that bai."
 }
-& docker tag "$reg/fine-designer-web:$ver" "fine-designer/web:$ver"
+& docker tag "$reg/fine-design-web:$ver" "fine-design/web:$ver"
 if ($LASTEXITCODE -ne 0) {
-    Die "Gan tag fine-designer/web:$ver that bai."
+    Die "Gan tag fine-design/web:$ver that bai."
 }
 
 Log "Tai image ai-router phien ban $ver..."
-& docker pull "$reg/fine-designer-ai-router:$ver"
+& docker pull "$reg/fine-design-ai-router:$ver"
 if ($LASTEXITCODE -ne 0) {
-    Die "Khong the tai image $reg/fine-designer-ai-router:$ver."
+    Die "Khong the tai image $reg/fine-design-ai-router:$ver."
 }
-& docker tag "$reg/fine-designer-ai-router:$ver" "fine-designer/ai-router:$ver"
+& docker tag "$reg/fine-design-ai-router:$ver" "fine-design/ai-router:$ver"
 if ($LASTEXITCODE -ne 0) {
-    Die "Gan tag fine-designer/ai-router:$ver that bai."
+    Die "Gan tag fine-design/ai-router:$ver that bai."
 }
 
 # 6. Tao thu muc tam, extract site-bundle tu image server va ghi VERSION
@@ -121,9 +121,9 @@ if (Test-Path -LiteralPath $tmpDir) {
 New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
 
 Log "Trich xuat bo bundle tu image server..."
-$containerId = (& docker create "fine-designer/server:$ver")
+$containerId = (& docker create "fine-design/server:$ver")
 if ($LASTEXITCODE -ne 0 -or -not $containerId) {
-    Die "Khong the tao container tam tu image fine-designer/server:$ver."
+    Die "Khong the tao container tam tu image fine-design/server:$ver."
 }
 $containerId = $containerId.Trim()
 

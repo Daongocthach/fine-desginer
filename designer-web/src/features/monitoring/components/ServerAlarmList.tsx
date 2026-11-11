@@ -112,8 +112,7 @@ export function ServerAlarmList({ widget, projectId, runtime }: WidgetComponentP
           {live && query.isLoading ? t('widgets.alarmList.waiting') : t('widgets.serverAlarms.empty')}
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto">
-          <Table wrapperClassName="overflow-visible" className="text-[length:inherit]">
+        <Table className="text-[length:inherit]">
             <TableHeader className="sticky top-0 bg-hmi-surface text-hmi-text-muted [&_tr]:border-0">
               <TableRow className="border-0 hover:bg-transparent">
                 <TableHead className={HEAD_CLASS}>{t('widgets.alarmList.columns.time')}</TableHead>
@@ -176,7 +175,6 @@ export function ServerAlarmList({ widget, projectId, runtime }: WidgetComponentP
               })}
             </TableBody>
           </Table>
-        </div>
       )}
     </div>
   )

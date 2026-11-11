@@ -105,8 +105,8 @@ export function DatabaseTableQueryDialog({
               {result.rows.length === 0 ? (
                 <p className="text-xs text-muted-foreground">{t('databaseConnections.schema.queryEmpty')}</p>
               ) : (
-                <Table wrapperClassName="scrollbar-visible min-h-0 flex-1 rounded-lg border border-border bg-card">
-                  <TableHeader className="sticky top-0 bg-primary/10">
+                <Table wrapperClassName="scrollbar-visible">
+                  <TableHeader className="sticky top-0 bg-card [&_tr]:bg-primary/10">
                     <TableRow>
                       {result.columns.map((column) => (
                         <TableHead key={column.key} className="h-9 whitespace-nowrap px-3">

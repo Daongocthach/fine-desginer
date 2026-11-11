@@ -55,7 +55,7 @@ const cleanFiles = stats.totalFiles - Math.min(stats.totalFiles, stats.over500Li
 const score = Math.max(0, Math.round((cleanFiles / stats.totalFiles) * 100))
 
 console.log('\n==================================================')
-console.log('       FINE DESIGNER - UI / DESIGN SYSTEM AUDIT   ')
+console.log('       FINEDESIGN - UI / DESIGN SYSTEM AUDIT   ')
 console.log('==================================================')
 console.log(`- Total Files Scanned     : ${stats.totalFiles}`)
 console.log(`- Files > 500 lines       : ${stats.over500Lines.length}`)

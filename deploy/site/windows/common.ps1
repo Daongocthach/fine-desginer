@@ -1,4 +1,4 @@
-# common.ps1 - Ham dung chung cho cac script cai dat/van hanh FINE Designer tren Windows.
+# common.ps1 - Ham dung chung cho cac script cai dat/van hanh FineDesign tren Windows.
 # Tuong thich PowerShell 5.1 tro len. Chi dung ky tu ASCII.
 
 if (-not $env:FINE_HOME) {
@@ -6,7 +6,7 @@ if (-not $env:FINE_HOME) {
 } else {
     $FINE_HOME = $env:FINE_HOME
 }
-$COMPOSE_PROJECT = "fine-designer"
+$COMPOSE_PROJECT = "fine-design"
 
 function Log {
     param([string]$Message)
@@ -201,7 +201,7 @@ function Test-Package {
 
 function Import-Images {
     param([Parameter(Mandatory = $true)][string]$Dir)
-    $imageTar = Join-Path $Dir "images\fine-designer-images.tar"
+    $imageTar = Join-Path $Dir "images\fine-design-images.tar"
     if (-not (Test-Path -LiteralPath $imageTar)) {
         Die "Khong thay file images tai '$imageTar'."
     }
@@ -239,17 +239,17 @@ function New-SiteCerts {
     $site = Get-EnvValue "SITE_NAME"
     if (-not $site) { $site = "site" }
     $version = Get-EnvValue "FINE_VERSION"
-    $image = "fine-designer/server:$version"
+    $image = "fine-design/server:$version"
 
     Log "Tao chung chi HTTPS cho: $addresses"
     $script = @"
 if [ ! -f ca.key ]; then
   openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -sha256 \
-    -keyout ca.key -out ca.crt -subj "/CN=FINE Designer CA - $site" \
+    -keyout ca.key -out ca.crt -subj "/CN=FineDesign CA - $site" \
     -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
 fi
 openssl req -newkey rsa:2048 -nodes -keyout server.key -out server.csr \
-  -subj "/CN=FINE Designer $site" 2>/dev/null
+  -subj "/CN=FineDesign $site" 2>/dev/null
 printf "subjectAltName=$san\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n" > server.ext
 openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -out server.crt -days 825 -sha256 -extfile server.ext 2>/dev/null

@@ -6,7 +6,7 @@
  * a local database whose name ends with `_test`. Files go to a temporary
  * folder (test/e2e-env.ts). The build worker is driven by the test.
  *
- *   RELEASE_E2E=1 DATABASE_URL=postgresql://.../fine_designer_release_test pnpm test:e2e -- releases
+ *   RELEASE_E2E=1 DATABASE_URL=postgresql://.../fine_design_release_test pnpm test:e2e -- releases
  */
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';

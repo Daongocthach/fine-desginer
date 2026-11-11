@@ -5,6 +5,7 @@ import { validHttpUrl } from '@/features/datasources/utils/http-api.utils'
 import { REST_BODY_TYPES, REST_HEADER_LIMIT, REST_METHODS } from '../constants/rest-api.constants'
 import type { RestBodyType, RestDraft, RestMethod, SendHttpApiPayload } from '../types/rest-api.types'
 import { enabledRecord, formFieldsOf, rowsFromFormFields, rowsFromRecord, sentFormFields } from './rest-api-row.utils'
+import { authFromConfig, authToConfig, saveRowsFromConfig, saveRowsToConfig } from './rest-api-auth.utils'
 import { paramsFromUrl } from './rest-api-url.utils'
 import { varsForSend, withVarPlaceholders } from './rest-api-vars.utils'
 
@@ -22,6 +23,8 @@ export function emptyRestDraft(): RestDraft {
     bodyType: 'raw',
     body: '',
     formFields: [],
+    auth: { type: 'none' },
+    saveToVariables: [],
     vars: {},
   }
 }
@@ -62,6 +65,8 @@ export function draftFromDatasource(datasource: Datasource): RestDraft {
     bodyType: toRestBodyType(config.bodyType),
     body: typeof config.body === 'string' ? config.body : '',
     formFields: rowsFromFormFields(config.formFields),
+    auth: authFromConfig(config.auth),
+    saveToVariables: saveRowsFromConfig(config.saveToVariables),
     vars: {},
   }
 }
@@ -77,6 +82,8 @@ export function persistedSnapshot(draft: RestDraft): string {
     bodyType: draft.bodyType,
     body: draft.body,
     formFields: draft.formFields,
+    auth: authToConfig(draft.auth),
+    saveToVariables: saveRowsToConfig(draft.saveToVariables),
   })
 }
 
@@ -95,6 +102,8 @@ export function draftHttpConfig(draft: RestDraft, previous?: Record<string, unkn
     bodyType,
     body: sendsBody && bodyType === 'raw' && draft.bodyType !== 'none' && draft.body.trim() ? draft.body : null,
     formFields: isFormBody(draft.bodyType) ? formFieldsOf(draft.formFields) : [],
+    auth: authToConfig(draft.auth),
+    saveToVariables: saveRowsToConfig(draft.saveToVariables),
     rowsPath: typeof previous?.rowsPath === 'string' ? previous.rowsPath : '',
     keyColumn: typeof previous?.keyColumn === 'string' ? previous.keyColumn : null,
     pollIntervalMs: typeof previous?.pollIntervalMs === 'number' ? previous.pollIntervalMs : POLL_INTERVAL_MS.default,
@@ -113,6 +122,8 @@ export function draftSendPayload(draft: RestDraft, names: readonly string[]): Se
     bodyType,
     body: sends && bodyType === 'raw' && draft.bodyType !== 'none' && draft.body.length > 0 ? draft.body : null,
     ...(sends && isFormBody(draft.bodyType) ? { formFields: sentFormFields(draft.formFields) } : {}),
+    auth: authToConfig(draft.auth),
+    saveToVariables: saveRowsToConfig(draft.saveToVariables),
     vars: names.length > 0 ? varsForSend(names, draft.vars) : undefined,
   }
 }

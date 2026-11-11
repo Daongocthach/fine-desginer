@@ -19,12 +19,14 @@ import { ScaledStage } from '@/features/runtime/components/ScaledStage'
 import { composeMasterWidgets, masterScreenIdOf, resolveScaleMode } from '@/features/runtime/utils/runtime-stage.utils'
 import { RuntimePopupDialog } from '@/features/screens/components/RuntimePopupDialog'
 import { useProjectScreens, useScreen } from '@/features/screens/hooks'
+import { usePreviewEmbeddedScreens } from '@/features/screens/hooks/usePreviewEmbeddedScreens'
 import { previewLogin } from '@/features/runtime/services/runtime.service'
 import { screenBackground, screenThemeOf } from '@/features/screens/utils/screen-theme.utils'
 import { useTagValues, useTagWriter } from '@/features/tags/hooks'
 import { writeTagValue } from '@/features/tags/services/tag.service'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import { readProjectVariable, useDesignerVariableWriter, VariableWriterContext } from '@/features/variables'
+import { useProjectSessionVariables, useSessionVariables } from '@/features/variables/hooks/useSessionVariables'
 import {
   DataTableSourceContext,
   DESIGNER_TAG_LIST_DATA,
@@ -115,6 +117,17 @@ export default function PreviewPage() {
     () => applyPopupTagMaps(canonicalWidgets, popups.tagMaps),
     [canonicalWidgets, popups.tagMaps],
   )
+  // Screens shown by SCREEN_CONTAINER widgets, read with the same keys as the runtime's snapshot lookup.
+  const embedded = usePreviewEmbeddedScreens({
+    screenId,
+    widgets: liveWidgets,
+    screens,
+    screenDefaults,
+    locale: previewLocale,
+    defaultLocale,
+    translations,
+    glossary,
+  })
   // Same query as RuntimePopupDialog, so the popup screen's widgets are fetched once.
   const popupWidgetsQuery = useScreenWidgets(activePopupIsWidget ? undefined : popups.activeId)
   const handlersQuery = useEventHandlers(screen?.projectId)
@@ -122,6 +135,8 @@ export default function PreviewPage() {
     () => (handlersQuery.data ?? []).filter((handler) => handler.screenId === screenId),
     [handlersQuery.data, screenId],
   )
+  // Session variables keep their values in this preview tab; their tags are not requested from the server.
+  const session = useSessionVariables(useProjectSessionVariables(screen?.projectId))
   const visibleTagIds = useMemo(
     () =>
       [
@@ -131,13 +146,26 @@ export default function PreviewPage() {
             activePopupIsWidget ? undefined : remapTagIds(popupWidgetsQuery.data, popups.activeTagMap),
           ),
           ...handlerTagIds(activeHandlers),
+          ...embedded.tagIds,
         ]),
-      ].sort(),
-    [activeHandlers, activePopupIsWidget, liveWidgets, popupWidgetsQuery.data, popups.activeTagMap],
+      ]
+        .filter((id) => !session.tagIds.has(id))
+        .sort(),
+    [
+      activeHandlers,
+      activePopupIsWidget,
+      embedded.tagIds,
+      liveWidgets,
+      popupWidgetsQuery.data,
+      popups.activeTagMap,
+      session.tagIds,
+    ],
   )
-  const writeTag = useTagWriter(screen?.projectId, 'designer')
+  const serverWriteTag = useTagWriter(screen?.projectId, 'designer')
+  const writeTag = useMemo(() => session.wrapTagWriter(serverWriteTag), [serverWriteTag, session])
   // Scripts write internal variables with the designer connection, like tag writes.
-  const writeVariable = useDesignerVariableWriter(screen?.projectId, 'designer')
+  const serverWriteVariable = useDesignerVariableWriter(screen?.projectId, 'designer')
+  const writeVariable = useMemo(() => session.wrapVariableWriter(serverWriteVariable), [serverWriteVariable, session])
   const previewProjectId = screen?.projectId
   const callApi = useCallback(
     (name: string, vars?: Record<string, unknown>) => callProjectHttpApi(previewProjectId ?? '', name, vars),
@@ -152,7 +180,7 @@ export default function PreviewPage() {
               await writeTagValue(previewProjectId, { tagId, value: value as TagWriteValue, consumer: 'designer' })
             },
             getVar: async (name) => (await readProjectVariable(previewProjectId, { name, consumer: 'designer' })).value,
-            setVar: writeVariable,
+            setVar: serverWriteVariable,
             login: async (username, password) => {
               try {
                 const res = await previewLogin(previewProjectId, { username, password })
@@ -163,8 +191,9 @@ export default function PreviewPage() {
             },
           }
         : null,
-    [previewProjectId, writeVariable],
+    [previewProjectId, serverWriteVariable],
   )
+  const scopedScriptWriters = useMemo(() => session.wrapScriptWriters(scriptWriters), [scriptWriters, session])
   const [consoleOpen, setConsoleOpen] = useState(false)
   const [screenHost, setScreenHost] = useState<ScriptHostController | null>(null)
   const tagValuesQuery = useTagValues(screen?.projectId, {
@@ -173,7 +202,8 @@ export default function PreviewPage() {
     consumer: 'designer',
     tagIds: visibleTagIds,
   })
-  const tagValues = tagValuesQuery.data?.values ?? NO_VALUES
+  const serverValues = tagValuesQuery.data?.values ?? NO_VALUES
+  const tagValues = useMemo(() => session.mergeValues(serverValues), [serverValues, session])
   const { clear: clearPopups } = popups
 
   // Stable callbacks, so memoized widgets are not re-rendered by every poll.
@@ -239,7 +269,7 @@ export default function PreviewPage() {
                       projectId={screen.projectId}
                       screen={{ id: screen.id, name: screen.name }}
                       handlers={activeHandlers}
-                      writers={scriptWriters}
+                      writers={scopedScriptWriters}
                       values={tagValues}
                       onNavigate={navigateToScreen}
                       onOpenPopup={popups.open}
@@ -289,6 +319,8 @@ export default function PreviewPage() {
                             onOpenPopup={popups.open}
                             onClosePopup={popups.close}
                             onWriteTag={writeTag}
+                            getScreenWidgets={embedded.getScreenWidgets}
+                            getScreenInfo={embedded.getScreenInfo}
                           />
                         </ScaledStage>
                         {!activePopupIsWidget && (

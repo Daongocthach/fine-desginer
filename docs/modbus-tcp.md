@@ -1,6 +1,6 @@
 # Modbus TCP / RTU
 
-Tài liệu cấu hình và thử nghiệm Modbus trong FINE Designer: Modbus TCP, Modbus RTU/ASCII trên cổng serial (RS-485/RS-232) và Modbus RTU qua TCP (bộ chuyển serial–Ethernet chế độ trong suốt). Hỗ trợ đọc mọi vùng và **ghi** coil (CO) / holding register (HR); không có Modbus UDP, import CSV hoặc tự quét bộ nhớ.
+Tài liệu cấu hình và thử nghiệm Modbus trong FineDesign: Modbus TCP, Modbus RTU/ASCII trên cổng serial (RS-485/RS-232) và Modbus RTU qua TCP (bộ chuyển serial–Ethernet chế độ trong suốt). Hỗ trợ đọc mọi vùng và **ghi** coil (CO) / holding register (HR); không có Modbus UDP, import CSV hoặc tự quét bộ nhớ.
 
 ## Luồng sử dụng
 

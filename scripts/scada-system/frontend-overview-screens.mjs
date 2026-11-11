@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Node >= 22.18. Run: node scripts/scada-system/frontend-overview-screens.mjs [--check]
- * Builds overview screens for plant, workshop_8, and workshop_9 in FINE Designer project SCADA_SYSTEM.
+ * Builds overview screens for plant, workshop_8, and workshop_9 in FineDesign project SCADA_SYSTEM.
  * Follows PlantOverviewPage and WorkshopOverviewPage from scada-ref.
  * Writes content designs and ensures their shared sidebar frame via HTTP; never SQL.
  */

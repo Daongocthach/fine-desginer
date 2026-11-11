@@ -24,6 +24,7 @@ import { AlarmInfoWidget, AlarmListWidget, TagTableWidget } from './DataWidgets'
 import { DataTableWidget } from './DataTableWidget'
 import { LanguageSelectorWidget } from './LanguageSelectorWidget'
 import { PopupWidget } from './PopupWidget'
+import { ScreenContainerWidget } from './ScreenContainerWidget'
 import type { WidgetComponent } from '../types'
 
 /** Registry is keyed by the server catalog type. Unknown custom types use the fallback. */
@@ -67,6 +68,7 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   NAVIGATION_BUTTON: NavigationButtonWidget,
   POPUP_BUTTON: NavigationButtonWidget,
   LANGUAGE_SELECTOR: LanguageSelectorWidget,
+  SCREEN_CONTAINER: ScreenContainerWidget,
   REALTIME_TREND: LineChartWidget,
   AREA_CHART: AreaChartWidget,
   PIE_CHART: PieChartWidget,

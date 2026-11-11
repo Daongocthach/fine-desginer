@@ -7,8 +7,8 @@ import { DEFAULT_PALETTE, EXTENDED_PALETTE_ITEMS } from './palette.constants'
 /**
  * Widget types with an active `widget_definitions` row; saving any other type
  * fails with 404. Sources: database/migrations 003 (core catalog), 007 (HTML),
- * 012 (advanced catalog), 016 (LANGUAGE_SELECTOR), 018 (POPUP), 026
- * (RADIO), 029 (DATA_TABLE), 030 (charts), 032 (TRIANGLE), 045 (MODEL_3D) and INPUT. Retired types
+ * 012 (advanced catalog), 016 (LANGUAGE_SELECTOR), 026
+ * (RADIO), 029 (DATA_TABLE), 030 (charts), 032 (TRIANGLE), 045 (MODEL_3D), 052 (SCREEN_CONTAINER) and INPUT. Retired types
  * (equipment and basic widgets) are inactive and converted at read time.
  */
 const ACTIVE_DB_WIDGET_TYPES = new Set([
@@ -44,8 +44,6 @@ const ACTIVE_DB_WIDGET_TYPES = new Set([
   'ALARM_INFO',
   // 016
   'LANGUAGE_SELECTOR',
-  // 018
-  'POPUP',
   // 026
   'RADIO',
   // 029
@@ -59,6 +57,8 @@ const ACTIVE_DB_WIDGET_TYPES = new Set([
   'TRIANGLE',
   // 045
   'MODEL_3D',
+  // 052
+  'SCREEN_CONTAINER',
   // retired basic widgets: INPUT replaces TEXT_INPUT and NUMERIC_INPUT
   'INPUT',
 ])
@@ -78,8 +78,8 @@ describe('DEFAULT_PALETTE', () => {
     }
   })
 
-  it('offers the popup container in the default library', () => {
-    expect(itemOf('POPUP')).toMatchObject({ category: 'Layout', defaultVisible: false })
+  it('no longer offers the popup widget; popups are POPUP screens', () => {
+    expect(DEFAULT_PALETTE.some((entry) => entry.type === 'POPUP')).toBe(false)
   })
 
   it('offers one text input that can switch to numeric entry', () => {

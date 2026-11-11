@@ -310,7 +310,7 @@ export class MqttClientService implements OnModuleDestroy {
     const options: IClientOptions = {
       clientId:
         config.clientId ??
-        `fine-designer-${Math.random().toString(16).slice(2, 10)}`,
+        `fine-design-${Math.random().toString(16).slice(2, 10)}`,
       username: config.username,
       password: config.password,
       connectTimeout: config.connectTimeoutMs,

@@ -1,5 +1,6 @@
 import {
   actionsForEvent,
+  DEFAULT_KEY_NAME,
   DEFAULT_REPEAT_INTERVAL_MS,
   normalizeEventName,
   type EventActionType,
@@ -59,12 +60,22 @@ export function withEventOptions(chain: readonly WidgetAction[], patch: Record<s
   })
 }
 
-/** A new action of `type` in the chain of `event`. */
+/** A new action of `type` in the chain of `event`; a KEY action starts on Enter. */
 export function createAction(
   type: EventActionType,
   event: string,
   chain: readonly WidgetAction[],
   defaults: { target?: string; scriptId?: string; scriptFunction?: string; locale?: string } = {},
+): WidgetAction {
+  const action = createActionOfType(type, event, chain, defaults)
+  return event === 'KEY' ? { ...action, config: { ...action.config, key: DEFAULT_KEY_NAME } } : action
+}
+
+function createActionOfType(
+  type: EventActionType,
+  event: string,
+  chain: readonly WidgetAction[],
+  defaults: { target?: string; scriptId?: string; scriptFunction?: string; locale?: string },
 ): WidgetAction {
   const options = eventOptionsConfig(chain)
   // The server requires the repeat interval on every WHILE_PRESSED action.

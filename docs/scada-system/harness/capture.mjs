@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const { chromium } = await import('/Users/finepro/Workspace/fine-designer/designer-server/node_modules/playwright-core/index.mjs');
+const { chromium } = await import('/Users/finepro/Workspace/fine-design/designer-server/node_modules/playwright-core/index.mjs');
 
 const shotsDir = path.join(__dirname, 'shots');
 fs.mkdirSync(shotsDir, { recursive: true });

@@ -4,6 +4,7 @@ import { CallHttpApiDto } from './dto/call-http-api.dto';
 import { SendHttpApiDto } from './dto/send-http-api.dto';
 import { HttpApiClient } from './http-api/http-api.client';
 import { callSavedHttpApi } from './http-api/http-api-call';
+import { HttpApiAuthService } from './http-api/http-api-auth.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import {
@@ -53,6 +54,7 @@ export class DatasourcesController {
     private readonly service: DatasourcesService,
     private readonly diagnostics: DatasourceDiagnosticsService,
     private readonly http: HttpApiClient,
+    private readonly auth: HttpApiAuthService,
   ) {}
 
   @Post('http-api/preview')
@@ -70,15 +72,12 @@ export class DatasourcesController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Call a saved HTTP API datasource by name' })
   @ProjectAccess(ProjectPermission.VIEW, 'project')
-  async call(
+  call(
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() dto: CallHttpApiDto,
   ) {
-    const datasource = await this.service.findHttpApi(projectId, dto.name);
-    return callSavedHttpApi(
-      this.http,
-      (datasource.config as Record<string, unknown>) ?? {},
-      dto.vars ?? {},
+    return callSavedHttpApi(() =>
+      this.auth.callFunction(projectId, dto.name, dto.vars ?? {}, 'designer'),
     );
   }
 
@@ -91,11 +90,16 @@ export class DatasourcesController {
   })
   @ProjectAccess(ProjectPermission.EDIT, 'project')
   send(
-    @Param('projectId', ParseUUIDPipe) _projectId: string,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() dto: SendHttpApiDto,
   ) {
     const { vars, ...config } = dto;
-    return this.http.send({ ...config }, vars ?? {});
+    return this.auth.sendConfig(
+      projectId,
+      { ...config },
+      vars ?? {},
+      'designer',
+    );
   }
 
   @Get()

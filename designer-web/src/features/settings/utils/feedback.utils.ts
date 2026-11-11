@@ -1,4 +1,4 @@
-/** `[FINE Designer] Bug report: The screen does not save`. */
+/** `[FineDesign] Bug report: The screen does not save`. */
 export function buildFeedbackSubject(appName: string, categoryLabel: string, subject: string): string {
   return `[${appName}] ${categoryLabel}: ${subject.trim()}`
 }

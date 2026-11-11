@@ -228,7 +228,7 @@ CREATE INDEX IF NOT EXISTS "idx_project_database_connections_project_name"
 
 - `docs/database-schema.md`: thêm `### Database connections per project (migration 027)` sau mục migration 023 (bảng cột, ràng buộc, cascade, ghi chú mã hóa và `config_version`).
 - `docs/erd.md`: thêm `## Database connections (migration 027)` với `erDiagram` `projects ||--o{ project_database_connections : "has"`.
-- `README.md`: thêm `psql -d fine_designer -f database/migrations/027_add_project_database_connections.sql` ngay sau dòng 026.
+- `README.md`: thêm `psql -d fine_design -f database/migrations/027_add_project_database_connections.sql` ngay sau dòng 026.
 
 ## 3. Backend: HTTP contract
 
@@ -548,7 +548,7 @@ new Client({
   ssl: tlsEnabled ? { rejectUnauthorized: tlsVerifyCertificate } : false,
   connectionTimeoutMillis: connectTimeoutMs + DRIVER_TIMEOUT_GRACE_MS,   // dự phòng
   query_timeout: QUERY_TIMEOUT_MS, statement_timeout: QUERY_TIMEOUT_MS,
-  application_name: 'FINE Designer connection test', keepAlive: false,
+  application_name: 'FineDesign connection test', keepAlive: false,
 })
 ```
 
@@ -601,7 +601,7 @@ new Connection({
     trustServerCertificate: tlsEnabled ? !tlsVerifyCertificate : false,
     connectTimeout: connectTimeoutMs + DRIVER_TIMEOUT_GRACE_MS,
     requestTimeout: QUERY_TIMEOUT_MS, cancelTimeout: 1000,
-    maxRetriesOnTransientErrors: 0, appName: 'FINE Designer connection test',
+    maxRetriesOnTransientErrors: 0, appName: 'FineDesign connection test',
   },
 })
 ```

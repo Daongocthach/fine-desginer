@@ -9,6 +9,10 @@ import {
   DEFAULT_REPEAT_INTERVAL_MS,
   DESIGNER_WIDGET_EVENTS,
   eventOptionsOf,
+  isValidKeyName,
+  KEY_NAMES,
+  actionKeyName,
+  WIDGET_EVENTS,
   MAX_REPEAT_INTERVAL_MS,
   MIN_REPEAT_INTERVAL_MS,
   repeatIntervalMs,
@@ -157,5 +161,36 @@ describe('SCADA events and actions', () => {
     ])
     expect(options.alarmIds).toEqual(['a1'])
     expect(options.intervalMs).toBe(400)
+  })
+})
+
+describe('KEY event', () => {
+  it('is a widget event the designer offers', () => {
+    expect(WIDGET_EVENTS).toContain('KEY')
+    expect(DESIGNER_WIDGET_EVENTS).toContain('KEY')
+    expect(normalizeEventName('key')).toBe('KEY')
+  })
+
+  it('accepts the key names and F1..F12', () => {
+    expect(KEY_NAMES).toEqual(expect.arrayContaining(['Enter', 'Escape', 'Tab', 'Delete', 'Backspace', 'F1', 'F12']))
+    expect(KEY_NAMES).toHaveLength(17)
+    for (const name of KEY_NAMES) expect(isValidKeyName(name)).toBe(true)
+  })
+
+  it('accepts a single printable character and rejects anything else', () => {
+    expect(isValidKeyName('a')).toBe(true)
+    expect(isValidKeyName('7')).toBe(true)
+    expect(isValidKeyName(' ')).toBe(true)
+    expect(isValidKeyName('')).toBe(false)
+    expect(isValidKeyName('ab')).toBe(false)
+    expect(isValidKeyName('enter')).toBe(false)
+    expect(isValidKeyName('F13')).toBe(false)
+    expect(isValidKeyName('\n')).toBe(false)
+    expect(isValidKeyName(undefined)).toBe(false)
+  })
+
+  it('reads config.key of an action', () => {
+    expect(actionKeyName({ event: 'KEY', action: 'NOTIFY', config: { key: 'F2' } } as never)).toBe('F2')
+    expect(actionKeyName({ event: 'KEY', action: 'NOTIFY', config: {} } as never)).toBeUndefined()
   })
 })

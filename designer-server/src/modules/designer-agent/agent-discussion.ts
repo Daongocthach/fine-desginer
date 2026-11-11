@@ -30,7 +30,7 @@ export class AgentDiscussion {
       ]).has(normalized)
     )
       return undefined;
-    return 'Xin chào! Tôi là trợ lý FINE Designer. Tôi chuyên hỗ trợ thiết kế giao diện màn hình SCADA/HMI: tạo bố cục, thêm widget, chỉnh màu sắc và gắn tag.';
+    return 'Xin chào! Tôi là trợ lý FineDesign. Tôi chuyên hỗ trợ thiết kế giao diện màn hình SCADA/HMI: tạo bố cục, thêm widget, chỉnh màu sắc và gắn tag.';
   }
 
   async discussMessage(
@@ -39,7 +39,7 @@ export class AgentDiscussion {
     signal: AbortSignal,
   ): Promise<{ message: string; readyToDesign: boolean; model: string }> {
     const system = [
-      'You are the planning assistant built into FINE Designer, a Web SCADA/HMI screen designer.',
+      'You are the planning assistant built into FineDesign, a Web SCADA/HMI screen designer.',
       'Discuss the requested UI, clarify the plan when needed, and outline a basic layout before design generation. Do not generate a proposal or claim to have changed the screen.',
       'For ordinary questions, set readyToDesign to false. Set it to true whenever the user clearly asks to create or modify UI.',
       AGENT_SCOPE_RULE,

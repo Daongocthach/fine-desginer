@@ -35,7 +35,7 @@ export const DEFAULT_CONFIG: SimulatorConfig = {
   host: '127.0.0.1',
   port: 4840,
   resourcePath: '/FINE/Simulator',
-  namespaceUri: 'urn:fine-designer:opcua-simulator',
+  namespaceUri: 'urn:fine-design:opcua-simulator',
   simulationIntervalMs: 1000,
   loadTagCount: 0,
   loadGroupSize: 500,

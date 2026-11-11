@@ -1,4 +1,4 @@
-# Rà soát UX toàn bộ widget — FINE Designer
+# Rà soát UX toàn bộ widget — FineDesign
 
 > Chỉ đọc code trên working tree hiện tại (có cả thay đổi chưa commit trong `designer-web/`). Không sửa file, không chạy app trong trình duyệt (có dev server :5173 nhưng step này không có công cụ browser), không đụng DB. Mọi kết luận về hành vi runtime đều **suy ra từ code**, chưa chạy thử. Nền tảng kiểm kê: `.agents/tasks/widget-inventory.md`, `.agents/tasks/widget-properties-investigation.md`.
 

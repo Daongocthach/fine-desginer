@@ -1,4 +1,4 @@
-# Database FINE Designer
+# Database FineDesign
 
 Backend dùng PostgreSQL qua Prisma. Nguồn schema runtime nằm ở [schema.prisma](../designer-server/prisma/schema.prisma) và [prisma/migrations](../designer-server/prisma/migrations). Thư mục này chứa bộ SQL độc lập, seed SQL và tài liệu; không chạy chồng hai hệ migration trên cùng database.
 
@@ -23,7 +23,7 @@ Tên migration trong repo là định danh sắp thứ tự, không phải bằn
 
 ## SQL độc lập
 
-`seeds/data-table-demo.sql` tạo dữ liệu mẫu cho widget DATA_TABLE trên một database riêng (`createdb fine_demo_plant` rồi `psql -d fine_demo_plant -f database/seeds/data-table-demo.sql`), kèm login chỉ đọc `fine_reader`; không chạy trên database của FINE Designer.
+`seeds/data-table-demo.sql` tạo dữ liệu mẫu cho widget DATA_TABLE trên một database riêng (`createdb fine_demo_plant` rồi `psql -d fine_demo_plant -f database/seeds/data-table-demo.sql`), kèm login chỉ đọc `fine_reader`; không chạy trên database của FineDesign.
 
 `migrations/` chứa chuỗi SQL riêng; `seeds/001_demo_data.sql` là seed cho luồng đó. Đây không phải đường cài đặt khuyến nghị cho backend Prisma và không khẳng định tự động tương đương hoàn toàn với mọi Prisma migration (ví dụ chuỗi SQL không tạo `auth_sessions`/`refresh_tokens` của designer, vốn đến từ Prisma `20260917000000_add_auth_sessions`, nên backend không đăng nhập được trên database dựng chỉ bằng chuỗi này).
 

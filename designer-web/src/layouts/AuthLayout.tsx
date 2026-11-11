@@ -14,7 +14,6 @@ interface AuthLayoutProps {
 /** Shell of the sign-in and registration pages. */
 export function AuthLayout({ heading, children }: AuthLayoutProps) {
   const { t } = useTranslation()
-  const year = new Date().getFullYear()
 
   return (
     <div className="login-screen">
@@ -30,11 +29,11 @@ export function AuthLayout({ heading, children }: AuthLayoutProps) {
       <main className="login-main-wrapper">
         <section className="login-container-card">
           <header className="login-brand-header">
-            <FineLogo size={38} />
+            <FineLogo size={50} />
             <div className="brand-text-col">
               <div className="brand-title">
                 <span className="brand-word-fine">Fine</span>
-                <span className="brand-word-designer">Designer</span>
+                <span className="brand-word-designer">Design</span>
               </div>
               <div className="brand-tagline">
                 <span>{t('auth.tagline.design')}</span>
@@ -55,27 +54,6 @@ export function AuthLayout({ heading, children }: AuthLayoutProps) {
           {children}
         </section>
       </main>
-
-      <footer className="login-page-footer">
-        <nav className="footer-links" aria-label={t('auth.footer.support')}>
-          <a href="#privacy" className="footer-link">
-            {t('auth.footer.privacy')}
-          </a>
-          <span className="footer-dot" aria-hidden="true">
-            •
-          </span>
-          <a href="#terms" className="footer-link">
-            {t('auth.footer.terms')}
-          </a>
-          <span className="footer-dot" aria-hidden="true">
-            •
-          </span>
-          <a href="#support" className="footer-link">
-            {t('auth.footer.support')}
-          </a>
-        </nav>
-        <p className="footer-copyright">{t('auth.footer.copyright', { year })}</p>
-      </footer>
     </div>
   )
 }

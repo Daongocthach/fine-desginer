@@ -131,4 +131,61 @@ describe('VariablesService', () => {
       NotFoundException,
     );
   });
+
+  it('stores the scope in the tag config and returns it without the config', async () => {
+    const { service, prisma } = setup();
+    const result = await service.create(projectId, {
+      name: 'view_mode',
+      dataType: 'NUMBER',
+      scope: 'SESSION',
+    });
+    expect(prisma.tag.create.mock.calls[0][0].data.config).toEqual({
+      scope: 'SESSION',
+    });
+    expect(result).toMatchObject({ scope: 'SESSION' });
+    expect(result).not.toHaveProperty('config');
+  });
+
+  it('defaults a new variable to PROJECT scope', async () => {
+    const { service, prisma } = setup();
+    const result = await service.create(projectId, {
+      name: 'weather',
+      dataType: 'JSON',
+    });
+    expect(prisma.tag.create.mock.calls[0][0].data.config).toEqual({
+      scope: 'PROJECT',
+    });
+    expect(result.scope).toBe('PROJECT');
+  });
+
+  it('resets the value when the scope changes', async () => {
+    const { service, prisma, values, store } = setup();
+    prisma.tag.findFirst.mockResolvedValue({
+      id: 'v1',
+      datasourceId: 'ds',
+      name: 'weather',
+      dataType: 'JSON',
+      config: { scope: 'PROJECT' },
+    });
+    const result = await service.update(projectId, 'v1', { scope: 'SESSION' });
+    expect(prisma.tag.update.mock.calls[0][0].data.config).toEqual({
+      scope: 'SESSION',
+    });
+    expect(values.remove).toHaveBeenCalledWith('ds', ['iv|v1']);
+    expect(store.write).toHaveBeenCalled();
+    expect(result.scope).toBe('SESSION');
+  });
+
+  it('keeps the value when the scope is unchanged', async () => {
+    const { service, prisma, values } = setup();
+    prisma.tag.findFirst.mockResolvedValue({
+      id: 'v1',
+      datasourceId: 'ds',
+      name: 'weather',
+      dataType: 'JSON',
+      config: { scope: 'SESSION' },
+    });
+    await service.update(projectId, 'v1', { scope: 'SESSION' });
+    expect(values.remove).not.toHaveBeenCalled();
+  });
 });

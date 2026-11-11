@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 #
-# FINE Designer — images cho bản cài tại nhà máy (site), build từ thư mục gốc repo:
+# FineDesign — images cho bản cài tại nhà máy (site), build từ thư mục gốc repo:
 #
-#   docker buildx build -f deploy/site/Dockerfile --target server    -t fine-designer/server:<ver> .
-#   docker buildx build -f deploy/site/Dockerfile --target web       -t fine-designer/web:<ver> .
-#   docker buildx build -f deploy/site/Dockerfile --target ai-router -t fine-designer/ai-router:<ver> .
+#   docker buildx build -f deploy/site/Dockerfile --target server    -t fine-design/server:<ver> .
+#   docker buildx build -f deploy/site/Dockerfile --target web       -t fine-design/web:<ver> .
+#   docker buildx build -f deploy/site/Dockerfile --target ai-router -t fine-design/ai-router:<ver> .
 #
 # Bình thường không gọi tay; dùng deploy/site/scripts/package.sh (build + đóng gói offline).
 # Image chạy hoàn toàn không cần Internet: font, ảnh, runtime template đều nằm trong image.
@@ -95,7 +95,7 @@ CMD ["node", "dist/main.js"]
 FROM ${NGINX_IMAGE} AS web
 RUN rm -f /etc/nginx/conf.d/default.conf
 # Image nginx chính thức render templates/*.template → conf.d/ bằng envsubst lúc khởi động.
-COPY deploy/site/nginx/fine-designer.conf.template /etc/nginx/templates/fine-designer.conf.template
+COPY deploy/site/nginx/fine-design.conf.template /etc/nginx/templates/fine-design.conf.template
 COPY deploy/site/nginx/30-fine-runtime-ports.sh /docker-entrypoint.d/30-fine-runtime-ports.sh
 RUN chmod +x /docker-entrypoint.d/30-fine-runtime-ports.sh
 COPY --from=web-build /src/designer-web/dist /usr/share/nginx/html

@@ -1,25 +1,20 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../../database/prisma.service';
-import { RuntimeController } from './runtime.controller';
+import { HTTP_CODE_METADATA } from '@nestjs/common/constants';
+import { NotFoundException } from '@nestjs/common';
 import { RuntimePublicationService } from './runtime-publication.service';
-import { RuntimeLoginService } from './runtime-login.service';
-import { HttpApiClient } from '../datasources/http-api/http-api.client';
+import { RuntimeHttpApiController } from '../datasources/runtime-http-api.controller';
+import type { HttpApiAuthService } from '../datasources/http-api/http-api-auth.service';
+
+jest.mock('../datasources/opc-ua-client.service', () => ({
+  OpcUaClientService: class {},
+}));
 
 describe('POST HTTP API call (runtime)', () => {
   const projectId = '10000000-0000-4000-8000-000000000001';
   let access: { assertPublished: jest.Mock };
-  let prisma: { datasource: { findFirst: jest.Mock } };
-  let http: { send: jest.Mock };
-  let controller: RuntimeController;
+  let auth: { callFunction: jest.Mock };
+  let controller: RuntimeHttpApiController;
 
-  const datasource = {
-    id: 'ds-1',
-    projectId,
-    name: 'running_products',
-    type: 'HTTP_API',
-    config: { url: 'https://factory.local/api/{{id}}' },
-  };
-  const answer = (status: number, body: string) => ({
+  const answer = (status: number, body: string, extra = {}) => ({
     success: true,
     status,
     statusText: '',
@@ -27,85 +22,74 @@ describe('POST HTTP API call (runtime)', () => {
     headers: {},
     body,
     truncated: false,
-    ...(body !== '' ? { json: JSON.parse(body) as unknown } : {}),
+    ...(body !== '' ? { json: safeParse(body) } : {}),
+    ...extra,
   });
+  const safeParse = (text: string) => {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return undefined;
+    }
+  };
 
   beforeEach(() => {
-    access = {
-      assertPublished: jest.fn(),
-    };
-    prisma = {
-      datasource: {
-        findFirst: jest.fn(),
-      },
-    };
-    http = {
-      send: jest.fn(),
-    };
-    controller = new RuntimeController(
+    access = { assertPublished: jest.fn().mockResolvedValue(undefined) };
+    auth = { callFunction: jest.fn() };
+    controller = new RuntimeHttpApiController(
       access as unknown as RuntimePublicationService,
-      prisma as unknown as PrismaService,
-      {} as RuntimeLoginService,
-      http as unknown as HttpApiClient,
+      auth as unknown as HttpApiAuthService,
     );
   });
 
-  it('blocks request when runtime project is not published', async () => {
-    access.assertPublished!.mockRejectedValue(
+  it('returns HTTP 200 for the call', () => {
+    expect(
+      Reflect.getMetadata(HTTP_CODE_METADATA, controller.callHttpApi),
+    ).toBe(200);
+  });
+
+  it('blocks the call when the project is not published', async () => {
+    access.assertPublished.mockRejectedValue(
       new NotFoundException('No active release for project'),
     );
 
     await expect(
       controller.callHttpApi(projectId, { name: 'running_products' }),
     ).rejects.toThrow('No active release for project');
-    expect(prisma.datasource.findFirst).not.toHaveBeenCalled();
-    expect(http.send).not.toHaveBeenCalled();
+    expect(auth.callFunction).not.toHaveBeenCalled();
   });
 
-  it('throws 404 with message when datasource is not found in published project', async () => {
-    access.assertPublished!.mockResolvedValue(undefined);
-    prisma.datasource.findFirst.mockResolvedValue(null);
+  it('propagates 404 for an unknown name', async () => {
+    auth.callFunction.mockRejectedValue(
+      new NotFoundException('HTTP API "nonexistent" not found'),
+    );
 
     await expect(
       controller.callHttpApi(projectId, { name: 'nonexistent' }),
     ).rejects.toThrow('HTTP API "nonexistent" not found');
   });
 
-  it('returns 200 with { success: true, data, status } when published and the call succeeds', async () => {
-    access.assertPublished!.mockResolvedValue(undefined);
+  it('calls as runtime with vars and returns { success: true, data, status }', async () => {
     const rawData = { products: ['A', 'B'] };
-    prisma.datasource.findFirst.mockResolvedValue(datasource);
-    http.send!.mockResolvedValue(answer(200, JSON.stringify(rawData)));
+    auth.callFunction.mockResolvedValue(answer(200, JSON.stringify(rawData)));
 
     const result = await controller.callHttpApi(projectId, {
-      name: 'running_products',
-    });
-
-    expect(access.assertPublished).toHaveBeenCalledWith(projectId);
-    expect(prisma.datasource.findFirst).toHaveBeenCalledWith({
-      where: { projectId, type: 'HTTP_API', name: 'running_products' },
-    });
-    expect(http.send).toHaveBeenCalledWith(datasource.config, {});
-    expect(result).toEqual({ success: true, data: rawData, status: 200 });
-  });
-
-  it('passes vars to the saved request', async () => {
-    access.assertPublished!.mockResolvedValue(undefined);
-    prisma.datasource.findFirst.mockResolvedValue(datasource);
-    http.send!.mockResolvedValue(answer(200, '{"ok":true}'));
-
-    await controller.callHttpApi(projectId, {
       name: 'running_products',
       vars: { id: 'a b' },
     });
 
-    expect(http.send).toHaveBeenCalledWith(datasource.config, { id: 'a b' });
+    expect(access.assertPublished).toHaveBeenCalledWith(projectId);
+    expect(auth.callFunction).toHaveBeenCalledWith(
+      projectId,
+      'running_products',
+      { id: 'a b' },
+      'runtime',
+    );
+    expect(result).toEqual({ success: true, data: rawData, status: 200 });
   });
 
-  it('returns { success: false, status, message } for a non-2xx answer', async () => {
-    access.assertPublished!.mockResolvedValue(undefined);
-    prisma.datasource.findFirst.mockResolvedValue(datasource);
-    http.send!.mockResolvedValue(answer(404, '{"error":"private"}'));
+  it('returns { success: false, status, message } for a non-2xx answer without its body', async () => {
+    auth.callFunction.mockResolvedValue(answer(404, '{"error":"private"}'));
 
     const result = await controller.callHttpApi(projectId, {
       name: 'running_products',
@@ -119,10 +103,8 @@ describe('POST HTTP API call (runtime)', () => {
     expect(JSON.stringify(result)).not.toContain('private');
   });
 
-  it('returns { success: false, message } when the call fails safely', async () => {
-    access.assertPublished!.mockResolvedValue(undefined);
-    prisma.datasource.findFirst.mockResolvedValue(datasource);
-    http.send!.mockResolvedValue({
+  it('returns { success: false, message } for transport failures', async () => {
+    auth.callFunction.mockResolvedValue({
       success: false,
       message: 'request timeout',
       durationMs: 10000,
@@ -136,9 +118,8 @@ describe('POST HTTP API call (runtime)', () => {
   });
 
   it('returns a failed call for a missing variable', async () => {
-    access.assertPublished!.mockResolvedValue(undefined);
-    prisma.datasource.findFirst.mockResolvedValue(datasource);
-    http.send!.mockRejectedValue(
+    const { BadRequestException } = await import('@nestjs/common');
+    auth.callFunction.mockRejectedValue(
       new BadRequestException('missing variable "id"'),
     );
 
@@ -149,6 +130,25 @@ describe('POST HTTP API call (runtime)', () => {
     expect(result).toEqual({
       success: false,
       message: 'missing variable "id"',
+    });
+  });
+
+  it('includes savedVariables when the call stored values', async () => {
+    auth.callFunction.mockResolvedValue(
+      answer(200, '{"access_token":"t"}', {
+        savedVariables: [{ variable: 'api_token', ok: true }],
+      }),
+    );
+
+    const result = await controller.callHttpApi(projectId, {
+      name: 'login',
+    });
+
+    expect(result).toEqual({
+      success: true,
+      data: { access_token: 't' },
+      status: 200,
+      savedVariables: [{ variable: 'api_token', ok: true }],
     });
   });
 });

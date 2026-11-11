@@ -107,6 +107,31 @@ export function localeProblem(value: unknown): string | undefined {
 const NON_INTEGER_TYPE_RE =
   /^(BOOL(EAN)?|FLOAT\d*|DOUBLE|L?REAL|DECIMAL|STRING|TEXT|JSON|DATE(TIME)?|TIME|BYTESTRING|LOCALIZEDTEXT|GUID)$/i;
 
+/** Named keys a KEY event may use (config.key); a single printable character is also allowed. */
+export const KEY_NAMES = [
+  'Enter',
+  'Escape',
+  'Tab',
+  'Delete',
+  'Backspace',
+  ...Array.from({ length: 12 }, (_, index) => `F${index + 1}`),
+] as const;
+export const MAX_KEY_LENGTH = 20;
+
+/** KEY action `config.key` problem: required, at most 20 characters, a key name or one printable character. */
+export function keyProblem(
+  config: Record<string, unknown>,
+): string | undefined {
+  const key = config.key;
+  if (typeof key !== 'string' || key === '')
+    return 'KEY needs config.key (a key name or one printable character)';
+  if (key.length > MAX_KEY_LENGTH)
+    return `config.key must be at most ${MAX_KEY_LENGTH} characters`;
+  if ((KEY_NAMES as readonly string[]).includes(key)) return undefined;
+  if ([...key].length === 1 && /^\P{C}$/u.test(key)) return undefined;
+  return `config.key "${key}" is not supported (${KEY_NAMES.join(', ')}, or one printable character)`;
+}
+
 export function isNonIntegerDataType(dataType: string): boolean {
   return NON_INTEGER_TYPE_RE.test(dataType.trim());
 }

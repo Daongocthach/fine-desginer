@@ -6,7 +6,7 @@
  *
  * YÊU CẦU:
  * - Xoá giao diện cũ hoàn toàn.
- * - Thiết kế lại bằng CHÍNH XÁC các widget có sẵn của ứng dụng FINE Designer.
+ * - Thiết kế lại bằng CHÍNH XÁC các widget có sẵn của ứng dụng FineDesign.
  * - Tuyệt đối KHÔNG tự tạo widget riêng (không dùng OPC_UA_DASHBOARD hay custom widget).
  * - Sử dụng: PANEL, TEXT, DATETIME, LANGUAGE_SELECTOR, NAVIGATION_BUTTON,
  *            NUMERIC_VALUE, GAUGE, LINEAR_GAUGE, PROGRESS_BAR, TANK,
@@ -1259,7 +1259,7 @@ async function main() {
   const startedAt = Date.now();
   console.log(`\n****************************************************************`);
   console.log(`  BẮT ĐẦU XOÁ & THIẾT KẾ LẠI GIAO DIỆN 3 DỰ ÁN KIỂM THỬ HIỆU NĂNG`);
-  console.log(`  (Chỉ sử dụng các widget chuẩn có sẵn của FINE Designer)`);
+  console.log(`  (Chỉ sử dụng các widget chuẩn có sẵn của FineDesign)`);
   console.log(`****************************************************************\n`);
 
   for (const item of PROJECTS_REBUILD) {

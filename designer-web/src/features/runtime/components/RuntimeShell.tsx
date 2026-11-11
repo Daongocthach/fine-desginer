@@ -51,6 +51,8 @@ import {
   useRuntimeTagWriter,
 } from '../hooks/useRuntimeData'
 import { useRuntimeReleaseReload } from '../hooks/useRuntimeReleaseReload'
+import { useRuntimeEmbeddedScreens } from '../hooks/useRuntimeEmbeddedScreens'
+import { useSessionVariables } from '@/features/variables/hooks/useSessionVariables'
 import { writeRuntimeTagValue } from '../services/runtime.service'
 import { hasNewerRelease, isReleaseOutdated, readRuntimeBuildMeta } from '../utils/runtime-release.utils'
 import { composeMasterWidgets, masterScreenIdOf, resolveScaleMode } from '../utils/runtime-stage.utils'
@@ -222,6 +224,16 @@ export function RuntimeShell({
     () => applyPopupTagMaps(canonicalWidgets, popups.tagMaps),
     [canonicalWidgets, popups.tagMaps],
   )
+  // Screens shown by SCREEN_CONTAINER widgets: every page's tags stay subscribed, so a page change shows values.
+  const embedded = useRuntimeEmbeddedScreens({
+    snapshot,
+    screenId: activeScreenId,
+    widgets: liveWidgets,
+    locale: runtimeLocale,
+    defaultLocale,
+    translations,
+    glossary,
+  })
 
   const eventHandlers = snapshot?.eventHandlers ?? NO_HANDLERS
   const activeHandlers = useMemo(
@@ -229,6 +241,7 @@ export function RuntimeShell({
     [activeScreenId, eventHandlers],
   )
 
+  const session = useSessionVariables(snapshot?.sessionVariables)
   const visibleTagIds = useMemo(
     () =>
       [
@@ -240,13 +253,26 @@ export function RuntimeShell({
               : undefined,
           ),
           ...handlerTagIds(activeHandlers),
+          ...embedded.tagIds,
         ]),
-      ].sort(),
-    [activeHandlers, activePopupIsWidget, liveWidgets, popups.activeId, popups.activeTagMap, snapshot],
+      ]
+        .filter((id) => !session.tagIds.has(id))
+        .sort(),
+    [
+      activeHandlers,
+      activePopupIsWidget,
+      embedded.tagIds,
+      liveWidgets,
+      popups.activeId,
+      popups.activeTagMap,
+      session.tagIds,
+      snapshot,
+    ],
   )
 
   const markWriteOutdated = useCallback(() => setWriteOutdated(true), [])
-  const writeTag = useRuntimeTagWriter(projectId ?? '', publication?.id, markWriteOutdated)
+  const serverWriteTag = useRuntimeTagWriter(projectId ?? '', publication?.id, markWriteOutdated)
+  const writeTag = useMemo(() => session.wrapTagWriter(serverWriteTag), [serverWriteTag, session])
   const shownReleaseId = publication?.id
 
   const writeVariable = useCallback<VariableWriter>(
@@ -260,6 +286,8 @@ export function RuntimeShell({
     },
     [markWriteOutdated, projectId, shownReleaseId],
   )
+
+  const scopedVariableWriter = useMemo(() => session.wrapVariableWriter(writeVariable), [session, writeVariable])
 
   const callApi = useCallback(
     (name: string, vars?: Record<string, unknown>) => callRuntimeHttpApi(projectId ?? '', name, vars),
@@ -297,7 +325,9 @@ export function RuntimeShell({
     tagIds: visibleTagIds,
     source: RUNTIME_TAG_SOURCE,
   })
-  const tagValues = tagValuesQuery.data?.values ?? NO_VALUES
+  const serverValues = tagValuesQuery.data?.values ?? NO_VALUES
+  const tagValues = useMemo(() => session.mergeValues(serverValues), [serverValues, session])
+  const scopedScriptWriters = useMemo(() => session.wrapScriptWriters(scriptWriters), [scriptWriters, session])
   const tagListData = useRuntimeTagListData(publication?.id ?? '', RUNTIME_TAG_SOURCE, liveEnabled)
   const dataTableSource = useRuntimeDataTableSource(publication?.id ?? '')
   const monitoringSource = useMemo(() => runtimeMonitoringSource(publication?.id ?? 'runtime'), [publication?.id])
@@ -312,9 +342,7 @@ export function RuntimeShell({
       const matched = snapshot?.screens?.find((s) => s.id === target || s.name === target)
       const targetScreenId = matched ? matched.id : target
       const basePath = buildScreenPath(snapshotProjectId, targetScreenId)
-      navigate(
-        `${basePath}${runtimeLocale ? `?lang=${encodeURIComponent(runtimeLocale)}` : ''}`,
-      )
+      navigate(`${basePath}${runtimeLocale ? `?lang=${encodeURIComponent(runtimeLocale)}` : ''}`)
     },
     [buildScreenPath, clearPopups, navigate, runtimeLocale, snapshot, snapshotProjectId],
   )
@@ -348,8 +376,7 @@ export function RuntimeShell({
   }
   if (screen && screen.projectId !== project.id)
     return <RuntimeMessage tone="error">{t('runtime.foreignScreen')}</RuntimeMessage>
-  if (!snapshot.screens.length)
-    return <RuntimeMessage tone="error">{t('runtime.noScreenAccess')}</RuntimeMessage>
+  if (!snapshot.screens.length) return <RuntimeMessage tone="error">{t('runtime.noScreenAccess')}</RuntimeMessage>
   if (screenId && !screen)
     return (
       <RuntimeMessage
@@ -375,94 +402,99 @@ export function RuntimeShell({
   return (
     <RuntimeScreenPathContext.Provider value={buildScreenPath}>
       <RuntimeCodeContext.Provider value={snapshot.codeAssets}>
-      <TagListTableContext.Provider value={tagListData}>
-        <DataTableSourceContext.Provider value={dataTableSource}>
-          <MonitoringSourceContext.Provider value={monitoringSource}>
-            <WidgetWriteGuardProvider>
-              <VariableWriterContext.Provider value={writeVariable}>
-                <WidgetViewerContext.Provider value={VIEWER_CONTEXT_VALUE}>
-                  <RuntimeActionsProvider {...{ projectId: projectId ?? '', stale, languages }} onSetLanguage={changeLocale}>
-                    <ScriptRuntime
-                      projectId={project.id}
-                      screen={{ id: screen.id, name: screen.name }}
-                      handlers={activeHandlers}
-                      writers={scriptWriters}
-                      values={tagValues}
-                      onNavigate={navigateToScreen}
-                      onOpenPopup={popups.open}
-                      onClosePopup={popups.close}
-                      onWriteTag={writeTag}
-                      callApi={callApi}
+        <TagListTableContext.Provider value={tagListData}>
+          <DataTableSourceContext.Provider value={dataTableSource}>
+            <MonitoringSourceContext.Provider value={monitoringSource}>
+              <WidgetWriteGuardProvider>
+                <VariableWriterContext.Provider value={scopedVariableWriter}>
+                  <WidgetViewerContext.Provider value={VIEWER_CONTEXT_VALUE}>
+                    <RuntimeActionsProvider
+                      {...{ projectId: projectId ?? '', stale, languages }}
+                      onSetLanguage={changeLocale}
                     >
-                      <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
-                        {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
-                          <RuntimeReleaseNotice />
-                        )}
-                        {liveEnabled && (
-                          <RuntimeLiveStatus
-                            showBadge={false}
-                            values={tagValues}
-                            error={tagValuesQuery.error}
-                            partialErrors={tagValuesQuery.data?.errors ?? []}
-                            fetching={tagValuesQuery.isFetching}
-                            updatedAt={tagValuesQuery.dataUpdatedAt}
-                            onStaleChange={setStale}
-                          />
-                        )}
-                        <ScaledStage
-                          width={screen.width}
-                          height={screen.height}
-                          background={screenBackground(screen, snapshot.project)}
-                          theme={screenThemeOf(screen.config, snapshot.project)}
-                          mode={scaleMode}
-                        >
-                          <RuntimeWidgetCanvas
-                            widgets={stageWidgets}
-                            screenId={screen.id}
+                      <ScriptRuntime
+                        projectId={project.id}
+                        screen={{ id: screen.id, name: screen.name }}
+                        handlers={activeHandlers}
+                        writers={scopedScriptWriters}
+                        values={tagValues}
+                        onNavigate={navigateToScreen}
+                        onOpenPopup={popups.open}
+                        onClosePopup={popups.close}
+                        onWriteTag={writeTag}
+                        callApi={callApi}
+                      >
+                        <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
+                          {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
+                            <RuntimeReleaseNotice />
+                          )}
+                          {liveEnabled && (
+                            <RuntimeLiveStatus
+                              showBadge={false}
+                              values={tagValues}
+                              error={tagValuesQuery.error}
+                              partialErrors={tagValuesQuery.data?.errors ?? []}
+                              fetching={tagValuesQuery.isFetching}
+                              updatedAt={tagValuesQuery.dataUpdatedAt}
+                              onStaleChange={setStale}
+                            />
+                          )}
+                          <ScaledStage
                             width={screen.width}
                             height={screen.height}
-                            projectId={screen.projectId}
-                            locale={runtimeLocale}
-                            projectLanguages={languages}
-                            values={tagValues}
-                            popupStack={popups.stack}
-                            onLocaleChange={changeLocale}
-                            onNavigate={navigateToScreen}
-                            onOpenPopup={popups.open}
-                            onClosePopup={popups.close}
-                            onWriteTag={writeTag}
-                          />
-                        </ScaledStage>
-                        {!activePopupIsWidget && (
-                          <RuntimePopupDialog
-                            popupScreenId={popups.activeId}
-                            tagMap={popups.activeTagMap}
-                            projectId={project.id}
-                            screenDefaults={snapshot.project}
-                            locale={runtimeLocale}
-                            languages={languages}
-                            translations={translations}
-                            glossary={glossary}
-                            values={tagValues}
-                            onLocaleChange={changeLocale}
-                            onNavigate={navigateToScreen}
-                            onOpenPopup={popups.open}
-                            onClose={popups.close}
-                            onWriteTag={writeTag}
-                            screens={snapshot.screens}
-                            widgetsByScreen={snapshot.widgetsByScreen}
-                          />
-                        )}
-                      </main>
-                    </ScriptRuntime>
-                  </RuntimeActionsProvider>
-                </WidgetViewerContext.Provider>
-              </VariableWriterContext.Provider>
-            </WidgetWriteGuardProvider>
-          </MonitoringSourceContext.Provider>
-        </DataTableSourceContext.Provider>
-      </TagListTableContext.Provider>
-    </RuntimeCodeContext.Provider>
-  </RuntimeScreenPathContext.Provider>
-)
+                            background={screenBackground(screen, snapshot.project)}
+                            theme={screenThemeOf(screen.config, snapshot.project)}
+                            mode={scaleMode}
+                          >
+                            <RuntimeWidgetCanvas
+                              widgets={stageWidgets}
+                              screenId={screen.id}
+                              width={screen.width}
+                              height={screen.height}
+                              projectId={screen.projectId}
+                              locale={runtimeLocale}
+                              projectLanguages={languages}
+                              values={tagValues}
+                              popupStack={popups.stack}
+                              onLocaleChange={changeLocale}
+                              onNavigate={navigateToScreen}
+                              onOpenPopup={popups.open}
+                              onClosePopup={popups.close}
+                              onWriteTag={writeTag}
+                              getScreenWidgets={embedded.getScreenWidgets}
+                              getScreenInfo={embedded.getScreenInfo}
+                            />
+                          </ScaledStage>
+                          {!activePopupIsWidget && (
+                            <RuntimePopupDialog
+                              popupScreenId={popups.activeId}
+                              tagMap={popups.activeTagMap}
+                              projectId={project.id}
+                              screenDefaults={snapshot.project}
+                              locale={runtimeLocale}
+                              languages={languages}
+                              translations={translations}
+                              glossary={glossary}
+                              values={tagValues}
+                              onLocaleChange={changeLocale}
+                              onNavigate={navigateToScreen}
+                              onOpenPopup={popups.open}
+                              onClose={popups.close}
+                              onWriteTag={writeTag}
+                              screens={snapshot.screens}
+                              widgetsByScreen={snapshot.widgetsByScreen}
+                            />
+                          )}
+                        </main>
+                      </ScriptRuntime>
+                    </RuntimeActionsProvider>
+                  </WidgetViewerContext.Provider>
+                </VariableWriterContext.Provider>
+              </WidgetWriteGuardProvider>
+            </MonitoringSourceContext.Provider>
+          </DataTableSourceContext.Provider>
+        </TagListTableContext.Provider>
+      </RuntimeCodeContext.Provider>
+    </RuntimeScreenPathContext.Provider>
+  )
 }

@@ -1,4 +1,4 @@
-# AGENTS.md — FINE Designer Server
+# AGENTS.md — FineDesign Server
 
 Hướng dẫn này áp dụng cho toàn bộ `designer-server/` và bổ sung cho `../AGENTS.md`.
 

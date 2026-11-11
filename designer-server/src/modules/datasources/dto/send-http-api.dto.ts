@@ -55,4 +55,23 @@ export class SendHttpApiDto {
   @IsOptional()
   @IsHttpApiVars()
   vars?: HttpApiVars;
+
+  @ApiPropertyOptional({
+    type: Object,
+    example: { type: 'bearer', variable: 'api_token', loginFunction: 'login' },
+    description: 'Bearer token auth; checked by the server (Invalid auth)',
+  })
+  @IsOptional()
+  @IsObject()
+  auth?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    type: [Object],
+    example: [{ path: 'access_token', variable: 'api_token' }],
+    description: 'Up to 10 rows copying JSON answer values into variables',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  saveToVariables?: Record<string, unknown>[];
 }

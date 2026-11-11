@@ -13,7 +13,7 @@ import { filterRestFunctions } from '../utils/rest-api-function.utils'
 import { RestApiClientDialog } from './RestApiClientDialog'
 import { RestApiFunctionList } from './RestApiFunctionList'
 
-/** Left-sidebar panel: the project's saved requests. Opens the REST client dialog. */
+/** Left-sidebar panel: the project's saved requests. Opens the full-screen REST client. */
 export function RestApiSidebarPanel({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')

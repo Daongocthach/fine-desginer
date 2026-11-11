@@ -29,7 +29,7 @@ describe('widget clipboard payload', () => {
     expect(Object.keys(payload.tags).sort()).toEqual(['src-1', 'src-2', 'src-3'])
     expect(parseClipboardPayload(JSON.stringify(payload))?.widgets).toHaveLength(1)
     expect(parseClipboardPayload('hello')).toBeNull()
-    expect(parseClipboardPayload('{"fineDesignerClipboard":1,"widgets":[]}')).toBeNull()
+    expect(parseClipboardPayload('{"fineDesignClipboard":1,"widgets":[]}')).toBeNull()
   })
 
   it('maps tags to the target project by address, then name, and removes the rest', () => {

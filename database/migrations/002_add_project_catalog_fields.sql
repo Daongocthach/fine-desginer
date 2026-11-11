@@ -1,5 +1,5 @@
 -- ==========================================================================
--- FINE Designer - Project catalog fields
+-- FineDesign - Project catalog fields
 -- Adds a stable human-readable code, optional thumbnail and constrained status.
 -- Existing project codes are backfilled automatically from project_code_seq.
 -- Any legacy/unknown status is normalized to ACTIVE.

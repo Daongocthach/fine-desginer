@@ -48,6 +48,7 @@ export const PALETTE_WIDGET_TYPES: ReadonlySet<string> = new Set([
   'ROCKER_BUTTON',
   'NAVIGATION_BUTTON',
   'LANGUAGE_SELECTOR',
+  'SCREEN_CONTAINER',
   'DATETIME',
   'ALARM_INFO',
 ]);

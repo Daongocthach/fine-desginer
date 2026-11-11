@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, ChevronDown, PlusCircle, RefreshCw, Search, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
+import { Badge } from '@/common/components/ui/badge'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
@@ -385,6 +386,13 @@ export function ProjectDataTab({
                     reading={tagValues.data?.values[tag.id]}
                     isLast={row.position === group.count - 1}
                     picking={Boolean(onPickTag)}
+                    badge={
+                      variable?.scope === 'SESSION' ? (
+                        <Badge variant="outline" className="shrink-0 px-1 py-0 text-3xs leading-4">
+                          {t('variables.scope.badge')}
+                        </Badge>
+                      ) : undefined
+                    }
                     onDragStart={(event) => startTagDrag(event, [tag.id])}
                     actions={
                       onPickTag && (

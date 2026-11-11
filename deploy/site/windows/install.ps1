@@ -1,4 +1,4 @@
-# install.ps1 - Cai dat FINE Designer tren Windows bang Docker Desktop
+# install.ps1 - Cai dat FineDesign tren Windows bang Docker Desktop
 # Tuong thich PowerShell 5.1 tro len. Chi dung ky tu ASCII.
 
 $PACKAGE_DIR = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -19,11 +19,11 @@ if (-not $dockerCmd) {
         Log " 1. Khoi dong lai may tinh neu Windows/winget yeu cau."
         Log " 2. Mo Docker Desktop tu Start menu mot lan (va chap nhan cac dieu khoan)."
         Log " 3. Cho Docker Desktop hien thi trang thai 'Engine running'."
-        Log " 4. Bam dup vao CAI-DAT.bat de tiep tuc cai dat FINE Designer."
+        Log " 4. Bam dup vao CAI-DAT.bat de tiep tuc cai dat FineDesign."
         Log "========================================================================"
         exit 0
     } else {
-        Die "Vui long cai dat Docker Desktop truoc khi chay FINE Designer."
+        Die "Vui long cai dat Docker Desktop truoc khi chay FineDesign."
     }
 }
 
@@ -49,7 +49,7 @@ if (-not (Test-Path -LiteralPath $versionFile)) {
 }
 $VERSION = (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim()
 
-Log "Cai FINE Designer $VERSION vao $FINE_HOME"
+Log "Cai FineDesign $VERSION vao $FINE_HOME"
 
 # 2. Tao cac thu muc can thiet
 $scriptsDir = Join-Path $FINE_HOME "scripts"
@@ -85,7 +85,7 @@ $pkgBat = Join-Path $PACKAGE_DIR "windows\bat"
 if (Test-Path -LiteralPath $pkgBat) {
     Copy-Item "$pkgBat\*" $winBatDir -Force
     # Sao chep cac file bat van hanh ra goc FINE_HOME
-    foreach ($b in @("MO-FINE-DESIGNER.bat", "SAO-LUU.bat", "KHOI-PHUC.bat", "GO-CAI-DAT.bat", "CAP-NHAT.bat")) {
+    foreach ($b in @("MO-FINE-DESIGN.bat", "SAO-LUU.bat", "KHOI-PHUC.bat", "GO-CAI-DAT.bat", "CAP-NHAT.bat")) {
         $srcBat = Join-Path $pkgBat $b
         if (Test-Path -LiteralPath $srcBat) {
             Copy-Item $srcBat $FINE_HOME -Force
@@ -179,7 +179,7 @@ Set-EnvValue "CORS_ORIGINS" (Get-CorsOrigins)
 
 # 6. Sinh secrets
 Log "Sinh secrets rieng cho site..."
-$image = "fine-designer/server:$VERSION"
+$image = "fine-design/server:$VERSION"
 $pgPass = (& docker run --rm --network none --entrypoint= $image openssl rand -hex 24).Trim()
 Set-EnvValue "POSTGRES_PASSWORD" $pgPass
 
@@ -235,7 +235,7 @@ if ($hasImport) {
     if ($LASTEXITCODE -ne 0) {
         Die "Copy file dump vao container postgres that bai."
     }
-    Invoke-Dc exec -T postgres pg_restore -U fine -d fine_designer --no-owner --exit-on-error /tmp/db.dump
+    Invoke-Dc exec -T postgres pg_restore -U fine -d fine_design --no-owner --exit-on-error /tmp/db.dump
     $restoreExit = $LASTEXITCODE
     Invoke-Dc exec -T postgres rm -f /tmp/db.dump
     if ($restoreExit -ne 0) {
@@ -327,7 +327,7 @@ $corsOrigins = Get-EnvValue "CORS_ORIGINS"
 $firstAddress = ($corsOrigins -split ",")[0].Trim()
 $desktopPath = [Environment]::GetFolderPath('Desktop')
 if ($firstAddress -and (Test-Path -LiteralPath $desktopPath)) {
-    $urlFile = Join-Path $desktopPath "FINE Designer.url"
+    $urlFile = Join-Path $desktopPath "FineDesign.url"
     $shortcutContent = "[InternetShortcut]`r`nURL=$firstAddress`r`n"
     [System.IO.File]::WriteAllText($urlFile, $shortcutContent, [System.Text.Encoding]::ASCII)
     Log "Da tao shortcut Desktop: $urlFile"
@@ -339,7 +339,7 @@ if ($firstAddress) {
 
 Write-Host ""
 Write-Host "========================================================================" -ForegroundColor Green
-Write-Host " FINE Designer $VERSION da chay tai $FINE_HOME" -ForegroundColor Green
+Write-Host " FineDesign $VERSION da chay tai $FINE_HOME" -ForegroundColor Green
 Write-Host " Truy cap:     $firstAddress" -ForegroundColor Green
 if ($hasImport) {
     Write-Host " Dang nhap:    Dung tai khoan co san tu du lieu dev da nhap" -ForegroundColor Green
@@ -354,7 +354,7 @@ Write-Host "  - Docker Desktop se tu dong chay lai cac container sau khi khoi do
 Write-Host "    neu ban bat tinh nang: 'Start Docker Desktop when you sign in'" -ForegroundColor Yellow
 Write-Host "    trong Settings (General) cua Docker Desktop." -ForegroundColor Yellow
 Write-Host "  - Cac file bat van hanh tai ${FINE_HOME}:" -ForegroundColor Yellow
-Write-Host "    * MO-FINE-DESIGNER.bat: Mo trinh duyet va khoi dong neu chua chay" -ForegroundColor Yellow
+Write-Host "    * MO-FINE-DESIGN.bat: Mo trinh duyet va khoi dong neu chua chay" -ForegroundColor Yellow
 Write-Host "    * CAP-NHAT.bat:         Cap nhat phien ban moi qua mang (GitHub Registry)" -ForegroundColor Yellow
 Write-Host "    * SAO-LUU.bat:          Tao ban sao luu du lieu moi" -ForegroundColor Yellow
 Write-Host "    * KHOI-PHUC.bat:        Khoi phuc du lieu tu mot ban sao luu" -ForegroundColor Yellow

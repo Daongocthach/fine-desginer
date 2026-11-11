@@ -37,5 +37,5 @@
       "fix": "Read readProjectPanelIntent(useLocation().state) once in the hook and pass state on both navigate(paths.designer(...)) calls (existing startup screen and created screen); add a hook test for the create branch."
     }
   ],
-  "reviewDoc": "/Users/finepro/Workspace/fine-designer/.agents/tasks/database-connections/design-review.md"
+  "reviewDoc": "/Users/finepro/Workspace/fine-design/.agents/tasks/database-connections/design-review.md"
 }

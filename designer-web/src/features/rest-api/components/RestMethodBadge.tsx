@@ -5,7 +5,10 @@ import type { RestMethod } from '../types/rest-api.types'
 
 export function RestMethodBadge({ method, className }: { method: RestMethod; className?: string }) {
   return (
-    <Badge variant={REST_METHOD_VARIANT[method]} className={cn('shrink-0 font-mono', className)}>
+    <Badge
+      variant={REST_METHOD_VARIANT[method]}
+      className={cn('h-5 shrink-0 px-1.5 font-mono text-2xs font-semibold tracking-wide', className)}
+    >
       {method}
     </Badge>
   )

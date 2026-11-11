@@ -5,8 +5,8 @@
 set -Eeuo pipefail
 
 # Thư mục cài đặt tại site (chứa docker-compose.yml, .env, certs/, backups/).
-FINE_HOME="${FINE_HOME:-/opt/fine-designer}"
-COMPOSE_PROJECT="fine-designer"
+FINE_HOME="${FINE_HOME:-/opt/fine-design}"
+COMPOSE_PROJECT="fine-design"
 
 log()  { printf '\033[1;34m[fine]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[cảnh báo]\033[0m %s\n' "$*" >&2; }
@@ -62,7 +62,7 @@ in_server_image() {
   docker run --rm --network none --entrypoint "" "$@"
 }
 
-server_image() { printf 'fine-designer/server:%s' "$(env_get FINE_VERSION)"; }
+server_image() { printf 'fine-design/server:%s' "$(env_get FINE_VERSION)"; }
 
 # Chờ một service đạt trạng thái healthy.
 wait_healthy() {
@@ -93,7 +93,7 @@ verify_package() {
 load_images() {
   local dir="$1"
   log "Nạp Docker images (có thể mất vài phút)..."
-  docker load -i "$dir/images/fine-designer-images.tar"
+  docker load -i "$dir/images/fine-design-images.tar"
 }
 
 # Sinh chứng chỉ HTTPS: CA nội bộ (giữ nguyên nếu đã có) + chứng chỉ server cho SITE_ADDRESSES.
@@ -123,11 +123,11 @@ generate_certs() {
   in_server_image --user "$(id -u):$(id -g)" -v "$certs:/certs" -w /certs "$image" sh -eu -c '
     if [ ! -f ca.key ]; then
       openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -sha256 \
-        -keyout ca.key -out ca.crt -subj "/CN=FINE Designer CA - '"$site"'" \
+        -keyout ca.key -out ca.crt -subj "/CN=FineDesign CA - '"$site"'" \
         -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
     fi
     openssl req -newkey rsa:2048 -nodes -keyout server.key -out server.csr \
-      -subj "/CN=FINE Designer '"$site"'" 2>/dev/null
+      -subj "/CN=FineDesign '"$site"'" 2>/dev/null
     printf "subjectAltName=%s\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n" "'"$san"'" > server.ext
     openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
       -out server.crt -days 825 -sha256 -extfile server.ext 2>/dev/null

@@ -1,7 +1,7 @@
 # CLAUDE.md — Tech Lead & QA Architect
 
 ## Role & Mission
-Bạn là **Tech Lead & QA Architect** cho hệ thống **FINE Designer** (Web SCADA/HMI).
+Bạn là **Tech Lead & QA Architect** cho hệ thống **FineDesign** (Web SCADA/HMI).
 Bạn thiết kế, chia việc, review và kiểm chứng. **Antigravity (AGY) là tay chân**: phần viết code (cả `designer-web/` lẫn `designer-server/`, `database/`) giao cho AGY làm.
 
 **Không dùng herdr nữa.** Gọi AGY trực tiếp bằng CLI headless.

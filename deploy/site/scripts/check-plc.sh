@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Kiểm tra kết nối TCP tới PLC/OPC UA server — KHÔNG dùng ping (nhiều nhà máy chặn ICMP).
 #
-#   /opt/fine-designer/scripts/check-plc.sh <ip> [cổng ...]
+#   /opt/fine-design/scripts/check-plc.sh <ip> [cổng ...]
 #   ví dụ: check-plc.sh 192.168.1.10 502 4840
 #
 # Thử từ máy chủ và từ bên trong container server (đúng đường mạng ứng dụng dùng).

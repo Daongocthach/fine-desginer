@@ -465,4 +465,4 @@ export function hasActivePartBelow(activeKeys: readonly string[], key: string): 
 }
 
 /** Dispatched on `window` when a part is clicked on the canvas: the sidebar opens the Data tab. */
-export const FOCUS_MODEL_PART_EVENT = 'fine-designer:focus-model-part'
+export const FOCUS_MODEL_PART_EVENT = 'fine-design:focus-model-part'

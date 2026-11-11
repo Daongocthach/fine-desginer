@@ -171,15 +171,14 @@ function MqttManager({
           />
         )}
 
-        <div className="scrollbar-visible min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-card">
-          {tags.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-              <p className="text-sm font-medium text-foreground">{t('mqtt.manager.emptyTitle')}</p>
-              <p className="max-w-md text-xs text-muted-foreground">{t('mqtt.manager.emptyDescription')}</p>
-            </div>
-          ) : (
-            <Table className="min-w-[760px]">
-              <TableHeader className="sticky top-0 z-10 bg-primary/10">
+        {tags.length === 0 ? (
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-border bg-card px-6 py-12 text-center">
+            <p className="text-sm font-medium text-foreground">{t('mqtt.manager.emptyTitle')}</p>
+            <p className="max-w-md text-xs text-muted-foreground">{t('mqtt.manager.emptyDescription')}</p>
+          </div>
+        ) : (
+          <Table className="min-w-[760px]">
+              <TableHeader className="sticky top-0 z-10 bg-card [&_tr]:bg-primary/10">
                 <TableRow>
                   <TableHead className="px-3">{t('mqtt.tag.name')}</TableHead>
                   <TableHead className="px-3">{t('mqtt.tag.topic')}</TableHead>
@@ -260,7 +259,6 @@ function MqttManager({
               </TableBody>
             </Table>
           )}
-        </div>
       </div>
     </DialogContent>
   )

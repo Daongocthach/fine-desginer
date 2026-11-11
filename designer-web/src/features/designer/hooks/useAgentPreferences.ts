@@ -6,7 +6,7 @@ export interface AgentPreferences {
   skills: { id: string; enabled: boolean }[]
 }
 
-const STORAGE_KEY = 'fine-designer.agent-preferences'
+const STORAGE_KEY = 'fine-design.agent-preferences'
 const listeners = new Set<() => void>()
 let cached: { raw: string | null; value: AgentPreferences | null } | undefined
 

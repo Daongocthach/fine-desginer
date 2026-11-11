@@ -16,6 +16,7 @@ describe('StartupScriptsService', () => {
     write: jest.fn(),
     writeVariable: jest.fn(),
     variableId: jest.fn(),
+    assertServerTag: jest.fn(),
   };
   const service = new StartupScriptsService(
     prisma as unknown as PrismaService,

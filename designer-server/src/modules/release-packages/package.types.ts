@@ -3,7 +3,7 @@ import type { ScreenDocument } from '../../hmi-core';
 /** Version of the package layout (manifest.json + dist/ + project/). */
 export const PACKAGE_FORMAT = 1;
 export const SUPPORTED_PACKAGE_FORMATS: readonly number[] = [PACKAGE_FORMAT];
-export const PACKAGE_KIND = 'fine-designer-release';
+export const PACKAGE_KIND = 'fine-design-release';
 /** Release snapshot formats an import can read (2 = ScreenDocuments). */
 export const SUPPORTED_RELEASE_FORMATS: readonly number[] = [1, 2];
 

@@ -264,6 +264,13 @@ const ENTRIES: readonly FixtureEntry[] = [
     height: 52,
     config: { color: '#2563eb', iconSize: 22 },
   },
+  {
+    key: 'SCREEN_CONTAINER',
+    type: 'SCREEN_CONTAINER',
+    width: 480,
+    height: 300,
+    config: { pages: [], fit: 'contain', background: 'transparent' },
+  },
   // Dropped (Q4): no catalog row, debug widget that loads project tags.
 ]
 

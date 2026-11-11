@@ -316,8 +316,8 @@ export class ScreenCollaborationGateway
     try {
       const payload = await this.jwt.verifyAsync<JwtPayload>(token, {
         secret: this.config.getOrThrow<string>('JWT_SECRET'),
-        issuer: 'fine-designer-server',
-        audience: 'fine-designer-api',
+        issuer: 'fine-design-server',
+        audience: 'fine-design-api',
       });
       const user = (await this.jwtStrategy.validate(payload)) as AuthUser;
       return { user, payload };

@@ -1,4 +1,4 @@
-# Quy ước chi tiết — FINE Designer Web
+# Quy ước chi tiết — FineDesign Web
 
 Tài liệu tham khảo cho `designer-web/AGENTS.md`. Đọc mục liên quan khi làm việc với phần đó; luật bắt buộc tóm tắt nằm trong `AGENTS.md`.
 

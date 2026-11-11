@@ -5,7 +5,7 @@ Hướng dẫn này áp dụng cho toàn bộ `opcua-simulator/` và bổ sung c
 ## Vai trò package
 
 Package độc lập cung cấp một OPC UA Server giả lập để thử nghiệm kết nối OPC UA
-cho FINE Designer. KHÔNG phụ thuộc và không được import từ `designer-web/`,
+cho FineDesign. KHÔNG phụ thuộc và không được import từ `designer-web/`,
 `designer-server/` hay `database/`. Đây là công cụ dev/test, không phải thành
 phần runtime của sản phẩm.
 

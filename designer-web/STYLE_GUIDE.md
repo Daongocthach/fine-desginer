@@ -1,4 +1,4 @@
-# Design system FINE Designer
+# Design system FineDesign
 
 Áp dụng cho UI app trong `designer-web`. Nguồn thực tế: `src/common/components/ui/`, `src/styles/globals.css`, `src/styles/designer.css` và [AGENTS.md](AGENTS.md). Nội dung người dùng thiết kế trên canvas có cấu hình riêng.
 

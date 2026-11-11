@@ -145,3 +145,22 @@ describe('form fields placeholders', () => {
     expect(applyHttpApiVars(plain, {})).toEqual(plain);
   });
 });
+
+describe('disabled form rows', () => {
+  it('ignores placeholders of disabled or blank-key rows', () => {
+    const config = {
+      url: 'http://x',
+      headers: {},
+      body: null,
+      formFields: [
+        { key: 'a', value: '{{on}}', enabled: true },
+        { key: 'b', value: '{{off}}', enabled: false },
+        { key: ' ', value: '{{blank}}', enabled: true },
+      ],
+    };
+    expect(httpApiVarNames(config)).toEqual(['on']);
+    expect(applyHttpApiVars(config, { on: 'v' }).formFields?.[1].value).toBe(
+      '{{off}}',
+    );
+  });
+});

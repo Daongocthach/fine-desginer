@@ -12,6 +12,10 @@ import {
 } from '../../hmi-core';
 import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
 import { releaseCodeAssets } from './release-code-assets';
+import {
+  INTERNAL_TYPE,
+  variableScope,
+} from '../datasources/internal/internal-variable';
 
 export interface ReleaseSnapshotV2 {
   format: 2;
@@ -50,6 +54,11 @@ export interface ReleaseSnapshotV2 {
   codeAssets: unknown[];
   /** Screen- and project-level event handlers (absent in releases published before them). */
   eventHandlers?: unknown[];
+  /**
+   * Session variables: tags whose value lives in each client, not on the
+   * server. Runtime reads them from here (absent in releases published before them).
+   */
+  sessionVariables?: Array<{ id: string; name: string; dataType: string }>;
 }
 
 /** Release project with what publish loads for the snapshot. */
@@ -159,6 +168,14 @@ export async function buildReleaseSnapshot(
       writable.add(id),
     );
   }
+  const variables = await tx.tag.findMany({
+    where: { projectId, datasource: { type: INTERNAL_TYPE } },
+    select: { id: true, name: true, dataType: true, config: true },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+  });
+  const sessionVariables = variables
+    .filter((variable) => variableScope(variable.config) === 'SESSION')
+    .map(({ id, name, dataType }) => ({ id, name, dataType }));
   const latest = await tx.projectPublication.findFirst({
     where: { projectId },
     orderBy: { sequence: 'desc' },
@@ -212,6 +229,7 @@ export async function buildReleaseSnapshot(
     eventHandlers: JSON.parse(
       JSON.stringify(project.eventHandlers),
     ) as unknown[],
+    sessionVariables,
   };
   return { sequence, snapshot: withoutRuntimeAuth(snapshot) };
 }

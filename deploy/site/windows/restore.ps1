@@ -1,4 +1,4 @@
-# restore.ps1 - Khoi phuc FINE Designer tu ban sao luu tren Windows
+# restore.ps1 - Khoi phuc FineDesign tu ban sao luu tren Windows
 # Tuong thich PowerShell 5.1 tro len. Chi dung ky tu ASCII.
 
 param(
@@ -37,9 +37,9 @@ if (-not (Test-Path -LiteralPath $versionFile)) {
 $BACKUP_VERSION = (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim()
 $CURRENT_VERSION = Get-EnvValue "FINE_VERSION"
 
-& cmd.exe /c "docker image inspect fine-designer/server:$BACKUP_VERSION >nul 2>&1"
+& cmd.exe /c "docker image inspect fine-design/server:$BACKUP_VERSION >nul 2>&1"
 if ($LASTEXITCODE -ne 0) {
-    Die "Chua co image fine-designer/server:$BACKUP_VERSION tren may. Vui long nap image phien ban nay truoc."
+    Die "Chua co image fine-design/server:$BACKUP_VERSION tren may. Vui long nap image phien ban nay truoc."
 }
 
 if (-not $Yes) {
@@ -66,11 +66,11 @@ if (-not (Wait-Healthy "postgres" 120)) {
 
 Log "Khoi phuc database..."
 Invoke-Dc exec -T postgres psql -U fine -d postgres -v ON_ERROR_STOP=1 -q `
-    -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'fine_designer' AND pid <> pg_backend_pid();" `
-    -c "DROP DATABASE IF EXISTS fine_designer;" `
-    -c "CREATE DATABASE fine_designer OWNER fine;"
+    -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'fine_design' AND pid <> pg_backend_pid();" `
+    -c "DROP DATABASE IF EXISTS fine_design;" `
+    -c "CREATE DATABASE fine_design OWNER fine;"
 if ($LASTEXITCODE -ne 0) {
-    Die "Khoi tao lai database fine_designer that bai."
+    Die "Khoi tao lai database fine_design that bai."
 }
 
 $pgId = (Invoke-Dc ps -q postgres).Trim()
@@ -78,14 +78,14 @@ $pgId = (Invoke-Dc ps -q postgres).Trim()
 if ($LASTEXITCODE -ne 0) {
     Die "Copy file dump vao container postgres that bai."
 }
-Invoke-Dc exec -T postgres pg_restore -U fine -d fine_designer --no-owner --exit-on-error /tmp/restore_db.dump
+Invoke-Dc exec -T postgres pg_restore -U fine -d fine_design --no-owner --exit-on-error /tmp/restore_db.dump
 $restoreExit = $LASTEXITCODE
 Invoke-Dc exec -T postgres rm -f /tmp/restore_db.dump
 if ($restoreExit -ne 0) {
     Die "pg_restore that bai tu database.dump."
 }
 
-$image = "fine-designer/server:$BACKUP_VERSION"
+$image = "fine-design/server:$BACKUP_VERSION"
 foreach ($vol in @("uploads", "storage", "ai_router_data")) {
     $tarPath = Join-Path $BackupDir "$vol.tar.gz"
     if (Test-Path -LiteralPath $tarPath) {

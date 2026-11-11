@@ -1,4 +1,4 @@
-# AGENTS.md — FINE Designer Database
+# AGENTS.md — FineDesign Database
 
 Hướng dẫn này áp dụng cho toàn bộ `database/` và bổ sung cho `../AGENTS.md`.
 

@@ -6,6 +6,20 @@ export const HTTP_API_BODY_TYPES = ['raw', 'form-data', 'urlencoded'] as const;
 export type HttpApiBodyType = (typeof HTTP_API_BODY_TYPES)[number];
 export type HttpApiFormField = { key: string; value: string; enabled: boolean };
 const MAX_FORM_FIELDS = 100;
+const MAX_SAVE_VARIABLES = 10;
+const MAX_AUTH_TEXT = 200;
+
+/** Copies a JSON answer value (path in `path`) into an internal variable. */
+export type HttpApiSaveVariable = { path: string; variable: string };
+/** `bearer` sends the token of `variable`; login/refresh are saved HTTP_API names. */
+export type HttpApiAuth =
+  | { type: 'none' }
+  | {
+      type: 'bearer';
+      variable: string;
+      loginFunction?: string;
+      refreshFunction?: string;
+    };
 
 /** A `{{name}}` placeholder; the URL check treats it as a short token. */
 const PLACEHOLDER = /\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*\}\}/g;
@@ -27,6 +41,57 @@ function parseFormFields(value: unknown): HttpApiFormField[] {
       throw new BadRequestException('Invalid formFields');
     return { key: row.key, value: row.value, enabled: row.enabled };
   });
+}
+
+/** Rows of saveToVariables; a missing list is empty. */
+function parseSaveToVariables(value: unknown): HttpApiSaveVariable[] {
+  if (value == null) return [];
+  if (!Array.isArray(value) || value.length > MAX_SAVE_VARIABLES)
+    throw new BadRequestException('Invalid saveToVariables');
+  return value.map((item: unknown) => {
+    const row = item as Record<string, unknown> | null;
+    const path = typeof row?.path === 'string' ? row.path.trim() : '';
+    const variable =
+      typeof row?.variable === 'string' ? row.variable.trim() : '';
+    if (
+      !row ||
+      typeof row !== 'object' ||
+      !path ||
+      !variable ||
+      path.length > MAX_AUTH_TEXT ||
+      variable.length > MAX_AUTH_TEXT
+    )
+      throw new BadRequestException('Invalid saveToVariables');
+    return { path, variable };
+  });
+}
+
+/** An optional short text of the auth settings; blank means absent. */
+function authText(value: unknown): string | undefined {
+  if (value == null || value === '') return undefined;
+  if (typeof value !== 'string' || value.length > MAX_AUTH_TEXT)
+    throw new BadRequestException('Invalid auth');
+  return value.trim() || undefined;
+}
+
+/** Auth settings; a missing object means no authentication. */
+function parseAuth(value: unknown): HttpApiAuth {
+  if (value == null) return { type: 'none' };
+  if (typeof value !== 'object' || Array.isArray(value))
+    throw new BadRequestException('Invalid auth');
+  const row = value as Record<string, unknown>;
+  const type = row.type ?? 'none';
+  if (type !== 'none' && type !== 'bearer')
+    throw new BadRequestException('Invalid auth');
+  if (type === 'none') return { type: 'none' };
+  const variable = authText(row.variable);
+  if (!variable) throw new BadRequestException('Invalid auth');
+  return {
+    type: 'bearer',
+    variable,
+    loginFunction: authText(row.loginFunction),
+    refreshFunction: authText(row.refreshFunction),
+  };
 }
 
 export function httpApiConfig(config: Record<string, unknown>) {
@@ -95,6 +160,8 @@ export function httpApiConfig(config: Record<string, unknown>) {
         ? Math.max(1000, Math.min(60000, config.pollIntervalMs))
         : 5000,
     description: (config.description as string | undefined) ?? '',
+    saveToVariables: parseSaveToVariables(config.saveToVariables),
+    auth: parseAuth(config.auth),
   };
 }
 

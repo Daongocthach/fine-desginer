@@ -70,22 +70,20 @@ it('reads a HTTP_API tag through published runtime and the real collector', asyn
     collector,
     new TagMetadataCache(prisma),
   );
-  const active = jest
-    .fn()
-    .mockResolvedValue({
-      id: 'release',
-      snapshot: {
-        widgetsByScreen: {
-          screen: [
-            {
-              id: 'value',
-              type: 'TEXT',
-              bindings: [{ tagId: 'tag', property: 'text' }],
-            },
-          ],
-        },
+  const active = jest.fn().mockResolvedValue({
+    id: 'release',
+    snapshot: {
+      widgetsByScreen: {
+        screen: [
+          {
+            id: 'value',
+            type: 'TEXT',
+            bindings: [{ tagId: 'tag', property: 'text' }],
+          },
+        ],
       },
-    });
+    },
+  });
   const publication = new RuntimePublicationService(
     { active } as unknown as ReleasesService,
     prisma,
@@ -109,6 +107,7 @@ it('reads a HTTP_API tag through published runtime and the real collector', asyn
         url: config.url,
         rowsPath: 'data',
       }),
+      {},
     );
   } finally {
     await collector.onModuleDestroy();

@@ -72,7 +72,7 @@ describe('McpController (HTTP)', () => {
   beforeEach(() => {
     enabled = true;
     server.mockReturnValue({
-      info: { name: 'fine-designer', version: '0.1.0' },
+      info: { name: 'fine-design', version: '0.1.0' },
       listTools: () => [],
       callTool: jest.fn(),
     });
@@ -113,7 +113,7 @@ describe('McpController (HTTP)', () => {
       id: 1,
       result: {
         protocolVersion: '2025-06-18',
-        serverInfo: { name: 'fine-designer' },
+        serverInfo: { name: 'fine-design' },
       },
     });
     expect(server).toHaveBeenCalledWith(

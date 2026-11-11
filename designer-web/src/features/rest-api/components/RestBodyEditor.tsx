@@ -44,8 +44,12 @@ export function RestBodyEditor({
     }
   }
   return (
-    <div className="space-y-2">
-      {noBody && <p className="text-xs text-muted-foreground">{t('restApi.bodyNoGet')}</p>}
+    <div className="space-y-3">
+      {noBody && (
+        <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          {t('restApi.bodyNoGet')}
+        </p>
+      )}
       <Select value={bodyType} onValueChange={(value) => onBodyTypeChange(toRestBodyType(value))} disabled={off}>
         <SelectTrigger aria-label={t('restApi.bodyTypeLabel')} className="w-64">
           <SelectValue />
@@ -59,7 +63,12 @@ export function RestBodyEditor({
         </SelectContent>
       </Select>
       {bodyType === 'raw' && (
-        <>
+        <div className="space-y-1.5">
+          <div className="flex justify-end">
+            <Button type="button" variant="ghost" size="sm" disabled={off || !body.trim()} onClick={format}>
+              {t('restApi.formatJson')}
+            </Button>
+          </div>
           <Textarea
             value={body}
             rows={12}
@@ -68,18 +77,13 @@ export function RestBodyEditor({
             aria-label={t('restApi.tabs.body')}
             placeholder='{"name": "{{name}}", "qty": {{qty}}}'
             error={formatFailed ? t('restApi.bodyInvalidJson') : undefined}
-            className="font-mono"
+            className="bg-muted/40 font-mono text-xs leading-5"
             onChange={(event) => {
               setFormatFailed(false)
               onBodyChange(event.target.value)
             }}
           />
-          <div className="flex justify-end">
-            <Button type="button" variant="outline" size="sm" disabled={off || !body.trim()} onClick={format}>
-              {t('restApi.formatJson')}
-            </Button>
-          </div>
-        </>
+        </div>
       )}
       {(bodyType === 'form-data' || bodyType === 'urlencoded') && (
         <>
@@ -87,7 +91,11 @@ export function RestBodyEditor({
           <RestKeyValueTable rows={formFields} onChange={onFormFieldsChange} disabled={off} />
         </>
       )}
-      {bodyType === 'none' && <p className="py-6 text-center text-sm text-muted-foreground">{t('restApi.bodyNone')}</p>}
+      {bodyType === 'none' && (
+        <p className="rounded-lg border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
+          {t('restApi.bodyNone')}
+        </p>
+      )}
     </div>
   )
 }

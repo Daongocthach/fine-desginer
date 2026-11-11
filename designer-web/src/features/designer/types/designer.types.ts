@@ -6,7 +6,7 @@ export interface DesignerScreen {
   projectId?: string
   name?: string
   description?: string | null
-  type?: 'PAGE'
+  type?: 'PAGE' | 'POPUP'
   isStartup?: boolean
   width: number
   height: number

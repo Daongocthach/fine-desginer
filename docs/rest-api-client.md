@@ -129,3 +129,60 @@ Cấu trúc chuẩn (`components/ hooks/ services/ types/ utils/ rest-api.keys.t
 - **Database panel**: bỏ khối `DatabaseQueryTagList type="HTTP_API"` khỏi `DatabaseConnectionsSidebarPanel.tsx` và đặt nó ở cuối `RestApiSidebarPanel` (tag từ HTTP API giờ nằm ở tab REST API). Code tab giữ nguyên.
 - Service: `sendHttpApi(projectId, payload)` → endpoint (1); list/create/update/delete dùng `datasource.service.ts` sẵn có (lọc `type === 'HTTP_API'`). Query keys trong `rest-api.keys.ts`; invalidate cùng key datasource để danh sách tag HTTP API cập nhật.
 - `HttpApiConfig.method` trên web mở rộng thành `'GET' | 'POST' | 'PUT' | 'DELETE'`; `HttpApiTagDialog` vẫn chỉ cho chọn GET/POST.
+
+## Auth: đăng nhập, lưu token vào biến nội bộ dự án, gắn Bearer cho hàm khác
+
+Token thuộc **dự án**, lưu trong **biến nội bộ** (internal variable, bảng `internal_variable_values`), nên Designer, runtime, script và tag dùng chung, khởi động lại vẫn còn, xem/sửa được trong Quản lý biến, script đọc bằng `ctx.getVar(name)`. Giai đoạn test: không mã hoá.
+
+### Config HTTP_API thêm (tương thích ngược, thiếu = không đổi hành vi)
+
+```ts
+saveToVariables?: { path: string; variable: string }[]   // ≤ 10 dòng
+auth?: {
+  type: 'none' | 'bearer'            // mặc định 'none'
+  variable?: string                  // bearer: tên biến nội bộ chứa access token
+  loginFunction?: string             // tên hàm HTTP_API gọi khi chưa có token hoặc bị 401
+  refreshFunction?: string           // tuỳ chọn: thử trước loginFunction khi bị 401
+}
+```
+
+- `path`: đường dẫn trong JSON response, dạng `access_token`, `data.token`, `items.0.id`; chấp nhận tiền tố `$.`. Không thấy path → bỏ qua dòng đó (không lỗi).
+- `variable`: tên biến nội bộ **đã có** của dự án (không tự tạo ở server). Biến không tồn tại → bỏ qua dòng đó, ghi vào `savedVariables` với `error`.
+
+### Server
+
+1. **Lưu kết quả vào biến** (`saveToVariables`): sau mỗi lần gọi hàm (send/call) có response 2xx và JSON, với từng dòng: lấy giá trị theo `path`, ghi vào biến bằng `TagWriteService.writeVariable(projectId, { name, value, consumer: 'designer' })` (giá trị object/array ghi nguyên cho biến JSON; biến STRING nhận string/number/boolean như quy tắc hiện có). Kết quả send/call có thêm `savedVariables?: { variable: string; ok: boolean; error?: string }[]`.
+2. **Gắn Bearer** (`auth.type = 'bearer'`): trước khi gửi, đọc giá trị hiện tại của `auth.variable` (cùng cách endpoint `variables/read`: `TagWriteService.variableId` + `TagValuesService.read(..., mode 'live')`). Có giá trị chuỗi khác rỗng → thêm header `Authorization: Bearer <value>` trừ khi headers đã có `Authorization` (không phân biệt hoa thường).
+3. **Tự đăng nhập**: nếu biến rỗng/không có và có `loginFunction` → gọi hàm đó trước (nó tự lưu token qua `saveToVariables`), đọc lại biến rồi gửi.
+4. **401**: nếu response 401 và có `refreshFunction`/`loginFunction` → gọi `refreshFunction` (nếu có; lỗi hoặc không 2xx thì gọi tiếp `loginFunction`), đọc lại biến, **thử lại đúng một lần**.
+5. **Một lần tại một thời điểm**: login/refresh của cùng `projectId + tên hàm` dùng chung một Promise đang chạy (single-flight).
+6. **Không đệ quy**: khi gọi `loginFunction`/`refreshFunction` thì không áp bước 3–4 cho chính lời gọi đó (độ sâu 1).
+7. Áp dụng cho: `POST .../http-api/send` (draft cũng có `auth`, `saveToVariables`), `POST .../http-api/call` (designer) và `POST /runtime/:projectId/http-api/call`. Tag HTTP_API: gắn Bearer từ biến nếu driver có `projectId`; không tự login (ghi rõ nếu không làm được).
+8. Logic nằm ở service riêng (`http-api-auth.service.ts`), không nhồi vào controller; mỗi file < 500 dòng.
+
+### Web
+
+- Tab mới **Auth** trong dialog REST API (sau Body, trước Biến):
+  - Select kiểu: Không / Bearer token.
+  - Bearer: chọn biến nội bộ (danh sách biến của dự án, có nút "Tạo biến" tạo biến STRING bằng API tạo biến sẵn có), chọn hàm đăng nhập và hàm refresh (tuỳ chọn) từ danh sách hàm đã lưu (trừ chính hàm đang mở).
+  - Hiện trạng thái biến: "Đã có token" (hiện 8 ký tự đầu + "…") hoặc "Chưa có token".
+- Tab mới **Lưu vào biến** (hoặc khối trong tab Auth): bảng `path → biến` (chọn biến từ danh sách), thêm/xoá dòng.
+- Response panel: nếu có `savedVariables` thì hiện dòng nhỏ "Đã lưu vào biến: a, b" (lỗi hiện màu destructive).
+- Draft ↔ config map `auth`, `saveToVariables`; dirty tracking gồm 2 field này. i18n vi/en/zh.
+
+Ví dụ: hàm `login` (POST) lưu `access_token → api_token`; hàm `me` (GET) Auth Bearer biến `api_token`, hàm đăng nhập `login`. Script: `await ctx.api('me')`.
+
+<!-- Ghi chú: mục dưới đây là sự kiện KEY của widget (không thuộc REST API). Giữ ở đây để tiện theo dõi cùng đợt thay đổi. -->
+
+## Sự kiện KEY cho widget (nhấn phím khi có tiêu điểm trong widget)
+
+Mục đích: trang Login bấm Enter ở ô mật khẩu thì chạy giống nút Sign In. Dùng chung cho mọi widget (nút, ô nhập, …), không thêm sự kiện riêng cho từng loại.
+
+- **Tên sự kiện:** `KEY`. Thêm vào `WIDGET_EVENTS` và `DESIGNER_WIDGET_EVENTS` (web) và danh sách sự kiện hợp lệ (server `hmi-core/script-actions.ts`, `common/validation/widget-actions.ts`).
+- **Cấu hình hành động:** `config.key` — một trong: `Enter`, `Escape`, `Tab`, `F1`…`F12`, `Delete`, `Backspace`, hoặc một ký tự đơn. Bắt buộc với sự kiện KEY, sai → lỗi validation (server) / không lưu được (designer).
+- **Khi nào bắn:** keydown xảy ra **bên trong khung widget** (kể cả khi tiêu điểm ở ô nhập con — sự kiện nổi bọt lên khung), và `event.key === config.key`. Phím khác bỏ qua. Chỉ bắn khi widget có ít nhất một hành động KEY (không tốn xử lý cho widget khác).
+- **Thứ tự:** ô nhập lưu giá trị (`commit`) trước, rồi mới bắn KEY, để hành động đọc được giá trị mới nhất (`ctx.widget(...).value()`). Nếu lưu là bất đồng bộ thì KEY phải chờ lưu xong (có thể đưa vào cùng hàng đợi của widget).
+- **Chạy:** hành động trong chuỗi KEY chạy như CLICK (cùng hàng đợi `enqueue`, cùng `runActionChain`); không bị chặn bởi `requireConfirm` của nút trừ khi hành động đó vốn bị chặn.
+- **Designer:** khi chọn sự kiện KEY, hiện ô chọn phím (select với danh sách trên). Hành động trong bảng sự kiện hiển thị "Khi nhấn {key}".
+- **Không làm:** sự kiện KEY cấp màn hình (nhấn phím ở bất kỳ đâu trên trang); phím tổ hợp (Ctrl+S); KEY_DOWN/KEY_UP.
+- **Kiểm tra:** Enter trong ô mật khẩu của trang Login gọi `login` và chuyển trang khi đúng mật khẩu; Enter trên nút có tiêu điểm vẫn chạy CLICK như trước; widget không có hành động KEY không đổi hành vi.

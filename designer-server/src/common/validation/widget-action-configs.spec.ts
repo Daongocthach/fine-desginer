@@ -42,6 +42,74 @@ describe('normalizeAction: press events', () => {
   });
 });
 
+describe('normalizeAction: KEY events', () => {
+  const base = { event: 'key', action: 'CLICK' } as const;
+  const keyAction = (key: unknown) =>
+    widget({
+      ...base,
+      action: 'WRITE_TAG',
+      target: TAG,
+      config: { mode: 'set', value: 1, key },
+    });
+
+  it('accepts a key name or one printable character', () => {
+    for (const key of [
+      'Enter',
+      'Escape',
+      'Tab',
+      'Delete',
+      'Backspace',
+      'F1',
+      'F12',
+      'a',
+      '7',
+      '/',
+      ' ',
+    ])
+      expect(keyAction(key)).toMatchObject({ event: 'KEY', config: { key } });
+    expect(keyAction('Enter').config.key).toBe('Enter');
+  });
+
+  it('needs config.key', () => {
+    for (const key of [undefined, null, '', 42])
+      expect(() => keyAction(key)).toThrow('KEY needs config.key');
+  });
+
+  it('refuses unknown keys, long keys and control characters', () => {
+    for (const key of [
+      'F13',
+      'enter',
+      'Ctrl+S',
+      'ab',
+      '\n',
+      '\u0007',
+      'Home',
+      'ENTERENTERENTERENTERX',
+    ])
+      expect(() => keyAction(key)).toThrow(BadRequestException);
+    expect(() => keyAction('x'.repeat(21))).toThrow('at most 20 characters');
+  });
+
+  it('refuses KEY on screens', () => {
+    expect(() =>
+      screen({
+        event: 'KEY',
+        action: 'CLOSE_POPUP',
+        config: { key: 'Escape' },
+      }),
+    ).toThrow(BadRequestException);
+  });
+
+  it('leaves other events unchanged', () => {
+    expect(
+      widget({ event: 'click', action: 'CLOSE_POPUP', config: { key: 'x' } })
+        .config,
+    ).toEqual({
+      key: 'x',
+    });
+  });
+});
+
 describe('normalizeAction: screen events', () => {
   it('accepts connection and alarm events on screens only', () => {
     for (const event of [
@@ -50,8 +118,9 @@ describe('normalizeAction: screen events', () => {
       'ALARM_RAISED',
       'ALARM_CLEARED',
     ])
-      expect(screen({ event, action: 'NOTIFY', config: { message: 'x' } }))
-        .toBeTruthy();
+      expect(
+        screen({ event, action: 'NOTIFY', config: { message: 'x' } }),
+      ).toBeTruthy();
     expect(() =>
       widget({ event: 'ALARM_RAISED', action: 'NOTIFY', config: {} }),
     ).toThrow(BadRequestException);
@@ -197,7 +266,9 @@ describe('assertActionReferences: SCADA actions', () => {
   });
 
   it('refuses bit modes on tags that cannot hold an integer', async () => {
-    findTags.mockResolvedValue([{ id: TAG, name: 'Level', dataType: 'Double' }]);
+    findTags.mockResolvedValue([
+      { id: TAG, name: 'Level', dataType: 'Double' },
+    ]);
     await expect(
       run('WRITE_TAG', TAG, { mode: 'bit-set', bit: 1 }),
     ).rejects.toThrow('needs an integer tag');

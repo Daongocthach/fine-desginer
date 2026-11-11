@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { projectKeys } from '../projects.keys'
 import {
   activateProjectRelease,
+  deleteProjectRelease,
   downloadProjectRelease,
   getProjectRelease,
   listProjectReleases,
@@ -82,6 +83,18 @@ export function useRebuildRelease(projectId: string) {
     mutationFn: (releaseId: string) => rebuildProjectRelease(projectId, releaseId),
     onSuccess: (release) => {
       queryClient.setQueryData(projectKeys.release(projectId, release.id), release)
+      return queryClient.invalidateQueries({ queryKey: projectKeys.releases(projectId) })
+    },
+  })
+}
+
+/** Deletes a release; the release list is refreshed afterwards. */
+export function useDeleteRelease(projectId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (releaseId: string) => deleteProjectRelease(projectId, releaseId),
+    onSuccess: (_result, releaseId) => {
+      queryClient.removeQueries({ queryKey: projectKeys.release(projectId, releaseId) })
       return queryClient.invalidateQueries({ queryKey: projectKeys.releases(projectId) })
     },
   })

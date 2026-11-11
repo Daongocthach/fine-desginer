@@ -1,13 +1,13 @@
 # Triển khai tại nhà máy (site, mạng cục bộ không Internet)
 
-Mỗi nhà máy chạy một bản FINE Designer riêng, đầy đủ từ database đến frontend: PostgreSQL, server (NestJS) và web (nginx + SPA). Dữ liệu vận hành (tài khoản runtime, phiên đăng nhập, release đã build, ảnh upload) nằm trong database và volume của site đó; tài khoản runtime của mỗi project nằm trong schema PostgreSQL riêng `proj_<id>` (xem bên dưới). Cài thêm hoặc nâng cấp một site không ảnh hưởng site khác.
+Mỗi nhà máy chạy một bản FineDesign riêng, đầy đủ từ database đến frontend: PostgreSQL, server (NestJS) và web (nginx + SPA). Dữ liệu vận hành (tài khoản runtime, phiên đăng nhập, release đã build, ảnh upload) nằm trong database và volume của site đó; tài khoản runtime của mỗi project nằm trong schema PostgreSQL riêng `proj_<id>` (xem bên dưới). Cài thêm hoặc nâng cấp một site không ảnh hưởng site khác.
 
 Toàn bộ được đóng gói ở văn phòng thành một file `.tar.gz` (gồm cả Docker images). File này được chép sang site bằng USB hoặc ổ mạng nội bộ, và cài mà không cần Internet.
 
 ```text
 Văn phòng (có Internet)                 Nhà máy (LAN, không Internet)
 deploy/site/scripts/package.sh  ──USB──▶  scripts/install.sh | upgrade.sh
-  fine-designer-site-<ver>-<arch>.tar.gz    /opt/fine-designer/
+  fine-design-site-<ver>-<arch>.tar.gz    /opt/fine-design/
                                               docker-compose.yml, .env, certs/, backups/
 ```
 
@@ -15,8 +15,8 @@ deploy/site/scripts/package.sh  ──USB──▶  scripts/install.sh | upgrade
 
 | Service    | Image                         | Vai trò                                                      | Cổng ra mạng |
 | ---------- | ----------------------------- | ------------------------------------------------------------ | ------------ |
-| `web`      | `fine-designer/web:<ver>`     | nginx: SPA, HTTPS, proxy `/api` (kể cả WebSocket), `/uploads`, `/runtime*`, cổng runtime riêng | 80 → 443, 9001–9050 (HTTP thuần) |
-| `server`   | `fine-designer/server:<ver>`  | API NestJS; tự chạy `prisma migrate deploy` khi khởi động; chứa runtime template | không        |
+| `web`      | `fine-design/web:<ver>`     | nginx: SPA, HTTPS, proxy `/api` (kể cả WebSocket), `/uploads`, `/runtime*`, cổng runtime riêng | 80 → 443, 9001–9050 (HTTP thuần) |
+| `server`   | `fine-design/server:<ver>`  | API NestJS; tự chạy `prisma migrate deploy` khi khởi động; chứa runtime template | không        |
 | `postgres` | `postgres:17-alpine`          | Database                                                     | không        |
 
 Dải cổng Runtime (`RUNTIME_PORT_FIRST`–`RUNTIME_PORT_LAST`, mặc định 9001–9050) phải trống: chỉ một cổng bị chiếm là container `web` không khởi động. Installer Windows tự dời sang dải trống khi cài mới hoặc lần đầu nâng cấp lên bản có tính năng này; các lần sau (project có thể đã gán cổng) chỉ cảnh báo. Script Linux chỉ cảnh báo. Mở dải cổng này trên firewall cho mạng LAN. Chi tiết: [runtime-ports.md](runtime-ports.md).
@@ -47,8 +47,8 @@ deploy/site/scripts/package.sh --version 1.4.0 --platform linux/amd64
 
 Kết quả nằm trong `deploy/site/out/` (thư mục bị bỏ qua khi build image):
 
-- `fine-designer-site-1.4.0-amd64.tar.gz`
-- `fine-designer-site-1.4.0-amd64.tar.gz.sha256`
+- `fine-design-site-1.4.0-amd64.tar.gz`
+- `fine-design-site-1.4.0-amd64.tar.gz.sha256`
 
 Mỗi gói có `VERSION`. Ghi lại site nào đang chạy phiên bản nào.
 
@@ -67,16 +67,16 @@ Mỗi gói có `VERSION`. Ghi lại site nào đang chạy phiên bản nào.
 ## Cài mới
 
 ```bash
-sha256sum -c fine-designer-site-1.4.0-amd64.tar.gz.sha256
-tar -xzf fine-designer-site-1.4.0-amd64.tar.gz
-cd fine-designer-site-1.4.0-amd64
+sha256sum -c fine-design-site-1.4.0-amd64.tar.gz.sha256
+tar -xzf fine-design-site-1.4.0-amd64.tar.gz
+cd fine-design-site-1.4.0-amd64
 sudo ./scripts/install.sh
 ```
 
 Script sẽ:
 
 1. Kiểm tra checksum.
-2. Nạp images và tạo `/opt/fine-designer` (đổi bằng biến `FINE_HOME`).
+2. Nạp images và tạo `/opt/fine-design` (đổi bằng biến `FINE_HOME`).
 3. Hỏi tên nhà máy, IP/tên máy truy cập và PLC được phép kết nối.
 4. Sinh secrets riêng cho site (mật khẩu DB, JWT, khóa mã hóa) cùng chứng chỉ HTTPS.
 5. Tạo tài khoản quản trị đầu tiên.
@@ -90,7 +90,7 @@ Không chạy `prisma db seed` tại site: seed tạo dữ liệu demo với m�
 
 Sau khi cài:
 
-- Sao lưu `/opt/fine-designer/.env` và `certs/ca.key` ra nơi an toàn. Mất `DATABASE_CONNECTIONS_ENCRYPTION_KEY` thì mật khẩu kết nối database đã lưu không đọc lại được.
+- Sao lưu `/opt/fine-design/.env` và `certs/ca.key` ra nơi an toàn. Mất `DATABASE_CONNECTIONS_ENCRYPTION_KEY` thì mật khẩu kết nối database đã lưu không đọc lại được.
 - Đặt lịch backup (mục bên dưới).
 - Mang dự án từ site khác sang bằng **Export/Import package** ([releases-runtime.md](releases-runtime.md#exportimport)). Gói không mang theo tài khoản, credential hay lịch sử; cần map lại datasource sang PLC của site mới rồi publish lại.
 
@@ -111,8 +111,8 @@ deploy/site/scripts/package.sh --platform linux/amd64 --zip --with-dev-data depl
 ```
 
 Kết quả trong `deploy/site/out/`:
-- `fine-designer-site-<version>-amd64.zip`
-- `fine-designer-site-<version>-amd64.zip.sha256`
+- `fine-design-site-<version>-amd64.zip`
+- `fine-design-site-<version>-amd64.zip.sha256`
 
 > [!WARNING]
 > Gói cài có chứa thư mục `import/` gồm secrets (`JWT_SECRET`, `DATABASE_CONNECTIONS_ENCRYPTION_KEY`) và toàn bộ database dev. **KHÔNG** đưa file zip này lên git, kho lưu trữ công khai hoặc các kênh chat công cộng.
@@ -131,7 +131,7 @@ Kết quả trong `deploy/site/out/`:
    - Nạp dữ liệu dev từ `import/`: khôi phục database, volume `uploads`, volume `storage` và áp dụng key mã hóa/JWT tương ứng (bỏ qua bước tạo admin vì đã có sẵn tài khoản từ dev).
    - Khởi động các container (`postgres`, `server`, `web`).
    - Cài đặt chứng chỉ `ca.crt` vào Trusted Root Certification Authorities của Windows (`Cert:\CurrentUser\Root`).
-   - Tạo shortcut `FINE Designer.url` trên Desktop và tự động mở trình duyệt.
+   - Tạo shortcut `FineDesign.url` trên Desktop và tự động mở trình duyệt.
 
 Thư mục cài đặt mặc định là `C:\FINE-Site` (có thể đổi bằng biến môi trường `FINE_HOME`).
 
@@ -141,7 +141,7 @@ Trong thư mục `C:\FINE-Site` có các file `.bat` để thao tác nhanh:
 
 | Thao tác      | File / Lệnh                                           |
 | ------------- | ----------------------------------------------------- |
-| Khởi động/Mở  | Bấm đúp `MO-FINE-DESIGNER.bat` (tự mở trình duyệt)    |
+| Khởi động/Mở  | Bấm đúp `MO-FINE-DESIGN.bat` (tự mở trình duyệt)    |
 | Cập nhật mạng | Bấm đúp `CAP-NHAT.bat` (kéo layer mới từ ghcr.io)     |
 | Sao lưu       | Bấm đúp `SAO-LUU.bat` (lưu vào `C:\FINE-Site\backups`)|
 | Khôi phục     | Bấm đúp `KHOI-PHUC.bat` (nhập đường dẫn backup)       |
@@ -216,14 +216,14 @@ và các cổng runtime theo mạng của máy đích.
 Nhiều nhà máy chặn ICMP, nên ping không trả lời không có nghĩa là mất kết nối. Hãy kiểm tra đúng cổng TCP:
 
 ```bash
-/opt/fine-designer/scripts/check-plc.sh 192.168.1.10 502 4840
+/opt/fine-design/scripts/check-plc.sh 192.168.1.10 502 4840
 ```
 
-Script thử kết nối từ máy chủ và từ trong container server. IP PLC còn phải nằm trong `MODBUS_ALLOWED_HOSTS` / `OPC_UA_ALLOWED_HOSTS` của `.env`; broker MQTT phải nằm trong `MQTT_ALLOWED_HOSTS` (để trống thì không kết nối MQTT nào). Sau khi sửa `.env`, chạy `docker compose up -d server` trong `/opt/fine-designer`.
+Script thử kết nối từ máy chủ và từ trong container server. IP PLC còn phải nằm trong `MODBUS_ALLOWED_HOSTS` / `OPC_UA_ALLOWED_HOSTS` của `.env`; broker MQTT phải nằm trong `MQTT_ALLOWED_HOSTS` (để trống thì không kết nối MQTT nào). Sau khi sửa `.env`, chạy `docker compose up -d server` trong `/opt/fine-design`.
 
 ## Vận hành
 
-Chạy lệnh trong `/opt/fine-designer`:
+Chạy lệnh trong `/opt/fine-design`:
 
 | Việc                         | Lệnh                                                       |
 | ---------------------------- | ---------------------------------------------------------- |
@@ -242,7 +242,7 @@ Log Docker được xoay vòng (5 × 20 MB mỗi service) để không đầy �
 `backup.sh` gồm `pg_dump` database, `uploads`, `storage`, `.env` và chứng chỉ, có checksum, và giữ `BACKUP_KEEP` bản gần nhất. Nên chạy hằng đêm:
 
 ```cron
-15 2 * * * root /opt/fine-designer/scripts/backup.sh >> /var/log/fine-backup.log 2>&1
+15 2 * * * root /opt/fine-design/scripts/backup.sh >> /var/log/fine-backup.log 2>&1
 ```
 
 Giá trị biến nội bộ nằm trong database nên được backup và khôi phục cùng `pg_dump`; giá trị tag PLC tự đọc lại sau khi khôi phục.
@@ -252,14 +252,14 @@ Giá trị biến nội bộ nằm trong database nên được backup và khôi
 ## Nâng cấp
 
 ```bash
-tar -xzf fine-designer-site-1.5.0-amd64.tar.gz
-cd fine-designer-site-1.5.0-amd64
+tar -xzf fine-design-site-1.5.0-amd64.tar.gz
+cd fine-design-site-1.5.0-amd64
 sudo ./scripts/upgrade.sh
 ```
 
 Trình tự: kiểm tra gói → backup → nạp image mới → cập nhật `docker-compose.yml`/scripts (giữ `.env`, certs, backups và thêm biến mới vào `.env`) → khởi động (server tự chạy migration) → chờ healthy.
 
-Nâng cấp từ bản còn Redis: trước khi dừng bản cũ, script chép giá trị biến nội bộ từ Redis ra `internal-variables.tsv` trong thư mục backup vừa tạo; sau khi bản mới healthy thì nạp vào `internal_variable_values` (bỏ qua biến đã xóa, không ghi đè giá trị đã có). Container và volume `redis_data` cũ bị gỡ khỏi compose; container bị xóa (`--remove-orphans`), volume giữ lại cho tới khi tự xóa bằng `docker volume rm fine-designer_redis_data`. Nạp lỗi chỉ cảnh báo, không quay lại phiên bản cũ.
+Nâng cấp từ bản còn Redis: trước khi dừng bản cũ, script chép giá trị biến nội bộ từ Redis ra `internal-variables.tsv` trong thư mục backup vừa tạo; sau khi bản mới healthy thì nạp vào `internal_variable_values` (bỏ qua biến đã xóa, không ghi đè giá trị đã có). Container và volume `redis_data` cũ bị gỡ khỏi compose; container bị xóa (`--remove-orphans`), volume giữ lại cho tới khi tự xóa bằng `docker volume rm fine-design_redis_data`. Nạp lỗi chỉ cảnh báo, không quay lại phiên bản cũ.
 
 Server healthy khi `GET /api/health/ready` trả 200: PostgreSQL trả lời trong 2 giây. `GET /api/health` chỉ cho biết tiến trình còn sống.
 

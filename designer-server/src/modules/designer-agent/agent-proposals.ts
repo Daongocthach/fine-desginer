@@ -93,8 +93,8 @@ export class AgentProposals {
     const system = [
       ...DESIGN_AGENT_INSTRUCTIONS,
       auto
-        ? 'You are the FINE Designer UI assistant. When the user asks to create or modify UI, generate the design directly as an editable screen document, not repository source code: do not ask for confirmation, make sensible industrial HMI choices for unspecified details and mention them briefly in assistantMessage. When the user only asks a question about FINE Designer, or the request cannot be designed without missing information, answer or ask in assistantMessage and return "operations": []. Respond in the user language.'
-        : 'You are the FINE Designer UI assistant. The user has already approved the plan. Generate the approved design directly as an editable screen document, not repository source code. Respond in the user language.',
+        ? 'You are the FineDesign UI assistant. When the user asks to create or modify UI, generate the design directly as an editable screen document, not repository source code: do not ask for confirmation, make sensible industrial HMI choices for unspecified details and mention them briefly in assistantMessage. When the user only asks a question about FineDesign, or the request cannot be designed without missing information, answer or ask in assistantMessage and return "operations": []. Respond in the user language.'
+        : 'You are the FineDesign UI assistant. The user has already approved the plan. Generate the approved design directly as an editable screen document, not repository source code. Respond in the user language.',
       AGENT_SCOPE_RULE,
       HTML_DESIGN_GUIDE,
       WIDGET_CHOICE_GUIDE,

@@ -1,5 +1,10 @@
 import type { Datasource } from '@/features/datasources/types'
-import type { HttpApiBodyType, HttpApiFormField, HttpApiMethod } from '@/features/datasources/services/http-api.service'
+import type {
+  HttpApiAuth,
+  HttpApiBodyType,
+  HttpApiFormField,
+  HttpApiMethod,
+} from '@/features/datasources/services/http-api.service'
 
 export type RestMethod = HttpApiMethod
 
@@ -26,7 +31,18 @@ export interface RestDraft {
   body: string
   /** Lines of a `form-data` or `urlencoded` body. */
   formFields: RestRow[]
+  /** Auth of the function: `bearer` takes the token from an internal variable. */
+  auth: HttpApiAuth
+  /** Rows of "Lưu vào biến": a JSON path of the response and the variable it fills. */
+  saveToVariables: RestSaveRow[]
   vars: Record<string, string>
+}
+
+/** One line of "Lưu vào biến"; the id only serves the table. */
+export interface RestSaveRow {
+  id: string
+  path: string
+  variable: string
 }
 
 export type RestVarValue = string | number | boolean | null
@@ -40,7 +56,17 @@ export interface SendHttpApiPayload {
   bodyType: HttpApiBodyType
   /** Only with `form-data` or `urlencoded`: enabled lines with a key. */
   formFields?: HttpApiFormField[]
+  auth: HttpApiAuth
+  /** Complete lines only (path and variable both set). */
+  saveToVariables: { path: string; variable: string }[]
   vars?: Record<string, RestVarValue>
+}
+
+/** Outcome of one "Lưu vào biến" line after a successful call. */
+export interface SavedVariableResult {
+  variable: string
+  ok: boolean
+  error?: string
 }
 
 /** `success: true` means an HTTP response arrived, whatever its status. */
@@ -54,6 +80,7 @@ export type HttpApiSendResult =
       body: string
       json?: unknown
       truncated: false
+      savedVariables?: SavedVariableResult[]
     }
   | { success: false; message: string; durationMs: number }
 

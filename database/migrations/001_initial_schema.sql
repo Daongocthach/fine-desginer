@@ -1,5 +1,5 @@
 -- ============================================================================
--- FINE Designer - Web SCADA / HMI Designer
+-- FineDesign - Web SCADA / HMI Designer
 -- Migration: 001_initial_schema.sql
 -- Description: Core V1 database schema with UUID PKs, TIMESTAMPTZ, JSONB configs,
 --              sensible cascade constraints, indexes, and automated updated_at triggers.

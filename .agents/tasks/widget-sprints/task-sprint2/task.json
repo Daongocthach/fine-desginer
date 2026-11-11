@@ -1,6 +1,6 @@
 {
   "task_id": "task-sprint2",
-  "task_description": "Sprint 2 'make it usable' of the FINE Designer widget program: every renderer reads bound values (S2-01/02), runtime controls write tags through WRITE/TWO_WAY bindings with confirm/limits/pending-rollback (S2-03..06), server enforces write limits and permission specs (S2-07), per-widget data quality markers (S2-08) plus Sprint 1 follow-ups. Full plan: /Users/finepro/Workspace/fine-designer/.agents/tasks/widget-sprints/sprint2-plan.md",
+  "task_description": "Sprint 2 'make it usable' of the FineDesign widget program: every renderer reads bound values (S2-01/02), runtime controls write tags through WRITE/TWO_WAY bindings with confirm/limits/pending-rollback (S2-03..06), server enforces write limits and permission specs (S2-07), per-widget data quality markers (S2-08) plus Sprint 1 follow-ups. Full plan: /Users/finepro/Workspace/fine-design/.agents/tasks/widget-sprints/sprint2-plan.md",
   "status": "pending",
   "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005"],
   "blocked_reason": null

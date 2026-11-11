@@ -1,10 +1,13 @@
 import { HttpApiDriver } from '../drivers/http-api.driver';
+import { httpApiConfig } from './http-api.config';
 
 describe('HTTP_API normalizeConfig', () => {
   const driver = new HttpApiDriver();
   const url = 'http://factory.local/api?area=x9';
   it('normalizes defaults, GET body and clamps polling', () => {
     expect(driver.normalizeConfig('', { url, body: 'ignored' })).toEqual({
+      auth: { type: 'none' },
+      saveToVariables: [],
       url,
       method: 'GET',
       headers: {},
@@ -155,5 +158,90 @@ describe('HTTP_API normalizeConfig', () => {
         formFields: [{ key: 'a', value: 'b', enabled: true }],
       }),
     ).toMatchObject({ method: 'GET', body: null, formFields: [] });
+  });
+});
+
+describe('httpApiConfig saveToVariables and auth', () => {
+  const url = 'https://factory.local/api/me';
+
+  it('defaults to no auth and no saved variables', () => {
+    const config = httpApiConfig({ url });
+    expect(config.auth).toEqual({ type: 'none' });
+    expect(config.saveToVariables).toEqual([]);
+  });
+
+  it('keeps trimmed saveToVariables rows', () => {
+    const config = httpApiConfig({
+      url,
+      saveToVariables: [{ path: ' $.data.token ', variable: ' api_token ' }],
+    });
+    expect(config.saveToVariables).toEqual([
+      { path: '$.data.token', variable: 'api_token' },
+    ]);
+  });
+
+  it('refuses invalid or too many saveToVariables rows', () => {
+    const rows = Array.from({ length: 11 }, () => ({
+      path: 'a',
+      variable: 'b',
+    }));
+    for (const saveToVariables of [
+      'x',
+      rows,
+      [{ path: '', variable: 'b' }],
+      [{ path: 'a' }],
+      [null],
+    ])
+      expect(() => httpApiConfig({ url, saveToVariables })).toThrow(
+        'Invalid saveToVariables',
+      );
+  });
+
+  it('parses a bearer auth with login and refresh functions', () => {
+    const config = httpApiConfig({
+      url,
+      auth: {
+        type: 'bearer',
+        variable: 'api_token',
+        loginFunction: 'login',
+        refreshFunction: 'refresh',
+      },
+    });
+    expect(config.auth).toEqual({
+      type: 'bearer',
+      variable: 'api_token',
+      loginFunction: 'login',
+      refreshFunction: 'refresh',
+    });
+  });
+
+  it('treats blank optional function names as absent', () => {
+    const config = httpApiConfig({
+      url,
+      auth: { type: 'bearer', variable: 'api_token', loginFunction: '  ' },
+    });
+    expect(config.auth).toEqual({ type: 'bearer', variable: 'api_token' });
+  });
+
+  it('is idempotent on its own output', () => {
+    const once = httpApiConfig({
+      url,
+      auth: { type: 'bearer', variable: 'api_token', loginFunction: 'login' },
+      saveToVariables: [{ path: 'access_token', variable: 'api_token' }],
+    });
+    expect(httpApiConfig(once as unknown as Record<string, unknown>)).toEqual(
+      once,
+    );
+  });
+
+  it('refuses bearer auth without a variable, unknown types and long names', () => {
+    for (const auth of [
+      { type: 'bearer' },
+      { type: 'basic', variable: 'x' },
+      { type: 'bearer', variable: 'x', loginFunction: 'y'.repeat(201) },
+      'bearer',
+      ['bearer'],
+    ])
+      expect(() => httpApiConfig({ url, auth })).toThrow('Invalid auth');
   });
 });

@@ -1,11 +1,15 @@
 import { HTTP_CODE_METADATA } from '@nestjs/common/constants';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { PROJECT_ACCESS_KEY } from '../../../common/decorators/project-access.decorator';
 import { ProjectPermission } from '../../../common/enums/project-permission.enum';
 import { UserThrottlerGuard } from '../../../common/guards/user-throttler.guard';
 import { DatasourcesController } from '../datasources.controller';
 import { DatasourcesService } from '../datasources.service';
 import { DatasourceDiagnosticsService } from '../datasource-diagnostics.service';
+import { PrismaService } from '../../../database/prisma.service';
+import { TagWriteService } from '../tag-write.service';
+import { HttpApiAuthService } from './http-api-auth.service';
+import { HttpApiTokenReader } from './http-api-token-reader.service';
 import { HttpApiClient } from './http-api.client';
 import { httpApiCallResponse } from './http-api-call';
 
@@ -20,7 +24,7 @@ describe('POST HTTP API call (designer)', () => {
     type: 'HTTP_API',
     config: { url: 'https://factory.local/api/{{id}}' },
   } as any;
-  let service: { findHttpApi: jest.Mock };
+  let prisma: { datasource: { findFirst: jest.Mock } };
   let http: { send: jest.Mock };
   let controller: DatasourcesController;
 
@@ -43,12 +47,23 @@ describe('POST HTTP API call (designer)', () => {
   };
 
   beforeEach(() => {
-    service = { findHttpApi: jest.fn().mockResolvedValue(datasource) };
+    prisma = {
+      datasource: { findFirst: jest.fn().mockResolvedValue(datasource) },
+    };
     http = { send: jest.fn() };
+    const auth = new HttpApiAuthService(
+      prisma as unknown as PrismaService,
+      http as unknown as HttpApiClient,
+      { writeVariable: jest.fn() } as unknown as TagWriteService,
+      {
+        read: jest.fn().mockResolvedValue(null),
+      } as unknown as HttpApiTokenReader,
+    );
     controller = new DatasourcesController(
-      service as unknown as DatasourcesService,
+      {} as DatasourcesService,
       {} as DatasourceDiagnosticsService,
       http as unknown as HttpApiClient,
+      auth,
     );
   });
 
@@ -68,11 +83,10 @@ describe('POST HTTP API call (designer)', () => {
       name: 'running_products',
     });
 
-    expect(service.findHttpApi).toHaveBeenCalledWith(
-      projectId,
-      'running_products',
-    );
-    expect(http.send).toHaveBeenCalledWith(datasource.config, {});
+    expect(prisma.datasource.findFirst).toHaveBeenCalledWith({
+      where: { projectId, type: 'HTTP_API', name: 'running_products' },
+    });
+    expect(http.send).toHaveBeenCalledWith(datasource.config, {}, {});
     expect(result).toEqual({ success: true, data: rawData, status: 200 });
   });
 
@@ -84,7 +98,7 @@ describe('POST HTTP API call (designer)', () => {
       vars: { id: 42 },
     });
 
-    expect(http.send).toHaveBeenCalledWith(datasource.config, { id: 42 });
+    expect(http.send).toHaveBeenCalledWith(datasource.config, { id: 42 }, {});
   });
 
   it('returns the text body as data on a non-JSON 2xx and null when empty', async () => {
@@ -150,9 +164,7 @@ describe('POST HTTP API call (designer)', () => {
   });
 
   it('throws NotFoundException when datasource is not found', async () => {
-    service.findHttpApi.mockRejectedValue(
-      new NotFoundException('HTTP API "missing" not found'),
-    );
+    prisma.datasource.findFirst.mockResolvedValue(null);
 
     await expect(
       controller.call(projectId, { name: 'missing' }),
@@ -193,6 +205,7 @@ describe('POST HTTP API call (designer)', () => {
           body: '{"a":{{a}}}',
         },
         { id: 5, a: 1 },
+        {},
       );
       expect(result).toBe(answer);
     });

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Download, Hammer, History, RotateCcw } from 'lucide-react'
+import { Download, Hammer, History, RotateCcw, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ErrorBanner } from '@/common/components/feedback/ErrorBanner'
 import { LoadingState } from '@/common/components/feedback/LoadingState'
@@ -22,16 +22,20 @@ import { getErrorMessage } from '@/services/api'
 import { formatDateParts } from '@/utils/date.utils'
 import {
   useActivateRelease,
+  useDeleteRelease,
   useExportRelease,
   useProjectReleases,
   useRebuildRelease,
 } from '../../hooks/useProjectReleases'
 import type { Project, ProjectRelease } from '../../types'
-import { isServableRelease } from '../../utils/release.utils'
+import { isPendingRelease, isServableRelease } from '../../utils/release.utils'
 import { ProjectRuntimeAddressSection } from '../runtime-port/ProjectRuntimeAddressSection'
 import { ReleaseStatusBadge } from './ReleaseStatusBadge'
 
-type Confirm = { kind: 'activate' | 'export'; release: ProjectRelease } | null
+type Confirm = { kind: 'activate' | 'export' | 'delete'; release: ProjectRelease } | null
+
+/** A release can be deleted when it is not live and its build is not running. */
+const canDeleteRelease = (release: ProjectRelease) => !release.active && !isPendingRelease(release.status)
 
 /** Releases of a project with their build status: rollback, build of legacy/failed releases and export. */
 export function ProjectReleasesDialog({ project, onClose }: { project: Project | null; onClose: () => void }) {
@@ -49,9 +53,10 @@ function ReleasesContent({ project }: { project: Project }) {
   const activate = useActivateRelease(project.id)
   const rebuild = useRebuildRelease(project.id)
   const exportRelease = useExportRelease(project.id, project.code)
+  const deleteRelease = useDeleteRelease(project.id)
   const [confirm, setConfirm] = useState<Confirm>(null)
   const releases = releasesQuery.data ?? []
-  const busy = activate.isPending || rebuild.isPending || exportRelease.isPending
+  const busy = activate.isPending || rebuild.isPending || exportRelease.isPending || deleteRelease.isPending
   const date = (value: string | null) => {
     const parts = formatDateParts(value, i18n.language)
     return `${parts.date} ${parts.time}`.trim()
@@ -64,17 +69,21 @@ function ReleasesContent({ project }: { project: Project }) {
       if (kind === 'activate') {
         await activate.mutateAsync(release.id)
         toast.success(t('projects.toast.activated', { version: release.version }))
+      } else if (kind === 'delete') {
+        await deleteRelease.mutateAsync(release.id)
+        toast.success(t('projects.toast.releaseDeleted', { version: release.version }))
       } else {
         await exportRelease.mutateAsync(release)
         toast.success(t('projects.toast.exported', { version: release.version }))
       }
     } catch (error) {
-      toast.error(
-        getErrorMessage(
-          error,
-          kind === 'activate' ? t('projects.toast.activateFailed') : t('projects.toast.exportFailed'),
-        ),
-      )
+      const fallback =
+        kind === 'activate'
+          ? t('projects.toast.activateFailed')
+          : kind === 'delete'
+            ? t('projects.toast.releaseDeleteFailed')
+            : t('projects.toast.exportFailed')
+      toast.error(getErrorMessage(error, fallback))
     } finally {
       setConfirm(null)
     }
@@ -115,8 +124,7 @@ function ReleasesContent({ project }: { project: Project }) {
           {!releases.some((release) => release.exportable) && (
             <p className="text-xs text-warning">{t('projects.releases.noExportable')}</p>
           )}
-          <div className="scrollbar-visible max-h-[55vh] overflow-auto rounded-xl border bg-card">
-            <Table>
+          <Table wrapperClassName="max-h-[55vh]">
               <TableHeader className="bg-primary/10">
                 <TableRow>
                   <TableHead>{t('projects.releases.version')}</TableHead>
@@ -200,6 +208,20 @@ function ReleasesContent({ project }: { project: Project }) {
                               {t('projects.releases.export')}
                             </Button>
                           )}
+                          {canDeleteRelease(release) && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="gap-1.5 text-destructive hover:text-destructive"
+                              disabled={busy}
+                              aria-label={t('projects.releases.deleteNamed', { version: release.version })}
+                              onClick={() => setConfirm({ kind: 'delete', release })}
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                              {t('projects.releases.delete')}
+                            </Button>
+                          )}
                         </div>
                       )}
                     </TableCell>
@@ -207,7 +229,6 @@ function ReleasesContent({ project }: { project: Project }) {
                 ))}
               </TableBody>
             </Table>
-          </div>
         </>
       )}
 
@@ -217,7 +238,9 @@ function ReleasesContent({ project }: { project: Project }) {
             <AlertDialogTitle>
               {confirm?.kind === 'export'
                 ? t('projects.releases.exportTitle', { version: confirm.release.version })
-                : t('projects.releases.activateTitle', { version: confirm?.release.version ?? '' })}
+                : confirm?.kind === 'delete'
+                  ? t('projects.releases.deleteTitle', { version: confirm.release.version })
+                  : t('projects.releases.activateTitle', { version: confirm?.release.version ?? '' })}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm?.kind === 'export'
@@ -225,19 +248,29 @@ function ReleasesContent({ project }: { project: Project }) {
                     version: confirm.release.version,
                     date: date(confirm.release.createdAt),
                   })
-                : t('projects.releases.activateDescription', { version: confirm?.release.version ?? '' })}
+                : confirm?.kind === 'delete'
+                  ? t('projects.releases.deleteDescription', {
+                      version: confirm.release.version,
+                      date: date(confirm.release.createdAt),
+                    })
+                  : t('projects.releases.activateDescription', { version: confirm?.release.version ?? '' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               disabled={busy}
+              className={confirm?.kind === 'delete' ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' : undefined}
               onClick={(event) => {
                 event.preventDefault()
                 void runConfirmed()
               }}
             >
-              {confirm?.kind === 'export' ? t('projects.releases.export') : t('projects.releases.activate')}
+              {confirm?.kind === 'export'
+                ? t('projects.releases.export')
+                : confirm?.kind === 'delete'
+                  ? t('projects.releases.delete')
+                  : t('projects.releases.activate')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

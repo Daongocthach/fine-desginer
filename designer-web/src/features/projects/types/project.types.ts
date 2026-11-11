@@ -70,6 +70,8 @@ export interface ProjectPublication {
     codeAssets: CodeAsset[]
     /** Screen and project event handlers (absent in releases published before them). */
     eventHandlers?: EventHandler[]
+    /** Session variables: their value lives in each running client (absent in releases published before them). */
+    sessionVariables?: Array<{ id: string; name: string; dataType: string }>
   }
 }
 

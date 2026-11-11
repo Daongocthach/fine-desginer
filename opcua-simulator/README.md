@@ -1,6 +1,6 @@
 # OPC UA Simulator độc lập
 
-Công cụ dev/test riêng của FINE Designer, dùng node-opcua 2.186.1 và TypeScript 5.9. Không import các package của app. Server chạy Anonymous + SecurityPolicy None + MessageSecurityMode None, bind loopback mặc định; không có xác thực hoặc mã hóa cho môi trường production.
+Công cụ dev/test riêng của FineDesign, dùng node-opcua 2.186.1 và TypeScript 5.9. Không import các package của app. Server chạy Anonymous + SecurityPolicy None + MessageSecurityMode None, bind loopback mặc định; không có xác thực hoặc mã hóa cho môi trường production.
 
 ## Chạy local
 
@@ -40,7 +40,7 @@ quản lý môi trường của bạn). Xem `.env.example`.
 | `OPCUA_HOST`                | `127.0.0.1`                         | Địa chỉ bind. Loopback để chỉ phục vụ local. |
 | `OPCUA_PORT`                | `4840`                              | Cổng TCP OPC UA (1..65535).                  |
 | `OPCUA_RESOURCE_PATH`       | `/FINE/Simulator`                   | Resource path của endpoint.                  |
-| `OPCUA_NAMESPACE_URI`       | `urn:fine-designer:opcua-simulator` | Namespace URI.                               |
+| `OPCUA_NAMESPACE_URI`       | `urn:fine-design:opcua-simulator` | Namespace URI.                               |
 | `SIMULATION_INTERVAL_MS`    | `1000`                              | Chu kỳ cập nhật mô phỏng (ms, > 0).          |
 | `SIMULATOR_TAG_COUNT`       | `0`                                 | Số node tải bổ sung (0..100000), xem dưới.   |
 | `SIMULATOR_LOAD_GROUP_SIZE` | `500`                               | Node tải mỗi nhóm; `0` = không chia nhóm.    |

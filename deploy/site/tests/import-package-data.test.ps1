@@ -20,7 +20,7 @@ $source = $source.Replace('. (Join-Path $PSScriptRoot "common.ps1")', '')
 if ($script:calls[0] -ne 'stop web server') { throw 'Must stop before replacement' }
 $all = $script:calls -join "`n"
 if ($all.IndexOf('pg_restore --list') -gt $all.IndexOf('DROP DATABASE')) { throw 'Must validate before dropping database' }
-if ($all -notmatch 'pg_restore -U fine -d fine_designer --no-owner --exit-on-error') { throw 'Missing database restore' }
+if ($all -notmatch 'pg_restore -U fine -d fine_design --no-owner --exit-on-error') { throw 'Missing database restore' }
 if (($script:calls | Where-Object { $_ -match 'find /data -mindepth 1 -delete' }).Count -ne 2) { throw 'Must replace both volumes' }
 if (($script:keys -join ',') -ne 'JWT_SECRET,DATABASE_CONNECTIONS_ENCRYPTION_KEY') { throw 'Must only replace source database secrets' }
 Write-Output 'Import helper mocked behavior passed'

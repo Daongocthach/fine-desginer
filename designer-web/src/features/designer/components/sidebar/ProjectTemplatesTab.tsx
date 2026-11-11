@@ -134,7 +134,7 @@ export function ProjectTemplatesTab({
             <section key={group.id} aria-label={group.title} className="space-y-2">
               <div
                 hidden={groups.length < 2}
-                className="sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-card/90 px-3 py-1 text-xs font-semibold text-foreground backdrop-blur"
+                className="sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-card px-3 py-1 text-xs font-semibold text-foreground backdrop-blur"
               >
                 <span>{group.title}</span>
                 <CountBadge className="ml-auto" value={group.items.length} />

@@ -45,14 +45,14 @@ vi.mock('@/features/projects/hooks', () => ({
 }))
 
 describe('ProjectCodeTab', () => {
-  it('shows usage counts, unused files, functions, folders and syntax errors', () => {
+  it('shows unused files, folders, syntax errors and no usage count or function chips', () => {
     renderWithProviders(<ProjectCodeTab projectId="p1" />)
     const scripts = screen.getByRole('region', { name: 'Scripts' })
     // Virtual folder from the name.
     expect(within(scripts).getByText('pumps')).toBeInTheDocument()
     const used = within(scripts).getByText('start.js').closest('div')!.parentElement!
-    expect(within(used).getByLabelText('Đang dùng ở 2 chỗ')).toHaveTextContent('2')
-    expect(within(used).getByText('start()')).toBeInTheDocument()
+    expect(within(used).queryByLabelText('Đang dùng ở 2 chỗ')).toBeNull()
+    expect(within(used).queryByText('start()')).toBeNull()
     expect(within(used).queryByText('Không dùng')).toBeNull()
     const idle = within(scripts).getByText('unused.js').closest('div')!.parentElement!
     expect(within(idle).getByText('Không dùng')).toBeInTheDocument()

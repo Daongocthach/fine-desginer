@@ -9,7 +9,7 @@ import { SystemResourcesGrid } from '@/features/system/components/health/SystemR
 import { formatBytes, formatUptimeCompact } from '@/features/system/utils'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 
-const SERVER_SERVICE_NAME = 'fine-designer-server'
+const SERVER_SERVICE_NAME = 'fine-design-server'
 
 const formatLatency = (latencyMs?: number) => (latencyMs !== undefined ? `${latencyMs} ms` : '--')
 

@@ -68,7 +68,7 @@ export class ScreensService {
         where: { id: dto.projectId },
         select: { screenWidth: true, screenHeight: true },
       });
-      const type = 'PAGE';
+      const type = dto.type === 'POPUP' ? 'POPUP' : 'PAGE';
       if (dto.isStartup) {
         await tx.screen.updateMany({
           where: { projectId: dto.projectId, isStartup: true },
@@ -113,7 +113,7 @@ export class ScreensService {
           project: { select: { screenWidth: true, screenHeight: true } },
         },
       });
-      const type = 'PAGE';
+      const type = current.type === 'POPUP' ? 'POPUP' : 'PAGE';
       if (dto.isStartup) {
         await tx.screen.updateMany({
           where: {

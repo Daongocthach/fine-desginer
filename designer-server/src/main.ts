@@ -98,9 +98,9 @@ async function bootstrap() {
   );
   app.useGlobalFilters(new HttpExceptionFilter());
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('FINE Designer API')
+    .setTitle('FineDesign API')
     .setVersion('1.0')
-    .setDescription('Backend API for FINE Designer')
+    .setDescription('Backend API for FineDesign')
     .addBearerAuth()
     .build();
   // API docs describe every route; do not publish them in production.

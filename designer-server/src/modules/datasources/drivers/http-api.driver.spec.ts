@@ -83,6 +83,7 @@ describe('HttpApiDriver', () => {
     expect(execute).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledWith(
       expect.objectContaining({ url: config.url }),
+      {},
     );
   });
   it('keeps previous values on missing rows, marks missing cells Bad without failing the datasource', async () => {
@@ -246,6 +247,51 @@ describe('HttpApiDriver methods', () => {
     } as never);
     expect(execute).toHaveBeenCalledWith(
       expect.objectContaining({ method: 'POST' }),
+      {},
     );
+  });
+});
+
+describe('HttpApiDriver bearer auth', () => {
+  const bearerConfig = {
+    ...config,
+    auth: { type: 'bearer', variable: 'api_token', loginFunction: 'login' },
+  };
+  const tagState = (projectId?: string) =>
+    new ReaderState(
+      'ds',
+      'HTTP_API',
+      bearerConfig,
+      { store: new TagValueStore(), logger: new Logger(), failing: new Set() },
+      projectId,
+    );
+
+  it('sends the Bearer token of the project variable when the project is known', async () => {
+    const execute = jest.fn().mockResolvedValue(good);
+    const tokens = { read: jest.fn().mockResolvedValue('tok') };
+    const driver = new HttpApiDriver(
+      { execute } as unknown as HttpApiClient,
+      tokens,
+    );
+    const reader = driver.createReader(tagState('project'))!;
+
+    await reader.readMissing(['L%2F1/temp']);
+
+    expect(tokens.read).toHaveBeenCalledWith('project', 'api_token');
+    expect(execute.mock.calls[0][1]).toEqual({ Authorization: 'Bearer tok' });
+  });
+
+  it('sends no header and never logs in when the token is empty', async () => {
+    const execute = jest.fn().mockResolvedValue(good);
+    const tokens = { read: jest.fn().mockResolvedValue(null) };
+    const driver = new HttpApiDriver(
+      { execute } as unknown as HttpApiClient,
+      tokens,
+    );
+    const reader = driver.createReader(tagState('project'))!;
+
+    await reader.readMissing(['L%2F1/temp']);
+
+    expect(execute.mock.calls[0][1]).toEqual({});
   });
 });

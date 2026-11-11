@@ -59,7 +59,7 @@ export async function updateDesignScreen(
       project: { select: { screenWidth: true, screenHeight: true } },
     },
   });
-  const type = 'PAGE';
+  const type = current.type === 'POPUP' ? 'POPUP' : 'PAGE';
   if (dto.isStartup) {
     await tx.screen.updateMany({
       where: {
@@ -83,8 +83,9 @@ export async function updateDesignScreen(
           ? undefined
           : dto.description.trim() || null,
       type,
-      width: current.project.screenWidth,
-      height: current.project.screenHeight,
+      // Popups keep their own size; pages always follow the project screen size.
+      width: type === 'POPUP' ? dto.width : current.project.screenWidth,
+      height: type === 'POPUP' ? dto.height : current.project.screenHeight,
       background:
         dto.background === undefined
           ? undefined

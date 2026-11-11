@@ -32,7 +32,7 @@ async function main(): Promise<void> {
   await server.start();
 
   const endpoint = buildEndpointUrl(config);
-  console.log('FINE Designer OPC UA Simulator đã khởi động.');
+  console.log('FineDesign OPC UA Simulator đã khởi động.');
   console.log(`  Endpoint       : ${endpoint}`);
   console.log(
     `  Namespace      : ${config.namespaceUri} (ns=${namespaceIndex})`,

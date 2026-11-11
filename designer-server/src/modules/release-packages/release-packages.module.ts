@@ -9,6 +9,8 @@ import { ProjectImportController } from './project-import.controller';
 import { ProjectImportService } from './project-import.service';
 import { ReleaseBuildWorker } from './release-build-worker.service';
 import { ReleaseBuilderService } from './release-builder.service';
+import { ReleaseDeleteController } from './release-delete.controller';
+import { ReleaseDeleteService } from './release-delete.service';
 import { ReleaseExportController } from './release-export.controller';
 import { ReleaseExportService } from './release-export.service';
 import { ReleaseStorage } from './release-storage';
@@ -51,13 +53,18 @@ import { RuntimeSiteService } from './runtime-site.service';
       },
     }),
   ],
-  controllers: [ReleaseExportController, ProjectImportController],
+  controllers: [
+    ReleaseExportController,
+    ReleaseDeleteController,
+    ProjectImportController,
+  ],
   providers: [
     ReleaseStorage,
     ReleaseBuilderService,
     ReleaseBuildWorker,
     RuntimeSiteService,
     ReleaseExportService,
+    ReleaseDeleteService,
     ProjectImportService,
   ],
   exports: [ReleaseStorage, RuntimeSiteService],

@@ -1,5 +1,11 @@
 import type { PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
 import { memo, useCallback, useMemo, useState } from 'react'
+import {
+  EmbeddedScreenContext,
+  useEmbeddedScreen,
+  type EmbeddedScreenInfo,
+  type EmbeddedScreenRenderArgs,
+} from '../hooks/useEmbeddedScreen'
 import { NavigationSelectionContext } from '../hooks/useNavigationSelection'
 import type { ProjectLanguage } from '@/features/projects/types'
 import { WidgetRenderer } from './WidgetRenderer'
@@ -24,6 +30,9 @@ interface RuntimeWidgetCanvasProps {
   onOpenPopup?: (widgetId: string, tagMap?: PopupTagMap) => void
   onClosePopup: () => void
   onWriteTag?: TagWriter
+  /** Widgets and size of the screens a SCREEN_CONTAINER shows (runtime and preview). */
+  getScreenWidgets?: (screenId: string) => DesignerWidget[] | undefined
+  getScreenInfo?: (screenId: string) => EmbeddedScreenInfo | undefined
 }
 
 function popupOwnerId(widget: DesignerWidget, widgetsById: Map<string, DesignerWidget>): string | null {
@@ -52,7 +61,63 @@ function RuntimeWidgetCanvasComponent({
   onOpenPopup,
   onClosePopup,
   onWriteTag,
+  getScreenWidgets,
+  getScreenInfo,
 }: RuntimeWidgetCanvasProps) {
+  // Screens on the embedding path: this canvas's screen is added for the widgets inside it.
+  const parentEmbedded = useEmbeddedScreen()
+  const embeddedPath = useMemo(
+    () => (screenId ? [...parentEmbedded.path, screenId] : parentEmbedded.path),
+    [parentEmbedded.path, screenId],
+  )
+  // A SCREEN_CONTAINER draws the shown screen as a nested canvas: same values, handlers and popups.
+  const renderScreen = useCallback(
+    ({
+      screenId: shownId,
+      widgets: shownWidgets,
+      width: shownWidth,
+      height: shownHeight,
+      key,
+    }: EmbeddedScreenRenderArgs) => (
+      <RuntimeWidgetCanvas
+        key={key}
+        widgets={shownWidgets}
+        screenId={shownId}
+        width={shownWidth}
+        height={shownHeight}
+        projectId={projectId}
+        locale={locale}
+        projectLanguages={projectLanguages}
+        values={values}
+        popupStack={popupStack}
+        onLocaleChange={onLocaleChange}
+        onNavigate={onNavigate}
+        onOpenPopup={onOpenPopup}
+        onClosePopup={onClosePopup}
+        onWriteTag={onWriteTag}
+        getScreenWidgets={getScreenWidgets}
+        getScreenInfo={getScreenInfo}
+      />
+    ),
+    [
+      getScreenInfo,
+      getScreenWidgets,
+      locale,
+      onClosePopup,
+      onLocaleChange,
+      onNavigate,
+      onOpenPopup,
+      onWriteTag,
+      popupStack,
+      projectId,
+      projectLanguages,
+      values,
+    ],
+  )
+  const embeddedValue = useMemo(
+    () => ({ getScreenWidgets, getScreenInfo, renderScreen, path: embeddedPath }),
+    [embeddedPath, getScreenInfo, getScreenWidgets, renderScreen],
+  )
   const widgetsById = useMemo(() => new Map(widgets.map((widget) => [widget.id, widget])), [widgets])
   // Owner popup per widget, computed once per widget list rather than per poll.
   const popupOwners = useMemo(
@@ -90,66 +155,70 @@ function RuntimeWidgetCanvasComponent({
     .filter((widget): widget is DesignerWidget => widget?.type.toUpperCase() === 'POPUP')
 
   return (
-    <NavigationSelectionContext.Provider value={navigationSelection}>
-      {activePopups.map((popup, index) => {
-        const owner = popup.parentWidgetId ? widgetsById.get(popup.parentWidgetId) : undefined
-        const closeOnBackdrop = popup.config.closeOnBackdrop !== false
-        return (
-          <div
-            key={`backdrop-${popup.id}`}
-            aria-hidden="true"
-            onClick={index === activePopups.length - 1 && closeOnBackdrop ? onClosePopup : undefined}
-            className="absolute"
-            style={{
-              left: owner?.x ?? 0,
-              top: owner?.y ?? 0,
-              width: owner?.width ?? width,
-              height: owner?.height ?? height,
-              zIndex: 10000 + index * 10000,
-              background:
-                typeof popup.config.backdropColor === 'string' ? popup.config.backdropColor : 'rgba(15, 23, 42, 0.55)',
-            }}
-          />
-        )
-      })}
-
-      {widgets.map((widget) => {
-        const popupId = popupOwners.get(widget.id) ?? null
-        if (popupId && !activePopupIds.has(popupId)) return null
-        const popupIndex = popupId ? popupStack.indexOf(popupId) : -1
-        const popupWidget = widget.type.toUpperCase() === 'POPUP'
-        const renderedWidget = shownPopups.get(widget.id) ?? widget
-        return (
-          <div
-            key={widget.id}
-            style={{
-              position: 'absolute',
-              left: widget.x,
-              top: widget.y,
-              width: widget.width,
-              height: widget.height,
-              transform: `rotate(${popupWidget ? 0 : widget.rotation}deg)`,
-              zIndex:
-                popupIndex >= 0 ? 10001 + popupIndex * 10000 + (popupWidget ? 0 : widget.zIndex + 1) : widget.zIndex,
-            }}
-          >
-            <WidgetRenderer
-              projectId={projectId}
-              runtime
-              locale={locale}
-              projectLanguages={projectLanguages}
-              onLocaleChange={onLocaleChange}
-              widget={renderedWidget}
-              values={values}
-              onNavigate={onNavigate}
-              onOpenPopup={onOpenPopup}
-              onClosePopup={onClosePopup}
-              onWriteTag={onWriteTag}
+    <EmbeddedScreenContext.Provider value={embeddedValue}>
+      <NavigationSelectionContext.Provider value={navigationSelection}>
+        {activePopups.map((popup, index) => {
+          const owner = popup.parentWidgetId ? widgetsById.get(popup.parentWidgetId) : undefined
+          const closeOnBackdrop = popup.config.closeOnBackdrop !== false
+          return (
+            <div
+              key={`backdrop-${popup.id}`}
+              aria-hidden="true"
+              onClick={index === activePopups.length - 1 && closeOnBackdrop ? onClosePopup : undefined}
+              className="absolute"
+              style={{
+                left: owner?.x ?? 0,
+                top: owner?.y ?? 0,
+                width: owner?.width ?? width,
+                height: owner?.height ?? height,
+                zIndex: 10000 + index * 10000,
+                background:
+                  typeof popup.config.backdropColor === 'string'
+                    ? popup.config.backdropColor
+                    : 'rgba(15, 23, 42, 0.55)',
+              }}
             />
-          </div>
-        )
-      })}
-    </NavigationSelectionContext.Provider>
+          )
+        })}
+
+        {widgets.map((widget) => {
+          const popupId = popupOwners.get(widget.id) ?? null
+          if (popupId && !activePopupIds.has(popupId)) return null
+          const popupIndex = popupId ? popupStack.indexOf(popupId) : -1
+          const popupWidget = widget.type.toUpperCase() === 'POPUP'
+          const renderedWidget = shownPopups.get(widget.id) ?? widget
+          return (
+            <div
+              key={widget.id}
+              style={{
+                position: 'absolute',
+                left: widget.x,
+                top: widget.y,
+                width: widget.width,
+                height: widget.height,
+                transform: `rotate(${popupWidget ? 0 : widget.rotation}deg)`,
+                zIndex:
+                  popupIndex >= 0 ? 10001 + popupIndex * 10000 + (popupWidget ? 0 : widget.zIndex + 1) : widget.zIndex,
+              }}
+            >
+              <WidgetRenderer
+                projectId={projectId}
+                runtime
+                locale={locale}
+                projectLanguages={projectLanguages}
+                onLocaleChange={onLocaleChange}
+                widget={renderedWidget}
+                values={values}
+                onNavigate={onNavigate}
+                onOpenPopup={onOpenPopup}
+                onClosePopup={onClosePopup}
+                onWriteTag={onWriteTag}
+              />
+            </div>
+          )
+        })}
+      </NavigationSelectionContext.Provider>
+    </EmbeddedScreenContext.Provider>
   )
 }
 

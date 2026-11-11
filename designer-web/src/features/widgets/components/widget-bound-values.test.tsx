@@ -250,8 +250,12 @@ const BASE_CONFIG: Record<string, WidgetConfig> = {
   TRIANGLE: { fillLevel: 50 },
 }
 
-/** Bindable on purpose but read by a later feature (momentary button writes, FEAT-004). */
-const NOT_READ_YET = new Set(['BUTTON.value', 'PUSH_BUTTON.value'])
+/**
+ * Bindable on purpose but read by a later feature (momentary button writes, FEAT-004).
+ * SCREEN_CONTAINER.page shows another screen, so its output depends on that screen's
+ * widgets: covered by ScreenContainerWidget.test.tsx.
+ */
+const NOT_READ_YET = new Set(['BUTTON.value', 'PUSH_BUTTON.value', 'SCREEN_CONTAINER.page'])
 
 describe('every bindable property changes the rendered output', () => {
   const cases = Object.entries(BINDABLE_PROPERTIES).flatMap(([type, properties]) =>

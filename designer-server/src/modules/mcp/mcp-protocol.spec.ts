@@ -7,7 +7,7 @@ import {
 
 function server(overrides: Partial<McpServer> = {}): McpServer {
   return {
-    info: { name: 'fine-designer', version: '0.1.0' },
+    info: { name: 'fine-design', version: '0.1.0' },
     instructions: 'Hướng dẫn.',
     listTools: () => [
       {
@@ -44,7 +44,7 @@ describe('handleMcpMessage', () => {
       result: {
         protocolVersion: '2025-06-18',
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'fine-designer', version: '0.1.0' },
+        serverInfo: { name: 'fine-design', version: '0.1.0' },
         instructions: 'Hướng dẫn.',
       },
     });

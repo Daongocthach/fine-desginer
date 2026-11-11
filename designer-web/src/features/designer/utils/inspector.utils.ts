@@ -113,4 +113,5 @@ export const CONTEXTUAL_DESIGN_TYPES: ReadonlySet<string> = new Set([
   'DATA_TABLE',
   'DATETIME',
   'MODEL_3D',
+  'SCREEN_CONTAINER',
 ])

@@ -6,6 +6,7 @@ import { DatasourcesController } from '../datasources.controller';
 import { DatasourcesService } from '../datasources.service';
 import { DatasourceDiagnosticsService } from '../datasource-diagnostics.service';
 import { HttpApiClient } from './http-api.client';
+import type { HttpApiAuthService } from './http-api-auth.service';
 
 jest.mock('../opc-ua-client.service', () => ({ OpcUaClientService: class {} }));
 
@@ -14,6 +15,7 @@ describe('POST HTTP API preview', () => {
     {} as DatasourcesService,
     {} as DatasourceDiagnosticsService,
     new HttpApiClient(),
+    {} as HttpApiAuthService,
   );
   const pipe = new ValidationPipe({
     whitelist: true,

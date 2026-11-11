@@ -1,6 +1,6 @@
 # SCADA symbols
 
-The ICON widget with `iconSet: 'scada'` draws one of five equipment symbols made for FINE Designer
+The ICON widget with `iconSet: 'scada'` draws one of five equipment symbols made for FineDesign
 (`src/assets/scada-symbols/template-*.svg`, listed in `scada-symbols.constants.ts`):
 
 | id | Equipment | viewBox |

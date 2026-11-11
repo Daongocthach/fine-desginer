@@ -32,7 +32,7 @@ const iconButtonClassName = 'text-muted-foreground hover:text-foreground'
 function BrandName({ className }: { className?: string }) {
   return (
     <span className={cn('truncate text-lg font-semibold leading-none tracking-tight text-foreground', className)}>
-      FINE Designer
+      FineDesign
     </span>
   )
 }

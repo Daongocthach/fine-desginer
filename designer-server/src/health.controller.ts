@@ -52,7 +52,7 @@ export class HealthController {
     schema: {
       example: {
         status: 'ok',
-        service: 'fine-designer-server',
+        service: 'fine-design-server',
         timestamp: '2026-11-02T04:00:00.000Z',
         database: { status: 'up', latencyMs: 2 },
         system: {
@@ -94,7 +94,7 @@ export class HealthController {
     const system = await getSystemMetrics();
     return {
       status: 'ok',
-      service: 'fine-designer-server',
+      service: 'fine-design-server',
       timestamp: new Date().toISOString(),
       database,
       system,
@@ -111,7 +111,7 @@ export class HealthController {
     schema: {
       example: {
         status: 'ok',
-        service: 'fine-designer-server',
+        service: 'fine-design-server',
         checks: { database: 'up' },
       },
     },
@@ -125,7 +125,7 @@ export class HealthController {
     if (!ok) response.status(HttpStatus.SERVICE_UNAVAILABLE);
     return {
       status: ok ? 'ok' : 'unavailable',
-      service: 'fine-designer-server',
+      service: 'fine-design-server',
       checks: { database },
     };
   }

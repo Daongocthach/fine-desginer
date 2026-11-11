@@ -1,7 +1,7 @@
 # Báo cáo Triển khai Bộ Template HMI "Hệ thống bơm & bồn nước"
 
 - **Ngày hoàn thành**: 2026-10-07
-- **Phạm vi thực hiện**: FINE Designer (`designer-web/`)
+- **Phạm vi thực hiện**: FineDesign (`designer-web/`)
 - **Yêu cầu & Ràng buộc**: Ưu tiên tốc độ tối đa, KHÔNG chạy test, KHÔNG review, KHÔNG viết test mới. Giữ nguyên thay đổi của người dùng. Không thay đổi DB migration/schema. Tận dụng cơ chế layout template sẵn có.
 
 ---
@@ -19,7 +19,7 @@
 
 ### 1.2 File đã chỉnh sửa
 1. `designer-web/src/features/designer/constants/layout-templates.constants.ts`: Khai báo 19 template key mới (màn hình mẫu + 18 section key) với nhóm `group: 'pumpTank'`.
-2. `designer-web/src/features/designer/utils/layout-templates.utils.ts`: Kết nối `PUMP_TANK_BUILDERS` vào `BUILDERS` dùng chung của Fine Designer.
+2. `designer-web/src/features/designer/utils/layout-templates.utils.ts`: Kết nối `PUMP_TANK_BUILDERS` vào `BUILDERS` dùng chung của FineDesign.
 3. `designer-web/src/features/designer/components/sidebar/ProjectTemplatesTab.tsx`: Bổ sung nhóm "Hệ thống bơm & bồn nước" trên tab Templates sidebar.
 4. `designer-web/src/features/designer/constants/inspector.constants.ts`: Thêm danh sách widget hỗ trợ `strictData` (`STRICT_DATA_TYPES`).
 5. `designer-web/src/features/designer/utils/binding.utils.ts`: Mở rộng thuộc tính bindable cho `NUMERIC_VALUE` (`valueBackground`, `status`), `PANEL` (`headerExtra`), `NAVIGATION_BUTTON` (`badge`), `REALTIME_TREND` (`value2`), `ALARM_LIST` (`rows`).
@@ -66,7 +66,7 @@
 
 ### 3.1 Phần dùng được ngay (100% Sẵn sàng)
 - **Toàn bộ 12 template và Màn hình tổng quan 1680×945**: Người dùng có thể kéo thả từ thanh sidebar tab Templates hoặc chèn vào canvas với đúng tỷ lệ và responsive auto-layout.
-- **Tất cả các widget dữ liệu thời gian thực**: Đo lưu lượng, áp suất, mức nước, trạng thái bơm, chế độ vận hành kết nối trực tiếp với hệ thống Tag OPC UA/PLC của FINE Designer.
+- **Tất cả các widget dữ liệu thời gian thực**: Đo lưu lượng, áp suất, mức nước, trạng thái bơm, chế độ vận hành kết nối trực tiếp với hệ thống Tag OPC UA/PLC của FineDesign.
 - **Điều hướng màn hình**: Chuyển đổi linh hoạt giữa các màn hình SCADA bằng cơ chế `targetScreenId` chuẩn của dự án.
 - **Bảo toàn dữ liệu thực (Strict Data)**: Cơ chế `strictData` đảm bảo ở môi trường vận hành (Runtime) không bao giờ hiển thị dữ liệu giả, không hiển thị số 0 khi mất kết nối, hiển thị `—` rõ ràng theo tiêu chuẩn SCADA công nghiệp.
 - **Chế độ dữ liệu mẫu**: Được kiểm soát hoàn toàn thông qua URL query `?demo=1` trên trang Preview (kèm banner thông báo nổi bật), tách biệt hoàn toàn khỏi Runtime.

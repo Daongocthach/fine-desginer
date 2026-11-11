@@ -71,7 +71,7 @@ export function WidgetActionsPanel({
   )
   const popups = useMemo(() => {
     const own = new Set(widgets.map((item) => item.id))
-    return screenWidgets
+    const popupWidgets = screenWidgets
       .filter((item) => item.type.toUpperCase() === 'POPUP')
       .map((popup) => {
         const name = popup.name || (typeof popup.config.title === 'string' ? popup.config.title : popup.id)
@@ -81,7 +81,12 @@ export function WidgetActionsPanel({
           disabled: popup.id === widget.id,
         }
       })
-  }, [screenWidgets, t, widget.id, widgets])
+    // Popup screens of the project: opened by id like any other popup.
+    const popupScreens = (screensQuery.data ?? [])
+      .filter((screen) => screen.type === 'POPUP')
+      .map((screen) => ({ id: screen.id, name: screen.name, disabled: false }))
+    return [...popupWidgets, ...popupScreens]
+  }, [screenWidgets, screensQuery.data, t, widget.id, widgets])
   const tags = useMemo(
     () => (tagsQuery.data ?? []).filter((tag) => tagBelongsToProject(tag, projectId)),
     [projectId, tagsQuery.data],

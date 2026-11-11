@@ -450,8 +450,8 @@ async function pipelineTarget(): Promise<Target> {
     { sub: 'bench', username: 'bench', role: 'ADMIN', sid: 'bench' },
     {
       expiresIn: '1h',
-      issuer: 'fine-designer-server',
-      audience: 'fine-designer-api',
+      issuer: 'fine-design-server',
+      audience: 'fine-design-api',
     },
   );
   const tagIds = tags.map((tag) => tag.id);

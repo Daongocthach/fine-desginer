@@ -1,10 +1,10 @@
 /**
- * Script thiết lập 3 Project kiểm thử hiệu năng cho FINE Designer:
+ * Script thiết lập 3 Project kiểm thử hiệu năng cho FineDesign:
  * 1. Project 1k Tags (PRJ-1K-TAGS): 1.000 tags (3 Khu vực A, B, C)
  * 2. Project 10k Tags (PRJ-10K-TAGS): 10.000 tags (20 Nhóm)
  * 3. Project 50k Tags (PRJ-50K-TAGS): 50.000 tags (100 Nhóm)
  *
- * Mỗi project được trang bị đầy đủ các widget chuẩn có sẵn của FINE Designer:
+ * Mỗi project được trang bị đầy đủ các widget chuẩn có sẵn của FineDesign:
  * - Màn hình 1 'Main': PANEL, NUMERIC_VALUE, MOTOR, PUMP, VALVE, FAN, CONVEYOR, TANK, GAUGE, LINEAR_GAUGE, PROGRESS_BAR, REALTIME_TREND, TAG_TABLE, DATETIME, LANGUAGE_SELECTOR, NAVIGATION_BUTTON.
  * - Màn hình 2 'Details': TAG_TABLE, ALARM_LIST, ALARM_INFO, INDICATOR, LED, GAUGE, PROGRESS_BAR, DATETIME, NAVIGATION_BUTTON.
  *
@@ -301,7 +301,7 @@ async function setupProject(cfg, admin, engineer, operator) {
     console.log(`✓ Hoàn tất nạp tags cho ${cfg.name} trong ${((Date.now() - t0) / 1000).toFixed(2)}s.`);
   }
 
-  // 6. Xoá giao diện cũ và thiết kế lại hoàn toàn bằng các widget chuẩn có sẵn của FINE Designer
+  // 6. Xoá giao diện cũ và thiết kế lại hoàn toàn bằng các widget chuẩn có sẵn của FineDesign
   const rebuildCfg = PROJECTS_REBUILD.find((r) => r.code === cfg.code);
   if (rebuildCfg) {
     await redesignProject(cfg.code, rebuildCfg);
@@ -311,7 +311,7 @@ async function setupProject(cfg, admin, engineer, operator) {
 async function main() {
   const startedAt = Date.now();
   console.log(`\n******************************************************`);
-  console.log(`  BẮT ĐẦU TẠO 3 PROJECTS TEST HIỆU NĂNG CHO FINE DESIGNER`);
+  console.log(`  BẮT ĐẦU TẠO 3 PROJECTS TEST HIỆU NĂNG CHO FINEDESIGN`);
   console.log(`  1. Project 1k Tags  (1.000 tags)`);
   console.log(`  2. Project 10k Tags (10.000 tags)`);
   console.log(`  3. Project 50k Tags (50.000 tags)`);

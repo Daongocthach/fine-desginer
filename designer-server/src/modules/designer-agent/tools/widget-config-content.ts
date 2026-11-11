@@ -201,4 +201,30 @@ export const CONTENT_CONFIG: Record<string, WidgetConfigCatalog> = {
     },
     unsupported: [],
   },
+  SCREEN_CONTAINER: {
+    keys: {
+      pages: key(
+        'array',
+        [],
+        'Up to 50 entries {value, screenId, label?, tagMap?}; value is matched against the page value after normalization',
+      ),
+      defaultScreenId: key(
+        'string',
+        null,
+        'Screen id shown when no page value matches; null leaves the frame empty',
+      ),
+      page: key(
+        'string',
+        null,
+        'Static page value used when the page property is not bound, and for the design preview',
+      ),
+      fit: key('enum', 'contain', 'How the embedded screen fits the frame', [
+        'none',
+        'contain',
+        'stretch',
+      ]),
+      background: key('css-background', 'transparent', 'Frame background'),
+    },
+    unsupported: [],
+  },
 };

@@ -4,6 +4,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { RouteFallback } from '@/common/components/feedback'
 import { ROUTE_PATTERNS, ROUTES } from '@/constants/routes'
 import { PermissionRoute } from '@/features/auth/components/PermissionRoute'
+import { GuestRoute } from '@/features/auth/components/GuestRoute'
 import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute'
 import { PERMISSIONS } from '@/features/auth/constants'
 import RouteErrorPage from '@/pages/RouteErrorPage'
@@ -49,8 +50,13 @@ export const router = createBrowserRouter([
     children: [
       { path: '/agent-render', element: lazyRoute(agentRenderPage, {}) },
       { path: ROUTES.home, element: <Navigate to={ROUTES.projects} replace /> },
-      { path: ROUTES.login, element: lazyRoute(loginPage, {}) },
-      { path: ROUTES.register, element: lazyRoute(registerPage, {}) },
+      {
+        element: <GuestRoute />,
+        children: [
+          { path: ROUTES.login, element: lazyRoute(loginPage, {}) },
+          { path: ROUTES.register, element: lazyRoute(registerPage, {}) },
+        ],
+      },
       {
         element: <ProtectedRoute />,
         children: [

@@ -160,6 +160,19 @@ function ScreenForm({
         )}
       />
 
+      {!isEdit && (
+        <Controller
+          control={control}
+          name="isPopup"
+          render={({ field: { value, onChange, ref } }) => (
+            <Label className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-card p-3 text-[length:inherit] font-normal text-inherit">
+              <Checkbox ref={ref} checked={Boolean(value)} onCheckedChange={(checked) => onChange(checked === true)} />
+              <span className="text-xs font-semibold text-foreground">{t('screens.form.popupScreen')}</span>
+            </Label>
+          )}
+        />
+      )}
+
       <Controller
         control={control}
         name="isStartup"

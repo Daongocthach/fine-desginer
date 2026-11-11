@@ -53,7 +53,7 @@ export class McpAuthGuard implements CanActivate {
       context
         .switchToHttp()
         .getResponse<Response>()
-        .setHeader('WWW-Authenticate', 'Bearer realm="fine-designer-mcp"');
+        .setHeader('WWW-Authenticate', 'Bearer realm="fine-design-mcp"');
       throw new UnauthorizedException('Personal access token required');
     }
     request.user = auth.user;

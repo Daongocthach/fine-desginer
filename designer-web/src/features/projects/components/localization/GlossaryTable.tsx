@@ -92,13 +92,11 @@ export function GlossaryTable({
 }: GlossaryTableProps) {
   const { t } = useTranslation()
   return (
-    <div className="min-h-0 flex-1 overflow-auto bg-card">
-      <Table
-        onBlurCapture={flush}
-        ref={gridRef}
-        wrapperClassName="overflow-visible"
-        className="w-max min-w-full border-separate border-spacing-0"
-      >
+    <Table
+      onBlurCapture={flush}
+      ref={gridRef}
+      className="w-max min-w-full border-separate border-spacing-0"
+    >
         <TableHeader className="sticky top-0 z-20 [&_tr]:border-0">
           <TableRow className="border-0 hover:bg-transparent">
             <TableHead
@@ -369,6 +367,5 @@ export function GlossaryTable({
           )}
         </TableBody>
       </Table>
-    </div>
   )
 }

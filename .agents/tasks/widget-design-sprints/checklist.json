@@ -5,12 +5,12 @@
     "effort": "S",
     "title": "Quy chuẩn inspector trong STYLE_GUIDE (U2–U4)",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/STYLE_GUIDE.md"
+      "/Users/finepro/Workspace/fine-design/designer-web/STYLE_GUIDE.md"
     ],
     "acceptance": [
       "Người dùng duyệt mục Inspector"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test && npm run build",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npm run validate && npm test && npm run build",
     "dependsOn": [],
     "done": true,
     "status": "done",
@@ -22,17 +22,17 @@
     "effort": "S",
     "title": "Hằng style inspector, nhãn thống nhất",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/inspector-styles.ts",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/InspectorControls.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/FigmaDesignSections.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/InspectorSection.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/inspector-styles.ts",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/InspectorControls.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/FigmaDesignSections.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/InspectorSection.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx"
     ],
     "acceptance": [
       "grep text-primary/80 trên nhãn field = 0",
       "test cũ pass"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
     "dependsOn": [
       "D0-01"
     ],
@@ -46,16 +46,16 @@
     "effort": "S",
     "title": "Switch size sm, bỏ scale-75, InspectorToggle → ToggleControl",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/common/components/ui/switch.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/InspectorControls.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/DataTableDesign.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/InspectorSection.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/common/components/ui/switch.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/InspectorControls.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/DataTableDesign.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/InspectorSection.tsx"
     ],
     "acceptance": [
       "switch.test.tsx pass",
       "grep scale-75 = 0"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/common/components/ui src/features/designer && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/common/components/ui src/features/designer && npm run validate && npm test",
     "dependsOn": [
       "D0-02"
     ],
@@ -69,17 +69,17 @@
     "effort": "S",
     "title": "Fallback inspector legacy khớp renderer",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ShapeWidget.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndicatorWidget.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndustrialWidgets.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/GaugeWidget.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/legacy-fallbacks.test.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/ShapeWidget.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/IndicatorWidget.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/IndustrialWidgets.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/GaugeWidget.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/legacy-fallbacks.test.tsx"
     ],
     "acceptance": [
       "Màu inspector = màu renderer khi config trống cho shape/LED/GAUGE/thiết bị"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer/components/legacy-fallbacks.test.tsx && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer/components/legacy-fallbacks.test.tsx && npm run validate && npm test",
     "dependsOn": [],
     "done": false,
     "status": "done",
@@ -91,17 +91,17 @@
     "effort": "M",
     "title": "i18n inspector: DataBindingPanel, ForceValueDialog, bỏ fallback tiếng Việt",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DataBindingPanel.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/vi.ts",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/en.ts",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/locales/zh.ts",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/i18n/no-inline-fallback.test.ts"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/DataBindingPanel.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/i18n/locales/vi.ts",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/i18n/locales/en.ts",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/i18n/locales/zh.ts",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/i18n/no-inline-fallback.test.ts"
     ],
     "acceptance": [
       "no-inline-fallback.test.ts pass",
       "không còn prompt()"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/i18n src/features/designer && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/i18n src/features/designer && npm run validate && npm test",
     "dependsOn": [
       "(chờ commit DataBindingPanel.tsx)"
     ],
@@ -119,7 +119,7 @@
       "validate/test/build pass",
       "report-d0.md"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test && npm run build",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npm run validate && npm test && npm run build",
     "dependsOn": [
       "D0-01",
       "D0-02",
@@ -137,14 +137,14 @@
     "effort": "M",
     "title": "Một ô số: FigmaNumberField, xoá ModernNumberField",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/FigmaField.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/FigmaDesignSections.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/FigmaField.test.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/FigmaField.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/FigmaDesignSections.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/FigmaField.test.tsx"
     ],
     "acceptance": [
       "Esc huỷ, Shift+↑ ×10, precision 0.05, placeholder Mixed"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer/components && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer/components && npm run validate && npm test",
     "dependsOn": [
       "D0-06"
     ],
@@ -158,17 +158,17 @@
     "effort": "M",
     "title": "Một ô màu: ColorControl có alpha và reset",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/InspectorControls.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/color-value.utils.ts",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/FigmaDesignSections.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/InspectorControls.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/color-value.utils.ts",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/FigmaDesignSections.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx"
     ],
     "acceptance": [
       "color-value.utils.test.ts pass",
       "mọi hàng màu có reset khi có onClear"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer/components && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer/components && npm run validate && npm test",
     "dependsOn": [
       "D0-06"
     ],
@@ -182,16 +182,16 @@
     "effort": "S",
     "title": "Một ô cỡ chữ: FontSizeControl, bỏ <select> native",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/InspectorControls.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/DesignSections.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/FigmaDesignSections.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/InspectorControls.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/DesignSections.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/FigmaDesignSections.tsx"
     ],
     "acceptance": [
       "preset 24 → onChange(24)",
       "grep <select = 0"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer/components && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer/components && npm run validate && npm test",
     "dependsOn": [
       "D0-06"
     ],
@@ -205,14 +205,14 @@
     "effort": "M",
     "title": "Bộ section chuẩn inspector/sections/ và StandardGroups",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/sections/",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/FigmaDesignSections.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/sections/",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/FigmaDesignSections.tsx"
     ],
     "acceptance": [
       "mỗi file < 350 dòng",
       "test section pass"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer/components/inspector && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer/components/inspector && npm run validate && npm test",
     "dependsOn": [
       "D1-01",
       "D1-02",
@@ -228,18 +228,18 @@
     "effort": "M",
     "title": "Renderer đọc font cơ bản (basicFontStyle)",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/utils/text-style.utils.ts",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ButtonWidget.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ControlWidgets.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndicatorWidget.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/DashboardWidgets.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/widget-styles.test.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/utils/text-style.utils.ts",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/ButtonWidget.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/ControlWidgets.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/IndicatorWidget.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/DashboardWidgets.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/widget-styles.test.tsx"
     ],
     "acceptance": [
       "BUTTON nhận fontFamily/fontWeight",
       "mặc định không đổi"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/widgets && npm run validate && npm test",
     "dependsOn": [
       "S2-05 (widget-sprints)"
     ],
@@ -253,14 +253,14 @@
     "effort": "M",
     "title": "Chuyển BUTTON/SWITCH/INPUT/SELECTION sang khung chuẩn",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/types/"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/types/"
     ],
     "acceptance": [
       "thứ tự group content→layout→style→effects",
       "WidgetDesignPanel.test.tsx pass"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
     "dependsOn": [
       "D1-04",
       "D1-05"
@@ -275,15 +275,15 @@
     "effort": "M",
     "title": "Chuyển PROGRESS/CHART/TABLE/DATA_TABLE/IMAGE, dọn DesignSections",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/DataTableDesign.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/DesignSections.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/DataTableDesign.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/DesignSections.tsx"
     ],
     "acceptance": [
       "DesignSections chỉ còn AdvancedSection",
       "test bảng/chart pass"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer src/features/widgets && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer src/features/widgets && npm run validate && npm test",
     "dependsOn": [
       "D1-04"
     ],
@@ -297,15 +297,15 @@
     "effort": "M",
     "title": "Legacy dùng control chuẩn và IconControl (thay S3-09)",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/InspectorControls.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/IconPickerDialog.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/InspectorControls.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/IconPickerDialog.tsx"
     ],
     "acceptance": [
       "LegacyDesignPanel không import ui/input, ui/number-input",
       "IconControl test"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
     "dependsOn": [
       "D1-06",
       "D1-07"
@@ -320,15 +320,15 @@
     "effort": "M",
     "title": "inspector-consistency.test.tsx và tách WidgetDesignPanel theo type",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/inspector-consistency.test.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/FigmaDesignSections.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/inspector-consistency.test.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/WidgetDesignPanel.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/FigmaDesignSections.tsx"
     ],
     "acceptance": [
       "test nhất quán pass cho mọi type",
       "WidgetDesignPanel < 200 dòng"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
     "dependsOn": [
       "D1-08"
     ],
@@ -342,12 +342,12 @@
     "effort": "S",
     "title": "Inspector đa chọn dùng StandardGroups ở chế độ mixed",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/MultiWidgetPropertyPanel.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/MultiWidgetPropertyPanel.tsx"
     ],
     "acceptance": [
       "Mixed placeholder, áp giá trị cho mọi widget"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
     "dependsOn": [
       "D1-09"
     ],
@@ -365,7 +365,7 @@
       "validate/test/build pass",
       "report-d1.md"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test && npm run build",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npm run validate && npm test && npm run build",
     "dependsOn": [
       "D1-10"
     ],
@@ -379,14 +379,14 @@
     "effort": "M",
     "title": "Token HMI và HmiThemeScope",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/theme/hmi-theme.ts",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/theme/HmiThemeScope.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/styles/globals.css"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/theme/hmi-theme.ts",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/theme/HmiThemeScope.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/styles/globals.css"
     ],
     "acceptance": [
       "hmi-theme.test.ts pass"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/theme && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/widgets/theme && npm run validate && npm test",
     "dependsOn": [
       "D1-11"
     ],
@@ -400,13 +400,13 @@
     "effort": "S",
     "title": "Gắn HmiThemeScope ở canvas/preview/runtime/popup",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DesignerCanvas.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/RuntimeWidgetCanvas.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/DesignerCanvas.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/RuntimeWidgetCanvas.tsx"
     ],
     "acceptance": [
       "root màn hình có --hmi-accent"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer src/features/runtime && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer src/features/runtime && npm run validate && npm test",
     "dependsOn": [
       "D2-01"
     ],
@@ -420,13 +420,13 @@
     "effort": "S",
     "title": "themed() và fallbackHex() cho inspector",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/theme/hmi-color.ts",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/utils/hmi-fallback.ts"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/theme/hmi-color.ts",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/utils/hmi-fallback.ts"
     ],
     "acceptance": [
       "fallback inspector lấy từ theme"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features && npm run validate && npm test",
     "dependsOn": [
       "D2-01"
     ],
@@ -440,14 +440,14 @@
     "effort": "M",
     "title": "Token hoá ControlWidgets và ButtonWidget",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ControlWidgets.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ButtonWidget.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/ControlWidgets.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/ButtonWidget.tsx"
     ],
     "acceptance": [
       "không còn hex/dark:/slate- trong 2 file",
       "test control pass"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/widgets && npm run validate && npm test",
     "dependsOn": [
       "D2-03",
       "S2-05 (widget-sprints)"
@@ -462,19 +462,19 @@
     "effort": "M",
     "title": "Token hoá hiển thị và thiết bị",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/DashboardWidgets.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndicatorWidget.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/GaugeWidget.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/IndustrialWidgets.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/DataWidgets.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/DataTableWidget.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ShapeWidget.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/TextWidget.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/DashboardWidgets.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/IndicatorWidget.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/GaugeWidget.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/IndustrialWidgets.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/DataWidgets.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/DataTableWidget.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/ShapeWidget.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/TextWidget.tsx"
     ],
     "acceptance": [
       "không còn hex/dark:/slate-"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/widgets && npm run validate && npm test",
     "dependsOn": [
       "D2-03"
     ],
@@ -488,15 +488,15 @@
     "effort": "S",
     "title": "Token hoá chart",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/BarChartWidget.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/LineChartWidget.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/PieChartWidget.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/ScatterChartWidget.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/BarChartWidget.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/LineChartWidget.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/PieChartWidget.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/ScatterChartWidget.tsx"
     ],
     "acceptance": [
       "chart tests pass"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/widgets && npm run validate && npm test",
     "dependsOn": [
       "D2-03"
     ],
@@ -510,12 +510,12 @@
     "effort": "S",
     "title": "statusColor() dùng chung",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/theme/hmi-status.ts"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/theme/hmi-status.ts"
     ],
     "acceptance": [
       "cùng trạng thái → cùng màu ở mọi widget"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/widgets && npm run validate && npm test",
     "dependsOn": [
       "D2-05"
     ],
@@ -529,12 +529,12 @@
     "effort": "S",
     "title": "Test chống hardcode style trong renderer",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/theme/no-hardcoded-style.test.ts"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/theme/no-hardcoded-style.test.ts"
     ],
     "acceptance": [
       "test pass"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/widgets/theme && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/widgets/theme && npm run validate && npm test",
     "dependsOn": [
       "D2-04",
       "D2-05",
@@ -553,13 +553,13 @@
     "files": [
       "database/migrations",
       "designer-server/prisma/schema.prisma",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/sidebar/ProjectSettingsTab.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/theme/hmi-theme.ts"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/sidebar/ProjectSettingsTab.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/theme/hmi-theme.ts"
     ],
     "acceptance": [
       "full-stack khớp theo AGENTS.md gốc"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test && npm run build",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npm run validate && npm test && npm run build",
     "dependsOn": [
       "D2-08",
       "(người dùng chốt)"
@@ -578,7 +578,7 @@
       "validate/test/build pass",
       "report-d2.md với danh sách đổi màu có chủ đích"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test && npm run build",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npm run validate && npm test && npm run build",
     "dependsOn": [
       "D2-08"
     ],
@@ -592,14 +592,14 @@
     "effort": "M",
     "title": "Palette theo nhóm, có tìm kiếm (thay S3-01)",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/DesignerSidebar.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/constants/palette.constants.ts"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/DesignerSidebar.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/constants/palette.constants.ts"
     ],
     "acceptance": [
       "tìm 'bơm' → PUMP",
       "nhớ trạng thái thu gọn"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
     "dependsOn": [
       "D1-11",
       "(chờ commit palette.constants.ts)"
@@ -614,14 +614,14 @@
     "effort": "M",
     "title": "Xem trước trạng thái trong designer",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/stores/",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/widgets/components/WidgetRenderer.tsx",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/types/"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/stores/",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/widgets/components/WidgetRenderer.tsx",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/types/"
     ],
     "acceptance": [
       "chọn Lỗi → status.alarm, config không đổi"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer src/features/widgets && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer src/features/widgets && npm run validate && npm test",
     "dependsOn": [
       "D2-07"
     ],
@@ -635,13 +635,13 @@
     "effort": "M",
     "title": "Copy/paste style",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/utils/style-clipboard.utils.ts",
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/CanvasContextMenu.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/utils/style-clipboard.utils.ts",
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/CanvasContextMenu.tsx"
     ],
     "acceptance": [
       "chỉ áp key mà type đích có"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
     "dependsOn": [
       "D1-09"
     ],
@@ -655,12 +655,12 @@
     "effort": "S",
     "title": "Preset kiểu TEXT/BUTTON",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/inspector/StylePresetControl.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/inspector/StylePresetControl.tsx"
     ],
     "acceptance": [
       "preset Giá trị ghi đúng key"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
     "dependsOn": [
       "D2-01"
     ],
@@ -674,12 +674,12 @@
     "effort": "S",
     "title": "Không còn tab Design trống (HTML, LANGUAGE_SELECTOR, PIPE, QUALITY_DISPLAY, ALARM_INFO)",
     "files": [
-      "/Users/finepro/Workspace/fine-designer/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx"
+      "/Users/finepro/Workspace/fine-design/designer-web/src/features/designer/components/WidgetPropertyPanel.tsx"
     ],
     "acceptance": [
       "nhóm Nội dung không rỗng với mọi type trên palette"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npx vitest run src/features/designer && npm run validate && npm test",
     "dependsOn": [
       "D1-09"
     ],
@@ -697,7 +697,7 @@
       "validate/test/build pass",
       "report-d3.md"
     ],
-    "verify": "cd /Users/finepro/Workspace/fine-designer/designer-web && npm run validate && npm test && npm run build",
+    "verify": "cd /Users/finepro/Workspace/fine-design/designer-web && npm run validate && npm test && npm run build",
     "dependsOn": [
       "D3-01",
       "D3-02",

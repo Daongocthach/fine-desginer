@@ -266,7 +266,7 @@ export function withSeriesName(widget: DesignerWidget, seriesId: string, name: s
 }
 
 /** Window event: select a series of a chart in the inspector (detail: `{ widgetId, seriesId }`). */
-export const FOCUS_CHART_SERIES_EVENT = 'fine-designer:focus-chart-series'
+export const FOCUS_CHART_SERIES_EVENT = 'fine-design:focus-chart-series'
 
 export interface FocusChartSeriesDetail {
   widgetId: string

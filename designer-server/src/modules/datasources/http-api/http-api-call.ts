@@ -1,10 +1,15 @@
 import { BadRequestException } from '@nestjs/common';
-import type { HttpApiVars } from './http-api-vars';
+import type { HttpApiSavedVariable } from './http-api-save-variables';
+import type { HttpApiSendOutcome } from './http-api-auth.service';
 import type { HttpApiSendResult } from './http-api.client';
 
-export type HttpApiCallResponse =
+type HttpApiCallBody =
   | { success: true; data: unknown; status: number }
   | { success: false; message: string; status?: number };
+
+export type HttpApiCallResponse = HttpApiCallBody & {
+  savedVariables?: HttpApiSavedVariable[];
+};
 
 /**
  * Answer of a saved HTTP API call, shared by the designer and runtime
@@ -12,8 +17,15 @@ export type HttpApiCallResponse =
  * status 200, so the script side sees one shape for every failure.
  */
 export function httpApiCallResponse(
-  result: HttpApiSendResult,
+  result: HttpApiSendOutcome,
 ): HttpApiCallResponse {
+  const response = callBody(result);
+  return result.savedVariables
+    ? { ...response, savedVariables: result.savedVariables }
+    : response;
+}
+
+function callBody(result: HttpApiSendResult): HttpApiCallBody {
   if (!result.success) return { success: false, message: result.message };
   const { status, body, json } = result;
   if (status < 200 || status > 299)
@@ -25,19 +37,16 @@ export function httpApiCallResponse(
   };
 }
 
-/** Sends a saved HTTP API with vars; a missing variable is a failed call. */
+/**
+ * Runs a saved HTTP API call (`send`) and maps it to the call response. A
+ * BadRequest (invalid config or a missing variable) is a failed call; other
+ * errors, such as an unknown name (404), propagate.
+ */
 export async function callSavedHttpApi(
-  http: {
-    send(
-      raw: Record<string, unknown>,
-      vars?: HttpApiVars,
-    ): Promise<HttpApiSendResult>;
-  },
-  config: Record<string, unknown>,
-  vars: HttpApiVars = {},
+  send: () => Promise<HttpApiSendOutcome>,
 ): Promise<HttpApiCallResponse> {
   try {
-    return httpApiCallResponse(await http.send(config, vars));
+    return httpApiCallResponse(await send());
   } catch (error) {
     if (error instanceof BadRequestException)
       return { success: false, message: error.message };

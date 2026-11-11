@@ -2,8 +2,8 @@
 # Đổi IP/tên máy truy cập (ví dụ máy chủ đổi IP): cập nhật SITE_ADDRESSES, CORS_ORIGINS,
 # cấp lại chứng chỉ server (giữ nguyên CA nên máy trạm không phải cài lại) và khởi động lại.
 #
-#   sudo /opt/fine-designer/scripts/update-addresses.sh "10.10.1.25,scada-nm1.local"
-#   sudo /opt/fine-designer/scripts/update-addresses.sh          # chỉ cấp lại chứng chỉ (gia hạn)
+#   sudo /opt/fine-design/scripts/update-addresses.sh "10.10.1.25,scada-nm1.local"
+#   sudo /opt/fine-design/scripts/update-addresses.sh          # chỉ cấp lại chứng chỉ (gia hạn)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FINE_HOME="${FINE_HOME:-$(cd "$SCRIPT_DIR/.." && pwd)}"

@@ -1,4 +1,4 @@
-# Tài liệu FINE Designer
+# Tài liệu FineDesign
 
 Đọc [README tổng](../README.md) để khởi động local. Bộ tài liệu hiện hành được đối chiếu với source ngày 23/10/2026.
 

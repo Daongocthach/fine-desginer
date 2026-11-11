@@ -12,6 +12,8 @@ import {
   VARIABLE_DATA_TYPES,
   VARIABLE_NAME_MAX_LENGTH,
   VARIABLE_NAME_PATTERN,
+  VARIABLE_SCOPES,
+  type VariableScope,
 } from '../../datasources/internal/internal-variable';
 
 const trim = ({ value }: { value: unknown }) =>
@@ -21,7 +23,7 @@ const upper = ({ value }: { value: unknown }) =>
 const NAME_MESSAGE =
   'name must start with a letter or _ and contain only letters, digits, _ or .';
 
-/** A variable has only a name and a data type; its value starts as null. */
+/** A variable has a name, a data type and a scope; its value starts as null. */
 export class CreateVariableDto {
   @ApiProperty({ example: 'weather' })
   @Transform(trim)
@@ -35,9 +37,15 @@ export class CreateVariableDto {
   @Transform(upper)
   @IsIn(VARIABLE_DATA_TYPES)
   dataType: string;
+
+  @ApiPropertyOptional({ enum: VARIABLE_SCOPES, default: 'PROJECT' })
+  @Transform(upper)
+  @IsOptional()
+  @IsIn(VARIABLE_SCOPES)
+  scope?: VariableScope;
 }
 
-/** Changing the data type resets the value to null. */
+/** Changing the data type or the scope resets the value to null. */
 export class UpdateVariableDto {
   @ApiPropertyOptional({ example: 'weather' })
   @Transform(trim)
@@ -53,4 +61,10 @@ export class UpdateVariableDto {
   @IsOptional()
   @IsIn(VARIABLE_DATA_TYPES)
   dataType?: string;
+
+  @ApiPropertyOptional({ enum: VARIABLE_SCOPES })
+  @Transform(upper)
+  @IsOptional()
+  @IsIn(VARIABLE_SCOPES)
+  scope?: VariableScope;
 }

@@ -581,7 +581,7 @@ function TableFrameBody({
             ))}
           </colgroup>
           {showColumnHeader && (
-            <thead className="sticky top-0 z-10">
+            <thead className="sticky top-0 z-10 bg-hmi-surface">
               <tr
                 className={hasCustomHeaderBg ? '' : 'bg-hmi-surface-muted text-hmi-text-secondary '}
                 style={{ background: hasCustomHeaderBg ? text(config.headerBackground) : undefined }}

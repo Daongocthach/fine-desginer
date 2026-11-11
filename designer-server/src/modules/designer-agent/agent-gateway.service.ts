@@ -220,14 +220,14 @@ export class AgentGatewayService {
       return new RequestTimeoutException('Yêu cầu AI đã bị hủy.');
     if (timeoutSignal.aborted)
       return new GatewayTimeoutException(
-        '9Router phản hồi quá thời gian. Fine Designer vẫn hoạt động; hãy kiểm tra dịch vụ AI rồi thử lại.',
+        '9Router phản hồi quá thời gian. FineDesign vẫn hoạt động; hãy kiểm tra dịch vụ AI rồi thử lại.',
       );
     if (responseStarted)
       return new BadGatewayException(
         'Mất kết nối 9Router trong lúc nhận phản hồi. Hãy thử lại sau.',
       );
     return new ServiceUnavailableException(
-      'Không kết nối được 9Router. Fine Designer vẫn hoạt động; hãy kiểm tra 9Router và AI_BASE_URL trên máy chủ.',
+      'Không kết nối được 9Router. FineDesign vẫn hoạt động; hãy kiểm tra 9Router và AI_BASE_URL trên máy chủ.',
     );
   }
 

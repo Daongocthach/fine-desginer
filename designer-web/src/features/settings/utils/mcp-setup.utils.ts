@@ -1,7 +1,7 @@
 import type { AccessTokenFormValues } from '../schemas/access-token.schema'
 import type { CreateAccessTokenPayload } from '../types/access-token.types'
 
-export const MCP_SERVER_NAME = 'fine-designer'
+export const MCP_SERVER_NAME = 'fine-design'
 /** Shown in commands until a token is created. */
 export const MCP_TOKEN_PLACEHOLDER = '<TOKEN>'
 
@@ -23,14 +23,14 @@ export function vscodeMcpConfig(url: string): string {
         [MCP_SERVER_NAME]: {
           type: 'http',
           url,
-          headers: { Authorization: 'Bearer ${input:fine-designer-token}' },
+          headers: { Authorization: 'Bearer ${input:fine-design-token}' },
         },
       },
       inputs: [
         {
           type: 'promptString',
-          id: 'fine-designer-token',
-          description: 'FINE Designer access token',
+          id: 'fine-design-token',
+          description: 'FineDesign access token',
           password: true,
         },
       ],

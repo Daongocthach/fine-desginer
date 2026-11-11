@@ -1,4 +1,4 @@
-# SCADA_SYSTEM — Login screen (FINE Designer widgets)
+# SCADA_SYSTEM — Login screen (FineDesign widgets)
 
 Target: Designer project **SCADA_SYSTEM** (id `62ff5a3d-6526-4654-81cb-d473af8cd675`). It already has 1 default screen.
 Reference: `docs/scada-system/login.jpg` (captured from http://192.168.8.56:5173/login). Logo: `docs/scada-system/logo.png` (2138x524 PNG).

@@ -20,6 +20,7 @@ const variable: ProjectVariable = {
   datasourceId: 'ds',
   name: 'weather',
   dataType: 'JSON',
+  scope: 'PROJECT',
   access: 'READ_WRITE',
   createdAt: '2026-10-13T00:00:00.000Z',
   updatedAt: '2026-10-13T00:00:00.000Z',
@@ -37,7 +38,11 @@ describe('VariableFormDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tạo biến' }))
 
     await waitFor(() =>
-      expect(createProjectVariable).toHaveBeenCalledWith('p1', { name: 'weather', dataType: 'NUMBER' }),
+      expect(createProjectVariable).toHaveBeenCalledWith('p1', {
+        name: 'weather',
+        dataType: 'NUMBER',
+        scope: 'PROJECT',
+      }),
     )
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })

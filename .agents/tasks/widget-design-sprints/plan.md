@@ -92,7 +92,7 @@ Kết luận: phần khung (Bố cục/Kiểu/Hiệu ứng) chỉ có **2 phiên
 
 ## 2. Quy tắc thực thi
 
-- Làm trực tiếp trên `/Users/finepro/Workspace/fine-designer`. Không `git add/commit/push/stash/checkout/reset`. Không đọc `.env`. Không sửa `dist/`, `node_modules/`, `*.tsbuildinfo`.
+- Làm trực tiếp trên `/Users/finepro/Workspace/fine-design`. Không `git add/commit/push/stash/checkout/reset`. Không đọc `.env`. Không sửa `dist/`, `node_modules/`, `*.tsbuildinfo`.
 - **Điều kiện bắt đầu:** người dùng đã commit các file ở §0.5. Task nào đụng file trong danh sách đó phải chờ.
 - Chuỗi UI mới đi qua `t()` và có key ở cả `vi.ts`, `en.ts`, `zh.ts`. Không thêm fallback tiếng Việt trong `t(key, '…')`.
 - Chỉ format file mình sửa: `npx prettier --write <file>`.

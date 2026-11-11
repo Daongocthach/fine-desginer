@@ -124,16 +124,16 @@ export function RuntimeQueryResults({ response, error }: RuntimeQueryResultsProp
       </div>
 
       {/* Tab Contents */}
-      <div className="min-h-0 flex-1 overflow-auto p-3 pt-0">
+      <div className="flex min-h-0 flex-1 flex-col p-3 pt-0">
         {activeTab !== 'messages' && currentResult ? (
-          <div className="flex min-w-full flex-col overflow-hidden rounded-lg border border-border">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card">
             {currentResult.truncated && (
               <div className="sticky top-0 z-20 border-b border-warning/30 bg-warning/10 px-3 py-1 text-2xs text-warning">
                 {t('runtime.sqlTool.truncated', { count: currentResult.rows.length })}
               </div>
             )}
-            <Table className="text-left text-sm">
-              <TableHeader className="sticky top-0 z-10 bg-muted/80 backdrop-blur-xs">
+            <Table wrapperClassName="border-0 rounded-none" className="text-left text-sm">
+              <TableHeader className="sticky top-0 z-10 bg-card [&_tr]:bg-muted/80">
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="h-auto w-10 border-r border-border/50 px-2 py-1.5 text-center text-3xs font-semibold text-muted-foreground">
                     #
@@ -186,7 +186,7 @@ export function RuntimeQueryResults({ response, error }: RuntimeQueryResultsProp
           </div>
         ) : (
           /* Messages Tab */
-          <div className="p-4 space-y-3 font-mono text-xs">
+          <div className="min-h-0 flex-1 overflow-auto p-4 space-y-3 font-mono text-xs">
             <div className="flex items-center gap-2 text-success font-semibold">
               <CheckCircle2 className="size-4 shrink-0" />
               <span>{t('runtime.sqlTool.batchSuccess', { count: response.results.length })}</span>

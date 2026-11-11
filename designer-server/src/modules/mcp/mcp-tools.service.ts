@@ -53,9 +53,9 @@ const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LINT_ISSUE_LIMIT = 50;
 
-export const MCP_SERVER_INFO = { name: 'fine-designer', version: '0.1.0' };
+export const MCP_SERVER_INFO = { name: 'fine-design', version: '0.1.0' };
 
-export const MCP_INSTRUCTIONS = `FINE Designer (Web SCADA/HMI). Công cụ thiết kế màn hình, gắn tag và tạo biến của dự án.
+export const MCP_INSTRUCTIONS = `FineDesign (Web SCADA/HMI). Công cụ thiết kế màn hình, gắn tag và tạo biến của dự án.
 Quy trình:
 1. list_projects → list_screens(projectId) để lấy screenId.
 2. Công cụ đọc (get_screen_summary, read_widgets, search_tags, match_tags, browse_datasource, lint_screen...) cần screenId.

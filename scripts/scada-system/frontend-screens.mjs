@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Node >= 22.18. Run: node scripts/scada-system/frontend-screens.mjs [--check]
- * Builds mock screens for sandcore, battery, and security in FINE Designer project SCADA_SYSTEM.
+ * Builds mock screens for sandcore, battery, and security in FineDesign project SCADA_SYSTEM.
  * Writes content designs and ensures their shared sidebar frame via HTTP; never SQL.
  */
 import assert from 'node:assert/strict';

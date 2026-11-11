@@ -1,4 +1,4 @@
-# backup.ps1 - Sao luu toan bo du lieu FINE Designer tren Windows
+# backup.ps1 - Sao luu toan bo du lieu FineDesign tren Windows
 # Tuong thich PowerShell 5.1 tro len. Chi dung ky tu ASCII.
 
 param([string]$DestDir = "")
@@ -52,7 +52,7 @@ if (-not (Wait-Healthy "postgres" 120)) {
 
 # 2. Dump database
 Log "Dump database..."
-Invoke-Dc exec -T postgres pg_dump -U fine -d fine_designer -Fc -f /tmp/backup_db.dump
+Invoke-Dc exec -T postgres pg_dump -U fine -d fine_design -Fc -f /tmp/backup_db.dump
 if ($LASTEXITCODE -ne 0) {
     Die "Lenh pg_dump trong postgres container that bai."
 }
@@ -68,7 +68,7 @@ if ($cpExit -ne 0 -or -not (Test-Path -LiteralPath $targetDump) -or (Get-Item -L
 }
 
 # 3. Nen volume uploads va storage
-$image = "fine-designer/server:$version"
+$image = "fine-design/server:$version"
 $backupVols = @("uploads", "storage")
 if (Test-VolumeExists "${COMPOSE_PROJECT}_ai_router_data") { $backupVols += "ai_router_data" }
 foreach ($vol in $backupVols) {

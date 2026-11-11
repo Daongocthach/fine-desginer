@@ -12,11 +12,11 @@ async function main() {
     return;
   }
   const existing = await client.getApiKeys();
-  const reusable = existing.success && existing.data?.keys?.find(item => item.name === 'FINE Designer local' && item.key && item.isActive !== false);
-  const result = reusable ? { success: true, data: reusable } : await client.createApiKey('FINE Designer local');
+  const reusable = existing.success && existing.data?.keys?.find(item => item.name === 'FineDesign local' && item.key && item.isActive !== false);
+  const result = reusable ? { success: true, data: reusable } : await client.createApiKey('FineDesign local');
   if (!result.success || typeof result.data?.key !== 'string') throw new Error('Unable to configure local 9Router key. Open its dashboard and check access.');
   fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
   fs.writeFileSync(target, result.data.key, { mode: 0o600, flag: 'wx' });
-  console.log('Connected FINE Designer to local 9Router. Credential saved privately; no .env changes.');
+  console.log('Connected FineDesign to local 9Router. Credential saved privately; no .env changes.');
 }
 main().catch(() => { console.error('9Router connection failed. Check that the installed 9router is running locally.'); process.exitCode = 1; });

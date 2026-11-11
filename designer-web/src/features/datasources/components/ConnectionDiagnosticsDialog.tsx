@@ -35,8 +35,7 @@ function connectionText(t: TFunction, row: DatasourceDiagnostics): string {
 function DiagnosticsTable({ rows }: { rows: DatasourceDiagnostics[] }) {
   const { t } = useTranslation()
   return (
-    <div className="scrollbar-visible overflow-x-auto rounded-lg border border-border bg-card">
-      <Table className="text-xs">
+    <Table className="text-xs">
         <TableHeader className="bg-primary/10">
           <TableRow>
             <TableHead>{t('connections.diagnostics.columns.name')}</TableHead>
@@ -88,7 +87,6 @@ function DiagnosticsTable({ rows }: { rows: DatasourceDiagnostics[] }) {
           })}
         </TableBody>
       </Table>
-    </div>
   )
 }
 
@@ -123,17 +121,23 @@ export function ConnectionDiagnosticsButton({ projectId }: { projectId: string }
           className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 overflow-hidden p-0"
         >
           <DialogBar title={t('connections.diagnostics.title')} />
-          <div className="min-h-0 flex-1 overflow-auto p-4">
+          <div className="min-h-0 flex-1 flex flex-col p-4">
             {query.isError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {getErrorMessage(query.error, t('connections.diagnostics.loadFailed'))}
-              </p>
+              <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
+                <p role="alert" className="text-sm text-destructive">
+                  {getErrorMessage(query.error, t('connections.diagnostics.loadFailed'))}
+                </p>
+              </div>
             ) : query.isPending ? (
-              <p className="text-sm text-muted-foreground">{t('connections.diagnostics.loading')}</p>
+              <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
+                <p className="text-sm text-muted-foreground">{t('connections.diagnostics.loading')}</p>
+              </div>
             ) : rows.length ? (
               <DiagnosticsTable rows={rows} />
             ) : (
-              <p className="text-sm text-muted-foreground">{t('connections.diagnostics.empty')}</p>
+              <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
+                <p className="text-sm text-muted-foreground">{t('connections.diagnostics.empty')}</p>
+              </div>
             )}
           </div>
           {query.data && (

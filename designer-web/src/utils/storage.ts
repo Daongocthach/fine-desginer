@@ -3,20 +3,20 @@
  * preferences belong here: never store tokens or secrets.
  */
 export const STORAGE_KEYS = {
-  theme: 'fine_designer_theme',
-  designerPreferences: 'fine-designer:designer-preferences',
-  tagWatchCollapsed: (projectId: string) => `fine-designer:tag-watch-collapsed:${projectId}`,
-  watchedTags: (projectId: string) => `fine-designer:watched-tags:${projectId}`,
+  theme: 'fine_design_theme',
+  designerPreferences: 'fine-design:designer-preferences',
+  tagWatchCollapsed: (projectId: string) => `fine-design:tag-watch-collapsed:${projectId}`,
+  watchedTags: (projectId: string) => `fine-design:watched-tags:${projectId}`,
   /** `quick` (one-step design, default) or `discuss` (plan first). */
-  agentMode: 'fine-designer:agent-mode',
+  agentMode: 'fine-design:agent-mode',
   /** Widgets copied in the designer; shared by every tab so they can be pasted into another project. */
-  designerClipboard: 'fine-designer:designer-clipboard',
-  presenceClientId: 'fine-designer:presence-client-id',
-  runtimeLocale: (projectId: string) => `fine-designer:runtime-locale:${projectId}`,
+  designerClipboard: 'fine-design:designer-clipboard',
+  presenceClientId: 'fine-design:presence-client-id',
+  runtimeLocale: (projectId: string) => `fine-design:runtime-locale:${projectId}`,
   /** `1` when the dashboard sidebar is collapsed to its icon rail. */
-  sidebarCollapsed: 'fine-designer:sidebar-collapsed',
+  sidebarCollapsed: 'fine-design:sidebar-collapsed',
   /** Time of the last automatic reload after a new build made lazy chunks disappear. */
-  staleChunkReloadAt: 'fine-designer:stale-chunk-reload-at',
+  staleChunkReloadAt: 'fine-design:stale-chunk-reload-at',
 } as const
 
 export const storage = {

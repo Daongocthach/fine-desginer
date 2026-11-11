@@ -37,5 +37,5 @@
       "detail": "Rewritten as a side effect of npm run build. Plan §2 forbids editing it, so exclude it from the commit."
     }
   ],
-  "reviewDoc": "/Users/finepro/Workspace/fine-designer/.agents/tasks/widget-sprints/sprint1-review.md"
+  "reviewDoc": "/Users/finepro/Workspace/fine-design/.agents/tasks/widget-sprints/sprint1-review.md"
 }

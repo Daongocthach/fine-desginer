@@ -1,6 +1,6 @@
 -- Demo data for the DATA_TABLE widget (local/test only).
 --
--- Run on a separate, empty database, never on the FINE Designer database:
+-- Run on a separate, empty database, never on the FineDesign database:
 --   createdb fine_demo_plant
 --   psql -d fine_demo_plant -f database/seeds/data-table-demo.sql
 --
@@ -93,7 +93,7 @@ FROM plant.machines AS m;
 
 COMMIT;
 
--- Read-only login used by the FINE Designer connection (local demo password).
+-- Read-only login used by the FineDesign connection (local demo password).
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'fine_reader') THEN

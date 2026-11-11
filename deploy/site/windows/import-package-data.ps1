@@ -30,17 +30,17 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Database dump khong hop le" }
 
     Invoke-Dc exec -T postgres psql -U fine -d postgres -v ON_ERROR_STOP=1 -q `
-        -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'fine_designer' AND pid <> pg_backend_pid();" `
-        -c "DROP DATABASE IF EXISTS fine_designer;" `
-        -c "CREATE DATABASE fine_designer OWNER fine;"
+        -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'fine_design' AND pid <> pg_backend_pid();" `
+        -c "DROP DATABASE IF EXISTS fine_design;" `
+        -c "CREATE DATABASE fine_design OWNER fine;"
     if ($LASTEXITCODE -ne 0) { throw "Khoi tao lai database that bai" }
-    Invoke-Dc exec -T postgres pg_restore -U fine -d fine_designer --no-owner --exit-on-error /tmp/import_package.dump
+    Invoke-Dc exec -T postgres pg_restore -U fine -d fine_design --no-owner --exit-on-error /tmp/import_package.dump
     $restoreExit = $LASTEXITCODE
     Invoke-Dc exec -T postgres rm -f /tmp/import_package.dump
     if ($restoreExit -ne 0) { throw "Khoi phuc database that bai" }
 
     $version = Get-EnvValue "FINE_VERSION"
-    $image = "fine-designer/server:$version"
+    $image = "fine-design/server:$version"
     foreach ($vol in @("uploads", "storage")) {
         Log "Thay du lieu volume $vol..."
         $fullVol = "${COMPOSE_PROJECT}_${vol}"

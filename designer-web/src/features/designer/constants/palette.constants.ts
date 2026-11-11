@@ -20,6 +20,7 @@ import {
   Minus,
   MousePointerClick,
   ListFilter,
+  AppWindow,
   PanelTop,
   PanelsTopLeft,
   Shapes,
@@ -81,24 +82,6 @@ function chartSeries(index: number, staticValue?: number): ChartSeriesConfig {
 const PIE_SLICES = [chartSeries(1, 50), chartSeries(2, 30), chartSeries(3, 20)]
 
 const CORE_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
-  {
-    type: 'POPUP',
-    label: 'Popup',
-    descriptionKey: 'designer.palette.descriptions.POPUP',
-    category: 'Layout',
-    icon: PanelsTopLeft,
-    defaultSize: { width: 600, height: 400 },
-    defaultVisible: false,
-    defaultConfig: {
-      title: 'Popup',
-      background: '#ffffff',
-      borderColor: '#dbe3ef',
-      borderWidth: 1,
-      radius: 8,
-      backdropColor: 'rgba(15, 23, 42, 0.55)',
-      closeOnBackdrop: true,
-    },
-  },
   // Basic
   {
     type: 'PANEL',
@@ -418,6 +401,15 @@ export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     icon: Languages,
     defaultSize: { width: 52, height: 52 },
     defaultConfig: { color: '#2563eb', iconSize: 22 },
+  },
+  {
+    type: 'SCREEN_CONTAINER',
+    label: 'Screen Container',
+    descriptionKey: 'designer.palette.descriptions.SCREEN_CONTAINER',
+    category: 'Layout',
+    icon: AppWindow,
+    defaultSize: { width: 480, height: 300 },
+    defaultConfig: { pages: [], fit: 'contain', background: 'transparent' },
   },
   {
     type: 'DATETIME',

@@ -66,7 +66,7 @@ export function createServer(config: SimulatorConfig): OPCUAServer {
     securityModes: [MessageSecurityMode.None],
     allowAnonymous: true,
     buildInfo: {
-      productName: 'FINE Designer OPC UA Simulator',
+      productName: 'FineDesign OPC UA Simulator',
       buildNumber: '0.1.0',
       buildDate: new Date(),
     },
@@ -201,7 +201,7 @@ export function buildAddressSpace(
     },
   });
 
-  // Nested objects exercise recursive browsing/import in FINE Designer.
+  // Nested objects exercise recursive browsing/import in FineDesign.
   const processArea = namespace.addObject({
     componentOf: rootObject,
     browseName: 'ProcessArea',

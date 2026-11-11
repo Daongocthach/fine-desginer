@@ -24,7 +24,7 @@ export function PermissionMatrixTable({ matrix }: { matrix: AccessControlMatrix 
   }
 
   return (
-    <Table wrapperClassName="max-w-full">
+    <Table>
       <TableHeader>
         <TableRow className="bg-muted/50 hover:bg-muted/50">
           <TableHead className="w-12 text-center">#</TableHead>

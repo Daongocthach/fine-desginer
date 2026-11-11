@@ -1,5 +1,5 @@
 /**
- * SCADA symbols shipped with the app: equipment drawings made for FINE Designer
+ * SCADA symbols shipped with the app: equipment drawings made for FineDesign
  * (src/assets/scada-symbols/template-*.svg). Static colored SVG images drawn
  * with <img>; their color zones can be changed per widget
  * (scada-symbol-zones.constants.ts) and the tanks show a level. Pipes are not

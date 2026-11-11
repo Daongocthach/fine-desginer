@@ -23,6 +23,8 @@ export interface TagListRowProps {
   /** Picking adds an attach button next to the menu, so the row keeps more room on the right. */
   picking: boolean
   onDragStart: (event: DragEvent<HTMLElement>) => void
+  /** Small marker after the name (e.g. the scope of a variable). */
+  badge?: ReactNode
   /** Attach button and row menu, shown on the right. */
   tooltipActions?: ReactNode
   actions: ReactNode
@@ -36,6 +38,7 @@ export function TagListRow({
   isLast,
   picking,
   onDragStart,
+  badge,
   actions,
   tooltipActions,
 }: TagListRowProps) {
@@ -75,6 +78,7 @@ export function TagListRow({
                   {t('designer.tagUsages.usedBadge')}
                 </Badge>
               )}
+              {badge}
             </span>
             <span className="inline-flex items-center justify-center rounded bg-muted px-1 py-px text-3xs font-medium leading-none text-muted-foreground truncate">
               {formatTypeBadge(tag.type)}

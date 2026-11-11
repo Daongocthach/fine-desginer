@@ -200,7 +200,7 @@ export class GlbBuilder {
     rootNodes: number | number[],
   ): Uint8Array {
     const json = {
-      asset: { version: '2.0', generator: 'FINE Designer' },
+      asset: { version: '2.0', generator: 'FineDesign' },
       scene: 0,
       scenes: [
         {

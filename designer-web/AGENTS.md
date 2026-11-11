@@ -1,4 +1,4 @@
-# AGENTS.md — FINE Designer Web
+# AGENTS.md — FineDesign Web
 
 Áp dụng cho toàn bộ `designer-web/`, bổ sung cho `../AGENTS.md`. React 19 + TypeScript strict + Vite 7, TanStack Query, Zustand, React Hook Form + Zod, i18next (`vi`/`en`/`zh`), Tailwind 4 + shadcn/ui, Vitest.
 

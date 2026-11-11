@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="color-scheme" content="light" />
-    <title>FINE Designer · Tài liệu source FE / BE / DB</title>
+    <title>FineDesign · Tài liệu source FE / BE / DB</title>
     <style>
       :root {
         font-family:
@@ -354,7 +354,7 @@
   </head>
   <body>
     <aside>
-      <div class="brand">FINE Designer</div>
+      <div class="brand">FineDesign</div>
       <p>Tài liệu source hiện hành</p>
       <nav aria-label="Mục lục">
         <a href="#overview">Tổng quan</a><a href="#frontend">Frontend</a><a href="#state">State và API</a
@@ -369,14 +369,14 @@
     </aside>
     <main>
       <header>
-        <h1>Tài liệu FINE Designer</h1>
+        <h1>Tài liệu FineDesign</h1>
         <p>
           Đối chiếu source ngày 07/10/2026. Các thay đổi datasource đang được triển khai song song được ghi rõ trong
           phần HMI.
         </p>
       </header>
       <section id="overview">
-        <h2>FINE Designer</h2>
+        <h2>FineDesign</h2>
         <p>
           Ứng dụng Web SCADA/HMI để thiết kế màn hình, kết nối dữ liệu công nghiệp và vận hành dự án đã xuất bản. Tài
           liệu này đối chiếu với source trong workspace ngày 07/10/2026; không phải cam kết rằng mọi tính năng đã được
@@ -501,7 +501,7 @@ npm run dev</code></pre>
         </p>
       </section>
       <section id="frontend">
-        <h2>FINE Designer Web</h2>
+        <h2>FineDesign Web</h2>
         <p>
           Frontend React 19 + TypeScript 5.9 + Vite 7, dùng Tailwind CSS 4 và shadcn/ui. TanStack Query quản lý server
           state, Zustand quản lý state dùng chung, React Hook Form + Zod cho form; giao diện hỗ trợ vi/en/zh.
@@ -885,7 +885,7 @@ GET/PUT /api/screens/:id/document → DocumentsService
         </p>
       </section>
       <section id="backend">
-        <h2>FINE Designer Server</h2>
+        <h2>FineDesign Server</h2>
         <p>
           Backend NestJS 11 + TypeScript 5.9 + Prisma 6 + PostgreSQL. Cung cấp API designer, phiên runtime riêng theo dự
           án, OPC UA, WebSocket, screen document, component library, trợ lý Designer và worker build release.
@@ -1588,7 +1588,7 @@ storage/work/imports/&lt;importId&gt;/
         </p>
       </section>
       <section id="style">
-        <h2>Design system FINE Designer</h2>
+        <h2>Design system FineDesign</h2>
         <p>
           Áp dụng cho UI app trong <code>designer-web</code>. Nguồn thực tế: <code>src/common/components/ui/</code>,
           <code>src/styles/globals.css</code>, <code>src/styles/designer.css</code> và
@@ -1725,7 +1725,7 @@ storage/work/imports/&lt;importId&gt;/
         </p>
       </section>
       <section id="database">
-        <h2>Database FINE Designer</h2>
+        <h2>Database FineDesign</h2>
         <p>
           Backend dùng PostgreSQL qua Prisma. Nguồn schema runtime nằm ở
           <span title="designer-server/prisma/schema.prisma">schema.prisma</span> và
@@ -4823,7 +4823,7 @@ users ─ auth_sessions ─ refresh_tokens
       <section id="simulator">
         <h2>OPC UA Simulator độc lập</h2>
         <p>
-          Công cụ dev/test riêng của FINE Designer, dùng node-opcua 2.186.1 và TypeScript 5.9. Không import các package
+          Công cụ dev/test riêng của FineDesign, dùng node-opcua 2.186.1 và TypeScript 5.9. Không import các package
           của app. Server chạy Anonymous + SecurityPolicy None + MessageSecurityMode None, bind loopback mặc định; không
           có xác thực hoặc mã hóa cho môi trường production.
         </p>
@@ -4878,7 +4878,7 @@ pnpm start</code></pre>
             </tr>
             <tr>
               <td><code>OPCUA_NAMESPACE_URI</code></td>
-              <td><code>urn:fine-designer:opcua-simulator</code></td>
+              <td><code>urn:fine-design:opcua-simulator</code></td>
               <td>Namespace URI.</td>
             </tr>
             <tr>

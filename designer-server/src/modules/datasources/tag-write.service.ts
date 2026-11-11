@@ -16,6 +16,8 @@ import { WriteTagValueDto } from './dto/write-tag-value.dto';
 import {
   coerceVariableValue,
   INTERNAL_TYPE,
+  isClientOnlyVariable,
+  SESSION_VARIABLE_CLIENT_ONLY,
   variableNameKey,
   variableValueKey,
   VariableValueError,
@@ -97,7 +99,12 @@ function failure(error: unknown): { status: string; error: string } {
  * limited to the tags the published screens write.
  */
 export interface TagWriteOptions {
-  source?: 'startup-script';
+  /**
+   * `http-api`: a REST API function saving its answer (e.g. a login token)
+   * into internal variables. Variables are not a device connection, so this
+   * write is allowed whether or not the project is running.
+   */
+  source?: 'startup-script' | 'http-api';
 }
 
 /** Tag access values that allow writing from widgets. */
@@ -145,11 +152,24 @@ export class TagWriteService {
         externalId: key,
         datasource: { type: INTERNAL_TYPE },
       },
-      select: { id: true },
+      select: { id: true, config: true },
       take: 1,
     });
     if (!tags.length) throw new NotFoundException(`Variable ${name} not found`);
+    // A session variable's value lives in the client; the server cannot serve it.
+    if (isClientOnlyVariable(INTERNAL_TYPE, tags[0].config))
+      throw new BadRequestException(SESSION_VARIABLE_CLIENT_ONLY);
     return tags[0].id;
+  }
+
+  /** Refuses a session variable: its value is not on the server (400). */
+  async assertServerTag(projectId: string, tagId: string): Promise<void> {
+    const tag = await this.prisma.tag.findFirst({
+      where: { id: tagId, projectId },
+      select: { config: true, datasource: { select: { type: true } } },
+    });
+    if (tag && isClientOnlyVariable(tag.datasource.type, tag.config))
+      throw new BadRequestException(SESSION_VARIABLE_CLIENT_ONLY);
   }
 
   /** Writes an internal variable by name (scripts). */
@@ -184,6 +204,7 @@ export class TagWriteService {
         dto.value,
         write.consumer,
         userId,
+        options.source,
       );
     const status = await write.driver.write!(write.tag, write.value);
     this.audited(projectId, userId, write, status, options.source);
@@ -304,6 +325,8 @@ export class TagWriteService {
           throw new ForbiddenException('Tag is read-only');
         const consumer = dto.consumer ?? 'runtime';
         if (tag.datasource.type.trim().toUpperCase() === INTERNAL_TYPE) {
+          if (isClientOnlyVariable(tag.datasource.type, tag.config))
+            throw new BadRequestException(SESSION_VARIABLE_CLIENT_ONLY);
           prepared.push({ internal: true, tag, consumer });
           continue;
         }
@@ -384,6 +407,7 @@ export class TagWriteService {
     raw: unknown,
     consumer: TagValueConsumer,
     userId?: string,
+    source?: TagWriteOptions['source'],
   ): Promise<TagWriteResult> {
     let value: unknown;
     try {
@@ -393,7 +417,10 @@ export class TagWriteService {
         throw new BadRequestException(error.message);
       throw error;
     }
-    const blocked = connectionBlocked(consumer, tag.project.status);
+    const blocked =
+      source === 'http-api'
+        ? undefined
+        : connectionBlocked(consumer, tag.project.status);
     if (blocked) throw new ConflictException(blocked);
     const now = Date.now();
     const timestamp = new Date(now).toISOString();

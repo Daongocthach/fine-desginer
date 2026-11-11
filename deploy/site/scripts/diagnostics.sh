@@ -2,7 +2,7 @@
 # Thu thập thông tin chẩn đoán thành một file .tar.gz để mang về văn phòng phân tích
 # (site không có remote). Secrets trong .env được che trước khi đưa vào gói.
 #
-#   sudo /opt/fine-designer/scripts/diagnostics.sh [thư-mục-đích]
+#   sudo /opt/fine-design/scripts/diagnostics.sh [thư-mục-đích]
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FINE_HOME="${FINE_HOME:-$(cd "$SCRIPT_DIR/.." && pwd)}"
@@ -37,7 +37,7 @@ command -v ip >/dev/null && run routes.txt ip route
 
 log "Thông tin Docker..."
 run docker-version.txt docker version
-run docker-images.txt docker images --filter "reference=fine-designer/*"
+run docker-images.txt docker images --filter "reference=fine-design/*"
 run compose-ps.txt dc ps -a
 run docker-df.txt docker system df
 for service in server web postgres; do
@@ -54,7 +54,7 @@ log "Health check..."
   echo "== HTTPS qua nginx"
   curl -sk -m 5 -o /dev/null -w '%{http_code}\n' "https://127.0.0.1:$(env_get HTTPS_PORT)/"
   echo "== Database"
-  dc exec -T postgres psql -U fine -d fine_designer -At -c \
+  dc exec -T postgres psql -U fine -d fine_design -At -c \
     "select 'migrations', count(*) from _prisma_migrations where finished_at is not null union all select 'users', count(*) from users union all select 'projects', count(*) from projects;"
 } >"$DIR/health.txt" 2>&1
 

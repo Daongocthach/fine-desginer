@@ -29,6 +29,7 @@ const variable: ProjectVariable = {
   datasourceId: 'internal',
   name: 'weather',
   dataType: 'JSON',
+  scope: 'PROJECT',
   access: 'READ_WRITE',
   createdAt: '2026-10-13T00:00:00.000Z',
   updatedAt: '2026-10-13T00:00:00.000Z',

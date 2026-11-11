@@ -13,6 +13,8 @@ import type { TagWriter, WidgetAction } from '../types'
 
 export interface ActionEventData {
   targetId?: string
+  /** KEY: the key name pressed (`event.key`). */
+  key?: string
   value?: unknown
   checked?: boolean
   tagId?: string
@@ -89,7 +91,7 @@ export async function executeEventAction(
   }
   if (type === 'WRITE_TAG') {
     if (!target || !context.onWriteTag) return
-    if (event === 'CLICK' && target === context.skipWriteTagId) return
+    if ((event === 'CLICK' || event === 'KEY') && target === context.skipWriteTagId) return
     const config = action.config as WriteTagActionConfig | undefined
     const next = writeTagActionValue(config, context.values?.[target]?.value)
     if (next === undefined) return

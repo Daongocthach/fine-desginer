@@ -68,7 +68,7 @@ class PostgresTestSession extends BaseTestSession {
         config.connectTimeoutMs + DRIVER_TIMEOUT_GRACE_MS,
       query_timeout: QUERY_TIMEOUT_MS,
       statement_timeout: QUERY_TIMEOUT_MS,
-      application_name: 'FINE Designer connection test',
+      application_name: 'FineDesign connection test',
       keepAlive: false,
       types: {
         getTypeParser: ((oid: number, format?: 'text' | 'binary') =>

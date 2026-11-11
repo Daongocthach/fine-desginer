@@ -28,7 +28,7 @@ describe('App (e2e)', () => {
     await request(app.getHttpServer())
       .get('/api/health')
       .expect(200)
-      .expect({ status: 'ok', service: 'fine-designer-server' });
+      .expect({ status: 'ok', service: 'fine-design-server' });
   });
 
   it('GET /api/health/ai', async () => {

@@ -19,6 +19,34 @@ export const VARIABLE_DATA_TYPES = [
 ] as const;
 export type VariableDataType = (typeof VARIABLE_DATA_TYPES)[number];
 
+/**
+ * PROJECT variables are shared by every client (the server keeps the value).
+ * SESSION variables are tags too, but their value lives only in the client
+ * that runs them: the server never stores, reads or writes it.
+ */
+export const VARIABLE_SCOPES = ['PROJECT', 'SESSION'] as const;
+export type VariableScope = (typeof VARIABLE_SCOPES)[number];
+
+/** Scope of a variable, read from its tag config (PROJECT when unset). */
+export function variableScope(config: unknown): VariableScope {
+  const scope =
+    config && typeof config === 'object'
+      ? (config as { scope?: unknown }).scope
+      : undefined;
+  return scope === 'SESSION' ? 'SESSION' : 'PROJECT';
+}
+
+/** Ways the server refuses a session variable (its value is client-only). */
+export const SESSION_VARIABLE_CLIENT_ONLY = 'session variable is client-only';
+
+/** True for a session variable: an internal tag whose value lives in the client. */
+export function isClientOnlyVariable(
+  datasourceType: string | null | undefined,
+  config: unknown,
+): boolean {
+  return isInternalType(datasourceType) && variableScope(config) === 'SESSION';
+}
+
 /** Largest stored value (JSON text), so one write cannot flood push clients. */
 export const VARIABLE_VALUE_MAX_BYTES = 256 * 1024;
 

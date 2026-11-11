@@ -10,7 +10,7 @@ Server mở endpoint [Model Context Protocol](https://modelcontextprotocol.io) t
 2. Claude Code, trong thư mục làm việc:
 
    ```bash
-   claude mcp add --transport http fine-designer http://<server>/api/mcp --header "Authorization: Bearer <TOKEN>"
+   claude mcp add --transport http fine-design http://<server>/api/mcp --header "Authorization: Bearer <TOKEN>"
    ```
 
 3. VSCode: trang token có sẵn nội dung `.vscode/mcp.json`; token được hỏi khi kết nối, không ghi vào file.

@@ -13,13 +13,13 @@ export const LEGAL_LAST_UPDATED = new Date(2026, 9, 1)
 const TERMS: LocalizedContent<LegalDocumentContent> = {
   vi: {
     intro:
-      'Điều khoản này áp dụng khi bạn sử dụng FINE Designer, ứng dụng thiết kế và vận hành màn hình giám sát SCADA/HMI do tổ chức của bạn triển khai. Khi đăng nhập hoặc sử dụng ứng dụng, bạn đồng ý với các điều khoản dưới đây.',
+      'Điều khoản này áp dụng khi bạn sử dụng FineDesign, ứng dụng thiết kế và vận hành màn hình giám sát SCADA/HMI do tổ chức của bạn triển khai. Khi đăng nhập hoặc sử dụng ứng dụng, bạn đồng ý với các điều khoản dưới đây.',
     sections: [
       {
         id: 'scope',
         title: '1. Phạm vi dịch vụ',
         paragraphs: [
-          'FINE Designer cho phép thiết kế màn hình, liên kết dữ liệu từ thiết bị công nghiệp, xuất bản và vận hành các màn hình đó trên trình duyệt. Hệ thống do đơn vị triển khai (tổ chức của bạn hoặc đối tác được ủy quyền, gọi chung là đơn vị vận hành) quản lý.',
+          'FineDesign cho phép thiết kế màn hình, liên kết dữ liệu từ thiết bị công nghiệp, xuất bản và vận hành các màn hình đó trên trình duyệt. Hệ thống do đơn vị triển khai (tổ chức của bạn hoặc đối tác được ủy quyền, gọi chung là đơn vị vận hành) quản lý.',
         ],
       },
       {
@@ -49,7 +49,7 @@ const TERMS: LocalizedContent<LegalDocumentContent> = {
         title: '4. An toàn vận hành',
         paragraphs: [
           'Màn hình HMI hiển thị và tương tác với dữ liệu từ thiết bị thực. Hãy kiểm tra kỹ thiết kế, liên kết dữ liệu và quyền thao tác trước khi xuất bản hoặc khởi động dự án.',
-          'FINE Designer không thay thế hệ thống an toàn, khóa liên động hay quy trình vận hành của nhà máy. Quyết định vận hành vẫn thuộc trách nhiệm của người vận hành và đơn vị quản lý thiết bị.',
+          'FineDesign không thay thế hệ thống an toàn, khóa liên động hay quy trình vận hành của nhà máy. Quyết định vận hành vẫn thuộc trách nhiệm của người vận hành và đơn vị quản lý thiết bị.',
         ],
       },
       {
@@ -102,13 +102,13 @@ const TERMS: LocalizedContent<LegalDocumentContent> = {
   },
   en: {
     intro:
-      'These terms apply when you use FINE Designer, the application for designing and operating SCADA/HMI monitoring screens that your organization has deployed. By signing in or using the application, you agree to the terms below.',
+      'These terms apply when you use FineDesign, the application for designing and operating SCADA/HMI monitoring screens that your organization has deployed. By signing in or using the application, you agree to the terms below.',
     sections: [
       {
         id: 'scope',
         title: '1. The service',
         paragraphs: [
-          'FINE Designer lets you design screens, bind data from industrial equipment, and publish and operate those screens in a browser. The system is managed by the organization that deployed it (your organization or an authorized partner, the operator).',
+          'FineDesign lets you design screens, bind data from industrial equipment, and publish and operate those screens in a browser. The system is managed by the organization that deployed it (your organization or an authorized partner, the operator).',
         ],
       },
       {
@@ -138,7 +138,7 @@ const TERMS: LocalizedContent<LegalDocumentContent> = {
         title: '4. Operational safety',
         paragraphs: [
           'HMI screens show and interact with data from real equipment. Check designs, data bindings and control permissions carefully before you publish or start a project.',
-          'FINE Designer does not replace safety systems, interlocks or plant operating procedures. Operating decisions remain the responsibility of operators and of the organization that manages the equipment.',
+          'FineDesign does not replace safety systems, interlocks or plant operating procedures. Operating decisions remain the responsibility of operators and of the organization that manages the equipment.',
         ],
       },
       {
@@ -191,13 +191,13 @@ const TERMS: LocalizedContent<LegalDocumentContent> = {
   },
   zh: {
     intro:
-      '本条款适用于您使用 FINE Designer 的情形。FINE Designer 是由您所在组织部署、用于设计和运行 SCADA/HMI 监控画面的应用程序。登录或使用本应用即表示您同意以下条款。',
+      '本条款适用于您使用 FineDesign 的情形。FineDesign 是由您所在组织部署、用于设计和运行 SCADA/HMI 监控画面的应用程序。登录或使用本应用即表示您同意以下条款。',
     sections: [
       {
         id: 'scope',
         title: '1. 服务范围',
         paragraphs: [
-          'FINE Designer 用于设计画面、绑定工业设备数据，并在浏览器中发布和运行这些画面。系统由部署方（您所在的组织或其授权合作方，统称“运营方”）管理。',
+          'FineDesign 用于设计画面、绑定工业设备数据，并在浏览器中发布和运行这些画面。系统由部署方（您所在的组织或其授权合作方，统称“运营方”）管理。',
         ],
       },
       {
@@ -227,7 +227,7 @@ const TERMS: LocalizedContent<LegalDocumentContent> = {
         title: '4. 运行安全',
         paragraphs: [
           'HMI 画面会显示真实设备的数据并与之交互。在发布或启动项目前，请仔细检查设计、数据绑定和操作权限。',
-          'FINE Designer 不能替代工厂的安全系统、联锁装置或操作规程。运行决策仍由操作人员和设备管理方负责。',
+          'FineDesign 不能替代工厂的安全系统、联锁装置或操作规程。运行决策仍由操作人员和设备管理方负责。',
         ],
       },
       {
@@ -281,7 +281,7 @@ const TERMS: LocalizedContent<LegalDocumentContent> = {
 const PRIVACY: LocalizedContent<LegalDocumentContent> = {
   vi: {
     intro:
-      'Chính sách này mô tả dữ liệu FINE Designer thu thập khi bạn sử dụng ứng dụng, mục đích sử dụng và cách dữ liệu được bảo vệ. Hệ thống do tổ chức của bạn triển khai; đơn vị vận hành chịu trách nhiệm quản lý dữ liệu trên máy chủ của mình.',
+      'Chính sách này mô tả dữ liệu FineDesign thu thập khi bạn sử dụng ứng dụng, mục đích sử dụng và cách dữ liệu được bảo vệ. Hệ thống do tổ chức của bạn triển khai; đơn vị vận hành chịu trách nhiệm quản lý dữ liệu trên máy chủ của mình.',
     sections: [
       {
         id: 'collected',
@@ -380,7 +380,7 @@ const PRIVACY: LocalizedContent<LegalDocumentContent> = {
   },
   en: {
     intro:
-      'This policy describes the data FINE Designer collects when you use the application, why it is used and how it is protected. The system is deployed by your organization; the operator is responsible for the data on its servers.',
+      'This policy describes the data FineDesign collects when you use the application, why it is used and how it is protected. The system is deployed by your organization; the operator is responsible for the data on its servers.',
     sections: [
       {
         id: 'collected',
@@ -479,7 +479,7 @@ const PRIVACY: LocalizedContent<LegalDocumentContent> = {
   },
   zh: {
     intro:
-      '本政策说明 FINE Designer 在您使用应用时收集哪些数据、数据的用途以及保护方式。系统由您所在的组织部署，运营方负责管理其服务器上的数据。',
+      '本政策说明 FineDesign 在您使用应用时收集哪些数据、数据的用途以及保护方式。系统由您所在的组织部署，运营方负责管理其服务器上的数据。',
     sections: [
       {
         id: 'collected',

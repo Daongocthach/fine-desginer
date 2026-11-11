@@ -1,0 +1,49 @@
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { Public } from '../../common/decorators/public.decorator';
+import { UserThrottlerGuard } from '../../common/guards/user-throttler.guard';
+import { RuntimePublicationService } from '../runtime/runtime-publication.service';
+import { CallHttpApiDto } from './dto/call-http-api.dto';
+import { callSavedHttpApi } from './http-api/http-api-call';
+import { HttpApiAuthService } from './http-api/http-api-auth.service';
+
+/**
+ * Saved HTTP API calls of the published project. Lives with the datasources
+ * because the auth service (login, bearer tokens) is provided here.
+ */
+@ApiTags('Runtime')
+@Public()
+@Controller('runtime/:projectId')
+export class RuntimeHttpApiController {
+  constructor(
+    private readonly access: RuntimePublicationService,
+    private readonly auth: HttpApiAuthService,
+  ) {}
+
+  @Post('http-api/call')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Call a saved HTTP API datasource of the published project',
+  })
+  async callHttpApi(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: CallHttpApiDto,
+  ) {
+    await this.access.assertPublished(projectId);
+    return callSavedHttpApi(() =>
+      this.auth.callFunction(projectId, dto.name, dto.vars ?? {}, 'runtime'),
+    );
+  }
+}

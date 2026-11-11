@@ -2,7 +2,7 @@ import i18n from '@/i18n/config'
 import { api, getErrorMessage } from '@/services/api'
 import type { AiHealthCheckResult, AiHealthResponse, BackendHealthResponse, HealthCheckResult } from '../types'
 
-const SERVER_SERVICE_NAME = 'fine-designer-server'
+const SERVER_SERVICE_NAME = 'fine-design-server'
 
 function elapsedSince(start: number) {
   return Math.round(performance.now() - start)

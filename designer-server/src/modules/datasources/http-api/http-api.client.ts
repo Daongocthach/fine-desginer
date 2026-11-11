@@ -3,6 +3,7 @@ import { applyHttpApiVars, type HttpApiVars } from './http-api-vars';
 import { httpApiConfig } from './http-api.config';
 import { httpJsonToTable, type CellTable } from './http-json-to-table';
 import { readHttpApiBody, requestHttpApi } from './http-api-transport';
+import { withExtraHeaders } from './http-api-bearer';
 
 export { withJsonContentType } from './http-api-body';
 
@@ -26,8 +27,11 @@ export type HttpApiSendResult =
 
 @Injectable()
 export class HttpApiClient {
-  async fetchJson(raw: Record<string, unknown>): Promise<HttpApiFetchOutcome> {
-    const config = httpApiConfig(raw);
+  async fetchJson(
+    raw: Record<string, unknown>,
+    headers: Record<string, string> = {},
+  ): Promise<HttpApiFetchOutcome> {
+    const config = withExtraHeaders(httpApiConfig(raw), headers);
     const sent = await requestHttpApi(config);
     if (!sent.success) return sent;
     const { response } = sent;
@@ -48,15 +52,20 @@ export class HttpApiClient {
 
   /**
    * Sends a saved or draft request with `{{name}}` values applied. Unlike
-   * `fetchJson`, the raw answer is returned for any HTTP status.
+   * `fetchJson`, the raw answer is returned for any HTTP status. `headers`
+   * are added after the {{vars}} were applied (the bearer token).
    */
   async send(
     raw: Record<string, unknown>,
     vars: HttpApiVars = {},
+    headers: Record<string, string> = {},
   ): Promise<HttpApiSendResult> {
     const started = Date.now();
     const elapsed = () => Date.now() - started;
-    const config = httpApiConfig(applyHttpApiVars(httpApiConfig(raw), vars));
+    const config = withExtraHeaders(
+      httpApiConfig(applyHttpApiVars(httpApiConfig(raw), vars)),
+      headers,
+    );
     const sent = await requestHttpApi(config);
     if (!sent.success)
       return { success: false, message: sent.message, durationMs: elapsed() };
@@ -82,9 +91,12 @@ export class HttpApiClient {
     };
   }
 
-  async execute(raw: Record<string, unknown>): Promise<HttpApiOutcome> {
+  async execute(
+    raw: Record<string, unknown>,
+    headers: Record<string, string> = {},
+  ): Promise<HttpApiOutcome> {
     const config = httpApiConfig(raw);
-    const result = await this.fetchJson(raw);
+    const result = await this.fetchJson(raw, headers);
     if (!result.success) {
       return {
         success: false,

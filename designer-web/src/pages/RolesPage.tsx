@@ -26,7 +26,7 @@ export default function RolesPage() {
         </Button>
       }
     >
-      <div className="space-y-4">
+      <div className="flex-1 min-h-0 flex flex-col gap-4">
         {matrixQuery.isError && (
           <Alert variant="destructive" className="rounded-md p-3 text-sm">
             <AlertDescription className="text-sm">
@@ -35,15 +35,17 @@ export default function RolesPage() {
           </Alert>
         )}
 
-        <div className="overflow-hidden rounded-md border border-border bg-card">
-          {matrixQuery.isLoading ? (
+        {matrixQuery.isLoading ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
             <LoadingState message={t('roles.loading')} className="rounded-none border-0" />
-          ) : !matrix || matrix.permissions.length === 0 ? (
-            <p className="p-6 text-sm text-muted-foreground">{t('roles.empty')}</p>
-          ) : (
-            <PermissionMatrixTable matrix={matrix} />
-          )}
-        </div>
+          </div>
+        ) : !matrix || matrix.permissions.length === 0 ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
+            <p className="text-sm text-muted-foreground">{t('roles.empty')}</p>
+          </div>
+        ) : (
+          <PermissionMatrixTable matrix={matrix} />
+        )}
       </div>
 
       <RoleFormDialog open={roleOpen} onOpenChange={setRoleOpen} />

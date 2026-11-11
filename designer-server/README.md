@@ -1,4 +1,4 @@
-# FINE Designer Server
+# FineDesign Server
 
 Backend NestJS 11 + TypeScript 5.9 + Prisma 6 + PostgreSQL. Cung cấp API designer, runtime công khai và SQLite riêng theo dự án, OPC UA, Modbus TCP (đọc/ghi), biến nội bộ, WebSocket, screen document, component library, cảnh báo/historian/audit log, kết nối database ngoài, trợ lý Designer, endpoint MCP và worker build release.
 

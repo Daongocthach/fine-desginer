@@ -209,6 +209,34 @@ describe('TagWriteService internal variables', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('lets REST API functions save variables whether or not the project runs', async () => {
+    prisma.tag.findFirst.mockResolvedValue({
+      ...variable,
+      project: { status: 'RUNNING' },
+    });
+    await expect(
+      service.write('project', {
+        tagId: 'var',
+        value: 1,
+        consumer: 'designer',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await service.writeVariable(
+      'project',
+      { name: 'Weather', value: 1, consumer: 'designer' },
+      undefined,
+      { source: 'http-api' },
+    );
+    prisma.tag.findFirst.mockResolvedValue(variable);
+    await service.writeVariable(
+      'project',
+      { name: 'Weather', value: 2, consumer: 'runtime' },
+      undefined,
+      { source: 'http-api' },
+    );
+    expect(variables.write).toHaveBeenCalledTimes(2);
+  });
+
   it('reports unknown variable names', async () => {
     prisma.tag.findMany.mockResolvedValue([]);
     await expect(
@@ -225,5 +253,86 @@ describe('TagWriteService internal variables', () => {
         consumer: 'designer',
       }),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
+
+describe('TagWriteService session variables', () => {
+  const sessionVariable = {
+    id: 'var',
+    address: 'view_mode',
+    access: 'READ_WRITE',
+    dataType: 'NUMBER',
+    config: { scope: 'SESSION' },
+    datasourceId: 'internal',
+    datasource: { type: 'INTERNAL', config: {} },
+    project: { status: 'RUNNING' },
+  };
+  const prisma = { tag: { findFirst: jest.fn(), findMany: jest.fn() } };
+  const variables = { write: jest.fn() };
+  const store = { write: jest.fn() };
+  const service = new TagWriteService(
+    prisma as unknown as PrismaService,
+    {} as OpcUaClientService,
+    undefined,
+    store as never,
+    variables as never,
+  );
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    prisma.tag.findFirst.mockResolvedValue(sessionVariable);
+    prisma.tag.findMany.mockResolvedValue([
+      { id: 'var', config: { scope: 'SESSION' } },
+    ]);
+  });
+
+  it('refuses a write by tag id, client-only (400)', async () => {
+    await expect(
+      service.write('project', { tagId: 'var', value: 2, consumer: 'runtime' }),
+    ).rejects.toThrow(
+      new BadRequestException('session variable is client-only'),
+    );
+    expect(variables.write).not.toHaveBeenCalled();
+    expect(store.write).not.toHaveBeenCalled();
+  });
+
+  it('refuses a script write by name and reports it per tag in multi-writes', async () => {
+    await expect(
+      service.writeVariable(
+        'project',
+        { name: 'view_mode', value: 2 },
+        undefined,
+        {
+          source: 'startup-script',
+        },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    const results = await service.writeMany('project', [
+      { tagId: 'var', value: 2, consumer: 'runtime' },
+    ]);
+    expect(results[0]).toMatchObject({
+      tagId: 'var',
+      error: 'session variable is client-only',
+    });
+    expect(variables.write).not.toHaveBeenCalled();
+  });
+
+  it('refuses to serve a session variable value from the server', async () => {
+    await expect(
+      service.assertServerTag('project', 'var'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('still writes PROJECT variables', async () => {
+    prisma.tag.findFirst.mockResolvedValue({
+      ...sessionVariable,
+      config: { scope: 'PROJECT' },
+    });
+    await service.write('project', {
+      tagId: 'var',
+      value: 2,
+      consumer: 'runtime',
+    });
+    expect(variables.write).toHaveBeenCalled();
   });
 });
