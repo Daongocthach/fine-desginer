@@ -59,6 +59,8 @@ export function defaultBindingProperty(type?: string): string {
       return 'headerExtra'
     case 'SCREEN_CONTAINER':
       return 'page'
+    case 'NAV_MENU':
+      return 'visible'
     default:
       return 'value'
   }
@@ -116,6 +118,7 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
   TRIANGLE: ['fill', 'stroke', 'fillLevel', 'fillLevelColor', 'visible'],
   LINE: ['stroke', 'strokeWidth', 'visible'],
   SCREEN_CONTAINER: ['page', 'visible'],
+  NAV_MENU: ['visible'],
 }
 
 /**

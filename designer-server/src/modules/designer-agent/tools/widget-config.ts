@@ -63,6 +63,8 @@ export const WIDGET_PURPOSES: Record<string, string> = {
   LANGUAGE_SELECTOR: 'switch the HMI language',
   SCREEN_CONTAINER:
     'embed another screen of the project; pages map a page value (true/false, 0/1/2, state name) to screenId; set config.page for a static preview, or bind the page property to a tag or variable',
+  NAV_MENU:
+    'vertical menu of screens for a master screen; items {id, label, icon?, marker?, tag?, disabled?, targetScreenId?, expand?, childrenDisplay?, dividerBefore?, children?}; the item of the shown screen is highlighted with its parents and their branches open',
   REALTIME_TREND: 'live line trend of tags over time',
   AREA_CHART: 'trend over time as filled areas, stacked totals',
   CHART: 'bar chart comparing values (per line, per shift)',

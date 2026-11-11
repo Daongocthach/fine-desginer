@@ -14,6 +14,7 @@ import { ImageDesign } from './widget-design/ImageDesign'
 import { InputDesign } from './widget-design/InputDesign'
 import { PanelDesign } from './widget-design/PanelDesign'
 import { ScreenContainerDesign } from './widget-design/ScreenContainerDesign'
+import { NavMenuDesign } from './widget-design/NavMenuDesign'
 import { ProgressDesign } from './widget-design/ProgressDesign'
 import { SelectionControlDesign } from './widget-design/SelectionControlDesign'
 import { SwitchDesign } from './widget-design/SwitchDesign'
@@ -108,6 +109,8 @@ export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
       )
     case 'SCREEN_CONTAINER':
       return <ScreenContainerDesign {...props} />
+    case 'NAV_MENU':
+      return <NavMenuDesign {...props} />
     case 'DATETIME':
       return <DateTimeDesign {...props} />
     case 'MODEL_3D':

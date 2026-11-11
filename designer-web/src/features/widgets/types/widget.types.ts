@@ -33,6 +33,7 @@ export type WidgetType =
   | 'ALARM_INFO'
   | 'LANGUAGE_SELECTOR'
   | 'SCREEN_CONTAINER'
+  | 'NAV_MENU'
   | 'DATETIME'
   | 'MODEL_3D'
   | 'text'

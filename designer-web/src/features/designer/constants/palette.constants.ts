@@ -22,6 +22,7 @@ import {
   MousePointerClick,
   ListFilter,
   AppWindow,
+  ListTree,
   PanelTop,
   PanelsTopLeft,
   Shapes,
@@ -427,6 +428,15 @@ export const EXTENDED_PALETTE_ITEMS: readonly DesignerPaletteItem[] = [
     icon: AppWindow,
     defaultSize: { width: 480, height: 300 },
     defaultConfig: { pages: [], fit: 'contain', background: 'transparent' },
+  },
+  {
+    type: 'NAV_MENU',
+    label: 'Navigation Menu',
+    descriptionKey: 'designer.palette.descriptions.NAV_MENU',
+    category: 'Layout',
+    icon: ListTree,
+    defaultSize: { width: 220, height: 420 },
+    defaultConfig: { items: [], background: 'transparent' },
   },
   {
     type: 'DATETIME',

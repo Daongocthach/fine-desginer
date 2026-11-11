@@ -285,6 +285,26 @@ const ENTRIES: readonly FixtureEntry[] = [
     height: 300,
     config: { pages: [], fit: 'contain', background: 'transparent' },
   },
+  {
+    key: 'NAV_MENU',
+    type: 'NAV_MENU',
+    width: 220,
+    height: 420,
+    config: {
+      items: [
+        { id: 'overview', label: 'Overview', icon: 'layout-dashboard', targetScreenId: 'screen-overview' },
+        {
+          id: 'area',
+          label: 'Area 1',
+          icon: 'factory',
+          expand: 'always',
+          children: [{ id: 'line', label: 'Line 1', icon: 'boxes', targetScreenId: 'screen-line' }],
+        },
+        { id: 'security', label: 'Security', icon: 'shield-check', dividerBefore: true },
+      ],
+      previewScreenId: 'screen-line',
+    },
+  },
   // Dropped (Q4): no catalog row, debug widget that loads project tags.
 ]
 
