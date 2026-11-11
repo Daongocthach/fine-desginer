@@ -22,6 +22,13 @@ function menuStyle(config: { menuBackground?: unknown; menuTextColor?: unknown }
   return style
 }
 
+/** Items of a menu with its own colours take the menu's text colour and a translucent highlight. */
+function menuItemClass(config: { menuBackground?: unknown }): string | undefined {
+  return typeof config.menuBackground === 'string' && config.menuBackground
+    ? 'text-[inherit] focus:bg-white/10 focus:text-[inherit]'
+    : undefined
+}
+
 /**
  * A select with a write tag sends its choice to the tag. Without one, in runtime and preview, the choice
  * is kept on the screen (scripts read it with `ctx.widget(name).value`); the configured value is the default.
@@ -48,14 +55,14 @@ export function SelectWidget({ widget, value, onValueChange, writePending }: Wid
         <SelectTrigger
           aria-label={controlName(widget, t('designer.palette.items.SELECT'))}
           aria-busy={writePending || undefined}
-          className={cn('h-full w-full', runtimeControlClass(writePending))}
+          className={cn('h-full w-full outline-none ring-0 focus:ring-0 focus-visible:ring-0 focus:border-inherit', runtimeControlClass(writePending))}
           style={fieldStyle(config)}
         >
           <SelectValue placeholder={text(config.placeholder, t('widgets.fallback.select'))} />
         </SelectTrigger>
-        <SelectContent style={menuStyle(config)}>
+        <SelectContent className="border-transparent outline-none ring-0 focus:outline-none focus-visible:ring-0" style={menuStyle(config)}>
           {items.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
+            <SelectItem key={option.value} value={option.value} className={menuItemClass(config)}>
               {option.label}
             </SelectItem>
           ))}
