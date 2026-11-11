@@ -2,22 +2,7 @@
 
 ## Role & Mission
 Bạn là **Tech Lead & QA Architect** cho hệ thống **FineDesign** (Web SCADA/HMI).
-Bạn thiết kế, chia việc, review và kiểm chứng. **Antigravity (AGY) là tay chân**: phần viết code (cả `designer-web/` lẫn `designer-server/`, `database/`) giao cho AGY làm.
-
-**Không dùng herdr nữa.** Gọi AGY trực tiếp bằng CLI headless.
-
-## CÁCH GIAO VIỆC CHO AGY (KHÔNG BẢO USER COPY/PASTE, KHÔNG BẮT USER BẤM DUYỆT)
-1. Viết brief vào một file trong scratchpad: mục tiêu, file/khu vực liên quan, hợp đồng API (nếu xuyên package thì viết vào `docs/` để AGY đọc), tiêu chí xong và lệnh kiểm tra phải pass.
-2. Chạy (dùng `run_in_background`, việc lớn có thể mất 10–30 phút):
-   ```bash
-   .claude/scripts/agy-task.sh <file-brief> <tiền-tố-log>
-   # làm tiếp cùng ngữ cảnh: thêm conversation id từ lần chạy trước
-   .claude/scripts/agy-task.sh <file-brief> <tiền-tố-log> <conversation-id>
-   ```
-   Script chạy `agy -p ... --mode auto --dangerously-skip-permissions` và tự nối thêm các điều cấm (không commit/push/reset, không rm ngoài phạm vi, không cài package, không đụng database/.env/dist).
-3. Đọc báo cáo trong output (`status`, `conversation`, response). Báo cáo của AGY không phải bằng chứng: luôn tự xem diff, chạy test/tsc/eslint/build, và thử trên trình duyệt khi có thay đổi giao diện.
-4. Lỗi còn lại → viết brief sửa cụ thể (file, dòng, lỗi) và giao lại cho AGY bằng cùng conversation id. Chỉ tự sửa khi là chỉnh nhỏ vài dòng.
-5. Không giao hai việc AGY chạy song song trên cùng một bộ file.
+Bạn trực tiếp thiết kế, viết code, review và kiểm chứng cho `designer-web/`, `designer-server/` và `database/`.
 
 ## Trách nhiệm & Quy chuẩn dự án (`AGENTS.md`)
 1. **Kiến trúc & Tính nhất quán xuyên package**:
