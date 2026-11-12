@@ -3,7 +3,6 @@ import { Folder } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ListPagination } from '@/common/components/data-table'
 import { EmptyState, ErrorBanner, LoadingState } from '@/common/components/feedback'
-import { Card } from '@/common/components/ui/card'
 import { toast } from '@/common/components/ui/sonner'
 import { PERMISSIONS } from '@/features/auth/constants'
 import { usePermission } from '@/features/auth/hooks'
@@ -17,7 +16,7 @@ import { PublishProjectDialog } from '@/features/projects/components/PublishProj
 import type { ProjectAction } from '@/features/projects/components/list/project-actions'
 import { ProjectReleasesDialog } from '@/features/projects/components/releases/ProjectReleasesDialog'
 import { ProjectsTable } from '@/features/projects/components/list/ProjectsTable'
-import { ProjectsToolbar } from '@/features/projects/components/list/ProjectsToolbar'
+import { ProjectsHeaderActions, ProjectsToolbar } from '@/features/projects/components/list/ProjectsToolbar'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 import { getErrorMessage } from '@/services/api'
 
@@ -82,55 +81,51 @@ export default function ProjectsPage() {
   }
 
   return (
-    <DashboardLayout breadcrumb={t('projects.breadcrumb')}>
-      <div className="flex-1 flex flex-col min-h-0">
+    <DashboardLayout
+      title={t('projects.title')}
+      breadcrumb={t('projects.breadcrumb')}
+      action={<ProjectsHeaderActions onCreate={openCreate} onImport={openImport} />}
+    >
+      <div className="flex-1 min-h-0 flex flex-col gap-4">
         {projectsQuery.isError && (
-          <div className="mb-4">
-            <ErrorBanner message={getErrorMessage(projectsQuery.error, t('projects.loadError'))} />
-          </div>
+          <ErrorBanner message={getErrorMessage(projectsQuery.error, t('projects.loadError'))} />
         )}
 
-        <Card className="flex-1 min-h-0 flex flex-col overflow-hidden">
-          <div className="px-4 py-3 bg-card border-b border-border">
-            <ProjectsToolbar
-              search={list.search}
-              onSearchChange={list.setSearch}
-              status={list.status}
-              onStatusChange={list.setStatus}
-              refreshing={projectsQuery.isLoading || refreshing}
-              onRefresh={() => void refresh()}
-              onCreate={openCreate}
-              onImport={openImport}
+        <ProjectsToolbar
+          search={list.search}
+          onSearchChange={list.setSearch}
+          status={list.status}
+          onStatusChange={list.setStatus}
+          refreshing={projectsQuery.isLoading || refreshing}
+          onRefresh={() => void refresh()}
+        />
+
+        {projectsQuery.isLoading ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
+            <LoadingState message={t('projects.loading')} className="rounded-none border-0" />
+          </div>
+        ) : list.visible.length === 0 ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
+            <EmptyState
+              icon={Folder}
+              title={t('projects.empty.title')}
+              description={t('projects.empty.description')}
             />
           </div>
-
-          {projectsQuery.isLoading ? (
-            <div className="flex-1 flex items-center justify-center p-12">
-              <LoadingState message={t('projects.loading')} />
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card">
+            <ProjectsTable
+              projects={list.pagination.pageItems}
+              canOpenDesigner={canOpenDesigner}
+              sort={list.sort}
+              onSort={list.toggleSort}
+              onAction={handleAction}
+            />
+            <div className="border-t border-border">
+              <ListPagination pagination={list.pagination} itemsLabel={t('pagination.projects')} />
             </div>
-          ) : list.visible.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center p-12">
-              <EmptyState
-                icon={Folder}
-                title={t('projects.empty.title')}
-                description={t('projects.empty.description')}
-              />
-            </div>
-          ) : (
-            <>
-              <ProjectsTable
-                projects={list.pagination.pageItems}
-                canOpenDesigner={canOpenDesigner}
-                sort={list.sort}
-                onSort={list.toggleSort}
-                onAction={handleAction}
-              />
-              <div className="border-t border-border bg-card">
-                <ListPagination pagination={list.pagination} itemsLabel={t('pagination.projects')} />
-              </div>
-            </>
-          )}
-        </Card>
+          </div>
+        )}
       </div>
 
       <ProjectFormDialog

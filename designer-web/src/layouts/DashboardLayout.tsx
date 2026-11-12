@@ -13,6 +13,7 @@ import { cn } from '@/utils/cn'
 import { CommandPalette } from './dashboard/CommandPalette'
 import { DashboardNav } from './dashboard/DashboardNav'
 import { PageHeading } from './dashboard/PageHeading'
+import { AppVersionInfo } from './dashboard/AppVersionInfo'
 import { UserMenu } from './dashboard/UserMenu'
 import { useCommandPaletteShortcut } from './dashboard/useCommandPaletteShortcut'
 import { useSidebarCollapsed } from './dashboard/useSidebarCollapsed'
@@ -89,8 +90,8 @@ export function DashboardLayout({
         <div className="flex flex-col flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
           <div
             className={cn(
-              'flex h-16 shrink-0 items-center gap-2 px-4',
-              sidebar.collapsed && 'md:h-auto md:flex-col md:items-center md:gap-2 md:px-0 md:py-3',
+              'flex h-16 shrink-0 items-center pl-4 pr-12',
+              sidebar.collapsed && 'md:justify-center md:px-0',
             )}
           >
             <Link
@@ -101,25 +102,31 @@ export function DashboardLayout({
                 sidebar.collapsed && 'md:flex-none md:justify-center',
               )}
             >
-              <FineLogo size={34} />
+              <FineLogo size={34} className={cn(sidebar.collapsed && 'md:size-7!')} />
               <BrandName className={cn(sidebar.collapsed && 'md:hidden')} />
             </Link>
-            <SimpleTooltip content={sidebar.collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={sidebar.toggle}
-                aria-label={sidebar.collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
-                className={cn('hidden shrink-0 md:inline-flex', iconButtonClassName)}
-              >
-                {sidebar.collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-              </Button>
-            </SimpleTooltip>
           </div>
           <DashboardNav collapsed={sidebar.collapsed} onNavigate={closeMobileNav} />
         </div>
         <UserMenu collapsed={sidebar.collapsed} onLogout={() => setShowLogoutAlert(true)} />
+        <AppVersionInfo collapsed={sidebar.collapsed} />
+        {/* Collapse handle pinned to the sidebar's right edge, so it never shifts the rail's icons */}
+        <SimpleTooltip content={sidebar.collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')} side="right">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={sidebar.toggle}
+            aria-label={sidebar.collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
+            className={cn(
+              'absolute top-[18px] z-10 hidden md:inline-flex',
+              iconButtonClassName,
+              sidebar.collapsed ? '-right-3 top-5 size-6 bg-card hover:bg-accent' : 'right-2',
+            )}
+          >
+            {sidebar.collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </Button>
+        </SimpleTooltip>
       </aside>
 
       {/* Main content area */}

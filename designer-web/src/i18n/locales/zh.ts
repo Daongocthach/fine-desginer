@@ -222,6 +222,8 @@ export const zh: TranslationResource = {
     main: '主导航',
     toggleNavigation: '展开/收起导航',
     collapseSidebar: '收起侧边栏',
+    appVersion: '版本 {{version}}',
+    updatedOn: '更新于 {{date}}',
     expandSidebar: '展开侧边栏',
   },
   commandPalette: {
@@ -952,6 +954,12 @@ export const zh: TranslationResource = {
       uptimeValue: '运行时间: {{uptime}}',
       systemUptime: '系统运行: {{uptime}}',
       nodeVersion: 'Node {{version}}',
+      columns: {
+        resource: '资源',
+        usage: '使用率',
+        value: '已用 / 总量',
+        details: '详情',
+      },
     },
   },
   screens: {

@@ -225,6 +225,8 @@ export const en: TranslationResource = {
     main: 'Main navigation',
     toggleNavigation: 'Toggle navigation',
     collapseSidebar: 'Collapse sidebar',
+    appVersion: 'Version {{version}}',
+    updatedOn: 'Updated {{date}}',
     expandSidebar: 'Expand sidebar',
   },
   commandPalette: {
@@ -968,6 +970,12 @@ export const en: TranslationResource = {
       uptimeValue: 'Uptime: {{uptime}}',
       systemUptime: 'System: {{uptime}}',
       nodeVersion: 'Node {{version}}',
+      columns: {
+        resource: 'Resource',
+        usage: 'Usage',
+        value: 'Used / Total',
+        details: 'Details',
+      },
     },
   },
   screens: {

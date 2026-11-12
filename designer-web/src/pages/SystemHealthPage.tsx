@@ -1,11 +1,10 @@
-import { Bot, Database, RefreshCw, Server } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { LoadingState } from '@/common/components/feedback'
 import { Button } from '@/common/components/ui/button'
 import { useAiHealth, useBackendHealth } from '@/features/system/hooks'
-import { HealthOverviewBanner } from '@/features/system/components/health/HealthOverviewBanner'
 import { HealthServicesTable } from '@/features/system/components/health/HealthServicesTable'
-import { SystemResourcesGrid } from '@/features/system/components/health/SystemResourcesGrid'
+import { SystemResourcesTable } from '@/features/system/components/health/SystemResourcesTable'
 import { formatBytes, formatUptimeCompact } from '@/features/system/utils'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 
@@ -21,8 +20,6 @@ export default function SystemHealthPage() {
   const aiHealth = ai.data
   const initialLoading = backend.isLoading || ai.isLoading
   const loading = backend.isFetching || ai.isFetching
-  const latestTimestamp = Math.max(backend.dataUpdatedAt || 0, ai.dataUpdatedAt || 0)
-  const lastCheckTime = latestTimestamp ? new Date(latestTimestamp).toLocaleTimeString() : ''
   const checking = t('systemHealth.status.checking')
 
   const refresh = () => void Promise.all([backend.refetch(), ai.refetch()])
@@ -42,21 +39,12 @@ export default function SystemHealthPage() {
         <LoadingState message={t('systemHealth.loading')} className="max-w-6xl" />
       ) : (
         <div className="max-w-6xl space-y-4">
-          <HealthOverviewBanner
-            healthy={health?.ok !== false}
-            service={health?.service || SERVER_SERVICE_NAME}
-            lastCheckTime={lastCheckTime}
-            latencyMs={health?.latencyMs}
-          />
-
-          <SystemResourcesGrid system={health?.system} />
+          <SystemResourcesTable system={health?.system} />
 
           <HealthServicesTable
             rows={[
               {
                 key: 'backend',
-                icon: Server,
-                iconClassName: 'bg-primary/10 text-primary',
                 name: t('systemHealth.cards.backend'),
                 description: t('systemHealth.cards.backendFooter'),
                 status: {
@@ -101,8 +89,6 @@ export default function SystemHealthPage() {
               },
               {
                 key: 'postgres',
-                icon: Database,
-                iconClassName: 'bg-info/10 text-info',
                 name: 'PostgreSQL',
                 description: t('systemHealth.cards.databaseFooter'),
                 status: {
@@ -136,8 +122,6 @@ export default function SystemHealthPage() {
               },
               {
                 key: 'ai',
-                icon: Bot,
-                iconClassName: 'bg-primary/10 text-primary',
                 name: '9Router AI',
                 description: aiHealth?.message || t('systemHealth.cards.aiFooter'),
                 status: {

@@ -221,6 +221,8 @@ export const vi = {
     main: 'Điều hướng chính',
     toggleNavigation: 'Mở/đóng menu điều hướng',
     collapseSidebar: 'Thu gọn thanh bên',
+    appVersion: 'Phiên bản {{version}}',
+    updatedOn: 'Cập nhật {{date}}',
     expandSidebar: 'Mở rộng thanh bên',
   },
   commandPalette: {
@@ -963,6 +965,12 @@ export const vi = {
       uptimeValue: 'Uptime: {{uptime}}',
       systemUptime: 'Hệ thống: {{uptime}}',
       nodeVersion: 'Node {{version}}',
+      columns: {
+        resource: 'Tài nguyên',
+        usage: 'Mức dùng',
+        value: 'Đã dùng / Tổng',
+        details: 'Chi tiết',
+      },
     },
   },
   screens: {

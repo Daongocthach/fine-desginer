@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useMatch } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Separator } from '@/common/components/ui/separator'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
@@ -12,20 +12,21 @@ interface NavItemProps {
 }
 
 function NavItem({ item: { to, icon: Icon, label }, collapsed, onNavigate }: NavItemProps) {
+  // Computed here, not via NavLink's className callback: the tooltip trigger (Radix Slot)
+  // joins className values as strings, which turned the callback into garbage when collapsed.
+  const isActive = Boolean(useMatch({ path: to, end: false }))
   return (
     <SimpleTooltip content={collapsed ? label : undefined} side="right">
       <NavLink
         to={to}
         onClick={onNavigate}
-        className={({ isActive }) =>
-          cn(
-            'flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            collapsed && 'md:justify-center md:px-0',
-            isActive
-              ? 'bg-accent text-foreground [&>svg]:text-foreground'
-              : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-          )
-        }
+        className={cn(
+          'flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          collapsed && 'md:justify-center md:px-0',
+          isActive
+            ? 'bg-accent text-foreground [&>svg]:text-foreground'
+            : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+        )}
       >
         <Icon size={16} className="shrink-0" />
         <span className={cn('truncate', collapsed && 'md:sr-only')}>{label}</span>

@@ -2,20 +2,19 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { AtSign, Save, ShieldCheck, User as UserIcon } from 'lucide-react'
 import { SuccessNotice } from '@/common/components/feedback'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
-import { Card } from '@/common/components/ui/card'
 import { Input } from '@/common/components/ui/input'
 import { getErrorMessage } from '@/services/api'
 import type { User } from '@/types/user.types'
+import { cn } from '@/utils/cn'
 import { getRoleLabel } from '@/utils/role-label'
 import { useUpdateProfile } from '../hooks/useUpdateProfile'
 import { DISPLAY_NAME_MAX_LENGTH, profileSchema, type ProfileFormValues } from '../schemas'
 
 /** Display name of the signed-in user; the username and role are read-only. */
-export function ProfileForm({ user }: { user: User }) {
+export function ProfileForm({ user, className }: { user: User; className?: string }) {
   const { t } = useTranslation()
   const fieldError = useFieldError()
   const updateProfile = useUpdateProfile()
@@ -43,45 +42,36 @@ export function ProfileForm({ user }: { user: User }) {
   })
 
   return (
-    <Card className="p-6">
-      <form onSubmit={(event) => void onSubmit(event)} className="space-y-5" noValidate>
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">{t('profile.accountInfo')}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t('profile.accountInfoSubtitle')}</p>
-        </div>
-        {saved && <SuccessNotice message={t('profile.profileSuccess')} />}
-        <FormErrorAlert message={errors.root?.server?.message} />
-        <Input
-          label={t('profile.fullName')}
-          startIcon={<UserIcon size={16} />}
-          required
-          maxLength={DISPLAY_NAME_MAX_LENGTH}
-          error={fieldError(errors.displayName)}
-          {...register('displayName')}
-        />
-        <Input
-          label={t('profile.username')}
-          startIcon={<AtSign size={16} />}
-          hint={t('profile.usernameImmutable')}
-          type="text"
-          value={user.username}
-          autoComplete="username"
-          disabled
-          readOnly
-          className="cursor-not-allowed select-none"
-        />
-        <div className="rounded-xl border border-border bg-muted p-4 text-sm">
-          <div className="flex items-center gap-2 text-foreground/80">
-            <ShieldCheck size={16} aria-hidden="true" />
-            <span>{t('profile.role')}</span>
-          </div>
-          <strong className="mt-2 block text-primary">{getRoleLabel(t, user.role)}</strong>
-          <span className="mt-1 block text-xs text-muted-foreground">{t('profile.roleAssignedByAdmin')}</span>
-        </div>
-        <Button type="submit" disabled={isSubmitting}>
-          <Save size={16} /> {isSubmitting ? t('profile.saving') : t('profile.saveProfile')}
-        </Button>
-      </form>
-    </Card>
+    <form onSubmit={(event) => void onSubmit(event)} className={cn('max-w-md space-y-5', className)} noValidate>
+      {saved && <SuccessNotice message={t('profile.profileSuccess')} />}
+      <FormErrorAlert message={errors.root?.server?.message} />
+      <Input
+        label={t('profile.fullName')}
+        required
+        maxLength={DISPLAY_NAME_MAX_LENGTH}
+        error={fieldError(errors.displayName)}
+        {...register('displayName')}
+      />
+      <Input
+        label={t('profile.username')}
+        hint={t('profile.usernameImmutable')}
+        type="text"
+        value={user.username}
+        autoComplete="username"
+        disabled
+        readOnly
+      />
+      <Input
+        label={t('profile.role')}
+        hint={t('profile.roleAssignedByAdmin')}
+        type="text"
+        value={getRoleLabel(t, user.role)}
+        disabled
+        readOnly
+      />
+      <Button type="submit" disabled={isSubmitting}>
+        {isSubmitting ? t('profile.saving') : t('profile.saveProfile')}
+      </Button>
+    </form>
   )
 }

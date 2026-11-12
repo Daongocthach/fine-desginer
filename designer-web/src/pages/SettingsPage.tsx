@@ -36,7 +36,7 @@ export default function SettingsPage() {
   return (
     <DashboardLayout title={t('settings.title')} breadcrumb={t('settings.breadcrumb')}>
       {/* Mobile/tablet: one column. Desktop (xl): profile across, utilities + sign-out left, support right. */}
-      <div className="grid w-full max-w-2xl gap-5 sm:gap-6 xl:max-w-5xl xl:grid-cols-2 xl:grid-rows-[auto_auto_1fr] xl:items-start">
+      <div className="grid w-full gap-5 sm:gap-6 xl:grid-cols-2 xl:grid-rows-[auto_auto_1fr] xl:items-start">
         <AccountSummaryCard className="xl:col-span-2 xl:row-start-1" />
 
         <SettingsSection title={t('settings.utilities')} className="xl:col-start-1 xl:row-start-2">
