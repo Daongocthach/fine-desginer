@@ -4,6 +4,9 @@
 //  - no token in sandcore_token -> Login;
 //  - auth_me answers HTTP 401 -> clears sandcore_token (shared by the whole project) and goes to Login;
 //  - any other failure (network, server down) keeps the page: it is not a sign that the session ended.
+// signOut (CLICK of Sign Out on the master): ends the session on the plant API (POST /api/auth/logout through
+// auth_logout, failures ignored, as the reference app), clears sandcore_token and goes to Login. The token is a
+// project variable, so every open runtime is signed out too (their guard sends them to Login).
 const LOGIN_SCREEN = '62ff5a3d-6526-4654-81cb-d473af8cd675'; // Login
 const TOKEN = 'sandcore_token';
 const CHECK_MS = 30000;
@@ -38,4 +41,15 @@ export async function guardSession(ctx) {
 
   await check();
   if (!leaving) stop = ctx.every(CHECK_MS, check);
+}
+
+export async function signOut(ctx) {
+  try {
+    if (await ctx.getVar(TOKEN)) await ctx.api('auth_logout');
+  } catch (error) {
+    ctx.log('auth_logout failed: ' + (error && error.message ? error.message : error));
+  } finally {
+    await ctx.setVar(TOKEN, null);
+    ctx.navigate(LOGIN_SCREEN);
+  }
 }
