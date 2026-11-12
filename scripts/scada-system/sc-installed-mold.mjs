@@ -12,6 +12,7 @@
  * Node >= 22. HTTP only, idempotent. Run: node scripts/scada-system/sc-installed-mold.mjs
  */
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,10 +30,10 @@ const API_URL = 'http://192.168.8.62:82/api/v1/devices/{{device}}/';
 const EMPTY = '---';
 /** Machine heading -> installed mold box [old name, new name], "Mold:" label/value and the temperature points texts after it. */
 const MACHINES = [
-  { heading: 'span7', mold: ['strong8', 'sMc1InstalledMold'], label: 'small3', value: ['b', 'sMc1MoldText'], points: 'small4', count: 'b2' },
-  { heading: 'span10', mold: ['strong11', 'sMc2InstalledMold'], label: 'small7', value: ['b3', 'sMc2MoldText'], points: 'small8', count: 'b4' },
-  { heading: 'span13', mold: ['strong14', 'sMc3InstalledMold'], label: 'small11', value: ['b5', 'sMc3MoldText'], points: 'small12', count: 'b6' },
-  { heading: 'span16', mold: ['strong17', 'sMc4InstalledMold'], label: 'small15', value: ['b7', 'sMc4MoldText'], points: 'small16', count: 'b8' },
+  { heading: 'span7', mold: ['strong8', 'sMc1InstalledMold'], label: 'small3', value: ['b', 'sMc1MoldText'], points: 'small4', count: ['b2', 'scMc1TempPoints'] },
+  { heading: 'span10', mold: ['strong11', 'sMc2InstalledMold'], label: 'small7', value: ['b3', 'sMc2MoldText'], points: 'small8', count: ['b4', 'scMc2TempPoints'] },
+  { heading: 'span13', mold: ['strong14', 'sMc3InstalledMold'], label: 'small11', value: ['b5', 'sMc3MoldText'], points: 'small12', count: ['b6', 'scMc3TempPoints'] },
+  { heading: 'span16', mold: ['strong17', 'sMc4InstalledMold'], label: 'small15', value: ['b7', 'sMc4MoldText'], points: 'small16', count: ['b8', 'scMc4TempPoints'] },
 ];
 /** Row layout relative to the "Mold:" label: room for a 12-char mold code ("A2512110-SE1") plus a 10px gap. */
 const ROW = { valueDx: 43.58, valueW: 115.22, pointsDx: 168.8, countDx: 328.58 };
@@ -69,7 +70,7 @@ async function ensureApi(api) {
     description: 'Thông tin máy (khuôn đang lắp data.mold.code) theo mã máy {{device}}',
   };
   if (!old) {
-    await api('POST', `/projects/${PROJECT}/datasources`, { name: API_NAME, type: 'HTTP_API', config });
+    await api('POST', `/projects/${PROJECT}/datasources`, { name: API_NAME, externalId: randomUUID(), type: 'HTTP_API', config });
     return 'created';
   }
   if (old.config?.url === API_URL) return 'unchanged';
@@ -90,7 +91,12 @@ async function ensureScript(api) {
 function plan(widgets, scriptId) {
   const byName = new Map(widgets.map(w => [w.name, w]));
   const next = new Map(widgets.map(w => [w.id, w]));
-  const need = name => { const w = byName.get(name); assert(w, `missing widget ${name}`); return next.get(w.id); };
+  /** A name, or [old, new] when sc-sandcore-live.mjs may already have renamed the widget (it is not renamed here). */
+  const need = name => {
+    const w = Array.isArray(name) ? byName.get(name[1]) ?? byName.get(name[0]) : byName.get(name);
+    assert(w, `missing widget ${name}`);
+    return next.get(w.id);
+  };
   /** [old, new] name: finds the widget by either name and gives it the new one. */
   const renamed = ([from, to]) => { const w = byName.get(to) ?? byName.get(from); assert(w, `missing widget ${to}`); return { ...next.get(w.id), name: to }; };
   const put = w => next.set(w.id, w);
