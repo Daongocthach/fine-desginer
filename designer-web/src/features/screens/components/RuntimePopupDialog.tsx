@@ -124,6 +124,7 @@ export function RuntimePopupDialog({
             {widgets.map((widget) => (
               <div
                 key={widget.id}
+                className="pointer-events-none [&>*]:pointer-events-auto"
                 style={{
                   position: 'absolute',
                   left: widget.x,

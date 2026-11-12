@@ -188,8 +188,11 @@ function RuntimeWidgetCanvasComponent({
           const popupWidget = widget.type.toUpperCase() === 'POPUP'
           const renderedWidget = shownPopups.get(widget.id) ?? widget
           return (
+            // The wrapper takes no clicks itself: a hidden widget renders nothing inside it,
+            // and an empty full-size wrapper must not block the widgets below.
             <div
               key={widget.id}
+              className="pointer-events-none [&>*]:pointer-events-auto"
               style={{
                 position: 'absolute',
                 left: widget.x,
