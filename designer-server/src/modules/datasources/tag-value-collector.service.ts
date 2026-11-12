@@ -23,6 +23,9 @@ import {
 } from './tag-values.constants';
 
 /** A datasource this server reads. */
+/** Reader types that need the projectId of their datasource. */
+const PROJECT_READERS = new Set(['DATABASE_QUERY', 'HTTP_API']);
+
 interface Reader {
   /** Type and raw connection config; a change starts a new reader. */
   configKey: string;
@@ -228,7 +231,9 @@ export class TagValueCollector implements OnModuleInit, OnModuleDestroy {
       const started = this.readers.get(datasourceId);
       if (started?.configKey === configKey) return started;
     }
-    const project = type === 'DATABASE_QUERY'
+    // DATABASE_QUERY needs the project for its connection, HTTP_API for its
+    // bearer token (an internal variable of the project).
+    const project = PROJECT_READERS.has(type)
       ? await this.prisma.datasource.findUnique({
           where: { id: datasourceId },
           select: { projectId: true },
