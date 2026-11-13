@@ -9,6 +9,8 @@ import { DEFAULT_FONT } from './figma-design.constants'
 export function FontFamilySelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { t } = useTranslation()
   const label = t('designer.inspector.fields.fontFamily')
+  // A font set elsewhere (import, AI, code) is not in the list: show it instead of an empty field.
+  const custom = Boolean(value) && !INSPECTOR_FONT_FAMILIES.some((font) => font.value === value)
   return (
     <PropRow label={label}>
       <Select value={value || DEFAULT_FONT} onValueChange={(next) => onChange(next === DEFAULT_FONT ? '' : next)}>
@@ -25,9 +27,24 @@ export function FontFamilySelect({ value, onChange }: { value: string; onChange:
               {font.value ? font.label : t('designer.inspector.fields.fontDefault')}
             </SelectItem>
           ))}
+          {custom && (
+            <SelectItem value={value} style={{ fontFamily: value }}>
+              {fontDisplayName(value)}
+            </SelectItem>
+          )}
         </SelectContent>
       </Select>
     </PropRow>
+  )
+}
+
+/** First family of a CSS font stack, without quotes: `"Be Vietnam Pro", sans-serif` → `Be Vietnam Pro`. */
+function fontDisplayName(fontFamily: string): string {
+  return (
+    fontFamily
+      .split(',')[0]
+      .trim()
+      .replace(/^["']|["']$/g, '') || fontFamily
   )
 }
 
