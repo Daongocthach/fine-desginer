@@ -23,7 +23,7 @@ export function getSystemTheme(): ResolvedTheme {
 
 function readStoredTheme(): Theme {
   const saved = storage.get(STORAGE_KEYS.theme)
-  return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'dark'
+  return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light'
 }
 
 export const selectResolvedTheme = (state: ThemeState): ResolvedTheme =>
