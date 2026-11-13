@@ -172,6 +172,15 @@ check_runtime_ports() {
   last="$(env_get RUNTIME_PORT_LAST)"; last="${last:-9050}"
   command -v ss >/dev/null 2>&1 || return 0
   busy="$(ss -Hltnp 2>/dev/null | grep -v -E 'docker-proxy|dockerd' | awk '{n=split($4,a,":"); print a[n]}' || true)"
+  # Cổng web (HTTP_PORT/HTTPS_PORT) cũng phải trống, nếu không container web không khởi động.
+  local web_port
+  for web_port in "$(env_get HTTP_PORT)" "$(env_get HTTPS_PORT)"; do
+    [ -n "$web_port" ] || continue
+    if printf '%s\n' $busy | grep -qx "$web_port"; then
+      warn "Cổng web $web_port đang bị chương trình khác chiếm: container web sẽ không khởi động."
+      warn "Đổi HTTP_PORT/HTTPS_PORT trong .env, chạy lại update-addresses.sh để cập nhật CORS_ORIGINS."
+    fi
+  done
   for p in $busy; do
     if [ "$p" -ge "$first" ] 2>/dev/null && [ "$p" -le "$last" ]; then
       warn "Cổng Runtime $p (dải $first-$last) đang bị chương trình khác chiếm: container web sẽ không khởi động."

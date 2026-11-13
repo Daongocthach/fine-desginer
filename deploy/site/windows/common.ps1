@@ -7,6 +7,7 @@ if (-not $env:FINE_HOME) {
     $FINE_HOME = $env:FINE_HOME
 }
 $COMPOSE_PROJECT = "fine-design"
+. (Join-Path $PSScriptRoot "docker-network.ps1")
 
 function Log {
     param([string]$Message)
@@ -67,6 +68,7 @@ function Require-Docker {
 # Ham don gian (khong param/[Parameter]) de cac co nhu -d, -q, -T, -e duoc chuyen nguyen
 # cho docker compose; ham "advanced" se hieu -d la -Debug.
 function Invoke-Dc {
+    if (($args -contains "up") -or ($args -contains "run")) { Resolve-DockerSubnet }
     $composeFile = Join-Path $FINE_HOME "docker-compose.yml"
     $envFile = Join-Path $FINE_HOME ".env"
     & docker compose --project-name $COMPOSE_PROJECT `
@@ -243,16 +245,17 @@ function New-SiteCerts {
 
     Log "Tao chung chi HTTPS cho: $addresses"
     $script = @"
+exec 2>gen-certs.log
 if [ ! -f ca.key ]; then
   openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -sha256 \
     -keyout ca.key -out ca.crt -subj "/CN=FineDesign CA - $site" \
-    -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
+    -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
 fi
 openssl req -newkey rsa:2048 -nodes -keyout server.key -out server.csr \
-  -subj "/CN=FineDesign $site" 2>/dev/null
+  -subj "/CN=FineDesign $site"
 printf "subjectAltName=$san\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n" > server.ext
 openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
-  -out server.crt -days 825 -sha256 -extfile server.ext 2>/dev/null
+  -out server.crt -days 825 -sha256 -extfile server.ext
 rm -f server.csr server.ext
 chmod 600 ca.key server.key
 chmod 644 ca.crt server.crt
@@ -267,9 +270,15 @@ chmod 644 ca.crt server.crt
         $image sh -eu /certs/gen-certs.sh
     $certExit = $LASTEXITCODE
     Remove-Item -LiteralPath $scriptFile -Force -ErrorAction SilentlyContinue
-    if ($certExit -ne 0) {
-        Die "Tao chung chi HTTPS that bai."
+    $certLog = Join-Path $certsDir "gen-certs.log"
+    if ($certExit -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $certsDir "server.crt"))) {
+        if (Test-Path -LiteralPath $certLog) {
+            Warn "Loi openssl (certs\gen-certs.log):"
+            Get-Content -LiteralPath $certLog -Tail 20 | ForEach-Object { Write-Host "  $_" }
+        }
+        Die "Tao chung chi HTTPS that bai (ma $certExit)."
     }
+    Remove-Item -LiteralPath $certLog -Force -ErrorAction SilentlyContinue
 }
 
 # Cong TCP dang LISTEN boi tien trinh khong phai Docker (cong cua chinh stack FINE khong tinh la bi chiem).
@@ -319,6 +328,93 @@ function Resolve-RuntimePortRange {
         }
     }
     Die "Khong tim duoc dai $size cong trong cho Runtime. Dat RUNTIME_PORT_FIRST/LAST trong .env bang tay."
+}
+
+# Cong web HTTP_PORT/HTTPS_PORT (mac dinh 18080/18443). Cong nao bi chuong trinh khac chiem
+# thi tim cong trong ke tiep (+1..+200), khong trung cong con lai va dai cong Runtime.
+# Chi dung luc cai moi; ban dang chay doi cong se lam hong dia chi/shortcut ma may tram da luu.
+function Resolve-WebPorts {
+    $busy = Get-ForeignListenPorts
+    $rtFirst = 9001
+    $rtLast = 9050
+    $f = Get-EnvValue "RUNTIME_PORT_FIRST"
+    $l = Get-EnvValue "RUNTIME_PORT_LAST"
+    if ($f -match '^\d+$' -and $l -match '^\d+$') { $rtFirst = [int]$f; $rtLast = [int]$l }
+    $taken = New-Object System.Collections.Generic.HashSet[int]
+    foreach ($pair in @(@("HTTP_PORT", 18080), @("HTTPS_PORT", 18443))) {
+        $key = $pair[0]
+        $port = $pair[1]
+        $v = Get-EnvValue $key
+        if ($v -match '^\d+$') { $port = [int]$v }
+        $chosen = $port
+        $tries = 0
+        while ($busy.Contains($chosen) -or $taken.Contains($chosen) -or ($chosen -ge $rtFirst -and $chosen -le $rtLast)) {
+            $chosen++
+            $tries++
+            if ($tries -gt 200 -or $chosen -gt 65000) {
+                Die "Khong tim duoc cong trong cho $key (thu tu $port). Dat $key trong .env bang tay."
+            }
+        }
+        if ($chosen -ne $port) {
+            Warn "Cong $port dang bi chuong trinh khac chiem. Dung $key=$chosen."
+        }
+        Set-EnvValue $key "$chosen"
+        [void]$taken.Add($chosen)
+    }
+}
+
+# Canh bao (khong tu doi) khi cong web cua ban dang chay bi chuong trinh khac chiem.
+function Test-WebPortsFree {
+    $busy = Get-ForeignListenPorts
+    $ok = $true
+    foreach ($key in @("HTTP_PORT", "HTTPS_PORT")) {
+        $v = Get-EnvValue $key
+        if ($v -match '^\d+$' -and $busy.Contains([int]$v)) {
+            Warn "Cong $v ($key) dang bi chuong trinh khac chiem: container web se KHONG khoi dong duoc."
+            Warn "Tat chuong trinh do, hoac doi $key trong $FINE_HOME\.env (nho cap nhat CORS_ORIGINS cung cong)."
+            $ok = $false
+        }
+    }
+    return $ok
+}
+
+# Dia chi may nay: localhost, ten may va moi IPv4 LAN (bo loopback, link-local, dai 172.16-31 cua Docker/WSL).
+function Get-LocalAddresses {
+    $list = New-Object System.Collections.Generic.List[string]
+    $list.Add("localhost")
+    if ($env:COMPUTERNAME) { $list.Add($env:COMPUTERNAME) }
+    try {
+        $netIps = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+            Where-Object {
+                $_.IPAddress -notlike "127.*" -and
+                $_.IPAddress -notlike "169.254.*" -and
+                $_.IPAddress -notmatch "^172\.(1[6-9]|2[0-9]|3[0-1])\."
+            }
+        foreach ($nip in $netIps) {
+            if ($nip.IPAddress -and -not $list.Contains($nip.IPAddress)) { $list.Add($nip.IPAddress) }
+        }
+    } catch {}
+    return ,$list
+}
+
+# May co IP/ten moi chua nam trong SITE_ADDRESSES (doi mang, DHCP...): them vao va cap lai
+# chung chi server (giu CA nen may tram khong phai cai lai). Tra ve $true neu da cap lai.
+function Sync-SiteAddresses {
+    $current = New-Object System.Collections.Generic.List[string]
+    foreach ($a in ((Get-EnvValue "SITE_ADDRESSES") -split ",")) {
+        $a = $a.Trim()
+        if ($a -and -not $current.Contains($a)) { $current.Add($a) }
+    }
+    $added = @()
+    foreach ($a in (Get-LocalAddresses)) {
+        if (-not $current.Contains($a)) { $current.Add($a); $added += $a }
+    }
+    if ($added.Count -eq 0) { return $false }
+    Log "Phat hien dia chi moi: $($added -join ', '). Cap lai chung chi HTTPS..."
+    Set-EnvValue "SITE_ADDRESSES" ($current -join ",")
+    Set-EnvValue "CORS_ORIGINS" (Get-CorsOrigins)
+    New-SiteCerts | Out-Host
+    return $true
 }
 
 function Get-CorsOrigins {

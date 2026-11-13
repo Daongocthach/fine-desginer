@@ -88,6 +88,8 @@ if (-not $NoImages) {
 }
 
 # 1. Sao luu truoc khi nang cap
+# Backup co the phai bat postgres (tao mang Docker) bang script cu da cai: go trung dai mang truoc.
+Resolve-DockerSubnet
 Log "Backup truoc khi nang cap..."
 $backupScript = Join-Path $FINE_HOME "windows\backup.ps1"
 if (-not (Test-Path -LiteralPath $backupScript)) {
@@ -228,6 +230,7 @@ if ($ReplaceData) {
 }
 
 # 4. Khoi dong phien ban moi va kiem tra
+[void](Test-WebPortsFree)
 Log "Khoi dong phien ban moi..."
 Invoke-Dc up -d --remove-orphans
 

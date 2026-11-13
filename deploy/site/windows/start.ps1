@@ -10,8 +10,14 @@ if (-not (Test-Path -LiteralPath $envFile)) {
     Die "Khong tim thay ban cai tai $FINE_HOME. Vui long chay CAI-DAT.bat truoc."
 }
 
+[void](Test-WebPortsFree)
+$certsRenewed = Sync-SiteAddresses
 Log "Khoi dong FineDesign..."
 Invoke-Dc up -d
+if ($certsRenewed) {
+    # nginx chi doc chung chi luc khoi dong.
+    Invoke-Dc restart web | Out-Null
+}
 
 if (-not (Wait-Healthy "server" 240)) {
     Die "Server khong healthy. Xem: docker compose logs server"

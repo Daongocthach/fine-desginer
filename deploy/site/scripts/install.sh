@@ -41,21 +41,25 @@ load_images "$PACKAGE_DIR"
 install -m 600 "$FINE_HOME/.env.example" "$FINE_HOME/.env"
 env_set FINE_VERSION "$VERSION"
 
-ask() {
-  # ask <KEY> <câu hỏi>: lấy từ biến môi trường, nếu không có thì hỏi (Enter = giữ mặc định).
-  local key="$1" question="$2" current value
-  current="$(env_get "$key")"
-  value="${!key:-}"
-  if [ -z "$value" ] && [ -t 0 ]; then
-    read -r -p "$question [$current]: " value
-  fi
-  env_set "$key" "${value:-$current}"
+# Không hỏi: server chấp nhận mọi Origin và mọi PLC (*). Địa chỉ truy cập = mọi IP LAN + tên máy
+# + localhost (để đưa vào chứng chỉ HTTPS). Muốn cố định thì đặt sẵn biến môi trường trước khi chạy.
+local_addresses() {
+  local list="localhost" ip h
+  h="$(hostname -s 2>/dev/null || hostname)"
+  [ -n "$h" ] && list="$list,$h"
+  for ip in $(hostname -I 2>/dev/null); do
+    case "$ip" in
+      *:*|127.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*) ;;
+      *) list="$list,$ip" ;;
+    esac
+  done
+  printf '%s' "$list"
 }
-
-ask SITE_NAME "Tên nhà máy (không dấu, vd nha-may-1)"
-ask SITE_ADDRESSES "IP/tên máy người dùng truy cập, cách nhau dấu phẩy"
-ask MODBUS_ALLOWED_HOSTS "Dải IP PLC Modbus được phép (IP hoặc CIDR)"
-ask OPC_UA_ALLOWED_HOSTS "OPC UA server được phép (IP/tên máy)"
+env_set SITE_NAME "${SITE_NAME:-$(hostname -s 2>/dev/null || echo site)}"
+env_set SITE_ADDRESSES "${SITE_ADDRESSES:-$(local_addresses)}"
+env_set MODBUS_ALLOWED_HOSTS "${MODBUS_ALLOWED_HOSTS:-*}"
+env_set OPC_UA_ALLOWED_HOSTS "${OPC_UA_ALLOWED_HOSTS:-*}"
+log "Địa chỉ truy cập (chứng chỉ HTTPS): $(env_get SITE_ADDRESSES)"
 env_set CORS_ORIGINS "$(derive_cors_origins)"
 
 IMAGE="$(server_image)"

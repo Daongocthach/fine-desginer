@@ -111,64 +111,21 @@ Set-EnvValue "FINE_REGISTRY" $defaultReg
 # Tro ly AI: chay 9router trong container ai-router
 Enable-AiRouter
 
-# Tu dong tim cac dia chi IP LAN
-$ipList = New-Object System.Collections.Generic.List[string]
-$ipList.Add("localhost")
-if ($env:COMPUTERNAME) {
-    $ipList.Add($env:COMPUTERNAME)
-}
-try {
-    $netIps = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-        Where-Object {
-            $_.IPAddress -notlike "127.*" -and
-            $_.IPAddress -notlike "169.254.*" -and
-            $_.IPAddress -notmatch "^172\.(1[6-9]|2[0-9]|3[0-1])\."
-        }
-    foreach ($nip in $netIps) {
-        if ($nip.IPAddress -and -not $ipList.Contains($nip.IPAddress)) {
-            $ipList.Add($nip.IPAddress)
-        }
-    }
-} catch {}
-$defaultSiteAddresses = $ipList -join ","
-
-# Kiem tra xung dot cong 80 va 443
-$port80Busy = $false
-$port443Busy = $false
-try {
-    $conns = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue
-    if ($conns | Where-Object { $_.LocalPort -eq 80 }) { $port80Busy = $true }
-    if ($conns | Where-Object { $_.LocalPort -eq 443 }) { $port443Busy = $true }
-} catch {}
-
-if ($port80Busy) {
-    Warn "Cong 80 dang bi chiem boi tien trinh khac tren Windows. De xuat su dung HTTP_PORT=8080."
-    Set-EnvValue "HTTP_PORT" "8080"
-}
-if ($port443Busy) {
-    Warn "Cong 443 dang bi chiem boi tien trinh khac tren Windows. De xuat su dung HTTPS_PORT=8443."
-    Set-EnvValue "HTTPS_PORT" "8443"
-}
 # Dai cong Runtime rieng tung project: tu doi dai neu bi chiem (chua project nao duoc gan cong).
 Resolve-RuntimePortRange -Relocate
+# Cong web (mac dinh 18080/18443): tu chon cong trong neu bi chiem. Chay sau Runtime de khong trung dai.
+Resolve-WebPorts
+Log "Cong web: HTTP $(Get-EnvValue 'HTTP_PORT'), HTTPS $(Get-EnvValue 'HTTPS_PORT')"
 
-# Ham hoi cau hinh
-function Ask-Config {
-    param([string]$Key, [string]$Question, [string]$DefaultValue = "")
-    $envVal = [Environment]::GetEnvironmentVariable($Key)
-    if ($envVal) {
-        Set-EnvValue $Key $envVal
-        return
-    }
-    # Gia tri tu dong phat hien (vd IP LAN) uu tien hon gia tri mau trong .env.example (10.10.1.20...)
-    $current = $DefaultValue
-    if (-not $current) { $current = Get-EnvValue $Key }
-    $ans = Read-Host "$Question [$current]"
-    if (-not $ans) { $ans = $current }
-    Set-EnvValue $Key $ans
+# Dia chi truy cap: khong hoi. Lay het IP LAN + ten may + localhost de dua vao chung chi HTTPS
+# (server chap nhan moi Origin). May doi IP sau nay: MO-FINE-DESIGN.bat tu cap lai chung chi.
+$siteFromEnv = [Environment]::GetEnvironmentVariable("SITE_ADDRESSES")
+if ($siteFromEnv) {
+    Set-EnvValue "SITE_ADDRESSES" $siteFromEnv
+} else {
+    Set-EnvValue "SITE_ADDRESSES" ((Get-LocalAddresses) -join ",")
 }
-
-Ask-Config "SITE_ADDRESSES" "IP/ten may nguoi dung truy cap, cach nhau dau phay" $defaultSiteAddresses
+Log "Dia chi truy cap (chung chi HTTPS): $(Get-EnvValue 'SITE_ADDRESSES')"
 # Khong hoi: mac dinh cho phep moi PLC (*). Gioi han sau trong .env neu can,
 # hoac dat san bien moi truong SITE_NAME / MODBUS_ALLOWED_HOSTS / OPC_UA_ALLOWED_HOSTS truoc khi cai.
 foreach ($pair in @(@("SITE_NAME", "may-windows"), @("MODBUS_ALLOWED_HOSTS", "*"), @("OPC_UA_ALLOWED_HOSTS", "*"))) {
@@ -314,11 +271,14 @@ if (-not (Wait-Healthy "web" 60)) {
 $caCrt = Join-Path $FINE_HOME "certs\ca.crt"
 if (Test-Path -LiteralPath $caCrt) {
     Log "Cai dat chung chi CA vao Cert:\CurrentUser\Root..."
+    Log "Windows se hien hop thoai 'Security Warning': bam YES de trinh duyet tin chung chi FineDesign."
     try {
-        Import-Certificate -FilePath $caCrt -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
+        Import-Certificate -FilePath $caCrt -CertStoreLocation Cert:\CurrentUser\Root -ErrorAction Stop | Out-Null
         Log "Da cai chung chi CA vao Trusted Root Certification Authorities."
     } catch {
-        Warn "Khong the tu dong import chung chi CA: $_"
+        Warn "Chua cai duoc chung chi CA (co the da bam No): $($_.Exception.Message)"
+        Warn "Trinh duyet se bao 'Not secure'. Cai tay: bam dup $caCrt > Install Certificate >"
+        Warn "  Current User > Place all certificates in: Trusted Root Certification Authorities > Finish > Yes."
     }
 }
 

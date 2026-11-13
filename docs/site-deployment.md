@@ -15,7 +15,7 @@ deploy/site/scripts/package.sh  ──USB──▶  scripts/install.sh | upgrade
 
 | Service    | Image                         | Vai trò                                                      | Cổng ra mạng |
 | ---------- | ----------------------------- | ------------------------------------------------------------ | ------------ |
-| `web`      | `fine-design/web:<ver>`     | nginx: SPA, HTTPS, proxy `/api` (kể cả WebSocket), `/uploads`, `/runtime*`, cổng runtime riêng | 80 → 443, 9001–9050 (HTTP thuần) |
+| `web`      | `fine-design/web:<ver>`     | nginx: SPA, HTTPS, proxy `/api` (kể cả WebSocket), `/uploads`, `/runtime*`, cổng runtime riêng | 18080 → 18443 (`HTTP_PORT`/`HTTPS_PORT`), 9001–9050 (HTTP thuần) |
 | `server`   | `fine-design/server:<ver>`  | API NestJS; tự chạy `prisma migrate deploy` khi khởi động; chứa runtime template | không        |
 | `postgres` | `postgres:17-alpine`          | Database                                                     | không        |
 
@@ -34,7 +34,7 @@ Source: [deploy/site](../deploy/site).
 - `certs/ca.crt` / `ca.key`: CA nội bộ của site, hạn 10 năm. Cài `ca.crt` vào mục **Trusted Root Certification Authorities** trên các máy trạm, khi đó trình duyệt không còn cảnh báo.
 - `certs/server.crt` / `server.key`: chứng chỉ cho các IP/tên máy trong `SITE_ADDRESSES`, hạn 825 ngày. Gia hạn hoặc đổi IP bằng `scripts/update-addresses.sh`. CA được giữ nguyên nên máy trạm không phải cài lại.
 
-`CORS_ORIGINS` được sinh từ `SITE_ADDRESSES` + `HTTPS_PORT`. Người dùng phải truy cập đúng một trong các địa chỉ đó; địa chỉ khác sẽ bị từ chối đăng nhập (kiểm tra Origin chống CSRF).
+Server chấp nhận mọi Origin (`CORS_ORIGINS` chỉ còn dùng để mở trình duyệt/shortcut). `SITE_ADDRESSES` được tự lấy lúc cài (mọi IP LAN + tên máy + `localhost`) và chỉ dùng cho chứng chỉ HTTPS. Trên Windows, `MO-FINE-DESIGN.bat` tự thêm IP mới và cấp lại chứng chỉ khi máy đổi IP (CA giữ nguyên).
 
 ## Đóng gói (văn phòng)
 
@@ -77,14 +77,14 @@ Script sẽ:
 
 1. Kiểm tra checksum.
 2. Nạp images và tạo `/opt/fine-design` (đổi bằng biến `FINE_HOME`).
-3. Hỏi tên nhà máy, IP/tên máy truy cập và PLC được phép kết nối.
+3. Không hỏi gì: tên nhà máy = tên máy, địa chỉ truy cập = mọi IP LAN + tên máy + `localhost`, PLC được phép = `*`.
 4. Sinh secrets riêng cho site (mật khẩu DB, JWT, khóa mã hóa) cùng chứng chỉ HTTPS.
 5. Tạo tài khoản quản trị đầu tiên.
 6. Khởi động hệ thống và chờ các service healthy.
 
 Các biến khác trong `.env` (có giá trị mặc định): `ALLOW_REGISTRATION` (tự đăng ký tài khoản designer, mặc định `false`), `MONITORING_ENABLED` (báo động và lưu lịch sử biến khi dự án chạy, mặc định `true`), `HISTORY_RETENTION_DAYS` / `ALARM_RETENTION_DAYS` / `AUDIT_RETENTION_DAYS` (90 / 365 / 365 ngày), `JWT_EXPIRES_IN`, `REFRESH_TOKEN_TTL_DAYS`, `BACKUP_DIR`, `BACKUP_KEEP`, `AI_*`.
 
-Để cài không tương tác, đặt sẵn biến môi trường `SITE_NAME`, `SITE_ADDRESSES`, `MODBUS_ALLOWED_HOSTS`, `OPC_UA_ALLOWED_HOSTS`, `FINE_ADMIN_USERNAME`, `FINE_ADMIN_PASSWORD`.
+Muốn cố định giá trị khác, đặt sẵn biến môi trường `SITE_NAME`, `SITE_ADDRESSES`, `MODBUS_ALLOWED_HOSTS`, `OPC_UA_ALLOWED_HOSTS`, `FINE_ADMIN_USERNAME`, `FINE_ADMIN_PASSWORD`.
 
 Không chạy `prisma db seed` tại site: seed tạo dữ liệu demo với mật khẩu cố định. Tài khoản đầu tiên được tạo bằng `server/bootstrap-admin.cjs`, và script này chỉ tạo khi chưa có ADMIN nào.
 
@@ -127,7 +127,7 @@ Kết quả trong `deploy/site/out/`:
    - Chờ Docker Desktop báo "Engine running", sau đó bấm đúp lại `CAI-DAT.bat`.
 4. Script sẽ tự động:
    - Nạp các Docker images offline.
-   - Phát hiện các IP mạng LAN của máy và cổng khả dụng (nếu cổng 80/443 bận sẽ gợi ý chuyển sang 8080/8443).
+   - Phát hiện các IP mạng LAN của máy và cổng khả dụng. Cổng web mặc định 18080 (HTTP) / 18443 (HTTPS) để tránh 80/443 hay bị IIS, Skype... chiếm; nếu vẫn bận, installer tự chọn cổng trống kế tiếp. Truy cập: `https://<IP>:18443`. Bản đã cài trước đó giữ nguyên cổng cũ khi nâng cấp.
    - Nạp dữ liệu dev từ `import/`: khôi phục database, volume `uploads`, volume `storage` và áp dụng key mã hóa/JWT tương ứng (bỏ qua bước tạo admin vì đã có sẵn tài khoản từ dev).
    - Khởi động các container (`postgres`, `server`, `web`).
    - Cài đặt chứng chỉ `ca.crt` vào Trusted Root Certification Authorities của Windows (`Cert:\CurrentUser\Root`).

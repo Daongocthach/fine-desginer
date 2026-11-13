@@ -97,12 +97,12 @@ services:
     environment:
       TZ: ${TZ:-Asia/Ho_Chi_Minh}
       # Cổng HTTPS người dùng thấy, để chuyển hướng http → https đúng cổng.
-      FINE_PUBLIC_HTTPS_PORT: ${HTTPS_PORT:-443}
+      FINE_PUBLIC_HTTPS_PORT: ${HTTPS_PORT:-18443}
       RUNTIME_PORT_FIRST: ${RUNTIME_PORT_FIRST:-9001}
       RUNTIME_PORT_LAST: ${RUNTIME_PORT_LAST:-9050}
     ports:
-      - "${FINE_BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-80}:80"
-      - "${FINE_BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+      - "${FINE_BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-18080}:80"
+      - "${FINE_BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-18443}:443"
       - "${FINE_BIND_ADDRESS:-0.0.0.0}:${RUNTIME_PORT_FIRST:-9001}-${RUNTIME_PORT_LAST:-9050}:${RUNTIME_PORT_FIRST:-9001}-${RUNTIME_PORT_LAST:-9050}"
     volumes:
       - ./certs/server.crt:/etc/nginx/certs/server.crt:ro

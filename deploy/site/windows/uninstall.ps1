@@ -54,8 +54,24 @@ if ($hasDocker -and (Test-Path -LiteralPath (Join-Path $FINE_HOME "docker-compos
     if ($LASTEXITCODE -ne 0) { Warn "docker compose down bao loi - tiep tuc xoa phan con lai." }
 }
 if ($hasDocker) {
+    # compose down co the hong (thieu .env, thu muc cai da bi xoa tu lan go truoc...).
+    # Xoa thang moi container/network mang nhan project, khong phu thuoc file compose.
+    $label = "label=com.docker.compose.project=$COMPOSE_PROJECT"
+    $left = @(& docker ps -aq --filter $label | Where-Object { $_ })
+    if ($left.Count -gt 0) {
+        Log "Dung va xoa $($left.Count) container FineDesign con lai..."
+        & docker rm -f @left | Out-Null
+    }
+    $nets = @(& docker network ls -q --filter $label | Where-Object { $_ })
+    foreach ($n in $nets) { & cmd.exe /c "docker network rm $n >nul 2>&1" }
     foreach ($v in @("postgres_data", "uploads", "storage", "opcua_pki", "ai_router_data")) {
         & cmd.exe /c "docker volume rm ${COMPOSE_PROJECT}_$v >nul 2>&1"
+    }
+    $still = @(& docker ps -aq --filter $label | Where-Object { $_ })
+    if ($still.Count -gt 0) {
+        Warn "Van con $($still.Count) container FineDesign. Xem: docker ps -a --filter $label"
+    } else {
+        Log "Da xoa het container FineDesign."
     }
 }
 
@@ -92,6 +108,29 @@ foreach ($s in @("FineDesign.url")) {
 # 6. Thu muc cai dat: xoa sau khi script va file .bat da thoat (file dang chay bi khoa)
 Set-Location $env:TEMP
 Log "Da go FineDesign."
+# 7. Tat Docker Desktop neu khong con container nao khac dang chay (khong go Docker Desktop).
+if ($hasDocker) {
+    $others = @(& docker ps -q 2>$null | Where-Object { $_ })
+    if ($others.Count -gt 0) {
+        Warn "Docker con $($others.Count) container cua phan mem khac dang chay - giu Docker Desktop chay."
+    } else {
+        Log "Tat Docker Desktop..."
+        & cmd.exe /c "docker desktop stop >nul 2>&1"
+        if ($LASTEXITCODE -ne 0) {
+            # Docker Desktop ban cu chua co lenh 'docker desktop stop'.
+            foreach ($p in @("Docker Desktop", "com.docker.backend", "com.docker.build", "com.docker.proxy")) {
+                Get-Process -Name $p -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            }
+            & cmd.exe /c "wsl --terminate docker-desktop >nul 2>&1"
+        }
+        Start-Sleep -Seconds 3
+        if (Get-Process -Name "Docker Desktop" -ErrorAction SilentlyContinue) {
+            Warn "Chua tat duoc Docker Desktop. Tat tay: chuot phai icon Docker o khay he thong > Quit Docker Desktop."
+        } else {
+            Log "Da tat Docker Desktop (van con cai tren may; go han trong Settings > Apps neu muon)."
+        }
+    }
+}
 if (Test-Path -LiteralPath $FINE_HOME) {
     Write-Host "Thu muc $FINE_HOME se duoc xoa sau khi dong cua so nay."
     Read-Host "Bam Enter de dong" | Out-Null
