@@ -1,3 +1,4 @@
+import { isModelAvailable } from '../utils/agent-model.utils'
 import {
   useEffect,
   useRef,
@@ -171,7 +172,9 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
     settingsQuery.data?.defaultSkills ?? [],
   )
   const legacyModel = typeof state.screen?.config?.agentModel === 'string' ? state.screen.config.agentModel : ''
-  const model = preferences ? preferences.model : legacyModel
+  const savedModel = preferences ? preferences.model : legacyModel
+  // A saved model the gateway no longer offers would fail every request: fall back to automatic.
+  const model = isModelAvailable(savedModel, settingsQuery.data?.models) ? savedModel : ''
   const usageQuery = useAgentUsage(screenId, Boolean(settingsQuery.data?.connected))
   /** The model requests use: the chosen one, or the server default when automatic. */
   const activeModel = model || settingsQuery.data?.defaultModel || ''
