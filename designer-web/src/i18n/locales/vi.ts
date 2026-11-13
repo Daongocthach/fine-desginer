@@ -6215,6 +6215,7 @@ export const vi = {
       saved: 'Đã lưu sự kiện',
       saveError: 'Không lưu được sự kiện',
       unsaved: 'Có thay đổi chưa lưu',
+      savedOnLeave: 'Đã tự lưu sự kiện của màn hình',
       screenTitle: 'Sự kiện màn hình',
       screenHint: 'Chạy khi mở/đóng màn hình hoặc theo chu kỳ. Chọn một widget để sửa sự kiện của widget.',
     },

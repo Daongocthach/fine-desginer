@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Save } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
@@ -19,7 +19,8 @@ const WRITABLE_ACCESS = new Set(['WRITE', 'READ_WRITE'])
 
 /**
  * Events of a screen (SCREEN_OPEN, SCREEN_CLOSE, TIMER). Edits are a draft
- * saved together, so a chain is never stored half reordered.
+ * saved together, so a chain is never stored half reordered. Leaving the panel
+ * with unsaved edits saves them, like the rest of the designer autosaves.
  */
 export function EventHandlersPanel({
   projectId,
@@ -97,8 +98,8 @@ function HandlersDraft({
   const writableTags = tags.filter((tag) => WRITABLE_ACCESS.has((tag.access ?? '').toUpperCase()))
   const scripts = (codeQuery.data ?? []).filter((item) => item.kind === 'SCRIPT')
 
-  async function submit() {
-    const handlers: EventHandlerInput[] = draft
+  const toInputs = (actions: WidgetAction[]): EventHandlerInput[] =>
+    actions
       .filter((action) => action.event && (action.action || action.type))
       .map((action) => ({
         ...(action.id && /^[0-9a-f-]{36}$/i.test(action.id) ? { id: action.id } : {}),
@@ -108,11 +109,37 @@ function HandlersDraft({
         config: action.config ?? {},
         sortOrder: action.sortOrder,
       }))
+
+  // Unsaved edits when the panel goes away (a widget gets selected, another screen opens).
+  const pendingRef = useRef<WidgetAction[] | null>(null)
+  const saveOnLeave = useRef<(actions: WidgetAction[]) => void>(() => undefined)
+  useEffect(() => {
+    saveOnLeave.current = (actions) => {
+      save.mutate(
+        { screenId, handlers: toInputs(actions) },
+        {
+          onSuccess: () => toast.success(t('scripts.handlers.savedOnLeave')),
+          onError: (error) => toast.error(getErrorMessage(error, t('scripts.handlers.saveError'))),
+        },
+      )
+    }
+  })
+  useEffect(
+    () => () => {
+      if (pendingRef.current && canEdit) saveOnLeave.current(pendingRef.current)
+    },
+    [canEdit],
+  )
+
+  async function submit() {
+    const pending = pendingRef.current
+    pendingRef.current = null
     try {
-      await save.mutateAsync({ screenId, handlers })
+      await save.mutateAsync({ screenId, handlers: toInputs(draft) })
       toast.success(t('scripts.handlers.saved'))
     } catch {
       /* Shown below */
+      pendingRef.current = pendingRef.current ?? pending
     }
   }
 
@@ -124,6 +151,7 @@ function HandlersDraft({
         onChange={(next) => {
           setDraft(next)
           setDirty(true)
+          pendingRef.current = next
         }}
         disabled={!canEdit || save.isPending}
         pages={pages}

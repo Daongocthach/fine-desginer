@@ -6232,6 +6232,7 @@ export const en: TranslationResource = {
       saved: 'Events saved',
       saveError: 'Events could not be saved',
       unsaved: 'Unsaved changes',
+      savedOnLeave: 'Screen events saved automatically',
       screenTitle: 'Screen events',
       screenHint: 'Run when the screen opens or closes, or on an interval. Select a widget to edit its own events.',
     },

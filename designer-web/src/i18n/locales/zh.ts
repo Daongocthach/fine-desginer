@@ -6142,6 +6142,7 @@ export const zh: TranslationResource = {
       saved: '事件已保存',
       saveError: '无法保存事件',
       unsaved: '有未保存的更改',
+      savedOnLeave: '画面事件已自动保存',
       screenTitle: '画面事件',
       screenHint: '在画面打开/关闭时或按周期运行。选择组件可编辑组件自己的事件。',
     },
