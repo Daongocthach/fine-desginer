@@ -130,6 +130,8 @@ function handleShortcut(event: KeyboardEvent, handlers: KeyboardShortcutHandlers
   if ((modifier && (event.key === '\\' || event.code === 'Backslash')) || (modifier && event.shiftKey && key === 'b'))
     return run(handlers.onToggleRightSidebar)
   if (event.key === 'Escape') {
+    // Escape closes an open dialog or menu first; the selection behind it stays.
+    if (document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"]')) return
     handlers.onClearSelection?.()
     return
   }

@@ -306,7 +306,10 @@ export function useCanvasWidgetPointer({
       return
     }
     // Right-clicking inside the selection keeps it, so the menu acts on all selected widgets.
-    if (!selectedIds.includes(widgetId)) {
+    // So does a locked widget (usually the background) under a selection: a click that just
+    // misses the selected widgets must not swap them for the locked one.
+    const keepSelection = selectedIds.includes(widgetId) || Boolean(widget?.locked && selectedIds.length)
+    if (!keepSelection) {
       actions.select([widgetId])
       onWidgetSelect?.(widgetId)
     }

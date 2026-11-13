@@ -34,3 +34,27 @@ describe('useKeyboardShortcuts copy', () => {
     expect(onCopy).not.toHaveBeenCalled()
   })
 })
+
+describe('useKeyboardShortcuts escape', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  const pressEscape = () =>
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+
+  it('clears the selection', () => {
+    const onClearSelection = vi.fn()
+    renderHook(() => useKeyboardShortcuts({ onClearSelection }))
+    pressEscape()
+    expect(onClearSelection).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the selection while a dialog is open, which Escape closes instead', () => {
+    const onClearSelection = vi.fn()
+    renderHook(() => useKeyboardShortcuts({ onClearSelection }))
+    document.body.innerHTML = '<div role="dialog" data-state="open"></div>'
+    pressEscape()
+    expect(onClearSelection).not.toHaveBeenCalled()
+  })
+})
