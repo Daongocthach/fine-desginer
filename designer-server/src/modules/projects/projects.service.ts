@@ -21,7 +21,10 @@ import {
   ProjectTagSearchQueryDto,
 } from './dto/project-tag-list.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
-import { ProjectImagesService } from './project-images.service';
+import {
+  isProjectFaviconUrl,
+  ProjectImagesService,
+} from './project-images.service';
 import { STARTER_GLOSSARY } from './project-starter-glossary';
 import { TAG_LIST_ORDER, tagListWhere } from './tag-list-query';
 
@@ -138,6 +141,14 @@ export class ProjectsService {
   }
 
   async update(id: string, dto: UpdateProjectDto, user: AuthUser) {
+    const runtimeFaviconUrl =
+      dto.runtimeFaviconUrl === undefined
+        ? undefined
+        : this.normalizeOptional(dto.runtimeFaviconUrl);
+    if (runtimeFaviconUrl && !isProjectFaviconUrl(id, runtimeFaviconUrl))
+      throw new BadRequestException(
+        'The favicon must be uploaded to this project first',
+      );
     try {
       const previousStatus = dto.status
         ? (
@@ -178,6 +189,7 @@ export class ProjectsService {
               dto.screenBackground === undefined
                 ? undefined
                 : this.normalizeOptional(dto.screenBackground),
+            runtimeFaviconUrl,
           },
         });
         if (dto.screenWidth !== undefined || dto.screenHeight !== undefined) {
@@ -241,6 +253,12 @@ export class ProjectsService {
 
     await this.projectImages.remove(project.thumbnailUrl, id);
     return this.findOne(id, user);
+  }
+
+  /** Stores a runtime favicon; the project uses it once saved with PATCH. */
+  async uploadFavicon(id: string, image: Express.Multer.File | undefined) {
+    if (!image) throw new BadRequestException('Image file is required');
+    return { url: await this.projectImages.saveFavicon(id, image.buffer) };
   }
 
   /**

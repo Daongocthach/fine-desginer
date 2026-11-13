@@ -41,6 +41,13 @@ export function uploadProjectThumbnail(id: string, image: File) {
   return api.post<Project>(`/projects/${id}/thumbnail`, body)
 }
 
+/** Stores a runtime favicon; it applies once saved as the project's runtimeFaviconUrl. */
+export function uploadProjectFavicon(id: string, image: File) {
+  const body = new FormData()
+  body.append('image', image)
+  return api.post<{ url: string }>(`/projects/${id}/favicon`, body)
+}
+
 export function deleteProject(id: string) {
   return api.delete<Project>(`/projects/${id}`)
 }

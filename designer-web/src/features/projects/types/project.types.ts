@@ -33,6 +33,8 @@ export interface Project {
   screenTheme?: ProjectScreenTheme
   /** Background of screens without their own colour; null: the theme's default. */
   screenBackground?: string | null
+  /** Uploaded favicon of the runtime; null: the FinePro logo. */
+  runtimeFaviconUrl?: string | null
   createdAt: string
   updatedAt: string
   tagsCount: number
@@ -95,6 +97,8 @@ export interface ProjectPayload {
   screenTheme?: ProjectScreenTheme
   /** Empty clears it. */
   screenBackground?: string
+  /** URL from uploadProjectFavicon; empty: the FinePro logo. */
+  runtimeFaviconUrl?: string
 }
 
 export interface ProjectMemberUser {

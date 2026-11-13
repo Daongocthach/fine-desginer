@@ -27,6 +27,8 @@ export interface ReleaseSnapshotV2 {
     /** Project screen theme and background (absent in releases published before them). */
     screenTheme?: string;
     screenBackground?: string | null;
+    /** Uploaded runtime favicon; absent/null: the FinePro logo of the Runtime template. */
+    runtimeFaviconUrl?: string | null;
     defaultScreenId: string;
   };
   screens: Array<{
@@ -191,6 +193,7 @@ export async function buildReleaseSnapshot(
       screenHeight: project.screenHeight,
       screenTheme: project.screenTheme,
       screenBackground: project.screenBackground,
+      runtimeFaviconUrl: project.runtimeFaviconUrl,
       defaultScreenId: startup.id,
     },
     screens: project.screens.map((screen) => ({

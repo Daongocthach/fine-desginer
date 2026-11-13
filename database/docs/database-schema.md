@@ -211,6 +211,7 @@ Dự án, owner, trạng thái, kích thước màn hình, active release và ru
 | `screenHeight`         | `screen_height`           | `Int`           | `@default(1080) @map("screen_height")`                                                                                                   |
 | `screenTheme`          | `screen_theme`            | `String`        | `@default("light") @map("screen_theme") @db.VarChar(10)` — `light`/`dark`; màn hình không tự chọn theme thì theo giá trị này (từ 049)      |
 | `screenBackground`     | `screen_background`       | `String?`       | `@map("screen_background") @db.VarChar(100)` — màu nền mọi màn hình không có màu riêng; null: màu mặc định của theme (từ 049)            |
+| `runtimeFaviconUrl`    | `runtime_favicon_url`     | `String?`       | `@map("runtime_favicon_url") @db.VarChar(2048)` — favicon của runtime (PNG đã upload); null: logo FinePro của Runtime template (từ 057) |
 | `activePublicationId`  | `active_publication_id`   | `String?`       | `@map("active_publication_id") @db.Uuid`                                                                                                 |
 | `startupScriptId`      | `startup_script_id`       | `String?`       | `@map("startup_script_id") @db.Uuid`; FK `project_code_assets.id`, `ON DELETE SET NULL`. Script khởi động server chạy khi dự án khởi động |
 | `startupFunction`      | `startup_function`        | `String?`       | `@map("startup_function") @db.VarChar(100)`; hàm export của script khởi động                                                          |

@@ -14,15 +14,26 @@ import { lucideIconChunks } from './vite.lucide-chunks'
  * - `base: './'`: chunks load relative to each other; the server makes the
  *   entry's references absolute for the release (`/runtime-releases/<project>/<release>/`).
  * - `runtime-build.json`: name, version and build id recorded in each release manifest.
+ * - `favicon.png`: the FinePro logo; the server swaps the icon link for the
+ *   project's own favicon when it has one (release-builder.service.ts).
  */
 const outDir = path.resolve(__dirname, 'dist-runtime')
+const faviconFile = path.resolve(__dirname, 'public/favicon.png')
 const packageJson = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as { version: string }
 
 function runtimeTemplate(): Plugin {
   return {
     name: 'fine-runtime-template',
     apply: 'build',
+    // Added after Vite's asset handling so the fixed `./favicon.png` is kept as is.
+    transformIndexHtml: {
+      order: 'post',
+      handler: () => [
+        { tag: 'link', attrs: { rel: 'icon', type: 'image/png', href: './favicon.png' }, injectTo: 'head' },
+      ],
+    },
     generateBundle(_options, bundle) {
+      this.emitFile({ type: 'asset', fileName: 'favicon.png', source: readFileSync(faviconFile) })
       const files = Object.keys(bundle).sort()
       const buildId = createHash('sha256').update(files.join('\n')).digest('hex').slice(0, 12)
       this.emitFile({

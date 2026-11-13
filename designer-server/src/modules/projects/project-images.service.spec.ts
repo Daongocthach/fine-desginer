@@ -4,7 +4,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sharp } from '../../common/utils/sharp';
-import { ProjectImagesService } from './project-images.service';
+import {
+  isProjectFaviconUrl,
+  ProjectImagesService,
+} from './project-images.service';
 
 describe('ProjectImagesService', () => {
   let uploadDirectory: string;
@@ -20,6 +23,33 @@ describe('ProjectImagesService', () => {
 
   afterEach(async () => {
     await rm(uploadDirectory, { recursive: true, force: true });
+  });
+
+  it('fits a favicon into a transparent 256x256 PNG', async () => {
+    const input = await sharp({
+      create: { width: 64, height: 32, channels: 3, background: '#2563eb' },
+    })
+      .jpeg()
+      .toBuffer();
+
+    const url = await service.saveFavicon(
+      '10000000-0000-4000-8000-000000000001',
+      input,
+    );
+    const metadata = await sharp(
+      await readFile(join(uploadDirectory, url.replace('/uploads/', ''))),
+    ).metadata();
+
+    expect(
+      isProjectFaviconUrl('10000000-0000-4000-8000-000000000001', url),
+    ).toBe(true);
+    expect(isProjectFaviconUrl('other', url)).toBe(false);
+    expect(metadata).toMatchObject({
+      format: 'png',
+      width: 256,
+      height: 256,
+      hasAlpha: true,
+    });
   });
 
   it('converts a valid image to a managed WebP file', async () => {

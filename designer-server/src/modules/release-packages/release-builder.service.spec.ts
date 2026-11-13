@@ -262,6 +262,37 @@ describe('ReleaseBuilderService', () => {
     ).toThrow(/meta tag/);
   });
 
+  it('points the favicon at the project upload copied into the release', () => {
+    const faviconUrl = `/uploads/projects/${projectId}/favicon-${assetId}.png`;
+    const base = `/runtime-releases/${projectId}/${releaseId}/`;
+    const withDefault = TEMPLATE_HTML.replace(
+      '</head>',
+      '<link rel="icon" type="image/png" href="./favicon.png"></head>',
+    );
+    const custom = renderRuntimeIndex(withDefault, {
+      base,
+      projectId,
+      releaseId,
+      faviconUrl,
+    });
+    expect(custom).toContain(
+      `<link rel="icon" type="image/png" href="${base}media/projects/${projectId}/favicon-${assetId}.png" />`,
+    );
+    expect(custom).not.toContain('favicon.png"');
+    expect(
+      renderRuntimeIndex(withDefault, { base, projectId, releaseId }),
+    ).toContain(`href="${base}favicon.png"`);
+    // Older templates without an icon link get one.
+    expect(
+      renderRuntimeIndex(TEMPLATE_HTML, {
+        base,
+        projectId,
+        releaseId,
+        faviconUrl,
+      }),
+    ).toContain(`<link rel="icon" type="image/png" href="${base}media/`);
+  });
+
   it('keeps server paths out of error messages', () => {
     expect(storage.sanitize(`ENOENT: ${join(root, 'uploads', 'x.webp')}`)).toBe(
       'ENOENT: <uploads>/x.webp',

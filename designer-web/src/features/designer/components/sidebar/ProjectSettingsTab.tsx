@@ -18,6 +18,7 @@ import type { Project } from '@/features/projects/types'
 import { toProjectSettingsPayload, toProjectSettingsValues } from '@/features/projects/utils'
 import { getErrorMessage } from '@/services/api'
 import { ProjectResolutionTable } from './ProjectResolutionTable'
+import { ProjectRuntimeFaviconSection } from './ProjectRuntimeFaviconSection'
 import { ProjectScreenAppearanceSection } from './ProjectScreenAppearanceSection'
 
 export interface ProjectSettingsTabProps {
@@ -144,6 +145,7 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
           </section>
 
           <ProjectScreenAppearanceSection control={control} />
+          <ProjectRuntimeFaviconSection projectId={project.id} control={control} />
         </fieldset>
 
         {canSave && (

@@ -129,6 +129,29 @@ export class ProjectsController {
   ) {
     return this.service.updateThumbnail(id, image, user);
   }
+  /** Uploads a runtime favicon (saved on the project by PATCH runtimeFaviconUrl). */
+  @Post(':id/favicon')
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['image'],
+      properties: { image: { type: 'string', format: 'binary' } },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('image', {
+      storage: memoryStorage(),
+      limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+    }),
+  )
+  uploadFavicon(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() image: Express.Multer.File | undefined,
+  ) {
+    return this.service.uploadFavicon(id, image);
+  }
   @Delete(':id') @ProjectAccess(ProjectPermission.ADMIN, 'project') remove(
     @Param('id', ParseUUIDPipe) id: string,
   ) {

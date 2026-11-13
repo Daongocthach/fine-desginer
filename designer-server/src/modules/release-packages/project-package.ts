@@ -29,6 +29,7 @@ interface SnapshotShape {
     screenHeight?: number;
     screenTheme?: string;
     screenBackground?: string | null;
+    runtimeFaviconUrl?: string | null;
     defaultScreenId?: string;
   };
   screens?: Array<{
@@ -101,7 +102,7 @@ function collectUploadUrls(value: unknown, into: Set<string>, depth = 0) {
 
 /**
  * `/uploads/...` URLs the runtime of a release may load: asset files of the
- * release plus any upload path written in screens and widgets. Code assets
+ * release, the runtime favicon plus any upload path written in screens and widgets. Code assets
  * are not scanned (their source is not rewritten).
  */
 export function releaseMediaUrls(snapshotValue: unknown): string[] {
@@ -111,6 +112,7 @@ export function releaseMediaUrls(snapshotValue: unknown): string[] {
       (url) => typeof url === 'string',
     ),
   );
+  collectUploadUrls(snapshot.project?.runtimeFaviconUrl, urls);
   collectUploadUrls(snapshot.screens, urls);
   collectUploadUrls(snapshot.documents, urls);
   collectUploadUrls(snapshot.widgetsByScreen, urls);

@@ -11,13 +11,14 @@ export function toProjectSettingsValues(project: Project): ProjectSettingsFormVa
     screenHeight: project.screenHeight || DEFAULT_PROJECT_SCREEN_SIZE.height,
     screenTheme: project.screenTheme === 'dark' ? 'dark' : 'light',
     screenBackground: project.screenBackground || '',
+    runtimeFaviconUrl: project.runtimeFaviconUrl || '',
   }
 }
 
 /** An empty description or background is sent as such, so clearing it works like in the project dialog. */
 export function toProjectSettingsPayload(values: ProjectSettingsValues): Partial<ProjectPayload> {
-  const { name, description, screenWidth, screenHeight, screenTheme, screenBackground } = values
-  return { name, description, screenWidth, screenHeight, screenTheme, screenBackground }
+  const { name, description, screenWidth, screenHeight, screenTheme, screenBackground, runtimeFaviconUrl } = values
+  return { name, description, screenWidth, screenHeight, screenTheme, screenBackground, runtimeFaviconUrl }
 }
 
 /** Form values for editing `project`, or a new project with the preset thumbnail at `presetIndex`. */

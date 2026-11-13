@@ -68,10 +68,37 @@ export function releaseBaseUrl(projectId: string, releaseId: string) {
 const TEMPLATE_INFO_FILE = 'runtime-build.json';
 const MAX_TEMPLATE_FILES = 5000;
 
-/** Sets the runtime meta tags and makes `./` references of the entry absolute. */
+const ICON_LINK_RE = /<link\s+rel="icon"[^>]*>/;
+
+/** `dist/` path of an upload copied into a release (`/uploads/x` -> `media/x`). */
+export function releaseMediaPath(url: string) {
+  return `media/${url.slice('/uploads/'.length)}`;
+}
+
+/**
+ * Points the favicon of the entry at `href` (relative to the release). Without
+ * an icon link in the template (older builds) one is added to the head.
+ */
+function setFavicon(html: string, href: string) {
+  const type = href.endsWith('.svg') ? 'image/svg+xml' : 'image/png';
+  const link = `<link rel="icon" type="${type}" href="./${href}" />`;
+  if (ICON_LINK_RE.test(html)) return html.replace(ICON_LINK_RE, link);
+  return html.replace('</head>', `    ${link}\n  </head>`);
+}
+
+/**
+ * Sets the runtime meta tags and the project's favicon (the template's
+ * FinePro logo when it has none), then makes `./` references of the entry absolute.
+ */
 export function renderRuntimeIndex(
   html: string,
-  values: { base: string; projectId: string; releaseId: string },
+  values: {
+    base: string;
+    projectId: string;
+    releaseId: string;
+    /** `/uploads/...` favicon copied into the release's `dist/media/`. */
+    faviconUrl?: string | null;
+  },
 ): string {
   const setMeta = (source: string, name: string, value: string) => {
     const pattern = new RegExp(
@@ -84,6 +111,8 @@ export function renderRuntimeIndex(
   let output = setMeta(html, 'fine-runtime-base', values.base);
   output = setMeta(output, 'fine-runtime-project', values.projectId);
   output = setMeta(output, 'fine-runtime-release', values.releaseId);
+  if (values.faviconUrl)
+    output = setFavicon(output, releaseMediaPath(values.faviconUrl));
   return output.replace(/(\s(?:src|href)=")\.\//g, `$1${values.base}`);
 }
 
@@ -159,6 +188,12 @@ export class ReleaseBuilderService {
       const base = releaseBaseUrl(projectId, releaseId);
 
       // dist/: the Runtime template with the release's entry, config and media.
+      const snapshot = (publication.snapshot ?? {}) as {
+        assets?: Record<string, string>;
+        project?: { runtimeFaviconUrl?: string | null };
+      };
+      const mediaUrls = releaseMediaUrls(snapshot);
+      const faviconUrl = snapshot.project?.runtimeFaviconUrl;
       for (const file of await this.templateFiles()) {
         const content = await readFile(
           join(this.storage.templateDir, ...file.split('/')),
@@ -170,19 +205,19 @@ export class ReleaseBuilderService {
               base,
               projectId,
               releaseId,
+              faviconUrl:
+                faviconUrl && mediaUrls.includes(faviconUrl)
+                  ? faviconUrl
+                  : null,
             }),
           );
         else await add(`dist/${file}`, content);
       }
-      const snapshot = (publication.snapshot ?? {}) as {
-        assets?: Record<string, string>;
-      };
-      const mediaUrls = releaseMediaUrls(snapshot);
       const mediaContent = new Map<string, Buffer>();
       for (const url of mediaUrls) {
         const content = await this.readUpload(url);
         mediaContent.set(url, content);
-        await add(`dist/media/${url.slice('/uploads/'.length)}`, content);
+        await add(`dist/${releaseMediaPath(url)}`, content);
       }
       const runtimeConfig: RuntimeReleaseConfig = {
         projectId,

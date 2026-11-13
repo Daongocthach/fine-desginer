@@ -26,6 +26,7 @@ export {
   publishProject,
   setRuntimePort,
   updateProject,
+  uploadProjectFavicon,
   uploadProjectThumbnail,
 } from './project.service'
 export { cancelProjectImport, commitProjectImport, inspectProjectImport } from './project-import.service'

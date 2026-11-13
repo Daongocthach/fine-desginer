@@ -28,6 +28,7 @@ describe('projectSettingsSchema', () => {
       screenHeight: 1080,
       screenTheme: 'light',
       screenBackground: '',
+      runtimeFaviconUrl: '',
     }
     expect(projectSettingsSchema.safeParse(base).success).toBe(true)
     expect(projectSettingsSchema.safeParse({ ...base, screenWidth: 319 }).success).toBe(false)
@@ -36,7 +37,14 @@ describe('projectSettingsSchema', () => {
   })
 
   it('accepts only the light and dark screen modes', () => {
-    const base = { name: 'Line', description: '', screenWidth: 1920, screenHeight: 1080, screenBackground: '' }
+    const base = {
+      name: 'Line',
+      description: '',
+      screenWidth: 1920,
+      screenHeight: 1080,
+      screenBackground: '',
+      runtimeFaviconUrl: '',
+    }
     expect(projectSettingsSchema.safeParse({ ...base, screenTheme: 'dark' }).success).toBe(true)
     expect(projectSettingsSchema.safeParse({ ...base, screenTheme: 'blue' }).success).toBe(false)
   })

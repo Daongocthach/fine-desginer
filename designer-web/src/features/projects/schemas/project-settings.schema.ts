@@ -11,6 +11,8 @@ export const projectSettingsSchema = z.object({
   screenTheme: z.enum(['light', 'dark']),
   /** Empty: the theme's default background. */
   screenBackground: optionalText(100),
+  /** Uploaded runtime favicon; empty: the FinePro logo. */
+  runtimeFaviconUrl: z.string().max(2048),
 })
 
 export type ProjectSettingsFormValues = z.input<typeof projectSettingsSchema>

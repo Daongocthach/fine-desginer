@@ -55,6 +55,8 @@ export const PROJECT_PRESET_THUMB_PREFIX = '/images/project-presets/'
 /** Thumbnails uploaded by users; enforced again by the server. */
 export const PROJECT_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 export const PROJECT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
+/** Runtime favicon uploads (the server makes a 256x256 PNG). */
+export const PROJECT_FAVICON_TYPES = [...PROJECT_IMAGE_TYPES, 'image/svg+xml'] as const
 
 // Limits of CreateProjectDto on the server.
 export const PROJECT_NAME_MAX_LENGTH = 150
