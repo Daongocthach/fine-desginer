@@ -22,7 +22,7 @@ pnpm start:dev
 
 Compose dùng PostgreSQL 17, cổng 5432. Giá trị tag live nằm trong bộ nhớ của server (một instance, đọc lại sau khi khởi động lại); giá trị biến nội bộ nằm trong bảng `internal_variable_values`. Seed demo là bước riêng `pnpm prisma:seed`; có ghi lại tài khoản/dữ liệu mẫu, không phải bước nâng cấp database có dữ liệu.
 
-Demo từ `prisma/seed.ts`: `admin` / `Admin@123`, `engineer` / `Engineer@123`, `operator` / `Operator@123`. Chỉ dùng dữ liệu này trong local/demo.
+Demo từ `prisma/seed.ts`: `admin` / `1234`, `engineer` / `1234`, `operator` / `Operator@123`. Chỉ dùng dữ liệu này trong local/demo.
 
 API mặc định `http://localhost:3000/api`. `/api/health` là liveness đơn giản, không chứng minh PostgreSQL hay OPC UA hoạt động. `/api/health/ready` là readiness: trả 503 nếu PostgreSQL không trả lời trong 2 giây. `/api/health/ai` báo trạng thái AI gateway. Swagger `/api/docs` chỉ được đăng ký ngoài production.
 

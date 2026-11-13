@@ -5,8 +5,8 @@ const prisma = new PrismaClient();
 async function main() {
   const [adminPasswordHash, engineerPasswordHash, operatorPasswordHash] =
     await Promise.all([
-      bcrypt.hash('Admin@123', 12),
-      bcrypt.hash('Engineer@123', 12),
+      bcrypt.hash('1234', 12),
+      bcrypt.hash('1234', 12),
       bcrypt.hash('Operator@123', 12),
     ]);
   const admin = await prisma.user.upsert({
