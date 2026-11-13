@@ -39,7 +39,7 @@ import { ScreenListSection } from './ScreenListSection'
 import { ScreenGroupTree, type ScreenTreeContext } from './ScreenGroupTree'
 import { ScreenGroupNameDialog } from './ScreenGroupNameDialog'
 import { ScreenGroupHeaderActions } from './ScreenGroupHeaderActions'
-import { ScreenRowActions } from './ScreenRowActions'
+import { ScreenRowActions, ScreenRowMenuItems } from './ScreenRowActions'
 import { ScreenDeleteDialogs } from './ScreenDeleteDialogs'
 import { cn } from '@/utils/cn'
 
@@ -58,10 +58,7 @@ export interface ProjectScreensTabProps {
 /** Preserves scroll position across screen navigations in the left sidebar. */
 const screensTabScroll = new Map<string, number>()
 
-type GroupDialogState =
-  | { mode: 'create'; parentId: string | null }
-  | { mode: 'rename'; group: ScreenGroup }
-  | null
+type GroupDialogState = { mode: 'create'; parentId: string | null } | { mode: 'rename'; group: ScreenGroup } | null
 
 export function ProjectScreensTab({
   projectId,
@@ -250,23 +247,30 @@ export function ProjectScreensTab({
   }
 
   const toggleGroupCollapsed = (group: ScreenGroup) =>
-    updateGroup.mutate({ groupId: group.id, collapsed: !group.collapsed }, {
-      onError: (error) => toast.error(getErrorMessage(error, t('designer.screensTab.groupFailed'))),
-    })
+    updateGroup.mutate(
+      { groupId: group.id, collapsed: !group.collapsed },
+      {
+        onError: (error) => toast.error(getErrorMessage(error, t('designer.screensTab.groupFailed'))),
+      },
+    )
 
+  const rowActionProps = (screen: Screen) => ({
+    onEdit: () => onOpenEditModal(screen),
+    onDuplicate: () => duplicate(screen),
+    duplicatePending: duplicateScreen.isPending,
+    onDelete: () => setScreenToDelete(screen),
+    deleteDisabled: screens.length <= 1 || deleteScreen.isPending,
+  })
   const renderActions = (screen: Screen, buttonClassName?: string) =>
     canEdit && (
       <ScreenRowActions
         screen={screen}
         buttonClassName={buttonClassName}
-        onEdit={() => onOpenEditModal(screen)}
-        onDuplicate={() => duplicate(screen)}
-        duplicatePending={duplicateScreen.isPending}
-        onDelete={() => setScreenToDelete(screen)}
-        deleteDisabled={screens.length <= 1 || deleteScreen.isPending}
+        {...rowActionProps(screen)}
         deleteTooltip={screens.length <= 1 ? t('designer.screensTab.lastScreen') : t('designer.screensTab.delete')}
       />
     )
+  const renderMenuItems = (screen: Screen) => <ScreenRowMenuItems {...rowActionProps(screen)} />
 
   /** One screen as it appears in a list; `bucket` is the group it sits in (null: ungrouped). */
   const renderScreen = (screen: Screen, bucket: string | null) => {
@@ -281,6 +285,7 @@ export function ProjectScreensTab({
         dragHandlers={dnd.dragProps(key)}
         dropHandlers={dnd.dropProps(key, { groupId: bucket, beforeScreenId: screen.id })}
         renderActions={renderActions}
+        renderMenuItems={renderMenuItems}
         onSelect={handleSelectScreen}
         onPrefetch={handlePrefetch}
         activeRef={(el) => {

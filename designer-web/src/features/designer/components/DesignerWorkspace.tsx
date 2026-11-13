@@ -36,7 +36,7 @@ import {
 import { SYMBOL_PALETTE_TYPE, type DesignerPaletteItem } from '../constants/palette.constants'
 import { instantiateLinkedSymbol, stripSymbolLinks } from '../utils/linked-symbol.utils'
 import { useDeleteProjectSymbol, useProjectSymbols } from '../hooks/useProjectSymbols'
-import { SIDEBAR_WIDTH_LIMITS, useDesignerPreferences } from '../stores/designer-preferences.store'
+import { SIDEBAR_WIDTH_LIMITS, isWideSidebarTab, useDesignerPreferences } from '../stores/designer-preferences.store'
 import { buildLayoutTemplate } from '../utils/layout-templates.utils'
 import {
   instantiateSymbol,
@@ -86,6 +86,7 @@ import { DesignerSimulatorProvider } from './DesignerSimulatorProvider'
 import { SaveSymbolDialog } from './SaveSymbolDialog'
 import { ShortcutsDialog } from './ShortcutsDialog'
 import { SidebarResizer } from './SidebarResizer'
+import { formatShortcut } from '../utils/shortcut.utils'
 import { ProjectTemplatesTab } from './sidebar/ProjectTemplatesTab'
 import { TagArrayDialog } from './TagArrayDialog'
 import { TemplateBindingDialog, type TemplateBindingRequest } from './TemplateBindingDialog'
@@ -207,7 +208,12 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const gridColor = useDesignerPreferences((prefs) => prefs.gridColor)
   const leftSidebarOpen = useDesignerPreferences((prefs) => prefs.leftSidebarOpen)
   const rightSidebarOpen = useDesignerPreferences((prefs) => prefs.rightSidebarOpen)
-  const leftPanelWidth = useDesignerPreferences((prefs) => prefs.leftPanelWidth)
+  // Data-heavy tabs (tags, database, code…) remember their own, wider panel width.
+  const leftWidthKey = useDesignerPreferences((prefs) =>
+    isWideSidebarTab(prefs.leftSidebarTab) ? 'leftWidePanelWidth' : 'leftPanelWidth',
+  )
+  const leftWidthLimits = SIDEBAR_WIDTH_LIMITS[leftWidthKey === 'leftWidePanelWidth' ? 'leftWide' : 'left']
+  const leftPanelWidth = useDesignerPreferences((prefs) => prefs[leftWidthKey])
   const rightSidebarWidth = useDesignerPreferences((prefs) => prefs.rightSidebarWidth)
   const setPreference = useDesignerPreferences((prefs) => prefs.setPreference)
   const setShowGrid = useCallback((value: boolean) => setPreference('showGrid', value), [setPreference])
@@ -804,10 +810,10 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             <SidebarResizer
               side="left"
               width={leftPanelWidth}
-              min={SIDEBAR_WIDTH_LIMITS.left.min}
-              max={SIDEBAR_WIDTH_LIMITS.left.max}
+              min={leftWidthLimits.min}
+              max={leftWidthLimits.max}
               label={t('designer.tools.resizeLeftSidebar')}
-              onResize={(width) => setPreference('leftPanelWidth', width)}
+              onResize={(width) => setPreference(leftWidthKey, width)}
             />
           )}
           {!leftSidebarOpen && !phoneLayout && (
@@ -845,7 +851,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
           />
 
           {!rightSidebarOpen && !phoneLayout && (
-            <SimpleTooltip content={t('designerHeader.toggleRightOpen')}>
+            <SimpleTooltip content={`${t('designerHeader.toggleRightOpen')} (${formatShortcut(['mod', '\\'])})`}>
               <Button
                 type="button"
                 variant="ghost"

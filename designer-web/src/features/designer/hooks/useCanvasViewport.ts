@@ -67,6 +67,38 @@ export function useCanvasViewport({
     zoomAnchorRef.current = null
   }, [canvasRef, scrollportRef, stageRef, zoom])
 
+  // Opening, closing or resizing a side panel resizes the scrollport, and the stage is centred in
+  // content as wide as the scrollport: scroll back by what the canvas moved, so it stays where it was.
+  useEffect(() => {
+    const scrollport = scrollportRef.current
+    const canvas = canvasRef.current
+    if (!screenId || !scrollport || !canvas || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      const rect = canvas.getBoundingClientRect()
+      return { left: rect.left, top: rect.top, scrollLeft: scrollport.scrollLeft, scrollTop: scrollport.scrollTop }
+    }
+    let last = measure()
+    const remember = () => {
+      last = measure()
+    }
+    const observer = new ResizeObserver(() => {
+      const now = measure()
+      // A scroll made since `last` (its event may still be pending) already moved the canvas by as much.
+      scrollport.scrollLeft += now.left - (last.left - (now.scrollLeft - last.scrollLeft))
+      scrollport.scrollTop += now.top - (last.top - (now.scrollTop - last.scrollTop))
+      remember()
+    })
+    observer.observe(scrollport)
+    scrollport.addEventListener('scroll', remember, { passive: true })
+    // Zoom and screen changes move the canvas too; settle after their own centering frames.
+    const frame = window.requestAnimationFrame(() => window.requestAnimationFrame(remember))
+    return () => {
+      window.cancelAnimationFrame(frame)
+      observer.disconnect()
+      scrollport.removeEventListener('scroll', remember)
+    }
+  }, [canvasRef, screenId, scrollportRef, zoom])
+
   const centerCanvas = useCallback(() => {
     const scrollport = scrollportRef.current
     const canvas = canvasRef.current

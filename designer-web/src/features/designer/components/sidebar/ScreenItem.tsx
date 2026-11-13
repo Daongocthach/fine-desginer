@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { House, LayoutTemplate } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/common/components/ui/context-menu'
 import type { Screen } from '@/features/screens/types'
 import type { ScreenDragHandlers } from '../../hooks/useScreenDragDrop'
 import { cn } from '@/utils/cn'
@@ -16,6 +17,8 @@ export interface ScreenItemProps {
   dragHandlers?: ScreenDragHandlers
   dropHandlers?: ScreenDragHandlers
   renderActions: (screen: Screen, className?: string) => ReactNode
+  /** Right-click menu items of the row (edit access only). */
+  renderMenuItems?: (screen: Screen) => ReactNode
   onSelect: (screenId: string) => void
   onPrefetch: (screenId: string) => void
   activeRef?: (element: HTMLElement | null) => void
@@ -30,6 +33,7 @@ export function ScreenItem({
   dragHandlers,
   dropHandlers,
   renderActions,
+  renderMenuItems,
   onSelect,
   onPrefetch,
   activeRef,
@@ -37,7 +41,7 @@ export function ScreenItem({
   const { t } = useTranslation()
   const ref = active ? activeRef : undefined
 
-  return (
+  const row = (
     <div
       ref={ref}
       {...dragHandlers}
@@ -66,6 +70,13 @@ export function ScreenItem({
         {canEdit && renderActions(screen, 'shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
       </ScreenPreviewPopover>
     </div>
+  )
+  if (!canEdit || !renderMenuItems) return row
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
+      <ContextMenuContent className="w-44 text-xs">{renderMenuItems(screen)}</ContextMenuContent>
+    </ContextMenu>
   )
 }
 

@@ -9,12 +9,15 @@ export interface ProjectNavBarProps {
   onSelect: (id: ProjectNavItemId) => void
 }
 
-/** Project destinations wrap onto additional rows when the header is narrow. */
+/** Project destinations on one row: below the `2xl` width only the open one keeps its label, the rest are icons with a tooltip. */
 export function ProjectNavBar({ isItemActive, onSelect }: ProjectNavBarProps) {
   const { t } = useTranslation()
 
   return (
-    <nav className="flex min-w-0 flex-1 flex-wrap items-end gap-1" aria-label={t('designer.sidebar.projectTabsAria')}>
+    <nav
+      className="flex min-w-0 flex-1 items-end gap-1 overflow-x-auto [scrollbar-width:none]"
+      aria-label={t('designer.sidebar.projectTabsAria')}
+    >
       {PROJECT_NAV_ITEMS.map((item) => {
         const active = isItemActive(item.id)
         const Icon = item.icon
@@ -24,6 +27,7 @@ export function ProjectNavBar({ isItemActive, onSelect }: ProjectNavBarProps) {
               pressed={active}
               // Re-selecting the open item is meaningful too (the workspace decides), so both states call onSelect.
               onPressedChange={() => onSelect(item.id)}
+              aria-label={t(item.menuLabelKey)}
               className={cn(
                 'relative shrink-0 gap-2 rounded-b-none px-3 text-muted-foreground transition-colors duration-150 hover:bg-accent/70 hover:text-foreground',
                 "after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:content-[''] after:transition-colors",
@@ -31,7 +35,7 @@ export function ProjectNavBar({ isItemActive, onSelect }: ProjectNavBarProps) {
               )}
             >
               <Icon size={16} aria-hidden="true" />
-              <span className="text-xs font-medium">{t(item.menuLabelKey)}</span>
+              <span className={cn('text-xs font-medium', !active && 'max-2xl:hidden')}>{t(item.menuLabelKey)}</span>
             </Toggle>
           </SimpleTooltip>
         )

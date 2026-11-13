@@ -58,6 +58,8 @@ import { otherOnlineUsers } from '../utils/presence-client.utils'
 import { SUPPORTED_LANGUAGES } from '@/i18n/config'
 import { cn } from '@/utils/cn'
 import { useSimulatorStatus } from '../hooks/useSimulatorValues'
+import { DesignerHeaderActions } from './DesignerHeaderActions'
+import { openScreenPreview } from '../utils/screen-preview.utils'
 
 /** Collaborator avatars shown in the header stack before the +N chip. */
 const MAX_STACKED_COLLABORATORS = 3
@@ -231,9 +233,9 @@ export function DesignerHeader({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
+                size="sm"
                 className={cn(
-                  'relative shrink-0 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-0',
+                  'relative h-9 min-w-9 shrink-0 gap-1.5 rounded-full px-2.5 transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-0',
                   saveFailed
                     ? 'border border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/10 hover:text-destructive'
                     : isAutosaving
@@ -249,6 +251,7 @@ export function DesignerHeader({
                 ) : (
                   <Cloud size={18} strokeWidth={2} />
                 )}
+                <span className="text-xs font-medium max-xl:hidden">{saveStatusLabel}</span>
               </Button>
             </DropdownMenuTrigger>
           </SimpleTooltip>
@@ -274,7 +277,10 @@ export function DesignerHeader({
               </DropdownMenuItem>
             )}
             {publishedAt && projectId && (
-              <DropdownMenuItem asChild className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs cursor-pointer">
+              <DropdownMenuItem
+                asChild
+                className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs cursor-pointer"
+              >
                 {runtimePort != null ? (
                   <a
                     href={runtimePublicUrl({ id: projectId, runtimePort })}
@@ -300,6 +306,19 @@ export function DesignerHeader({
             )}
           </DropdownMenuContent>
         </DropdownMenu>
+
+        <DesignerHeaderActions
+          screenId={screenId}
+          projectId={projectId}
+          publishedAt={publishedAt}
+          runtimePort={runtimePort}
+          projectStatus={projectStatus}
+          canPublish={canPublish}
+          publishPending={publishPending}
+          publishDisabled={publishDisabled}
+          onPublish={onPublish}
+          onBeforePreview={onBeforePreview}
+        />
 
         {/* Divider */}
         <Separator orientation="vertical" className="h-4 max-md:hidden" />
@@ -500,17 +519,7 @@ export function DesignerHeader({
 
             <DropdownMenuItem
               disabled={!screenId}
-              onClick={() => {
-                if (!screenId) return
-                // Open the tab inside the click so the browser does not block it; its address is set after the save.
-                const previewTab = window.open('about:blank', '_blank')
-                // Preview shows the saved design, so pending edits are saved first.
-                void Promise.resolve(onBeforePreview?.()).finally(() => {
-                  const url = new URL(paths.preview(screenId), window.location.origin).toString()
-                  if (previewTab) previewTab.location.href = url
-                  else window.open(url, '_blank')
-                })
-              }}
+              onClick={() => screenId && openScreenPreview(screenId, onBeforePreview)}
               className="flex items-center gap-2 px-2.5 py-2 text-xs cursor-pointer"
             >
               <Eye size={14} />

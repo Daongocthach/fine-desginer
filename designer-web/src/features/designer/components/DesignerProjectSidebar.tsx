@@ -32,6 +32,7 @@ import { DatabaseConnectionsSidebarPanel } from '@/features/database-connections
 import { RestApiSidebarPanel } from '@/features/rest-api/components/RestApiSidebarPanel'
 import { ProjectDataTab } from './sidebar/ProjectDataTab'
 import { TagWatchPanel } from './sidebar/TagWatchPanel'
+import { SidebarScreensSection } from './sidebar/SidebarScreensSection'
 import { ProjectCodeTab } from './sidebar/ProjectCodeTab'
 import { ProjectAlarmsTab } from './sidebar/ProjectAlarmsTab'
 import { ProjectLanguagesTab } from './sidebar/ProjectLanguagesTab'
@@ -40,6 +41,16 @@ import { ProjectSettingsTab } from './sidebar/ProjectSettingsTab'
 import type { ProjectSidebarTab } from '../types/designer.types'
 
 export type { ProjectSidebarTab }
+
+/** Tabs where live tag values help; elsewhere the watch list would only take room. */
+const TAG_WATCH_TABS: readonly ProjectSidebarTab[] = [
+  'widgets',
+  'components',
+  'screens',
+  'communication',
+  'tags',
+  'data',
+]
 
 /** Project dialogs the header navigation can open; `id` makes each click a new request. */
 export interface ProjectDialogRequest {
@@ -202,6 +213,20 @@ export function DesignerProjectSidebar({
     setModalOpen(true)
   }
 
+  const screensPanel = (
+    <ProjectScreensTab
+      projectId={projectId}
+      currentScreenId={screenId}
+      screens={screens}
+      onRefresh={async () => {
+        await screensQuery.refetch()
+      }}
+      onOpenCreateModal={handleOpenCreateModal}
+      onOpenEditModal={handleOpenEditModal}
+      canEdit={Boolean(project && project.accessPermission !== 'VIEW')}
+    />
+  )
+
   return (
     <aside
       className={cn(
@@ -229,21 +254,19 @@ export function DesignerProjectSidebar({
           </div>
           {tab !== 'agent' &&
             (tab === 'widgets' || tab === 'components' ? (
-              designerPanel
+              <div className="flex h-full min-h-0 flex-col">
+                {/* Phones switch screens from their own tab of the bottom bar. */}
+                <div className="contents max-md:hidden">
+                  <SidebarScreensSection currentScreenName={screens.find((screen) => screen.id === screenId)?.name}>
+                    {screensPanel}
+                  </SidebarScreensSection>
+                </div>
+                <div className="min-h-0 flex-1">{designerPanel}</div>
+              </div>
             ) : tab === 'templates' ? (
               templatesPanel
             ) : tab === 'screens' ? (
-              <ProjectScreensTab
-                projectId={projectId}
-                currentScreenId={screenId}
-                screens={screens}
-                onRefresh={async () => {
-                  await screensQuery.refetch()
-                }}
-                onOpenCreateModal={handleOpenCreateModal}
-                onOpenEditModal={handleOpenEditModal}
-                canEdit={Boolean(project && project.accessPermission !== 'VIEW')}
-              />
+              screensPanel
             ) : tab === 'communication' ? (
               <ProjectCommunicationTab projectId={projectId} />
             ) : tab === 'database' ? (
@@ -284,9 +307,11 @@ export function DesignerProjectSidebar({
             ) : null)}
         </div>
         {/* Its fixed height would fill most of the phone bottom sheet. */}
-        <div className="contents max-md:hidden">
-          <TagWatchPanel key={projectId} projectId={projectId} />
-        </div>
+        {TAG_WATCH_TABS.includes(tab) && (
+          <div className="contents max-md:hidden">
+            <TagWatchPanel key={projectId} projectId={projectId} />
+          </div>
+        )}
       </div>
 
       {/* Screen Edit/Create Modal */}
