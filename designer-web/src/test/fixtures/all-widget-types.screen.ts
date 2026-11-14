@@ -47,21 +47,6 @@ const ENTRIES: readonly FixtureEntry[] = [
     height: 260,
     config: { background: 'transparent', borderColor: '#94a3b8', borderWidth: 1, radius: 8 },
   },
-  {
-    key: 'POPUP',
-    type: 'POPUP',
-    width: 600,
-    height: 400,
-    config: {
-      title: 'Popup',
-      background: '#ffffff',
-      borderColor: '#dbe3ef',
-      borderWidth: 1,
-      radius: 8,
-      backdropColor: 'rgba(15, 23, 42, 0.55)',
-      closeOnBackdrop: true,
-    },
-  },
   // Basic
   {
     key: 'TEXT',
@@ -160,13 +145,6 @@ const ENTRIES: readonly FixtureEntry[] = [
     width: 170,
     height: 48,
     config: { text: 'Overview' },
-  },
-  {
-    key: 'POPUP_BUTTON',
-    type: 'POPUP_BUTTON',
-    width: 170,
-    height: 48,
-    config: { text: 'Open Popup', variant: 'primary' },
   },
   { key: 'SWITCH', type: 'SWITCH', width: 130, height: 48, config: { label: 'Enable', value: false } },
   {
@@ -339,7 +317,7 @@ export const ALL_WIDGET_TYPES_WIDGETS: readonly DesignerWidget[] = ENTRIES.map((
   height: entry.height,
   rotation: 0,
   zIndex: index,
-  visible: entry.type !== 'POPUP',
+  visible: true,
   config: entry.config,
   bindings: [],
   actions: [],

@@ -33,6 +33,7 @@ import {
   projectDocument,
   projectedWidgetConfig,
 } from './document-projection';
+import { documentScreenTargetIssues } from './document-screen-targets';
 import { documentScriptIssues } from './document-script-issues';
 export { projectedActions } from './document-projection';
 
@@ -245,46 +246,14 @@ export class DocumentsService {
             severity: 'error',
           });
     }
-    const screenTargets = references.screenIds.filter(isUuid);
-    if (screenTargets.length) {
-      const screens = await db.screen.findMany({
-        where: { id: { in: screenTargets } },
-        select: { id: true, projectId: true },
-      });
-      const byId = new Map(screens.map((screen) => [screen.id, screen]));
-      // A popup of the master (frame) screen is a popup widget of another screen of the project.
-      const unknown = screenTargets.filter((id) => !byId.has(id));
-      const framePopups = unknown.length
-        ? new Set(
-            (
-              await db.widget.findMany({
-                where: {
-                  id: { in: unknown },
-                  type: 'POPUP',
-                  screen: { projectId },
-                },
-                select: { id: true },
-              })
-            ).map((widget) => widget.id),
-          )
-        : new Set<string>();
-      for (const id of screenTargets) {
-        const screen = byId.get(id);
-        if (!screen && framePopups.has(id)) continue;
-        if (!screen)
-          issues.push({
-            path: 'actions',
-            message: `Target screen ${id} does not exist`,
-            severity: options.forRelease ? 'error' : 'warning',
-          });
-        else if (screen.projectId !== projectId)
-          issues.push({
-            path: 'actions',
-            message: `Target screen ${id} belongs to another project`,
-            severity: 'error',
-          });
-      }
-    }
+    issues.push(
+      ...(await documentScreenTargetIssues(
+        db,
+        projectId,
+        document,
+        options.forRelease === true,
+      )),
+    );
     for (const node of Object.values(document.nodes)) {
       for (const problem of textTemplateProblems(node.props?.textTemplate))
         issues.push({

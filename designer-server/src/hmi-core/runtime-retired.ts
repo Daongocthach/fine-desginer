@@ -1,3 +1,10 @@
+/** Widget types removed outright; migrate popup containers before upgrading. */
+export const REMOVED_WIDGET_TYPES: readonly string[] = ['POPUP', 'POPUP_BUTTON'];
+
+export function isRemovedWidgetType(type: string): boolean {
+  return REMOVED_WIDGET_TYPES.includes(type.trim().toUpperCase());
+}
+
 /** Historical runtime-auth actions are inert, including their legacy aliases. */
 export function isRetiredRuntimeAction(value: unknown): boolean {
   return (

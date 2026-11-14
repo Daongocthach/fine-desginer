@@ -23,7 +23,6 @@ export const CONTAINER_TYPES = new Set([
   'PANEL',
   'FRAME',
   'CONTAINER',
-  'POPUP',
   'REPEATER',
 ]);
 const TRANSFORM_KEYS = [

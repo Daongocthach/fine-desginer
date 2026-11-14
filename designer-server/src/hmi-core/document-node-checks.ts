@@ -33,8 +33,8 @@ export const UNIVERSAL_BINDING_TARGETS = ['visible', 'disabled'] as const;
 export function checkNodeKind(
   node: DocNode,
   path: string,
-  parentId: NodeId | undefined,
-  rootId: NodeId,
+  _parentId: NodeId | undefined,
+  _rootId: NodeId,
   issues: Issue[],
 ) {
   if (node.type === 'container') {
@@ -47,18 +47,11 @@ export function checkNodeKind(
       });
     if (
       node.variant !== undefined &&
-      node.variant !== 'frame' &&
-      node.variant !== 'popup'
+      node.variant !== 'frame'
     )
       issues.push({
         path: `${path}.variant`,
-        message: 'variant must be frame or popup',
-        severity: 'error',
-      });
-    if (node.variant === 'popup' && parentId !== rootId)
-      issues.push({
-        path,
-        message: 'Popups must be direct children of the screen',
+        message: 'variant must be frame',
         severity: 'error',
       });
     for (const [key, value] of Object.entries(node.style ?? {})) {

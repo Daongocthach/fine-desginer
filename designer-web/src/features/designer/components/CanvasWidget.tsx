@@ -90,14 +90,12 @@ function CanvasWidgetComponent({
   showResizeHandles = true,
 }: CanvasWidgetProps) {
   const { t } = useTranslation()
-  const popupWidget = widget.type.toUpperCase() === 'POPUP'
   const resizeRules = widgetResizeRules(widget)
   const isContainerWidget =
     widget.type.toUpperCase() === 'GROUP' ||
     widget.type.toUpperCase() === 'FRAME' ||
     widget.type.toUpperCase() === 'PANEL' ||
-    widget.type.toUpperCase() === 'CONTAINER' ||
-    widget.type.toUpperCase() === 'POPUP'
+    widget.type.toUpperCase() === 'CONTAINER'
   const isFocused = Boolean(focused || focusedContainer)
   const wrapperRef = useRef<HTMLDivElement>(null)
   const rotationRef = useRef<{
@@ -193,7 +191,7 @@ function CanvasWidgetComponent({
         top: widget.y,
         width: widget.width,
         height: widget.height,
-        transform: `rotate(${popupWidget ? 0 : widget.rotation}deg)`,
+        transform: `rotate(${widget.rotation}deg)`,
         zIndex,
         cursor: handActive ? 'inherit' : widget.locked ? 'not-allowed' : isFocused || selected ? 'move' : 'default',
         contentVisibility: cull && !selected ? 'auto' : undefined,
@@ -471,7 +469,7 @@ function CanvasWidgetComponent({
             }}
           />
         ))}
-      {selected && showResizeHandles && !handActive && !widget.locked && !popupWidget && onRotateCommit && (
+      {selected && showResizeHandles && !handActive && !widget.locked && onRotateCommit && (
         <Button
           variant="ghost"
           type="button"

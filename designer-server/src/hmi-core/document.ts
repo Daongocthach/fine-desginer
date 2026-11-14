@@ -392,8 +392,7 @@ export function collectReferences(
         screens.add(action.target);
       if (
         action.type === 'openPopup' &&
-        isUuid(action.target) &&
-        !nodes[action.target]
+        isUuid(action.target)
       )
         screens.add(action.target);
     }

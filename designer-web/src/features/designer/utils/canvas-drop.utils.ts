@@ -1,7 +1,7 @@
 import i18n from '@/i18n/config'
 import { useThemeStore } from '@/providers/theme'
 import type { DesignerWidget } from '@/features/widgets/types'
-import { clampToOwner, isContainerType } from './canvas-gesture.utils'
+import { isContainerType } from './canvas-gesture.utils'
 import { snapValue } from './precision.utils'
 
 export interface WidgetDropPayload {
@@ -61,13 +61,13 @@ export function placePaletteWidget(
   centerY: number,
   { screen, widgets, snapToGrid, gridSize }: PalettePlacementContext,
 ): Rect & { parent: DesignerWidget | undefined } {
-  let width = payload.defaultSize?.width ?? 120
-  let height = payload.defaultSize?.height ?? 80
+  const width = payload.defaultSize?.width ?? 120
+  const height = payload.defaultSize?.height ?? 80
   const rawX = Math.max(0, Math.min(screen.width - width, centerX - width / 2))
   const rawY = Math.max(0, Math.min(screen.height - height, centerY - height / 2))
 
-  let x = snapValue(rawX, snapToGrid, gridSize)
-  let y = snapValue(rawY, snapToGrid, gridSize)
+  const x = snapValue(rawX, snapToGrid, gridSize)
+  const y = snapValue(rawY, snapToGrid, gridSize)
   const cx = x + width / 2
   const cy = y + height / 2
   const parent = [...widgets]
@@ -81,14 +81,6 @@ export function placePaletteWidget(
           y + height <= widget.y + widget.height) ||
           (cx >= widget.x && cx <= widget.x + widget.width && cy >= widget.y && cy <= widget.y + widget.height)),
     )
-  if (payload.type.toUpperCase() === 'POPUP') {
-    const owner = parent ?? { x: 0, y: 0, width: screen.width, height: screen.height }
-    const clamped = clampToOwner({ x, y, width, height }, owner)
-    x = clamped.x
-    y = clamped.y
-    width = clamped.width
-    height = clamped.height
-  }
   return { x, y, width, height, parent }
 }
 

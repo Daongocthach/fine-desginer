@@ -4,7 +4,7 @@ export function renderWidgets(doc: ScreenDocument) {
   const parents = buildParentIndex(doc.nodes);
   return Object.values(doc.nodes).filter(n => n.id !== doc.rootId).map(n => ({
     id:n.id, name:n.name, type:String(n.meta?.legacyType ?? '').toUpperCase(),
-    visible:n.visible !== false && n.variant !== 'popup',
+    visible:n.visible !== false,
     config:projectedWidgetConfig(n,createResolver([])),
     position:{...absolutePosition(doc.nodes,n.id,parents),
       width:n.size.width.mode === 'fixed' ? n.size.width.value : 1,

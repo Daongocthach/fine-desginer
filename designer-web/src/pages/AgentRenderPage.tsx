@@ -55,7 +55,7 @@ export default function AgentRenderPage() {
           widgets={widgets}
           width={input.width}
           height={input.height}
-          popupStack={[]}
+
           onClosePopup={closePopup}
         />
       </div>

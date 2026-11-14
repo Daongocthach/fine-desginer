@@ -2,7 +2,15 @@ export type ScreenType = 'PAGE' | 'POPUP'
 
 export type ScreenStatus = 'ACTIVE' | 'WARNING' | 'OFFLINE'
 
+export interface PopupScreenConfig {
+  title?: string
+  closeOnBackdrop?: boolean
+  backdropColor?: string
+  position?: 'center' | { x: number; y: number }
+}
+
 export interface ScreenConfig {
+  popup?: PopupScreenConfig
   theme?: 'light' | 'dark'
   folder?: string
   status?: ScreenStatus

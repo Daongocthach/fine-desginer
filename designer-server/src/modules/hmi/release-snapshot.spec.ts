@@ -54,6 +54,43 @@ function input(tags: unknown[]) {
 }
 
 describe('buildReleaseSnapshot session variables', () => {
+  it('includes the tags written through a Screen POPUP faceplate', async () => {
+    const { tx, args } = input([]);
+    const popupId = '20000000-0000-4000-8000-000000000002';
+    const templateTag = '30000000-0000-4000-8000-000000000001';
+    const instanceTag = '30000000-0000-4000-8000-000000000002';
+    args.input.project.screens.push({
+      ...args.input.startup,
+      id: popupId,
+      type: 'POPUP',
+      isStartup: false,
+    });
+    tx.widget.findMany.mockResolvedValue([
+      {
+        id: '40000000-0000-4000-8000-000000000001',
+        screenId,
+        type: 'BUTTON',
+        actions: [
+          {
+            event: 'CLICK',
+            action: 'OPEN_POPUP',
+            target: popupId,
+            config: { tagMap: { [templateTag]: instanceTag } },
+          },
+        ],
+      },
+      {
+        id: '40000000-0000-4000-8000-000000000002',
+        screenId: popupId,
+        type: 'NUMERIC_INPUT',
+        bindings: [
+          { property: 'value', bindingType: 'TWO_WAY', tagId: templateTag },
+        ],
+      },
+    ] as never);
+    const { snapshot } = await buildReleaseSnapshot(args.tx, args.input);
+    expect(snapshot.writableTagIds).toContain(instanceTag);
+  });
   it('lists the session variables of the project', async () => {
     const { tx, args } = input([
       {

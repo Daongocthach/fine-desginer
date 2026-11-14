@@ -25,7 +25,6 @@ export const WIDGET_CONFIG_KEYS: Record<string, WidgetConfigCatalog> = {
 };
 WIDGET_CONFIG_KEYS.GROUP = WIDGET_CONFIG_KEYS.PANEL;
 WIDGET_CONFIG_KEYS.PUSH_BUTTON = WIDGET_CONFIG_KEYS.BUTTON;
-WIDGET_CONFIG_KEYS.POPUP_BUTTON = WIDGET_CONFIG_KEYS.NAVIGATION_BUTTON;
 
 export function widgetConfigCatalog(type: string) {
   return WIDGET_CONFIG_KEYS[type.toUpperCase()];
@@ -43,7 +42,6 @@ export function compactWidgetConfig(type: string): string[] | undefined {
 export const WIDGET_PURPOSES: Record<string, string> = {
   PANEL: 'card or region container with title; parent of its content',
   GROUP: 'untitled container for regions and layout',
-  POPUP: 'hidden modal container opened by POPUP_BUTTON',
   TEXT: 'titles, labels, status pills',
   ICON: `SCADA drawing or status icon. ${SCADA_CATALOG_HINT}`,
   IMAGE: 'static picture or logo',
@@ -59,7 +57,6 @@ export const WIDGET_PURPOSES: Record<string, string> = {
   CHECKBOX: 'tick boxes for boolean options',
   RADIO: 'old single radio; use SELECT instead',
   NAVIGATION_BUTTON: 'go to another screen; menus and tabs',
-  POPUP_BUTTON: 'open a POPUP',
   LANGUAGE_SELECTOR: 'switch the HMI language',
   SCREEN_CONTAINER:
     'embed another screen of the project; pages map a page value (true/false, 0/1/2, state name) to screenId; set config.page for a static preview, or bind the page property to a tag or variable',
@@ -90,7 +87,7 @@ export const WIDGET_PURPOSES: Record<string, string> = {
 
 /** Prompt lines mapping what the user needs to the widget to use. */
 export const WIDGET_CHOICE_GUIDE = [
-  '- Pick widgets by need, from the catalog only: live number/KPI → TEXT bound on text (inside a PANEL card); trend over time → REALTIME_TREND (never CHART) (AREA_CHART for stacked totals); compare values → CHART with config {"chartType":"bar"} (barMode "grouped"|"stacked"); share of total → PIE_CHART or DONUT_CHART; x/y correlation → SCATTER_CHART; tank level or % → PROGRESS_BAR (orientation "vertical"); pump/motor/valve/tank/basin → add_equipment when that tool exists, else ICON scada symbol; pipe → ICON iconSet "pipe"; meter/gauge → ICON iconSet "gauge"; running/fault state → ICON color or TEXT status pill; alarm or event → ALARM_INFO; tag values table → TAG_TABLE; database table rows → DATA_TABLE filled with set_data_table, one DATA_TABLE per table (only when asked); date/time → DATETIME; titles and labels → TEXT; cards → PANEL; regions → GROUP or PANEL; screen menu/tabs → NAVIGATION_BUTTON; dialog → POPUP + POPUP_BUTTON; logo → IMAGE; dividers → LINE.',
+  '- Pick widgets by need, from the catalog only: live number/KPI → TEXT bound on text (inside a PANEL card); trend over time → REALTIME_TREND (never CHART) (AREA_CHART for stacked totals); compare values → CHART with config {"chartType":"bar"} (barMode "grouped"|"stacked"); share of total → PIE_CHART or DONUT_CHART; x/y correlation → SCATTER_CHART; tank level or % → PROGRESS_BAR (orientation "vertical"); pump/motor/valve/tank/basin → add_equipment when that tool exists, else ICON scada symbol; pipe → ICON iconSet "pipe"; meter/gauge → ICON iconSet "gauge"; running/fault state → ICON color or TEXT status pill; alarm or event → ALARM_INFO; tag values table → TAG_TABLE; database table rows → DATA_TABLE filled with set_data_table, one DATA_TABLE per table (only when asked); date/time → DATETIME; titles and labels → TEXT; cards → PANEL; regions → GROUP or PANEL; screen menu/tabs → NAVIGATION_BUTTON; dialog → create_screen type POPUP, then set_navigation on a BUTTON to attach OPEN_POPUP; logo → IMAGE; dividers → LINE.',
   '- Operator input (BUTTON, PUSH_BUTTON, TOGGLE_BUTTON, SWITCH, INPUT, ROCKER_BUTTON, SELECT, CHECKBOX) only when the user asks for control; display widgets otherwise. Never draw a chart, table or gauge from TEXT/RECTANGLE pieces.',
 ].join('\n');
 
@@ -126,7 +123,6 @@ const TEXT_COLOR_TYPES = new Set([
   'BUTTON',
   'PUSH_BUTTON',
   'NAVIGATION_BUTTON',
-  'POPUP_BUTTON',
   'DATETIME',
 ]);
 
@@ -150,7 +146,6 @@ const LUCIDE_ICON_TYPES = new Set([
   'BUTTON',
   'PUSH_BUTTON',
   'NAVIGATION_BUTTON',
-  'POPUP_BUTTON',
 ]);
 
 /** NUMERIC_VALUE icon keys (and common words) as lucide names. */

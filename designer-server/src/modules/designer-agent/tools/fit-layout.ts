@@ -84,9 +84,7 @@ export function hugContainers(
   for (const widget of [...widgets].reverse()) {
     const missing = unsized.get(widget.id!);
     const layout = readAutoLayout(widget.config);
-    const kids = (byParent.get(widget.id!) ?? []).filter(
-      (kid) => kid.type !== 'POPUP',
-    );
+    const kids = byParent.get(widget.id!) ?? [];
     if (!missing || !layout || layout.mode !== 'flex' || !kids.length) continue;
     const rect = rectOf(widget);
     const inner = contentRect(rect, layout);
@@ -153,7 +151,7 @@ export function fitWidgets(
   const fit = (widget: ScreenDesignWidgetDto, bound: Rect) => {
     if (visited.has(widget.id!)) return;
     visited.add(widget.id!);
-    if (widget.type !== 'POPUP' && may(widget)) {
+    if (may(widget)) {
       const rect = rectOf(widget);
       const width = Math.max(
         Math.min(MIN_SIZE, rect.width),
@@ -196,7 +194,6 @@ export function fitWidgets(
     const axis = layout.direction === 'row' ? 'width' : 'height';
     const flow = kids.filter(
       (kid) =>
-        kid.type !== 'POPUP' &&
         may(kid) &&
         readLayoutItem(kid.config)[axis] !== 'fill',
     );

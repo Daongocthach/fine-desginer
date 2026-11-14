@@ -21,4 +21,3 @@ export type {
 } from './stores/designer.store'
 export * from './types'
 export { toDesignerScreen, toSaveScreenDesignPayload, toSavedDesignWidgets } from './utils/design-payload.utils'
-export { constrainPopupWidget } from './utils/popup-geometry.utils'

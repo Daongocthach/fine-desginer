@@ -10,16 +10,15 @@ export function useNavigationButtonState({
   runtime,
 }: Pick<WidgetComponentProps, 'widget' | 'onNavigate' | 'values' | 'runtime'>) {
   const config = widget.config
-  const popup = widget.type.toUpperCase() === 'POPUP_BUTTON'
   const targetScreenId = text(config.targetScreenId)
   const destination = targetScreenId || clickNavigateTarget(widget)
-  const { isActive, select } = useNavigationActive({ widget, runtime }, destination, !popup, config.active === true)
+  const { isActive, select } = useNavigationActive({ widget, runtime }, destination, true, config.active === true)
   const badgeText = useWidgetBadgeText({ widget, values, runtime })
 
   const onClick = () => {
-    if (!popup) select()
+    select()
     if (targetScreenId) onNavigate?.(targetScreenId)
   }
 
-  return { popup, targetScreenId, isActive, badgeText, onClick }
+  return { targetScreenId, isActive, badgeText, onClick }
 }

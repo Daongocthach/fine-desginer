@@ -24,7 +24,6 @@ import { AlarmInfoWidget, AlarmListWidget, TagTableWidget } from './DataWidgets'
 import { DataTableWidget } from './DataTableWidget'
 import { HttpTableWidget } from './HttpTableWidget'
 import { LanguageSelectorWidget } from './LanguageSelectorWidget'
-import { PopupWidget } from './PopupWidget'
 import { ScreenContainerWidget } from './ScreenContainerWidget'
 import { NavMenuWidget } from './NavMenuWidget'
 import { RepeaterWidget } from './RepeaterWidget'
@@ -52,8 +51,6 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   NUMERIC_VALUE: NumericValueWidget,
   ICON: IconWidget,
   icon: IconWidget,
-  POPUP: PopupWidget,
-  popup: PopupWidget,
   PANEL: PanelWidget,
   GROUP: PanelWidget,
   PROGRESS_BAR: ProgressBarWidget,
@@ -70,7 +67,6 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   ROCKER_BUTTON: RockerButtonWidget,
   SLIDER: SliderWidget,
   NAVIGATION_BUTTON: NavigationButtonWidget,
-  POPUP_BUTTON: NavigationButtonWidget,
   LANGUAGE_SELECTOR: LanguageSelectorWidget,
   SCREEN_CONTAINER: ScreenContainerWidget,
   NAV_MENU: NavMenuWidget,

@@ -1693,8 +1693,6 @@ export const zh: TranslationResource = {
         INPUT_SEARCH: '搜索栏',
         DATA_TABLE: '数据库表格',
         MODEL_3D: '3D 模型',
-        POPUP: '弹窗',
-        POPUP_BUTTON: '弹窗按钮',
         LUCIDE_ICONS: 'Lucide 图标',
         SCADA_ICONS: 'SCADA 图标',
         PIPE_ICONS: '柔性管道',
@@ -1704,8 +1702,6 @@ export const zh: TranslationResource = {
         VIDEO: '播放已上传的视频（MP4/WebM）或视频 URL；自动播放、循环、静音',
         REPEATER: '按每个数据项重复其子控件（JSON 数组变量或数据库查询）',
         SCREEN_CONTAINER: '在框内显示项目的另一个画面，画面随所选值切换',
-        POPUP: '默认隐藏的容器，打开时显示在深色遮罩之上',
-        POPUP_BUTTON: '专门用于打开弹窗组件的按钮',
         ICON: '来自 Lucide 图标库的矢量图标',
         LUCIDE_ICONS: 'Lucide 线条图标，可调整颜色、大小和线宽。',
         SCADA_ICONS: '设备符号（泵、电机、阀门、储罐）、柔性管道和指针仪表。',
@@ -2798,6 +2794,10 @@ export const zh: TranslationResource = {
       transPropDescription: '描述',
       transPropTooltip: '工具提示',
       transPropUnit: '单位',
+      popupSection: '弹窗',
+      popupPosition: '位置',
+      popupCenter: '屏幕中央',
+      popupCoordinates: '屏幕坐标',
       popupTitle: '弹窗标题',
       popupBackdropColor: '遮罩颜色',
       popupCloseOnBackdrop: '点击遮罩关闭',
@@ -3805,8 +3805,7 @@ export const zh: TranslationResource = {
       currentScreenOption: '{{name}}（当前）',
       targetPopup: '目标弹窗',
       selectTargetPopup: '选择要打开的弹窗',
-      noPopupsHint: '请先从组件库将弹窗拖到画面上。',
-      masterPopupOption: '{{name}}（母版画面）',
+      noPopupsHint: '创建弹窗屏幕，然后为按钮添加打开弹窗操作。',
       popupParams: '弹窗参数（面板）',
       popupParamsHint: '从此处打开时弹窗显示的变量。输入设备前缀按名称自动填充，或逐个选择变量。',
       popupParamsMapped: '已传递 {{count}}/{{total}}',
@@ -4990,6 +4989,15 @@ export const zh: TranslationResource = {
     variablesUnavailable: 'setVar 仅在预览和运行时可用',
     variableWriteFailed: '无法写入变量 {{name}}',
   },
+  scadaSidebar: {
+    brand: 'Factory SCADA',
+    ariaLabel: 'SCADA 监控导航',
+    subtitle: '中央监控系统',
+    dashboard: '仪表盘',
+    factories: '工厂',
+    systemSettings: '系统设置',
+    toggleFactory: '展开或收起 {{name}}',
+  },
   monitoring: {
     tagDialog: {
       open: '报警与历史',
@@ -5282,14 +5290,8 @@ export const zh: TranslationResource = {
       NUMERIC_VALUE: {
         label: '产量',
       },
-      POPUP: {
-        title: '弹窗',
-      },
       BUTTON: {
         text: '按钮',
-      },
-      POPUP_BUTTON: {
-        text: '打开弹窗',
       },
       PUSH_BUTTON: {
         text: '启动',

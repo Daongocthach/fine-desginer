@@ -176,12 +176,6 @@ export const CONTENT_CONFIG: Record<string, WidgetConfigCatalog> = {
       'No badge/badgeColor: use a child TEXT widget or headerExtra.',
     ],
   },
-  POPUP: {
-    keys: {
-      title: key('string', null, 'Title'),
-    },
-    unsupported: [],
-  },
   HTML: {
     keys: {
       htmlSource: key('string', null, 'Html source'),

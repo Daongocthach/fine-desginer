@@ -199,10 +199,9 @@ function WidgetRendererComponent({
     return false
   })
   const actionEnabled = Boolean(runtime && clickRunnable && effectiveConfig.disabled !== true)
-  const popupButton = widget.type.toUpperCase() === 'POPUP_BUTTON'
-  const legacyNavigationWidget = ['NAVIGATION_BUTTON', 'POPUP_BUTTON'].includes(widget.type.toUpperCase())
+  const legacyNavigationWidget = widget.type.toUpperCase() === 'NAVIGATION_BUTTON'
   const componentOnNavigate =
-    actionEnabled && legacyNavigationWidget ? () => undefined : popupButton ? onOpenPopup : onNavigate
+    actionEnabled && legacyNavigationWidget ? () => undefined : onNavigate
   const executeClickAction = () => events.dispatch('CLICK')
   const partClickEnabled = Boolean(runtime && events.chains.PART_CLICK.length && effectiveConfig.disabled !== true)
   const dispatchPartClick = (partKey: string) => events.dispatch('PART_CLICK', { targetId: partKey })

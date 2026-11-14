@@ -162,6 +162,7 @@ export class AgentProposalApplier {
             await this.screens!.create({
               projectId: screen.projectId,
               name: operation.name,
+              ...(operation.screenType ? { type: operation.screenType } : {}),
             })
           ).id;
           created.push(id);

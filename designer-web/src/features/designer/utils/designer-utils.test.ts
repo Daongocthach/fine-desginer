@@ -107,7 +107,7 @@ describe('widget clipboard', () => {
     expect(panel).toMatchObject({ x: 30, y: 40 })
   })
 
-  it('points open-popup actions at the copied popup and keeps outside targets', () => {
+  it('keeps popup screen action targets when copying widgets', () => {
     const clipboard = [
       widget('card', {
         actions: [
@@ -116,11 +116,12 @@ describe('widget clipboard', () => {
           { event: 'CLICK', action: 'WRITE_TAG', target: 'tag-1' },
         ],
       }),
-      widget('popup', { type: 'POPUP' }),
+      widget('popup', { type: 'PANEL' }),
     ]
-    const [card, popup] = pasteWidgetInputs(clipboard, [], 0, 'screen-2')
+    const [card, panel] = pasteWidgetInputs(clipboard, [], 0, 'screen-2')
 
-    expect(card.actions?.map((action) => action.target)).toEqual([popup.id, 'not-copied', 'tag-1'])
+    expect(panel.id).not.toBe('popup')
+    expect(card.actions?.map((action) => action.target)).toEqual(['popup', 'not-copied', 'tag-1'])
   })
 })
 

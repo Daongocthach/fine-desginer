@@ -57,7 +57,7 @@ function renderRuntime(widgets: DesignerWidget[], values: TagValueSnapshot, onNa
       width={800}
       height={600}
       values={values}
-      popupStack={[]}
+
       onClosePopup={() => undefined}
       onNavigate={onNavigate}
     />,
@@ -125,7 +125,7 @@ describe('RepeaterWidget at runtime', () => {
           projectId="project-1"
           width={800}
           height={600}
-          popupStack={[]}
+
           onClosePopup={() => undefined}
         />
       </DataTableSourceContext.Provider>,

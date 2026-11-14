@@ -24,7 +24,7 @@ const isCurrent = (name: string) => screen.getByRole('button', { name: new RegEx
 describe('RuntimeWidgetCanvas navigation buttons', () => {
   it('moves the active item to the clicked button even without a target screen', () => {
     const widgets = [navButton('a', 'Overview', { active: true }), navButton('b', 'Trends')]
-    render(<RuntimeWidgetCanvas widgets={widgets} width={400} height={300} popupStack={[]} onClosePopup={() => {}} />)
+    render(<RuntimeWidgetCanvas widgets={widgets} width={400} height={300} onClosePopup={() => {}} />)
     expect(isCurrent('Overview')).toBe('page')
     fireEvent.click(screen.getByRole('button', { name: /Trends/ }))
     expect(isCurrent('Trends')).toBe('page')
@@ -43,7 +43,7 @@ describe('RuntimeWidgetCanvas navigation buttons', () => {
         screenId="s2"
         width={400}
         height={300}
-        popupStack={[]}
+
         onNavigate={onNavigate}
         onClosePopup={() => {}}
       />,
@@ -57,7 +57,7 @@ describe('RuntimeWidgetCanvas navigation buttons', () => {
         screenId="s1"
         width={400}
         height={300}
-        popupStack={[]}
+
         onNavigate={onNavigate}
         onClosePopup={() => {}}
       />,

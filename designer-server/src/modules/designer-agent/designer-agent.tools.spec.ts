@@ -168,7 +168,7 @@ describe('Designer agent with tools', () => {
     );
   });
 
-  it('binds named tags, creates a screen and links a button to it on apply', async () => {
+  it.each(['PAGE', 'POPUP'] as const)('binds named tags, creates a %s screen and links a button to it on apply', async (screenType) => {
     gateway.complete
       .mockResolvedValueOnce({
         model: 'local',
@@ -184,7 +184,7 @@ describe('Designer agent with tools', () => {
                 ],
               },
             },
-            { tool: 'create_screen', args: { name: 'statistics' } },
+            { tool: 'create_screen', args: { name: 'statistics', type: screenType } },
             {
               tool: 'set_navigation',
               args: { links: [{ widgetId: 'Button B', screen: 'statistics' }] },
@@ -217,7 +217,7 @@ describe('Designer agent with tools', () => {
     expect(button.actions).toEqual([
       expect.objectContaining({
         event: 'CLICK',
-        action: 'NAVIGATE_SCREEN',
+        action: screenType === 'POPUP' ? 'OPEN_POPUP' : 'NAVIGATE_SCREEN',
         target: created.screenId,
       }),
     ]);
@@ -237,7 +237,7 @@ describe('Designer agent with tools', () => {
       screenChanges: { created: number };
       design: { widgets: { name: string; actions?: { target: string }[] }[] };
     };
-    expect(create).toHaveBeenCalledWith({ projectId, name: 'statistics' });
+    expect(create).toHaveBeenCalledWith({ projectId, name: 'statistics', ...(screenType === 'POPUP' ? { type: screenType } : {}) });
     expect(saved.screenChanges.created).toBe(1);
     expect(
       saved.design.widgets.find((item) => item.name === 'Button B')!.actions![0]

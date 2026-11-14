@@ -137,7 +137,7 @@ export const HELP_CONTENT: LocalizedContent<HelpCenterContent> = {
             id: 'popup',
             question: 'Làm sao tạo cửa sổ popup?',
             answer:
-              'Kéo tiện ích Popup từ nhóm Layout vào màn hình, sau đó thêm Popup Button và chọn popup cần mở. Popup ẩn mặc định và chỉ hiện khi người vận hành bấm nút.',
+              'Tạo màn hình loại Popup, thiết kế nội dung rồi gắn thao tác Mở popup (OPEN_POPUP) vào nút và chọn màn hình đó. Cấu hình Popup của màn hình điều khiển vị trí và lớp nền.',
           },
           {
             id: 'agent',
@@ -354,7 +354,7 @@ export const HELP_CONTENT: LocalizedContent<HelpCenterContent> = {
             id: 'popup',
             question: 'How do I create a popup window?',
             answer:
-              'Drag a Popup widget from the Layout group onto the screen, then add a Popup Button and choose the popup it opens. Popups are hidden by default and only appear when an operator presses the button.',
+              'Create a Popup screen, design its content, then add an Open popup (OPEN_POPUP) action to a button targeting that screen. Use the screen Popup settings for position and backdrop.',
           },
           {
             id: 'agent',
@@ -570,7 +570,7 @@ export const HELP_CONTENT: LocalizedContent<HelpCenterContent> = {
             id: 'popup',
             question: '如何创建弹窗？',
             answer:
-              '将 Layout 分组中的 Popup 控件拖到画面上，再添加 Popup Button 并选择要打开的弹窗。弹窗默认隐藏，只有操作员点击按钮时才会显示。',
+              '创建弹窗屏幕，设计内容，然后为按钮添加打开弹窗（OPEN_POPUP）操作并选择该屏幕。在屏幕的弹窗设置中配置位置和背景遮罩。',
           },
           {
             id: 'agent',

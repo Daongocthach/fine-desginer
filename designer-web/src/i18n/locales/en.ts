@@ -1714,8 +1714,6 @@ export const en: TranslationResource = {
         INPUT_SEARCH: 'Search Bar',
         DATA_TABLE: 'Database Table',
         MODEL_3D: '3D Model',
-        POPUP: 'Popup',
-        POPUP_BUTTON: 'Popup button',
         LUCIDE_ICONS: 'Lucide Icons',
         SCADA_ICONS: 'SCADA Icons',
         PIPE_ICONS: 'Flexible pipes',
@@ -1726,8 +1724,6 @@ export const en: TranslationResource = {
         REPEATER: 'Repeats its child widgets once per data item (JSON array tag or database query)',
         SCREEN_CONTAINER:
           'Shows another screen of the project inside its frame; the shown screen follows the chosen value',
-        POPUP: 'Container hidden by default, shown over a dark backdrop when opened',
-        POPUP_BUTTON: 'Button dedicated to opening a popup widget',
         ICON: 'Vector icon from Lucide icon library',
         LUCIDE_ICONS: 'Lucide line icons with adjustable color, size and stroke.',
         SCADA_ICONS: 'Equipment symbols (pump, motor, valve, tanks), flexible pipes and dial gauges.',
@@ -2839,6 +2835,10 @@ export const en: TranslationResource = {
       transPropDescription: 'Description',
       transPropTooltip: 'Tooltip',
       transPropUnit: 'Unit',
+      popupSection: 'Popup',
+      popupPosition: 'Position',
+      popupCenter: 'Screen center',
+      popupCoordinates: 'Screen coordinates',
       popupTitle: 'Popup title',
       popupBackdropColor: 'Backdrop color',
       popupCloseOnBackdrop: 'Close when the backdrop is clicked',
@@ -3860,8 +3860,7 @@ export const en: TranslationResource = {
       currentScreenOption: '{{name}} (current)',
       targetPopup: 'Target popup',
       selectTargetPopup: 'Select the popup to open',
-      noPopupsHint: 'Drag a Popup from the widget library onto the screen first.',
-      masterPopupOption: '{{name}} (master screen)',
+      noPopupsHint: 'Create a Popup screen, then add an Open popup action to a button.',
       popupParams: 'Popup parameters (faceplate)',
       popupParamsHint:
         'Tags this popup shows when opened from here. Enter the device prefix to fill them by name, or pick each tag.',
@@ -5064,6 +5063,15 @@ export const en: TranslationResource = {
     variablesUnavailable: 'setVar only runs in Preview and Runtime',
     variableWriteFailed: 'Could not write variable {{name}}',
   },
+  scadaSidebar: {
+    brand: 'Factory SCADA',
+    ariaLabel: 'SCADA monitor navigation',
+    subtitle: 'Central Monitoring System',
+    dashboard: 'Dashboard',
+    factories: 'Factories',
+    systemSettings: 'System Settings',
+    toggleFactory: 'Expand or collapse {{name}}',
+  },
   monitoring: {
     tagDialog: {
       open: 'Alarms & history',
@@ -5357,14 +5365,8 @@ export const en: TranslationResource = {
       NUMERIC_VALUE: {
         label: 'Production Count',
       },
-      POPUP: {
-        title: 'Popup',
-      },
       BUTTON: {
         text: 'Button',
-      },
-      POPUP_BUTTON: {
-        text: 'Open Popup',
       },
       PUSH_BUTTON: {
         text: 'Start',

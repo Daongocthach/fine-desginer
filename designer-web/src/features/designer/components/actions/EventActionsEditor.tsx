@@ -38,7 +38,6 @@ import { EventConfirmField } from './EventConfirmField'
 import { KeyNameField } from './KeyNameField'
 import { PopupParamsForm } from './PopupParamsForm'
 import { NotifyActionForm, RepeatIntervalField, SetLanguageActionForm, type LanguageOption } from './ScadaActionForms'
-import type { DesignerWidget } from '@/features/widgets/types'
 
 export interface EventActionsEditorProps {
   actions: readonly WidgetAction[] | undefined
@@ -56,8 +55,6 @@ export interface EventActionsEditorProps {
   /** Tags the VALUE_CHANGE event may watch (the widget's bindings). */
   watchableTags?: readonly TagOption[]
   onOpenCode?: (assetId?: string) => void
-  /** Widgets of the screen: OPEN_POPUP then offers the popup's tag parameters. */
-  screenWidgets?: readonly DesignerWidget[]
   /** Project languages (SET_LANGUAGE targets). */
   languages?: readonly LanguageOption[]
 }
@@ -80,7 +77,6 @@ export function EventActionsEditor({
   writableTags,
   watchableTags,
   onOpenCode,
-  screenWidgets,
   languages = [],
 }: EventActionsEditorProps) {
   const { t } = useTranslation()
@@ -107,7 +103,6 @@ export function EventActionsEditor({
           writableTags={writableTags}
           watchableTags={watchableTags}
           onOpenCode={onOpenCode}
-          screenWidgets={screenWidgets}
           languages={languages}
         />
       ))}
@@ -141,7 +136,6 @@ function EventChain({
   writableTags,
   watchableTags,
   onOpenCode,
-  screenWidgets,
   languages = [],
 }: {
   event: string
@@ -157,7 +151,6 @@ function EventChain({
   | 'writableTags'
   | 'watchableTags'
   | 'onOpenCode'
-  | 'screenWidgets'
   | 'languages'
 >) {
   const { t } = useTranslation()
@@ -340,10 +333,9 @@ function EventChain({
                     {popups.length === 0 && (
                       <p className="text-2xs text-muted-foreground">{t('designer.actionsPanel.noPopupsHint')}</p>
                     )}
-                    {screenWidgets && (
+                    {(
                       <PopupParamsForm
                         action={action}
-                        screenWidgets={screenWidgets}
                         tags={tags}
                         onChange={(next) => replace(index, next)}
                       />

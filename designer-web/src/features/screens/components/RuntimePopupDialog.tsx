@@ -1,3 +1,5 @@
+import { ScreenEventRunner } from '@/features/project-code/components/HandlerEventRunner'
+import type { EventHandler } from '@/features/event-handlers/types'
 import {
   screenBackground,
   screenThemeOf,
@@ -5,13 +7,16 @@ import {
 } from '@/features/screens/utils/screen-theme.utils'
 import { useProject } from '@/features/projects/hooks'
 import { remapTagIds, type PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
+import { X } from 'lucide-react'
 import { useMemo } from 'react'
+import { Button } from '@/common/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
 import { useScreen } from '@/features/screens/hooks'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { useScreenWidgets } from '@/features/widgets/hooks'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { Dialog, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
 import { applyGlossaryToWidgets, localizeWidgets } from '@/features/projects/utils'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import type { DesignerWidget, TagWriter } from '@/features/widgets/types'
@@ -19,9 +24,11 @@ import { getErrorMessage } from '@/services/api'
 import type { Screen } from '../types'
 
 const NO_GLOSSARY: ProjectGlossaryTerm[] = []
-const NO_POPUPS: string[] = []
 
 interface RuntimePopupDialogProps {
+  handlers?: readonly EventHandler[]
+  stack: string[]
+  tagMaps: Readonly<Record<string, PopupTagMap | undefined>>
   popupScreenId?: string
   /** Tags the opener passed (parameterized popup): popup tag id → shown tag id. */
   tagMap?: PopupTagMap
@@ -45,10 +52,25 @@ interface RuntimePopupDialogProps {
   screenDefaults?: ProjectScreenDefaults
 }
 
-/** A popup screen (legacy screen-type popup) opened by a widget action in preview or runtime. */
+/** All visible screen dialogs, innermost last. Coordinates are in the owning screen stage. */
+export function RuntimePopupDialog(props: RuntimePopupDialogProps) {
+  return props.stack.map((id, index) => (
+    <PopupScreenLayer
+      {...props}
+      key={id}
+      popupScreenId={id}
+      tagMap={props.tagMaps[id]}
+      layer={index}
+      active={index === props.stack.length - 1}
+    />
+  ))
+}
 
-export function RuntimePopupDialog({
+function PopupScreenLayer({
   popupScreenId,
+  layer,
+  handlers,
+  active,
   tagMap,
   projectId,
   locale,
@@ -64,7 +86,7 @@ export function RuntimePopupDialog({
   screens,
   widgetsByScreen,
   screenDefaults: publishedDefaults,
-}: RuntimePopupDialogProps) {
+}: RuntimePopupDialogProps & { layer: number; active: boolean }) {
   const { t } = useTranslation()
   const draftDefaults = useProject(publishedDefaults ? undefined : projectId).data
   const screenDefaults = publishedDefaults ?? draftDefaults
@@ -86,20 +108,39 @@ export function RuntimePopupDialog({
         )
       : source
   }, [defaultLocale, glossary, locale, popupScreenId, tagMap, translations, widgetsByScreen, widgetsQuery.data])
+  const popupHandlers = useMemo(
+    () => remapTagIds((handlers ?? []).filter((handler) => handler.screenId === popupScreenId), tagMap),
+    [handlers, popupScreenId, tagMap],
+  )
   const error = screenQuery.error ?? widgetsQuery.error
   const invalidPopup = screen && (screen.projectId !== projectId || (screen.type as string) !== 'POPUP')
 
+  const popup = screen?.config?.popup
+  const position = popup?.position
+  const atPoint = position && position !== 'center'
+  const zIndex = 10000 + layer * 2
   return (
-    <Dialog open={Boolean(popupScreenId)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        className="max-h-[calc(100dvh-2rem)] w-auto max-w-[calc(100vw-2rem)] gap-0 overflow-auto rounded-md border-border bg-card p-0 shadow-2xl"
-        style={
-          screen
-            ? { width: Math.min(screen.width, typeof window === 'undefined' ? screen.width : window.innerWidth - 32) }
-            : undefined
-        }
+    <Dialog open modal={active} onOpenChange={(open) => !open && active && onClose()}>
+      <div
+        aria-hidden="true"
+        onClick={active && popup?.closeOnBackdrop !== false ? onClose : undefined}
+        data-popup-backdrop={popupScreenId}
+        className="absolute inset-0"
+        style={{ zIndex, pointerEvents: active ? 'auto' : 'none', background: popup?.backdropColor ?? 'rgba(15, 23, 42, 0.55)' }}
+      />
+      <DialogPrimitive.Content
+        className="absolute w-auto border-0 bg-transparent p-0 outline-none"
+        style={{
+          zIndex: zIndex + 1,
+          left: atPoint ? position.x : '50%',
+          top: atPoint ? position.y : '50%',
+          transform: atPoint ? undefined : 'translate(-50%, -50%)',
+          pointerEvents: active ? 'auto' : 'none',
+        }}
+        onEscapeKeyDown={(event) => { if (!active) event.preventDefault() }}
+        onInteractOutside={(event) => event.preventDefault()}
       >
-        <DialogTitle className="sr-only">{screen?.name ?? t('designer.palette.items.POPUP')}</DialogTitle>
+        <DialogTitle className="sr-only">{popup?.title ?? screen?.name ?? t('runtime.popup.description')}</DialogTitle>
         <DialogDescription className="sr-only">{t('runtime.popup.description')}</DialogDescription>
         {error || invalidPopup ? (
           <div
@@ -122,6 +163,21 @@ export function RuntimePopupDialog({
               backgroundColor: screenBackground(screen, screenDefaults),
             }}
           >
+            {/* The popup shares the script host of the screen that opened it: its scripts reach
+                the popup widgets by name, and the popup's own screen events run in that host. */}
+            {popupHandlers.length > 0 && (
+              <ScreenEventRunner
+                key={screen.id}
+                projectId={projectId}
+                handlers={popupHandlers}
+                screenName={screen.name}
+                values={values}
+                onNavigate={onNavigate}
+                onOpenPopup={onOpenPopup}
+                onClosePopup={onClose}
+                onWriteTag={onWriteTag}
+              />
+            )}
             {/* The canvas also draws repeaters and embedded screens of the popup screen. */}
             <RuntimeWidgetCanvas
               widgets={widgets}
@@ -131,16 +187,33 @@ export function RuntimePopupDialog({
               locale={locale}
               projectLanguages={languages}
               values={values}
-              popupStack={NO_POPUPS}
               onLocaleChange={onLocaleChange}
               onNavigate={onNavigate}
               onOpenPopup={onOpenPopup}
               onClosePopup={onClose}
               onWriteTag={onWriteTag}
             />
+            {popup?.title && (
+              <header
+                className="absolute inset-x-0 top-0 flex h-10 items-center justify-between gap-3 border-b border-border px-3 text-foreground"
+                style={{ zIndex: 100000 }}
+              >
+                <strong className="truncate text-sm font-semibold">{popup.title}</strong>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t('widgets.closePopup')}
+                  disabled={!active}
+                  onClick={onClose}
+                >
+                  <X size={14} />
+                </Button>
+              </header>
+            )}
           </div>
         )}
-      </DialogContent>
+      </DialogPrimitive.Content>
     </Dialog>
   )
 }

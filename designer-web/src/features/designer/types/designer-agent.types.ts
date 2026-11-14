@@ -82,6 +82,7 @@ export interface AgentGlossaryOperation {
 
 export interface AgentScreenOperation {
   type: 'CREATE_SCREEN'
+  screenType?: 'PAGE' | 'POPUP'
   screenId: string
   name: string
 }

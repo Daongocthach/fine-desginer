@@ -19,7 +19,6 @@ export type WidgetType =
   | 'PANEL'
   | 'GROUP'
   | 'ICON'
-  | 'POPUP'
   | 'NUMERIC_VALUE'
   | 'INPUT'
   | 'SELECT'

@@ -9,7 +9,7 @@
  * Copied to designer-web/src/features/widgets/utils/popup-params.utils.ts
  * (same rules).
  */
-import type { LegacyWidget } from './legacy-converter';
+import type { LegacyAction, LegacyWidget } from './legacy-converter';
 
 export type PopupTagMap = Record<string, string>;
 
@@ -80,44 +80,37 @@ export function remapTagIds<T>(value: T, map: PopupTagMap | undefined): T {
   return changed ? (JSON.parse(next) as T) : value;
 }
 
-function descendants(
-  rows: readonly LegacyWidget[],
-  rootId: string,
-): LegacyWidget[] {
-  const children = new Map<string, LegacyWidget[]>();
-  for (const row of rows) {
-    if (!row.parentWidgetId) continue;
-    children.set(row.parentWidgetId, [
-      ...(children.get(row.parentWidgetId) ?? []),
-      row,
-    ]);
-  }
-  const result: LegacyWidget[] = [];
-  const seen = new Set<string>();
-  const queue = [...(children.get(rootId) ?? [])];
-  while (queue.length) {
-    const row = queue.shift()!;
-    if (seen.has(row.id)) continue;
-    seen.add(row.id);
-    result.push(row);
-    queue.push(...(children.get(row.id) ?? []));
-  }
-  return result;
-}
-
 /**
- * Remapped copies of the content of every popup widget that an action of
+ * Remapped copies of the content of every popup screen that an action of
  * `rows` opens with a tag map (and, a few levels deep, of popups opened from
  * those). The copies keep their widget ids; they only exist to collect the
  * tags and write limits of what the runtime shows.
  */
 export function popupInstanceRows(
   rows: readonly LegacyWidget[],
+  widgetsByScreen: Readonly<
+    Record<string, readonly LegacyWidget[] | undefined>
+  >,
+  screens: ReadonlyArray<{ id: string; type: string }>,
+  additionalActions: readonly LegacyAction[] = [],
 ): LegacyWidget[] {
-  const byId = new Map(rows.map((row) => [row.id, row]));
+  const popupIds = new Set(
+    screens
+      .filter((screen) => screen.type === 'POPUP')
+      .map((screen) => screen.id),
+  );
   const result: LegacyWidget[] = [];
   const done = new Set<string>();
-  let sources: readonly LegacyWidget[] = rows;
+  let sources: readonly LegacyWidget[] = additionalActions.length
+    ? [
+        ...rows,
+        {
+          id: 'event-handlers',
+          type: 'BUTTON',
+          actions: [...additionalActions],
+        },
+      ]
+    : rows;
   for (
     let depth = 0;
     depth < MAX_POPUP_PARAM_DEPTH && sources.length;
@@ -132,13 +125,12 @@ export function popupInstanceRows(
           !action.target
         )
           continue;
-        const popup = byId.get(action.target);
         const map = popupTagMapOf(action.config);
-        if (!popup || popup.type.toUpperCase() !== 'POPUP' || !map) continue;
-        const key = `${popup.id}:${JSON.stringify(map)}`;
+        if (!popupIds.has(action.target) || !map) continue;
+        const key = `${action.target}:${JSON.stringify(map)}`;
         if (done.has(key)) continue;
         done.add(key);
-        const copies = descendants(rows, popup.id).map((row) =>
+        const copies = (widgetsByScreen[action.target] ?? []).map((row) =>
           remapTagIds(row, map),
         );
         result.push(...copies);
@@ -150,35 +142,3 @@ export function popupInstanceRows(
   return result;
 }
 
-/** Master (frame) screen of a screen config, or undefined. */
-export function masterScreenIdOf(
-  config: unknown,
-  screenId?: string,
-): string | undefined {
-  if (!config || typeof config !== 'object') return undefined;
-  const id = (config as { masterScreenId?: unknown }).masterScreenId;
-  return typeof id === 'string' && id && id !== screenId ? id : undefined;
-}
-
-/**
- * Parameterized popup content of screens drawn over a master screen: a
- * widget of the screen may open a popup of its master (and the reverse), so
- * both widget lists are expanded together. Keyed by screen id.
- */
-export function framePopupInstanceRows(
-  screens: ReadonlyArray<{ id: string; config?: unknown }>,
-  widgetsByScreen: Readonly<
-    Record<string, readonly LegacyWidget[] | undefined>
-  >,
-): Record<string, LegacyWidget[]> {
-  const result: Record<string, LegacyWidget[]> = {};
-  for (const screen of screens) {
-    const masterId = masterScreenIdOf(screen.config, screen.id);
-    const own = widgetsByScreen[screen.id];
-    const master = masterId ? widgetsByScreen[masterId] : undefined;
-    if (!masterId || !own?.length || !master?.length) continue;
-    const rows = popupInstanceRows([...master, ...own]);
-    if (rows.length) result[screen.id] = rows;
-  }
-  return result;
-}

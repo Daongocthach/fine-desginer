@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { ICON_DATA_PROPERTIES } from '../../../hmi-core/icon-bindings';
 import { RETIRED_WIDGET_TYPES } from '../../../hmi-core/retired-equipment';
+import { REMOVED_WIDGET_TYPES } from '../../../hmi-core/runtime-retired';
 import type { ScreenDesignWidgetDto } from '../../screens/dto/save-screen-design.dto';
 import { type DraftTag } from './agent-draft';
 import type { AgentToolContext } from './agent-tool.types';
@@ -15,7 +16,6 @@ export const WIDGET_LIMIT = 1000;
  * stay known so widgets of old screens can still be bound and edited.
  */
 export const PALETTE_WIDGET_TYPES: ReadonlySet<string> = new Set([
-  'POPUP',
   'PANEL',
   'TEXT',
   'IMAGE',
@@ -42,7 +42,6 @@ export const PALETTE_WIDGET_TYPES: ReadonlySet<string> = new Set([
   'DATA_TABLE',
   'HTML',
   'GROUP',
-  'POPUP_BUTTON',
   'PUSH_BUTTON',
   'TOGGLE_BUTTON',
   'ROCKER_BUTTON',
@@ -79,7 +78,7 @@ export async function definitions(
       await context.prisma.widgetDefinition.findMany({
         where: {
           isActive: true,
-          type: { notIn: [...RETIRED_WIDGET_TYPES] },
+          type: { notIn: [...RETIRED_WIDGET_TYPES, ...REMOVED_WIDGET_TYPES] },
         },
         orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }],
         select: {
@@ -159,7 +158,7 @@ export async function projectScreens(
     ...context.draft.screenOperations.map((item) => ({
       id: item.screenId,
       name: item.name,
-      type: 'PAGE',
+      type: item.screenType ?? 'PAGE',
       pending: true,
     })),
   ];

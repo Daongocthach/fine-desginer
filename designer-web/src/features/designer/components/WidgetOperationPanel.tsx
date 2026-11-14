@@ -10,7 +10,6 @@ import {
   InspectorCardList,
   InspectorDot,
   InspectorSection,
-  InspectorSubsection,
   InspectorToggle,
 } from './InspectorSection'
 import { Input } from '@/common/components/ui/input'
@@ -55,16 +54,6 @@ export function WidgetOperationPanel({
   const currentEventLabel = clickAction?.action
     ? t(`designer.actions.${clickAction.action}`, clickAction.action)
     : t('designer.operation.noEvent')
-
-  // Behaviour options of some widget types
-  const behavior =
-    type === 'POPUP' ? (
-      <InspectorToggle
-        label={t('designer.properties.popupCloseOnBackdrop')}
-        value={config.closeOnBackdrop !== false}
-        onChange={(closeOnBackdrop) => onConfigChange({ closeOnBackdrop })}
-      />
-    ) : null
 
   return (
     <InspectorCardList>
@@ -139,7 +128,6 @@ export function WidgetOperationPanel({
           title={t('designer.operation.events')}
           meta={clickAction?.action ? <InspectorDot label={currentEventLabel} /> : undefined}
         >
-          {behavior && <InspectorSubsection title={t('designer.inspector.behavior')}>{behavior}</InspectorSubsection>}
           <WidgetActionsPanel
             projectId={projectId}
             widget={widget}

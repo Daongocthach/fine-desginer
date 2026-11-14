@@ -226,7 +226,7 @@ export function DesignerCanvas({
   // Screens without their own theme or colour follow the project settings.
   const screenDefaults = useProject(projectId).data
   const display = useCanvasDisplay({ widgets, selectedIds, projectId, locale, projectLanguages })
-  const { popupOwnerIds, displayWidgetsById, shownPopups, focusedPopupId, focusedPopup, focusedPopupOwner } = display
+  const { displayWidgetsById } = display
   const effectiveGridColor = gridLineColor(gridColor)
 
   // Stable handlers keep CanvasWidget's memo effective; they always run the latest closure.
@@ -243,17 +243,13 @@ export function DesignerCanvas({
   const widgetElements = useMemo(
     () =>
       widgets.map((widget) => {
-        const popupOwnerId = popupOwnerIds.get(widget.id) ?? null
-        if (popupOwnerId && popupOwnerId !== focusedPopupId) return null
-        const popupWidget = widget.type.toUpperCase() === 'POPUP'
-        const focusedPopupLayer = popupOwnerId === focusedPopupId
         return (
           <CanvasWidget
             key={widget.id}
             widget={widget}
             zoom={zoom}
-            renderedWidget={shownPopups.get(widget.id) ?? displayWidgetsById.get(widget.id) ?? widget}
-            zIndex={focusedPopupLayer ? 10001 + (popupWidget ? 0 : widget.zIndex + 1) : widget.zIndex}
+            renderedWidget={displayWidgetsById.get(widget.id) ?? widget}
+            zIndex={widget.zIndex}
             selected={selectedIdSet.has(widget.id)}
             selectedCellKey={selectedCell?.widgetId === widget.id ? selectedCell.key : undefined}
             editing={editingWidgetId === widget.id}
@@ -288,7 +284,6 @@ export function DesignerCanvas({
       cull,
       editingWidgetId,
       focusedContainerId,
-      focusedPopupId,
       handActive,
       locale,
       onInlineConfigChange,
@@ -302,14 +297,12 @@ export function DesignerCanvas({
       onWidgetDoubleClick,
       onWidgetHoverChange,
       onWidgetPointerDown,
-      popupOwnerIds,
       projectId,
       projectLanguages,
       runtime,
       selectedIdSet,
       selectedCell,
       displayWidgetsById,
-      shownPopups,
       selectedIds,
       widgets,
       tagValues,
@@ -413,23 +406,6 @@ export function DesignerCanvas({
                       config={screen.config}
                       projectId={screen.projectId}
                       values={tagValues}
-                    />
-                  )}
-                  {focusedPopup && (
-                    <div
-                      aria-hidden="true"
-                      className="absolute"
-                      style={{
-                        left: focusedPopupOwner?.x ?? 0,
-                        top: focusedPopupOwner?.y ?? 0,
-                        width: focusedPopupOwner?.width ?? screen.width,
-                        height: focusedPopupOwner?.height ?? screen.height,
-                        zIndex: 10000,
-                        background:
-                          typeof focusedPopup.config.backdropColor === 'string'
-                            ? focusedPopup.config.backdropColor
-                            : 'rgba(15, 23, 42, 0.55)',
-                      }}
                     />
                   )}
                   <RepeaterHostContext.Provider value={repeaterHost}>{widgetElements}</RepeaterHostContext.Provider>

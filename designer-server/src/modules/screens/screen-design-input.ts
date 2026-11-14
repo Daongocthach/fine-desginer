@@ -15,6 +15,8 @@ import {
   withSortOrder,
 } from '../../common/validation/widget-actions';
 import { assertTextTemplateShape } from '../../common/validation/text-template';
+import { assertPopupScreenConfig } from './popup-screen-config';
+import { isRemovedWidgetType } from '../../hmi-core/runtime-retired';
 import { randomUUID } from 'node:crypto';
 
 export function createData(
@@ -108,6 +110,8 @@ export function prepareDesignWidgets(input: ScreenDesignWidgetDto[]) {
   });
   const ids = new Set<string>();
   for (const widget of widgets) {
+    if (isRemovedWidgetType(widget.type))
+      throw new BadRequestException('Dialogs must be screens of type POPUP');
     if (!widget.name) throw new BadRequestException('Widget name is required');
     if (ids.has(widget.id)) {
       throw new BadRequestException(`Duplicate widget id: ${widget.id}`);
@@ -142,6 +146,7 @@ export async function assertScreenRuntimeConfig(
   screenId: string,
   config: Record<string, unknown> | undefined,
 ) {
+  assertPopupScreenConfig(config);
   if (!config) return;
   const scaleMode = config.scaleMode;
   if (
@@ -306,60 +311,6 @@ export function assertNoWidgetCycles(
       }
       visited.add(current);
       current = parentById.get(current);
-    }
-  }
-}
-
-export function assertPopupWidgetBounds(
-  widgets: Array<ScreenDesignWidgetDto & { id: string }>,
-  screenWidth: number,
-  screenHeight: number,
-) {
-  const widgetsById = new Map(widgets.map((widget) => [widget.id, widget]));
-  for (const widget of widgets) {
-    if (widget.type !== 'POPUP') continue;
-    const position = widget.position;
-    const parent = widget.parentWidgetId
-      ? widgetsById.get(widget.parentWidgetId)
-      : undefined;
-    const ownerPosition = parent?.position;
-    const owner = parent
-      ? {
-          x: ownerPosition?.x ?? 0,
-          y: ownerPosition?.y ?? 0,
-          width: ownerPosition?.width ?? 100,
-          height: ownerPosition?.height ?? 100,
-        }
-      : { x: 0, y: 0, width: screenWidth, height: screenHeight };
-    const parentOwner = parent
-      ? {
-          x: Math.max(0, owner.x),
-          y: Math.max(0, owner.y),
-          width: Math.max(
-            0,
-            Math.min(screenWidth, owner.x + owner.width) - Math.max(0, owner.x),
-          ),
-          height: Math.max(
-            0,
-            Math.min(screenHeight, owner.y + owner.height) -
-              Math.max(0, owner.y),
-          ),
-        }
-      : owner;
-    const x = position?.x ?? 0;
-    const y = position?.y ?? 0;
-    const width = position?.width ?? 600;
-    const height = position?.height ?? 400;
-    if (
-      (position?.rotation ?? 0) !== 0 ||
-      x < parentOwner.x ||
-      y < parentOwner.y ||
-      x + width > parentOwner.x + parentOwner.width ||
-      y + height > parentOwner.y + parentOwner.height
-    ) {
-      throw new BadRequestException(
-        'Popup widget must stay inside its parent component or screen and cannot be rotated',
-      );
     }
   }
 }

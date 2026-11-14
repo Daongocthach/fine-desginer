@@ -1,6 +1,6 @@
 import type { DesignerWidget } from '@/features/widgets/types'
 
-const CONTAINER_TYPES = new Set(['GROUP', 'FRAME', 'PANEL', 'CONTAINER', 'POPUP', 'REPEATER'])
+const CONTAINER_TYPES = new Set(['GROUP', 'FRAME', 'PANEL', 'CONTAINER', 'REPEATER'])
 
 export function isContainerWidget(widget: DesignerWidget): boolean {
   return CONTAINER_TYPES.has((widget.type || '').toUpperCase()) || Boolean(widget.config?.layer)

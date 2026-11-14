@@ -1,10 +1,9 @@
-// Add Product popup of SC Set 1 and SC Set 4 (screens "SC Set 1" and "SC Set 4").
-// The popup widgets (names addProductPopup*) stay hidden until openAddProductN runs.
+// Add Product Screen POPUP of SC Set 1 and SC Set 4.
+// Popup and PAGE have independent script hosts; shared variables carry the selected code back.
 // A code added here is appended to the product select of that set and to its APPLY state. It is kept in the
 // variable sETnAdded only; it is not saved to the product master (POST /api/sandcore/products) until the runtime
 // has a REST API for it, so it is lost on reload.
 const BUILT_IN_PRODUCTS = ['A2512110', 'A2002041'];
-const PARTS = ['Backdrop', 'Panel', 'Eyebrow', 'Title', 'Hint', 'Label', 'Input', 'Error', 'Cancel', 'Confirm'];
 const CODE_PATTERN = /^[A-Z0-9][A-Z0-9-]{2,19}$/;
 const PENDING_STYLE = { textColor: '#22c55e', borderColor: '#22c55e' };
 
@@ -34,25 +33,16 @@ async function baseCodes(ctx) {
   return [...new Set([...BUILT_IN_PRODUCTS, ...fromApi])];
 }
 
-async function setPopup(ctx, visible) {
-  for (const part of PARTS) {
-    const widget = ctx.widget(`addProductPopup${part}`);
-    if (visible) widget.show();
-    else widget.hide();
-  }
-}
-
 async function showError(ctx, message) {
   ctx.widget('addProductPopupError').setText(message);
 }
 
-async function openPopup(ctx) {
+export async function resetAddProduct(ctx) {
   await ctx.widget('addProductPopupInput').set({ value: '' });
   await showError(ctx, '');
-  await setPopup(ctx, true);
 }
 
-/** Validates the typed code, adds it to the select of set N and closes the popup. */
+/** Validates the typed code, publishes shared state and closes this screen. */
 async function confirmPopup(ctx, set) {
   const code = String((await ctx.widget('addProductPopupInput').value()) ?? '').trim().toUpperCase();
   if (!CODE_PATTERN.test(code)) {
@@ -65,17 +55,33 @@ async function confirmPopup(ctx, set) {
     await showError(ctx, `${code} is already in the product list.`);
     return;
   }
-  const options = [...known, ...added, code].map(value => ({ label: value, value }));
   await ctx.setVar(addedVar(set), JSON.stringify([...added, code]));
-  ctx.widget(`sET${set}ProductCode`).set({ options, value: code });
   await ctx.setVar(selectedVar(set), code);
-  const applied = String((await ctx.getVar(appliedVar(set))) ?? '').trim().toUpperCase();
-  if (code !== applied) ctx.widget('button').set(PENDING_STYLE);
-  await setPopup(ctx, false);
+  ctx.closePopup();
 }
 
-export async function openAddProduct1(ctx) { await openPopup(ctx); }
-export async function openAddProduct4(ctx) { await openPopup(ctx); }
-export async function closeAddProduct(ctx) { await setPopup(ctx, false); }
+/** Runs on the PAGE host; no popup script accesses parent widgets. */
+async function watchAddedProducts(ctx, set) {
+  const known = await baseCodes(ctx);
+  let previous;
+  const refresh = async () => {
+    const raw = await ctx.getVar(addedVar(set));
+    const selected = String((await ctx.getVar(selectedVar(set))) ?? '');
+    const state = JSON.stringify([raw, selected]);
+    if (state === previous) return;
+    previous = state;
+    const added = parseList(raw);
+    if (!added.length) return;
+    const options = [...new Set([...known, ...added])].map(value => ({ label: value, value }));
+    ctx.widget(`sET${set}ProductCode`).set({ options, value: selected });
+    const applied = String((await ctx.getVar(appliedVar(set))) ?? '').trim().toUpperCase();
+    if (selected !== applied) ctx.widget('button').set(PENDING_STYLE);
+  };
+  await refresh();
+  ctx.every(500, refresh);
+}
+
+export const watchAddedProducts1 = ctx => watchAddedProducts(ctx, 1);
+export const watchAddedProducts4 = ctx => watchAddedProducts(ctx, 4);
 export async function confirmAddProduct1(ctx) { await confirmPopup(ctx, 1); }
 export async function confirmAddProduct4(ctx) { await confirmPopup(ctx, 4); }

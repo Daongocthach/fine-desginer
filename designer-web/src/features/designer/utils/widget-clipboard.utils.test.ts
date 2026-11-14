@@ -117,8 +117,8 @@ describe('pastePlacement', () => {
 
   it('ignores hidden frames and non-frame containers', () => {
     const hidden = widget('hidden', { type: 'PANEL', x: 0, y: 0, width: 800, height: 600, visible: false })
-    const popup = widget('popup', { type: 'POPUP', x: 0, y: 0, width: 800, height: 600, zIndex: 9 })
-    const placement = pastePlacement(copied, [hidden, popup], { x: 400, y: 300 }, screen, noSnap)
+    const image = widget('image', { type: 'IMAGE', x: 0, y: 0, width: 800, height: 600, zIndex: 9 })
+    const placement = pastePlacement(copied, [hidden, image], { x: 400, y: 300 }, screen, noSnap)
     expect(placement.parentWidgetId).toBeNull()
   })
 

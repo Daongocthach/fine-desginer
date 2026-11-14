@@ -173,7 +173,6 @@ export async function projectDocument(
               ...LEGACY_NATIVE_TYPES,
               'PANEL',
               'GROUP',
-              'POPUP',
               'FRAME',
               'CONTAINER',
             ],
@@ -209,9 +208,7 @@ export async function projectDocument(
     const type = nativeLegacy
       ? legacyType
       : node.type === 'container'
-        ? node.variant === 'popup'
-          ? 'POPUP'
-          : 'HMI_CONTAINER'
+        ? 'HMI_CONTAINER'
         : 'HMI_COMPONENT';
     return {
       id: node.id,
@@ -235,7 +232,7 @@ export async function projectDocument(
         typeof node.meta?.legacyZ === 'number'
           ? node.meta.legacyZ
           : siblings.indexOf(node.id),
-      visible: node.variant === 'popup' ? false : node.visible !== false,
+      visible: node.visible !== false,
       locked: node.locked === true,
       config: projectedWidgetConfig(node, resolver) as Prisma.InputJsonValue,
     };

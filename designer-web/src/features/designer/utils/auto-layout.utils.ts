@@ -1,5 +1,4 @@
 import type { DesignerWidget, WidgetConfig } from '@/features/widgets/types'
-import { isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
 import type {
   AutoLayoutAlign,
   AutoLayoutConfig,
@@ -476,7 +475,7 @@ export function applyAutoLayout(
     const kids = children.get(parent?.id ?? null) ?? []
     if (kids.length === 0) return
     const layout = parent ? readAutoLayout(parent.config) : null
-    const flowKids = layout ? kids.filter((kid) => !isPopupWidget(kid)) : []
+    const flowKids = layout ? kids : []
     const computed = layout
       ? (layout.mode === 'grid' ? gridLayout : flexLayout)(
           layout,

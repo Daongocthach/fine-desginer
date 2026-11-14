@@ -2,9 +2,9 @@
 /**
  * Add Product popup for SC Set 1 and SC Set 4 (project SCADA_SYSTEM).
  *  - uploads scripts/scada-system/sandcore-add-product.js as the project script "sandcore-add-product.js";
- *  - on each of the two screens: removes old "addProductPopup*" widgets, adds the hidden popup (backdrop, panel,
- *    code input, error text, Cancel, Add Product) and points the "addProductButton" CLICK at openAddProductN.
- * Idempotent: running it again replaces the popup widgets. HTTP only.
+ *  - creates one Screen POPUP per set, containing the form at local coordinates;
+ *  - removes the old hidden form from each PAGE and attaches OPEN_POPUP to addProductButton.
+ * Idempotent: running it again updates the popup screens. HTTP only. Does not run automatically.
  * Run: node scripts/scada-system/sc-add-product-popup.mjs
  */
 import assert from 'node:assert/strict';
@@ -83,10 +83,9 @@ const button = (name, value, x, y, width, height, config) => ({
   config: { text: value, radius: 2, fontSize: 12, fontWeight: 700, fontFamily: SANS, borderWidth: 1, borderStyle: 'solid', ...config },
 });
 
-/** Popup parts, hidden at first. Names are prefixed so a rerun can find and replace them. */
+/** Screen content uses local coordinates; screen config owns the modal backdrop. */
 function popupParts(set, assetId) {
   const parts = [
-    // no full-screen backdrop: a hidden full-screen widget blocked every click in the runtime
     rect(`${PREFIX}Panel`, 660, 330, 600, 330, { background: C.panel, borderColor: C.border, borderWidth: 1, radius: 4 }),
     text(`${PREFIX}Eyebrow`, 'PRODUCT MASTER DATA', 692, 354, 536, 14, 10, C.accentBorder, { fontWeight: 700 }),
     text(`${PREFIX}Title`, `Add New Product (SC Set ${set})`, 692, 374, 536, 30, 20, C.text, { fontWeight: 700 }),
@@ -101,17 +100,26 @@ function popupParts(set, assetId) {
     button(`${PREFIX}Confirm`, 'Add Product', 1096, 574, 132, 40, { textColor: C.cyan, background: C.accentFill, borderColor: C.accentBorder }),
   ];
   const actions = {
-    [`${PREFIX}Cancel`]: [{ event: 'CLICK', action: 'RUN_SCRIPT', config: { assetId, function: 'closeAddProduct' } }],
+    [`${PREFIX}Cancel`]: [{ event: 'CLICK', action: 'CLOSE_POPUP', config: {} }],
+    [`${PREFIX}Input`]: [{ event: 'LOAD', action: 'RUN_SCRIPT', config: { assetId, function: 'resetAddProduct' } }],
     [`${PREFIX}Confirm`]: [{ event: 'CLICK', action: 'RUN_SCRIPT', config: { assetId, function: `confirmAddProduct${set}` } }],
   };
   return parts.map((p, i) => ({
-    id: randomUUID(), name: p.name, type: p.type, parentWidgetId: null, x: p.x, y: p.y, width: p.width, height: p.height,
-    rotation: 0, zIndex: Z + i, visible: false, locked: false, config: p.config, bindings: [],
+    id: randomUUID(), name: p.name, type: p.type, parentWidgetId: null, x: p.x - 660, y: p.y - 330, width: p.width, height: p.height,
+    rotation: 0, zIndex: Z + i, visible: true, locked: false, config: p.config, bindings: [],
     actions: (actions[p.name] ?? []).map((a, sortOrder) => ({ id: randomUUID(), ...a, sortOrder })),
   }));
 }
 
 async function applyScreen(api, screen, assetId) {
+  const popupName = `AddProductDialog${screen.set}`;
+  const list = await api('GET', `/screens?projectId=${PROJECT}`);
+  let popupScreen = (list.items ?? list).find(item => item.name === popupName);
+  const popupConfig = { title: `Add New Product (SC Set ${screen.set})`, closeOnBackdrop: true, backdropColor: 'rgba(0,0,0,0.5)', position: { x: 660, y: 330 } };
+  const metadata = { type: 'POPUP', width: 600, height: 330, background: 'transparent', config: { popup: popupConfig } };
+  if (popupScreen) popupScreen = await api('PATCH', `/screens/${popupScreen.id}`, metadata);
+  else popupScreen = await api('POST', '/screens', { projectId: PROJECT, name: popupName, ...metadata });
+  await api('PUT', `/screens/${popupScreen.id}/design`, { expectedVersion: popupScreen.designVersion, widgets: popupParts(screen.set, assetId).map(toDesignWidget) });
   const rows = await api('GET', `/widgets?screenId=${screen.id}`);
   const current = rows.items ?? rows;
   const openButton = current.find(w => w.name === 'addProductButton');
@@ -119,21 +127,22 @@ async function applyScreen(api, screen, assetId) {
 
   const kept = current.filter(w => !w.name.startsWith(PREFIX)).map(w => {
     if (w.id !== openButton.id) return w;
-    const action = { id: randomUUID(), event: 'CLICK', action: 'RUN_SCRIPT', target: undefined, config: { assetId, function: `openAddProduct${screen.set}` }, sortOrder: 0 };
-    return { ...w, actions: [action] };
+    return { ...w, actions: [
+      { event: 'CLICK', action: 'OPEN_POPUP', target: popupScreen.id, config: {}, sortOrder: 0 },
+      { event: 'LOAD', action: 'RUN_SCRIPT', config: { assetId, function: `watchAddedProducts${screen.set}` }, sortOrder: 0 },
+    ] };
   });
-  const widgets = [...kept, ...popupParts(screen.set, assetId)];
+  const widgets = kept;
   const doc = await api('GET', `/screens/${screen.id}`);
   await api('PUT', `/screens/${screen.id}/design`, { expectedVersion: doc.designVersion, widgets: widgets.map(toDesignWidget) });
 
   const rowsAfter = await api('GET', `/widgets?screenId=${screen.id}`);
   const after = rowsAfter.items ?? rowsAfter;
   const popup = after.filter(w => w.name.startsWith(PREFIX));
-  assert.equal(popup.length, 9, `${screen.name}: expected 9 popup widgets, got ${popup.length}`);
-  assert(popup.every(w => w.visible === false), `${screen.name}: popup must start hidden`);
+  assert.equal(popup.length, 0, `${screen.name}: old inline popup content remains`);
   const saved = after.find(w => w.name === 'addProductButton');
-  assert.equal(saved?.actions?.[0]?.config?.function, `openAddProduct${screen.set}`, `${screen.name}: button action not saved`);
-  return { screen: screen.name, popupWidgets: popup.length, status: 'updated' };
+  assert(saved?.actions?.some(action => action.action === 'OPEN_POPUP' && action.target === popupScreen.id), `${screen.name}: button action not saved`);
+  return { screen: screen.name, popupScreenId: popupScreen.id, status: 'updated' };
 }
 
 async function main() {

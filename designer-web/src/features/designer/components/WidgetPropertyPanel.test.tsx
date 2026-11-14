@@ -345,12 +345,6 @@ describe('WidgetPropertyPanel — Operation', () => {
     expect(screen.queryByRole('heading', { name: 'Sự kiện' })).not.toBeInTheDocument()
   })
 
-  it('keeps behaviour options of popups under Events & actions', () => {
-    const { onConfigChange } = renderPanel('operation', makeWidget({ type: 'POPUP', config: {} }))
-    const behaviour = screen.getByRole('group', { name: 'Hành vi' })
-    fireEvent.click(within(behaviour).getByRole('switch', { name: 'Nhấp nền tối để đóng' }))
-    expect(onConfigChange).toHaveBeenCalledWith({ closeOnBackdrop: false })
-  })
 })
 
 describe('WidgetPropertyPanel — write safety', () => {

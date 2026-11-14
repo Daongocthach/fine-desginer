@@ -122,6 +122,10 @@ export class AgentScreenOperationDto {
   @IsIn(['CREATE_SCREEN'])
   type: 'CREATE_SCREEN';
 
+  @IsOptional()
+  @IsIn(['PAGE', 'POPUP'])
+  screenType?: 'PAGE' | 'POPUP';
+
   /** Placeholder id; navigation actions of the proposal may target it. */
   @IsUUID() screenId: string;
 

@@ -1,3 +1,4 @@
+import { remapTagIds } from '@/features/widgets/utils/popup-params.utils'
 import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -44,8 +45,7 @@ import { usePopupStack } from '@/features/widgets/hooks/usePopupStack'
 import type { DesignerWidget, TagListTableData, TagWriteValue } from '@/features/widgets/types'
 import { boundTagIds } from '@/features/widgets/utils/binding-values.utils'
 import { handlerTagIds } from '@/features/widgets/utils/event-actions.utils'
-import { applyPopupTagMaps, remapTagIds } from '@/features/widgets/utils/popup-params.utils'
-import { isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
+import { usePopupScreenWidgets } from '@/features/screens/hooks/usePopupScreenWidgets'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import { getErrorMessage } from '@/services/api'
 
@@ -112,13 +112,9 @@ export default function PreviewPage() {
   const error =
     screenQuery.error ?? widgetsQuery.error ?? languagesQuery.error ?? translationsQuery.error ?? glossaryQuery.error
   const popups = usePopupStack(screenId ?? '')
-  const activePopupIsWidget = widgets.some((widget) => widget.id === popups.activeId && isPopupWidget(widget))
-  // Parameterized popups show the tags their opener passed instead of their own.
-  const stageWidgets = useMemo(() => applyPopupTagMaps(widgets, popups.tagMaps), [popups.tagMaps, widgets])
-  const liveWidgets = useMemo(
-    () => applyPopupTagMaps(canonicalWidgets, popups.tagMaps),
-    [canonicalWidgets, popups.tagMaps],
-  )
+  const stageWidgets = widgets
+  const liveWidgets = canonicalWidgets
+  const popupWidgets = usePopupScreenWidgets(popups.stack, popups.tagMaps)
   // Screens shown by SCREEN_CONTAINER widgets, read with the same keys as the runtime's snapshot lookup.
   const embedded = usePreviewEmbeddedScreens({
     screenId,
@@ -130,8 +126,6 @@ export default function PreviewPage() {
     translations,
     glossary,
   })
-  // Same query as RuntimePopupDialog, so the popup screen's widgets are fetched once.
-  const popupWidgetsQuery = useScreenWidgets(activePopupIsWidget ? undefined : popups.activeId)
   const handlersQuery = useEventHandlers(screen?.projectId)
   const activeHandlers = useMemo(
     () => (handlersQuery.data ?? []).filter((handler) => handler.screenId === screenId),
@@ -143,11 +137,11 @@ export default function PreviewPage() {
     () =>
       [
         ...new Set([
-          ...boundTagIds(
-            liveWidgets,
-            activePopupIsWidget ? undefined : remapTagIds(popupWidgetsQuery.data, popups.activeTagMap),
-          ),
+          ...boundTagIds(liveWidgets, popupWidgets),
           ...handlerTagIds(activeHandlers),
+          ...popups.stack.flatMap((id) => handlerTagIds(remapTagIds(
+            (handlersQuery.data ?? []).filter((handler) => handler.screenId === id), popups.tagMaps[id],
+          ))),
           ...embedded.tagIds,
         ]),
       ]
@@ -155,11 +149,12 @@ export default function PreviewPage() {
         .sort(),
     [
       activeHandlers,
-      activePopupIsWidget,
+      popups.stack,
+      popups.tagMaps,
+      handlersQuery.data,
       embedded.tagIds,
       liveWidgets,
-      popupWidgetsQuery.data,
-      popups.activeTagMap,
+      popupWidgets,
       session.tagIds,
     ],
   )
@@ -316,7 +311,7 @@ export default function PreviewPage() {
                             locale={previewLocale}
                             projectLanguages={languages}
                             values={tagValues}
-                            popupStack={popups.stack}
+
                             onLocaleChange={changeLocale}
                             onNavigate={navigateToScreen}
                             onOpenPopup={popups.open}
@@ -325,11 +320,11 @@ export default function PreviewPage() {
                             getScreenWidgets={embedded.getScreenWidgets}
                             getScreenInfo={embedded.getScreenInfo}
                           />
-                        </ScaledStage>
-                        {!activePopupIsWidget && (
+                        {(
                           <RuntimePopupDialog
-                            popupScreenId={popups.activeId}
-                            tagMap={popups.activeTagMap}
+                            stack={popups.stack}
+                              handlers={handlersQuery.data}
+                            tagMaps={popups.tagMaps}
                             projectId={screen.projectId}
                             locale={previewLocale}
                             languages={languages}
@@ -343,6 +338,7 @@ export default function PreviewPage() {
                             onWriteTag={writeTag}
                           />
                         )}
+                        </ScaledStage>
                         <div className="fixed bottom-2 right-2 z-50 flex flex-col items-end gap-2">
                           {consoleOpen && (
                             <ScriptConsolePanel

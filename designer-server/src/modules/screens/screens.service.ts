@@ -26,7 +26,7 @@ import { UpdateScreenDto } from './dto/update-screen.dto';
 import { ScreenDesignEvents } from './screen-design-events.service';
 import { designWidgetInclude } from './screen-document-sync';
 import {
-  assertPopupWidgetBounds,
+  assertScreenRuntimeConfig,
   createData,
   prepareDesignActions,
   prepareDesignBindings,
@@ -81,14 +81,15 @@ export class ScreensService {
         orderBy: { sortOrder: 'desc' },
         select: { sortOrder: true },
       });
+      await assertScreenRuntimeConfig(tx, dto.projectId, '', dto.config);
       return tx.screen.create({
         data: {
           ...createData(dto),
           type,
           sortOrder: (last?.sortOrder ?? 0) + 1,
           isStartup: dto.isStartup,
-          width: project.screenWidth,
-          height: project.screenHeight,
+          width: type === 'POPUP' ? (dto.width ?? 600) : project.screenWidth,
+          height: type === 'POPUP' ? (dto.height ?? 400) : project.screenHeight,
         },
       });
     });
@@ -131,13 +132,14 @@ export class ScreensService {
           data: { isStartup: false },
         });
       }
+      await assertScreenRuntimeConfig(tx, current.projectId, id, dto.config);
       const updated = await tx.screen.update({
         where: { id },
         data: {
           ...updateData(dto),
           type,
-          width: current.project.screenWidth,
-          height: current.project.screenHeight,
+          width: type === 'POPUP' ? dto.width : current.project.screenWidth,
+          height: type === 'POPUP' ? dto.height : current.project.screenHeight,
           designVersion: { increment: 1 },
         },
       });
@@ -208,7 +210,6 @@ export class ScreensService {
           },
         });
         if (!current) throw new NotFoundException('Screen not found');
-        assertPopupWidgetBounds(widgets, current.width, current.height);
 
         const defaultLanguage = current.project.languages.find(
           (language) => language.isDefault,
@@ -340,7 +341,7 @@ export class ScreensService {
             rotation:
               widget.position?.rotation ?? previousWidget?.rotation ?? 0,
             zIndex: widget.position?.zIndex ?? defaultZIndex,
-            visible: widget.visible ?? widget.type !== 'POPUP',
+            visible: widget.visible ?? true,
             locked: widget.locked ?? false,
             config: persistedConfigByWidget.get(widget.id),
             bindings: bindings.filter(

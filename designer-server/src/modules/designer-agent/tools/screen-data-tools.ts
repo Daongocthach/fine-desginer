@@ -29,7 +29,7 @@ import {
   type AgentDatabase,
 } from './data-table';
 import { MAX_NEW_TERMS, planTranslation } from './glossary';
-import { optNumber, optString, reqString, stringList } from './tool-args';
+import { oneOf, optNumber, optString, reqString, stringList } from './tool-args';
 
 /** Tools for new screens, database tables and translation. */
 export const SCREEN_DATA_TOOLS: AgentTool[] = [
@@ -37,10 +37,11 @@ export const SCREEN_DATA_TOOLS: AgentTool[] = [
     name: 'create_screen',
     kind: 'propose',
     description:
-      'Add an empty screen (page) to the project, created when the proposal is applied; only when the user asks. The name keeps letters, digits and "_" and cannot start with a digit (fixed automatically). Returns its id for set_navigation.',
-    args: '{name}',
+      'Add an empty screen to the project, created when the proposal is applied; only when the user asks. type = PAGE (default) or POPUP for a dialog. The name keeps letters, digits and "_" and cannot start with a digit (fixed automatically). Returns its id for set_navigation (OPEN_POPUP for a POPUP screen).',
+    args: '{name,type?:"PAGE"|"POPUP"}',
     async run(args, context) {
       const requested = reqString(args, 'name', 150);
+      const screenType = oneOf(args, 'type', ['PAGE', 'POPUP'] as const, 'PAGE');
       const name = screenName(requested);
       if (!name)
         throw new BadRequestException(
@@ -60,6 +61,7 @@ export const SCREEN_DATA_TOOLS: AgentTool[] = [
         type: 'CREATE_SCREEN',
         screenId,
         name,
+        ...(screenType === 'POPUP' ? { screenType } : {}),
       });
       return {
         id: screenId,

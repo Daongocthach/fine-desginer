@@ -230,7 +230,7 @@ export const BINDING_TOOLS: AgentTool[] = [
     name: 'set_navigation',
     kind: 'propose',
     description:
-      'Clicking the widget opens a screen. screen = id or name from list_screens/create_screen; null removes the link. NAVIGATION_BUTTON gets targetScreenId; other widgets (BUTTON, TEXT, ICON, ...) get a CLICK "NAVIGATE_SCREEN" action replacing an earlier one.',
+      'Clicking the widget opens a screen. screen = id or name from list_screens/create_screen; null removes the link. A POPUP screen gets a CLICK OPEN_POPUP action; a PAGE screen gets NAVIGATE_SCREEN (NAVIGATION_BUTTON uses targetScreenId). For a dialog, create_screen with type POPUP then link a BUTTON here.',
     args: '{links:[{widgetId,screen}]}',
     async run(args, context) {
       const items = objectList(args, 'links', 100);
@@ -243,21 +243,20 @@ export const BINDING_TOOLS: AgentTool[] = [
         const label = `links[${index}]`;
         const widget = context.draft.widget(reqString(item, 'widgetId', 200));
         const type = widget.type.toUpperCase();
-        if (type === 'POPUP_BUTTON')
-          throw new BadRequestException(
-            `${label}: POPUP_BUTTON mở popup, không mở màn hình; dùng NAVIGATION_BUTTON hoặc BUTTON.`,
-          );
         const target =
           item.screen === null
             ? null
             : findScreen(screens, reqString(item, 'screen', 200), label);
-        if (target && type !== 'NAVIGATION_BUTTON') {
+        if (target?.type === 'POPUP' && type === 'NAVIGATION_BUTTON')
+          throw new BadRequestException(`${label}: dùng BUTTON với OPEN_POPUP cho màn hình popup.`);
+        if (target && (type !== 'NAVIGATION_BUTTON' || target.type === 'POPUP')) {
+          const actionType = target.type === 'POPUP' ? 'OPEN_POPUP' : 'NAVIGATE_SCREEN';
           const schema = catalog.get(type)?.propertySchema as
             { actions?: unknown } | undefined;
           if (
             Array.isArray(schema?.actions) &&
             !schema.actions.some(
-              (action) => upper(action) === 'NAVIGATE_SCREEN',
+              (action) => upper(action) === actionType,
             )
           )
             throw new BadRequestException(
@@ -267,7 +266,7 @@ export const BINDING_TOOLS: AgentTool[] = [
         return { widget, type, target };
       });
       for (const { widget, type, target } of planned) {
-        if (type === 'NAVIGATION_BUTTON') {
+        if (type === 'NAVIGATION_BUTTON' && target?.type !== 'POPUP') {
           widget.config = {
             ...(widget.config ?? {}),
             targetScreenId: target?.id ?? '',
@@ -275,12 +274,12 @@ export const BINDING_TOOLS: AgentTool[] = [
           continue;
         }
         const actions = (widget.actions ?? []).filter(
-          (action) => !isClickNavigation(action),
+          (action) => !isClickNavigation(action) && !(upper(action.event) === 'CLICK' && upper(action.action) === 'OPEN_POPUP'),
         );
         if (target)
           actions.push({
             event: 'CLICK',
-            action: 'NAVIGATE_SCREEN',
+            action: target.type === 'POPUP' ? 'OPEN_POPUP' : 'NAVIGATE_SCREEN',
             target: target.id,
             config: {},
             sortOrder: actions.filter(

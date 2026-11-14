@@ -31,7 +31,6 @@ export function defaultBindingProperty(type?: string): string {
     case 'BUTTON':
     case 'PUSH_BUTTON':
     case 'NAVIGATION_BUTTON':
-    case 'POPUP_BUTTON':
       return 'disabled'
     case 'PROGRESS_BAR':
     case 'SLIDER':
@@ -105,7 +104,6 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
   BUTTON: ['text', 'disabled', 'value', 'badge', 'visible'],
   PUSH_BUTTON: ['text', 'disabled', 'value', 'badge', 'visible'],
   NAVIGATION_BUTTON: ['text', 'disabled', 'badge', 'visible'],
-  POPUP_BUTTON: ['text', 'disabled', 'visible'],
   PROGRESS_BAR: LEVEL_BINDABLE,
   NUMERIC_VALUE: ['value', 'color', 'valueBackground', 'status', 'visible'],
   PANEL: ['headerExtra', 'visible'],

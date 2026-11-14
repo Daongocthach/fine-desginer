@@ -1,7 +1,8 @@
 # Danh sách xưởng và project của SCADA_MONITOR
 
 Main dùng widget native: REPEATER lặp các dòng sidebar, BUTTON mở nhánh,
-POPUP + INPUT nhập dữ liệu, HTML ở chế độ `source: url` hiển thị runtime.
+Screen `type='POPUP'` chứa INPUT nhập dữ liệu và được mở bằng action `OPEN_POPUP`;
+HTML ở chế độ `source: url` hiển thị runtime.
 Script `factory-directory.js` lưu trong Code của dự án; không phải source React.
 
 ## Database của dự án

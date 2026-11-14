@@ -22,7 +22,6 @@ interface RuntimeWidgetCanvasProps {
   locale?: string
   projectLanguages?: ProjectLanguage[]
   values?: TagValueSnapshot
-  popupStack: string[]
   onLocaleChange?: (locale: string) => void
   onNavigate?: (screenId: string) => void
   onOpenPopup?: (widgetId: string, tagMap?: PopupTagMap) => void
@@ -33,27 +32,13 @@ interface RuntimeWidgetCanvasProps {
   getScreenInfo?: (screenId: string) => EmbeddedScreenInfo | undefined
 }
 
-function popupOwnerId(widget: DesignerWidget, widgetsById: Map<string, DesignerWidget>): string | null {
-  let current: DesignerWidget | undefined = widget
-  const visited = new Set<string>()
-  while (current && !visited.has(current.id)) {
-    visited.add(current.id)
-    if (current.type.toUpperCase() === 'POPUP') return current.id
-    current = current.parentWidgetId ? widgetsById.get(current.parentWidgetId) : undefined
-  }
-  return null
-}
-
 function RuntimeWidgetCanvasComponent({
   widgets,
   screenId,
-  width,
-  height,
   projectId,
   locale,
   projectLanguages,
   values,
-  popupStack,
   onLocaleChange,
   onNavigate,
   onOpenPopup,
@@ -88,7 +73,6 @@ function RuntimeWidgetCanvasComponent({
         locale={locale}
         projectLanguages={projectLanguages}
         values={values}
-        popupStack={popupStack}
         onLocaleChange={onLocaleChange}
         onNavigate={onNavigate}
         onOpenPopup={onOpenPopup}
@@ -107,8 +91,7 @@ function RuntimeWidgetCanvasComponent({
       onNavigate,
       onOpenPopup,
       onWriteTag,
-      popupStack,
-      projectId,
+          projectId,
       projectLanguages,
       values,
     ],
@@ -123,22 +106,6 @@ function RuntimeWidgetCanvasComponent({
   const embeddedValue = useMemo(
     () => ({ getScreenWidgets, getScreenInfo, renderScreen: renderNested, path: embeddedPath }),
     [embeddedPath, getScreenInfo, getScreenWidgets, renderNested],
-  )
-  const widgetsById = useMemo(() => new Map(widgets.map((widget) => [widget.id, widget])), [widgets])
-  // Owner popup per widget, computed once per widget list rather than per poll.
-  const popupOwners = useMemo(
-    () => new Map(widgets.map((widget) => [widget.id, popupOwnerId(widget, widgetsById)])),
-    [widgets, widgetsById],
-  )
-  // Popup widgets are always rendered visible; keep that copy stable too.
-  const shownPopups = useMemo(
-    () =>
-      new Map(
-        widgets
-          .filter((widget) => widget.type.toUpperCase() === 'POPUP')
-          .map((widget) => [widget.id, { ...widget, visible: true }]),
-      ),
-    [widgets],
   )
   // Picks are per screen: navigating starts from that screen's own active item.
   const [selection, setSelection] = useState<{ screenId?: string; selected: Record<string, string> }>({
@@ -155,46 +122,13 @@ function RuntimeWidgetCanvasComponent({
     [screenId],
   )
   const navigationSelection = useMemo(() => ({ screenId, selected, select }), [screenId, selected, select])
-  const activePopupIds = new Set(popupStack)
-  const activePopups = popupStack
-    .map((id) => widgetsById.get(id))
-    .filter((widget): widget is DesignerWidget => widget?.type.toUpperCase() === 'POPUP')
 
   return (
     <EmbeddedScreenContext.Provider value={embeddedValue}>
       <RepeaterHostContext.Provider value={repeaterHost}>
         <NavigationSelectionContext.Provider value={navigationSelection}>
-          {activePopups.map((popup, index) => {
-            const owner = popup.parentWidgetId ? widgetsById.get(popup.parentWidgetId) : undefined
-            const closeOnBackdrop = popup.config.closeOnBackdrop !== false
-            return (
-              <div
-                key={`backdrop-${popup.id}`}
-                aria-hidden="true"
-                onClick={index === activePopups.length - 1 && closeOnBackdrop ? onClosePopup : undefined}
-                className="absolute"
-                style={{
-                  left: owner?.x ?? 0,
-                  top: owner?.y ?? 0,
-                  width: owner?.width ?? width,
-                  height: owner?.height ?? height,
-                  zIndex: 10000 + index * 10000,
-                  background:
-                    typeof popup.config.backdropColor === 'string'
-                      ? popup.config.backdropColor
-                      : 'rgba(15, 23, 42, 0.55)',
-                }}
-              />
-            )
-          })}
-
           {widgets.map((widget) => {
             if (repeaterOwners.has(widget.id)) return null
-            const popupId = popupOwners.get(widget.id) ?? null
-            if (popupId && !activePopupIds.has(popupId)) return null
-            const popupIndex = popupId ? popupStack.indexOf(popupId) : -1
-            const popupWidget = widget.type.toUpperCase() === 'POPUP'
-            const renderedWidget = shownPopups.get(widget.id) ?? widget
             return (
               // The wrapper takes no clicks itself: a hidden widget renders nothing inside it,
               // and an empty full-size wrapper must not block the widgets below.
@@ -207,11 +141,8 @@ function RuntimeWidgetCanvasComponent({
                   top: widget.y,
                   width: widget.width,
                   height: widget.height,
-                  transform: `rotate(${popupWidget ? 0 : widget.rotation}deg)`,
-                  zIndex:
-                    popupIndex >= 0
-                      ? 10001 + popupIndex * 10000 + (popupWidget ? 0 : widget.zIndex + 1)
-                      : widget.zIndex,
+                  transform: `rotate(${widget.rotation}deg)`,
+                  zIndex: widget.zIndex,
                 }}
               >
                 <WidgetRenderer
@@ -220,7 +151,7 @@ function RuntimeWidgetCanvasComponent({
                   locale={locale}
                   projectLanguages={projectLanguages}
                   onLocaleChange={onLocaleChange}
-                  widget={renderedWidget}
+                  widget={widget}
                   values={values}
                   onNavigate={onNavigate}
                   onOpenPopup={onOpenPopup}

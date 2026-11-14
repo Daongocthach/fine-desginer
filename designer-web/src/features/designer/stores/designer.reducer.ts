@@ -6,7 +6,6 @@ import { applyAutoLayout } from '../utils/auto-layout.utils'
 import { GEOMETRY_PRECISION, roundToTenth } from '../utils/precision.utils'
 import { resizeTemplateChildren } from '../utils/template-resize.utils'
 import { applyTemplateInsets } from '../utils/template-insets.utils'
-import { constrainPopupWidget } from '../utils/popup-geometry.utils'
 import { applyDesignChanges } from '../utils/collaboration.utils'
 import type { DesignChanges } from '../types/collaboration.types'
 
@@ -206,12 +205,12 @@ function sameIds(left: readonly string[], right: readonly string[]): boolean {
  */
 function normalizeAndConstrainWidgets(
   widgets: Array<DesignerWidget | WidgetCreateInput>,
-  screen: DesignerScreen | null,
+  _screen: DesignerScreen | null,
   normalizedWidgets: readonly DesignerWidget[] = [],
 ): DesignerWidget[] {
   const known = new Set<DesignerWidget | WidgetCreateInput>(normalizedWidgets)
   const normalized = widgets.map((widget) => (known.has(widget) ? (widget as DesignerWidget) : normalizeWidget(widget)))
-  return normalized.map((widget) => constrainPopupWidget(widget, normalized, screen))
+  return normalized
 }
 
 /** Ids of `ids` plus every widget nested inside one of them. */
@@ -367,7 +366,7 @@ function reduceDocument(state: DesignerState, action: DesignerAction): DesignerS
       })
     case 'add-widget': {
       const normalized = normalizeWidget(action.widget)
-      const widget = constrainPopupWidget(normalized, [...state.widgets, normalized], state.screen)
+      const widget = normalized
       return {
         ...withHistory(state, { screen: state.screen, widgets: [...state.widgets, widget] }),
         selectedIds: [widget.id],
@@ -375,8 +374,7 @@ function reduceDocument(state: DesignerState, action: DesignerAction): DesignerS
     }
     case 'add-widgets': {
       const normalized = action.widgets.map(normalizeWidget)
-      const allWidgets = [...state.widgets, ...normalized]
-      const widgets = normalized.map((widget) => constrainPopupWidget(widget, allWidgets, state.screen))
+      const widgets = normalized
       if (widgets.length === 0) return state
       return {
         ...withHistory(state, { screen: state.screen, widgets: [...state.widgets, ...widgets] }),
@@ -387,12 +385,7 @@ function reduceDocument(state: DesignerState, action: DesignerAction): DesignerS
       const current = state.widgets.find((widget) => widget.id === action.id)
       if (!current) return state
       const normalized = normalizeWidget({ ...current, ...action.patch, config: action.patch.config ?? current.config })
-      // Popups stay inside their area whatever the patch asks for.
-      const updated = constrainPopupWidget(
-        normalized,
-        state.widgets.map((widget) => (widget.id === action.id ? normalized : widget)),
-        state.screen,
-      )
+      const updated = normalized
       const changed = Object.keys(action.patch).some((key) => {
         const field = key as keyof DesignerWidget
         return !Object.is(current[field], updated[field])

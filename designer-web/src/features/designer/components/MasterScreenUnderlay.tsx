@@ -2,7 +2,6 @@ import { memo, useMemo } from 'react'
 import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
 import { useScreenWidgets } from '@/features/widgets/hooks'
 import type { TagValueSnapshot } from '@/features/tags/types'
-import { descendantIds } from '@/features/widgets/utils/popup-params.utils'
 import { masterScreenIdOf } from '@/features/runtime/utils/runtime-stage.utils'
 import {
   NavigationSelectionContext,
@@ -35,14 +34,7 @@ export const MasterScreenUnderlay = memo(function MasterScreenUnderlay({
   const widgetsQuery = useScreenWidgets(masterId)
   const widgets = useMemo(() => {
     const all = widgetsQuery.data ?? []
-    // Popups of the master open at runtime only.
-    const hidden = new Set<string>()
-    for (const widget of all)
-      if (widget.type.toUpperCase() === 'POPUP') {
-        hidden.add(widget.id)
-        for (const id of descendantIds(all, widget.id)) hidden.add(id)
-      }
-    return all.filter((widget) => !hidden.has(widget.id) && widget.visible !== false)
+    return all.filter((widget) => widget.visible !== false)
   }, [widgetsQuery.data])
   const navigation = useMemo<NavigationSelectionContextValue>(
     () => ({ screenId, selected: NO_SELECTION, select: noop }),

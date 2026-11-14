@@ -34,11 +34,12 @@ const startButton: DesignerWidget = {
 }
 
 describe('RuntimePopupDialog', () => {
-  it('passes the tag writer to the widgets of the popup screen', () => {
+  it('passes the tag writer to the widgets of the popup screen', async () => {
     const onWriteTag = vi.fn()
     renderWithProviders(
       <RuntimePopupDialog
-        popupScreenId="s-popup"
+        stack={["s-popup"]}
+        tagMaps={{}}
         projectId="p1"
         languages={[]}
         translations={[]}
@@ -51,7 +52,7 @@ describe('RuntimePopupDialog', () => {
         widgetsByScreen={{ 's-popup': [startButton] }}
       />,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Chạy' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Chạy' }, { timeout: 5000 }))
     expect(onWriteTag).toHaveBeenCalledWith('t-run', true)
   })
 })

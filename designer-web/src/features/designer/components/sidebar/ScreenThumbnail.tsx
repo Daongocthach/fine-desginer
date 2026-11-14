@@ -13,7 +13,6 @@ import { cn } from '@/utils/cn'
 import { useDesignerStore } from '../../stores/designer.store'
 import { selectScreen, selectWidgets } from '../../stores/designer.selectors'
 
-const NO_POPUPS: string[] = []
 const noop = () => undefined
 
 interface ThumbnailFrameProps {
@@ -78,7 +77,7 @@ const ThumbnailFrame = memo(function ThumbnailFrame({
                 widgets={widgets}
                 width={safeWidth}
                 height={safeHeight}
-                popupStack={NO_POPUPS}
+
                 onClosePopup={noop}
               />
             </WidgetSampleModeContext.Provider>

@@ -1,6 +1,5 @@
 import { convertLegacyScreen } from './legacy-converter';
 import {
-  framePopupInstanceRows,
   popupInstanceRows,
   popupTagMapOf,
   popupTagMapProblem,
@@ -18,11 +17,9 @@ const VALUE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const OPENER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
 const rows: LegacyWidget[] = [
-  { id: POPUP, type: 'POPUP' },
   {
     id: VALUE,
     type: 'NUMERIC_INPUT',
-    parentWidgetId: POPUP,
     bindings: [
       { property: 'value', tagId: P101_RUN, bindingType: 'READ' },
       { property: 'setpoint', tagId: P101_SPEED, bindingType: 'TWO_WAY' },
@@ -51,7 +48,9 @@ describe('parameterized popups', () => {
   });
 
   it('expands the popup content with the tags its opener passes', () => {
-    const instances = popupInstanceRows(rows);
+    const instances = popupInstanceRows(rows, { [POPUP]: [rows[0]] }, [
+      { id: POPUP, type: 'POPUP' },
+    ]);
     expect(instances).toHaveLength(1);
     expect(instances[0].bindings?.map((binding) => binding.tagId)).toEqual([
       P102_RUN,
@@ -66,21 +65,12 @@ describe('parameterized popups', () => {
     expect(references.writableTagIds).toEqual([P102_SPEED]);
   });
 
-  it('expands popups of a master screen opened from the screens it frames', () => {
-    const master = rows.slice(0, 2);
-    const screen = [rows[2]];
-    const result = framePopupInstanceRows(
-      [
-        { id: 'screen', config: { masterScreenId: 'master' } },
-        { id: 'master' },
-      ],
-      {
-        screen,
-        master,
-      },
-    );
-    expect(Object.keys(result)).toEqual(['screen']);
-    expect(result.screen[0].bindings?.[0].tagId).toBe(P102_RUN);
+  it('ignores targets that are not popup screens', () => {
+    expect(
+      popupInstanceRows(rows, { [POPUP]: [rows[0]] }, [
+        { id: POPUP, type: 'PAGE' },
+      ]),
+    ).toEqual([]);
   });
 
   it('keeps the tag map in the screen document', () => {

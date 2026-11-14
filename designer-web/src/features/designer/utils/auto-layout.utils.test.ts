@@ -157,14 +157,9 @@ describe('buildLayoutTemplate', () => {
       const size = template.fullScreen ? { width: 1280, height: 720 } : template.size
       const definition = buildLayoutTemplate(key, i18n.t, size)
       expect(definition.widgets.length).toBeGreaterThan(0)
-      const ids = new Set(definition.widgets.map((widget) => widget.id))
       for (const widget of definition.widgets) {
         expect(widget.bindings).toEqual([])
-        // Only popup openers pointing at a popup of the same template.
-        for (const action of widget.actions ?? []) {
-          expect(action.action).toBe('OPEN_POPUP')
-          expect(ids.has(action.target as string)).toBe(true)
-        }
+        expect(widget.actions ?? []).toEqual([])
         expect(widget.x).toBeGreaterThanOrEqual(0)
         expect(widget.y).toBeGreaterThanOrEqual(0)
         expect(widget.x + widget.width).toBeLessThanOrEqual(size.width)

@@ -8,8 +8,6 @@ import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.uti
 import { DESIGNER_WIDGET_EVENTS, normalizeEventName } from '@/features/widgets/utils/event-actions.utils'
 import type { DesignerWidget, WidgetAction } from '@/features/widgets/types'
 import { EventActionsEditor } from './actions/EventActionsEditor'
-import { useScreenWidgets } from '@/features/widgets/hooks'
-import { masterScreenIdOf } from '@/features/runtime/utils/runtime-stage.utils'
 
 const WRITABLE_ACCESS = new Set(['WRITE', 'READ_WRITE'])
 
@@ -36,7 +34,6 @@ interface WidgetActionsPanelProps {
 export function WidgetActionsPanel({
   projectId,
   widget,
-  widgets,
   onChange,
   showTitle = true,
   onOpenCode,
@@ -60,33 +57,11 @@ export function WidgetActionsPanel({
         })),
     [screensQuery.data, t, widget.screenId],
   )
-  // Popups of the master (frame) screen open from this screen too.
-  const currentScreen = screensQuery.data?.find((screen) => screen.id === widget.screenId)
-  const masterId = masterScreenIdOf(currentScreen?.config, widget.screenId)
-  const masterWidgetsQuery = useScreenWidgets(masterId)
-  const masterWidgets = masterWidgetsQuery.data
-  const screenWidgets = useMemo(
-    () => (masterId && masterWidgets?.length ? [...widgets, ...masterWidgets] : widgets),
-    [masterId, masterWidgets, widgets],
+  const popups = useMemo(
+    () => (screensQuery.data ?? []).filter((screen) => screen.type === 'POPUP')
+      .map((screen) => ({ id: screen.id, name: screen.name })),
+    [screensQuery.data],
   )
-  const popups = useMemo(() => {
-    const own = new Set(widgets.map((item) => item.id))
-    const popupWidgets = screenWidgets
-      .filter((item) => item.type.toUpperCase() === 'POPUP')
-      .map((popup) => {
-        const name = popup.name || (typeof popup.config.title === 'string' ? popup.config.title : popup.id)
-        return {
-          id: popup.id,
-          name: own.has(popup.id) ? name : t('designer.actionsPanel.masterPopupOption', { name }),
-          disabled: popup.id === widget.id,
-        }
-      })
-    // Popup screens of the project: opened by id like any other popup.
-    const popupScreens = (screensQuery.data ?? [])
-      .filter((screen) => screen.type === 'POPUP')
-      .map((screen) => ({ id: screen.id, name: screen.name, disabled: false }))
-    return [...popupWidgets, ...popupScreens]
-  }, [screenWidgets, screensQuery.data, t, widget.id, widgets])
   const tags = useMemo(
     () => (tagsQuery.data ?? []).filter((tag) => tagBelongsToProject(tag, projectId)),
     [projectId, tagsQuery.data],
@@ -123,7 +98,6 @@ export function WidgetActionsPanel({
         watchableTags={watchableTags}
         onOpenCode={onOpenCode}
         languages={languagesQuery.data}
-        screenWidgets={screenWidgets}
       />
       {screensQuery.isError && (
         <p role="alert" className="text-2xs text-destructive">

@@ -2,7 +2,6 @@ import type { DesignerWidget } from '@/features/widgets/types'
 import type { WidgetBatchPatch } from '../stores/designer.reducer'
 import { layoutItemPatchForResize } from './auto-layout.utils'
 import {
-  clampToOwner,
   isContainerType,
   MIN_WIDGET_SIZE,
   NO_ALIGNMENT_GUIDES,
@@ -92,7 +91,6 @@ function constrainResize(
     return next
   }
 
-  const resized = prep.subject
   const parent = prep.parent
   if (parent) {
     const right = Math.min(next.x + next.width, parent.x + parent.width)
@@ -117,10 +115,6 @@ function constrainResize(
     next.width = round1(Math.max(resizedRight, prep.childBounds.right) - next.x)
     next.height = round1(Math.max(resizedBottom, prep.childBounds.bottom) - next.y)
   }
-  if (resized?.type.toUpperCase() === 'POPUP' && screen) {
-    const owner = parent ?? { x: 0, y: 0, width: screen.width, height: screen.height }
-    return { ...next, ...clampToOwner(next, owner) }
-  }
   return next
 }
 
@@ -130,7 +124,6 @@ function constrainMove(
   prep: GesturePrep,
   screen: GestureFrameContext['screen'],
 ): Interaction {
-  const primary = prep.subject
   const parent = prep.parent
   if (parent && current.affected.length === 1) {
     next = {
@@ -138,11 +131,6 @@ function constrainMove(
       x: Math.max(parent.x, Math.min(next.x, parent.x + parent.width - current.width)),
       y: Math.max(parent.y, Math.min(next.y, parent.y + parent.height - current.height)),
     }
-  }
-  if (primary?.type.toUpperCase() === 'POPUP' && screen) {
-    const owner = parent ?? { x: 0, y: 0, width: screen.width, height: screen.height }
-    const clamped = clampToOwner({ x: next.x, y: next.y, width: current.width, height: current.height }, owner)
-    next = { ...next, x: clamped.x, y: clamped.y }
   }
   let appliedDx = next.x - current.startX
   let appliedDy = next.y - current.startY

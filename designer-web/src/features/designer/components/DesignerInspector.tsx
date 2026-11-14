@@ -1,3 +1,5 @@
+import { ScreenPopupSection } from './ScreenPopupSection'
+import type { ScreenConfig } from '@/features/screens/types/screen.types'
 import { memo, type KeyboardEvent } from 'react'
 import { MousePointerClick } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -144,12 +146,18 @@ export const DesignerInspector = memo(function DesignerInspector({
           onOpenProjectSettings={onOpenProjectSettings}
           runtimeSection={
             screen ? (
+              <>
               <ScreenRuntimeSection
                 projectId={screen.projectId}
                 screenId={screen.id}
                 config={screen.config ?? undefined}
                 onChange={(config) => actions.setScreen({ ...screen, config }, { historyGroup: 'screen:runtime' })}
               />
+              {screen.type === 'POPUP' && <ScreenPopupSection
+                config={(screen.config as ScreenConfig | null)?.popup}
+                onChange={(popup) => actions.setScreen({ ...screen, config: { ...screen.config, popup } }, { historyGroup: 'screen:popup' })}
+              />}
+              </>
             ) : undefined
           }
         />

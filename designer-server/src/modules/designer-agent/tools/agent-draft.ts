@@ -44,6 +44,7 @@ export interface AgentScreenOperation {
   type: 'CREATE_SCREEN';
   screenId: string;
   name: string;
+  screenType?: 'PAGE' | 'POPUP';
 }
 
 /**

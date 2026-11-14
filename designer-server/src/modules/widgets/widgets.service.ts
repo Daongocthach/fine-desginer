@@ -1,4 +1,5 @@
 import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
+import { isRemovedWidgetType } from '../../hmi-core/runtime-retired';
 import { withoutRetiredActions } from '../../hmi-core/runtime-retired';
 import {
   assertTextTemplateShape,
@@ -61,9 +62,6 @@ export class WidgetsService {
     const definition = await this.requireActiveDefinition(type);
     await this.assertValidParent(dto.screenId, dto.parentWidgetId);
     const position = this.createPosition(dto.position, definition);
-    if (type === 'POPUP') {
-      await this.assertPopupBounds(dto.screenId, dto.parentWidgetId, position);
-    }
 
     await this.validateCode(dto.screenId, dto.config ?? {});
     await this.validateTextTemplate(dto.screenId, dto.config);
@@ -75,7 +73,7 @@ export class WidgetsService {
           name: dto.name.trim(),
           parentWidgetId: dto.parentWidgetId,
           ...position,
-          visible: dto.visible ?? type !== 'POPUP',
+          visible: dto.visible ?? true,
           locked: dto.locked ?? false,
           config: {
             ...this.jsonObject(definition.defaultConfig),
@@ -120,7 +118,7 @@ export class WidgetsService {
         zIndex: true,
       },
     });
-    const type = dto.type ? this.normalizeType(dto.type) : current.type;
+    const type = this.normalizeType(dto.type ?? current.type);
     const definition = dto.type
       ? await this.requireActiveDefinition(type)
       : undefined;
@@ -138,25 +136,6 @@ export class WidgetsService {
       ...this.updatePosition(dto.position),
     };
 
-    if (type === 'POPUP') {
-      const popupPosition = {
-        x: dto.position?.x ?? current.x,
-        y: dto.position?.y ?? current.y,
-        width: dto.position?.width ?? current.width,
-        height: dto.position?.height ?? current.height,
-        rotation: dto.position?.rotation ?? current.rotation,
-        zIndex: dto.position?.zIndex ?? current.zIndex,
-      };
-      const parentWidgetId =
-        dto.parentWidgetId === undefined
-          ? current.parentWidgetId
-          : dto.parentWidgetId;
-      await this.assertPopupBounds(
-        current.screenId,
-        parentWidgetId,
-        popupPosition,
-      );
-    }
 
     if (dto.config !== undefined || definition) {
       data.config = {
@@ -284,63 +263,6 @@ export class WidgetsService {
     }
   }
 
-  private async assertPopupBounds(
-    screenId: string,
-    parentWidgetId: string | null | undefined,
-    position: {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-      rotation: number;
-    },
-  ) {
-    const [screen, parent] = await Promise.all([
-      this.prisma.screen.findUniqueOrThrow({
-        where: { id: screenId },
-        select: { width: true, height: true },
-      }),
-      parentWidgetId
-        ? this.prisma.widget.findUnique({
-            where: { id: parentWidgetId },
-            select: { x: true, y: true, width: true, height: true },
-          })
-        : null,
-    ]);
-    const rawOwner = parent ?? {
-      x: 0,
-      y: 0,
-      width: screen.width,
-      height: screen.height,
-    };
-    const owner = parent
-      ? {
-          x: Math.max(0, rawOwner.x),
-          y: Math.max(0, rawOwner.y),
-          width: Math.max(
-            0,
-            Math.min(screen.width, rawOwner.x + rawOwner.width) -
-              Math.max(0, rawOwner.x),
-          ),
-          height: Math.max(
-            0,
-            Math.min(screen.height, rawOwner.y + rawOwner.height) -
-              Math.max(0, rawOwner.y),
-          ),
-        }
-      : rawOwner;
-    if (
-      position.rotation !== 0 ||
-      position.x < owner.x ||
-      position.y < owner.y ||
-      position.x + position.width > owner.x + owner.width ||
-      position.y + position.height > owner.y + owner.height
-    ) {
-      throw new BadRequestException(
-        'Popup widget must stay inside its parent component or screen and cannot be rotated',
-      );
-    }
-  }
 
   private createPosition(
     value: WidgetPositionDto | undefined,
@@ -376,6 +298,9 @@ export class WidgetsService {
   }
 
   private normalizeType(type: string) {
-    return type.trim().toUpperCase();
+    const normalized = type.trim().toUpperCase();
+    if (isRemovedWidgetType(normalized))
+      throw new BadRequestException('Dialogs must be screens of type POPUP opened with OPEN_POPUP');
+    return normalized;
   }
 }

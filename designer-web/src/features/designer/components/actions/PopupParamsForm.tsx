@@ -1,3 +1,4 @@
+import { useScreenWidgets } from '@/features/widgets/hooks'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Wand2, X } from 'lucide-react'
@@ -5,7 +6,7 @@ import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
-import type { DesignerWidget, WidgetAction } from '@/features/widgets/types'
+import type { WidgetAction } from '@/features/widgets/types'
 import { popupContentTagIds, popupTagMapOf, type PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
 import { commonNamePrefix, matchSlotTags, suggestSlotPrefixes, type TemplateSlot } from '../../utils/symbol.utils'
 import type { TagOption } from '../../utils/tag-picker.utils'
@@ -14,7 +15,6 @@ import { TagPicker } from '../TagPicker'
 interface PopupParamsFormProps {
   action: WidgetAction
   /** Widgets of the screen, to read the popup's content. */
-  screenWidgets: readonly DesignerWidget[]
   tags: readonly TagOption[]
   onChange: (action: WidgetAction) => void
 }
@@ -24,8 +24,10 @@ interface PopupParamsFormProps {
  * and the tag each one shows when this action opens it. A device prefix
  * (`P102_`) fills them by name; each row can be changed by hand.
  */
-export function PopupParamsForm({ action, screenWidgets, tags, onChange }: PopupParamsFormProps) {
+export function PopupParamsForm({ action, tags, onChange }: PopupParamsFormProps) {
   const { t } = useTranslation()
+  const widgetsQuery = useScreenWidgets(action.target ?? undefined)
+  const screenWidgets = widgetsQuery.data ?? []
   const tagMap = popupTagMapOf(action.config) ?? {}
   const prefixValue =
     typeof (action.config as { tagPrefix?: unknown } | undefined)?.tagPrefix === 'string'
@@ -35,7 +37,7 @@ export function PopupParamsForm({ action, screenWidgets, tags, onChange }: Popup
   const tagsById = useMemo(() => new Map(tags.map((tag) => [tag.id.toLowerCase(), tag])), [tags])
   const slots = useMemo<TemplateSlot[]>(() => {
     if (!action.target) return []
-    const ids = popupContentTagIds(screenWidgets, action.target, new Set(tagsById.keys()))
+    const ids = popupContentTagIds(screenWidgets, new Set(tagsById.keys()))
     const names = ids.map((id) => tagsById.get(id)?.name ?? id)
     const shared = commonNamePrefix(names)
     return ids.map((id, index) => ({ key: id, label: names[index], suffix: names[index].slice(shared.length) }))

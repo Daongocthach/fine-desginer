@@ -102,9 +102,6 @@ export function applyGroup(
   assertUnlocked(draft, parentId, opIndex, ctx, 'group inside');
   for (const id of ids) {
     assertUnlocked(draft, id, opIndex, ctx, 'group');
-    const member = draft.node(id, opIndex);
-    if (member.type === 'container' && member.variant === 'popup')
-      throw new TransactionError('Popups cannot be grouped', opIndex);
   }
   const order = parent.children ?? [];
   const sorted = ids.sort((a, b) => order.indexOf(a) - order.indexOf(b));
@@ -195,7 +192,7 @@ export function applyUngroup(
   ctx: TransactionContext,
 ) {
   const group = draft.node(operation.nodeId, opIndex);
-  if (group.type !== 'container' || group.variant === 'popup')
+  if (group.type !== 'container')
     throw new TransactionError(
       'Only groups and frames can be ungrouped',
       opIndex,

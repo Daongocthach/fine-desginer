@@ -99,8 +99,8 @@ const fixture: LegacyWidget[] = [
   },
   {
     id: 'aaaaaaaa-0000-4000-8000-000000000007',
-    type: 'POPUP',
-    name: 'Popup',
+    type: 'PANEL',
+    name: 'Nested panel',
     parentWidgetId: 'aaaaaaaa-0000-4000-8000-000000000001',
     x: 300,
     y: 300,
@@ -143,6 +143,7 @@ describe('convertLegacyScreen', () => {
     expect(area.children).toEqual([
       'aaaaaaaa-0000-4000-8000-000000000003',
       'aaaaaaaa-0000-4000-8000-000000000002',
+      'aaaaaaaa-0000-4000-8000-000000000007',
     ]);
     expect(nodes['aaaaaaaa-0000-4000-8000-000000000002'].placement).toEqual({
       kind: 'free',
@@ -199,9 +200,8 @@ describe('convertLegacyScreen', () => {
       ]),
     );
     const popup = nodes['aaaaaaaa-0000-4000-8000-000000000007'];
-    expect(popup.variant).toBe('popup');
-    expect(nodes[document.rootId].children).toContain(popup.id);
-    expect(popup.placement).toMatchObject({ x: 300, y: 300 });
+    expect(popup.variant).toBeUndefined();
+    expect(nodes['aaaaaaaa-0000-4000-8000-000000000001'].children).toContain(popup.id);
     expect(popup.meta?.legacyActions).toEqual([
       { event: 'CLICK', action: 'FLY_TO_MOON' },
     ]);

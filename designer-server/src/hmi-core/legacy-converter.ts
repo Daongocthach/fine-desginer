@@ -252,7 +252,7 @@ export function convertLegacyScreen(
         height: { mode: 'fixed', value: Math.max(1, height) },
       },
     };
-    if (widget.visible === false && type !== 'POPUP') node.visible = false;
+    if (widget.visible === false) node.visible = false;
     if (widget.locked) node.locked = true;
 
     if (CONTAINER_TYPES.has(type)) {
@@ -262,15 +262,6 @@ export function convertLegacyScreen(
       node.overflow = 'hidden';
       const style = containerStyle(config);
       if (Object.keys(style).length) node.style = style;
-      if (type === 'POPUP') {
-        node.variant = 'popup';
-        if (parentId)
-          report.warnings.push({
-            widgetId: widget.id,
-            code: 'NON_CONTAINER_PARENT',
-            message: 'Popup moved to the screen level',
-          });
-      }
       if (Object.keys(config).length) meta.legacyConfig = config;
       if (type === 'PANEL' && (config.title || config.text))
         report.warnings.push({
@@ -379,28 +370,6 @@ export function convertLegacyScreen(
     document.nodes[node.id] = node;
   }
 
-  // Popups always live at the screen level.
-  for (const widget of widgets) {
-    if (widget.type.toUpperCase() === 'POPUP' && parentOf.get(widget.id)) {
-      const parentKey = parentOf.get(widget.id)!;
-      childrenOf.set(
-        parentKey,
-        (childrenOf.get(parentKey) ?? []).filter(
-          (item) => item.id !== widget.id,
-        ),
-      );
-      const popupNode = document.nodes[widget.id];
-      const parent = byId.get(parentKey);
-      if (popupNode.placement.kind === 'free' && parent) {
-        popupNode.placement = {
-          ...popupNode.placement,
-          x: finite(widget.x, 0),
-          y: finite(widget.y, 0),
-        };
-      }
-      childrenOf.set(rootId, [...(childrenOf.get(rootId) ?? []), widget]);
-    }
-  }
   for (const [parentKey, list] of childrenOf) {
     const parent = document.nodes[parentKey];
     if (parent) parent.children = list.map((widget) => widget.id);

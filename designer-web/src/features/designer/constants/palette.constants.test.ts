@@ -30,7 +30,6 @@ const ACTIVE_DB_WIDGET_TYPES = new Set([
   'PROGRESS_BAR',
   'DATETIME',
   'NAVIGATION_BUTTON',
-  'POPUP_BUTTON',
   'CHART',
   'REALTIME_TREND',
   'ALARM_LIST',
@@ -85,12 +84,8 @@ describe('DEFAULT_PALETTE', () => {
     }
   })
 
-  it('no longer offers the popup widget; popups are POPUP screens', () => {
-    expect(DEFAULT_PALETTE.some((entry) => entry.type === 'POPUP')).toBe(false)
-  })
-
   it('keeps merged widgets out of the palette (Button, Pie Chart and Line Chart replace them)', () => {
-    for (const type of ['NAVIGATION_BUTTON', 'POPUP_BUTTON', 'DONUT_CHART', 'AREA_CHART']) {
+    for (const type of ['NAVIGATION_BUTTON', 'DONUT_CHART', 'AREA_CHART']) {
       expect(itemOf(type), type).toBeUndefined()
     }
     expect(itemOf('PIE_CHART')?.defaultConfig?.innerRadius).toBe(0)

@@ -7,9 +7,9 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import {
   popupInstanceRows,
-  framePopupInstanceRows,
   actionTagReferences,
   type LegacyWidget,
+  type LegacyAction,
 } from '../../hmi-core';
 import { withoutRuntimeAuth } from '../../hmi-core/runtime-retired';
 import {
@@ -179,20 +179,19 @@ export class RuntimePublicationService {
     const cached = this.cache.get(id);
     if (cached) return cached;
     const snapshot = withoutRuntimeAuth(raw ?? {}) as unknown as {
-      screens?: Array<{ id: string; config?: unknown }>;
+      screens?: Array<{ id: string; type: string; config?: unknown }>;
       widgetsByScreen?: Record<string, LegacyWidget[]>;
       eventHandlers?: unknown[];
     };
     const rows = Object.values(snapshot.widgetsByScreen ?? {}).flat();
     const all = [
       ...rows,
-      ...popupInstanceRows(rows),
-      ...Object.values(
-        framePopupInstanceRows(
-          snapshot.screens ?? [],
-          snapshot.widgetsByScreen ?? {},
-        ),
-      ).flat(),
+      ...popupInstanceRows(
+        rows,
+        snapshot.widgetsByScreen ?? {},
+        snapshot.screens ?? [],
+        snapshot.eventHandlers as LegacyAction[] | undefined,
+      ),
     ];
     const view = {
       snapshot: snapshot as unknown as Prisma.JsonValue,

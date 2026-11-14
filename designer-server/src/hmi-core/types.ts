@@ -141,7 +141,7 @@ export interface NodeAction {
   /** Event declared by the component manifest (e.g. `click`, `change`). */
   event: string;
   type: ActionType;
-  /** Screen id (navigate), popup node id or screen id (openPopup), tag id (writeTag). */
+  /** Screen id (navigate/openPopup), tag id (writeTag). */
   target?: string;
   config?: {
     mode?: WriteMode;
@@ -176,7 +176,7 @@ export interface ResponsiveOverride {
   visible?: boolean;
 }
 
-export type ContainerVariant = 'frame' | 'popup';
+export type ContainerVariant = 'frame';
 
 export interface DocNode {
   id: NodeId;
@@ -186,7 +186,7 @@ export interface DocNode {
   children?: NodeId[];
   /** Container only. */
   layout?: ContainerLayout;
-  /** Container only. `popup` containers are children of the root and hidden until opened. */
+  /** Container only. */
   variant?: ContainerVariant;
   /** Component only. */
   component?: ComponentRef;

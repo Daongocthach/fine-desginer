@@ -4,11 +4,13 @@ Các tính năng dưới đây dùng chung cho Designer, Preview và Runtime. Ph
 
 ## Popup có tham số (faceplate)
 
+- Popup là Screen `type='POPUP'` cùng project. Nút dùng action `OPEN_POPUP` trỏ tới id screen; `NAVIGATE_SCREEN` chỉ mở PAGE.
+- `screen.config.popup` có `title` (tối đa 200 ký tự), `closeOnBackdrop` (mặc định true), `backdropColor` (CSS color), `position` (`'center'` mặc định hoặc `{x,y}` theo tọa độ màn hình đang mở). Mỗi popup có script host riêng; trao đổi dữ liệu qua tag map và biến session.
 - Hành động `OPEN_POPUP` có thể mang `config.tagMap`, ánh xạ từ tag id dùng trong popup sang tag id cần hiển thị, kèm `config.tagPrefix` (tuỳ chọn) để gợi ý theo tên. Nhờ vậy một popup thiết kế cho `P101_*` có thể mở cho `P102_*`.
 - Designer: tab Thao tác → hành động Mở popup → mục **Tham số popup**. Nhập tiền tố để tự điền theo tên (cùng quy tắc `matchSlotTags` của template), hoặc chọn từng biến.
 - Runtime: `usePopupStack` giữ tag map của từng popup đang mở. `applyPopupTagMaps` remap nội dung popup (binding, ghi, script, text template) trong lúc popup mở.
 - Server (`hmi-core/popup-params.ts`):
-  - `popupInstanceRows` / `framePopupInstanceRows` tạo bản remap ảo, dùng để tính tag được đọc/ghi của release, quyền theo vai trò runtime và giới hạn ghi.
+  - `popupInstanceRows` tạo bản remap ảo từ toàn bộ widgets của screen popup đích, dùng để tính tag được đọc/ghi của release và giới hạn ghi.
   - Lưu màn hình sẽ kiểm tra tag đích phải thuộc dự án.
   - Import gói sẽ remap cả khoá của `tagMap`.
 
@@ -24,9 +26,9 @@ Các tính năng dưới đây dùng chung cho Designer, Preview và Runtime. Ph
 ## Màn hình khung (master) và co giãn runtime
 
 - `screen.config.masterScreenId`:
-  - Widget của màn hình khung (header, menu, thanh báo động, popup dùng chung) được vẽ dưới màn hình ở runtime và preview. Designer hiển thị chúng mờ, không chọn được.
+  - Widget của màn hình khung (header, menu, thanh báo động) được vẽ dưới màn hình ở runtime và preview. Designer hiển thị chúng mờ, không chọn được.
   - Chỉ hỗ trợ một cấp: server từ chối khung dùng khung, hoặc màn hình dùng chính nó làm khung.
-  - Popup của màn hình khung xuất hiện trong danh sách Mở popup.
+  - Action Mở popup của màn hình khung dùng chung danh sách screen popup trong project.
 - `screen.config.scaleMode`:
   - Các giá trị: `fit` (mặc định), `fitWidth`, `stretch`, `none`. Tham số URL `?scale=` ghi đè cài đặt.
   - Code nằm ở `ScaledStage` và `runtime-stage.utils.ts`.

@@ -39,7 +39,6 @@ describe('widget type snapshots', () => {
     it(`renders ${widget.name}`, () => {
       // An unregistered type renders an empty frame instead of a widget.
       expect(getWidgetComponent(widget.type)).toBeDefined()
-      // POPUP is saved hidden; show it so its frame is part of the baseline.
       const shown = widget.visible === false ? { ...widget, visible: true } : widget
       const { container } = renderWithProviders(<WidgetRenderer widget={shown} />)
       expect(container.innerHTML).not.toBe('')

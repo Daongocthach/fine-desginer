@@ -33,7 +33,7 @@ export function ScreenRuntimeSection({ projectId, screenId, config = {}, onChang
   // A screen that already uses a master cannot be one (one level only), nor can the screen itself.
   const candidates = (screensQuery.data ?? []).filter(
     (screen) =>
-      screen.id !== screenId && !(typeof screen.config?.masterScreenId === 'string' && screen.config.masterScreenId),
+      screen.type !== 'POPUP' && screen.id !== screenId && !(typeof screen.config?.masterScreenId === 'string' && screen.config.masterScreenId),
   )
   const set = (key: string, value: unknown) => {
     const next = { ...config }

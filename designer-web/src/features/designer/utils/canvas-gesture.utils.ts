@@ -73,7 +73,7 @@ export interface GesturePrep {
 
 export const isContainerType = (type?: string) => {
   const t = (type || '').toUpperCase()
-  return t === 'GROUP' || t === 'FRAME' || t === 'PANEL' || t === 'CONTAINER' || t === 'POPUP' || t === 'REPEATER'
+  return t === 'GROUP' || t === 'FRAME' || t === 'PANEL' || t === 'CONTAINER' || t === 'REPEATER'
 }
 
 export function prepareGesture(
@@ -124,20 +124,6 @@ export function prepareGesture(
   }
 
   return { source: widgets, targets, subject, parent, childBounds, constrained }
-}
-
-export function findPopupOwnerId(
-  widget: DesignerWidget,
-  widgetsById: ReadonlyMap<string, DesignerWidget>,
-): string | null {
-  let current: DesignerWidget | undefined = widget
-  const visited = new Set<string>()
-  while (current && !visited.has(current.id)) {
-    visited.add(current.id)
-    if (current.type.toUpperCase() === 'POPUP') return current.id
-    current = current.parentWidgetId ? widgetsById.get(current.parentWidgetId) : undefined
-  }
-  return null
 }
 
 type Geometry = { x: number; y: number; width?: number; height?: number }

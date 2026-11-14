@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ChevronRight, ExternalLink } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { DynamicIcon, type IconName } from 'lucide-react/dynamic'
 import { Button } from '@/common/components/ui/button'
 import { cn } from '@/utils/cn'
@@ -27,7 +27,7 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
     ) : null
 
   const contentAlign = config.contentAlign === 'start' ? 'justify-start px-3' : 'justify-center px-3'
-  const { popup, targetScreenId, isActive, badgeText, onClick } = useNavigationButtonState({
+  const { targetScreenId, isActive, badgeText, onClick } = useNavigationButtonState({
     widget,
     onNavigate,
     values,
@@ -62,15 +62,15 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
         gap: typeof config.iconGap === 'number' ? config.iconGap : undefined,
         boxShadow: isActive && config.activeGlow !== false ? `0 6px 16px -6px ${activeBg}` : undefined,
       }}
-      aria-current={isActive && !popup ? 'page' : undefined}
+      aria-current={isActive ? 'page' : undefined}
       onClick={onClick}
       // At runtime an unwired button still takes the pick, so template menus respond in preview.
-      disabled={config.disabled === true || ((popup || !runtime) && (!targetScreenId || !onNavigate))}
+      disabled={config.disabled === true || (!runtime && (!targetScreenId || !onNavigate))}
       title={!isConfigured ? t('widgets.navigation.unset', 'Chưa chọn màn hình đích') : undefined}
     >
       {IconComponent}
       <span className="truncate flex-1 text-left">
-        {text(config.text, popup ? t('widgets.fallback.openPopup') : t('widgets.fallback.openScreen'))}
+        {text(config.text, t('widgets.fallback.openScreen'))}
       </span>
       {badgeText && (
         <span
@@ -80,9 +80,7 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
           {badgeText}
         </span>
       )}
-      {config.showIcon === false ? null : popup ? (
-        <ExternalLink size={15} className="shrink-0" />
-      ) : (
+      {config.showIcon === false ? null : (
         <ChevronRight size={15} className="shrink-0 opacity-60" />
       )}
     </Button>

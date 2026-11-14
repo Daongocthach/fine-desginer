@@ -132,7 +132,6 @@ export const CONTAINER_TYPES = new Set([
   'FRAME',
   'PANEL',
   'CONTAINER',
-  'POPUP',
 ]);
 
 export function isContainer(widget: ScreenDesignWidgetDto) {

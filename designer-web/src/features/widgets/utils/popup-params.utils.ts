@@ -72,25 +72,6 @@ export function descendantIds(widgets: readonly Pick<DesignerWidget, 'id' | 'par
   return result
 }
 
-/**
- * Widgets of a screen with the content of each open parameterized popup
- * remapped to its tag map. Unchanged (same array) when no open popup has one.
- */
-export function applyPopupTagMaps(
-  widgets: DesignerWidget[],
-  tagMaps: Readonly<Record<string, PopupTagMap | undefined>>,
-): DesignerWidget[] {
-  const entries = Object.entries(tagMaps).filter((entry): entry is [string, PopupTagMap] => Boolean(entry[1]))
-  if (!entries.length) return widgets
-  const mapOf = new Map<string, PopupTagMap>()
-  for (const [popupId, map] of entries) for (const id of descendantIds(widgets, popupId)) mapOf.set(id, map)
-  if (!mapOf.size) return widgets
-  return widgets.map((widget) => {
-    const map = mapOf.get(widget.id)
-    return map ? remapTagIds(widget, map) : widget
-  })
-}
-
 /** `{ target, tagMap }` of each OPEN_POPUP action that carries a tag map. */
 export function popupTagMapRequests(actions: readonly WidgetAction[] | undefined) {
   const result: Array<{ target: string; tagMap: PopupTagMap }> = []
@@ -111,14 +92,11 @@ const UUID_IN_TEXT_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]
  */
 export function popupContentTagIds(
   widgets: readonly DesignerWidget[],
-  popupId: string,
   tagIds: ReadonlySet<string>,
 ): string[] {
-  const inside = descendantIds(widgets, popupId)
   const result: string[] = []
   const seen = new Set<string>()
   for (const widget of widgets) {
-    if (!inside.has(widget.id)) continue
     // Ids of the widget itself and its parent are not tags.
     const content = JSON.stringify([widget.config, widget.bindings, widget.actions])
     for (const match of content.matchAll(UUID_IN_TEXT_RE)) {

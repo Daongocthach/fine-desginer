@@ -134,16 +134,6 @@ describe('designer store', () => {
     expect(store.getState().saveState).toBe('dirty')
   })
 
-  it('keeps popups inside the screen and unrotated', () => {
-    const store = storeWith([])
-    const { actions } = store.getState()
-
-    actions.addWidget({ id: 'popup', type: 'POPUP', x: 700, y: 500, width: 2000, height: 300, rotation: 30 })
-    expect(store.getState().widgets[0]).toMatchObject({ x: 0, y: 300, width: 800, height: 300, rotation: 0 })
-
-    actions.updateWidget('popup', { x: -40, y: 900, width: 200 })
-    expect(store.getState().widgets[0]).toMatchObject({ x: 0, y: 300, width: 200, height: 300 })
-  })
 
   it('ignores document edits while locked but still allows selection', () => {
     const store = storeWith()

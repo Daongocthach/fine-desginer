@@ -254,7 +254,6 @@ const BASE_CONFIG: Record<string, WidgetConfig> = {
   },
   DATA_TABLE: {},
   NAVIGATION_BUTTON: { targetScreenId: 'screen-2' },
-  POPUP_BUTTON: { targetScreenId: 'screen-2' },
   REALTIME_TREND: { lines: [{ label: 'In' }, { label: 'Out' }] },
   // The fill level color only shows with a level.
   RECTANGLE: { fillLevel: 50 },

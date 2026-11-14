@@ -17,7 +17,6 @@ interface LayoutTemplatePreviewProps {
   className?: string
 }
 
-const NO_POPUPS: string[] = []
 const noop = () => undefined
 
 /**
@@ -76,7 +75,7 @@ export function LayoutTemplatePreview({
                 widgets={widgets}
                 width={width}
                 height={templateHeight}
-                popupStack={NO_POPUPS}
+
                 onClosePopup={noop}
               />
             </WidgetSampleModeContext.Provider>

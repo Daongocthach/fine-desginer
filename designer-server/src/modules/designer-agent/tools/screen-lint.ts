@@ -37,7 +37,6 @@ export const CONTAINER_TYPES = new Set([
   'FRAME',
   'CONTAINER',
   'LINE',
-  'POPUP',
 ]);
 
 /** Containers that group their content as children (layers). */
@@ -168,7 +167,7 @@ export function lintScreen(
   const strays = new Map<Box, Box[]>();
   for (const item of boxes) {
     const area = item.width * item.height;
-    if (item.type === 'POPUP' || area <= 0) continue;
+    if (area <= 0) continue;
     // The smallest frame it sits on: the card rather than the region around it.
     const frame = frames
       .filter(
@@ -197,7 +196,7 @@ export function lintScreen(
 
   const loose = boxes.filter(
     (item) =>
-      !item.parent && !FRAME_TYPES.has(item.type) && item.type !== 'POPUP',
+      !item.parent && !FRAME_TYPES.has(item.type),
   );
   if (loose.length >= FLAT_ROOT_LIMIT)
     issues.push({

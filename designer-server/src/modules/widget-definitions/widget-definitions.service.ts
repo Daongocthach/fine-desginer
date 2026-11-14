@@ -3,6 +3,7 @@ import {
   isRetiredEquipmentType,
   retiredTargetType,
 } from '../../hmi-core/retired-equipment';
+import { isRemovedWidgetType, REMOVED_WIDGET_TYPES } from '../../hmi-core/runtime-retired';
 import {
   ConflictException,
   Injectable,
@@ -22,7 +23,7 @@ export class WidgetDefinitionsService {
   findAll(user: AuthUser, query: ListWidgetDefinitionsQueryDto) {
     return this.prisma.widgetDefinition.findMany({
       where: {
-        type: { notIn: [...RETIRED_WIDGET_TYPES] },
+        type: { notIn: [...RETIRED_WIDGET_TYPES, ...REMOVED_WIDGET_TYPES] },
         category: query.category,
         isActive:
           user.permissions?.includes('widgets.manage_catalog') &&
@@ -35,6 +36,7 @@ export class WidgetDefinitionsService {
   }
 
   async findOne(type: string, user: AuthUser) {
+    if (isRemovedWidgetType(type)) throw new NotFoundException('Widget type has been removed; use a popup screen');
     if (isRetiredEquipmentType(type))
       throw new NotFoundException(
         `Widget type has been replaced by ${retiredTargetType(type)}`,
@@ -53,6 +55,7 @@ export class WidgetDefinitionsService {
   }
 
   async create(dto: CreateWidgetDefinitionDto) {
+    if (isRemovedWidgetType(dto.type)) throw new ConflictException('Widget type has been removed; use a popup screen');
     if (isRetiredEquipmentType(dto.type))
       throw new ConflictException(
         `Widget type has been replaced by ${retiredTargetType(dto.type)}`,
@@ -81,6 +84,7 @@ export class WidgetDefinitionsService {
   }
 
   update(type: string, dto: UpdateWidgetDefinitionDto) {
+    if (isRemovedWidgetType(type)) throw new ConflictException('Widget type has been removed; use a popup screen');
     if (isRetiredEquipmentType(type))
       throw new ConflictException(
         `Widget type has been replaced by ${retiredTargetType(type)}`,

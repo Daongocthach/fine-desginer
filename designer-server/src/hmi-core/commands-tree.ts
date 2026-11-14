@@ -92,15 +92,6 @@ export function applyMove(
   if (target.id === node.id || isDescendant(draft.nodes, node.id, target.id))
     throw new TransactionError('A node cannot be moved into itself', opIndex);
   assertContainerLike(draft, target.id, opIndex, ctx);
-  if (
-    node.type === 'container' &&
-    node.variant === 'popup' &&
-    target.id !== draft.base.rootId
-  )
-    throw new TransactionError(
-      'Popups must stay direct children of the screen',
-      opIndex,
-    );
   const sourceParentId = draft.parents.get(node.id);
   if (sourceParentId === undefined)
     throw new TransactionError('The screen root cannot be moved', opIndex);

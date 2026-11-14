@@ -6,7 +6,7 @@ import {
   type ComponentVersionRecord,
   popupInstanceRows,
   LegacyWidget,
-  framePopupInstanceRows,
+  LegacyAction,
   convertLegacyScreen,
   collectReferences,
 } from '../../hmi-core';
@@ -136,6 +136,9 @@ export async function buildReleaseSnapshot(
   for (const screen of project.screens) {
     const instances = popupInstanceRows(
       (widgetsByScreen[screen.id] ?? []) as LegacyWidget[],
+      widgetsByScreen as Record<string, LegacyWidget[]>,
+      project.screens,
+      project.eventHandlers as unknown as LegacyAction[],
     );
     if (!instances.length) continue;
     const { document } = convertLegacyScreen(
@@ -145,26 +148,6 @@ export async function buildReleaseSnapshot(
         height: screen.height || 1,
       },
       instances,
-    );
-    collectReferences(document.nodes).writableTagIds.forEach((id) =>
-      writable.add(id),
-    );
-  }
-  // …including popups of a master screen opened from the screens it frames.
-  for (const [screenId, rows] of Object.entries(
-    framePopupInstanceRows(
-      project.screens,
-      widgetsByScreen as Record<string, LegacyWidget[]>,
-    ),
-  )) {
-    const screen = project.screens.find((item) => item.id === screenId);
-    const { document } = convertLegacyScreen(
-      {
-        id: screenId,
-        width: screen?.width || 1,
-        height: screen?.height || 1,
-      },
-      rows,
     );
     collectReferences(document.nodes).writableTagIds.forEach((id) =>
       writable.add(id),

@@ -425,7 +425,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
       const { screen } = state
       const size = layoutTemplateSize(template.key, screen)
       const definition = buildLayoutTemplate(template.key, t, size, theme)
-      const containers = state.widgets.filter((widget) => isContainer(widget) && widget.type.toUpperCase() !== 'POPUP')
+      const containers = state.widgets.filter((widget) => isContainer(widget))
       const selected =
         state.selectedIds.length === 1 ? containers.find((widget) => widget.id === state.selectedIds[0]) : undefined
       const at =

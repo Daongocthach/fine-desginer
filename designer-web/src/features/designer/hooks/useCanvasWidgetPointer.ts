@@ -119,7 +119,7 @@ export function useCanvasWidgetPointer({
     }
 
     const type = widget.type.toUpperCase()
-    const isTextOrButton = ['TEXT', 'BUTTON', 'PUSH_BUTTON', 'NAVIGATION_BUTTON', 'POPUP_BUTTON'].includes(type)
+    const isTextOrButton = ['TEXT', 'BUTTON', 'PUSH_BUTTON', 'NAVIGATION_BUTTON'].includes(type)
     const hasChildren = widgets.some((w) => w.parentWidgetId === widget.id)
 
     // Container widget or widget with children: double click focuses into this container widget

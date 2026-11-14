@@ -44,7 +44,7 @@ interface WidgetPropertyPanelProps {
 type WidgetDesignPanelProps = Omit<WidgetPropertyPanelProps, 'tab' | 'onDelete' | 'onOpenCode'>
 
 /** Legacy widgets (no longer in the widget sidebar) kept editable for screens that still use them. */
-const BUTTON_TEXT_TYPES = ['NAVIGATION_BUTTON', 'POPUP_BUTTON']
+const BUTTON_TEXT_TYPES = ['NAVIGATION_BUTTON']
 const RANGE_TYPES = ['SLIDER']
 const WRITE_CONTROL_TYPES = ['TOGGLE_BUTTON', 'SLIDER', 'ROCKER_BUTTON']
 
@@ -150,7 +150,6 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
         </PropPair>
       )
     }
-    if (type === 'POPUP') return text('title', t('designer.properties.popupTitle'), t('designer.palette.items.POPUP'))
     if (type === 'NUMERIC_VALUE') {
       return (
         <>
@@ -383,8 +382,6 @@ function LegacyDesignPanel({ widget, widgets, onChange, onConfigChange, projectI
         </>
       )
     }
-    if (type === 'POPUP')
-      return color('backdropColor', t('designer.properties.popupBackdropColor'), 'rgba(15, 23, 42, 0.55)')
     return null
   }
 

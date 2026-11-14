@@ -1709,8 +1709,6 @@ export const vi = {
         INPUT_SEARCH: 'Thanh tìm kiếm',
         DATA_TABLE: 'Bảng dữ liệu (Database)',
         MODEL_3D: 'Mô hình 3D',
-        POPUP: 'Popup',
-        POPUP_BUTTON: 'Nút mở popup',
         LUCIDE_ICONS: 'Lucide Icons',
         SCADA_ICONS: 'SCADA Icons',
         PIPE_ICONS: 'Ống nước động',
@@ -1720,8 +1718,6 @@ export const vi = {
         VIDEO: 'Phát video đã tải lên (MP4/WebM) hoặc từ URL; tự phát, lặp, tắt tiếng',
         REPEATER: 'Lặp các widget con một lần cho mỗi mục dữ liệu (mảng JSON trong biến hoặc truy vấn database)',
         SCREEN_CONTAINER: 'Hiện một màn hình khác của dự án trong khung; màn hình hiện theo giá trị chọn',
-        POPUP: 'Container ẩn mặc định, hiện với lớp nền tối khi được mở',
-        POPUP_BUTTON: 'Nút chuyên dùng để mở popup widget',
         ICON: 'Biểu tượng vector từ thư viện Lucide',
         LUCIDE_ICONS: 'Biểu tượng nét Lucide, đổi được màu, cỡ và độ dày nét.',
         SCADA_ICONS: 'Ký hiệu thiết bị (bơm, động cơ, van, bồn, bể), ống linh hoạt và đồng hồ kim.',
@@ -2832,6 +2828,10 @@ export const vi = {
       transPropDescription: 'Mô tả',
       transPropTooltip: 'Chú thích',
       transPropUnit: 'Đơn vị',
+      popupSection: 'Popup',
+      popupPosition: 'Vị trí',
+      popupCenter: 'Giữa màn hình',
+      popupCoordinates: 'Tọa độ màn hình',
       popupTitle: 'Tiêu đề popup',
       popupBackdropColor: 'Màu lớp nền tối',
       popupCloseOnBackdrop: 'Nhấp nền tối để đóng',
@@ -3849,8 +3849,7 @@ export const vi = {
       currentScreenOption: '{{name}} (hiện tại)',
       targetPopup: 'Popup đích',
       selectTargetPopup: 'Chọn popup cần mở',
-      noPopupsHint: 'Hãy kéo một Popup từ thư viện widget vào màn hình trước.',
-      masterPopupOption: '{{name}} (màn hình khung)',
+      noPopupsHint: 'Tạo màn hình loại Popup, rồi thêm thao tác Mở popup vào nút.',
       popupParams: 'Tham số popup (faceplate)',
       popupParamsHint:
         'Biến mà popup hiển thị khi mở từ nút này. Nhập tiền tố thiết bị để tự điền theo tên, hoặc chọn từng biến.',
@@ -5051,6 +5050,15 @@ export const vi = {
     variablesUnavailable: 'setVar chỉ chạy ở Preview và Runtime',
     variableWriteFailed: 'Không ghi được biến {{name}}',
   },
+  scadaSidebar: {
+    brand: 'Factory SCADA',
+    ariaLabel: 'Điều hướng giám sát SCADA',
+    subtitle: 'Hệ thống giám sát trung tâm',
+    dashboard: 'Tổng quan',
+    factories: 'Nhà máy',
+    systemSettings: 'Cài đặt hệ thống',
+    toggleFactory: 'Mở hoặc thu gọn {{name}}',
+  },
   monitoring: {
     tagDialog: {
       open: 'Báo động & lịch sử',
@@ -5348,14 +5356,8 @@ export const vi = {
       NUMERIC_VALUE: {
         label: 'Sản lượng',
       },
-      POPUP: {
-        title: 'Popup',
-      },
       BUTTON: {
         text: 'Nút bấm',
-      },
-      POPUP_BUTTON: {
-        text: 'Mở popup',
       },
       PUSH_BUTTON: {
         text: 'Khởi động',

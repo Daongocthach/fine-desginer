@@ -1,3 +1,4 @@
+import { remapTagIds } from '@/features/widgets/utils/popup-params.utils'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -36,8 +37,7 @@ import { WidgetViewerContext } from '@/features/widgets/hooks'
 import type { DesignerWidget, TagWriteValue } from '@/features/widgets/types'
 import { boundTagIds } from '@/features/widgets/utils/binding-values.utils'
 import { handlerTagIds } from '@/features/widgets/utils/event-actions.utils'
-import { applyPopupTagMaps, remapTagIds } from '@/features/widgets/utils/popup-params.utils'
-import { isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
+import { usePopupScreenWidgets } from '@/features/screens/hooks/usePopupScreenWidgets'
 import type { EventHandler } from '@/features/event-handlers/types'
 import { runtimeLogin } from '../services/runtime.service'
 import { getErrorMessage } from '@/services/api'
@@ -218,12 +218,9 @@ export function RuntimeShell({
   )
 
   const popups = usePopupStack(`${projectId ?? ''}:${activeScreenId ?? ''}`)
-  const activePopupIsWidget = widgets.some((widget) => widget.id === popups.activeId && isPopupWidget(widget))
-  const stageWidgets = useMemo(() => applyPopupTagMaps(widgets, popups.tagMaps), [popups.tagMaps, widgets])
-  const liveWidgets = useMemo(
-    () => applyPopupTagMaps(canonicalWidgets, popups.tagMaps),
-    [canonicalWidgets, popups.tagMaps],
-  )
+  const stageWidgets = widgets
+  const liveWidgets = canonicalWidgets
+  const popupWidgets = usePopupScreenWidgets(popups.stack, popups.tagMaps, snapshot?.widgetsByScreen)
   // Screens shown by SCREEN_CONTAINER widgets: every page's tags stay subscribed, so a page change shows values.
   const embedded = useRuntimeEmbeddedScreens({
     snapshot,
@@ -246,13 +243,11 @@ export function RuntimeShell({
     () =>
       [
         ...new Set([
-          ...boundTagIds(
-            liveWidgets,
-            popups.activeId && !activePopupIsWidget
-              ? remapTagIds(snapshot?.widgetsByScreen[popups.activeId], popups.activeTagMap)
-              : undefined,
-          ),
+          ...boundTagIds(liveWidgets, popupWidgets),
           ...handlerTagIds(activeHandlers),
+          ...popups.stack.flatMap((id) => handlerTagIds(remapTagIds(
+            eventHandlers.filter((handler) => handler.screenId === id), popups.tagMaps[id],
+          ))),
           ...embedded.tagIds,
         ]),
       ]
@@ -260,11 +255,12 @@ export function RuntimeShell({
         .sort(),
     [
       activeHandlers,
-      activePopupIsWidget,
+      popups.stack,
+      popups.tagMaps,
+      eventHandlers,
       embedded.tagIds,
       liveWidgets,
-      popups.activeId,
-      popups.activeTagMap,
+      popupWidgets,
       session.tagIds,
       snapshot,
     ],
@@ -455,7 +451,7 @@ export function RuntimeShell({
                               locale={runtimeLocale}
                               projectLanguages={languages}
                               values={tagValues}
-                              popupStack={popups.stack}
+
                               onLocaleChange={changeLocale}
                               onNavigate={navigateToScreen}
                               onOpenPopup={popups.open}
@@ -464,11 +460,11 @@ export function RuntimeShell({
                               getScreenWidgets={embedded.getScreenWidgets}
                               getScreenInfo={embedded.getScreenInfo}
                             />
-                          </ScaledStage>
-                          {!activePopupIsWidget && (
+                          {(
                             <RuntimePopupDialog
-                              popupScreenId={popups.activeId}
-                              tagMap={popups.activeTagMap}
+                              stack={popups.stack}
+                              handlers={eventHandlers}
+                              tagMaps={popups.tagMaps}
                               projectId={project.id}
                               screenDefaults={snapshot.project}
                               locale={runtimeLocale}
@@ -485,6 +481,7 @@ export function RuntimeShell({
                               widgetsByScreen={snapshot.widgetsByScreen}
                             />
                           )}
+                          </ScaledStage>
                         </main>
                       </ScriptRuntime>
                     </RuntimeActionsProvider>

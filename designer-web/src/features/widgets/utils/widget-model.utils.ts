@@ -2,11 +2,6 @@ import { migrateRetiredEquipment } from './retired-equipment.utils'
 import { migrateLegacyScript } from './event-actions.utils'
 import type { DesignerWidget, WidgetCreateInput, WidgetType } from '../types'
 
-/** Popups are hidden containers opened by widget actions; they are positioned and rendered differently. */
-export function isPopupWidget(widget: Pick<DesignerWidget, 'type'>): boolean {
-  return widget.type.toUpperCase() === 'POPUP'
-}
-
 export function normalizeWidgetType(type: string): string {
   return type.trim().toUpperCase()
 }

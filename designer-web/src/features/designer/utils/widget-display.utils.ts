@@ -3,7 +3,7 @@ import { Folder, Square, type LucideIcon } from 'lucide-react'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { DEFAULT_PALETTE } from '../constants/palette.constants'
 
-const CONTAINER_TYPES = new Set(['PANEL', 'GROUP', 'FRAME', 'CONTAINER', 'POPUP'])
+const CONTAINER_TYPES = new Set(['PANEL', 'GROUP', 'FRAME', 'CONTAINER'])
 
 /** First palette icon of each widget type (the icon users picked the widget by). */
 const ICON_BY_TYPE: ReadonlyMap<string, LucideIcon> = (() => {

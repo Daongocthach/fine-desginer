@@ -364,7 +364,7 @@ export function topZIndex(widgets: readonly Pick<DesignerWidget, 'id' | 'zIndex'
   return max + 1
 }
 
-const CONTAINER_TYPES = new Set(['GROUP', 'FRAME', 'PANEL', 'CONTAINER', 'POPUP'])
+const CONTAINER_TYPES = new Set(['GROUP', 'FRAME', 'PANEL', 'CONTAINER'])
 
 export function isContainer(widget: Pick<DesignerWidget, 'type'>): boolean {
   return CONTAINER_TYPES.has(widget.type.toUpperCase())

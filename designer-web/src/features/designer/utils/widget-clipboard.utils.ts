@@ -1,5 +1,5 @@
 import type { DesignerWidget, WidgetCreateInput } from '@/features/widgets/types'
-import { createWidgetId, isPopupWidget } from '@/features/widgets/utils/widget-model.utils'
+import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
 import { withDescendantIds } from '../stores/designer.reducer'
 
 function topZIndex(widgets: readonly DesignerWidget[]): number {
@@ -114,7 +114,7 @@ export function collectCopySet(widgets: readonly DesignerWidget[], selectedIds: 
     const containers = widgets.filter((widget) => ids.has(widget.id) && isCopyContainer(widget))
     if (containers.length === 0) break
     for (const widget of widgets) {
-      if (ids.has(widget.id) || isPopupWidget(widget)) continue
+      if (ids.has(widget.id)) continue
       // Only loose widgets: top level or a sibling of the card, never a child of something else.
       const owner = containers
         .filter(
@@ -242,8 +242,7 @@ export function pasteWidgetInputs(
         ...structuredClone(action),
         id: undefined,
         widgetId: undefined,
-        // A popup copied together with its opener is opened by the copy.
-        target: action.target ? (idMap.get(action.target) ?? action.target) : action.target,
+        target: action.target,
       })),
     }
   })
