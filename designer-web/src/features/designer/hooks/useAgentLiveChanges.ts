@@ -7,13 +7,28 @@ import { useDesignerActions, useDesignerStoreApi } from '../stores/designer.stor
 import { isDesignerDocumentClean } from '../utils/design-sync.utils'
 import type { ReloadLatestOptions } from './useEditingLocale'
 
+/** Row timestamps (also of bindings and actions) that every save rewrites. */
+const ROW_FIELDS = new Set(['createdAt', 'updatedAt'])
+
+/** JSON of a value with sorted object keys, so key order and row metadata do not count as changes. */
+function canonical(value: unknown, top = false): string {
+  if (Array.isArray(value)) return `[${value.map((item) => canonical(item)).join(',')}]`
+  if (value && typeof value === 'object')
+    return `{${Object.entries(value)
+      .filter(([key, item]) => item !== undefined && !ROW_FIELDS.has(key) && !(top && key === 'props'))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`)
+      .join(',')}}`
+  return JSON.stringify(value) ?? 'null'
+}
+
 /** Ids of widgets that `after` adds or changes compared with `before`. */
 export function changedWidgetIds(before: readonly DesignerWidget[], after: readonly DesignerWidget[]): string[] {
   const previous = new Map(before.map((widget) => [widget.id, widget]))
   return after
     .filter((widget) => {
       const old = previous.get(widget.id)
-      return !old || (old !== widget && JSON.stringify(old) !== JSON.stringify(widget))
+      return !old || (old !== widget && canonical(old, true) !== canonical(widget, true))
     })
     .map((widget) => widget.id)
 }

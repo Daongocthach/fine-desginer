@@ -11,5 +11,21 @@ describe('changedWidgetIds', () => {
     const after = [same, widget('edited', 'B'), widget('added'), { ...widget('copy') }]
     expect(changedWidgetIds(before, after)).toEqual(['edited', 'added', 'copy'])
     expect(changedWidgetIds([widget('x')], [widget('x')])).toEqual([])
+    // Key order and row timestamps of a reloaded design are not changes.
+    const stored = {
+      id: 'r',
+      x: 1,
+      config: { a: 1, b: 2 },
+      updatedAt: '1',
+      actions: [{ id: 'a', createdAt: '1' }],
+    } as unknown as DesignerWidget
+    const reloaded = {
+      config: { b: 2, a: 1 },
+      x: 1,
+      id: 'r',
+      updatedAt: '2',
+      actions: [{ createdAt: '2', id: 'a' }],
+    } as unknown as DesignerWidget
+    expect(changedWidgetIds([stored], [reloaded])).toEqual([])
   })
 })
