@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Textarea } from '@/common/components/ui/textarea'
 import { DATA_TABLE_REFRESH_OPTIONS, dataTableSettings } from '@/features/widgets/utils/data-table.utils'
+import { formatRepeaterSample } from '@/features/widgets/utils/repeater-json.utils'
 import {
   parseRepeaterItems,
   REPEATER_DATA_SOURCES,
@@ -16,7 +17,7 @@ import {
 import { useBindingsChange } from '../../../hooks/useBindingsChange'
 import { DataTableSourceSection } from '../DataTableSourceSection'
 import { InlineTagBinding } from '../InlineTagBinding'
-import { InspectorHint, NumberControl, SegmentedControl, SelectControl, TextControl } from '../InspectorControls'
+import { NumberControl, SegmentedControl, SelectControl, TextControl } from '../InspectorControls'
 import { AdvancedStyleSection } from './AdvancedStyleSection'
 import { AdvancedGeometryFields, Section } from './DesignFields'
 import { GeometrySection } from './GeometrySection'
@@ -32,13 +33,14 @@ export function RepeaterDesign({ widget, widgets, onChange, onConfigChange, proj
   const bindingsChange = useBindingsChange(onChange)
   const settings = repeaterSettings(widget.config, widget)
   const [sampleDraft, setSampleDraft] = useState<string | null>(null)
-  const sampleText = sampleDraft ?? settings.sampleData
+  const sampleText = sampleDraft ?? formatRepeaterSample(settings.sampleData)
   const sampleInvalid = Boolean(sampleText.trim()) && parseRepeaterItems(sampleText, REPEATER_MAX_ITEMS) === null
   const refreshMs = dataTableSettings(widget.config).refreshMs
 
   const commitSample = () => {
-    if (sampleDraft !== null && sampleDraft !== settings.sampleData) onConfigChange({ sampleData: sampleDraft })
-    setSampleDraft(null)
+    const sampleData = formatRepeaterSample(sampleDraft ?? settings.sampleData)
+    if (sampleData !== settings.sampleData) onConfigChange({ sampleData })
+    if (!sampleInvalid) setSampleDraft(null)
   }
   const refreshLabel = (ms: number) =>
     ms === 0 ? t('designer.dataTable.refreshOff') : t('designer.dataTable.refreshEvery', { seconds: ms / 1000 })
@@ -61,7 +63,6 @@ export function RepeaterDesign({ widget, widgets, onChange, onConfigChange, proj
               projectId={projectId}
               onBindingsChange={bindingsChange}
             />
-            <InspectorHint>{t('designer.repeater.itemsTagHint')}</InspectorHint>
           </>
         )}
         {settings.dataSource === 'database' && (
@@ -89,9 +90,6 @@ export function RepeaterDesign({ widget, widgets, onChange, onConfigChange, proj
             {t('designer.repeater.invalidJson')}
           </p>
         )}
-        <InspectorHint>
-          {t('designer.repeater.placeholderHint', { fieldToken: '{{field}}', indexToken: '{{index}}' })}
-        </InspectorHint>
       </Section>
 
       {settings.dataSource === 'database' && projectId && (

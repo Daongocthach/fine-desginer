@@ -58,7 +58,7 @@ describe('RepeaterDesign', () => {
     fireEvent.change(field, { target: { value: '[{"name":"A"}]' } })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     fireEvent.blur(field)
-    expect(onConfigChange).toHaveBeenCalledWith({ sampleData: '[{"name":"A"}]' })
+    expect(onConfigChange).toHaveBeenCalledWith({ sampleData: '[\n  {\n    "name": "A"\n  }\n]' })
   })
 
   it('shows the column count only for the grid layout', () => {
@@ -66,9 +66,27 @@ describe('RepeaterDesign', () => {
     expect(screen.queryByLabelText('Số cột')).not.toBeInTheDocument()
   })
 
-  it('explains the item placeholders', () => {
+  it('keeps the grid controls without explanatory placeholder text', () => {
     renderDesign({ direction: 'grid' })
     expect(screen.getByLabelText('Số cột')).toBeInTheDocument()
-    expect(screen.getByText(/\{\{field\}\}.*\{\{index\}\}/)).toBeInTheDocument()
+    expect(screen.queryByText(/\{\{field\}\}.*\{\{index\}\}/)).not.toBeInTheDocument()
+  })
+
+  it('formats existing samples and preserves nested values', () => {
+    const items = [{ name: 'X1', projects: [{ name: 'Furnace', enabled: true }], count: 0 }]
+    const { onConfigChange } = renderDesign({ sampleData: JSON.stringify(items) })
+    const field = screen.getByLabelText('Mục tĩnh / mẫu (JSON)')
+    expect(field).toHaveValue(JSON.stringify(items, null, 2))
+    fireEvent.blur(field)
+    expect(onConfigChange).toHaveBeenCalledWith({ sampleData: JSON.stringify(items, null, 2) })
+  })
+
+  it('preserves unfinished JSON on blur so it can be corrected', () => {
+    const { onConfigChange } = renderDesign()
+    const field = screen.getByLabelText('Mục tĩnh / mẫu (JSON)')
+    fireEvent.change(field, { target: { value: '[{"name":' } })
+    fireEvent.blur(field)
+    expect(onConfigChange).toHaveBeenCalledWith({ sampleData: '[{"name":' })
+    expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 })
