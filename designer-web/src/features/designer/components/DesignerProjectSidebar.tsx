@@ -32,7 +32,6 @@ import { DatabaseConnectionsSidebarPanel } from '@/features/database-connections
 import { RestApiSidebarPanel } from '@/features/rest-api/components/RestApiSidebarPanel'
 import { ProjectDataTab } from './sidebar/ProjectDataTab'
 import { TagWatchPanel } from './sidebar/TagWatchPanel'
-import { SidebarScreensSection } from './sidebar/SidebarScreensSection'
 import { ProjectCodeTab } from './sidebar/ProjectCodeTab'
 import { ProjectAlarmsTab } from './sidebar/ProjectAlarmsTab'
 import { ProjectLanguagesTab } from './sidebar/ProjectLanguagesTab'
@@ -254,15 +253,7 @@ export function DesignerProjectSidebar({
           </div>
           {tab !== 'agent' &&
             (tab === 'widgets' || tab === 'components' ? (
-              <div className="flex h-full min-h-0 flex-col">
-                {/* Phones switch screens from their own tab of the bottom bar. */}
-                <div className="contents max-md:hidden">
-                  <SidebarScreensSection currentScreenName={screens.find((screen) => screen.id === screenId)?.name}>
-                    {screensPanel}
-                  </SidebarScreensSection>
-                </div>
-                <div className="min-h-0 flex-1">{designerPanel}</div>
-              </div>
+              <div className="h-full min-h-0">{designerPanel}</div>
             ) : tab === 'templates' ? (
               templatesPanel
             ) : tab === 'screens' ? (
