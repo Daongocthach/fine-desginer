@@ -24,6 +24,7 @@ export const CONTAINER_TYPES = new Set([
   'FRAME',
   'CONTAINER',
   'POPUP',
+  'REPEATER',
 ]);
 const TRANSFORM_KEYS = [
   'multiplier',

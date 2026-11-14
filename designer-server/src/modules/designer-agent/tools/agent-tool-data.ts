@@ -50,6 +50,8 @@ export const PALETTE_WIDGET_TYPES: ReadonlySet<string> = new Set([
   'LANGUAGE_SELECTOR',
   'SCREEN_CONTAINER',
   'NAV_MENU',
+  'VIDEO',
+  'REPEATER',
   'DATETIME',
   'ALARM_INFO',
 ]);

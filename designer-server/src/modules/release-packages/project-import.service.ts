@@ -34,6 +34,7 @@ import {
 import { isValidMeshFile, type MeshFormat } from '../hmi/model-files';
 import { ReleaseStorage } from './release-storage';
 import { planImportConnections, planImportFiles } from './project-import-plan';
+import { checkVideo } from './project-import-video';
 import {
   writeImportedAssets,
   writeImportedProject,
@@ -177,7 +178,9 @@ export class ProjectImportService implements OnModuleInit, OnModuleDestroy {
               write.model,
               write.source,
             )
-          : await this.reencode(await readFile(file), write.source);
+          : write.video
+            ? checkVideo(await readFile(file), write.video, write.source)
+            : await this.reencode(await readFile(file), write.source);
         await mkdir(join(write.path, '..'), { recursive: true });
         await writeFile(write.path, image.data, { flag: 'wx' });
         sizes.set(write.source, {

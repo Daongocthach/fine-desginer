@@ -25,6 +25,7 @@ import { SaveScreenDesignDto } from './dto/save-screen-design.dto';
 import { UpdateScreenDto } from './dto/update-screen.dto';
 import { ScreensService } from './screens.service';
 import { ScreenImagesService } from './screen-images.service';
+import { MAX_VIDEO_SIZE, ScreenVideosService } from './screen-videos.service';
 @ApiTags('Screens')
 @ApiBearerAuth()
 @Controller('screens')
@@ -32,6 +33,7 @@ export class ScreensController {
   constructor(
     private readonly service: ScreensService,
     private readonly images: ScreenImagesService,
+    private readonly videos: ScreenVideosService,
   ) {}
   @Get()
   @ApiQuery({ name: 'projectId', required: false, type: String })
@@ -96,6 +98,29 @@ export class ScreensController {
     @UploadedFile() image: Express.Multer.File | undefined,
   ) {
     return this.images.save(id, image?.buffer);
+  }
+  /** Video of a VIDEO widget (MP4 or WebM, kept as uploaded). */
+  @Post(':id/assets/videos')
+  @ProjectAccess(ProjectPermission.EDIT, 'screen')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['video'],
+      properties: { video: { type: 'string', format: 'binary' } },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('video', {
+      storage: memoryStorage(),
+      limits: { fileSize: MAX_VIDEO_SIZE, files: 1 },
+    }),
+  )
+  uploadVideo(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() video: Express.Multer.File | undefined,
+  ) {
+    return this.videos.save(id, video?.buffer);
   }
   @Delete(':id') @ProjectAccess(ProjectPermission.EDIT, 'screen') remove(
     @Param('id', ParseUUIDPipe) id: string,

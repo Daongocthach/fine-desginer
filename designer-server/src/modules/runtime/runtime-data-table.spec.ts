@@ -102,6 +102,23 @@ describe('dataTableScope', () => {
       }),
     ).toBeUndefined();
   });
+
+  it('reads the query of a REPEATER only when its data source is the database', () => {
+    const config = { dataConnectionId: CONNECTION, dataQuery: 'SELECT 1' };
+    expect(
+      dataTableScope({
+        type: 'REPEATER',
+        config: { ...config, dataSource: 'database' },
+      }),
+    ).toEqual({ connectionId: CONNECTION, query: 'SELECT 1' });
+    expect(
+      dataTableScope({
+        type: 'REPEATER',
+        config: { ...config, dataSource: 'jsonTag' },
+      }),
+    ).toBeUndefined();
+    expect(dataTableScope({ type: 'REPEATER', config })).toBeUndefined();
+  });
 });
 
 describe('RuntimePublicationService.dataTable', () => {

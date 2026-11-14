@@ -73,7 +73,8 @@ export function tagListScopes(
 /**
  * Query a DATA_TABLE widget runs: `config.dataConnectionId` (a connection of
  * the project) and `config.dataQuery`. Read from the release only; the client
- * sends nothing but the widget id.
+ * sends nothing but the widget id. A REPEATER whose `config.dataSource` is
+ * `database` runs its query the same way (same config keys).
  */
 export interface DataTableScope {
   connectionId: string;
@@ -85,11 +86,13 @@ export function dataTableScope(row: {
   type?: string;
   config?: unknown;
 }): DataTableScope | undefined {
-  if (row.type?.trim().toUpperCase() !== 'DATA_TABLE') return undefined;
+  const type = row.type?.trim().toUpperCase();
+  if (type !== 'DATA_TABLE' && type !== 'REPEATER') return undefined;
   const config =
     row.config && typeof row.config === 'object'
       ? (row.config as Record<string, unknown>)
       : {};
+  if (type === 'REPEATER' && config.dataSource !== 'database') return undefined;
   const connectionId = config.dataConnectionId;
   const query = config.dataQuery;
   if (typeof connectionId !== 'string' || !UUID_RE.test(connectionId))

@@ -7,6 +7,7 @@ import { ScreenGroupsService } from './screen-groups.service';
 import { ScreensController } from './screens.controller';
 import { ScreensService } from './screens.service';
 import { ScreenImagesService } from './screen-images.service';
+import { ScreenVideosService } from './screen-videos.service';
 @Module({
   imports: [AuthModule],
   controllers: [ScreensController, ScreenGroupsController],
@@ -14,6 +15,7 @@ import { ScreenImagesService } from './screen-images.service';
     ScreensService,
     ScreenGroupsService,
     ScreenImagesService,
+    ScreenVideosService,
     ScreenDesignEvents,
     ScreenCollaborationGateway,
   ],

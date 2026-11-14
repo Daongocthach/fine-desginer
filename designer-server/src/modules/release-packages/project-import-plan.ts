@@ -1,5 +1,6 @@
 /** Plans of ProjectImportService.commit: connections to create and files to write. */
 import { MeshFormat, meshFormatOf, MESH_FORMATS } from '../hmi/model-files';
+import type { VideoFormat } from '../screens/screen-videos.service';
 import { isModbusType } from '../datasources/modbus/modbus.constants';
 import { normalizeModbusTag } from '../datasources/modbus/modbus-tag';
 import { ModbusAddressError } from '../datasources/modbus/modbus-address';
@@ -91,6 +92,12 @@ export function planImportConnections(
   return { mapping, created };
 }
 
+/** Video container of a media URL by its extension (VIDEO widget uploads keep their format). */
+export function videoFormatOfUrl(url: string): VideoFormat | undefined {
+  const extension = /\.([a-z0-9]+)$/i.exec(url)?.[1]?.toLowerCase();
+  return extension === 'mp4' || extension === 'webm' ? extension : undefined;
+}
+
 /** New ids and URLs of the package files, and where each one is written. */
 export function planImportFiles(
   data: ProjectPackage,
@@ -99,8 +106,12 @@ export function planImportFiles(
 ) {
   const presetIds = new Map<string, string>();
   const urls = new Map<string, string>();
-  const writes: Array<{ path: string; source: string; model?: MeshFormat }> =
-    [];
+  const writes: Array<{
+    path: string;
+    source: string;
+    model?: MeshFormat;
+    video?: VideoFormat;
+  }> = [];
   // 3D models (GLB, STL, OBJ) keep their format; every other file is an image re-encoded to WebP.
   for (const asset of data.assets) {
     const id = randomUUID();
@@ -120,12 +131,20 @@ export function planImportFiles(
   for (const item of data.media) {
     if (urls.has(item.url)) continue;
     const model = meshFormatOf(item.url);
-    const name = `${randomUUID()}${model ? MESH_FORMATS[model].extension : '.webp'}`;
+    // Videos of VIDEO widgets keep their container too (checked by their first bytes on import).
+    const video = model ? undefined : videoFormatOfUrl(item.url);
+    const extension = model
+      ? MESH_FORMATS[model].extension
+      : video
+        ? `.${video}`
+        : '.webp';
+    const name = `${randomUUID()}${extension}`;
     urls.set(item.url, `/uploads/projects/${projectId}/imported/${name}`);
     writes.push({
       path: join(projectUploads, 'imported', name),
       source: item.file,
       model,
+      ...(video ? { video } : {}),
     });
   }
   return { presetIds, urls, writes };

@@ -270,4 +270,63 @@ export const CONTENT_CONFIG: Record<string, WidgetConfigCatalog> = {
     },
     unsupported: [],
   },
+  VIDEO: {
+    keys: {
+      src: key(
+        'string',
+        '',
+        'Uploaded video URL (/uploads/..., MP4/WebM) or an http(s) video URL; bind the src property for a dynamic source',
+      ),
+      autoplay: key('boolean', true, 'Start playing when shown'),
+      loop: key('boolean', true, 'Play again from the start at the end'),
+      muted: key(
+        'boolean',
+        true,
+        'No sound; browsers only autoplay muted videos',
+      ),
+      controls: key('boolean', false, 'Show the player controls'),
+      objectFit: key('enum', 'contain', 'How the video fits the frame', [
+        'contain',
+        'cover',
+        'fill',
+      ]),
+      poster: key('string', null, 'Image shown before the video plays'),
+    },
+    unsupported: [],
+  },
+  REPEATER: {
+    keys: {
+      dataSource: key(
+        'enum',
+        'jsonTag',
+        'jsonTag: bind the items property to a tag whose value is a JSON array; database: dataConnectionId + dataQuery as DATA_TABLE',
+        ['jsonTag', 'database'],
+      ),
+      direction: key('enum', 'vertical', 'Item layout', [
+        'vertical',
+        'horizontal',
+        'grid',
+      ]),
+      columns: key('number', 2, 'Items per row in grid layout (1-12)'),
+      gap: key('number', 8, 'Space between items in px'),
+      itemWidth: key('number', 360, 'Width of one item cell in px'),
+      itemHeight: key('number', 56, 'Height of one item cell in px'),
+      maxItems: key('number', 50, 'Most items shown (1-200)'),
+      emptyText: key('string', '', 'Text shown when there is no item'),
+      sampleData: key(
+        'string',
+        '',
+        'JSON array of sample items for the design preview',
+      ),
+      dataConnectionId: key(
+        'string',
+        null,
+        'Database connection (database source)',
+      ),
+      dataQuery: key('string', null, 'Read-only SELECT (database source)'),
+      dataMaxRows: key('number', 100, 'Rows the query returns at most'),
+      dataRefreshMs: key('number', 0, 'Query refresh interval in ms (0 = off)'),
+    },
+    unsupported: [],
+  },
 };
