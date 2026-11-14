@@ -73,7 +73,7 @@ export interface GesturePrep {
 
 export const isContainerType = (type?: string) => {
   const t = (type || '').toUpperCase()
-  return t === 'GROUP' || t === 'FRAME' || t === 'PANEL' || t === 'CONTAINER' || t === 'POPUP'
+  return t === 'GROUP' || t === 'FRAME' || t === 'PANEL' || t === 'CONTAINER' || t === 'POPUP' || t === 'REPEATER'
 }
 
 export function prepareGesture(

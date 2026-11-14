@@ -6,6 +6,7 @@ export {
   saveScreenDesign,
   updateScreen,
   uploadScreenImage,
+  uploadScreenVideo,
 } from './screen.service'
 export {
   createScreenGroup,

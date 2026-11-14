@@ -7,6 +7,7 @@ export {
   useScreen,
   useUpdateScreen,
   useUploadScreenImage,
+  useUploadScreenVideo,
 } from './useScreens'
 export {
   useCreateScreenGroup,

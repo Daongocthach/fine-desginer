@@ -305,6 +305,20 @@ const ENTRIES: readonly FixtureEntry[] = [
       previewScreenId: 'screen-line',
     },
   },
+  {
+    key: 'VIDEO',
+    type: 'VIDEO',
+    width: 320,
+    height: 180,
+    config: { src: '', autoplay: true, loop: true, muted: true, controls: false, objectFit: 'contain' },
+  },
+  {
+    key: 'REPEATER',
+    type: 'REPEATER',
+    width: 360,
+    height: 240,
+    config: { dataSource: 'jsonTag', direction: 'vertical', gap: 8, itemWidth: 360, itemHeight: 56, maxItems: 50 },
+  },
   // Dropped (Q4): no catalog row, debug widget that loads project tags.
 ]
 

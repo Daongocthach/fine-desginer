@@ -7,11 +7,11 @@ const MAX_IMAGE_SIZE = 5 * 1024 * 1024 // 5 MB
 
 export function isContainerType(type?: string): boolean {
   const normalized = (type ?? '').toUpperCase()
-  return normalized === 'PANEL' || normalized === 'GROUP'
+  return normalized === 'PANEL' || normalized === 'GROUP' || normalized === 'REPEATER'
 }
 
 /**
- * Topmost panel/group a dropped widget lands in: it fits inside, or its centre
+ * Topmost panel/group/repeater a dropped widget lands in: it fits inside, or its centre
  * is inside.
  */
 export function findDropContainer(

@@ -7,6 +7,7 @@ export interface WidgetDesignPanelProps {
   /** `options.historyGroup` overrides the default undo grouping (one step per edited key set). */
   onConfigChange: (patch: WidgetConfig, options?: { historyGroup?: string }) => void
   onImageUpload?: (file: File) => Promise<string>
+  onVideoUpload?: (file: File) => Promise<string>
   projectId?: string
 }
 

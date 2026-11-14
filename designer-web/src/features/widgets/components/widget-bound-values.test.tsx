@@ -214,12 +214,14 @@ const SAMPLES: Record<string, [unknown, unknown]> = {
   visible: [1, 0],
   series: [0, 1],
   src: ['/a.png', '/b.png'],
+  url: ['https://a.example/', 'https://b.example/'],
   opacity: [0.2, 0.8],
   badge: ['3', '5'],
   valueBackground: ['#ff0000', '#00ff00'],
   status: ['normal', 'warning'],
   headerExtra: ['Extra A', 'Extra B'],
   value2: [10, 20],
+  filterText: ['Line A', 'Line B'],
   rows: [[{ id: '1', message: 'Alert 1' }], [{ id: '2', message: 'Alert 2' }]],
   fill: ['#ff0000', '#00ff00'],
   stroke: ['#ff0000', '#00ff00'],
@@ -241,6 +243,16 @@ const BASE_CONFIG: Record<string, WidgetConfig> = {
       { value: '1', src: '/one.png' },
     ],
   },
+  HTML: { source: 'url' },
+  // The filter text only changes which of the rows stays visible.
+  TAG_TABLE: {
+    columns: [{ id: 'name', label: 'Name', kind: 'text' }],
+    rows: [
+      { id: 'r1', cells: { name: { text: 'Line A' } } },
+      { id: 'r2', cells: { name: { text: 'Line B' } } },
+    ],
+  },
+  DATA_TABLE: {},
   NAVIGATION_BUTTON: { targetScreenId: 'screen-2' },
   POPUP_BUTTON: { targetScreenId: 'screen-2' },
   REALTIME_TREND: { lines: [{ label: 'In' }, { label: 'Out' }] },
@@ -253,9 +265,17 @@ const BASE_CONFIG: Record<string, WidgetConfig> = {
 /**
  * Bindable on purpose but read by a later feature (momentary button writes, FEAT-004).
  * SCREEN_CONTAINER.page shows another screen, so its output depends on that screen's
- * widgets: covered by ScreenContainerWidget.test.tsx.
+ * widgets: covered by ScreenContainerWidget.test.tsx. REPEATER.items repeats the repeater's child
+ * widgets, which only a canvas provides: covered by RepeaterWidget.test.tsx.
+ * HTTP_TABLE.filterText only filters rows loaded from an HTTP datasource: covered by HttpTableWidget.test.tsx.
  */
-const NOT_READ_YET = new Set(['BUTTON.value', 'PUSH_BUTTON.value', 'SCREEN_CONTAINER.page'])
+const NOT_READ_YET = new Set([
+  'BUTTON.value',
+  'PUSH_BUTTON.value',
+  'SCREEN_CONTAINER.page',
+  'HTTP_TABLE.filterText',
+  'REPEATER.items',
+])
 
 describe('every bindable property changes the rendered output', () => {
   const cases = Object.entries(BINDABLE_PROPERTIES).flatMap(([type, properties]) =>

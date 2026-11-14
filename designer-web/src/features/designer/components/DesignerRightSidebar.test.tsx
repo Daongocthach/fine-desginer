@@ -9,6 +9,7 @@ import { DesignerRightSidebar } from './DesignerRightSidebar'
 
 vi.mock('@/features/screens/hooks', () => ({
   useUploadScreenImage: () => ({ mutateAsync: vi.fn() }),
+  useUploadScreenVideo: () => ({ mutateAsync: vi.fn() }),
   useProjectScreens: () => ({ data: [], isLoading: false, error: null }),
 }))
 vi.mock('@/features/projects/hooks', () => ({

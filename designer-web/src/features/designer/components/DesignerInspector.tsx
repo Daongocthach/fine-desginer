@@ -2,7 +2,7 @@ import { memo, type KeyboardEvent } from 'react'
 import { MousePointerClick } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
-import { useUploadScreenImage } from '@/features/screens/hooks'
+import { useUploadScreenImage, useUploadScreenVideo } from '@/features/screens/hooks'
 import type { DesignerWidget } from '@/features/widgets/types'
 import {
   selectGridSize,
@@ -190,6 +190,7 @@ function SelectedWidgetPanel({
   // Only the property panel needs the full list (parents, popups, bindings).
   const widgets = useDesignerStore(selectWidgets)
   const uploadImage = useUploadScreenImage()
+  const uploadVideo = useUploadScreenVideo()
   const linked = tab === 'design' && widget.config.symbolInstance !== undefined
   const panel = (
     <WidgetPropertyPanel
@@ -211,6 +212,12 @@ function SelectedWidgetPanel({
         const result = await uploadImage.mutateAsync({ id: screenId, image: file })
         actions.updateWidgetConfig(widget.id, { src: result.url })
         toast.success(t('designer.properties.imageUploadSuccess'))
+        return result.url
+      }}
+      onVideoUpload={async (file) => {
+        const result = await uploadVideo.mutateAsync({ id: screenId, video: file })
+        actions.updateWidgetConfig(widget.id, { src: result.url })
+        toast.success(t('designer.video.uploadSuccess'))
         return result.url
       }}
     />

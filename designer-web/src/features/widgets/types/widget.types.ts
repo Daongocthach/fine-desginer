@@ -34,6 +34,8 @@ export type WidgetType =
   | 'LANGUAGE_SELECTOR'
   | 'SCREEN_CONTAINER'
   | 'NAV_MENU'
+  | 'VIDEO'
+  | 'REPEATER'
   | 'DATETIME'
   | 'MODEL_3D'
   | 'text'

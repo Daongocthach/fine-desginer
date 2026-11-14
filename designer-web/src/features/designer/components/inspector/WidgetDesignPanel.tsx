@@ -15,6 +15,8 @@ import { InputDesign } from './widget-design/InputDesign'
 import { PanelDesign } from './widget-design/PanelDesign'
 import { ScreenContainerDesign } from './widget-design/ScreenContainerDesign'
 import { NavMenuDesign } from './widget-design/NavMenuDesign'
+import { RepeaterDesign } from './widget-design/RepeaterDesign'
+import { VideoDesign } from './widget-design/VideoDesign'
 import { ProgressDesign } from './widget-design/ProgressDesign'
 import { SelectionControlDesign } from './widget-design/SelectionControlDesign'
 import { SwitchDesign } from './widget-design/SwitchDesign'
@@ -111,6 +113,10 @@ export function WidgetDesignPanel(props: WidgetDesignPanelProps) {
       return <ScreenContainerDesign {...props} />
     case 'NAV_MENU':
       return <NavMenuDesign {...props} />
+    case 'VIDEO':
+      return <VideoDesign {...props} />
+    case 'REPEATER':
+      return <RepeaterDesign key={widget.id} {...props} />
     case 'DATETIME':
       return <DateTimeDesign {...props} />
     case 'MODEL_3D':

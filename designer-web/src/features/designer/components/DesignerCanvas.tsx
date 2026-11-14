@@ -7,6 +7,7 @@ import { useStableCallback } from '@/hooks/useStableCallback'
 import type { ProjectLanguage } from '@/features/projects/types'
 import type { DesignerWidget } from '@/features/widgets/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
+import { RepeaterHostContext } from '@/features/widgets/hooks/useRepeaterHost'
 import { useSimulatorOverrides, useSimulatorTagValues } from '../hooks/useSimulatorValues'
 import type { DesignerCommands } from '../hooks/useDesignerCommands'
 import { useCanvasDisplay } from '../hooks/useCanvasDisplay'
@@ -19,6 +20,7 @@ import { useCanvasPinch } from '../hooks/useCanvasPinch'
 import { useCanvasWidgetCallbacks } from '../hooks/useCanvasWidgetCallbacks'
 import { useCanvasViewport } from '../hooks/useCanvasViewport'
 import { useCanvasWidgetPointer } from '../hooks/useCanvasWidgetPointer'
+import { useRepeaterDesignHost } from '../hooks/useRepeaterDesignHost'
 import { useWidgetGesture, type LastTap } from '../hooks/useWidgetGesture'
 import { CANVAS_MARQUEE_Z_INDEX } from '../constants'
 import { useDesignerPreferences } from '../stores/designer-preferences.store'
@@ -236,6 +238,7 @@ export function DesignerCanvas({
   const onWidgetContextMenu = useStableCallback(pointer.openContextMenu)
   const onWidgetDoubleClick = useStableCallback(pointer.handleWidgetDoubleClick)
   const cull = widgets.length > CULL_WIDGET_THRESHOLD
+  const repeaterHost = useRepeaterDesignHost(widgets)
   // Built only when something the widgets show changes, not for guide, hover or marquee updates.
   const widgetElements = useMemo(
     () =>
@@ -429,7 +432,7 @@ export function DesignerCanvas({
                       }}
                     />
                   )}
-                  {widgetElements}
+                  <RepeaterHostContext.Provider value={repeaterHost}>{widgetElements}</RepeaterHostContext.Provider>
                   {selectionBounds && selectedIds.length > 1 && !handActive && (
                     <CanvasSelectionBounds bounds={selectionBounds} zoom={zoom} onResizeStart={onMultiResizeStart} />
                   )}

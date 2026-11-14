@@ -12,6 +12,7 @@ import {
   saveScreenDesign,
   updateScreen,
   uploadScreenImage,
+  uploadScreenVideo,
 } from '../services'
 import type { SaveScreenDesignPayload, Screen, ScreenPayload } from '../types'
 
@@ -94,6 +95,12 @@ export function useSaveScreenDesign() {
 export function useUploadScreenImage() {
   return useMutation({
     mutationFn: ({ id, image }: { id: string; image: File }) => uploadScreenImage(id, image),
+  })
+}
+
+export function useUploadScreenVideo() {
+  return useMutation({
+    mutationFn: ({ id, video }: { id: string; video: File }) => uploadScreenVideo(id, video),
   })
 }
 

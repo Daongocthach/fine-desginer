@@ -69,10 +69,10 @@ export function collectWithDescendants(
   return widgets.filter((widget) => ids.has(widget.id))
 }
 
-/** Panels/cards and groups: widgets drawn on top of them belong to them. */
+/** Panels/cards, groups and repeaters: widgets drawn on top of them belong to them. */
 function isCopyContainer(widget: DesignerWidget): boolean {
   const type = widget.type.toUpperCase()
-  return type === 'PANEL' || type === 'GROUP'
+  return type === 'PANEL' || type === 'GROUP' || type === 'REPEATER'
 }
 
 const EDGE_TOLERANCE = 0.5

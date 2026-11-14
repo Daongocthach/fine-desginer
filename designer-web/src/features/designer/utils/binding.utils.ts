@@ -40,6 +40,8 @@ export function defaultBindingProperty(type?: string): string {
       return 'value'
     case 'IMAGE':
       return 'src'
+    case 'HTML':
+      return 'url'
     case 'CHART':
     case 'REALTIME_TREND':
     case 'AREA_CHART':
@@ -55,12 +57,20 @@ export function defaultBindingProperty(type?: string): string {
       return 'stroke'
     case 'ALARM_LIST':
       return 'rows'
+    case 'TAG_TABLE':
+    case 'DATA_TABLE':
+    case 'HTTP_TABLE':
+      return 'filterText'
     case 'PANEL':
       return 'headerExtra'
     case 'SCREEN_CONTAINER':
       return 'page'
     case 'NAV_MENU':
       return 'visible'
+    case 'VIDEO':
+      return 'src'
+    case 'REPEATER':
+      return 'items'
     default:
       return 'value'
   }
@@ -89,9 +99,11 @@ const LEVEL_BINDABLE = ['value', 'color', 'visible']
 /** Bindable properties per widget type: only config keys that the type's renderer really reads. */
 export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = {
   TEXT: ['text', 'color', 'visible'],
+  // Web view mode (`source: url`): a tag can drive the address.
+  HTML: ['url', 'visible'],
   // `value` is the tag a momentary button writes (Sprint 2 write path).
-  BUTTON: ['text', 'disabled', 'value', 'visible'],
-  PUSH_BUTTON: ['text', 'disabled', 'value', 'visible'],
+  BUTTON: ['text', 'disabled', 'value', 'badge', 'visible'],
+  PUSH_BUTTON: ['text', 'disabled', 'value', 'badge', 'visible'],
   NAVIGATION_BUTTON: ['text', 'disabled', 'badge', 'visible'],
   POPUP_BUTTON: ['text', 'disabled', 'visible'],
   PROGRESS_BAR: LEVEL_BINDABLE,
@@ -112,6 +124,10 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
   DONUT_CHART: ['value', 'series', 'visible'],
   SCATTER_CHART: ['value', 'series', 'visible'],
   ALARM_LIST: ['rows', 'visible'],
+  // Search text (e.g. written by a search Input) that filters the rows client-side.
+  TAG_TABLE: ['filterText', 'visible'],
+  DATA_TABLE: ['filterText', 'visible'],
+  HTTP_TABLE: ['filterText', 'visible'],
   IMAGE: ['src', 'value', 'visible', 'opacity'],
   RECTANGLE: ['fill', 'stroke', 'fillLevel', 'fillLevelColor', 'visible'],
   ELLIPSE: ['fill', 'stroke', 'fillLevel', 'fillLevelColor', 'visible'],
@@ -119,6 +135,8 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
   LINE: ['stroke', 'strokeWidth', 'visible'],
   SCREEN_CONTAINER: ['page', 'visible'],
   NAV_MENU: ['visible'],
+  VIDEO: ['src', 'visible'],
+  REPEATER: ['items', 'visible'],
 }
 
 /**

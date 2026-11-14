@@ -9,7 +9,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
 import { useScreen } from '@/features/screens/hooks'
-import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
+import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { useScreenWidgets } from '@/features/widgets/hooks'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/common/components/ui/dialog'
 import { applyGlossaryToWidgets, localizeWidgets } from '@/features/projects/utils'
@@ -19,6 +19,7 @@ import { getErrorMessage } from '@/services/api'
 import type { Screen } from '../types'
 
 const NO_GLOSSARY: ProjectGlossaryTerm[] = []
+const NO_POPUPS: string[] = []
 
 interface RuntimePopupDialogProps {
   popupScreenId?: string
@@ -121,35 +122,22 @@ export function RuntimePopupDialog({
               backgroundColor: screenBackground(screen, screenDefaults),
             }}
           >
-            {widgets.map((widget) => (
-              <div
-                key={widget.id}
-                className="pointer-events-none [&>*]:pointer-events-auto"
-                style={{
-                  position: 'absolute',
-                  left: widget.x,
-                  top: widget.y,
-                  width: widget.width,
-                  height: widget.height,
-                  transform: `rotate(${widget.rotation}deg)`,
-                  zIndex: widget.zIndex,
-                }}
-              >
-                <WidgetRenderer
-                  projectId={projectId}
-                  runtime
-                  locale={locale}
-                  projectLanguages={languages}
-                  onLocaleChange={onLocaleChange}
-                  widget={widget}
-                  values={values}
-                  onNavigate={onNavigate}
-                  onOpenPopup={onOpenPopup}
-                  onClosePopup={onClose}
-                  onWriteTag={onWriteTag}
-                />
-              </div>
-            ))}
+            {/* The canvas also draws repeaters and embedded screens of the popup screen. */}
+            <RuntimeWidgetCanvas
+              widgets={widgets}
+              width={screen.width}
+              height={screen.height}
+              projectId={projectId}
+              locale={locale}
+              projectLanguages={languages}
+              values={values}
+              popupStack={NO_POPUPS}
+              onLocaleChange={onLocaleChange}
+              onNavigate={onNavigate}
+              onOpenPopup={onOpenPopup}
+              onClosePopup={onClose}
+              onWriteTag={onWriteTag}
+            />
           </div>
         )}
       </DialogContent>

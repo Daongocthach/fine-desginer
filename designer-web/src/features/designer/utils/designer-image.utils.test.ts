@@ -3,6 +3,7 @@ import type { DesignerWidget } from '@/features/widgets/types'
 import {
   calculateImageWidgetGeometry,
   extractImageFiles,
+  findDropContainer,
   isContainerType,
   isImageFile,
   uploadAndCreateImageWidgets,
@@ -33,6 +34,22 @@ describe('designer-image.utils', () => {
       expect(isContainerType('group')).toBe(true)
       expect(isContainerType('BUTTON')).toBe(false)
       expect(isContainerType(undefined)).toBe(false)
+    })
+
+    it('treats a repeater as a container, so dropped widgets become its item template', () => {
+      expect(isContainerType('REPEATER')).toBe(true)
+      const repeater = {
+        id: 'rep',
+        type: 'REPEATER',
+        x: 0,
+        y: 0,
+        width: 300,
+        height: 200,
+        rotation: 0,
+        zIndex: 0,
+        config: {},
+      } satisfies DesignerWidget
+      expect(findDropContainer([repeater], { x: 10, y: 10, width: 100, height: 30 })?.id).toBe('rep')
     })
   })
 

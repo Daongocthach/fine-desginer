@@ -116,4 +116,6 @@ export const CONTEXTUAL_DESIGN_TYPES: ReadonlySet<string> = new Set([
   'MODEL_3D',
   'SCREEN_CONTAINER',
   'NAV_MENU',
+  'VIDEO',
+  'REPEATER',
 ])

@@ -35,6 +35,8 @@ interface WidgetPropertyPanelProps {
   onConfigChange: (patch: WidgetConfig, options?: { historyGroup?: string }) => void
   onDelete: () => void
   onImageUpload?: (file: File) => Promise<string>
+  /** Uploads the video of a VIDEO widget and sets its `src`. */
+  onVideoUpload?: (file: File) => Promise<string>
   projectId?: string
   onOpenCode?: (id?: string) => void
 }

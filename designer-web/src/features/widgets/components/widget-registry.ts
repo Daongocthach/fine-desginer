@@ -27,6 +27,8 @@ import { LanguageSelectorWidget } from './LanguageSelectorWidget'
 import { PopupWidget } from './PopupWidget'
 import { ScreenContainerWidget } from './ScreenContainerWidget'
 import { NavMenuWidget } from './NavMenuWidget'
+import { RepeaterWidget } from './RepeaterWidget'
+import { VideoWidget } from './VideoWidget'
 import type { WidgetComponent } from '../types'
 
 /** Registry is keyed by the server catalog type. Unknown custom types use the fallback. */
@@ -72,6 +74,8 @@ export const widgetRegistry: Record<string, WidgetComponent> = {
   LANGUAGE_SELECTOR: LanguageSelectorWidget,
   SCREEN_CONTAINER: ScreenContainerWidget,
   NAV_MENU: NavMenuWidget,
+  VIDEO: VideoWidget,
+  REPEATER: RepeaterWidget,
   REALTIME_TREND: LineChartWidget,
   AREA_CHART: AreaChartWidget,
   PIE_CHART: PieChartWidget,

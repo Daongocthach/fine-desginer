@@ -31,6 +31,13 @@ export function uploadScreenImage(id: string, image: File) {
   return api.post<{ url: string }>(`/screens/${id}/assets/images`, body)
 }
 
+/** Video of a VIDEO widget (MP4/WebM, at most 50 MB); stored as uploaded. */
+export function uploadScreenVideo(id: string, video: File) {
+  const body = new FormData()
+  body.append('video', video)
+  return api.post<{ url: string }>(`/screens/${id}/assets/videos`, body)
+}
+
 export function deleteScreen(id: string) {
   return api.delete<Screen>(`/screens/${id}`)
 }

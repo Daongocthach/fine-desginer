@@ -25,6 +25,10 @@ function widget(type: string, extra: Partial<DesignerWidget> = {}): DesignerWidg
 }
 
 describe('bindablePropertiesOf', () => {
+  it.each(['TAG_TABLE', 'DATA_TABLE'])('lets %s bind its filter text', (type) => {
+    expect(bindablePropertiesOf(widget(type))).toContain('filterText')
+  })
+
   it.each(['MOTOR', 'PUMP', 'VALVE', 'FAN', 'CONVEYOR', 'SENSOR', 'HEATER', 'CIRCUIT_BREAKER'])(
     'lists running and alarm for the %s device',
     (type) => {
@@ -48,7 +52,7 @@ describe('bindablePropertiesOf', () => {
     expect(bindablePropertiesOf(widget('PROGRESS_BAR'))).toEqual(withDynamicProperties(['value', 'color', 'visible']))
     expect(bindablePropertiesOf(widget('IMAGE'))).toEqual(withDynamicProperties(['src', 'value', 'opacity', 'visible']))
     expect(bindablePropertiesOf(widget('BUTTON'))).toEqual(
-      withDynamicProperties(['text', 'disabled', 'value', 'visible']),
+      withDynamicProperties(['text', 'disabled', 'value', 'badge', 'visible']),
     )
     expect(bindablePropertiesOf(widget('NAVIGATION_BUTTON'))).toEqual(
       withDynamicProperties(['text', 'disabled', 'badge', 'visible']),
