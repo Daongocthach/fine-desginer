@@ -177,6 +177,7 @@ function ButtonActionSection({
             />
           </>
         )}
+        <ButtonHighlightFields config={config} onConfigChange={onConfigChange} />
         <WidgetActionsPanel
           projectId={projectId}
           widget={widget}
@@ -185,6 +186,48 @@ function ButtonActionSection({
           onChange={(actions) => onChange({ actions })}
         />
       </Section>
+    </>
+  )
+}
+
+/** Optional active highlight (follows the click action's target screen) and badge of a button. */
+function ButtonHighlightFields({
+  config,
+  onConfigChange,
+}: Pick<WidgetDesignPanelProps, 'onConfigChange'> & { config: WidgetDesignPanelProps['widget']['config'] }) {
+  const { t } = useTranslation()
+  const highlight = config.highlightActive === true
+  return (
+    <>
+      <ToggleControl
+        label={t('designer.inspector.fields.highlightActive')}
+        value={highlight}
+        onChange={(highlightActive) => onConfigChange({ highlightActive })}
+      />
+      {highlight && (
+        <>
+          <ColorControl
+            label={t('designer.inspector.fields.activeFill')}
+            value={configString(config, 'activeBackground', HMI_COLORS.accent)}
+            onChange={(activeBackground) => onConfigChange({ activeBackground })}
+          />
+          <ColorControl
+            label={t('designer.inspector.fields.activeTextColor')}
+            value={configString(config, 'activeTextColor', '#ffffff')}
+            onChange={(activeTextColor) => onConfigChange({ activeTextColor })}
+          />
+        </>
+      )}
+      <TextControl
+        label={t('designer.inspector.fields.badgeValue')}
+        value={config.badge === undefined ? '' : String(config.badge)}
+        onChange={(badge) => onConfigChange({ badge: badge === '' ? undefined : badge })}
+      />
+      <ToggleControl
+        label={t('designer.inspector.fields.hideZeroBadge')}
+        value={config.hideZeroBadge !== false}
+        onChange={(hideZeroBadge) => onConfigChange({ hideZeroBadge })}
+      />
     </>
   )
 }

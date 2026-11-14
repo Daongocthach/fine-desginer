@@ -5,12 +5,13 @@ import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import { Button } from '@/common/components/ui/button'
 import { cn } from '@/utils/cn'
 import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../constants/runtime-controls.constants'
+import { clickNavigateTarget, useNavigationActive, useWidgetBadgeText } from '../hooks/useNavigationHighlight'
 import type { WidgetComponentProps } from '../types'
 import { widgetFontStyle } from '../utils/widget-values.utils'
 
 const ICON_NAMES = new Set<string>(iconNames)
 
-export function ButtonWidget({ widget, onValueChange, writePending }: WidgetComponentProps) {
+export function ButtonWidget({ widget, onValueChange, writePending, values, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
   const label =
@@ -21,8 +22,21 @@ export function ButtonWidget({ widget, onValueChange, writePending }: WidgetComp
         : t('designer.palette.items.BUTTON')
   const variant = config.variant === 'secondary' ? 'secondary' : 'primary'
   const disabled = config.disabled === true
-  const background =
-    disabled && typeof config.disabledBackground === 'string'
+  // Optional: light up while the CLICK action's target screen is shown / last picked in the group.
+  const highlightActive = config.highlightActive === true
+  const { isActive: active, select } = useNavigationActive(
+    { widget, runtime },
+    highlightActive ? clickNavigateTarget(widget) : undefined,
+    true,
+    false,
+  )
+  const highlighted = highlightActive && active
+  const badgeText = useWidgetBadgeText({ widget, values, runtime })
+  const background = highlighted
+    ? typeof config.activeBackground === 'string'
+      ? config.activeBackground
+      : HMI_COLORS.accent
+    : disabled && typeof config.disabledBackground === 'string'
       ? config.disabledBackground
       : typeof config.background === 'string'
         ? config.background
@@ -85,7 +99,13 @@ export function ButtonWidget({ widget, onValueChange, writePending }: WidgetComp
   const style: CSSProperties & Record<'--btn-hover' | '--btn-pressed', string | undefined> = {
     cursor: disabled ? 'not-allowed' : 'pointer',
     background,
-    color: typeof config.textColor === 'string' ? config.textColor : '#ffffff',
+    color: highlighted
+      ? typeof config.activeTextColor === 'string'
+        ? config.activeTextColor
+        : '#ffffff'
+      : typeof config.textColor === 'string'
+        ? config.textColor
+        : '#ffffff',
     fontSize,
     ...widgetFontStyle(config),
     justifyContent: justify,
@@ -117,6 +137,10 @@ export function ButtonWidget({ widget, onValueChange, writePending }: WidgetComp
       )}
       style={style}
       aria-label={label}
+      aria-current={highlighted ? 'page' : undefined}
+      onClick={() => {
+        if (highlightActive && clickNavigateTarget(widget)) select()
+      }}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
@@ -128,6 +152,14 @@ export function ButtonWidget({ widget, onValueChange, writePending }: WidgetComp
       {config.iconPosition !== 'right' && iconElement}
       {label}
       {config.iconPosition === 'right' && iconElement}
+      {badgeText && (
+        <span
+          className="flex h-5 min-w-5 items-center justify-center rounded-full bg-hmi-bad px-1.5 text-2xs font-bold text-hmi-surface shadow-xs"
+          aria-label={t('widgets.navigation.badge', '{{badge}} cảnh báo', { badge: badgeText })}
+        >
+          {badgeText}
+        </span>
+      )}
     </Button>
   )
 }
