@@ -5,17 +5,19 @@ import { cn } from '@/utils/cn'
 import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../../constants/runtime-controls.constants'
 import { useControlDraft } from '../../hooks/useControlDraft'
 import type { WidgetComponentProps } from '../../types'
-import {
-  controlName,
-  disabledClass,
-  fieldMaxLength,
-  fieldStyle,
-} from '../../utils/control-widgets.utils'
+import { controlName, disabledClass, fieldMaxLength, fieldStyle } from '../../utils/control-widgets.utils'
 import { widgetText as text } from '../../utils/widget-values.utils'
+import { extendedInputType } from '../../utils/input-extended.utils'
+import { ExtendedInput } from './ExtendedInput'
 import { NumericInput } from './NumericInput'
 
-/** One input control: `inputType: 'number'` is the numeric entry (limits, keypad), anything else free text. */
+/**
+ * One input control: `inputType: 'number'` is the numeric entry (limits, keypad); multiline, date, month,
+ * time, datetime and search are the extended input; anything else is free text.
+ */
 export function InputWidget(props: WidgetComponentProps) {
+  const kind = extendedInputType(props.widget.config)
+  if (kind) return <ExtendedInput {...props} kind={kind} />
   return props.widget.config.inputType === 'number' ? <NumericInput {...props} /> : <TextInput {...props} />
 }
 

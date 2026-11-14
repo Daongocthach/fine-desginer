@@ -84,9 +84,12 @@ export function TextControl({
   mono,
   commitOnBlur,
   enableSymbols,
+  type,
 }: {
   label: string
   value: string
+  /** Native input type (e.g. `date`); text by default. */
+  type?: string
   onChange: (value: string) => void
   placeholder?: string
   mono?: boolean
@@ -99,6 +102,7 @@ export function TextControl({
     <Input
       enableSymbols={enableSymbols}
       aria-label={label}
+      type={type}
       value={draft ?? value}
       placeholder={placeholder}
       onChange={(event) => (commitOnBlur ? setDraft(event.target.value) : onChange(event.target.value))}
