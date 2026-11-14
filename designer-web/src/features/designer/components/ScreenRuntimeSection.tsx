@@ -18,6 +18,8 @@ interface ScreenRuntimeSectionProps {
   screenId?: string
   config?: Record<string, unknown>
   onChange: (config: Record<string, unknown>) => void
+  /** A popup screen opens over another screen: no master, no window scaling of its own. */
+  popup?: boolean
 }
 
 /**
@@ -25,7 +27,13 @@ interface ScreenRuntimeSectionProps {
  * screen (shared header, menu, alarm bar), how the screen fills the window at
  * runtime.
  */
-export function ScreenRuntimeSection({ projectId, screenId, config = {}, onChange }: ScreenRuntimeSectionProps) {
+export function ScreenRuntimeSection({
+  projectId,
+  screenId,
+  config = {},
+  onChange,
+  popup = false,
+}: ScreenRuntimeSectionProps) {
   const { t } = useTranslation()
   const screensQuery = useProjectScreens(projectId)
   const masterId = typeof config.masterScreenId === 'string' ? config.masterScreenId : ''
@@ -33,7 +41,9 @@ export function ScreenRuntimeSection({ projectId, screenId, config = {}, onChang
   // A screen that already uses a master cannot be one (one level only), nor can the screen itself.
   const candidates = (screensQuery.data ?? []).filter(
     (screen) =>
-      screen.type !== 'POPUP' && screen.id !== screenId && !(typeof screen.config?.masterScreenId === 'string' && screen.config.masterScreenId),
+      screen.type !== 'POPUP' &&
+      screen.id !== screenId &&
+      !(typeof screen.config?.masterScreenId === 'string' && screen.config.masterScreenId),
   )
   const set = (key: string, value: unknown) => {
     const next = { ...config }
@@ -54,27 +64,31 @@ export function ScreenRuntimeSection({ projectId, screenId, config = {}, onChang
           { value: 'dark', label: t('designerHeader.themeDark') },
         ]}
       />
-      <SelectControl
-        label={t('designer.properties.masterScreen')}
-        value={masterId || NO_MASTER}
-        onChange={(value) => set('masterScreenId', value === NO_MASTER ? undefined : value)}
-        options={[
-          { value: NO_MASTER, label: t('designer.properties.masterScreenNone') },
-          ...candidates.map((screen) => ({ value: screen.id, label: screen.name })),
-          ...(masterId && !candidates.some((screen) => screen.id === masterId)
-            ? [{ value: masterId, label: t('designer.properties.masterScreenMissing'), disabled: true }]
-            : []),
-        ]}
-      />
-      <SelectControl
-        label={t('designer.properties.runtimeScaleMode')}
-        value={scaleMode}
-        onChange={(value) => set('scaleMode', value === DEFAULT_SCREEN_SCALE_MODE ? undefined : value)}
-        options={SCREEN_SCALE_MODES.map((mode) => ({
-          value: mode,
-          label: t(`designer.properties.scaleModes.${mode}`),
-        }))}
-      />
+      {!popup && (
+        <>
+          <SelectControl
+            label={t('designer.properties.masterScreen')}
+            value={masterId || NO_MASTER}
+            onChange={(value) => set('masterScreenId', value === NO_MASTER ? undefined : value)}
+            options={[
+              { value: NO_MASTER, label: t('designer.properties.masterScreenNone') },
+              ...candidates.map((screen) => ({ value: screen.id, label: screen.name })),
+              ...(masterId && !candidates.some((screen) => screen.id === masterId)
+                ? [{ value: masterId, label: t('designer.properties.masterScreenMissing'), disabled: true }]
+                : []),
+            ]}
+          />
+          <SelectControl
+            label={t('designer.properties.runtimeScaleMode')}
+            value={scaleMode}
+            onChange={(value) => set('scaleMode', value === DEFAULT_SCREEN_SCALE_MODE ? undefined : value)}
+            options={SCREEN_SCALE_MODES.map((mode) => ({
+              value: mode,
+              label: t(`designer.properties.scaleModes.${mode}`),
+            }))}
+          />
+        </>
+      )}
     </InspectorFlatSection>
   )
 }

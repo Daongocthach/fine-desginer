@@ -4,6 +4,10 @@ import { Input } from '@/common/components/ui/input'
 import { FigmaColorPill } from './FigmaField'
 import { InspectorFlatSection, InspectorToggle } from './InspectorSection'
 import { NumberControl, PropRow, SelectControl } from './inspector/InspectorControls'
+import { formatAlphaColor, parseAlphaColor } from '../utils/css-alpha-color.utils'
+
+/** Runtime backdrop when the popup sets none (RuntimePopupDialog). */
+const DEFAULT_BACKDROP = { hex: '#0F172A', alpha: 0.55 }
 
 export function ScreenPopupSection({ config = {}, onChange }: {
   config?: PopupScreenConfig
@@ -12,6 +16,7 @@ export function ScreenPopupSection({ config = {}, onChange }: {
   const { t } = useTranslation()
   const position = config.position ?? 'center'
   const set = (patch: Partial<PopupScreenConfig>) => onChange({ ...config, ...patch })
+  const backdrop = parseAlphaColor(config.backdropColor) ?? DEFAULT_BACKDROP
   return (
     <InspectorFlatSection title={t('designer.properties.popupSection')} id="screen.popup">
       <Input
@@ -23,8 +28,10 @@ export function ScreenPopupSection({ config = {}, onChange }: {
       <PropRow label={t('designer.properties.popupBackdropColor')}>
         <FigmaColorPill
           ariaLabel={t('designer.properties.popupBackdropColor')}
-          color={config.backdropColor ?? 'rgba(15, 23, 42, 0.55)'}
-          onChangeColor={(backdropColor) => set({ backdropColor })}
+          color={backdrop.hex}
+          opacity={backdrop.alpha}
+          onChangeColor={(hex) => set({ backdropColor: formatAlphaColor({ ...backdrop, hex }) })}
+          onChangeOpacity={(alpha) => set({ backdropColor: formatAlphaColor({ ...backdrop, alpha }) })}
         />
       </PropRow>
       <InspectorToggle

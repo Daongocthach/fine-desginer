@@ -152,6 +152,7 @@ export const DesignerInspector = memo(function DesignerInspector({
                 screenId={screen.id}
                 config={screen.config ?? undefined}
                 onChange={(config) => actions.setScreen({ ...screen, config }, { historyGroup: 'screen:runtime' })}
+                popup={screen.type === 'POPUP'}
               />
               {screen.type === 'POPUP' && <ScreenPopupSection
                 config={(screen.config as ScreenConfig | null)?.popup}

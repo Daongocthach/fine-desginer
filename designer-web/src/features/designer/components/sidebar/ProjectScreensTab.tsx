@@ -88,13 +88,12 @@ export function ProjectScreensTab({
   const activeItemRef = useRef<HTMLElement | null>(null)
 
   const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data])
-  const pageScreens = useMemo(() => screens.filter((screen) => screen.type === 'PAGE'), [screens])
-  const tree = useMemo(() => buildScreenTree(pageScreens, groups), [pageScreens, groups])
+  const tree = useMemo(() => buildScreenTree(screens, groups), [screens, groups])
   const query = search.trim().toLowerCase()
   const searching = query !== ''
   const matches = useMemo(
-    () => pageScreens.filter((screen) => !query || screen.name.toLowerCase().includes(query)),
-    [pageScreens, query],
+    () => screens.filter((screen) => !query || screen.name.toLowerCase().includes(query)),
+    [screens, query],
   )
 
   const dnd = useScreenDragDrop(canEdit && !searching, (dragId, target) => {

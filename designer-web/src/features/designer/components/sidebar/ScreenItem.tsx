@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { House, LayoutTemplate } from 'lucide-react'
+import { AppWindow, House, LayoutTemplate } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/common/components/ui/context-menu'
 import type { Screen } from '@/features/screens/types'
@@ -63,7 +63,18 @@ export function ScreenItem({
           onFocus={() => onPrefetch(screen.id)}
           aria-current={active ? 'page' : undefined}
         >
-          <LayoutTemplate size={15} className={cn('shrink-0', active ? 'text-primary' : 'text-muted-foreground')} />
+          {screen.type === 'POPUP' ? (
+            <AppWindow
+              size={15}
+              role="img"
+              aria-label={t('designer.screensTab.popup')}
+              className={cn('shrink-0', active ? 'text-primary' : 'text-muted-foreground')}
+            >
+              <title>{t('designer.screensTab.popup')}</title>
+            </AppWindow>
+          ) : (
+            <LayoutTemplate size={15} className={cn('shrink-0', active ? 'text-primary' : 'text-muted-foreground')} />
+          )}
           <span className="truncate">{screen.name}</span>
           {screen.isStartup && <RootScreenIcon label={t('designer.screensTab.root')} />}
         </Button>
