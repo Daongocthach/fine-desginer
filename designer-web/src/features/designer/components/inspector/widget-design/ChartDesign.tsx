@@ -233,6 +233,23 @@ export function ChartDesign({ widget, widgets, onConfigChange, onChange, project
             onChange={(donutHoleSize) => onConfigChange({ donutHoleSize })}
           />
         )}
+        {type === 'PIE_CHART' && (
+          <NumberControl
+            label={t('designer.inspector.fields.innerRadius')}
+            value={configNumber(config, 'innerRadius', 0)}
+            min={0}
+            max={90}
+            step={5}
+            onChange={(innerRadius) => onConfigChange({ innerRadius })}
+          />
+        )}
+        {type === 'REALTIME_TREND' && (
+          <ToggleControl
+            label={t('designer.inspector.fields.fillArea')}
+            value={configBoolean(config, 'fillArea', false)}
+            onChange={(fillArea) => onConfigChange({ fillArea })}
+          />
+        )}
         {isTrend && (
           <>
             <SelectControl

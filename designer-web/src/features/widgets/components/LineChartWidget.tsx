@@ -50,8 +50,10 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
   )
   const showTimeAxis = config.showTimeAxis !== false
   const showGrid = config.showGrid !== false
-  const isArea = widget.type.toUpperCase() === 'AREA_CHART'
-  const isStackedArea = isArea && config.areaMode === 'stacked'
+  const isAreaType = widget.type.toUpperCase() === 'AREA_CHART'
+  // Line Chart can fill under its lines (`fillArea`); the legacy Area Chart always does.
+  const isArea = isAreaType || config.fillArea === true
+  const isStackedArea = isAreaType && config.areaMode === 'stacked'
 
   const hasCustomTextColor = typeof config.textColor === 'string'
   const hasCustomGrid = typeof config.gridColor === 'string'

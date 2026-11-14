@@ -25,7 +25,7 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
   const config = widget.config
   const sampleAllowed = useWidgetSampleMode(runtime)
 
-  const isDonut = widget.type.toUpperCase() === 'DONUT_CHART'
+  const isLegacyDonut = widget.type.toUpperCase() === 'DONUT_CHART'
   const allSeries = useMemo(() => normalizeChartSeries(widget), [widget])
   // Slices hidden from the legend by the viewer (preview / runtime only).
   const [hiddenSeries, setHiddenSeries] = useState<Record<string, boolean>>({})
@@ -39,10 +39,15 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
   )
   const legend = chartLegendSettings(config, widget.type, allSeries.length)
   const unit = typeof config.unit === 'string' ? config.unit : ''
-  const holeRatio =
-    typeof config.donutHoleSize === 'number' && config.donutHoleSize > 0 && config.donutHoleSize < 1
+  // Pie: `innerRadius` percent (0 = solid pie). Legacy Donut widgets keep `donutHoleSize` (ratio, default 0.6).
+  const holeRatio = isLegacyDonut
+    ? typeof config.donutHoleSize === 'number' && config.donutHoleSize > 0 && config.donutHoleSize < 1
       ? config.donutHoleSize
       : 0.6
+    : typeof config.innerRadius === 'number' && config.innerRadius > 0
+      ? Math.min(config.innerRadius, 90) / 100
+      : 0
+  const isDonut = holeRatio > 0
 
   const [hoveredSliceId, setHoveredSliceId] = useState<string | null>(null)
 

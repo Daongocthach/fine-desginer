@@ -65,6 +65,21 @@ describe('Chart Widget System Upgrades', () => {
       expect(polylines.length).toBeGreaterThanOrEqual(3)
     })
 
+    it('fills under the lines only with fillArea (or the legacy Area Chart)', () => {
+      const areas = (type: string, config: Record<string, unknown>) => {
+        const widget = widgetOf(type, config)
+        const { container, unmount } = renderWithProviders(
+          <LineChartWidget widget={widget} values={{ value: 5 }} runtime />,
+        )
+        const count = container.querySelectorAll('path[fill-opacity="0.25"]').length
+        unmount()
+        return count
+      }
+      expect(areas('REALTIME_TREND', {})).toBe(0)
+      expect(areas('REALTIME_TREND', { fillArea: true })).toBeGreaterThan(0)
+      expect(areas('AREA_CHART', {})).toBeGreaterThan(0)
+    })
+
     it('hides the value axis when it is turned off', () => {
       const widget = widgetOf('REALTIME_TREND', { valueAxis: false })
       const { container } = renderWithProviders(<LineChartWidget widget={widget} values={{ value: 1 }} runtime />)
@@ -196,6 +211,23 @@ describe('Chart Widget System Upgrades', () => {
       expect(container.textContent).toContain('Cat B')
       const paths = container.querySelectorAll('path')
       expect(paths.length).toBe(2)
+    })
+
+    it('draws a donut (center total) only when innerRadius > 0, or for the legacy Donut type', () => {
+      const series = [
+        { id: 'c1', name: 'Cat A', color: '#2563eb', staticValue: 40 },
+        { id: 'c2', name: 'Cat B', color: '#16a34a', staticValue: 60 },
+      ]
+      const plain = renderWithProviders(<PieChartWidget widget={widgetOf('PIE_CHART', { series })} runtime />)
+      expect(plain.container.textContent).not.toContain('Tổng')
+      plain.unmount()
+      const donut = renderWithProviders(
+        <PieChartWidget widget={widgetOf('PIE_CHART', { series, innerRadius: 50 })} runtime />,
+      )
+      expect(donut.container.textContent).toContain('Tổng')
+      donut.unmount()
+      const legacy = renderWithProviders(<PieChartWidget widget={widgetOf('DONUT_CHART', { series })} runtime />)
+      expect(legacy.container.textContent).toContain('Tổng')
     })
 
     it('displays error notice when total is zero', () => {
