@@ -1,4 +1,10 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
+import { ProjectDirectoryService } from '../../runtime-store/project-directory.service';
 import { PrismaService } from '../../../database/prisma.service';
 import type { TagValueConsumer } from '../dto/read-tag-values.dto';
 import { TagWriteService } from '../tag-write.service';
@@ -36,6 +42,7 @@ export class HttpApiAuthService {
     private readonly client: HttpApiClient,
     private readonly writer: TagWriteService,
     private readonly tokens: HttpApiTokenReader,
+    @Optional() private readonly directory?: ProjectDirectoryService,
   ) {}
 
   /** Calls the saved HTTP_API `name` of a project with `vars`. */
@@ -46,6 +53,28 @@ export class HttpApiAuthService {
     consumer: TagValueConsumer = 'designer',
   ): Promise<HttpApiSendOutcome> {
     const datasource = await this.findFunction(projectId, name);
+    const raw = (datasource.config as Record<string, unknown>) ?? {};
+    // This capability must be explicitly saved on an API belonging to this project.
+    // Never accept an operation, table name or SQL from the request's variables.
+    if (raw.projectDirectoryOperation !== undefined) {
+      if (!this.directory)
+        throw new NotFoundException('Project directory unavailable');
+      const json = await this.directory.call(
+        projectId,
+        raw.projectDirectoryOperation,
+        vars,
+      );
+      return {
+        success: true,
+        status: 200,
+        statusText: 'OK',
+        durationMs: 0,
+        headers: {},
+        body: JSON.stringify(json),
+        json,
+        truncated: false,
+      };
+    }
     return this.run(
       { projectId, consumer },
       (datasource.config as Record<string, unknown>) ?? {},
