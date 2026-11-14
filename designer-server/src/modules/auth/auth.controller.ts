@@ -37,8 +37,6 @@ export class AuthController {
 
   @Public()
   @Post('register')
-  @UseGuards(UserThrottlerGuard)
-  @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Register and create a secure auth session' })
   async register(
@@ -55,8 +53,6 @@ export class AuthController {
 
   @Public()
   @Post('login')
-  @UseGuards(UserThrottlerGuard)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Authenticate and create a secure auth session' })
