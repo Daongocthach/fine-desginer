@@ -59,10 +59,16 @@ export const MCP_INSTRUCTIONS = `FineDesign (Web SCADA/HMI). Công cụ thiết 
 Quy trình:
 1. list_projects → list_screens(projectId) để lấy screenId.
 2. Công cụ đọc (get_screen_summary, read_widgets, search_tags, match_tags, browse_datasource, lint_screen...) cần screenId.
-3. Công cụ đề xuất (add_widgets, bind_tags, auto_bind, add_equipment, create_tags...) chỉ sửa BẢN NHÁP của bạn trên server; chưa lưu gì.
-4. preview_changes(screenId) xem thay đổi, cảnh báo và điểm lint; trình bày cho người dùng.
-5. apply_changes(screenId) lưu bản nháp vào dự án (chỉ khi người dùng đồng ý); discard_changes bỏ bản nháp.
-Không có công cụ ghi giá trị PLC, publish hay xóa màn hình. Bản nháp mất khi server khởi động lại.`;
+3. Công cụ sửa (add_widgets, bind_tags, auto_bind, add_equipment, create_tags...) LƯU NGAY vào dự án; người dùng thấy thay đổi trực tiếp trên màn hình đang mở và hoàn tác bằng Ctrl+Z. Kết quả có "saved" khi đã lưu.
+4. Ngoại lệ: thay đổi có XÓA TAG chỉ nằm trong bản nháp ("draft") chờ người dùng duyệt: preview_changes để trình bày, apply_changes khi người dùng đồng ý, discard_changes để bỏ. Nếu lưu lỗi, kết quả có "notSaved"; sửa lại bằng công cụ khác hoặc discard_changes.
+Không có công cụ ghi giá trị PLC, publish hay xóa màn hình.`;
+
+/** Tag deletions are not undoable in the editor, so they are reviewed first. */
+function needsReview(workspace: AgentWorkspace) {
+  return workspace.draft.tagOperations.some(
+    (operation) => operation.type === 'DELETE_TAG',
+  );
+}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -200,7 +206,7 @@ export class McpToolsService {
     if (name === 'apply_changes')
       return (await this.applyDraft(caller, screenId, projectId)).summary;
     return this.runAgentTool(
-      caller.user,
+      caller,
       screenId,
       projectId,
       agentTool!,
@@ -305,21 +311,40 @@ export class McpToolsService {
     }));
   }
 
+  /**
+   * Runs a design tool on the caller's draft and stores the result at once,
+   * so open editors show it live (undoable there). Only drafts that delete
+   * tags wait for review (`apply_changes` or the web editor).
+   */
   private async runAgentTool(
-    user: AuthUser,
+    caller: McpCaller,
     screenId: string,
     projectId: string,
     tool: AgentTool,
     args: Record<string, unknown>,
   ) {
-    const workspace = await this.workspace(user.id, screenId);
+    const workspace = await this.workspace(caller.user.id, screenId);
     // The cache is meant for one request; tags may have changed since.
     workspace.tools.cache.clear();
     const { screenId: _screenId, ...toolArgs } = args;
     const result = await tool.run(toolArgs, workspace.tools);
     if (tool.kind === 'read') return result;
     this.revisions.set(workspace, ++this.lastRevision);
-    this.draftChanged(user.id, screenId, projectId);
+    if (workspace.draft.hasChanges() && !needsReview(workspace)) {
+      try {
+        const { summary } = await this.applyDraft(caller, screenId, projectId);
+        return { result, saved: summary };
+      } catch (error) {
+        if (!(error instanceof HttpException)) throw error;
+        this.draftChanged(caller.user.id, screenId, projectId);
+        return {
+          result,
+          notSaved: httpMessage(error),
+          draft: this.draftSummary(workspace),
+        };
+      }
+    }
+    this.draftChanged(caller.user.id, screenId, projectId);
     return { result, draft: this.draftSummary(workspace) };
   }
 
@@ -369,7 +394,9 @@ export class McpToolsService {
             ),
           }
         : {}),
-      hint: 'Chưa lưu. Gọi preview_changes rồi apply_changes khi người dùng đồng ý.',
+      hint: needsReview(workspace)
+        ? 'Chưa lưu: bản nháp xóa tag nên cần người dùng duyệt (preview_changes rồi apply_changes, hoặc duyệt trên web).'
+        : 'Chưa lưu: sửa lại bằng công cụ khác rồi thử lại, hoặc discard_changes.',
     };
   }
 

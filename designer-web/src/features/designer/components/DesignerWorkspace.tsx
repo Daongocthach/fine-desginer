@@ -49,6 +49,7 @@ import { isContainer } from '../utils/widget-arrange.utils'
 import { snapValue } from '../utils/precision.utils'
 import { DesignerSaveFlushContext } from '../designer-save.context'
 import { useDesignerAutosave } from '../hooks/useDesignerAutosave'
+import { useAgentLiveChanges } from '../hooks/useAgentLiveChanges'
 import { useDesignerCollaboration } from '../hooks/useDesignerCollaboration'
 import { useDesignerCommands } from '../hooks/useDesignerCommands'
 import { useDesignerProject } from '../hooks/useDesignerProject'
@@ -335,7 +336,8 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     resetToDefault,
     reloadLatest,
   } = useEditingLocale(screenId, projectId)
-  const collaboration = useDesignerCollaboration(screenId, editingLocale)
+  const { onAgentSaved, showChanges: showAgentChanges } = useAgentLiveChanges(reloadLatest)
+  const collaboration = useDesignerCollaboration(screenId, editingLocale, undefined, onAgentSaved)
   const { flush, saveState, hasUnsavedChanges } = useDesignerAutosave({
     screenId,
     locale: editingLocale,
@@ -583,11 +585,14 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
 
   const handleAgentApplied = useCallback(
     (saved: SavedScreenDesign) => {
+      const before = store.getState().widgets
       const savedWidgets = toSavedDesignWidgets(saved, screenId)
       resetToDefault(savedWidgets)
       actions.replaceSavedDocument(toDesignerScreen(saved), savedWidgets, saved.designVersion)
+      // The caller announces the change; selecting it shows what the AI touched.
+      showAgentChanges(before, true)
     },
-    [actions, resetToDefault, screenId],
+    [actions, resetToDefault, screenId, showAgentChanges, store],
   )
 
   const handleProjectLoaded = useCallback((loaded: Project) => setProjectName(loaded.name), [])

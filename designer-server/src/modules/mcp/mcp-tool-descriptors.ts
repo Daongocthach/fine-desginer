@@ -47,7 +47,7 @@ export function mcpToolDescriptors(
     tools.push({
       name: tool.name,
       description:
-        `${tool.kind === 'propose' ? '[bản nháp] ' : ''}${tool.description}\n` +
+        `${tool.kind === 'propose' ? '[lưu ngay; xóa tag chờ duyệt] ' : ''}${tool.description}\n` +
         `Đối số (cùng cấp với screenId): ${tool.args}`,
       inputSchema: {
         type: 'object',
@@ -66,7 +66,7 @@ export function mcpToolDescriptors(
       {
         name: 'preview_changes',
         description:
-          'Kiểm tra bản nháp của màn hình: thao tác widget, thay đổi tag, cảnh báo và điểm lint. Chưa lưu gì.',
+          'Kiểm tra bản nháp chờ duyệt của màn hình (thay đổi có xóa tag hoặc chưa lưu được): thao tác widget, thay đổi tag, cảnh báo và điểm lint.',
         inputSchema: {
           type: 'object',
           properties: { screenId: screenIdSchema },
@@ -77,7 +77,7 @@ export function mcpToolDescriptors(
       {
         name: 'apply_changes',
         description:
-          'Lưu bản nháp vào dự án (widget và tag). Chỉ gọi khi người dùng đã đồng ý với preview_changes.',
+          'Lưu bản nháp chờ duyệt vào dự án. Chỉ gọi khi người dùng đã đồng ý với preview_changes (bản nháp có xóa tag).',
         inputSchema: {
           type: 'object',
           properties: { screenId: screenIdSchema },
@@ -87,7 +87,7 @@ export function mcpToolDescriptors(
       },
       {
         name: 'discard_changes',
-        description: 'Bỏ bản nháp của màn hình.',
+        description: 'Bỏ bản nháp chờ duyệt của màn hình.',
         inputSchema: {
           type: 'object',
           properties: { screenId: screenIdSchema },

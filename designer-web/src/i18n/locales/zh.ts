@@ -3636,6 +3636,11 @@ export const zh: TranslationResource = {
       autoApplied_one: '已应用 {{count}} 项 AI 更改',
       autoApplied_other: '已应用 {{count}} 项 AI 更改',
       autoAppliedHint: '按 Ctrl/⌘+Z 撤销。',
+      liveApplied_one: 'AI 刚修改了此画面上的 {{count}} 个控件',
+      liveApplied_other: 'AI 刚修改了此画面上的 {{count}} 个控件',
+      liveAppliedScreen: 'AI 刚更新了此画面',
+      undoChange: '撤销',
+      deleteTagsReview: '该方案会删除变量，请先审阅再应用。',
       mode: {
         quick: '快速生成',
         discuss: '先讨论',

@@ -61,6 +61,11 @@ import { designerAgentKeys } from '../designer.keys'
 import type { AgentProposal, AgentProposalResponse, AgentStoredMessage } from '@/features/designer/types'
 import type { SavedScreenDesign } from '@/features/screens/types'
 import { AgentSettingsDialog } from './AgentSettingsDialog'
+import {
+  proposalChangeCount,
+  proposalNeedsReview,
+  waitUntilDocumentClean,
+} from '../utils/agent-auto-apply.utils'
 import { AgentProposalDialog } from './AgentProposalDialog'
 import { AgentConversationList } from './AgentConversationList'
 import { AgentImagePreviewDialog, type AgentImagePreview } from './AgentImagePreviewDialog'
@@ -240,8 +245,8 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
       if (result.kind === 'message' && result.planId && task.files.length > 0)
         planFilesRef.current.set(result.planId, task.files)
       const visible = activeIdRef.current === task.conversationId && viewRef.current === 'chat'
-      // Quick requests go straight onto the canvas; the change stays undoable.
-      if (result.kind === 'proposal' && task.mode === 'auto' && (await autoApply(task.conversationId, result))) {
+      // Proposals go straight onto the canvas; the change stays undoable.
+      if (result.kind === 'proposal' && (await autoApply(task.conversationId, result))) {
         if (!visible) runner.markUnread(task.conversationId)
         return
       }
@@ -482,28 +487,23 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
   }
 
   /**
-   * Applies a quick-mode proposal right away when the canvas has no unsaved
-   * edits. Returns false when the user should review it instead.
+   * Applies an AI proposal right away (after pending canvas edits are saved).
+   * Returns false when the user should review it instead: it deletes tags,
+   * is invalid, or could not be applied.
    */
   async function autoApply(conversationId: string, proposal: AgentProposalResponse) {
-    const saveState = store.getState().saveState
-    if (
-      !canEdit ||
-      !proposal.valid ||
-      proposal.revision !== store.getState().documentRevision ||
-      proposal.operations.length === 0 ||
-      // Project-wide tag, screen and glossary changes are always reviewed first.
-      (proposal.tagOperations?.length ?? 0) > 0 ||
-      (proposal.screenOperations?.length ?? 0) > 0 ||
-      (proposal.glossaryOperations?.length ?? 0) > 0 ||
-      applyProposalMutation.isPending ||
-      (saveState !== 'idle' && saveState !== 'saved')
-    )
+    if (!canEdit || !proposal.valid || proposalChangeCount(proposal) === 0) return false
+    if (proposalNeedsReview(proposal)) {
+      toast.info(t('designer.agent.deleteTagsReview'))
       return false
+    }
+    // The server merges the proposal into the latest stored design.
+    if (!(await waitUntilDocumentClean(store)) || applyProposalMutation.isPending) return false
     if (!(await saveProposal(proposal, proposal.messageId))) return false
-    toast.success(t('designer.agent.autoApplied', { count: proposal.operations.length }), {
+    toast.success(t('designer.agent.autoApplied', { count: proposalChangeCount(proposal) }), {
       description: t('designer.agent.autoAppliedHint'),
-      action: {
+      action: { label: t('designer.agent.undoChange'), onClick: () => actions.undo() },
+      cancel: {
         label: t('designer.agent.viewProposal'),
         onClick: () => setOpenProposal({ proposal, conversationId, messageId: proposal.messageId, applied: true }),
       },

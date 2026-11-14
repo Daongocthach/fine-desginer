@@ -28,6 +28,8 @@ export interface ReloadLatestOptions {
   force?: boolean
   /** Without `force`: load only if the document is still at this revision, i.e. nobody edited meanwhile. */
   ifRevision?: number
+  /** Load as one undo step (AI changes stay undoable) instead of starting a new history. */
+  keepHistory?: boolean
 }
 
 /**
@@ -38,7 +40,7 @@ export interface ReloadLatestOptions {
 export function useEditingLocale(screenId: string, projectId: string | undefined) {
   const { t } = useTranslation()
   const store = useDesignerStoreApi()
-  const { load } = useDesignerActions()
+  const { load, replaceSavedDocument } = useDesignerActions()
   const hasUnsavedChanges = useDesignerStore(selectHasUnsavedChanges)
   const { refetch: refetchScreen } = useScreen(screenId)
   const { refetch: refetchCanonicalWidgets } = useScreenWidgets(screenId)
@@ -131,7 +133,10 @@ export function useEditingLocale(screenId: string, projectId: string | undefined
       const state = store.getState()
       if (!options.force && (state.documentRevision !== options.ifRevision || !isDesignerDocumentClean(state)))
         return false
-      loadLocale(locale, latest.widgets, latest.screen)
+      if (options.keepHistory) {
+        baselineRef.current = { locale, widgets: latest.widgets }
+        replaceSavedDocument(toDesignerScreen(latest.screen), latest.widgets, latest.screen.designVersion)
+      } else loadLocale(locale, latest.widgets, latest.screen)
       return true
     } catch (error) {
       if (options.force) toast.error(getErrorMessage(error, t('designer.page.loadError')))

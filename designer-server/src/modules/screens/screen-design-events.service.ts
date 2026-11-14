@@ -9,6 +9,8 @@ export interface ScreenDesignSavedEvent {
   locale: string;
   /** Collaboration peer id of the editor that saved, when it sent one. */
   clientId?: string;
+  /** Saved by the AI designer or an MCP client, not by an editor. */
+  source?: 'agent';
 }
 
 const SAVED = 'saved';

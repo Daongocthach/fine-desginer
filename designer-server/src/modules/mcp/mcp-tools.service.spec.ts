@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import type { PrismaService } from '../../database/prisma.service';
 import type { DesignerAgentService } from '../designer-agent/designer-agent.service';
 import { AGENT_TOOLS } from '../designer-agent/tools/agent-tools';
@@ -171,42 +172,24 @@ describe('McpToolsService', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it('keeps the draft between calls, previews and applies it', async () => {
+  it('saves the changes of a design tool right away', async () => {
     const { service, agent, events, audit, ws } = setup('EDIT');
     jest.spyOn(AGENT_TOOLS.get('bind_tags')!, 'run').mockImplementation(() => {
       ws.draft.widgets[0].bindings = [{ tagId, property: 'running' }] as never;
       ws.draft.hasChanges.mockReturnValue(true);
       return Promise.resolve({ bound: 1 });
     });
-    const bound = await service.call(caller('WRITE'), 'bind_tags', {
-      screenId,
-      bindings: [{ widgetId, property: 'running', tagId }],
-    });
-    expect(output(bound)).toMatchObject({
+    const bound = output(
+      await service.call(caller('WRITE'), 'bind_tags', {
+        screenId,
+        bindings: [{ widgetId, property: 'running', tagId }],
+      }),
+    );
+    expect(bound).toMatchObject({
       result: { bound: 1 },
-      draft: {
-        widgets: { added: 0, updated: 1, removed: 0 },
-        tagOperations: 0,
-      },
+      saved: { applied: true, operations: 1 },
     });
-
-    const preview = output(
-      await service.call(caller('WRITE'), 'preview_changes', { screenId }),
-    );
-    expect(preview).toMatchObject({
-      changes: true,
-      operations: [
-        { type: 'UPDATE_WIDGET', widgetId, name: 'P101', widgetType: 'PUMP' },
-      ],
-      lint: { score: 90 },
-    });
-    expect(preview).not.toHaveProperty('notice');
-    expect(agent.createWorkspace).toHaveBeenCalledTimes(1);
-
-    const applied = output(
-      await service.call(caller('WRITE'), 'apply_changes', { screenId }),
-    );
-    expect(applied).toMatchObject({ applied: true, operations: 1 });
+    expect(bound).not.toHaveProperty('draft');
     expect(agent.apply).toHaveBeenCalledWith(
       screenId,
       'user-id',
@@ -227,13 +210,78 @@ describe('McpToolsService', () => {
         action: 'mcp.apply',
         projectId,
         target: screenId,
+        detail: expect.objectContaining({ tokenId: 't' }),
       }),
     );
-
-    // The draft is gone once applied.
+    // Nothing is left to review.
     await expect(
       service.call(caller('WRITE'), 'apply_changes', { screenId }),
     ).resolves.toMatchObject({ isError: true });
+  });
+
+  it('keeps a draft when saving fails, so the client can fix it', async () => {
+    const { service, agent, ws } = setup('EDIT');
+    agent.apply.mockRejectedValueOnce(new BadRequestException('Sai cấu hình'));
+    jest.spyOn(AGENT_TOOLS.get('bind_tags')!, 'run').mockImplementation(() => {
+      ws.draft.hasChanges.mockReturnValue(true);
+      return Promise.resolve({ bound: 1 });
+    });
+    const failed = output(
+      await service.call(caller('WRITE'), 'bind_tags', {
+        screenId,
+        bindings: [],
+      }),
+    );
+    expect(failed).toMatchObject({
+      notSaved: 'Sai cấu hình',
+      draft: { widgets: { added: 0, updated: 0, removed: 0 } },
+    });
+    // The next change saves the whole draft.
+    const saved = output(
+      await service.call(caller('WRITE'), 'bind_tags', {
+        screenId,
+        bindings: [],
+      }),
+    );
+    expect(saved).toMatchObject({ saved: { applied: true } });
+  });
+
+  it('keeps tag deletions as a draft until the user agrees', async () => {
+    const { service, agent, ws } = setup('EDIT');
+    jest.spyOn(AGENT_TOOLS.get('bind_tags')!, 'run').mockImplementation(() => {
+      ws.draft.tagOperations.push({ type: 'DELETE_TAG', tagId, name: 'T1' });
+      ws.draft.hasChanges.mockReturnValue(true);
+      return Promise.resolve({ bound: 1 });
+    });
+    const proposed = output(
+      await service.call(caller('WRITE'), 'bind_tags', {
+        screenId,
+        bindings: [],
+      }),
+    );
+    expect(proposed).toMatchObject({
+      result: { bound: 1 },
+      draft: { tagOperations: 1, hint: expect.stringMatching(/duyệt/) },
+    });
+    expect(agent.apply).not.toHaveBeenCalled();
+
+    const preview = output(
+      await service.call(caller('WRITE'), 'preview_changes', { screenId }),
+    );
+    expect(preview).toMatchObject({
+      changes: true,
+      operations: [
+        { type: 'UPDATE_WIDGET', widgetId, name: 'P101', widgetType: 'PUMP' },
+      ],
+      lint: { score: 90 },
+    });
+    expect(preview).not.toHaveProperty('notice');
+
+    const applied = output(
+      await service.call(caller('WRITE'), 'apply_changes', { screenId }),
+    );
+    expect(applied).toMatchObject({ applied: true, operations: 1 });
+    expect(agent.apply).toHaveBeenCalledTimes(1);
   });
 
   it('lets the web editor review, apply and discard the draft', async () => {
@@ -244,6 +292,9 @@ describe('McpToolsService', () => {
       draftRevision: null,
     });
     jest.spyOn(AGENT_TOOLS.get('bind_tags')!, 'run').mockImplementation(() => {
+      // Tag deletions wait for review.
+      if (!ws.draft.tagOperations.length)
+        ws.draft.tagOperations.push({ type: 'DELETE_TAG', tagId });
       ws.draft.hasChanges.mockReturnValue(true);
       return Promise.resolve({ bound: 1 });
     });

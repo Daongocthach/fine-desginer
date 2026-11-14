@@ -3679,6 +3679,11 @@ export const vi = {
       autoApplied_one: 'Đã áp dụng {{count}} thay đổi từ AI',
       autoApplied_other: 'Đã áp dụng {{count}} thay đổi từ AI',
       autoAppliedHint: 'Nhấn Ctrl/⌘+Z để hoàn tác.',
+      liveApplied_one: 'AI vừa sửa {{count}} widget trên màn hình',
+      liveApplied_other: 'AI vừa sửa {{count}} widget trên màn hình',
+      liveAppliedScreen: 'AI vừa cập nhật màn hình',
+      undoChange: 'Hoàn tác',
+      deleteTagsReview: 'Đề xuất có xóa tag nên cần bạn duyệt trước khi áp dụng.',
       mode: {
         quick: 'Tạo nhanh',
         discuss: 'Thảo luận',

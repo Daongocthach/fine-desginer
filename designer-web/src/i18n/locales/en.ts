@@ -3686,6 +3686,11 @@ export const en: TranslationResource = {
       autoApplied_one: 'Applied {{count}} AI change',
       autoApplied_other: 'Applied {{count}} AI changes',
       autoAppliedHint: 'Press Ctrl/⌘+Z to undo.',
+      liveApplied_one: 'AI just changed {{count}} widget on this screen',
+      liveApplied_other: 'AI just changed {{count}} widgets on this screen',
+      liveAppliedScreen: 'AI just updated this screen',
+      undoChange: 'Undo',
+      deleteTagsReview: 'This proposal deletes tags, so review it before applying.',
       mode: {
         quick: 'Quick build',
         discuss: 'Discuss',

@@ -39,6 +39,8 @@ export type CollaborationServerMessage =
       designVersion: number;
       locale: string;
       clientId: string | null;
+      /** `agent` when the AI designer or an MCP client saved. */
+      source: 'agent' | null;
     }
   | {
       type: 'project-changed';

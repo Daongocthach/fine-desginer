@@ -228,7 +228,7 @@ export class AgentProposalApplier {
       const saved = await this.screens!.saveDesign(
         screenId,
         checked.normalizedProposal.design,
-        { expectedVersion: context.screen.designVersion },
+        { expectedVersion: context.screen.designVersion, source: 'agent' },
       );
       if (saved) return saved;
     }

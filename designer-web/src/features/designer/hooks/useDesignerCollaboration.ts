@@ -87,8 +87,17 @@ export function useDesignerCollaboration(
   screenId: string,
   locale: string | undefined,
   socket: ScreenCollaborationSocket = screenCollaborationSocket,
+  /**
+   * Called when the AI designer or an MCP client stored a newer version;
+   * returns true when it loads that version itself (instead of a plain reload).
+   */
+  onAgentSaved?: (designVersion: number) => boolean,
 ): DesignerCollaboration {
   const store = useDesignerStoreApi()
+  const onAgentSavedRef = useRef(onAgentSaved)
+  useEffect(() => {
+    onAgentSavedRef.current = onAgentSaved
+  }, [onAgentSaved])
   const queryClient = useQueryClient()
   const localeRef = useRef<string | null>(locale ?? null)
   const flushRef = useRef<(() => void) | null>(null)
@@ -259,7 +268,7 @@ export function useDesignerCollaboration(
       onAck: (clientSeq) => {
         for (const [key, seq] of pending) if (seq <= clientSeq) pending.delete(key)
       },
-      onSaved: ({ designVersion, locale: savedLocale, clientId }) => {
+      onSaved: ({ designVersion, locale: savedLocale, clientId, source }) => {
         if (clientId && clientId === selfPeerIdRef.current) {
           trustedVersions.add(designVersion)
           // This save stored what peers had relayed before it started.
@@ -278,6 +287,8 @@ export function useDesignerCollaboration(
         }
         // From now on this peer's design is stored; its next saves can be adopted.
         if (fromPeer && clientId && savedLocale === localeRef.current) trustedPeers.add(clientId)
+        // AI changes are loaded as an undoable step when the editor is clean.
+        if (source === 'agent' && onAgentSavedRef.current?.(designVersion)) return
         // Not explained by relayed changes: a clean editor reloads (useDesignerRemoteSync).
         refreshScreen()
       },

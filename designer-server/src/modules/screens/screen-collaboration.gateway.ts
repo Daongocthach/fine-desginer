@@ -463,6 +463,7 @@ export class ScreenCollaborationGateway
       designVersion: event.designVersion,
       locale: event.locale,
       clientId: event.clientId ?? null,
+      source: event.source ?? null,
     });
   }
 

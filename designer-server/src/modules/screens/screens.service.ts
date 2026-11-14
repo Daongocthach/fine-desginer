@@ -181,6 +181,8 @@ export class ScreensService {
       expectedVersion?: number;
       rejectStale?: boolean;
       userId?: string;
+      /** Tells open editors that AI changes were stored (they show them live). */
+      source?: 'agent';
     } = {},
   ) {
     const widgets = prepareDesignWidgets(dto.widgets);
@@ -427,6 +429,7 @@ export class ScreensService {
         designVersion: result.designVersion,
         locale: savedLocale,
         clientId: dto.clientId,
+        ...(options.source ? { source: options.source } : {}),
       });
     return result;
   }

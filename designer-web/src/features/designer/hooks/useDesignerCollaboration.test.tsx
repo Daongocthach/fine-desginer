@@ -117,7 +117,7 @@ class FakeSocket {
   }
 }
 
-function renderEditor(server: FakeServer, locale = 'vi') {
+function renderEditor(server: FakeServer, locale = 'vi', onAgentSaved?: (designVersion: number) => boolean) {
   const socket = new FakeSocket(server)
   const queryClient = createTestQueryClient()
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
@@ -135,7 +135,12 @@ function renderEditor(server: FakeServer, locale = 'vi') {
   )
   const hook = renderHook(
     () => ({
-      collaboration: useDesignerCollaboration('screen-1', locale, socket as unknown as ScreenCollaborationSocket),
+      collaboration: useDesignerCollaboration(
+        'screen-1',
+        locale,
+        socket as unknown as ScreenCollaborationSocket,
+        onAgentSaved,
+      ),
       store: useDesignerStoreApi(),
     }),
     { wrapper },
@@ -203,6 +208,25 @@ describe('useDesignerCollaboration', () => {
     act(() => a.state().actions.updateWidgetConfig('w1', { text: 'Hello' }))
     sync(server)
     expect(b.state().widgets[0].config.text).toBe('Hi')
+  })
+
+  it('lets the editor load AI saves itself, and reloads when it does not', () => {
+    const server = new FakeServer()
+    const onAgentSaved = vi.fn((version: number) => version === 2)
+    const me = renderEditor(server, 'vi', onAgentSaved)
+
+    me.invalidate.mockClear()
+    act(() => server.saved({ designVersion: 2, locale: 'vi', clientId: null, source: 'agent' }))
+    expect(onAgentSaved).toHaveBeenCalledWith(2)
+    expect(me.invalidate).not.toHaveBeenCalled()
+
+    // Declined (e.g. unsaved edits): the usual reload path.
+    act(() => server.saved({ designVersion: 3, locale: 'vi', clientId: null, source: 'agent' }))
+    expect(me.invalidate).toHaveBeenCalled()
+    // Other saves never reach the callback.
+    onAgentSaved.mockClear()
+    act(() => server.saved({ designVersion: 4, locale: 'vi', clientId: null }))
+    expect(onAgentSaved).not.toHaveBeenCalled()
   })
 
   it('adopts versions saved by collaborators it follows, and reloads for the others', async () => {

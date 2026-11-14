@@ -18,6 +18,8 @@ export interface CollaborationSaved {
   locale: string
   /** Peer that saved, when it sent its id. */
   clientId: string | null
+  /** `agent` when the AI designer or an MCP client saved. */
+  source?: 'agent' | null
 }
 
 export interface CollaborationHandlers {
@@ -249,7 +251,12 @@ export class ScreenCollaborationSocket {
         handlers.onAck(message.clientSeq)
         return
       case 'saved':
-        handlers.onSaved({ designVersion: message.designVersion, locale: message.locale, clientId: message.clientId })
+        handlers.onSaved({
+          designVersion: message.designVersion,
+          locale: message.locale,
+          clientId: message.clientId,
+          source: message.source ?? null,
+        })
         return
       case 'project-changed':
         handlers.onProjectChanged(message.scope, message.screenId)

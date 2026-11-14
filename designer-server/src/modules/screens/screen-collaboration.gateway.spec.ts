@@ -329,6 +329,7 @@ describe('ScreenCollaborationGateway', () => {
       designVersion: 8,
       locale: 'vi',
       clientId: a.joined.peerId,
+      source: null,
     });
   });
 
