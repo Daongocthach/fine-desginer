@@ -10,6 +10,7 @@ import {
   actionsForEvent,
   DEFAULT_VALUE_CHANGE_DEBOUNCE_MS,
   eventOptionsOf,
+  isConfirmableEvent,
 } from '../utils/event-actions.utils'
 import { executeEventAction, type ActionEventData } from '../utils/execute-action.utils'
 import { useRuntimeActions } from './useRuntimeActions'
@@ -35,6 +36,9 @@ interface WriteRequest {
   value: unknown
   confirm: boolean
   message?: string
+  title?: string
+  confirmLabel?: string
+  cancelLabel?: string
 }
 
 export interface UseWidgetEventsOptions {
@@ -122,6 +126,21 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
     })
   }, [])
 
+  /** The operator's go-ahead for a chain with "ask for confirmation"; true when none is required. */
+  const confirmChain = useCallback((event: string, chain: readonly WidgetAction[]) => {
+    const confirm = isConfirmableEvent(event) ? eventOptionsOf(chain).confirm : undefined
+    if (!confirm) return Promise.resolve(true)
+    return latest.current.requestWrite({
+      name: latest.current.widgetName,
+      value: undefined,
+      confirm: true,
+      message: confirm.message,
+      title: confirm.title,
+      confirmLabel: confirm.confirmLabel,
+      cancelLabel: confirm.cancelLabel,
+    })
+  }, [])
+
   const dispatch = useCallback(
     (event: Exclude<keyof typeof chains, PressEvent | 'KEY'>, data: WidgetEventData = {}) => {
       if (!latest.current.runtime || latest.current.disabled) return
@@ -130,9 +149,12 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
       const chain = part ? chains[event].filter((action) => actionPartKey(action) === part) : chains[event]
       if (!chain.length) return
       const queueKey = part ? `${event}:${part}` : event
-      queue.enqueue(queueKey, () => runActionChain(chain, (action) => execute(action, event, data)))
+      const run = () => runActionChain(chain, (action) => execute(action, event, data))
+      // Without a confirmation the chain starts at once; Cancel skips every action of it.
+      const confirmed = isConfirmableEvent(event) && eventOptionsOf(chain).confirm
+      queue.enqueue(queueKey, confirmed ? async () => ((await confirmChain(event, chain)) ? run() : undefined) : run)
     },
-    [chains, execute, queue],
+    [chains, confirmChain, execute, queue],
   )
 
   /**

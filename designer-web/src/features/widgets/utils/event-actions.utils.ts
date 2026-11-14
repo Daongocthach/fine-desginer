@@ -151,6 +151,42 @@ export interface EventOptions {
   intervalMs?: number
   /** ALARM_RAISED / ALARM_CLEARED: alarms to watch; empty = every alarm. */
   alarmIds?: string[]
+  /** CLICK / INPUT_CHANGE: ask the operator before the whole chain runs. */
+  confirm?: EventConfirm
+}
+
+/** Confirmation asked before an event's chain runs (stored as `config.confirm` of the chain's first action). */
+export interface EventConfirm {
+  enabled: boolean
+  title?: string
+  message: string
+  confirmLabel?: string
+  cancelLabel?: string
+}
+
+/** Events whose chain may ask for confirmation (operator-triggered, one-shot). */
+export const CONFIRMABLE_EVENTS = ['CLICK', 'INPUT_CHANGE'] as const
+export const MAX_CONFIRM_TEXT_LENGTH = 300
+
+export function isConfirmableEvent(event: string): boolean {
+  return (CONFIRMABLE_EVENTS as readonly string[]).includes(event)
+}
+
+function trimmed(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim().slice(0, MAX_CONFIRM_TEXT_LENGTH) : undefined
+}
+
+/** Parses `config.confirm`; undefined unless enabled. A blank message falls back to the dialog's default text. */
+export function parseEventConfirm(value: unknown): EventConfirm | undefined {
+  const raw = record(value)
+  if (raw.enabled !== true) return undefined
+  return {
+    enabled: true,
+    title: trimmed(raw.title),
+    message: trimmed(raw.message) ?? '',
+    confirmLabel: trimmed(raw.confirmLabel),
+    cancelLabel: trimmed(raw.cancelLabel),
+  }
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -292,6 +328,7 @@ export function eventOptionsOf(chain: readonly WidgetAction[]): EventOptions {
     alarmIds: Array.isArray(config.alarmIds)
       ? config.alarmIds.filter((id): id is string => typeof id === 'string')
       : undefined,
+    confirm: parseEventConfirm(config.confirm),
   }
 }
 

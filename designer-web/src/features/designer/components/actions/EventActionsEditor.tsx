@@ -20,6 +20,7 @@ import {
   DEFAULT_KEY_NAME,
   DEFAULT_VALUE_CHANGE_DEBOUNCE_MS,
   eventOptionsOf,
+  isConfirmableEvent,
   MIN_TIMER_INTERVAL_MS,
   type EventActionType,
 } from '@/features/widgets/utils/event-actions.utils'
@@ -33,6 +34,7 @@ import {
 } from '../../utils/event-actions-editor.utils'
 import type { TagOption } from '../../utils/tag-picker.utils'
 import { RunScriptActionForm, TagListField, TargetSelect, WriteTagActionForm } from './ActionForms'
+import { EventConfirmField } from './EventConfirmField'
 import { KeyNameField } from './KeyNameField'
 import { PopupParamsForm } from './PopupParamsForm'
 import { NotifyActionForm, RepeatIntervalField, SetLanguageActionForm, type LanguageOption } from './ScadaActionForms'
@@ -248,6 +250,13 @@ function EventChain({
       )}
       {event === 'WHILE_PRESSED' && chain.length > 0 && (
         <RepeatIntervalField intervalMs={options.intervalMs} onChange={(intervalMs) => setOptions({ intervalMs })} />
+      )}
+      {isConfirmableEvent(event) && chain.length > 0 && (
+        <EventConfirmField
+          confirm={options.confirm}
+          disabled={disabled}
+          onChange={(confirm) => setOptions({ confirm })}
+        />
       )}
       {chain.length === 0 ? (
         <p className="text-2xs text-muted-foreground">{t('scripts.actions.emptyChain')}</p>

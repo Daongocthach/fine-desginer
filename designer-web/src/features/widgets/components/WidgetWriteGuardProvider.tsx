@@ -60,18 +60,22 @@ export function WidgetWriteGuardProvider({ children }: { children: ReactNode }) 
       <AlertDialog open={Boolean(pending)} onOpenChange={(open) => !open && settle(false)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t('widgets.write.confirmTitle')}</AlertDialogTitle>
+            <AlertDialogTitle>{pending?.request.title?.trim() || t('widgets.write.confirmTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
               {message ||
-                t('widgets.write.confirmDefault', {
-                  name: pending?.request.name ?? '',
-                  value: String(pending?.request.value ?? ''),
-                })}
+                (pending?.request.value === undefined
+                  ? t('widgets.write.confirmRunDefault', { name: pending?.request.name ?? '' })
+                  : t('widgets.write.confirmDefault', {
+                      name: pending?.request.name ?? '',
+                      value: String(pending?.request.value ?? ''),
+                    }))}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t('widgets.write.cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => settle(true)}>{t('widgets.write.confirm')}</AlertDialogAction>
+            <AlertDialogCancel>{pending?.request.cancelLabel?.trim() || t('widgets.write.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => settle(true)}>
+              {pending?.request.confirmLabel?.trim() || t('widgets.write.confirm')}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -10,6 +10,10 @@ export interface WidgetWriteRequest {
   confirm?: boolean
   /** Confirmation text; a default text when empty. */
   message?: string
+  /** Dialog title / button labels; defaults when empty. */
+  title?: string
+  confirmLabel?: string
+  cancelLabel?: string
 }
 
 /** Resolves true when the write may go ahead, false when the operator cancelled. */
