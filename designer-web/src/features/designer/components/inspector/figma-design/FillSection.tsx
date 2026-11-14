@@ -1,14 +1,18 @@
 import { useTranslation } from 'react-i18next'
 import { InspectorSection } from '../../InspectorSection'
 import { ColorControl } from '../InspectorControls'
+import { FillLayersEditor } from './FillLayersEditor'
 import type { FillSectionProps } from './figma-design.types'
 
-/** `config.background`, painted once by the widget frame (`WidgetRenderer`). */
+/** `config.background` (bottom colour) and `config.fills` (paint layers), painted by the widget frame. */
 export function FillSection(props: FillSectionProps) {
   const { t } = useTranslation()
   return (
     <InspectorSection id="design.fill" title={t('designer.inspector.groups.fill')}>
-      <FillField {...props} />
+      <div className="flex min-w-0 flex-col gap-3">
+        <FillField {...props} />
+        <FillLayersEditor {...props} />
+      </div>
     </InspectorSection>
   )
 }

@@ -56,7 +56,8 @@ describe('widget config renderer contract', () => {
       readFileSync(
         resolve(repoRoot, web, 'utils/widget-motion.utils.ts'),
         'utf8',
-      );
+      ) +
+      readFileSync(resolve(repoRoot, web, 'utils/frame-style.utils.ts'), 'utf8');
     for (const name of Object.keys(FRAME_KEYS))
       expect(source).toMatch(new RegExp(`\\bconfig\\.${name}\\b`));
   });

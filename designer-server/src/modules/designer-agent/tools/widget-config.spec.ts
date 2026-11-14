@@ -128,13 +128,13 @@ describe('typed widget catalog normalization', () => {
   it('drops unsupported keys with actionable warnings after applying aliases', () => {
     const result = normalizeWidgetConfig('TEXT', {
       text: 'READY',
-      textTransform: 'uppercase',
+      textMarquee: 'scroll',
       textColor: '#fff',
       borderRadius: '4px',
     });
     expect(result.config).toEqual({ text: 'READY', color: '#fff', radius: 4 });
     expect(result.warnings).toEqual([
-      expect.stringContaining('Ignored key textTransform'),
+      expect.stringContaining('Ignored key textMarquee'),
     ]);
     expect(result.warnings![0]).toContain('literal uppercase text');
     expect(result.renamed).toEqual(expect.arrayContaining(result.warnings!));
@@ -204,7 +204,7 @@ describe('widget config warnings in tool results', () => {
           {
             type: 'TEXT',
             name: 'Status',
-            config: { text: 'READY', textTransform: 'uppercase' },
+            config: { text: 'READY', textMarquee: 'scroll' },
           },
         ],
       },
@@ -212,10 +212,10 @@ describe('widget config warnings in tool results', () => {
     );
     expect(result).toEqual(
       expect.objectContaining({
-        configKeysFixed: [expect.stringContaining('Ignored key textTransform')],
+        configKeysFixed: [expect.stringContaining('Ignored key textMarquee')],
       }),
     );
-    expect(draft.widgets[0].config).not.toHaveProperty('textTransform');
+    expect(draft.widgets[0].config).not.toHaveProperty('textMarquee');
     expect(draft.widgets[0].config).toHaveProperty('text', 'READY');
   });
 

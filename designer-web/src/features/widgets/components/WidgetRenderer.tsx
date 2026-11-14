@@ -29,7 +29,8 @@ import {
   widgetDataQuality,
 } from '../utils/binding-values.utils'
 import { findWriteBinding, isBindingWritable, isWritableControl, toTagWriteValue } from '../utils/binding-write.utils'
-import { isActiveState, widgetShadow } from '../utils/widget-values.utils'
+import { isActiveState } from '../utils/widget-values.utils'
+import { widgetFrameStyle } from '../utils/frame-style.utils'
 import { withoutInvalidScadaBindings } from '../utils/scada-symbol-render.utils'
 import { widgetBlinkPeriod, widgetMotionTransform } from '../utils/widget-motion.utils'
 import { hmiThemeVars } from '../utils/hmi-theme.utils'
@@ -311,25 +312,8 @@ function WidgetRendererComponent({
       onKeyDownCapture: keyEnabled ? pendingKey.clear : undefined,
       onKeyDown: keyEnabled || actionEnabled ? handleFrameKeyDown : undefined,
       style: {
-        background: typeof config.background === 'string' ? config.background : undefined,
-        borderColor: typeof config.borderColor === 'string' ? config.borderColor : undefined,
-        borderStyle:
-          typeof config.borderStyle === 'string'
-            ? config.borderStyle
-            : typeof config.borderColor === 'string'
-              ? 'solid'
-              : undefined,
-        // A color without a width is 1px, as the inspector shows it (CSS would draw "medium", 3px).
-        borderWidth: config.strokeHidden
-          ? 0
-          : typeof config.borderWidth === 'number'
-            ? config.borderWidth
-            : typeof config.borderColor === 'string'
-              ? 1
-              : undefined,
-        borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
-        opacity: typeof config.opacity === 'number' ? config.opacity : undefined,
-        boxShadow: widgetShadow(config.shadowSize),
+        // Fill layers, border, radius, opacity, effects, filters, clip, text glow (frame-style.utils).
+        ...widgetFrameStyle(config),
         overflow: config.overflow === 'visible' ? 'visible' : 'hidden',
         // A real mirror of the content (not a rotation); the same in designer, preview and runtime.
         transform: [motion, flip].filter(Boolean).join(' ') || undefined,

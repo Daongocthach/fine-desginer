@@ -71,3 +71,4 @@ export type {
   Model3DView,
   ModelAsset,
 } from './model-3d.types'
+export * from './frame-style.types'

@@ -14,6 +14,15 @@ export const STYLE_CLIPBOARD_KEYS: readonly string[] = [
   'radius',
   'opacity',
   'shadowSize',
+  'fills',
+  'effects',
+  'radiusCorners',
+  'borderSides',
+  'textShadow',
+  'textTransform',
+  'filter',
+  'blendMode',
+  'clipShape',
 ]
 
 let clipboard: WidgetConfig | null = null

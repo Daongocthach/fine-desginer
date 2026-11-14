@@ -72,22 +72,41 @@ export function configBoolean(config: WidgetConfig, key: string, fallback: boole
  */
 export type DesignGroupKind = 'content' | 'layout' | 'style' | 'frame' | 'effects' | 'basic' | 'advanced'
 
-/** Whether the widget frame has a visible fill, stroke, corner radius or reduced opacity. */
+/** Whether the widget frame has a visible fill, stroke, corner radius, paint layers or reduced opacity. */
 export function hasFrameStyle(config: WidgetConfig): boolean {
   const background = config.background
   const visibleFill = typeof background === 'string' && background !== '' && splitColor(background).alpha > 0
   return (
     visibleFill ||
+    hasItems(config.fills) ||
+    hasItems(config.radiusCorners) ||
+    hasItems(config.borderSides) ||
     configNumber(config, 'borderWidth', 0) > 0 ||
     configNumber(config, 'radius', 0) > 0 ||
     configNumber(config, 'opacity', 1) < 1
   )
 }
 
-/** Whether the widget frame draws a drop shadow (`config.shadowSize` other than none). */
+/**
+ * Whether the widget draws a drop shadow, an effect layer, a text shadow or a
+ * colour filter / blend mode / clip shape (the effects group).
+ */
 export function hasShadowEffect(config: WidgetConfig): boolean {
   const value = config.shadowSize
-  return typeof value === 'string' && value !== '' && value !== 'none'
+  return (
+    (typeof value === 'string' && value !== '' && value !== 'none') ||
+    hasItems(config.effects) ||
+    hasItems(config.textShadow) ||
+    hasItems(config.filter) ||
+    (typeof config.blendMode === 'string' && config.blendMode !== '' && config.blendMode !== 'normal') ||
+    (typeof config.clipShape === 'string' && config.clipShape !== '' && config.clipShape !== 'none')
+  )
+}
+
+/** A non-empty array, or a set object (e.g. a text shadow or colour filter). */
+function hasItems(value: unknown): boolean {
+  if (Array.isArray(value)) return value.length > 0
+  return value !== null && typeof value === 'object' && Object.keys(value).length > 0
 }
 
 /** Widget types with a contextual Design tab; other types keep the generic inspector. */

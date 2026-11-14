@@ -10,6 +10,7 @@ import {
   DimensionsSection,
   EffectsSection,
   FillSection,
+  FilterSection,
   PositionSection,
   StrokeSection,
 } from './FigmaDesignSections'
@@ -146,6 +147,7 @@ export function StandardEffectsGroup({
   return (
     <DesignGroup kind="effects" configured={hasShadowEffect(widget.config) || configured}>
       <EffectsSection widget={widget} onConfigChange={onConfigChange} />
+      <FilterSection widget={widget} onConfigChange={onConfigChange} />
       {advanced}
     </DesignGroup>
   )

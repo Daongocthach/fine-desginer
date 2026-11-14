@@ -11,6 +11,7 @@ export { TypographySection } from './figma-design/TypographySection'
 export { FillField, FillSection } from './figma-design/FillSection'
 export { StrokeFields, StrokeSection } from './figma-design/StrokeSection'
 export { EffectsSection, ShadowField } from './figma-design/EffectsSection'
+export { FilterSection } from './figma-design/FilterSection'
 export type {
   AppearanceSectionProps,
   AutoLayoutSectionProps,
