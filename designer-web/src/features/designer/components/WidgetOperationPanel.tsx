@@ -16,6 +16,8 @@ import {
 import { Input } from '@/common/components/ui/input'
 import { STRICT_DATA_TYPES } from '../constants/inspector.constants'
 import { TextTemplateField } from './text-template/TextTemplateField'
+import { HtmlSourceFields } from './HtmlSourceFields'
+import { htmlSourceOf } from '@/features/widgets/utils/web-view.utils'
 import { WidgetActionsPanel } from './WidgetActionsPanel'
 
 interface WidgetOperationPanelProps {
@@ -44,7 +46,8 @@ export function WidgetOperationPanel({
   // An HTML widget reads, writes and reacts in its code: the tab shows the code and the tags it uses.
   // Bindings and actions saved before stay listed (they still run) until they are removed.
   const htmlWidget = type === 'HTML' || Boolean(inlineHtmlOf(config))
-  const showBindings = !htmlWidget || (widget.bindings ?? []).length > 0
+  const webView = type === 'HTML' && htmlSourceOf(config) === 'url'
+  const showBindings = !htmlWidget || webView || (widget.bindings ?? []).length > 0
   const showEvents = !designOwnsClick && (!htmlWidget || (widget.actions ?? []).length > 0)
 
   // Events label: CLICK is the only supported event.
@@ -68,13 +71,16 @@ export function WidgetOperationPanel({
       {/* 1. Data binding */}
       {htmlWidget && (
         <OperationSection title={t('designer.operation.dataBinding')}>
-          <WidgetCodePanel
-            embedded
-            projectId={projectId}
-            widget={widget}
-            onChange={onConfigChange}
-            onOpenCode={onOpenCode}
-          />
+          {type === 'HTML' && <HtmlSourceFields config={config} onConfigChange={onConfigChange} />}
+          {!webView && (
+            <WidgetCodePanel
+              embedded
+              projectId={projectId}
+              widget={widget}
+              onChange={onConfigChange}
+              onOpenCode={onOpenCode}
+            />
+          )}
         </OperationSection>
       )}
       {type === 'MODEL_3D' && (

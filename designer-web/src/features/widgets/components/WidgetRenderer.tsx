@@ -2,6 +2,8 @@ import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { migrateRetiredEquipment } from '../utils/retired-equipment.utils'
 import { resolveIconConfig } from '../utils/icon-presentation.utils'
 import type { PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
+import { WebViewWidget } from './WebViewWidget'
+import { htmlSourceOf } from '../utils/web-view.utils'
 import { LinkedCodeWidget, type HtmlTagWriter } from '@/features/project-code/components/LinkedCodeWidget'
 import { htmlTagRefsOf } from '@/features/project-code/utils/html-tag-refs.utils'
 import { WidgetLocaleContext } from '../hooks/useWidgetLocale'
@@ -245,7 +247,15 @@ function WidgetRendererComponent({
           onPartClick: partClickEnabled ? dispatchPartClick : undefined,
         })
       : null
-  const content = linked ? (
+  const webView = widget.type.toUpperCase() === 'HTML' && htmlSourceOf(widget.config) === 'url'
+  const content = webView ? (
+    <WebViewWidget
+      url={effectiveConfig.url}
+      allowScripts={effectiveConfig.allowScripts}
+      runtime={runtime}
+      title={widget.name}
+    />
+  ) : linked ? (
     <LinkedCodeWidget
       widget={widget}
       projectId={projectId}
