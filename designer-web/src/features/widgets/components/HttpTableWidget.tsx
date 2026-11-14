@@ -10,6 +10,7 @@ import { widgetText } from '../utils/widget-values.utils'
 import { filterHttpTableRows, httpTableCellView } from '../utils/http-table.utils'
 import { HttpTableCell } from './HttpTableCell'
 import { SampleDataBadge } from './SampleData'
+import { tableFilterText } from '../utils/table-filter.utils'
 
 /**
  * HTTP_TABLE: rows of a saved HTTP_API datasource, one column per configured path. The runtime (and the
@@ -31,7 +32,11 @@ export function HttpTableWidget({ widget, projectId, runtime }: WidgetComponentP
 
   const live = configured
   const allRows = rows ?? []
-  const filtered = filterHttpTableRows(allRows, settings.columns, search)
+  const filtered = filterHttpTableRows(
+    filterHttpTableRows(allRows, settings.columns, tableFilterText(widget.config)),
+    settings.columns,
+    search,
+  )
   const pageCount = Math.max(1, Math.ceil(filtered.length / settings.pageSize))
   const currentPage = Math.min(page, pageCount)
   const pageRows = filtered.slice((currentPage - 1) * settings.pageSize, currentPage * settings.pageSize)

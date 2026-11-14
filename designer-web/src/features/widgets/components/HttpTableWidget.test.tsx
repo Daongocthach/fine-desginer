@@ -86,6 +86,18 @@ describe('HttpTableWidget', () => {
     expect(screen.getByText('Thach')).toBeInTheDocument()
   })
 
+  it('keeps only the rows matching the bound filter text', async () => {
+    const call = vi.fn().mockResolvedValue(USERS)
+    renderWithProviders(
+      withSource(
+        { key: 'test-filter-text', call },
+        <HttpTableWidget widget={widget({ filterText: 'THACH' })} projectId={PROJECT} runtime />,
+      ),
+    )
+    await screen.findByText('Thach')
+    expect(screen.queryByText('admin')).not.toBeInTheDocument()
+  })
+
   it('draws the panel header with title, subtitle and search', () => {
     renderWithProviders(
       <HttpTableWidget widget={widget({ httpShowHeader: true, title: 'User Management', httpSubtitle: 'Central accounts' })} projectId={PROJECT} />,

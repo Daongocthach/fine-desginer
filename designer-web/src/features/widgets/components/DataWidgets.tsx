@@ -67,6 +67,7 @@ interface RemotePaging {
 
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
 import { bindingDataState } from '../utils/data-state.utils'
+import { filterRowIndices, remapRowMarkers, tableFilterText } from '../utils/table-filter.utils'
 
 /** ALARM_LIST: alarm events of the alarm engine (`source: 'server'`) or rows of a bound tag. */
 export function AlarmListWidget(props: WidgetComponentProps) {
@@ -425,6 +426,28 @@ function TableFrame({
   /** Shown below the header of a table without rows. */
   emptyText?: string
 }) {
+  // Bindable `filterText`: only rows with a matching visible cell stay (indexes map back to `rows`).
+  const kept = filterRowIndices(
+    rows,
+    columns.map((column) => column.key),
+    tableFilterText(config),
+    formatCell,
+  )
+  if (kept) {
+    return (
+      <TableFrame
+        title={title}
+        columns={columns}
+        rows={kept.map((index) => rows[index])}
+        alarm={alarm}
+        dimmed={remapRowMarkers(dimmed, kept)}
+        config={{ ...config, filterText: undefined }}
+        remote={remote}
+        bodyKey={bodyKey && ((position, column) => bodyKey(kept[position] ?? position, column))}
+        emptyText={emptyText}
+      />
+    )
+  }
   if (remote) {
     return (
       <TableFrameBody

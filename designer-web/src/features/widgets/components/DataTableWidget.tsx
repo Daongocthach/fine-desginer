@@ -17,6 +17,7 @@ import {
   visibleDataTableColumns,
   type DataTableAlign,
 } from '../utils/data-table.utils'
+import { tableFilterText } from '../utils/table-filter.utils'
 import { dataTableErrorKey } from '../utils/data-table-errors.utils'
 import { SampleDataBadge } from './SampleData'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
@@ -44,7 +45,10 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
   const source = live ? (data ?? null) : (settings.preview ?? DATA_TABLE_SAMPLE)
   const sample = !live && !settings.preview
   const columns = source ? visibleDataTableColumns(settings.columns, source.columns) : []
-  const rows = source ? filterDataTableRows(source.rows, columns, search, locale) : []
+  const filterText = tableFilterText(widget.config)
+  const rows = source
+    ? filterDataTableRows(filterDataTableRows(source.rows, columns, filterText, locale), columns, search, locale)
+    : []
   const pageCount = Math.max(1, Math.ceil(rows.length / settings.pageSize))
   const currentPage = Math.min(page, pageCount)
   const pageRows = rows.slice((currentPage - 1) * settings.pageSize, currentPage * settings.pageSize)
@@ -59,7 +63,7 @@ export function DataTableWidget({ widget, projectId, runtime }: WidgetComponentP
       ? null
       : live && !loading && data && data.rows.length === 0
         ? t('widgets.dataTable.empty')
-        : rows.length === 0 && search.trim()
+        : rows.length === 0 && (search.trim() || filterText)
           ? t('widgets.dataTable.noMatch')
           : null
 
