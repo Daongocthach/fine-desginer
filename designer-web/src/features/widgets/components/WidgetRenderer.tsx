@@ -13,6 +13,7 @@ import { createElement, memo, useEffect, useMemo, type ComponentType, type Keybo
 import { useTranslation } from 'react-i18next'
 import type { ProjectLanguage } from '@/features/projects/types'
 import { useScriptHost, useScriptWidgetProps } from '@/features/project-code/script-host/script-host.context'
+import { useScriptText } from '@/features/project-code/script-host/script-texts'
 import { splitWidgetProps } from '@/features/project-code/script-host/script-widgets'
 import { useWidgetEvents } from '../hooks/useWidgetEvents'
 import { usePendingKeyCommit } from '../hooks/usePendingKeyCommit'
@@ -79,10 +80,12 @@ function WidgetRendererComponent({
   const scriptHost = useScriptHost()
   // Props a script set (`ctx.widget(...).set`, `ctx.setText`): they win over config and bound values.
   const {
-    text: scriptText,
+    text: scriptSourceText,
     visible: scriptVisible,
     config: scriptConfig,
   } = splitWidgetProps(useScriptWidgetProps(widget))
+  // A text a script set may use Language table tokens (`{t.status_stopped}`), shown in the runtime language.
+  const scriptText = useScriptText(scriptSourceText)
   // Sessions the widget's scripts opened (LOAD listeners, timers) end when it leaves the screen.
   const widgetId = widget.id
   useEffect(() => () => scriptHost?.endWidget(widgetId), [scriptHost, widgetId])
@@ -200,8 +203,7 @@ function WidgetRendererComponent({
   })
   const actionEnabled = Boolean(runtime && clickRunnable && effectiveConfig.disabled !== true)
   const legacyNavigationWidget = widget.type.toUpperCase() === 'NAVIGATION_BUTTON'
-  const componentOnNavigate =
-    actionEnabled && legacyNavigationWidget ? () => undefined : onNavigate
+  const componentOnNavigate = actionEnabled && legacyNavigationWidget ? () => undefined : onNavigate
   const executeClickAction = () => events.dispatch('CLICK')
   const partClickEnabled = Boolean(runtime && events.chains.PART_CLICK.length && effectiveConfig.disabled !== true)
   const dispatchPartClick = (partKey: string) => events.dispatch('PART_CLICK', { targetId: partKey })
@@ -252,6 +254,9 @@ function WidgetRendererComponent({
     <WebViewWidget
       url={effectiveConfig.url}
       allowScripts={effectiveConfig.allowScripts}
+      keepUrls={effectiveConfig.keepUrls}
+      forwardLocale={effectiveConfig.forwardLocale}
+      locale={locale}
       runtime={runtime}
       title={widget.name}
     />
@@ -264,6 +269,7 @@ function WidgetRendererComponent({
       tags={htmlTags}
       onWriteTag={htmlWriteTag}
       text={scriptText}
+      locale={locale}
       onEvent={(event) =>
         event.type === 'CLICK'
           ? events.dispatch('CLICK', { targetId: event.targetId })

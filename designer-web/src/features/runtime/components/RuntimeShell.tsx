@@ -14,6 +14,7 @@ import {
 } from '../utils/runtime-navigation.utils'
 import { MonitoringSourceContext, runtimeMonitoringSource } from '@/features/monitoring/hooks/useMonitoring'
 import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
+import { scriptTextResolver } from '@/features/project-code/script-host/script-texts'
 import { callRuntimeHttpApi } from '@/features/project-code/services'
 import { RuntimeCodeContext } from '@/features/project-code/hooks/useRuntimeCodeAssets'
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
@@ -204,6 +205,10 @@ export function RuntimeShell({
     ...(typeof navigator === 'undefined' ? [] : navigator.languages),
   ])
 
+  const resolveScriptText = useMemo(
+    () => scriptTextResolver(glossary, runtimeLocale, defaultLocale),
+    [glossary, runtimeLocale, defaultLocale],
+  )
   const widgets = useMemo(
     () =>
       runtimeLocale && defaultLocale
@@ -409,6 +414,7 @@ export function RuntimeShell({
                       onSetLanguage={changeLocale}
                     >
                       <ScriptRuntime
+                        resolveText={resolveScriptText}
                         projectId={project.id}
                         screen={{ id: screen.id, name: screen.name }}
                         handlers={activeHandlers}

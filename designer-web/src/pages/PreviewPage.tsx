@@ -9,6 +9,7 @@ import { useEventHandlers } from '@/features/event-handlers/hooks'
 import { MonitoringSourceContext, PREVIEW_MONITORING_SOURCE } from '@/features/monitoring/hooks/useMonitoring'
 import { ScriptConsolePanel } from '@/features/project-code/components/ScriptConsolePanel'
 import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
+import { scriptTextResolver } from '@/features/project-code/script-host/script-texts'
 import { callProjectHttpApi } from '@/features/project-code/services'
 import type { ScriptHostController } from '@/features/project-code/script-host/script-host'
 import { useProject, useProjectGlossary, useProjectLanguages, useProjectTranslations } from '@/features/projects/hooks'
@@ -97,6 +98,10 @@ export default function PreviewPage() {
   const glossary = glossaryQuery.data ?? NO_GLOSSARY
   const defaultLocale = languages.find((language) => language.isDefault)?.locale ?? languages[0]?.locale
   const previewLocale = resolveConfiguredLocale(languages, [searchParams.get('lang'), defaultLocale])
+  const resolveScriptText = useMemo(
+    () => scriptTextResolver(glossary, previewLocale, defaultLocale),
+    [glossary, previewLocale, defaultLocale],
+  )
   const widgets = useMemo(
     () =>
       previewLocale && defaultLocale
@@ -266,6 +271,7 @@ export default function PreviewPage() {
                     onSetLanguage={changeLocale}
                   >
                     <ScriptRuntime
+                      resolveText={resolveScriptText}
                       projectId={screen.projectId}
                       screen={{ id: screen.id, name: screen.name }}
                       handlers={activeHandlers}

@@ -5,6 +5,7 @@ import type { TagValueSnapshot } from '@/features/tags/types'
 import type { TagWriter } from '@/features/widgets/types'
 import type { ScriptHostBridge, ScriptHostController } from '../script-host/script-host'
 import { ScreenLocalValuesContext, ScreenLocalValuesStore } from '../script-host/screen-local-values'
+import { ScriptTextResolverContext, type ScriptTextResolver } from '../script-host/script-texts'
 import { ScreenEventRunner } from './HandlerEventRunner'
 import { ScriptHost } from './ScriptHost'
 
@@ -39,6 +40,7 @@ export function ScriptRuntime({
   callApi,
   showErrors = true,
   onScreenHost,
+  resolveText,
   children,
 }: {
   projectId?: string
@@ -55,6 +57,8 @@ export function ScriptRuntime({
   callApi?: (name: string, vars?: Record<string, unknown>) => Promise<unknown>
   showErrors?: boolean
   onScreenHost?: (host: ScriptHostController) => void
+  /** Resolves Language table tokens (`{t.key}`) in texts set by scripts (`scriptTextResolver`). */
+  resolveText?: ScriptTextResolver
   children: ReactNode
 }) {
   const latest = useRef({ values, writers, onNavigate, onOpenPopup, onClosePopup })
@@ -115,7 +119,11 @@ export function ScriptRuntime({
             {...callbacks}
           />
         )}
-        {children}
+        {resolveText ? (
+          <ScriptTextResolverContext.Provider value={resolveText}>{children}</ScriptTextResolverContext.Provider>
+        ) : (
+          children
+        )}
       </ScreenLocalValuesContext.Provider>
     </ScriptHost>
   )
