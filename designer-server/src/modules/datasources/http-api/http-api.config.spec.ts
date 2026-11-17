@@ -96,6 +96,24 @@ describe('HTTP_API normalizeConfig', () => {
       driver.normalizeConfig('', { url: 'ftp://{{host}}/a' }),
     ).toThrow('Invalid URL');
   });
+  it('keeps a known project directory operation and rejects others', () => {
+    expect(
+      driver.normalizeConfig('', {
+        url,
+        method: 'POST',
+        projectDirectoryOperation: 'deleteWorkshop',
+      }),
+    ).toMatchObject({ projectDirectoryOperation: 'deleteWorkshop' });
+    expect(driver.normalizeConfig('', { url })).not.toHaveProperty(
+      'projectDirectoryOperation',
+    );
+    expect(() =>
+      driver.normalizeConfig('', {
+        url,
+        projectDirectoryOperation: 'DROP TABLE projects',
+      }),
+    ).toThrow('Invalid projectDirectoryOperation');
+  });
   it('rejects unknown methods', () => {
     expect(() => driver.normalizeConfig('', { url, method: 'PATCH' })).toThrow(
       'Invalid method',

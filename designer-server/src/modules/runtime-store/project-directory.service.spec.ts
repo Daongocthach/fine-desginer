@@ -104,4 +104,120 @@ describe('project directory in project-owned SQLite', () => {
       ).toThrow();
     });
   });
+  it('deletes projects, and workshops together with their projects', async () => {
+    const x1 = await directory.call(A, 'createWorkshop', { name: 'X1' });
+    const x2 = await directory.call(A, 'createWorkshop', { name: 'X2' });
+    const x1Id = String((x1 as Record<string, unknown>).id);
+    const x2Id = String((x2 as Record<string, unknown>).id);
+    const project = (vars: Record<string, unknown>) =>
+      directory.call(A, 'createProject', {
+        runtimeUrl: 'http://plant.local',
+        ...vars,
+      }) as Promise<Record<string, unknown>>;
+    const p1 = await project({ workshopId: x1Id, name: 'P1' });
+    await project({ workshopId: x1Id, name: 'P2' });
+    const p3 = await project({ workshopId: x2Id, name: 'P3' });
+    await directory.call(A, 'deleteProject', { id: p1.id });
+    await expect(
+      directory.call(A, 'deleteProject', { id: p1.id }),
+    ).rejects.toThrow('Project not found');
+    await expect(
+      directory.call(B, 'deleteWorkshop', { id: x1Id }),
+    ).rejects.toThrow('Workshop not found');
+    expect(await directory.call(A, 'deleteWorkshop', { id: x1Id })).toEqual({
+      id: x1Id,
+      deletedProjects: 1,
+    });
+    expect(await directory.call(A, 'list', {})).toEqual([
+      expect.objectContaining({
+        id: x2Id,
+        projects: [expect.objectContaining({ id: p3.id })],
+      }),
+    ]);
+    await expect(directory.call(A, 'deleteProject', {})).rejects.toThrow(
+      'required',
+    );
+  });
+  it('keeps an optional workshop link and adds the column to older directories', async () => {
+    await store.withDatabase(B, (db) => {
+      db.exec('DROP TABLE projects; DROP TABLE workshops;');
+      db.exec(
+        'CREATE TABLE workshops (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT, updated_at TEXT); ' +
+          'CREATE TABLE projects (id TEXT PRIMARY KEY, workshop_id TEXT, name TEXT, description TEXT, runtime_url TEXT, created_at TEXT, updated_at TEXT);',
+      );
+    });
+    const plain = await directory.call(B, 'createWorkshop', { name: 'X1' });
+    expect(plain).toMatchObject({ name: 'X1', runtime_url: '' });
+    const linked = await directory.call(A, 'createWorkshop', {
+      name: 'X9',
+      runtimeUrl: 'http://localhost:9001/screen',
+    });
+    expect(linked).toMatchObject({ runtime_url: 'http://localhost:9001/screen' });
+    await expect(
+      directory.call(A, 'createWorkshop', {
+        name: 'X10',
+        runtimeUrl: 'javascript:alert(1)',
+      }),
+    ).rejects.toThrow('HTTP(S)');
+  });
+  it('reports which saved links answer, without taking URLs from the caller', async () => {
+    const x9 = await directory.call(A, 'createWorkshop', {
+      name: 'X9',
+      runtimeUrl: 'http://up.local/x9',
+    });
+    await directory.call(A, 'createProject', {
+      workshopId: (x9 as Record<string, unknown>).id,
+      name: 'P1',
+      runtimeUrl: 'http://down.local/p1',
+    });
+    const asked: string[] = [];
+    directory.fetcher = (async (url: string) => {
+      asked.push(url);
+      if (url.includes('down')) throw new Error('ECONNREFUSED');
+      return new Response('ok', { status: 200 });
+    }) as typeof fetch;
+    expect(
+      await directory.call(A, 'linkStatus', { url: 'http://evil.local' }),
+    ).toEqual({
+      'http://up.local/x9': 'up',
+      'http://down.local/p1': 'down',
+    });
+    expect(asked.sort()).toEqual(['http://down.local/p1', 'http://up.local/x9']);
+  });
+  it('renames workshops and edits project name and link', async () => {
+    const x1 = (await directory.call(A, 'createWorkshop', { name: 'X1' })) as Record<string, unknown>;
+    await directory.call(A, 'createWorkshop', { name: 'X2' });
+    const p1 = (await directory.call(A, 'createProject', {
+      workshopId: x1.id,
+      name: 'P1',
+      runtimeUrl: 'http://plant.local/p1',
+    })) as Record<string, unknown>;
+    expect(
+      await directory.call(A, 'updateWorkshop', { id: x1.id, name: 'Xưởng 1' }),
+    ).toMatchObject({ id: x1.id, name: 'Xưởng 1' });
+    await expect(
+      directory.call(A, 'updateWorkshop', { id: x1.id, name: 'x2' }),
+    ).rejects.toThrow('already exists');
+    expect(
+      await directory.call(A, 'updateProject', {
+        id: p1.id,
+        name: 'Sandcore',
+        runtimeUrl: 'http://localhost:9003/',
+      }),
+    ).toMatchObject({ name: 'Sandcore', runtime_url: 'http://localhost:9003/' });
+    await expect(
+      directory.call(A, 'updateProject', {
+        id: p1.id,
+        name: 'Sandcore',
+        runtimeUrl: 'javascript:alert(1)',
+      }),
+    ).rejects.toThrow('HTTP(S)');
+    await expect(
+      directory.call(B, 'updateProject', {
+        id: p1.id,
+        name: 'X',
+        runtimeUrl: 'http://plant.local',
+      }),
+    ).rejects.toThrow('Project not found');
+  });
 });

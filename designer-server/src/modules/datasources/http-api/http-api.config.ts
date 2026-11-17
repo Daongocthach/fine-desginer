@@ -1,4 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
+import {
+  DIRECTORY_OPERATIONS,
+  type DirectoryOperation,
+} from '../../runtime-store/project-directory.service';
 
 export const HTTP_API_METHODS = ['GET', 'POST', 'PUT', 'DELETE'] as const;
 export type HttpApiMethod = (typeof HTTP_API_METHODS)[number];
@@ -142,6 +146,12 @@ export function httpApiConfig(config: Record<string, unknown>) {
     (typeof config.description !== 'string' || config.description.length > 500)
   )
     throw new BadRequestException('Invalid description');
+  const directoryOperation = config.projectDirectoryOperation;
+  if (
+    directoryOperation !== undefined &&
+    !(DIRECTORY_OPERATIONS as readonly unknown[]).includes(directoryOperation)
+  )
+    throw new BadRequestException('Invalid projectDirectoryOperation');
   return {
     url: config.url as string,
     method: method as HttpApiMethod,
@@ -162,6 +172,10 @@ export function httpApiConfig(config: Record<string, unknown>) {
     description: (config.description as string | undefined) ?? '',
     saveToVariables: parseSaveToVariables(config.saveToVariables),
     auth: parseAuth(config.auth),
+    // Fixed operation on the project's own directory tables (no HTTP request is sent).
+    ...(directoryOperation !== undefined
+      ? { projectDirectoryOperation: directoryOperation as DirectoryOperation }
+      : {}),
   };
 }
 
