@@ -317,6 +317,35 @@ describe('remapProjectPackage', () => {
     );
   });
 
+  it('gives widget action and binding rows new ids, keeping action order keyed by them', () => {
+    const source = pkg();
+    const ACTION = id(700);
+    const LEGACY = id(701);
+    const BINDING = id(702);
+    const LEGACY_BINDING = id(703);
+    const target = source.documents[S1].nodes[N1];
+    target.actions = [{ id: ACTION, event: 'click', type: 'navigate', target: POPUP }];
+    target.meta = {
+      actionOrder: { [ACTION]: 1 },
+      legacyActions: [{ id: LEGACY, event: 'LOAD', action: 'RUN_SCRIPT', config: {} }],
+      bindingIds: { value: BINDING },
+      legacyBindings: [{ id: LEGACY_BINDING, tagId: TAG, property: 'x' }],
+    };
+    const result = remapProjectPackage(source, {
+      datasources: new Map(),
+      urls: new Map(),
+      newId,
+    });
+    const node = result.documents[result.ids.get(S1)!].nodes[result.ids.get(N1)!];
+    const json = JSON.stringify(result.documents);
+    expect(json).not.toContain(ACTION);
+    expect(json).not.toContain(LEGACY);
+    expect(json).not.toContain(BINDING);
+    expect(json).not.toContain(LEGACY_BINDING);
+    const newAction = node.actions![0].id;
+    expect(node.meta?.actionOrder).toEqual({ [newAction]: 1 });
+  });
+
   it('refuses ambiguous ids', () => {
     const broken = pkg();
     broken.components[0].id = S1;

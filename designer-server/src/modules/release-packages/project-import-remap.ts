@@ -94,6 +94,9 @@ export function remapProjectPackage(
     for (const id of Object.keys(document.nodes))
       if (isUuid(id)) register(id, 'node');
   }
+  // Widget action and binding rows keep their document ids: the copy needs ids of its own.
+  for (const id of widgetRowIdsOf(pkg.documents))
+    if (!kinds.has(id.toLowerCase())) register(id, 'widget row');
   pkg.components.forEach((component) => register(component.id, 'component'));
   // Unmapped tags get fresh ids too: their bindings must never point at a tag of another project.
   pkg.tags.forEach((tag) => register(tag.id, 'tag'));
@@ -137,9 +140,9 @@ export function remapProjectPackage(
     // Database connections (and their credentials) are not in packages: a
     // DATA_TABLE loses its connection and must be pointed at one of the target.
     if (key === 'dataConnectionId' && typeof value === 'string') return '';
-    // Parameterized popup tag maps are keyed by tag id: keys are remapped too.
+    // Parameterized popup tag maps (by tag id) and action orders (by action id): keys are remapped too.
     if (
-      key === 'tagMap' &&
+      (key === 'tagMap' || key === 'actionOrder') &&
       value &&
       typeof value === 'object' &&
       !Array.isArray(value)
@@ -297,4 +300,30 @@ export function remapProjectPackage(
     })),
     warnings,
   };
+}
+
+/**
+ * Ids of the widget action and binding rows a document projects: click
+ * actions, `meta.legacyActions`, `meta.bindingIds` and `meta.legacyBindings`.
+ */
+function widgetRowIdsOf(documents: ProjectPackage['documents']): string[] {
+  const ids: string[] = [];
+  const add = (id: unknown) => {
+    if (typeof id === 'string' && isUuid(id)) ids.push(id);
+  };
+  const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+  for (const document of Object.values(documents))
+    for (const node of Object.values(document.nodes)) {
+      const meta = node.meta ?? {};
+      for (const row of [
+        ...(node.actions ?? []),
+        ...list(meta.legacyActions),
+        ...list(meta.legacyBindings),
+      ])
+        add((row as { id?: unknown } | null)?.id);
+      const bindingIds = meta.bindingIds;
+      if (bindingIds && typeof bindingIds === 'object')
+        Object.values(bindingIds as Record<string, unknown>).forEach(add);
+    }
+  return ids;
 }
