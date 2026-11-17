@@ -6,6 +6,7 @@ import { Button } from '@/common/components/ui/button'
 import { Spinner } from '@/common/components/ui/spinner'
 import { Textarea } from '@/common/components/ui/textarea'
 import { DATABASE_TYPE_LABELS } from '@/features/database-connections/constants'
+import { RUNTIME_DB_CONNECTION_ID } from '@/features/database-connections/constants/runtime-db.constants'
 import { useDatabaseConnections, useExecuteDatabaseQuery } from '@/features/database-connections/hooks'
 import type { DatabaseQueryResult } from '@/features/database-connections/types'
 import { useProject } from '@/features/projects/hooks'
@@ -57,11 +58,15 @@ export function DataTableSourceSection({
 
   const connectionOptions = [
     { value: NO_CONNECTION, label: t('designer.dataTable.noConnection') },
+    { value: RUNTIME_DB_CONNECTION_ID, label: t('designer.dataTable.runtimeDb') },
     ...connections.map((connection) => ({
       value: connection.id,
       label: `${connection.name} (${DATABASE_TYPE_LABELS[connection.type]})`,
     })),
-    ...(settings.connectionId && !selected && !connectionsQuery.isLoading
+    ...(settings.connectionId &&
+    !selected &&
+    settings.connectionId !== RUNTIME_DB_CONNECTION_ID &&
+    !connectionsQuery.isLoading
       ? [{ value: settings.connectionId, label: t('designer.dataTable.missingConnection') }]
       : []),
   ]

@@ -17,6 +17,8 @@ import {
   type DatabaseQueryOutcome,
 } from '../database-connections/query/database-query.service';
 import { ReleasesService } from '../hmi/releases.service';
+import { isRuntimeDbConnection } from './runtime-db.constants';
+import { RuntimeDbQueryService } from './runtime-db-query.service';
 import { TAG_LIST_ORDER, tagListWhere } from '../projects/tag-list-query';
 import {
   dataTableScopes,
@@ -57,6 +59,7 @@ export class RuntimePublicationService {
     private readonly releases: ReleasesService,
     private readonly prisma: PrismaService,
     private readonly queries: DatabaseQueryService,
+    private readonly runtimeDb: RuntimeDbQueryService,
   ) {}
 
   async publication(projectId: string, releaseId?: string) {
@@ -131,14 +134,15 @@ export class RuntimePublicationService {
     const cached = this.dataTableCache.get(key);
     if (cached && cached.expiresAt > now) return cached.promise;
 
-    const promise = this.queries
-      .executeForRuntime({
-        projectId: projectId,
-        connectionId: scope.connectionId,
-        sql: scope.query,
-        maxRows: scope.maxRows,
-      })
-      .then(
+    const run = isRuntimeDbConnection(scope.connectionId)
+      ? this.runtimeDb.query(projectId, scope.query, scope.maxRows)
+      : this.queries.executeForRuntime({
+          projectId: projectId,
+          connectionId: scope.connectionId,
+          sql: scope.query,
+          maxRows: scope.maxRows,
+        });
+    const promise = run.then(
         ({
           detail: _detail,
           invalidReason: _reason,

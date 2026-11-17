@@ -52,6 +52,8 @@ import {
   RuntimeDataRowsDto,
 } from './dto/runtime-data.dto';
 import { RuntimeDataService } from './runtime-data.service';
+import { RuntimeDbQueryService } from './runtime-db-query.service';
+import { ExecuteDatabaseQueryDto } from '../database-connections/dto/database-query.dto';
 
 @ApiTags('Runtime data')
 @ApiBearerAuth()
@@ -63,6 +65,7 @@ export class RuntimeDataController {
     private readonly editor: RuntimeDataEditService,
     private readonly sqlTool: RuntimeSqlService,
     private readonly loginService: RuntimeLoginService,
+    private readonly runtimeDb: RuntimeDbQueryService,
   ) {}
 
   @Post('login')
@@ -90,6 +93,22 @@ export class RuntimeDataController {
   @ApiOkResponse({ type: RuntimeSchemaDto })
   schema(@Param('projectId', ParseUUIDPipe) projectId: string) {
     return this.sqlTool.schema(projectId);
+  }
+
+  /** Designer preview of a DATA_TABLE or REPEATER on the runtime database (the same rows the runtime shows). */
+  @Post('db-query')
+  @HttpCode(HttpStatus.OK)
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Run a read-only SELECT on the project runtime database (designer preview)',
+  })
+  dbQuery(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: ExecuteDatabaseQueryDto,
+  ) {
+    return this.runtimeDb.query(projectId, dto.query, dto.maxRows ?? 1000);
   }
 
   @Post('sql')

@@ -64,6 +64,7 @@ describe('runtime data HTTP contract', () => {
       new RuntimeDataEditService(store),
       new RuntimeSqlService(store),
       {} as unknown as RuntimeLoginService,
+          {} as never,
     );
     try {
       const backup = await controller.createBackup(PROJECT, USER);

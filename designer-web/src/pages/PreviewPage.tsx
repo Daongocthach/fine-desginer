@@ -15,6 +15,7 @@ import { useProject, useProjectGlossary, useProjectLanguages, useProjectTranslat
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
 import { applyGlossaryToWidgets, localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
 import { RuntimeActionsProvider } from '@/features/runtime/components/RuntimeActionsProvider'
+import { useRuntimeDataTableSource } from '@/features/runtime/hooks/useRuntimeData'
 import { RuntimeLiveStatus } from '@/features/runtime/components/RuntimeLiveStatus'
 import { ScaledStage } from '@/features/runtime/components/ScaledStage'
 import { composeMasterWidgets, masterScreenIdOf, resolveScaleMode } from '@/features/runtime/utils/runtime-stage.utils'
@@ -33,7 +34,6 @@ import {
   HttpTableSourceContext,
   PREVIEW_HTTP_TABLE_SOURCE,
   DESIGNER_TAG_LIST_DATA,
-  PREVIEW_DATA_TABLE_SOURCE,
   TagListTableContext,
   useScreenWidgets,
   WidgetSampleModeContext,
@@ -164,6 +164,8 @@ export default function PreviewPage() {
   const serverWriteVariable = useDesignerVariableWriter(screen?.projectId, 'designer')
   const writeVariable = useMemo(() => session.wrapVariableWriter(serverWriteVariable), [serverWriteVariable, session])
   const previewProjectId = screen?.projectId
+  // DATA_TABLE rows come from the project's runtime DB (the active release), like the runtime.
+  const dataTableSource = useRuntimeDataTableSource(previewProjectId ?? '')
   const callApi = useCallback(
     (name: string, vars?: Record<string, unknown>) => callProjectHttpApi(previewProjectId ?? '', name, vars),
     [previewProjectId],
@@ -250,7 +252,7 @@ export default function PreviewPage() {
 
   return (
     <TagListTableContext.Provider value={PREVIEW_TAG_LIST_DATA}>
-      <DataTableSourceContext.Provider value={PREVIEW_DATA_TABLE_SOURCE}>
+      <DataTableSourceContext.Provider value={dataTableSource}>
         <HttpTableSourceContext.Provider value={PREVIEW_HTTP_TABLE_SOURCE}>
         <MonitoringSourceContext.Provider value={PREVIEW_MONITORING_SOURCE}>
           <WidgetWriteGuardProvider>

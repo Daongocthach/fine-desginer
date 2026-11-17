@@ -1,3 +1,4 @@
+import { isRuntimeDbConnectionId } from '@/features/database-connections/constants/runtime-db.constants'
 import { api, withQuery } from '@/services/api'
 import {
   CreateDatabaseConnectionPayload,
@@ -66,13 +67,18 @@ export function testSavedDatabaseConnection(
   return api.post<DatabaseConnectionTestResult>(`${base(projectId)}/${id}/test`, payload)
 }
 
-/** Runs a DATA_TABLE query on a saved connection (designer preview, EDIT permission). */
+/**
+ * Runs a DATA_TABLE query on a saved connection, or on the project's runtime
+ * database for the runtime connection (designer preview, EDIT permission).
+ */
 export function executeDatabaseQuery(
   projectId: string,
   id: string,
   payload: DatabaseQueryPayload,
   signal?: AbortSignal,
 ): Promise<DatabaseQueryResult> {
+  if (isRuntimeDbConnectionId(id))
+    return api.post<DatabaseQueryResult>(`/projects/${projectId}/runtime-data/db-query`, payload, { signal })
   return api.post<DatabaseQueryResult>(`${base(projectId)}/${id}/query`, payload, { signal })
 }
 

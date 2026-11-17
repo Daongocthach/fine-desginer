@@ -76,6 +76,7 @@ it('reads a DATABASE_QUERY tag through published runtime and the real collector'
     { active } as unknown as ReleasesService,
     prisma,
     { executeForRuntime } as unknown as DatabaseQueryService,
+      {} as never,
   );
   const controller = new RuntimeTagValuesController(
     values,

@@ -6,6 +6,7 @@ import { DatabaseConnectionsModule } from '../database-connections/database-conn
 import { HmiModule } from '../hmi/hmi.module';
 import { RuntimeDataController } from './runtime-data.controller';
 import { RuntimeDataService } from './runtime-data.service';
+import { RuntimeDbQueryService } from './runtime-db-query.service';
 import { RuntimeController } from './runtime.controller';
 import { RuntimeLegacyController } from './runtime-legacy.controller';
 import { RuntimePublicationService } from './runtime-publication.service';
@@ -24,6 +25,7 @@ import { RuntimePublicationService } from './runtime-publication.service';
     RuntimeDataService,
     RuntimeDataEditService,
     RuntimeSqlService,
+    RuntimeDbQueryService,
   ],
   exports: [RuntimePublicationService, RuntimeLoginService],
 })

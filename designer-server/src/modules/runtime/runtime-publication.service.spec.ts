@@ -33,6 +33,7 @@ describe('public runtime publication', () => {
     { active } as unknown as ReleasesService,
     {} as PrismaService,
     {} as DatabaseQueryService,
+      {} as never,
   );
   beforeEach(() => {
     active.mockReset().mockResolvedValue({ id: 'release', snapshot });

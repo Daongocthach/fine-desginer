@@ -67,6 +67,7 @@ function setup(release = { id: 'release', snapshot }) {
     releases,
     {} as PrismaService,
     queries,
+      {} as never,
   );
   return { access, executeForRuntime, releases };
 }

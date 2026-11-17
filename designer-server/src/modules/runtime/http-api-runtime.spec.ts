@@ -88,6 +88,7 @@ it('reads a HTTP_API tag through published runtime and the real collector', asyn
     { active } as unknown as ReleasesService,
     prisma,
     {} as DatabaseQueryService,
+      {} as never,
   );
   const controller = new RuntimeTagValuesController(
     values,
