@@ -11,6 +11,8 @@ interface FineApi {
   subscribe: (names: string | string[], callback: (tags: Record<string, unknown>) => void) => () => void
   writeTag: (name: string, value: unknown) => Promise<boolean>
   api: (name: string, vars?: Record<string, unknown>) => Promise<unknown>
+  locale: string
+  onLocale: (callback: (locale: string) => void) => () => void
 }
 
 /**
@@ -95,5 +97,23 @@ describe('htmlFrameDocument fine.api', () => {
     post('apiResult', { id: 1, ok: true, value: [{ name: 'X1' }] })
     await expect(listed).resolves.toEqual([{ name: 'X1' }])
     await expect(created).rejects.toThrow('This name already exists')
+  })
+})
+
+describe('htmlFrameDocument locale', () => {
+  it('exposes the runtime language and calls onLocale listeners when it changes', () => {
+    const { post, fine } = runFrame('<p id="label">Plant</p>')
+    expect(fine.locale).toBe('')
+    const seen: string[] = []
+    fine.onLocale((locale) => seen.push(locale))
+    post('locale', 'en')
+    expect(fine.locale).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
+    post('locale', 'en')
+    post('locale', 'zh-TW')
+    expect(seen).toEqual(['en', 'zh-TW'])
+    const late: string[] = []
+    fine.onLocale((locale) => late.push(locale))
+    expect(late).toEqual(['zh-TW'])
   })
 })

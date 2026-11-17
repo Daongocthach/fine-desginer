@@ -17,6 +17,9 @@ export const HTML_FRAME_CHANNEL = 'fine-code'
  * `fine.api(name, vars)` calls a saved HTTP API of the project (runtime, preview, simulator):
  * it goes to the page as `api {id, name, vars}` and is answered with
  * `apiResult {id, ok, value, error}`; the promise rejects when `ok` is false.
+ *
+ * The runtime language arrives as `locale`: `fine.locale` reads it, `fine.onLocale(callback)` follows
+ * it (called at once when known) and `<html lang>` is set, so the HTML can translate its own texts.
  */
 export function htmlFrameDocument(html: string) {
   const json = (value: string) => JSON.stringify(value).replaceAll('<', '\\u003c')
@@ -51,9 +54,17 @@ export function htmlFrameDocument(html: string) {
   let writeId = 0;
   const apiCalls = new Map();
   let apiId = 0;
+  let locale = '';
+  const localeListeners = new Set();
   const pick = names => Object.fromEntries(names.map(name => [name, tags[name]]));
   const fail = error => setTimeout(() => { throw error; });
   window.fine = Object.freeze({
+    get locale() { return locale; },
+    onLocale(callback) {
+      localeListeners.add(callback);
+      if (locale) try { callback(locale); } catch (error) { fail(error); }
+      return () => localeListeners.delete(callback);
+    },
     readTag: name => tags[String(name)],
     subscribe(names, callback) {
       const entry = { names: (Array.isArray(names) ? names : [names]).map(String), callback };
@@ -112,6 +123,11 @@ export function htmlFrameDocument(html: string) {
       if (pending) result.ok === true ? pending.resolve(result.value) : pending.reject(new Error(String(result.error || 'API call failed')));
     }
     if (event.data.type === 'text' && typeof event.data.value === 'string') root.textContent = event.data.value;
+    if (event.data.type === 'locale' && typeof event.data.value === 'string' && event.data.value !== locale) {
+      locale = event.data.value;
+      document.documentElement.lang = locale;
+      localeListeners.forEach(callback => { try { callback(locale); } catch (error) { fail(error); } });
+    }
   });
   document.addEventListener('click', event => {
     if (event.target.closest('a')) event.preventDefault();

@@ -25,6 +25,7 @@ export function LinkedCodeWidget({
   values,
   tags,
   text,
+  locale,
   onEvent,
   onWriteTag,
 }: {
@@ -36,6 +37,8 @@ export function LinkedCodeWidget({
   tags?: Record<string, unknown>
   /** Text set by a script (`ctx.setText`). */
   text?: string
+  /** Runtime language (`fine.locale`). */
+  locale?: string
   onEvent?: (event: HtmlWidgetEvent) => void
   /** Runtime only: a `fine.writeTag` call; resolves whether the tag was written. */
   onWriteTag?: HtmlTagWriter
@@ -79,6 +82,7 @@ export function LinkedCodeWidget({
       values={values}
       tags={tags}
       text={text}
+      locale={locale}
       runtime={runtime}
       onEvent={onEvent}
       onWriteTag={onWriteTag}
@@ -93,6 +97,7 @@ function HtmlFrame({
   values,
   tags,
   text,
+  locale,
   runtime,
   onEvent,
   onWriteTag,
@@ -103,6 +108,7 @@ function HtmlFrame({
   values: Record<string, unknown>
   tags?: Record<string, unknown>
   text?: string
+  locale?: string
   runtime?: boolean
   onEvent?: (event: HtmlWidgetEvent) => void
   onWriteTag?: HtmlTagWriter
@@ -174,6 +180,10 @@ function HtmlFrame({
     if (ready && text !== undefined)
       ref.current?.contentWindow?.postMessage({ channel: HTML_FRAME_CHANNEL, type: 'text', value: text }, '*')
   }, [ready, text])
+  useEffect(() => {
+    if (ready && locale)
+      ref.current?.contentWindow?.postMessage({ channel: HTML_FRAME_CHANNEL, type: 'locale', value: locale }, '*')
+  }, [ready, locale])
   return (
     <iframe
       ref={ref}

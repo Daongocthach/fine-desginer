@@ -24,4 +24,36 @@ describe('WebViewWidget', () => {
     rerender(<WebViewWidget url="" runtime />)
     expect(container.querySelector('iframe')).toBeNull()
   })
+
+  it('keeps every kept page loaded and shows only the current one', () => {
+    const a = 'https://a.example/'
+    const b = 'https://b.example/'
+    const { container, rerender } = render(<WebViewWidget url={a} keepUrls={[a]} runtime title="Web" />)
+    const frameA = container.querySelector(`iframe[src="${a}"]`)
+    rerender(<WebViewWidget url={b} keepUrls={[a, b]} runtime title="Web" />)
+    // The first page's frame is the same element (not reloaded), now hidden.
+    expect(container.querySelector(`iframe[src="${a}"]`)).toBe(frameA)
+    expect(frameA?.className).toContain('invisible')
+    expect(screen.getByTitle('Web').getAttribute('src')).toBe(b)
+
+    rerender(<WebViewWidget url="" keepUrls={[a, b]} runtime title="Web" />)
+    expect(container.querySelectorAll('iframe.invisible')).toHaveLength(2)
+    expect(container.textContent).toBe('')
+
+    rerender(<WebViewWidget url={a} keepUrls={[a]} runtime title="Web" />)
+    expect(container.querySelectorAll('iframe')).toHaveLength(1)
+    expect(container.querySelector('iframe')).toBe(frameA)
+    expect(frameA?.className).not.toContain('invisible')
+  })
+
+  it('forwards the runtime language to kept pages only when asked', () => {
+    const a = 'http://localhost:9003/'
+    const { container, rerender } = render(<WebViewWidget url={a} keepUrls={[a]} locale="en" runtime />)
+    expect(container.querySelector('iframe')?.getAttribute('src')).toBe(a)
+    rerender(<WebViewWidget url={a} keepUrls={[a]} forwardLocale locale="en" runtime />)
+    expect(container.querySelector('iframe')?.getAttribute('src')).toBe(a + '?lang=en')
+    rerender(<WebViewWidget url={a} keepUrls={[a]} forwardLocale locale="zh-CN" runtime />)
+    expect(container.querySelectorAll('iframe')).toHaveLength(1)
+    expect(container.querySelector('iframe')?.getAttribute('src')).toBe(a + '?lang=zh-CN')
+  })
 })

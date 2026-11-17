@@ -23,3 +23,37 @@ export function safeWebViewUrl(value: unknown): string | undefined {
     return undefined
   }
 }
+
+/** Most pages a web view keeps loaded at once (`keepUrls`). */
+export const MAX_KEPT_PAGES = 12
+
+/** The safe, distinct URLs of `keepUrls` (a script-set list), at most MAX_KEPT_PAGES; undefined when it is not a list. */
+export function keptWebViewUrls(keepUrls: unknown): string[] | undefined {
+  if (!Array.isArray(keepUrls)) return undefined
+  const urls = keepUrls.map(safeWebViewUrl).filter((url): url is string => !!url)
+  return [...new Set(urls)].slice(0, MAX_KEPT_PAGES)
+}
+
+/**
+ * Frames to mount, in a stable order: the previous order minus the pages no longer
+ * wanted, then the new ones at the end. Moving an iframe in the DOM reloads it, so a
+ * mounted page never changes place.
+ */
+export function nextMountedUrls(previous: readonly string[], wanted: readonly string[]): string[] {
+  const keep = new Set(wanted)
+  const next = previous.filter((url) => keep.has(url))
+  for (const url of wanted) if (!next.includes(url)) next.push(url)
+  return next
+}
+
+/** `url` with the runtime language as its `lang` parameter (project runtimes read it); unchanged without a locale. */
+export function withLocaleParam(url: string, locale: string | undefined): string {
+  if (!locale) return url
+  try {
+    const next = new URL(url)
+    next.searchParams.set('lang', locale)
+    return next.href
+  } catch {
+    return url
+  }
+}

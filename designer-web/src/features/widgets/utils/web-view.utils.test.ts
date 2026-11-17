@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { htmlSourceOf, safeWebViewUrl, webViewSandbox } from './web-view.utils'
+import {
+  htmlSourceOf,
+  keptWebViewUrls,
+  nextMountedUrls,
+  safeWebViewUrl,
+  webViewSandbox,
+  withLocaleParam,
+} from './web-view.utils'
 
 describe('web view utils', () => {
   it('accepts only http and https URLs', () => {
@@ -33,5 +40,22 @@ describe('web view utils', () => {
     expect(webViewSandbox(true)).toContain('allow-scripts')
     expect(webViewSandbox(false)).not.toContain('allow-scripts')
     expect(webViewSandbox(false)).toContain('allow-forms')
+  })
+
+  it('keeps the safe, distinct pages of a kept list', () => {
+    expect(keptWebViewUrls(undefined)).toBeUndefined()
+    expect(keptWebViewUrls('https://a.example/')).toBeUndefined()
+    expect(keptWebViewUrls(['https://a.example', 'javascript:x', 'https://a.example/'])).toEqual(['https://a.example/'])
+  })
+
+  it('never moves a mounted page', () => {
+    expect(nextMountedUrls(['a', 'b', 'c'], ['c', 'a', 'd'])).toEqual(['a', 'c', 'd'])
+    expect(nextMountedUrls([], ['b', 'a'])).toEqual(['b', 'a'])
+  })
+
+  it('passes the runtime language as the lang parameter', () => {
+    expect(withLocaleParam('http://localhost:9003/', 'en')).toBe('http://localhost:9003/?lang=en')
+    expect(withLocaleParam('http://h/p?a=1&lang=vi', 'zh-TW')).toBe('http://h/p?a=1&lang=zh-TW')
+    expect(withLocaleParam('http://h/', undefined)).toBe('http://h/')
   })
 })
