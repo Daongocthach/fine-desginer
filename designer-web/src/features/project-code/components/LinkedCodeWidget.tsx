@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useProjectCode } from '../hooks/useProjectCode'
 import { inlineHtmlOf, sourceHash } from '../utils/inline-html.utils'
 import { HTML_FRAME_CHANNEL, htmlFrameDocument } from '../utils/sandbox-document.utils'
+import { useHtmlApi, type ProjectApiCaller } from '../script-host/html-api.context'
 import type { DesignerWidget } from '@/features/widgets/types'
 
 /** Writes a tag named in the HTML (`fine.writeTag`); resolves whether it was written. */
@@ -40,6 +41,7 @@ export function LinkedCodeWidget({
   onWriteTag?: HtmlTagWriter
 }) {
   const { t } = useTranslation()
+  const callApi = useHtmlApi()
   const inlineHtml = inlineHtmlOf(widget.config)
   // Only legacy widgets linking an HTML asset need the project's code.
   const query = useProjectCode(inlineHtml ? undefined : projectId)
@@ -71,7 +73,8 @@ export function LinkedCodeWidget({
   if (!html) return <p className="p-3 text-xs text-muted-foreground">{t('widgets.selectHtmlTemplate')}</p>
   return (
     <HtmlFrame
-      key={html.key}
+      // A new frame when API calls become available, so its code loads its data again.
+      key={callApi ? `${html.key}:api` : html.key}
       html={html.source}
       values={values}
       tags={tags}
@@ -79,6 +82,7 @@ export function LinkedCodeWidget({
       runtime={runtime}
       onEvent={onEvent}
       onWriteTag={onWriteTag}
+      onCallApi={callApi}
       title={widget.name || t('codeWidget.frameTitle')}
     />
   )
@@ -92,6 +96,7 @@ function HtmlFrame({
   runtime,
   onEvent,
   onWriteTag,
+  onCallApi,
   title,
 }: {
   html: string
@@ -101,6 +106,8 @@ function HtmlFrame({
   runtime?: boolean
   onEvent?: (event: HtmlWidgetEvent) => void
   onWriteTag?: HtmlTagWriter
+  /** `fine.api(name, vars)` (runtime, preview, designer simulator); absent = calls are refused. */
+  onCallApi?: ProjectApiCaller
   title: string
 }) {
   const ref = useRef<HTMLIFrameElement>(null)
@@ -108,9 +115,11 @@ function HtmlFrame({
   const document = useMemo(() => htmlFrameDocument(html), [html])
   const onEventRef = useRef(onEvent)
   const onWriteTagRef = useRef(onWriteTag)
+  const onCallApiRef = useRef(onCallApi)
   useEffect(() => {
     onEventRef.current = onEvent
     onWriteTagRef.current = onWriteTag
+    onCallApiRef.current = onCallApi
   })
   useEffect(() => {
     function receive(event: MessageEvent) {
@@ -138,6 +147,7 @@ function HtmlFrame({
             () => reply(false),
           )
       }
+      if (type === 'api') answerApiCall(ref.current?.contentWindow, onCallApiRef.current, value)
       if (!runtime) return
       const targetId = typeof value?.targetId === 'string' ? value.targetId.slice(0, 200) : ''
       if (type === 'click') onEventRef.current?.({ type: 'CLICK', targetId })
@@ -173,5 +183,27 @@ function HtmlFrame({
       referrerPolicy="no-referrer"
       className={`h-full w-full border-0 ${runtime ? '' : 'pointer-events-none'}`}
     />
+  )
+}
+
+/** Answers a `fine.api` call of an HTML frame with `apiResult {id, ok, value, error}`. */
+function answerApiCall(
+  frame: Window | null | undefined,
+  callApi: ProjectApiCaller | undefined,
+  request: Record<string, unknown> | undefined,
+) {
+  const id = request?.id
+  const reply = (result: { ok: boolean; value?: unknown; error?: string }) =>
+    frame?.postMessage({ channel: HTML_FRAME_CHANNEL, type: 'apiResult', value: { id, ...result } }, '*')
+  const name = typeof request?.name === 'string' ? request.name.slice(0, 200) : ''
+  const vars = request?.vars
+  if (!callApi || !name) {
+    reply({ ok: false, error: 'API calls are unavailable here' })
+    return
+  }
+  const plainVars = vars && typeof vars === 'object' && !Array.isArray(vars) ? (vars as Record<string, unknown>) : undefined
+  void callApi(name, plainVars).then(
+    (value) => reply({ ok: true, value }),
+    (error: unknown) => reply({ ok: false, error: (error instanceof Error ? error.message : String(error)).slice(0, 500) }),
   )
 }

@@ -13,6 +13,10 @@ export const HTML_FRAME_CHANNEL = 'fine-code'
  * they fill `[data-tag]` elements and feed `window.fine` (`readTag`,
  * `subscribe`, `writeTag`). A write goes to the page as `writeTag {id, name,
  * value}` and is answered with `writeResult {id, ok}`.
+ *
+ * `fine.api(name, vars)` calls a saved HTTP API of the project (runtime, preview, simulator):
+ * it goes to the page as `api {id, name, vars}` and is answered with
+ * `apiResult {id, ok, value, error}`; the promise rejects when `ok` is false.
  */
 export function htmlFrameDocument(html: string) {
   const json = (value: string) => JSON.stringify(value).replaceAll('<', '\\u003c')
@@ -45,6 +49,8 @@ export function htmlFrameDocument(html: string) {
   const listeners = new Set();
   const writes = new Map();
   let writeId = 0;
+  const apiCalls = new Map();
+  let apiId = 0;
   const pick = names => Object.fromEntries(names.map(name => [name, tags[name]]));
   const fail = error => setTimeout(() => { throw error; });
   window.fine = Object.freeze({
@@ -59,6 +65,11 @@ export function htmlFrameDocument(html: string) {
       const id = ++writeId;
       writes.set(id, resolve);
       send('writeTag', { id, name: String(name), value });
+    }),
+    api: (name, vars) => new Promise((resolve, reject) => {
+      const id = ++apiId;
+      apiCalls.set(id, { resolve, reject });
+      send('api', { id, name: String(name), vars: vars && typeof vars === 'object' ? JSON.parse(JSON.stringify(vars)) : undefined });
     }),
   });
   scripts.forEach(oldScript => {
@@ -93,6 +104,12 @@ export function htmlFrameDocument(html: string) {
       const resolve = writes.get(event.data.value?.id);
       writes.delete(event.data.value?.id);
       resolve?.(event.data.value?.ok === true);
+    }
+    if (event.data.type === 'apiResult') {
+      const result = event.data.value || {};
+      const pending = apiCalls.get(result.id);
+      apiCalls.delete(result.id);
+      if (pending) result.ok === true ? pending.resolve(result.value) : pending.reject(new Error(String(result.error || 'API call failed')));
     }
     if (event.data.type === 'text' && typeof event.data.value === 'string') root.textContent = event.data.value;
   });

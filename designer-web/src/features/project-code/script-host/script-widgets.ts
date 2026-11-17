@@ -44,7 +44,31 @@ export function widgetPropsOf(
   return byId ? { ...byName, ...byId } : byName
 }
 
-/** `text` and `visible` are handled by the renderer; the rest overrides the widget config. */
+/** Position and size a script may set; the canvas applies them, not the widget config. */
+const GEOMETRY_KEYS = ['x', 'y', 'width', 'height'] as const
+const MAX_COORDINATE = 100000
+
+export interface WidgetGeometry {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** `geometry` with the position and size a script set (finite numbers; sizes at least 1). */
+export function scriptGeometry(props: ScriptWidgetProps | undefined, geometry: WidgetGeometry): WidgetGeometry {
+  if (!props) return geometry
+  const next = { ...geometry }
+  for (const key of GEOMETRY_KEYS) {
+    const value = props[key]
+    if (typeof value !== 'number' || !Number.isFinite(value)) continue
+    const min = key === 'width' || key === 'height' ? 1 : -MAX_COORDINATE
+    next[key] = Math.min(MAX_COORDINATE, Math.max(min, value))
+  }
+  return next
+}
+
+/** `text` and `visible` are handled by the renderer, geometry by the canvas; the rest overrides the widget config. */
 export function splitWidgetProps(props: ScriptWidgetProps | undefined): {
   text?: string
   visible?: unknown
@@ -53,5 +77,6 @@ export function splitWidgetProps(props: ScriptWidgetProps | undefined): {
   const config: Record<string, unknown> = { ...props }
   delete config.text
   delete config.visible
+  for (const key of GEOMETRY_KEYS) delete config[key]
   return { text: typeof props?.text === 'string' ? props.text : undefined, visible: props?.visible, config }
 }

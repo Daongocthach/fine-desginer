@@ -16,6 +16,12 @@ const NO_WIDGETS: ReadonlyMap<string, ScriptWidgetProps> = new Map()
 const NO_ENTRIES: readonly ScriptConsoleEntry[] = []
 const noop = () => () => undefined
 
+/** Props scripts set on the screen's widgets, by widget id or name; empty without a host. */
+export function useScriptWidgetMap(): ReadonlyMap<string, ScriptWidgetProps> {
+  const host = useScriptHost()
+  return useSyncExternalStore(host?.widgets.subscribe ?? noop, host?.widgets.get ?? (() => NO_WIDGETS), () => NO_WIDGETS)
+}
+
 /** Props scripts set on a widget (`ctx.widget(...).set`, `ctx.setText`); undefined until then. */
 export function useScriptWidgetProps(widget: { id: string; name?: string | null }): ScriptWidgetProps | undefined {
   const host = useScriptHost()

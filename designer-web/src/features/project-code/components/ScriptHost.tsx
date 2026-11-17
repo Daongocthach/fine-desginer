@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
 import { useProjectCode } from '../hooks/useProjectCode'
 import { ScriptHostController, type ScriptAsset, type ScriptHostBridge } from '../script-host/script-host'
 import { ScriptHostContext } from '../script-host/script-host.context'
+import { HtmlApiContext } from '../script-host/html-api.context'
 
 /** Grace period for runs started while the screen closes (SCREEN_CLOSE handlers). */
 const CLOSE_GRACE_MS = 3000
@@ -83,6 +84,14 @@ export function ScriptHost({
         },
       }),
   )
+  // `fine.api` of HTML widgets: the same caller as `ctx.api`, stable across renders.
+  const htmlApi = useCallback(
+    (name: string, vars?: Record<string, unknown>) =>
+      callApiRef.current
+        ? callApiRef.current(name, vars)
+        : Promise.reject(new Error(t('scripts.host.unavailable'))),
+    [t],
+  )
   useEffect(() => {
     onReady?.(host)
   }, [host, onReady])
@@ -91,5 +100,9 @@ export function ScriptHost({
     return () => host.release(CLOSE_GRACE_MS)
   }, [host])
   if (!ready) return null
-  return <ScriptHostContext.Provider value={host}>{children}</ScriptHostContext.Provider>
+  return (
+    <ScriptHostContext.Provider value={host}>
+      <HtmlApiContext.Provider value={callApi ? htmlApi : undefined}>{children}</HtmlApiContext.Provider>
+    </ScriptHostContext.Provider>
+  )
 }

@@ -2,6 +2,8 @@ import { useCallback, useMemo, useState, type PropsWithChildren } from 'react'
 import { useTagValues } from '@/features/tags/hooks'
 import { DESIGNER_TAG_LIST_DATA, TagListTableContext } from '@/features/widgets/hooks/useTagListTable'
 import type { TagListTableData } from '@/features/widgets/types'
+import { HtmlApiContext } from '@/features/project-code/script-host/html-api.context'
+import { callProjectHttpApi } from '@/features/project-code/services/script-http-api.service'
 import {
   applyForcedValues,
   NO_SIMULATOR_VALUES,
@@ -80,12 +82,22 @@ export function DesignerSimulatorProvider({
         : DESIGNER_TAG_LIST_DATA,
     [liveTagList],
   )
+  // HTML widgets read project data through the project's HTTP APIs (`fine.api`) while simulating.
+  const htmlApi = useMemo(
+    () =>
+      active && projectId
+        ? (name: string, vars?: Record<string, unknown>) => callProjectHttpApi(projectId, name, vars)
+        : undefined,
+    [active, projectId],
+  )
 
   return (
     <SimulatorStatusContext.Provider value={status}>
       <SimulatorOverridesContext.Provider value={overrides}>
         <TagListTableContext.Provider value={tagListData}>
-          <SimulatorValuesContext.Provider value={tagValues}>{children}</SimulatorValuesContext.Provider>
+          <SimulatorValuesContext.Provider value={tagValues}>
+            <HtmlApiContext.Provider value={htmlApi}>{children}</HtmlApiContext.Provider>
+          </SimulatorValuesContext.Provider>
         </TagListTableContext.Provider>
       </SimulatorOverridesContext.Provider>
     </SimulatorStatusContext.Provider>

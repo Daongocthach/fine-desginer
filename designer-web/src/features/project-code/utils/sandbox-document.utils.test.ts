@@ -10,6 +10,7 @@ interface FineApi {
   readTag: (name: string) => unknown
   subscribe: (names: string | string[], callback: (tags: Record<string, unknown>) => void) => () => void
   writeTag: (name: string, value: unknown) => Promise<boolean>
+  api: (name: string, vars?: Record<string, unknown>) => Promise<unknown>
 }
 
 /**
@@ -77,5 +78,22 @@ describe('htmlFrameDocument tags', () => {
     expect(write?.value).toMatchObject({ name: 'Pump1.Start', value: true })
     post('writeResult', { id: write?.value.id, ok: true })
     await expect(result).resolves.toBe(true)
+  })
+})
+
+describe('htmlFrameDocument fine.api', () => {
+  it('sends API calls to the page and settles them from apiResult replies', async () => {
+    const { sent, post, fine } = runFrame('<ul id="list"></ul>')
+    const listed = fine.api('Directory_List', { page: 1 })
+    const created = fine.api('Directory_CreateWorkshop', { name: 'X1' })
+    const calls = sent.filter((message) => message.type === 'api')
+    expect(calls.map((message) => message.value)).toEqual([
+      { id: 1, name: 'Directory_List', vars: { page: 1 } },
+      { id: 2, name: 'Directory_CreateWorkshop', vars: { name: 'X1' } },
+    ])
+    post('apiResult', { id: 2, ok: false, error: 'This name already exists' })
+    post('apiResult', { id: 1, ok: true, value: [{ name: 'X1' }] })
+    await expect(listed).resolves.toEqual([{ name: 'X1' }])
+    await expect(created).rejects.toThrow('This name already exists')
   })
 })
