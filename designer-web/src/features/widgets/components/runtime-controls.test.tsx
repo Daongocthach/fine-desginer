@@ -71,6 +71,37 @@ describe('Runtime controls interaction and writing', () => {
     expect(onValueChange).toHaveBeenCalledWith(true)
   })
 
+  it('CHECKBOX without a write tag: toggles on the screen (runtime/preview) and scripts read the state', async () => {
+    const { ScreenLocalValuesContext, ScreenLocalValuesStore } = await import(
+      '@/features/project-code/script-host/screen-local-values'
+    )
+    const store = new ScreenLocalValuesStore()
+    const widget = {
+      id: 'w2-local',
+      name: 'rememberCheckbox',
+      type: 'CHECKBOX',
+      config: { label: 'Keep me signed in', value: false },
+    } as unknown as DesignerWidget
+    render(
+      <ScreenLocalValuesContext.Provider value={store}>
+        <CheckboxWidget widget={widget} />
+      </ScreenLocalValuesContext.Provider>,
+    )
+    const checkboxEl = screen.getByRole('checkbox', { name: 'Keep me signed in' })
+    expect(checkboxEl).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(checkboxEl)
+    expect(checkboxEl).toHaveAttribute('aria-checked', 'true')
+    expect(store.getValue('rememberCheckbox')).toBe(true)
+    fireEvent.click(checkboxEl)
+    expect(checkboxEl).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('CHECKBOX without a write tag on the design canvas: not interactive', () => {
+    const widget = { id: 'w2-canvas', type: 'CHECKBOX', config: { label: 'Keep' } } as unknown as DesignerWidget
+    render(<CheckboxWidget widget={widget} />)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
   it('RADIO without label: left-aligned, renders dot without text and writes value', async () => {
     const onValueChange = vi.fn().mockResolvedValue(true)
     const widget = {

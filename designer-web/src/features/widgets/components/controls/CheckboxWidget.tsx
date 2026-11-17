@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { useScreenLocalValues, useWidgetLocalValue } from '@/features/project-code/script-host/screen-local-values'
 import { HMI_COLORS } from '../../constants/hmi-colors.constants'
 import type { WidgetComponentProps } from '../../types'
 import {
@@ -11,22 +12,31 @@ import {
 import { isActiveState, widgetText as text } from '../../utils/widget-values.utils'
 import { CheckboxGroupWidget } from './CheckboxGroupWidget'
 
+/**
+ * A checkbox with a write tag sends its state to the tag. Without one, in runtime and preview, the state
+ * is kept on the screen (scripts read it with `ctx.widget(name).value()`); the configured value is the default.
+ */
 export function CheckboxWidget({ widget, value, onValueChange, writePending }: WidgetComponentProps) {
   const { t } = useTranslation()
   const config = widget.config
+  const screenValues = useScreenLocalValues()
+  const { localValue, setLocalValue } = useWidgetLocalValue(widget, config.value)
   if (optionList(config.options).length > 0) return <CheckboxGroupWidget widget={widget} value={value} />
-  const checked = isActiveState(value ?? config.value ?? config.state)
+  const localChoice = !onValueChange && screenValues !== null
+  const current = localChoice && localValue !== undefined ? localValue : value
+  const checked = isActiveState(current ?? config.value ?? config.state)
+  const toggle = onValueChange ? (next: boolean) => void onValueChange(next) : localChoice ? setLocalValue : undefined
   const checkedColor = text(config.checkedColor ?? config.activeColor, HMI_COLORS.accent)
   const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, HMI_COLORS.neutral)
   const checkColor = text(config.checkColor ?? config.dotColor, '#ffffff')
   const hasLabel = Boolean(typeof config.label === 'string' ? config.label.trim() : config.label)
-  const interactive = onValueChange
+  const interactive = toggle
     ? {
         role: 'checkbox',
         'aria-checked': checked,
         'aria-label': controlName(widget, t('designer.palette.items.CHECKBOX')),
         'aria-busy': writePending || undefined,
-        ...pressHandlers(() => void onValueChange(!checked)),
+        ...pressHandlers(() => toggle(!checked)),
       }
     : {}
 
@@ -34,7 +44,7 @@ export function CheckboxWidget({ widget, value, onValueChange, writePending }: W
     <div
       className={withRuntimeControl(
         `flex h-full w-full items-center justify-start ${hasLabel ? 'gap-2 pr-2' : ''} text-sm text-hmi-text-secondary${disabledClass(config)}`,
-        Boolean(onValueChange),
+        Boolean(toggle),
         writePending,
       )}
       style={{ color: typeof config.labelColor === 'string' ? config.labelColor : undefined }}
