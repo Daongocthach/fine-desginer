@@ -13,10 +13,11 @@ const YEAR_SECONDS = 31_536_000;
 /**
  * The runtime document gets its own policy: custom code widgets run in
  * sandboxed frames that inherit the parent's CSP, so script sources are
- * governed by the frame's own policy. Embedding and plugins stay restricted.
+ * governed by the frame's own policy. Plugins stay restricted. Embedding is
+ * allowed from any origin so one runtime can show another (e.g. a webview
+ * widget on another runtime port); helmet's X-Frame-Options is dropped too.
  */
-const RUNTIME_CSP =
-  "frame-ancestors 'self'; object-src 'none'; base-uri 'self'";
+const RUNTIME_CSP = "frame-ancestors *; object-src 'none'; base-uri 'self'";
 
 /**
  * Serves the Runtime outside `/api`:
@@ -161,6 +162,7 @@ export class RuntimeSiteService {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Content-Security-Policy', RUNTIME_CSP);
+      res.removeHeader('X-Frame-Options');
       res.setHeader('X-Fine-Release', releaseId ?? 'none');
       res.status(200).send(html);
     } catch (error) {
@@ -270,6 +272,7 @@ export class RuntimeSiteService {
     }
     const path = segments.join('/');
     const entry = path === 'index.html';
+    if (entry) res.removeHeader('X-Frame-Options');
     res.sendFile(
       path,
       {

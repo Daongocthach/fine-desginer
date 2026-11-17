@@ -47,6 +47,9 @@ describe('RuntimeSiteService - Port middleware', () => {
         res.headers[k] = v;
         return res as Response;
       }),
+      removeHeader: jest.fn(function (k: string) {
+        delete res.headers[k];
+      }),
       send: jest.fn(function (body: string) {
         res.body = body;
         return res as Response;
@@ -192,5 +195,23 @@ describe('RuntimeSiteService - Port middleware', () => {
 
     middleware(req, res, next);
     expect(next).toHaveBeenCalled();
+  });
+
+  it('lets the runtime entry be embedded in frames of other origins', async () => {
+    entrySpy.mockRestore();
+    const svc = service as unknown as {
+      releases: { activeId: jest.Mock };
+      templateIndex: jest.Mock;
+    };
+    svc.releases = { activeId: jest.fn().mockResolvedValue(null) };
+    svc.templateIndex = jest.fn().mockResolvedValue('<html>runtime</html>');
+    const res = mockRes();
+    res.headers['X-Frame-Options'] = 'SAMEORIGIN';
+
+    await service.entry('00000000-0000-4000-8000-000000000001', res, true);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['X-Frame-Options']).toBeUndefined();
+    expect(res.headers['Content-Security-Policy']).toContain('frame-ancestors *');
   });
 });
