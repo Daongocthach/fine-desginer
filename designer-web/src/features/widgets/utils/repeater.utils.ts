@@ -7,8 +7,10 @@ export type { RepeaterItem } from './repeater-placeholders.utils'
  * REPEATER: a container whose child widgets (the item template, drawn in its
  * top-left `itemWidth` x `itemHeight` cell) repeat once per data item. Items
  * come from a bound tag holding a JSON array (`items` property, `jsonTag`
- * source, static `sampleData` when unbound) or from a read-only database query
- * (`database` source, the DATA_TABLE `data*` config keys).
+ * source), from a read-only database query (`database` source, the
+ * DATA_TABLE `data*` config keys) or from JSON text in the config (`json`
+ * source, e.g. `{{projects}}` inside a repeater item). The design canvas shows
+ * the template only.
  */
 
 export const REPEATER_TYPE = 'REPEATER'
@@ -16,10 +18,8 @@ export const REPEATER_MAX_ITEMS = 200
 export const REPEATER_DEFAULT_MAX_ITEMS = 50
 export const REPEATER_MAX_COLUMNS = 12
 export const REPEATER_MAX_GAP = 200
-/** Faded copies the design canvas draws after the editable template. */
-export const REPEATER_PREVIEW_COPIES = 2
 
-export const REPEATER_DATA_SOURCES = ['jsonTag', 'database'] as const
+export const REPEATER_DATA_SOURCES = ['jsonTag', 'database', 'json'] as const
 export type RepeaterDataSource = (typeof REPEATER_DATA_SOURCES)[number]
 export const REPEATER_DIRECTIONS = ['vertical', 'horizontal', 'grid'] as const
 export type RepeaterDirection = (typeof REPEATER_DIRECTIONS)[number]
@@ -34,8 +34,8 @@ export interface RepeaterSettings {
   itemHeight: number
   maxItems: number
   emptyText: string
-  /** JSON array text: design preview items, and the items of an unbound `jsonTag` repeater. */
-  sampleData: string
+  /** JSON text of the items (`json` source): an array, usually a placeholder such as `{{projects}}`. */
+  itemsJson: string
 }
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
@@ -60,7 +60,7 @@ export function repeaterSettings(config: WidgetConfig, size?: { width: number; h
     itemHeight: clampInt(config.itemHeight, 1, 4000, 56),
     maxItems: clampInt(config.maxItems, 1, REPEATER_MAX_ITEMS, REPEATER_DEFAULT_MAX_ITEMS),
     emptyText: typeof config.emptyText === 'string' ? config.emptyText : '',
-    sampleData: typeof config.sampleData === 'string' ? config.sampleData : '',
+    itemsJson: typeof config.itemsJson === 'string' ? config.itemsJson : '',
   }
 }
 
@@ -119,46 +119,68 @@ export function isRepeater(widget: Pick<DesignerWidget, 'type'>): boolean {
   return typeof widget.type === 'string' && widget.type.toUpperCase() === REPEATER_TYPE
 }
 
+/** Every REPEATER above each widget (nearest first), by widget id; widgets outside any repeater are not in the map. */
+function repeaterAncestors(widgets: readonly DesignerWidget[]): Map<string, string[]> {
+  const byId = new Map(widgets.map((widget) => [widget.id, widget]))
+  const ancestors = new Map<string, string[]>()
+  if (!widgets.some(isRepeater)) return ancestors
+  for (const widget of widgets) {
+    const ids: string[] = []
+    const seen = new Set<string>([widget.id])
+    let parentId = widget.parentWidgetId
+    while (parentId && !seen.has(parentId)) {
+      const parent = byId.get(parentId)
+      if (!parent) break
+      if (isRepeater(parent)) ids.push(parent.id)
+      seen.add(parentId)
+      parentId = parent.parentWidgetId
+    }
+    if (ids.length > 0) ancestors.set(widget.id, ids)
+  }
+  return ancestors
+}
+
 /**
  * Nearest REPEATER ancestor of every widget nested in one (its template
  * children and their descendants), by widget id. Widgets outside a repeater
  * are not in the map.
  */
 export function repeaterOwnerIds(widgets: readonly DesignerWidget[]): Map<string, string> {
-  const byId = new Map(widgets.map((widget) => [widget.id, widget]))
   const owners = new Map<string, string>()
-  if (!widgets.some(isRepeater)) return owners
-  for (const widget of widgets) {
-    const seen = new Set<string>([widget.id])
-    let parentId = widget.parentWidgetId
-    while (parentId && !seen.has(parentId)) {
-      const parent = byId.get(parentId)
-      if (!parent) break
-      if (isRepeater(parent)) {
-        owners.set(widget.id, parent.id)
-        break
-      }
-      seen.add(parentId)
-      parentId = parent.parentWidgetId
-    }
-  }
+  for (const [id, ids] of repeaterAncestors(widgets)) owners.set(id, ids[0])
   return owners
 }
 
-/** Templates of every repeater that has children, by repeater id. */
-export function repeaterTemplates(
-  widgets: readonly DesignerWidget[],
-  owners: ReadonlyMap<string, string>,
-): Map<string, DesignerWidget[]> {
+/**
+ * Templates of every repeater that has children, by repeater id. A widget
+ * belongs to every repeater above it, so a repeater nested in a template keeps
+ * its own children in the outer template too.
+ */
+export function repeaterTemplates(widgets: readonly DesignerWidget[]): Map<string, DesignerWidget[]> {
   const templates = new Map<string, DesignerWidget[]>()
+  const ancestors = repeaterAncestors(widgets)
   for (const widget of widgets) {
-    const ownerId = owners.get(widget.id)
-    if (!ownerId) continue
-    const template = templates.get(ownerId)
-    if (template) template.push(widget)
-    else templates.set(ownerId, [widget])
+    for (const ownerId of ancestors.get(widget.id) ?? []) {
+      const template = templates.get(ownerId)
+      if (template) template.push(widget)
+      else templates.set(ownerId, [widget])
+    }
   }
   return templates
+}
+
+/** True when a template widget sits inside another repeater of the same template (that repeater fills it). */
+function insideNestedRepeater(widget: DesignerWidget, byId: ReadonlyMap<string, DesignerWidget>): boolean {
+  const seen = new Set<string>([widget.id])
+  let parentId = widget.parentWidgetId
+  while (parentId && !seen.has(parentId)) {
+    const parent = byId.get(parentId)
+    if (!parent) return false
+    if (isRepeater(parent)) return true
+    seen.add(parentId)
+    parentId = parent.parentWidgetId
+  }
+  return false
 }
 
 /** Id of the copy of a template widget for item `index`. */
@@ -176,7 +198,8 @@ function fillAction(action: WidgetAction, item: RepeaterItem, index: number): Wi
  * The template widgets as drawn for one item: new ids (kept unique per item),
  * positions relative to the item cell (the cell starts at the repeater's
  * top-left corner), placeholders of config strings and action params filled.
- * Bindings stay as they are (same tags for every item).
+ * Widgets inside a nested repeater keep their placeholders: that repeater
+ * fills them with its own item. Bindings stay as they are (same tags for every item).
  */
 export function instantiateRepeaterItem(
   template: readonly DesignerWidget[],
@@ -185,16 +208,20 @@ export function instantiateRepeaterItem(
   index: number,
 ): DesignerWidget[] {
   const templateIds = new Set(template.map((widget) => widget.id))
-  return template.map((widget) => ({
-    ...widget,
-    id: repeaterItemWidgetId(widget.id, index),
-    parentWidgetId:
-      widget.parentWidgetId && templateIds.has(widget.parentWidgetId)
-        ? repeaterItemWidgetId(widget.parentWidgetId, index)
-        : null,
-    x: widget.x - repeater.x,
-    y: widget.y - repeater.y,
-    config: item ? fillPlaceholdersDeep(widget.config, item, index) : widget.config,
-    actions: item && widget.actions ? widget.actions.map((action) => fillAction(action, item, index)) : widget.actions,
-  }))
+  const byId = new Map(template.map((widget) => [widget.id, widget]))
+  return template.map((widget) => {
+    const fill = Boolean(item) && !insideNestedRepeater(widget, byId)
+    return {
+      ...widget,
+      id: repeaterItemWidgetId(widget.id, index),
+      parentWidgetId:
+        widget.parentWidgetId && templateIds.has(widget.parentWidgetId)
+          ? repeaterItemWidgetId(widget.parentWidgetId, index)
+          : null,
+      x: widget.x - repeater.x,
+      y: widget.y - repeater.y,
+      config: fill && item ? fillPlaceholdersDeep(widget.config, item, index) : widget.config,
+      actions: fill && item && widget.actions ? widget.actions.map((action) => fillAction(action, item, index)) : widget.actions,
+    }
+  })
 }

@@ -307,11 +307,6 @@ export const CONTENT_CONFIG: Record<string, WidgetConfigCatalog> = {
       itemHeight: key('number', 56, 'Height of one item cell in px'),
       maxItems: key('number', 50, 'Most items shown (1-200)'),
       emptyText: key('string', '', 'Text shown when there is no item'),
-      sampleData: key(
-        'string',
-        '',
-        'JSON array of sample items for the design preview',
-      ),
       dataConnectionId: key(
         'string',
         null,

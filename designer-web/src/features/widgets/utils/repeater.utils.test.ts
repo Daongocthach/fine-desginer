@@ -26,7 +26,7 @@ describe('repeaterSettings', () => {
       itemHeight: 56,
       maxItems: 50,
       emptyText: '',
-      sampleData: '',
+      itemsJson: '',
     })
     const settings = repeaterSettings({
       dataSource: 'database',
@@ -101,7 +101,7 @@ describe('template', () => {
       ['label', 'rep'],
     ])
     expect(
-      repeaterTemplates(widgets, owners)
+      repeaterTemplates(widgets)
         .get('rep')
         ?.map((item) => item.id),
     ).toEqual(['card', 'label'])
@@ -109,8 +109,7 @@ describe('template', () => {
   })
 
   it('makes item copies with own ids, cell positions and filled placeholders', () => {
-    const owners = repeaterOwnerIds(widgets)
-    const template = repeaterTemplates(widgets, owners).get('rep') ?? []
+    const template = repeaterTemplates(widgets).get('rep') ?? []
     const [cardCopy, labelCopy] = instantiateRepeaterItem(
       template,
       repeater,
@@ -129,5 +128,27 @@ describe('template', () => {
     const [copy] = instantiateRepeaterItem([label], repeater, undefined, 1)
     expect(copy.config.text).toBe('{{name}} #{{index}}')
     expect(copy.id).toBe('label#1')
+  })
+  it('keeps a nested repeater and its widgets in the outer template, with their placeholders for the nested item', () => {
+    const inner = widget('inner', {
+      type: 'REPEATER',
+      x: 60,
+      y: 90,
+      parentWidgetId: 'card',
+      config: { dataSource: 'json', itemsJson: '{{projects}}' },
+    })
+    const project = widget('project', { x: 60, y: 90, parentWidgetId: 'inner', config: { text: '{{name}}' } })
+    const template = repeaterTemplates([repeater, card, inner, project]).get('rep') ?? []
+    expect(template.map((item) => item.id)).toEqual(['card', 'inner', 'project'])
+
+    const [, innerCopy, projectCopy] = instantiateRepeaterItem(
+      template,
+      repeater,
+      { name: 'Xưởng 9', projects: [{ name: 'sandcore' }] },
+      0,
+    )
+    expect(innerCopy.config.itemsJson).toBe('[{"name":"sandcore"}]')
+    expect(projectCopy).toMatchObject({ id: 'project#0', parentWidgetId: 'inner#0', x: 10, y: 10 })
+    expect(projectCopy.config.text).toBe('{{name}}')
   })
 })

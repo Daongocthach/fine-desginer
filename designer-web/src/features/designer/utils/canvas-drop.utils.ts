@@ -1,6 +1,8 @@
 import i18n from '@/i18n/config'
 import { useThemeStore } from '@/providers/theme'
-import type { DesignerWidget } from '@/features/widgets/types'
+import type { DesignerWidget, WidgetCreateInput } from '@/features/widgets/types'
+import { repeaterSettings } from '@/features/widgets/utils/repeater.utils'
+import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
 import { isContainerType } from './canvas-gesture.utils'
 import { snapValue } from './precision.utils'
 
@@ -90,6 +92,33 @@ export function tagDropTarget(widgets: readonly DesignerWidget[], x: number, y: 
     .filter((widget) => widget.visible !== false && !isContainerType(widget.type))
     .sort((left, right) => right.zIndex - left.zIndex)
     .find((widget) => x >= widget.x && x <= widget.x + widget.width && y >= widget.y && y <= widget.y + widget.height)
+}
+
+/**
+ * The item template of a REPEATER dropped on the canvas: one TEXT widget that
+ * fills the repeater's item cell with its text centred. It is parented to the
+ * repeater, so it is selected and configured like any text widget.
+ */
+export function repeaterTemplateText(repeater: WidgetCreateInput & { id: string }, zIndex: number): WidgetCreateInput {
+  const { itemWidth, itemHeight } = repeaterSettings(repeater.config ?? {}, {
+    width: repeater.width ?? 360,
+    height: repeater.height ?? 240,
+  })
+  return {
+    id: createWidgetId(),
+    screenId: repeater.screenId,
+    type: 'TEXT',
+    name: 'Text',
+    parentWidgetId: repeater.id,
+    x: repeater.x,
+    y: repeater.y,
+    width: itemWidth,
+    height: itemHeight,
+    zIndex,
+    rotation: 0,
+    visible: true,
+    config: { text: '{{value}}', fontSize: 16, align: 'center', verticalAlign: 'middle' },
+  }
 }
 
 export function defaultConfig(type: string): Record<string, unknown> {

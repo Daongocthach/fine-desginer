@@ -8,6 +8,8 @@ import type { ProjectLanguage } from '@/features/projects/types'
 import { WidgetRenderer } from './WidgetRenderer'
 import type { DesignerWidget, TagWriter } from '../types'
 import type { TagValueSnapshot } from '@/features/tags/types'
+import { useScriptWidgetMap } from '@/features/project-code/script-host/script-host.context'
+import { scriptGeometry, widgetPropsOf } from '@/features/project-code/script-host/script-widgets'
 
 const NO_SELECTION: Record<string, string> = {}
 const NO_WIDGETS: DesignerWidget[] = []
@@ -98,7 +100,7 @@ function RuntimeWidgetCanvasComponent({
   )
   // Template children of repeaters are drawn by their repeater, once per item, not by this canvas.
   const repeaterOwners = useMemo(() => repeaterOwnerIds(widgets), [widgets])
-  const templates = useMemo(() => repeaterTemplates(widgets, repeaterOwners), [repeaterOwners, widgets])
+  const templates = useMemo(() => repeaterTemplates(widgets), [widgets])
   const repeaterHost = useMemo<RepeaterHostValue>(
     () => ({ templateOf: (id) => templates.get(id) ?? NO_WIDGETS, renderItem: renderNested }),
     [renderNested, templates],
@@ -122,6 +124,8 @@ function RuntimeWidgetCanvasComponent({
     [screenId],
   )
   const navigationSelection = useMemo(() => ({ screenId, selected, select }), [screenId, selected, select])
+  // Scripts may move and resize widgets (`ctx.widget(...).set({ x, y, width, height })`).
+  const scriptProps = useScriptWidgetMap()
 
   return (
     <EmbeddedScreenContext.Provider value={embeddedValue}>
@@ -129,6 +133,7 @@ function RuntimeWidgetCanvasComponent({
         <NavigationSelectionContext.Provider value={navigationSelection}>
           {widgets.map((widget) => {
             if (repeaterOwners.has(widget.id)) return null
+            const box = scriptGeometry(widgetPropsOf(scriptProps, widget), widget)
             return (
               // The wrapper takes no clicks itself: a hidden widget renders nothing inside it,
               // and an empty full-size wrapper must not block the widgets below.
@@ -137,12 +142,13 @@ function RuntimeWidgetCanvasComponent({
                 className="pointer-events-none [&>*]:pointer-events-auto"
                 style={{
                   position: 'absolute',
-                  left: widget.x,
-                  top: widget.y,
-                  width: widget.width,
-                  height: widget.height,
+                  left: box.x,
+                  top: box.y,
+                  width: box.width,
+                  height: box.height,
                   transform: `rotate(${widget.rotation}deg)`,
                   zIndex: widget.zIndex,
+                  transition: box === widget ? undefined : 'left 200ms ease, top 200ms ease, width 200ms ease, height 200ms ease',
                 }}
               >
                 <WidgetRenderer

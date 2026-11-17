@@ -16,10 +16,11 @@ const NO_CONFIG = {}
 
 /**
  * Items of a REPEATER. `jsonTag`: the value of the tag bound to `items` (a JSON
- * array), or the static `sampleData` when nothing is bound. `database`: the
- * rows of its query, loaded like a DATA_TABLE's (same source, polling and
- * cache); the design canvas uses the last "run" preview rows instead. Outside
- * `live` views the items are only the design sample.
+ * array); nothing bound or no value yet means no items at runtime. `database`:
+ * the rows of its query, loaded like a DATA_TABLE's (same source, polling and
+ * cache); the design canvas uses the last "run" preview rows instead. `json`:
+ * the items of JSON text in the config (a nested repeater's `{{field}}` of its item). Outside
+ * `live` views a JSON tag repeater has no items (the canvas draws its template only).
  */
 export function useRepeaterItems(
   widget: DesignerWidget,
@@ -29,8 +30,10 @@ export function useRepeaterItems(
 ): RepeaterItemsResult {
   // Rebuilt every render (the renderer passes a fresh config); the memo below keys on its fields.
   const settings = repeaterSettings(widget.config, widget)
-  const { maxItems, sampleData } = settings
+  const { maxItems } = settings
   const database = settings.dataSource === 'database'
+  const json = settings.dataSource === 'json'
+  const itemsJson = settings.itemsJson
   // Always called (hook order); a jsonTag repeater passes an empty config, so no query runs.
   const table = dataTableSettings(database ? widget.config : NO_CONFIG)
   const rows = useDataTableRows(widget.id, projectId, table)
@@ -41,6 +44,11 @@ export function useRepeaterItems(
 
   const result = useMemo((): Omit<RepeaterItemsResult, 'settings'> => {
     const of = (items: RepeaterItem[], status: RepeaterItemsStatus = 'ready') => ({ items, status })
+    if (json) {
+      // JSON text of the config (e.g. `{{projects}}` of the outer item): no live view needed.
+      const items = parseRepeaterItems(itemsJson, maxItems)
+      return items ? of(items) : of([], live ? 'invalid' : 'ready')
+    }
     if (database) {
       if (!rows.live) return of(parseRepeaterItems(previewRows ?? [], maxItems) ?? [])
       if (!rows.configured) return of([], 'notConfigured')
@@ -48,15 +56,17 @@ export function useRepeaterItems(
       if (!tableRows) return of([], rows.error ? 'error' : 'loading')
       return of(parseRepeaterItems(tableRows, maxItems) ?? [])
     }
-    const source = live && bound ? boundValue : sampleData
+    // Only the bound tag's value is shown; without a live view there are no items.
+    const source = live && bound ? boundValue : undefined
     // A bound tag without a value yet (startup, no reading) shows no item, not an error.
     if (source === undefined || source === null) return of([])
     const items = parseRepeaterItems(source, maxItems)
     return items ? of(items) : of([], live ? 'invalid' : 'ready')
   }, [
     maxItems,
-    sampleData,
     database,
+    json,
+    itemsJson,
     rows.live,
     rows.configured,
     rows.loading,

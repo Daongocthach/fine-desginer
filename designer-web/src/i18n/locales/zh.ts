@@ -1242,12 +1242,12 @@ export const zh: TranslationResource = {
       sources: {
         jsonTag: 'JSON 变量',
         database: '数据库',
+        json: '外层项目字段',
       },
+      itemsJson: 'JSON 列表',
+      itemsJsonHint: '外层项中保存列表的字段，例如 projects。',
       itemsTag: '列表变量',
       itemsTagHint: '变量的值必须是 JSON 数组，例如 [{"name":"泵 1"}]。',
-      staticItems: '静态 / 示例项目（JSON）',
-      sampleItems: '设计用示例项目（JSON）',
-      invalidJson: '不是有效的 JSON 数组。',
       placeholderHint:
         '将子控件放在框的第一个格子中。在它们的文本和动作参数中，{{fieldToken}} 取项目的值，{{indexToken}} 取序号（从 0 开始）。',
       direction: '排列方向',
@@ -1507,6 +1507,7 @@ export const zh: TranslationResource = {
       },
       connection: '连接',
       noConnection: '选择连接',
+      runtimeDb: '运行时数据库',
       missingConnection: '已删除的连接',
       noConnectionsHint: '项目还没有数据库连接。请在左侧的数据库中添加。',
       query: 'SQL 查询',
@@ -5055,6 +5056,7 @@ export const zh: TranslationResource = {
     repeater: {
       label: '重复列表',
       dropHint: '将控件拖入此格作为每个项目的模板',
+      noData: '无数据',
       loading: '正在加载数据…',
       loadFailed: '无法加载数据。',
       invalidData: '数据不是 JSON 数组。',

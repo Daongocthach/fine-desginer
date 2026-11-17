@@ -2,20 +2,41 @@ import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Rows3 } from 'lucide-react'
 import { useRepeaterHost } from '../hooks/useRepeaterHost'
-import { useRepeaterItems } from '../hooks/useRepeaterItems'
+import { useRepeaterItems, type RepeaterItemsStatus } from '../hooks/useRepeaterItems'
 import type { DesignerWidget, WidgetComponentProps } from '../types'
 import {
   instantiateRepeaterItem,
   repeaterContentSize,
   repeaterItemOffset,
-  REPEATER_PREVIEW_COPIES,
-  type RepeaterItem,
   type RepeaterSettings,
 } from '../utils/repeater.utils'
-import { SampleDataBadge } from './SampleData'
-import { WidgetRenderer } from './WidgetRenderer'
 
 const NO_WIDGETS: DesignerWidget[] = []
+
+const STATUS_MESSAGE_KEYS: Record<Exclude<RepeaterItemsStatus, 'ready'>, string> = {
+  loading: 'widgets.repeater.loading',
+  error: 'widgets.repeater.loadFailed',
+  invalid: 'widgets.repeater.invalidData',
+  notConfigured: 'widgets.repeater.notConfigured',
+}
+
+/** Runtime state with no item: the repeater's label centred, its state (or no data) below it. */
+function RepeaterEmpty({ status, emptyText }: { status: RepeaterItemsStatus; emptyText: string }) {
+  const { t } = useTranslation()
+  const bad = status === 'error' || status === 'invalid'
+  const message = status === 'ready' ? emptyText || t('widgets.repeater.noData') : t(STATUS_MESSAGE_KEYS[status])
+  return (
+    <div
+      className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center"
+      data-repeater-state={status}
+    >
+      <span className="text-sm text-hmi-text-muted">{t('widgets.repeater.label')}</span>
+      <span role={bad ? 'alert' : 'status'} className={bad ? 'text-xs text-hmi-bad' : 'text-xs text-hmi-text-muted'}>
+        {message}
+      </span>
+    </div>
+  )
+}
 
 function Notice({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'bad' }) {
   return (
@@ -39,32 +60,11 @@ function cellStyle(index: number, settings: RepeaterSettings) {
 
 /**
  * Design canvas: the template children are the canvas's own editable widgets
- * (drawn on top, in the first cell). The repeater outlines that cell and draws
- * faded, inert copies of the template for the next items with sample data.
+ * (drawn on top, in the first cell). The repeater only outlines that cell, so
+ * the canvas shows one item and no sample data.
  */
-function DesignPreview({
-  origin,
-  template,
-  items,
-  settings,
-  projectId,
-}: {
-  origin: { x: number; y: number }
-  template: DesignerWidget[]
-  items: RepeaterItem[]
-  settings: RepeaterSettings
-  projectId?: string
-}) {
+function DesignFrame({ template, settings }: { template: DesignerWidget[]; settings: RepeaterSettings }) {
   const { t } = useTranslation()
-  const { x, y } = origin
-  const copies = useMemo(
-    () =>
-      Array.from({ length: REPEATER_PREVIEW_COPIES }, (_, offset) => {
-        const index = offset + 1
-        return { index, widgets: instantiateRepeaterItem(template, { x, y }, items[index], index) }
-      }),
-    [items, template, x, y],
-  )
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" data-repeater-design="true">
       <div
@@ -74,25 +74,6 @@ function DesignPreview({
       >
         {template.length === 0 && <Notice>{t('widgets.repeater.dropHint')}</Notice>}
       </div>
-      {copies.map(({ index, widgets }) => (
-        <div
-          key={index}
-          aria-hidden="true"
-          className="absolute overflow-hidden opacity-40"
-          style={cellStyle(index, settings)}
-          data-repeater-preview={index}
-        >
-          {widgets.map((item) => (
-            <div
-              key={item.id}
-              className="absolute"
-              style={{ left: item.x, top: item.y, width: item.width, height: item.height, zIndex: item.zIndex }}
-            >
-              <WidgetRenderer widget={item} projectId={projectId} />
-            </div>
-          ))}
-        </div>
-      ))}
     </div>
   )
 }
@@ -100,7 +81,7 @@ function DesignPreview({
 /**
  * REPEATER: repeats its child widgets once per data item (see `repeater.utils`).
  * Runtime and preview draw every item as a nested live canvas inside a
- * scrolling area; the design canvas shows the template and two faded copies.
+ * scrolling area; the design canvas shows the template in one cell.
  */
 export function RepeaterWidget({ widget, values, projectId, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
@@ -126,16 +107,14 @@ export function RepeaterWidget({ widget, values, projectId, runtime }: WidgetCom
   if (!live) {
     return (
       <div className="relative h-full w-full">
-        {items.length > 1 && <SampleDataBadge />}
-        <DesignPreview origin={widget} template={template} items={items} settings={settings} projectId={projectId} />
+        <DesignFrame template={template} settings={settings} />
       </div>
     )
   }
-  if (status === 'loading') return <Notice>{t('widgets.repeater.loading')}</Notice>
-  if (status === 'error') return <Notice tone="bad">{t('widgets.repeater.loadFailed')}</Notice>
-  if (status === 'invalid') return <Notice tone="bad">{t('widgets.repeater.invalidData')}</Notice>
-  if (status === 'notConfigured') return <Notice>{t('widgets.repeater.notConfigured')}</Notice>
-  if (items.length === 0) return settings.emptyText ? <Notice>{settings.emptyText}</Notice> : null
+  // Nothing to repeat yet: the repeater stays visible, centred, with its state below.
+  if (status !== 'ready' || items.length === 0) {
+    return <RepeaterEmpty status={status} emptyText={settings.emptyText} />
+  }
 
   const content = repeaterContentSize(items.length, settings)
   return (

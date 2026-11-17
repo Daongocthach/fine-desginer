@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { DatabaseQueryResult } from '@/features/database-connections/types/database-connection.types'
 import type { TagValueSnapshot } from '@/features/tags/types'
@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/test/render'
 import { DataTableSourceContext } from '../hooks/useDataTableRows'
 import { RepeaterHostContext } from '../hooks/useRepeaterHost'
 import type { DataTableSource, DesignerWidget, WidgetConfig } from '../types'
-import { repeaterOwnerIds, repeaterTemplates } from '../utils/repeater.utils'
+import { repeaterTemplates } from '../utils/repeater.utils'
 import { RuntimeWidgetCanvas } from './RuntimeWidgetCanvas'
 import { WidgetRenderer } from './WidgetRenderer'
 
@@ -94,14 +94,18 @@ describe('RepeaterWidget at runtime', () => {
     expect(screen.getByText('Nothing to show')).toBeInTheDocument()
   })
 
-  it('reports a bound value that is not a JSON array', () => {
+  it('shows the labelled block when the bound value is not a JSON array', () => {
     renderRuntime([repeater(), label], snapshot('{"name":"x"}'))
-    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(document.querySelector('[data-repeater-state="invalid"]')).toBeInTheDocument()
   })
 
-  it('uses the static items when nothing is bound', () => {
-    renderRuntime([repeater({ sampleData: '[{"name":"Static"}]' }, false), label], {})
-    expect(screen.getByText('Static #0')).toBeInTheDocument()
+  it('shows no items at runtime when nothing is bound', () => {
+    renderRuntime([repeater({}, false), label], {})
+    expect(document.querySelector('[data-repeater-items]')).toBeNull()
+    expect(screen.queryByText('Pump A #0')).not.toBeInTheDocument()
+    // Without data the repeater stays visible, its state written below.
+    expect(screen.getByText('Lặp danh sách')).toBeInTheDocument()
+    expect(screen.getByText('Không có dữ liệu')).toBeInTheDocument()
   })
 
   it('loads the rows of its database query through the data table source', async () => {
@@ -141,7 +145,7 @@ describe('RepeaterWidget at runtime', () => {
 
 describe('RepeaterWidget on the design canvas', () => {
   function renderDesign(widget: DesignerWidget, widgets: DesignerWidget[]) {
-    const templates = repeaterTemplates(widgets, repeaterOwnerIds(widgets))
+    const templates = repeaterTemplates(widgets)
     return renderWithProviders(
       <RepeaterHostContext.Provider value={{ templateOf: (id) => templates.get(id) ?? [] }}>
         <WidgetRenderer widget={widget} />
@@ -149,21 +153,13 @@ describe('RepeaterWidget on the design canvas', () => {
     )
   }
 
-  it('outlines the template cell and draws two faded copies with sample items', async () => {
-    const widget = repeater({ sampleData: JSON.stringify([{ name: 'S0' }, { name: 'S1' }, { name: 'S2' }]) })
-    renderDesign(widget, [widget, label])
-    await waitFor(() => expect(document.querySelectorAll('[data-repeater-preview]')).toHaveLength(2))
-    expect(document.querySelector('[data-repeater-template-cell]')).not.toBeNull()
-    expect(screen.getByText('S1 #1')).toBeInTheDocument()
-    expect(screen.getByText('S2 #2')).toBeInTheDocument()
-    const copy = document.querySelector<HTMLElement>('[data-repeater-preview="1"]')
-    expect(copy?.style.top).toBe('40px')
-  })
-
-  it('keeps the placeholders in the copies without sample items', () => {
+  it('outlines one template cell and draws no sample copies', () => {
     const widget = repeater()
     renderDesign(widget, [widget, label])
-    expect(screen.getAllByText('{{name}} #{{index}}')).toHaveLength(2)
+    expect(document.querySelector('[data-repeater-template-cell]')).not.toBeNull()
+    expect(document.querySelector('[data-repeater-preview]')).toBeNull()
+    // The template widgets are the canvas's own widgets, not drawn again by the repeater.
+    expect(screen.queryByText('{{name}} #{{index}}')).not.toBeInTheDocument()
   })
 
   it('asks for template widgets when it has none', () => {

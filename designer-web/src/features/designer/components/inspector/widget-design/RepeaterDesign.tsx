@@ -1,10 +1,6 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Textarea } from '@/common/components/ui/textarea'
 import { DATA_TABLE_REFRESH_OPTIONS, dataTableSettings } from '@/features/widgets/utils/data-table.utils'
-import { formatRepeaterSample } from '@/features/widgets/utils/repeater-json.utils'
 import {
-  parseRepeaterItems,
   REPEATER_DATA_SOURCES,
   REPEATER_DIRECTIONS,
   REPEATER_MAX_COLUMNS,
@@ -17,31 +13,23 @@ import {
 import { useBindingsChange } from '../../../hooks/useBindingsChange'
 import { DataTableSourceSection } from '../DataTableSourceSection'
 import { InlineTagBinding } from '../InlineTagBinding'
-import { NumberControl, SegmentedControl, SelectControl, TextControl } from '../InspectorControls'
+import { InspectorHint, NumberControl, SegmentedControl, SelectControl, TextControl } from '../InspectorControls'
 import { AdvancedStyleSection } from './AdvancedStyleSection'
 import { AdvancedGeometryFields, Section } from './DesignFields'
 import { GeometrySection } from './GeometrySection'
 import type { TypeDesignProps } from './widget-design.types'
 
 /**
- * Inspector of REPEATER: data source (JSON array tag or database query), static
- * or sample items, layout of the items and their cell size. The item template
- * is the widgets placed inside the repeater's first cell.
+ * Inspector of REPEATER: data source (JSON array tag or database query), layout
+ * of the items and their cell size. The item template is the widgets placed
+ * inside the repeater's first cell (selected and configured on their own).
  */
 export function RepeaterDesign({ widget, widgets, onChange, onConfigChange, projectId }: TypeDesignProps) {
   const { t } = useTranslation()
   const bindingsChange = useBindingsChange(onChange)
   const settings = repeaterSettings(widget.config, widget)
-  const [sampleDraft, setSampleDraft] = useState<string | null>(null)
-  const sampleText = sampleDraft ?? formatRepeaterSample(settings.sampleData)
-  const sampleInvalid = Boolean(sampleText.trim()) && parseRepeaterItems(sampleText, REPEATER_MAX_ITEMS) === null
   const refreshMs = dataTableSettings(widget.config).refreshMs
 
-  const commitSample = () => {
-    const sampleData = formatRepeaterSample(sampleDraft ?? settings.sampleData)
-    if (sampleData !== settings.sampleData) onConfigChange({ sampleData })
-    if (!sampleInvalid) setSampleDraft(null)
-  }
   const refreshLabel = (ms: number) =>
     ms === 0 ? t('designer.dataTable.refreshOff') : t('designer.dataTable.refreshEvery', { seconds: ms / 1000 })
 
@@ -65,6 +53,18 @@ export function RepeaterDesign({ widget, widgets, onChange, onConfigChange, proj
             />
           </>
         )}
+        {settings.dataSource === 'json' && (
+          <>
+            <TextControl
+              label={t('designer.repeater.itemsJson')}
+              value={settings.itemsJson}
+              placeholder="{{projects}}"
+              commitOnBlur
+              onChange={(itemsJson) => onConfigChange({ itemsJson })}
+            />
+            <InspectorHint>{t('designer.repeater.itemsJsonHint')}</InspectorHint>
+          </>
+        )}
         {settings.dataSource === 'database' && (
           <SelectControl
             label={t('designer.dataTable.refresh')}
@@ -72,23 +72,6 @@ export function RepeaterDesign({ widget, widgets, onChange, onConfigChange, proj
             options={DATA_TABLE_REFRESH_OPTIONS.map((ms) => ({ value: String(ms), label: refreshLabel(ms) }))}
             onChange={(value) => onConfigChange({ dataRefreshMs: Number(value) })}
           />
-        )}
-        <Textarea
-          label={t(
-            settings.dataSource === 'jsonTag' ? 'designer.repeater.staticItems' : 'designer.repeater.sampleItems',
-          )}
-          value={sampleText}
-          onChange={(event) => setSampleDraft(event.target.value)}
-          onBlur={commitSample}
-          placeholder='[{"name": "Pump 1", "speed": 1450}]'
-          spellCheck={false}
-          rows={4}
-          className="min-h-[88px] font-mono text-xs"
-        />
-        {sampleInvalid && (
-          <p role="alert" className="text-2xs text-destructive">
-            {t('designer.repeater.invalidJson')}
-          </p>
         )}
       </Section>
 

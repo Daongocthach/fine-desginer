@@ -1259,12 +1259,12 @@ export const en: TranslationResource = {
       sources: {
         jsonTag: 'JSON tag',
         database: 'Database',
+        json: 'Field of the item',
       },
+      itemsJson: 'Items JSON',
+      itemsJsonHint: 'Field of the outer item that holds the list, e.g. projects.',
       itemsTag: 'Items tag',
       itemsTagHint: 'The tag value must be a JSON array, e.g. [{"name":"Pump 1"}].',
-      staticItems: 'Static / sample items (JSON)',
-      sampleItems: 'Sample items for design (JSON)',
-      invalidJson: 'Not a valid JSON array.',
       placeholderHint:
         'Place child widgets in the first cell of the frame. In their texts and action parameters, {{fieldToken}} takes the item value and {{indexToken}} its position (from 0).',
       direction: 'Direction',
@@ -1526,6 +1526,7 @@ export const en: TranslationResource = {
       },
       connection: 'Connection',
       noConnection: 'Select a connection',
+      runtimeDb: 'Runtime database',
       missingConnection: 'Deleted connection',
       noConnectionsHint: 'The project has no database connection. Add one in Database on the left.',
       query: 'SQL query',
@@ -5130,6 +5131,7 @@ export const en: TranslationResource = {
     repeater: {
       label: 'Repeater',
       dropHint: 'Drop widgets in this cell to build the item template',
+      noData: 'No data',
       loading: 'Loading data…',
       loadFailed: 'Could not load the data.',
       invalidData: 'The data is not a JSON array.',

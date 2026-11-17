@@ -1254,12 +1254,12 @@ export const vi = {
       sources: {
         jsonTag: 'Biến JSON',
         database: 'Database',
+        json: 'Field của item',
       },
+      itemsJson: 'JSON danh sách',
+      itemsJsonHint: 'Trường của item cha chứa danh sách, ví dụ projects.',
       itemsTag: 'Biến danh sách',
       itemsTagHint: 'Giá trị của biến phải là mảng JSON, ví dụ [{"name":"Bơm 1"}].',
-      staticItems: 'Mục tĩnh / mẫu (JSON)',
-      sampleItems: 'Mục mẫu cho thiết kế (JSON)',
-      invalidJson: 'Không phải mảng JSON hợp lệ.',
       placeholderHint:
         'Đặt widget con vào ô đầu tiên của khung. Trong văn bản và tham số hành động của chúng, dùng {{fieldToken}} để lấy giá trị của mục và {{indexToken}} cho số thứ tự (từ 0).',
       direction: 'Hướng xếp',
@@ -1521,6 +1521,7 @@ export const vi = {
       },
       connection: 'Kết nối',
       noConnection: 'Chọn kết nối',
+      runtimeDb: 'Cơ sở dữ liệu runtime',
       missingConnection: 'Kết nối đã bị xóa',
       noConnectionsHint: 'Dự án chưa có kết nối database. Thêm kết nối ở mục Database bên trái.',
       query: 'Câu lệnh SQL',
@@ -5116,6 +5117,7 @@ export const vi = {
     repeater: {
       label: 'Lặp danh sách',
       dropHint: 'Kéo widget vào ô này để làm mẫu cho mỗi mục',
+      noData: 'Không có dữ liệu',
       loading: 'Đang tải dữ liệu…',
       loadFailed: 'Không tải được dữ liệu.',
       invalidData: 'Dữ liệu không phải mảng JSON.',

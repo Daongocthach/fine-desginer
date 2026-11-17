@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useRef, type DragEvent, type RefObject } from 'react'
 import type { TFunction } from 'i18next'
-import type { DesignerWidget } from '@/features/widgets/types'
+import type { DesignerWidget, WidgetCreateInput } from '@/features/widgets/types'
 import { extractModelFiles } from '@/features/widgets/utils/model-3d.utils'
+import { createWidgetId } from '@/features/widgets/utils/widget-model.utils'
 import type { PalettePointerDrop } from '../components/DesignerSidebar'
 import { DESIGNER_TAG_MIME, DESIGNER_WIDGET_MIME } from '../constants/palette.constants'
 import type { DesignerScreen } from '../types'
 import type { DesignerActions } from '../stores/designer.store'
 import { bindTag, createWidgetFromTag, parseTagDragPayload, type TagSummary } from '../utils/binding.utils'
 import { isContainerType } from '../utils/canvas-gesture.utils'
-import { defaultConfig, placePaletteWidget, tagDropTarget, type WidgetDropPayload } from '../utils/canvas-drop.utils'
+import {
+  defaultConfig,
+  placePaletteWidget,
+  repeaterTemplateText,
+  tagDropTarget,
+  type WidgetDropPayload,
+} from '../utils/canvas-drop.utils'
 import { extractImageFiles, uploadAndCreateImageWidgets } from '../utils/designer-image.utils'
 import { placeModelFiles } from '../utils/designer-model.utils'
 import { topZIndex } from '../utils/widget-arrange.utils'
@@ -84,18 +91,27 @@ export function useCanvasDrop({
         snapToGrid,
         gridSize,
       })
-      actions.addWidget({
+      const zIndex = topZIndex(widgets)
+      const isRepeater = type === 'REPEATER'
+      const widget: WidgetCreateInput & { id: string } = {
+        id: createWidgetId(),
         screenId: screen.id,
         type: type === 'circle' ? 'ELLIPSE' : type,
         name: payload.label || payload.name || type,
         parentWidgetId: parent?.id ?? null,
         ...geometry,
         // Always on top, so a widget dropped into a container sits above its parent.
-        zIndex: topZIndex(widgets),
+        zIndex,
         visible: payload.defaultVisible ?? true,
         rotation: 0,
-        config: payload.defaultConfig ?? defaultConfig(type),
-      })
+        // A repeater's single item cell is its whole frame, so its template is centred in the repeater.
+        config: isRepeater
+          ? { ...payload.defaultConfig, itemWidth: geometry.width, itemHeight: geometry.height }
+          : (payload.defaultConfig ?? defaultConfig(type)),
+      }
+      // A repeater comes with its item template: one centred text widget in its cell.
+      if (isRepeater) actions.addWidgets([widget, repeaterTemplateText(widget, zIndex + 1)])
+      else actions.addWidget(widget)
       rememberWidgetType(type)
       onWidgetSelect?.('')
     },

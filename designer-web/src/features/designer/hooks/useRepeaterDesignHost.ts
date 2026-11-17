@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { RepeaterHostValue } from '@/features/widgets/hooks/useRepeaterHost'
 import type { DesignerWidget } from '@/features/widgets/types'
-import { repeaterOwnerIds, repeaterTemplates } from '@/features/widgets/utils/repeater.utils'
+import { repeaterTemplates } from '@/features/widgets/utils/repeater.utils'
 
 const NO_WIDGETS: DesignerWidget[] = []
 
@@ -12,7 +12,7 @@ const NO_WIDGETS: DesignerWidget[] = []
  */
 export function useRepeaterDesignHost(widgets: readonly DesignerWidget[]): RepeaterHostValue {
   return useMemo(() => {
-    const templates = repeaterTemplates(widgets, repeaterOwnerIds(widgets))
+    const templates = repeaterTemplates(widgets)
     return { templateOf: (id: string) => templates.get(id) ?? NO_WIDGETS }
   }, [widgets])
 }
