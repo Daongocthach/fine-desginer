@@ -11,7 +11,7 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
-import { UserThrottlerGuard } from '../../common/guards/user-throttler.guard';
+import { RuntimeProjectThrottlerGuard } from '../../common/guards/runtime-project-throttler.guard';
 import { RuntimePublicationService } from '../runtime/runtime-publication.service';
 import { CallHttpApiDto } from './dto/call-http-api.dto';
 import { callSavedHttpApi } from './http-api/http-api-call';
@@ -32,8 +32,10 @@ export class RuntimeHttpApiController {
 
   @Post('http-api/call')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(UserThrottlerGuard)
-  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  // Per client and project: an HMI page polls its APIs every few seconds and a plant PC can run
+  // several project runtimes at once (SCADA Monitor tabs).
+  @UseGuards(RuntimeProjectThrottlerGuard)
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Call a saved HTTP API datasource of the published project',
   })
