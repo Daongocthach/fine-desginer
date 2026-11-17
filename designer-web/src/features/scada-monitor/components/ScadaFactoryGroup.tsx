@@ -32,9 +32,9 @@ export function ScadaFactoryGroup({
           className="h-9 w-full justify-start gap-2 px-2 text-sm font-semibold text-foreground"
           aria-label={t('scadaSidebar.toggleFactory', { name: factory.name })}
         >
-          <Chevron className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <Factory className="size-4 shrink-0 text-primary" aria-hidden="true" />
           <span className="truncate">{factory.name}</span>
+          <Chevron className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col gap-0.5 pt-0.5 pl-6">

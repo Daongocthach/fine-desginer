@@ -1,4 +1,4 @@
-import { Factory, LayoutDashboard, Settings } from 'lucide-react'
+import { Factory, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { cn } from '@/utils/cn'
@@ -9,20 +9,16 @@ import { ScadaFactoryGroup } from './ScadaFactoryGroup'
 export interface ScadaMonitorSidebarProps {
   factories: ScadaFactoryItem[]
   selectedScreenId?: string | null
-  dashboardActive?: boolean
   onSelectScreen?: (screen: ScadaScreenItem) => void
-  onDashboard?: () => void
   onSystemSettings?: () => void
   className?: string
 }
 
-/** Left navigation of the SCADA central monitor: brand, dashboard link, factory tree and system settings. */
+/** Left navigation of the SCADA central monitor: brand, factory tree and system settings. */
 export function ScadaMonitorSidebar({
   factories,
   selectedScreenId = null,
-  dashboardActive = false,
   onSelectScreen,
-  onDashboard,
   onSystemSettings,
   className,
 }: ScadaMonitorSidebarProps) {
@@ -34,7 +30,7 @@ export function ScadaMonitorSidebar({
       aria-label={t('scadaSidebar.ariaLabel')}
       className={cn('flex h-full w-60 shrink-0 flex-col border-r border-border bg-background', className)}
     >
-      <div className="flex items-center gap-3 px-4 pt-5 pb-4">
+      <div className="flex items-center gap-2.5 px-5 pt-5 pb-4">
         <Factory className="size-8 shrink-0 text-primary" aria-hidden="true" />
         <div className="min-w-0">
           <p className="truncate text-base leading-5 font-semibold text-foreground">{t('scadaSidebar.brand')}</p>
@@ -43,23 +39,10 @@ export function ScadaMonitorSidebar({
       </div>
 
       <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pb-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-current={dashboardActive ? 'page' : undefined}
-          className={cn(
-            'h-9 w-full justify-start gap-2 px-2 text-sm',
-            dashboardActive
-              ? 'bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary'
-              : 'font-normal text-foreground',
-          )}
-          onClick={onDashboard}
-        >
-          <LayoutDashboard className="size-4 shrink-0" aria-hidden="true" />
-          {t('scadaSidebar.dashboard')}
-        </Button>
-
-        <p className="px-2 pt-4 pb-1 text-xs font-medium text-muted-foreground">{t('scadaSidebar.factories')}</p>
+        <div className="flex h-9 items-center gap-2 px-2 pt-1 text-sm font-semibold text-foreground">
+          <Factory className="size-4 shrink-0 text-primary" aria-hidden="true" />
+          <span className="truncate">{t('scadaSidebar.factories')}</span>
+        </div>
         {factories.map((factory) => (
           <ScadaFactoryGroup
             key={factory.id}

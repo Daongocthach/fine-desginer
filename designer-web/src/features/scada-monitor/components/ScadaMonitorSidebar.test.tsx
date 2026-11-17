@@ -17,22 +17,17 @@ describe('ScadaMonitorSidebar', () => {
 
   it('reports the clicked screen and the navigation actions', () => {
     const onSelectScreen = vi.fn()
-    const onDashboard = vi.fn()
     const onSystemSettings = vi.fn()
     renderWithProviders(
       <ScadaMonitorSidebar
         factories={SAMPLE_SCADA_FACTORIES}
         onSelectScreen={onSelectScreen}
-        onDashboard={onDashboard}
         onSystemSettings={onSystemSettings}
       />,
     )
 
     fireEvent.click(screen.getAllByRole('button', { name: 'SCADA CASTING' })[0])
     expect(onSelectScreen).toHaveBeenCalledWith({ id: 'x1-casting', name: 'SCADA CASTING' })
-
-    fireEvent.click(screen.getByRole('button', { name: 'Tổng quan' }))
-    expect(onDashboard).toHaveBeenCalledTimes(1)
 
     fireEvent.click(screen.getByRole('button', { name: 'Cài đặt hệ thống' }))
     expect(onSystemSettings).toHaveBeenCalledTimes(1)
