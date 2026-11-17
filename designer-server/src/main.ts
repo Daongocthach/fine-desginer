@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import helmet from 'helmet';
 import * as cookieParser from 'cookie-parser';
 import { json, urlencoded } from 'express';
 import { mkdirSync } from 'node:fs';
@@ -11,6 +10,7 @@ import { resolve } from 'node:path';
 import { AppModule } from './app.module';
 import { APP_OPTIONS } from './app.options';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { securityHeaders } from './common/security/security-headers';
 import { RuntimeSiteService } from './modules/release-packages/runtime-site.service';
 import { startRuntimePortListeners } from './modules/projects/runtime-port-listener';
 import type * as http from 'node:http';
@@ -32,11 +32,7 @@ async function bootstrap() {
   const trustProxy = config.get<number>('TRUST_PROXY', 0);
   if (trustProxy > 0) app.set('trust proxy', trustProxy);
   // Helmet must run before static assets so uploads get nosniff/CSP headers.
-  app.use(
-    helmet({
-      crossOriginResourcePolicy: false,
-    }),
-  );
+  app.use(securityHeaders());
   app.useStaticAssets(uploadDirectory, {
     prefix: '/uploads/',
     immutable: true,
