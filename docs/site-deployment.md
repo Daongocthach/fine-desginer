@@ -15,7 +15,7 @@ deploy/site/scripts/package.sh  ──USB──▶  scripts/install.sh | upgrade
 
 | Service    | Image                         | Vai trò                                                      | Cổng ra mạng |
 | ---------- | ----------------------------- | ------------------------------------------------------------ | ------------ |
-| `web`      | `fine-design/web:<ver>`     | nginx: SPA, HTTPS, proxy `/api` (kể cả WebSocket), `/uploads`, `/runtime*`, cổng runtime riêng | 18080 → 18443 (`HTTP_PORT`/`HTTPS_PORT`), 9001–9050 (HTTP thuần) |
+| `web`      | `fine-design/web:<ver>`     | nginx: SPA, HTTP (mặc định) hoặc HTTPS theo `FINE_TLS`, proxy `/api` (kể cả WebSocket), `/uploads`, `/runtime*`, cổng runtime riêng | 18080 (`HTTP_PORT`); 18443 (`HTTPS_PORT`) khi `FINE_TLS=on`; 9001–9050 (HTTP thuần) |
 | `server`   | `fine-design/server:<ver>`  | API NestJS; tự chạy `prisma migrate deploy` khi khởi động; chứa runtime template | không        |
 | `postgres` | `postgres:17-alpine`          | Database                                                     | không        |
 
@@ -27,14 +27,22 @@ Giá trị tag đọc từ PLC chỉ nằm trong bộ nhớ của `server` và �
 
 Source: [deploy/site](../deploy/site).
 
-## Vì sao bắt buộc HTTPS trong LAN
+## HTTP hay HTTPS (`FINE_TLS`)
 
-Ở chế độ production, server bắt buộc `COOKIE_SECURE=true`, và trình duyệt chỉ lưu cookie Secure (refresh token) khi truy cập qua HTTPS. Vì vậy `install.sh` tự tạo:
+Mặc định `FINE_TLS="off"`: máy xưởng chạy **HTTP thuần** trên `HTTP_PORT` (18080), không cần chứng chỉ. Trình duyệt và MCP client (Claude Code...) kết nối thẳng `http://<IP>:18080`, MCP là `http://<IP>:18080/api/mcp`. Server dùng `COOKIE_SECURE=auto`, nên cookie đăng nhập chỉ gắn cờ Secure khi request thật sự đi qua HTTPS. Frontend có sẵn fallback cho các API chỉ chạy được trong secure context (sinh UUID, copy clipboard).
+
+Lưu ý: ở chế độ HTTP, token và mật khẩu đi trong LAN không mã hóa. Chỉ dùng trong mạng xưởng/OT kín.
+
+`FINE_TLS="on"`: nginx phục vụ HTTPS trên `HTTPS_PORT` (18443), còn cổng 18080 chỉ chuyển hướng sang đó. Nếu thiếu `certs/server.crt`, nginx tự quay về HTTP. Đổi chế độ: sửa `FINE_TLS` trong `.env`, chạy `scripts/update-addresses.sh` rồi `docker compose up -d`. Trên Windows chỉ cần chạy `MO-FINE-DESIGN.bat`, script tự cập nhật địa chỉ.
+
+Bản cài cũ khi nâng cấp sẽ được thêm `FINE_TLS="off"`, tức chuyển sang HTTP. Muốn giữ HTTPS thì đặt `FINE_TLS="on"` trong `.env`.
+
+Chứng chỉ vẫn luôn được sinh lúc cài, để bật HTTPS lúc nào cũng được. `install.sh` tạo:
 
 - `certs/ca.crt` / `ca.key`: CA nội bộ của site, hạn 10 năm. Cài `ca.crt` vào mục **Trusted Root Certification Authorities** trên các máy trạm, khi đó trình duyệt không còn cảnh báo.
 - `certs/server.crt` / `server.key`: chứng chỉ cho các IP/tên máy trong `SITE_ADDRESSES`, hạn 825 ngày. Gia hạn hoặc đổi IP bằng `scripts/update-addresses.sh`. CA được giữ nguyên nên máy trạm không phải cài lại.
 
-Server chấp nhận mọi Origin (`CORS_ORIGINS` chỉ còn dùng để mở trình duyệt/shortcut). `SITE_ADDRESSES` được tự lấy lúc cài (mọi IP LAN + tên máy + `localhost`) và chỉ dùng cho chứng chỉ HTTPS. Trên Windows, `MO-FINE-DESIGN.bat` tự thêm IP mới và cấp lại chứng chỉ khi máy đổi IP (CA giữ nguyên).
+Server chấp nhận mọi Origin (`CORS_ORIGINS` chỉ còn dùng để mở trình duyệt/shortcut). `SITE_ADDRESSES` được tự lấy lúc cài (mọi IP LAN + tên máy + `localhost`) và dùng cho chứng chỉ HTTPS. Trên Windows, `MO-FINE-DESIGN.bat` tự thêm IP mới và cấp lại chứng chỉ khi máy đổi IP (CA giữ nguyên).
 
 ## Đóng gói (văn phòng)
 
@@ -127,10 +135,10 @@ Kết quả trong `deploy/site/out/`:
    - Chờ Docker Desktop báo "Engine running", sau đó bấm đúp lại `CAI-DAT.bat`.
 4. Script sẽ tự động:
    - Nạp các Docker images offline.
-   - Phát hiện các IP mạng LAN của máy và cổng khả dụng. Cổng web mặc định 18080 (HTTP) / 18443 (HTTPS) để tránh 80/443 hay bị IIS, Skype... chiếm; nếu vẫn bận, installer tự chọn cổng trống kế tiếp. Truy cập: `https://<IP>:18443`. Bản đã cài trước đó giữ nguyên cổng cũ khi nâng cấp.
+   - Phát hiện các IP mạng LAN của máy và cổng khả dụng. Cổng web mặc định 18080 (HTTP) / 18443 (HTTPS) để tránh 80/443 hay bị IIS, Skype... chiếm; nếu vẫn bận, installer tự chọn cổng trống kế tiếp. Truy cập: `http://<IP>:18080` (hoặc `https://<IP>:18443` khi `FINE_TLS=on`). Bản đã cài trước đó giữ nguyên cổng cũ khi nâng cấp.
    - Nạp dữ liệu dev từ `import/`: khôi phục database, volume `uploads`, volume `storage` và áp dụng key mã hóa/JWT tương ứng (bỏ qua bước tạo admin vì đã có sẵn tài khoản từ dev).
    - Khởi động các container (`postgres`, `server`, `web`).
-   - Cài đặt chứng chỉ `ca.crt` vào Trusted Root Certification Authorities của Windows (`Cert:\CurrentUser\Root`).
+   - Khi `FINE_TLS=on`: cài đặt chứng chỉ `ca.crt` vào Trusted Root Certification Authorities của Windows (`Cert:\CurrentUser\Root`).
    - Tạo shortcut `FineDesign.url` trên Desktop và tự động mở trình duyệt.
 
 Thư mục cài đặt mặc định là `C:\FINE-Site` (có thể đổi bằng biến môi trường `FINE_HOME`).

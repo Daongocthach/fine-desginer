@@ -12,6 +12,7 @@ import type { Datasource } from '../types'
 import { databaseCellTag } from '../utils/database-query.utils'
 import type { CellColumn } from '../utils/cell-tag.utils'
 import { POLL_INTERVAL_MS } from '../constants/table-tags.constants'
+import { randomUuid } from '@/utils/uuid.utils'
 
 /** Poll interval of a saved query, in ms. The server clamps to the same range. */
 export { POLL_INTERVAL_MS } from '../constants/table-tags.constants'
@@ -51,7 +52,7 @@ export function useDatabaseQueryTags(
     if (saved?.name === payload.name && JSON.stringify(saved.config) === JSON.stringify(config)) return saved
     const next = saved
       ? await updateDatasource(projectId, saved.id, payload)
-      : await createDatasource(projectId, { ...payload, externalId: crypto.randomUUID() })
+      : await createDatasource(projectId, { ...payload, externalId: randomUuid() })
     setSaved(next)
     await client.invalidateQueries({ queryKey: datasourceKeys.project(projectId) })
     return next

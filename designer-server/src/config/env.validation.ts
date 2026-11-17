@@ -73,16 +73,14 @@ export function validateEnvironment(config: Record<string, unknown>) {
   const cookieSecure = String(
     config.COOKIE_SECURE ?? config.NODE_ENV === 'production',
   ).toLowerCase();
-  if (!['true', 'false'].includes(cookieSecure)) {
-    throw new Error('COOKIE_SECURE must be true or false');
+  if (!['true', 'false', 'auto'].includes(cookieSecure)) {
+    throw new Error('COOKIE_SECURE must be true, false, or auto');
   }
-  if (
-    (config.NODE_ENV === 'production' || cookieSameSite === 'none') &&
-    cookieSecure !== 'true'
-  ) {
-    throw new Error(
-      'COOKIE_SECURE must be true in production and with SameSite=None',
-    );
+  // Production defaults to Secure cookies. Plant installs use "auto" (Secure
+  // only on HTTPS requests) so they also work over plain HTTP (FINE_TLS=off).
+  // Browsers reject SameSite=None without Secure, so that stays invalid.
+  if (cookieSameSite === 'none' && cookieSecure !== 'true') {
+    throw new Error('COOKIE_SECURE must be true with SameSite=None');
   }
   // Host/origin restrictions are disabled; driver and connection enablement
   // remain responsible for whether an integration is used.

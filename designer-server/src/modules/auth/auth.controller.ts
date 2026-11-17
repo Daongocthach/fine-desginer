@@ -158,7 +158,12 @@ export class AuthController {
     return this.config.get<string>('REFRESH_COOKIE_NAME', 'fine_refresh_token');
   }
 
-  private cookieOptions(): CookieOptions {
+  /**
+   * COOKIE_SECURE: "true"/"false", or "auto" = Secure only when the request
+   * arrived over HTTPS (behind nginx via trust proxy + X-Forwarded-Proto), so
+   * one install serves both HTTPS and plain-HTTP plant networks.
+   */
+  private cookieOptions(request: Request): CookieOptions {
     const isProduction = this.config.get<string>('NODE_ENV') === 'production';
     const configuredSameSite = this.config
       .get<string>('COOKIE_SAME_SITE', 'lax')
@@ -167,10 +172,13 @@ export class AuthController {
       configuredSameSite === 'none' || configuredSameSite === 'strict'
         ? configuredSameSite
         : 'lax';
+    const configuredSecure = this.config.get<string>('COOKIE_SECURE');
     const secure =
-      this.config.get<string>('COOKIE_SECURE') !== undefined
-        ? this.config.get<string>('COOKIE_SECURE') === 'true'
-        : isProduction || sameSite === 'none';
+      configuredSecure === 'auto'
+        ? request.secure
+        : configuredSecure !== undefined
+          ? configuredSecure === 'true'
+          : isProduction || sameSite === 'none';
 
     return {
       httpOnly: true,
@@ -203,11 +211,11 @@ export class AuthController {
   }
 
   private setRefreshCookie(response: Response, token: string) {
-    response.cookie(this.cookieName(), token, this.cookieOptions());
+    response.cookie(this.cookieName(), token, this.cookieOptions(response.req));
   }
 
   private clearRefreshCookie(response: Response) {
-    const { maxAge: _, ...options } = this.cookieOptions();
+    const { maxAge: _, ...options } = this.cookieOptions(response.req);
     response.clearCookie(this.cookieName(), options);
   }
 }

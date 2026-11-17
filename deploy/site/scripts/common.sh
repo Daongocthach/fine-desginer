@@ -137,19 +137,31 @@ generate_certs() {
   '
 }
 
-# Sinh CORS_ORIGINS từ SITE_ADDRESSES + HTTPS_PORT.
+# FINE_TLS=on → HTTPS; còn lại (mặc định off) → HTTP thuần.
+tls_enabled() {
+  case "$(env_get FINE_TLS | tr '[:upper:]' '[:lower:]')" in
+    on|true|1|yes) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Sinh CORS_ORIGINS (= địa chỉ truy cập) từ SITE_ADDRESSES + FINE_TLS + HTTP_PORT/HTTPS_PORT.
 derive_cors_origins() {
-  local addresses port origins="" addr
+  local addresses port scheme default_port origins="" addr
   addresses="$(env_get SITE_ADDRESSES)"
-  port="$(env_get HTTPS_PORT)"
+  if tls_enabled; then
+    scheme=https; default_port=443; port="$(env_get HTTPS_PORT)"
+  else
+    scheme=http; default_port=80; port="$(env_get HTTP_PORT)"
+  fi
   IFS=',' read -r -a list <<<"$addresses"
   for addr in "${list[@]}"; do
     addr="$(echo "$addr" | tr -d '[:space:]')"
     [ -n "$addr" ] || continue
-    if [ -z "$port" ] || [ "$port" = "443" ]; then
-      origins="${origins:+$origins,}https://${addr}"
+    if [ -z "$port" ] || [ "$port" = "$default_port" ]; then
+      origins="${origins:+$origins,}${scheme}://${addr}"
     else
-      origins="${origins:+$origins,}https://${addr}:${port}"
+      origins="${origins:+$origins,}${scheme}://${addr}:${port}"
     fi
   done
   printf '%s' "$origins"

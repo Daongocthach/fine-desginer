@@ -90,14 +90,15 @@ ENTRYPOINT ["/usr/bin/tini", "--", "./site/entrypoint.sh"]
 CMD ["node", "dist/main.js"]
 
 # ---------------------------------------------------------------------------
-# Image web: nginx phục vụ SPA, HTTPS nội bộ và proxy về server
+# Image web: nginx phục vụ SPA (HTTP hoặc HTTPS nội bộ theo FINE_TLS) và proxy về server
 # ---------------------------------------------------------------------------
 FROM ${NGINX_IMAGE} AS web
 RUN rm -f /etc/nginx/conf.d/default.conf
-# Image nginx chính thức render templates/*.template → conf.d/ bằng envsubst lúc khởi động.
-COPY deploy/site/nginx/fine-design.conf.template /etc/nginx/templates/fine-design.conf.template
+# 25-fine-design.sh sinh conf.d/fine-design.conf theo FINE_TLS (HTTP thuần hoặc HTTPS) lúc khởi động.
+COPY deploy/site/nginx/fine-app.conf /etc/nginx/fine-app.conf
+COPY deploy/site/nginx/25-fine-design.sh /docker-entrypoint.d/25-fine-design.sh
 COPY deploy/site/nginx/30-fine-runtime-ports.sh /docker-entrypoint.d/30-fine-runtime-ports.sh
-RUN chmod +x /docker-entrypoint.d/30-fine-runtime-ports.sh
+RUN chmod +x /docker-entrypoint.d/25-fine-design.sh /docker-entrypoint.d/30-fine-runtime-ports.sh
 COPY --from=web-build /src/designer-web/dist /usr/share/nginx/html
 EXPOSE 80 443
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \

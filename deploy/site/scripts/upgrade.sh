@@ -88,6 +88,9 @@ while IFS= read -r line; do
   grep -q "^${key}=" "$FINE_HOME/.env" || { echo "$line" >>"$FINE_HOME/.env"; log "Thêm biến mới vào .env: $key"; }
 done < <(grep -E '^[A-Z_][A-Z0-9_]*=' "$PACKAGE_DIR/.env.example")
 env_set FINE_VERSION "$NEW_VERSION"
+# Địa chỉ truy cập theo FINE_TLS hiện tại (bản cũ chưa có FINE_TLS → HTTP).
+env_set CORS_ORIGINS "$(derive_cors_origins)"
+[ -f "$FINE_HOME/certs/server.crt" ] || generate_certs
 
 # 4. Khởi động phiên bản mới (migration chạy trong entrypoint của server).
 trap rollback ERR

@@ -269,7 +269,7 @@ if (-not (Wait-Healthy "web" 60)) {
 
 # 10. Import chung chi CA
 $caCrt = Join-Path $FINE_HOME "certs\ca.crt"
-if (Test-Path -LiteralPath $caCrt) {
+if ((Test-TlsEnabled) -and (Test-Path -LiteralPath $caCrt)) {
     Log "Cai dat chung chi CA vao Cert:\CurrentUser\Root..."
     Log "Windows se hien hop thoai 'Security Warning': bam YES de trinh duyet tin chung chi FineDesign."
     try {
@@ -306,7 +306,12 @@ if ($hasImport) {
 } else {
     Write-Host " Dang nhap:    $adminUser" -ForegroundColor Green
 }
-Write-Host " Chung chi CA: $FINE_HOME\certs\ca.crt" -ForegroundColor Green
+if (Test-TlsEnabled) {
+    Write-Host " Chung chi CA: $FINE_HOME\certs\ca.crt" -ForegroundColor Green
+} else {
+    Write-Host " Che do HTTP:  FINE_TLS=off, khong can cai chung chi tren may tram" -ForegroundColor Green
+    Write-Host " MCP:          $firstAddress/api/mcp" -ForegroundColor Green
+}
 Write-Host " Tro ly AI:    dashboard 9router http://localhost:$(Get-EnvValue 'AI_ROUTER_PORT') (chi tren may nay)" -ForegroundColor Green
 Write-Host ""
 Write-Host " LUU Y CHO WINDOWS:" -ForegroundColor Yellow

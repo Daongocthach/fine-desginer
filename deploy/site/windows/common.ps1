@@ -417,18 +417,28 @@ function Sync-SiteAddresses {
     return $true
 }
 
+# FINE_TLS=on -> HTTPS; con lai (mac dinh off) -> HTTP thuan, khong can chung chi.
+function Test-TlsEnabled {
+    return ((Get-EnvValue "FINE_TLS").ToLower() -in @("on", "true", "1", "yes"))
+}
+
+# Dia chi truy cap (CORS_ORIGINS) tu SITE_ADDRESSES + FINE_TLS + HTTP_PORT/HTTPS_PORT.
 function Get-CorsOrigins {
     $addresses = Get-EnvValue "SITE_ADDRESSES"
-    $port = Get-EnvValue "HTTPS_PORT"
+    if (Test-TlsEnabled) {
+        $scheme = "https"; $defaultPort = "443"; $port = Get-EnvValue "HTTPS_PORT"
+    } else {
+        $scheme = "http"; $defaultPort = "80"; $port = Get-EnvValue "HTTP_PORT"
+    }
     $list = $addresses -split ","
     $origins = New-Object System.Collections.Generic.List[string]
     foreach ($addr in $list) {
         $addr = $addr.Trim()
         if (-not $addr) { continue }
-        if (-not $port -or $port -eq "443") {
-            $origins.Add("https://$addr")
+        if (-not $port -or $port -eq $defaultPort) {
+            $origins.Add("${scheme}://$addr")
         } else {
-            $origins.Add("https://${addr}:${port}")
+            $origins.Add("${scheme}://${addr}:${port}")
         }
     }
     return ($origins -join ",")

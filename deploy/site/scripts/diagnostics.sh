@@ -51,8 +51,13 @@ log "Health check..."
     dc exec -T server curl -sS -m 5 "http://127.0.0.1:3000$path"
     echo
   done
-  echo "== HTTPS qua nginx"
-  curl -sk -m 5 -o /dev/null -w '%{http_code}\n' "https://127.0.0.1:$(env_get HTTPS_PORT)/"
+  if tls_enabled; then
+    echo "== HTTPS qua nginx"
+    curl -sk -m 5 -o /dev/null -w '%{http_code}\n' "https://127.0.0.1:$(env_get HTTPS_PORT)/"
+  else
+    echo "== HTTP qua nginx (FINE_TLS=off)"
+    curl -s -m 5 -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:$(env_get HTTP_PORT)/"
+  fi
   echo "== Database"
   dc exec -T postgres psql -U fine -d fine_design -At -c \
     "select 'migrations', count(*) from _prisma_migrations where finished_at is not null union all select 'users', count(*) from users union all select 'projects', count(*) from projects;"

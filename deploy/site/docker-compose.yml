@@ -50,7 +50,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET chưa đặt trong .env}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
       REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
-      COOKIE_SECURE: "true"
+      # auto: cookie Secure chỉ khi truy cập qua HTTPS (FINE_TLS=on); HTTP thuần vẫn đăng nhập được.
+      COOKIE_SECURE: auto
       COOKIE_SAME_SITE: lax
       CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS chưa đặt trong .env}
       # Một proxy (nginx) đứng trước server.
@@ -96,7 +97,9 @@ services:
         condition: service_healthy
     environment:
       TZ: ${TZ:-Asia/Ho_Chi_Minh}
-      # Cổng HTTPS người dùng thấy, để chuyển hướng http → https đúng cổng.
+      # off (mặc định): chỉ HTTP trên HTTP_PORT, không cần chứng chỉ. on: HTTPS bằng certs/.
+      FINE_TLS: ${FINE_TLS:-off}
+      # Cổng HTTPS người dùng thấy, để chuyển hướng http → https đúng cổng (FINE_TLS=on).
       FINE_PUBLIC_HTTPS_PORT: ${HTTPS_PORT:-18443}
       RUNTIME_PORT_FIRST: ${RUNTIME_PORT_FIRST:-9001}
       RUNTIME_PORT_LAST: ${RUNTIME_PORT_LAST:-9050}
@@ -104,6 +107,7 @@ services:
       - "${FINE_BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-18080}:80"
       - "${FINE_BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-18443}:443"
       - "${FINE_BIND_ADDRESS:-0.0.0.0}:${RUNTIME_PORT_FIRST:-9001}-${RUNTIME_PORT_LAST:-9050}:${RUNTIME_PORT_FIRST:-9001}-${RUNTIME_PORT_LAST:-9050}"
+    # Chứng chỉ luôn được sinh khi cài (để bật FINE_TLS=on lúc nào cũng được); FINE_TLS=off thì nginx bỏ qua.
     volumes:
       - ./certs/server.crt:/etc/nginx/certs/server.crt:ro
       - ./certs/server.key:/etc/nginx/certs/server.key:ro

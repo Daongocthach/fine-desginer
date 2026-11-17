@@ -18,6 +18,7 @@ import type { RuntimeSchemaTable } from '../types/runtime.types'
 import { generateSqlScript } from '../utils/runtime-sql.utils'
 import { ColumnNode } from './RuntimeDatabaseColumnNode'
 import { RuntimeConfirmTableDialog } from './RuntimeConfirmTableDialog'
+import { copyText } from '@/features/settings/utils/clipboard'
 
 export interface RuntimeDatabaseTreeProps {
   projectId: string
@@ -64,9 +65,9 @@ export function RuntimeDatabaseTree({
     setExpandedTables((prev) => ({ ...prev, [tableName]: !prev[tableName] }))
   }
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text)
-    toast.success(t('runtime.database.menu.copied'))
+  const handleCopy = async (text: string) => {
+    if (await copyText(text)) toast.success(t('runtime.database.menu.copied'))
+    else toast.error(t('variables.copyFailed'))
   }
 
   const handleTableDoubleClick = (table: RuntimeSchemaTable) => {

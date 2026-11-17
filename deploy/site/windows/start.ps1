@@ -12,6 +12,8 @@ if (-not (Test-Path -LiteralPath $envFile)) {
 
 [void](Test-WebPortsFree)
 $certsRenewed = Sync-SiteAddresses
+# Dia chi mo trinh duyet theo FINE_TLS hien tai (doi FINE_TLS trong .env roi chay lai la du).
+Set-EnvValue "CORS_ORIGINS" (Get-CorsOrigins)
 Log "Khoi dong FineDesign..."
 Invoke-Dc up -d
 if ($certsRenewed) {

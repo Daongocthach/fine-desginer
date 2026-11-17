@@ -73,6 +73,7 @@ import { AgentMessageWidgets } from './AgentMessageWidgets'
 import { cn } from '@/utils/cn'
 import { copyText } from '@/features/settings/utils/clipboard'
 import { widgetDisplayName } from '../utils/widget-display.utils'
+import { randomUuid } from '@/utils/uuid.utils'
 
 interface Attachment {
   file: File
@@ -393,7 +394,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
     files: File[],
     approvedPlanId?: string,
   ): AgentTask => ({
-    id: crypto.randomUUID(),
+    id: randomUuid(),
     conversationId,
     mode,
     approvedPlanId,

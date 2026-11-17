@@ -24,6 +24,7 @@ import { parseLiteral } from '../../utils/event-actions-editor.utils'
 import type { TagOption } from '../../utils/tag-picker.utils'
 import { InspectorToggle } from '../InspectorSection'
 import { TagPicker } from '../TagPicker'
+import { copyText } from '@/features/settings/utils/clipboard'
 
 /** A number, or undefined (no limit) for empty or invalid text. */
 function parseOptionalNumber(text: string): number | undefined {
@@ -195,13 +196,8 @@ export function TagListField({
   // Scripts name tags by id: copy it for `ctx.readTag` / `ctx.writeTag`.
   const copyId = async (id: string) => {
     const name = names.get(id) ?? id
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
-      await navigator.clipboard.writeText(id)
-      toast.success(t('scripts.actions.tagIdCopied', { name }))
-    } catch {
-      toast.error(t('variables.copyFailed'))
-    }
+    if (await copyText(id)) toast.success(t('scripts.actions.tagIdCopied', { name }))
+    else toast.error(t('variables.copyFailed'))
   }
   return (
     <div className="space-y-1">

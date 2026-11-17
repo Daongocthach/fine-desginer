@@ -133,3 +133,44 @@ describe('validateEnvironment - unrestricted integration hosts', () => {
     },
   );
 });
+
+describe('validateEnvironment - cookie security', () => {
+  const base = {
+    DATABASE_URL: 'postgresql://postgres:password@localhost:5432/test',
+    JWT_SECRET: 'a-very-long-secret-key-that-is-at-least-32-chars-long',
+    NODE_ENV: 'production',
+  };
+
+  it('defaults to Secure cookies in production', () => {
+    expect(validateEnvironment(base).COOKIE_SECURE).toBe('true');
+  });
+
+  it('allows plain-HTTP cookies in production for HTTP-only plant installs', () => {
+    expect(
+      validateEnvironment({ ...base, COOKIE_SECURE: 'false' }).COOKIE_SECURE,
+    ).toBe('false');
+  });
+
+  it('still requires Secure with SameSite=None', () => {
+    expect(() =>
+      validateEnvironment({
+        ...base,
+        COOKIE_SECURE: 'false',
+        COOKIE_SAME_SITE: 'none',
+      }),
+    ).toThrow('COOKIE_SECURE must be true with SameSite=None');
+  });
+});
+
+describe('validateEnvironment - COOKIE_SECURE=auto', () => {
+  it('accepts auto for installs that serve HTTP and HTTPS', () => {
+    expect(
+      validateEnvironment({
+        DATABASE_URL: 'postgresql://postgres:password@localhost:5432/test',
+        JWT_SECRET: 'a-very-long-secret-key-that-is-at-least-32-chars-long',
+        NODE_ENV: 'production',
+        COOKIE_SECURE: 'auto',
+      }).COOKIE_SECURE,
+    ).toBe('auto');
+  });
+});

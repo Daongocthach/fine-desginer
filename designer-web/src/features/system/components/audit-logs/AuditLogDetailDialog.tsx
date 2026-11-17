@@ -9,6 +9,7 @@ import { getRoleLabel } from '@/utils/role-label'
 import type { AuditLogEntry } from '../../types'
 import { auditActionLabel } from '../../utils/audit-log.utils'
 import { AuditSeverityBadge } from './AuditBadges'
+import { copyText } from '@/features/settings/utils/clipboard'
 
 const panelClassName = 'bg-muted/50 rounded-xl border border-border'
 
@@ -29,7 +30,7 @@ function AuditLogDetail({ entry, onClose }: { entry: AuditLogEntry; onClose: () 
   const [copied, setCopied] = useState(false)
 
   const copyJson = async () => {
-    await navigator.clipboard.writeText(JSON.stringify(entry, null, 2))
+    if (!(await copyText(JSON.stringify(entry, null, 2)))) return
     setCopied(true)
     window.setTimeout(() => setCopied(false), 2000)
   }

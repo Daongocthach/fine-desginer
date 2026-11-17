@@ -99,15 +99,21 @@ wait_healthy server 240 || die "Server không healthy. Chạy scripts/diagnostic
 wait_healthy web 60 || die "Web (nginx) không healthy. Xem: docker compose logs web"
 
 FIRST_ADDRESS="$(env_get CORS_ORIGINS | cut -d, -f1)"
+if tls_enabled; then
+  TLS_NOTE=" Chứng chỉ CA: $FINE_HOME/certs/ca.crt
+   → cài vào \"Trusted Root Certification Authorities\" trên các máy trạm
+     để trình duyệt không cảnh báo HTTPS."
+else
+  TLS_NOTE=" Chế độ HTTP (FINE_TLS=off): không cần cài chứng chỉ trên máy trạm.
+ MCP:          ${FIRST_ADDRESS}/api/mcp"
+fi
 cat <<EOF
 
 ========================================================================
  FineDesign $VERSION đã chạy tại $FINE_HOME
  Truy cập:     $FIRST_ADDRESS
  Đăng nhập:    $FINE_ADMIN_USERNAME
- Chứng chỉ CA: $FINE_HOME/certs/ca.crt
-   → cài vào "Trusted Root Certification Authorities" trên các máy trạm
-     để trình duyệt không cảnh báo HTTPS.
+$TLS_NOTE
 
  Việc nên làm tiếp:
    - Sao lưu .env và certs/ca.key ra nơi an toàn (mất là không khôi phục được).

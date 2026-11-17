@@ -6,6 +6,7 @@ import { tagKeys } from '@/features/tags/tags.keys'
 import { draftHttpConfig } from '../utils/rest-api-draft.utils'
 import { restApiKeys } from '../rest-api.keys'
 import type { RestDraft } from '../types/rest-api.types'
+import { randomUuid } from '@/utils/uuid.utils'
 
 export interface SaveRestFunctionInput {
   draft: RestDraft
@@ -21,7 +22,7 @@ export function useSaveRestFunction(projectId: string) {
       const payload = { name: draft.name.trim(), type: 'HTTP_API', config: draftHttpConfig(draft, existing?.config) }
       return existing
         ? updateDatasource(projectId, existing.id, payload)
-        : createDatasource(projectId, { ...payload, externalId: crypto.randomUUID() })
+        : createDatasource(projectId, { ...payload, externalId: randomUuid() })
     },
     onSuccess: async () => {
       await Promise.all([

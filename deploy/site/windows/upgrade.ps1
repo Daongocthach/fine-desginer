@@ -195,6 +195,9 @@ foreach ($el in $exampleLines) {
     }
 }
 Set-EnvValue "FINE_VERSION" $NEW_VERSION
+# Dia chi truy cap theo FINE_TLS hien tai (ban cu chua co FINE_TLS -> HTTP).
+Set-EnvValue "CORS_ORIGINS" (Get-CorsOrigins)
+if (-not (Test-Path -LiteralPath (Join-Path $FINE_HOME "certs\server.crt"))) { New-SiteCerts | Out-Host }
 # Lan dau len ban co cong Runtime: chua project nao gan cong nen duoc doi dai neu bi chiem.
 Resolve-RuntimePortRange -Relocate:(-not $hadRuntimePorts)
 

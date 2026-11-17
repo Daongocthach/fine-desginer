@@ -39,6 +39,7 @@ import { TagRowMenu } from './TagRowMenu'
 import { useUsedTagIds } from '../../hooks/useUsedTagIds'
 import { DatabaseQueryTagList } from '@/features/datasources/components/DatabaseQueryTagList'
 import { useShowTagUsagesOnCanvas } from '../../hooks/useShowTagUsagesOnCanvas'
+import { copyText } from '@/features/settings/utils/clipboard'
 
 export interface ProjectDataTabProps {
   projectId: string
@@ -207,11 +208,9 @@ export function ProjectDataTab({
   })
 
   const copySetVar = async (name: string) => {
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
-      await navigator.clipboard.writeText(`await ctx.setVar(${JSON.stringify(name)}, value)`)
+    if (await copyText(`await ctx.setVar(${JSON.stringify(name)}, value)`)) {
       toast.success(t('variables.snippetCopied'))
-    } catch {
+    } else {
       toast.error(t('variables.copyFailed'))
     }
   }
