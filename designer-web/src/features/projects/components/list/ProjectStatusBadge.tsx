@@ -6,9 +6,11 @@ interface ProjectStatusBadgeProps {
   status?: string
   isDraft?: boolean
   className?: string
+  /** `soft`: borderless tinted pill used in the projects list. */
+  appearance?: 'outline' | 'soft'
 }
 
-export function ProjectStatusBadge({ status, isDraft, className }: ProjectStatusBadgeProps) {
+export function ProjectStatusBadge({ status, isDraft, className, appearance = 'outline' }: ProjectStatusBadgeProps) {
   const { t } = useTranslation()
   const rawStatus = (status || '').toUpperCase()
   const isRunning = rawStatus === 'RUNNING'
@@ -22,7 +24,15 @@ export function ProjectStatusBadge({ status, isDraft, className }: ProjectStatus
   }
 
   return (
-    <Badge variant={isRunning ? 'active' : 'offline'} className={cn('transition-colors', className)}>
+    <Badge
+      variant={isRunning ? 'active' : 'offline'}
+      className={cn(
+        'transition-colors',
+        appearance === 'soft' && 'rounded-md border-transparent dark:border-transparent',
+        appearance === 'soft' && !isRunning && 'bg-muted',
+        className,
+      )}
+    >
       {label}
     </Badge>
   )

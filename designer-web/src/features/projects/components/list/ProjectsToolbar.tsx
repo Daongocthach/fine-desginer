@@ -3,8 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { SearchField } from '@/common/components/SearchField'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
 import type { ProjectStatusFilter } from '../../utils/project-list.utils'
+
+const STATUS_FILTERS: readonly { value: ProjectStatusFilter; labelKey: string }[] = [
+  { value: 'ALL', labelKey: 'projects.status.all' },
+  { value: 'RUNNING', labelKey: 'projects.status.running' },
+  { value: 'STOPPED', labelKey: 'projects.status.stopped' },
+  { value: 'DRAFT', labelKey: 'projects.status.draft' },
+]
 
 interface ProjectsToolbarProps {
   search: string
@@ -15,7 +22,7 @@ interface ProjectsToolbarProps {
   onRefresh: () => void
 }
 
-/** Search, status filter and refresh above the projects table (same layout as the Users page). */
+/** Status tabs on the left; search and refresh on the right, above the projects table. */
 export function ProjectsToolbar({
   search,
   onSearchChange,
@@ -27,41 +34,48 @@ export function ProjectsToolbar({
   const { t } = useTranslation()
 
   return (
-    <div className="flex flex-wrap items-end gap-3 shrink-0">
-      <SearchField
-        value={search}
-        onChange={onSearchChange}
-        placeholder={t('projects.searchPlaceholder')}
-        className="min-w-[220px] max-w-md"
-      />
+    <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <ToggleGroup
+        type="single"
+        value={status}
+        onValueChange={(value) => value && onStatusChange(value as ProjectStatusFilter)}
+        aria-label={t('projects.columns.status')}
+        className="gap-0.5 rounded-lg border border-border bg-muted p-0.5"
+      >
+        {STATUS_FILTERS.map(({ value, labelKey }) => (
+          <ToggleGroupItem
+            key={value}
+            value={value}
+            className="h-8 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+          >
+            {t(labelKey)}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
 
-      <div className="w-[140px] shrink-0">
-        <Select value={status} onValueChange={(value) => onStatusChange(value as ProjectStatusFilter)}>
-          <SelectTrigger label={t('projects.columns.status')} className="h-9 text-sm">
-            <SelectValue placeholder={t('projects.status.all')} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">{t('projects.status.all')}</SelectItem>
-            <SelectItem value="RUNNING">{t('projects.status.running')}</SelectItem>
-            <SelectItem value="STOPPED">{t('projects.status.stopped')}</SelectItem>
-            <SelectItem value="DRAFT">{t('projects.status.draft')}</SelectItem>
-          </SelectContent>
-        </Select>
+      <div className="flex flex-1 items-center justify-end gap-2">
+        <SearchField
+          value={search}
+          onChange={onSearchChange}
+          placeholder={t('projects.searchPlaceholder')}
+          hideLabel
+          className="min-w-[220px] max-w-xs"
+          inputClassName="bg-card"
+        />
+        <SimpleTooltip content={t('projects.refresh')}>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={onRefresh}
+            disabled={refreshing}
+            aria-label={t('projects.refresh')}
+            className="h-9 w-9 shrink-0 bg-card"
+          >
+            <RefreshCw size={15} className={refreshing ? 'animate-spin' : undefined} />
+          </Button>
+        </SimpleTooltip>
       </div>
-
-      <SimpleTooltip content={t('projects.refresh')}>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={onRefresh}
-          disabled={refreshing}
-          aria-label={t('projects.refresh')}
-          className="h-9 w-9 shrink-0"
-        >
-          <RefreshCw size={15} className={refreshing ? 'animate-spin' : undefined} />
-        </Button>
-      </SimpleTooltip>
     </div>
   )
 }

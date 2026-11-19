@@ -101,19 +101,15 @@ export default function ProjectsPage() {
         />
 
         {projectsQuery.isLoading ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-border bg-card p-6 shadow-sm">
             <LoadingState message={t('projects.loading')} className="rounded-none border-0" />
           </div>
         ) : list.visible.length === 0 ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
-            <EmptyState
-              icon={Folder}
-              title={t('projects.empty.title')}
-              description={t('projects.empty.description')}
-            />
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-border bg-card p-6 shadow-sm">
+            <EmptyState icon={Folder} title={t('projects.empty.title')} description={t('projects.empty.description')} />
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
             <ProjectsTable
               projects={list.pagination.pageItems}
               canOpenDesigner={canOpenDesigner}
