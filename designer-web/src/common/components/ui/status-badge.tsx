@@ -44,7 +44,7 @@ export function StatusBadge({
   const variant = TONE_VARIANT[tone]
 
   return (
-    <Badge variant={variant} className={className} {...props}>
+    <Badge variant={variant} shape="pill" className={className} {...props}>
       {loading ? (
         <Spinner className="size-3 shrink-0" />
       ) : icon ? (

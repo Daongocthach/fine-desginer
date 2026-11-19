@@ -19,6 +19,7 @@
   --text-3xs--line-height: 0.875rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-page: var(--page);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -73,6 +74,8 @@
      and are told apart by hairline borders only; one indigo accent for actions and selection. */
   --background: #ffffff;
   --foreground: #111214;
+  /* Dashboard page ground: a faint grey under white cards (designer and dialogs keep --background). */
+  --page: #f7f8fa;
   --card: #ffffff;
   --card-foreground: #111214;
   --popover: #ffffff;
@@ -119,6 +122,7 @@
      (and its black shadow) disappears. */
   --background: #0a0a0b;
   --foreground: #e8e9eb;
+  --page: #050506;
   --card: #0a0a0b;
   --card-foreground: #e8e9eb;
   --popover: #141518;

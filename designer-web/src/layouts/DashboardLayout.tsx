@@ -130,8 +130,8 @@ export function DashboardLayout({
       </aside>
 
       {/* Main content area */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-        <header className="hidden md:flex h-12 px-4 border-b border-border bg-background sticky top-0 z-20 items-center gap-2 shrink-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-page">
+        <header className="hidden md:flex h-12 px-4 border-b border-border bg-page sticky top-0 z-20 items-center gap-2 shrink-0">
           <div className="ml-auto flex items-center gap-1">
             <LanguageSwitcher />
             <ThemeToggleButton size="icon-sm" iconSize={16} className={iconButtonClassName} />

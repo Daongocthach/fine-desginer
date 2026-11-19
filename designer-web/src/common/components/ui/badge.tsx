@@ -22,10 +22,10 @@ const badgeVariants = cva(
         warning: 'border-warning/25 bg-warning/10 text-warning dark:border-warning/30 dark:bg-warning/15',
         info: 'border-info/25 bg-info/10 text-info dark:border-info/30 dark:bg-info/15',
       },
-      // Kept for API compatibility; every badge uses the same corner radius and size.
+      // `pill` is the status shape (running, connected, release state...); size is shared.
       shape: {
         default: 'rounded-lg',
-        pill: 'rounded-lg',
+        pill: 'rounded-full',
       },
       size: {
         default: 'px-2.5 py-0.5 text-xs',

@@ -29,8 +29,8 @@ interface ProjectsTableProps {
 }
 
 const headClassName =
-  'h-11 bg-muted px-4 text-xs font-medium normal-case tracking-normal text-foreground whitespace-nowrap'
-const cellClassName = 'px-4 py-3'
+  'h-10 bg-card px-4 text-xs font-medium normal-case tracking-normal text-muted-foreground whitespace-nowrap'
+const cellClassName = 'px-4 py-3.5'
 /** Action column stays pinned to the right edge with a divider, like a frozen column. */
 const stickyActionClassName = 'sticky right-0 z-10 border-l border-border shadow-[-8px_0_12px_-10px_rgb(0_0_0/0.25)]'
 
@@ -58,8 +58,8 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
           <TableHead className={cn(headClassName, 'min-w-56')}>
             {sortable('name', t('projects.columns.name'))}
           </TableHead>
-          <TableHead className={cn(headClassName, 'min-w-44')}>{t('projects.columns.description')}</TableHead>
           <TableHead className={cn(headClassName, 'min-w-28')}>{t('projects.columns.status')}</TableHead>
+          <TableHead className={cn(headClassName, 'min-w-44')}>{t('projects.columns.description')}</TableHead>
           <TableHead className={cn(headClassName, 'min-w-28')}>{t('projects.columns.members')}</TableHead>
           <TableHead className={cn(headClassName, stickyActionClassName, 'text-center w-20')}>
             {t('projects.columns.actions')}
@@ -117,17 +117,17 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
                   </div>
                 </div>
               </TableCell>
+              <TableCell className={cn(cellClassName, 'whitespace-nowrap')}>
+                <div className="flex flex-wrap gap-1.5">
+                  <ProjectStatusBadge status={project.status} isDraft={isDraft} appearance="soft" />
+                </div>
+              </TableCell>
               <TableCell className={cellClassName}>
                 <SimpleTooltip content={project.description}>
                   <div className="text-sm text-muted-foreground max-w-72 line-clamp-2 leading-snug">
                     {project.description || t('projects.noDescription')}
                   </div>
                 </SimpleTooltip>
-              </TableCell>
-              <TableCell className={cn(cellClassName, 'whitespace-nowrap')}>
-                <div className="flex flex-wrap gap-1.5">
-                  <ProjectStatusBadge status={project.status} isDraft={isDraft} appearance="soft" />
-                </div>
               </TableCell>
               <TableCell
                 className={cn(cellClassName, 'whitespace-nowrap')}

@@ -26,9 +26,10 @@ export function ProjectStatusBadge({ status, isDraft, className, appearance = 'o
   return (
     <Badge
       variant={isRunning ? 'active' : 'offline'}
+      shape="pill"
       className={cn(
         'transition-colors',
-        appearance === 'soft' && 'rounded-md border-transparent dark:border-transparent',
+        appearance === 'soft' && 'border-transparent dark:border-transparent',
         appearance === 'soft' && !isRunning && 'bg-muted',
         className,
       )}

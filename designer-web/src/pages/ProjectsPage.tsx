@@ -110,6 +110,10 @@ export default function ProjectsPage() {
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+            <div className="flex items-center gap-2 border-b border-border px-4 py-3.5">
+              <h2 className="text-base font-semibold text-foreground">{t('projects.allProjects')}</h2>
+              <span className="text-sm text-muted-foreground">{list.visible.length}</span>
+            </div>
             <ProjectsTable
               projects={list.pagination.pageItems}
               canOpenDesigner={canOpenDesigner}

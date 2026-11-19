@@ -464,6 +464,7 @@ export const vi = {
     viewTable: 'Dạng bảng',
     viewGrid: 'Dạng lưới',
     noDescription: 'Không có mô tả.',
+    allProjects: 'Tất cả dự án',
     newPage: {
       breadcrumb: 'Dự án > Tạo mới',
     },

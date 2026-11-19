@@ -16,12 +16,12 @@ Chữ: font sans là Inter, mono là JetBrains Mono (`font-mono`, `var(--font-mo
 
 ESLint (`no-restricted-syntax` trong `eslint.config.js`) chặn màu palette/hex/white, cỡ chữ và bo góc tuỳ ý, các font trên và thẻ `<button>` trần ngoài `common/components/ui`.
 
-Bo góc dùng class Tailwind (`rounded-*`), không dùng giá trị tùy ý như `rounded-[8px]`. Phong cách app là **hiện đại tối giản** (kiểu Linear/Vercel): nền trang, card, popover và ô nhập dùng chung một màu (trắng ở theme sáng, đen `#0a0a0b` ở theme tối), các khối chỉ tách nhau bằng viền mảnh; không tô xám panel, card, hàng tiêu đề bảng hay ô nhập (xám `muted`/`accent`/`secondary` chỉ cho hover, mục đang chọn, chip nhỏ). Không bóng đổ trên control; một màu nhấn chàm (`primary`) cho thao tác và lựa chọn. Token `--radius` trong `src/styles/globals.css` là `0.5rem`, thang bo góc: `rounded-sm` 4px, `rounded-md` 6px, `rounded-lg` 8px, `rounded-xl` 10px, `rounded-2xl` 12px. Widget HMI trong `.hmi-theme` ghim `--radius: 0.5rem` riêng.
+Bo góc dùng class Tailwind (`rounded-*`), không dùng giá trị tùy ý như `rounded-[8px]`. Phong cách app là **hiện đại tối giản** (kiểu Linear/Vercel): card, popover và ô nhập dùng chung một màu (trắng ở theme sáng, đen `#0a0a0b` ở theme tối), các khối tách nhau bằng viền mảnh; riêng vùng nội dung của trang dashboard (`DashboardLayout`) nằm trên nền `bg-page` xám rất nhạt để card trắng (`shadow-sm`) nổi lên, còn Designer, dialog và sidebar giữ `bg-background`; không tô xám panel, card, hàng tiêu đề bảng hay ô nhập (xám `muted`/`accent`/`secondary` chỉ cho hover, mục đang chọn, chip nhỏ). Không bóng đổ trên control; một màu nhấn chàm (`primary`) cho thao tác và lựa chọn. Token `--radius` trong `src/styles/globals.css` là `0.5rem`, thang bo góc: `rounded-sm` 4px, `rounded-md` 6px, `rounded-lg` 8px, `rounded-xl` 10px, `rounded-2xl` 12px. Widget HMI trong `.hmi-theme` ghim `--radius: 0.5rem` riêng.
 
 | Thành phần                                         | Bo góc                       |
 | -------------------------------------------------- | ---------------------------- |
 | Button, Input, Select, Textarea, NumberInput, Card | rounded-lg (8px)             |
-| Badge (`Badge`, `DetailBadge`)                     | rounded-lg (8px) hoặc pill   |
+| Badge (`Badge`, `DetailBadge`)                     | rounded-lg (8px); badge trạng thái (`StatusBadge`, `shape="pill"`) bo tròn hẳn |
 | Ảnh UI (thumbnail, preview, ô ảnh đính kèm)        | rounded-lg (8px)             |
 | Dialog, AlertDialog                                | rounded-2xl                  |
 | Dropdown/select content                            | rounded-xl; item rounded-lg  |

@@ -468,6 +468,7 @@ export const en: TranslationResource = {
     viewTable: 'Table view',
     viewGrid: 'Grid view',
     noDescription: 'No description.',
+    allProjects: 'All projects',
     newPage: {
       breadcrumb: 'Projects > New',
     },

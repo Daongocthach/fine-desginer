@@ -461,6 +461,7 @@ export const zh: TranslationResource = {
     viewTable: '表格视图',
     viewGrid: '网格视图',
     noDescription: '暂无描述。',
+    allProjects: '全部项目',
     newPage: {
       breadcrumb: '项目 > 新建',
     },
