@@ -8,6 +8,7 @@ import {
   webViewSandbox,
   withLocaleParam,
 } from '../utils/web-view.utils'
+import { WebViewFullscreen } from './WebViewFullscreen'
 
 /**
  * HTML widget in `url` mode: a web page in a sandboxed frame. Only http(s)
@@ -26,6 +27,7 @@ export function WebViewWidget({
   allowScripts,
   keepUrls,
   forwardLocale,
+  fullscreenButton,
   locale,
   runtime,
   title,
@@ -34,6 +36,7 @@ export function WebViewWidget({
   allowScripts?: unknown
   keepUrls?: unknown
   forwardLocale?: unknown
+  fullscreenButton?: unknown
   locale?: string
   runtime?: boolean
   title?: string
@@ -48,26 +51,29 @@ export function WebViewWidget({
   const nextMounted = wanted ? nextMountedUrls(mounted, wanted) : mounted
   // Adjusted while rendering (React's "state from props" pattern): the frame order must survive renders.
   if (nextMounted.join('\n') !== mounted.join('\n')) setMounted(nextMounted)
+  const fullscreen = runtime === true && fullscreenButton === true && Boolean(safe)
   if (wanted) {
     return (
-      <div className="relative h-full w-full">
-        {nextMounted.map((page) => (
-          <iframe
-            key={page}
-            src={page}
-            title={page === safe ? title || t('widgets.webView.frameTitle') : page}
-            aria-hidden={page === safe ? undefined : true}
-            tabIndex={page === safe ? undefined : -1}
-            sandbox={webViewSandbox(allowScripts)}
-            referrerPolicy="no-referrer"
-            className={cn(
-              'absolute inset-0 h-full w-full border-0 bg-background',
-              page !== safe && 'invisible',
-              (!runtime || page !== safe) && 'pointer-events-none',
-            )}
-          />
-        ))}
-      </div>
+      <WebViewFullscreen enabled={fullscreen}>
+        <div className="relative h-full w-full">
+          {nextMounted.map((page) => (
+            <iframe
+              key={page}
+              src={page}
+              title={page === safe ? title || t('widgets.webView.frameTitle') : page}
+              aria-hidden={page === safe ? undefined : true}
+              tabIndex={page === safe ? undefined : -1}
+              sandbox={webViewSandbox(allowScripts)}
+              referrerPolicy="no-referrer"
+              className={cn(
+                'absolute inset-0 h-full w-full border-0 bg-background',
+                page !== safe && 'invisible',
+                (!runtime || page !== safe) && 'pointer-events-none',
+              )}
+            />
+          ))}
+        </div>
+      </WebViewFullscreen>
     )
   }
   if (!safe) {
@@ -79,16 +85,18 @@ export function WebViewWidget({
     )
   }
   return (
-    <iframe
-      key={safe}
-      src={safe}
-      title={title || t('widgets.webView.frameTitle')}
-      sandbox={webViewSandbox(allowScripts)}
-      referrerPolicy="no-referrer"
-      loading="lazy"
-      className={
-        runtime ? 'h-full w-full border-0 bg-background' : 'pointer-events-none h-full w-full border-0 bg-background'
-      }
-    />
+    <WebViewFullscreen enabled={fullscreen}>
+      <iframe
+        key={safe}
+        src={safe}
+        title={title || t('widgets.webView.frameTitle')}
+        sandbox={webViewSandbox(allowScripts)}
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        className={
+          runtime ? 'h-full w-full border-0 bg-background' : 'pointer-events-none h-full w-full border-0 bg-background'
+        }
+      />
+    </WebViewFullscreen>
   )
 }

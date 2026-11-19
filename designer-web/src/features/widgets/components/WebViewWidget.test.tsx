@@ -1,8 +1,26 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { WebViewWidget } from './WebViewWidget'
 
 describe('WebViewWidget', () => {
+  it('shows the page on the whole monitor from the full-screen button (runtime only)', () => {
+    const { rerender } = render(<WebViewWidget url="https://example.com/" fullscreenButton title="Web" />)
+    expect(screen.queryByRole('button')).toBeNull()
+    rerender(<WebViewWidget url="https://example.com/" fullscreenButton runtime title="Web" />)
+    const button = screen.getByRole('button', { name: 'Toàn màn hình' })
+    const host = button.parentElement as HTMLElement
+    const request = vi.fn(() => Promise.resolve())
+    host.requestFullscreen = request
+    fireEvent.click(button)
+    expect(request).toHaveBeenCalledOnce()
+    expect(host.contains(screen.getByTitle('Web'))).toBe(true)
+  })
+
+  it('has no full-screen button unless the widget asks for one', () => {
+    render(<WebViewWidget url="https://example.com/" runtime title="Web" />)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it('renders a sandboxed frame for an http(s) URL', () => {
     render(<WebViewWidget url="https://example.com/" runtime title="Web" />)
     const frame = screen.getByTitle('Web')

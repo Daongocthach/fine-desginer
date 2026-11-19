@@ -256,6 +256,7 @@ function WidgetRendererComponent({
       allowScripts={effectiveConfig.allowScripts}
       keepUrls={effectiveConfig.keepUrls}
       forwardLocale={effectiveConfig.forwardLocale}
+      fullscreenButton={effectiveConfig.fullscreenButton}
       locale={locale}
       runtime={runtime}
       title={widget.name}

@@ -53,6 +53,11 @@ export function HtmlSourceFields({
             value={config.allowScripts !== false}
             onChange={(allowScripts) => onConfigChange({ allowScripts })}
           />
+          <InspectorToggle
+            label={t('designer.properties.webViewFullscreenButton')}
+            value={config.fullscreenButton === true}
+            onChange={(fullscreenButton) => onConfigChange({ fullscreenButton })}
+          />
           <p className="text-2xs text-muted-foreground">{t('designer.properties.webViewHint')}</p>
         </>
       )}
