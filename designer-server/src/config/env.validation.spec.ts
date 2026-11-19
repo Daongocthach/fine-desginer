@@ -68,14 +68,14 @@ describe('validateEnvironment - Runtime ports', () => {
     ).toThrow('RUNTIME_PORT_FIRST must be less than or equal to RUNTIME_PORT_LAST');
   });
 
-  it('throws when port range exceeds 200 ports', () => {
+  it('throws when port range exceeds 999 ports', () => {
     expect(() =>
       validateEnvironment({
         ...baseConfig,
         RUNTIME_PORT_FIRST: '9001',
-        RUNTIME_PORT_LAST: '9202', // 202 ports
+        RUNTIME_PORT_LAST: '10000', // 1000 ports
       }),
-    ).toThrow('The runtime port range cannot exceed 200 ports');
+    ).toThrow('The runtime port range cannot exceed 999 ports');
   });
 
   it('validates and converts valid port range and handles RUNTIME_PORT_LISTEN', () => {

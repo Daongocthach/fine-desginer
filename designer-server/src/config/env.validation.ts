@@ -231,8 +231,8 @@ export function validateEnvironment(config: Record<string, unknown>) {
         'RUNTIME_PORT_FIRST must be less than or equal to RUNTIME_PORT_LAST',
       );
     }
-    if (last - first + 1 > 200) {
-      throw new Error('The runtime port range cannot exceed 200 ports');
+    if (last - first + 1 > 999) {
+      throw new Error('The runtime port range cannot exceed 999 ports');
     }
     runtimePortFirst = first;
     runtimePortLast = last;
