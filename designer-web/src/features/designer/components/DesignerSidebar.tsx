@@ -59,7 +59,7 @@ export interface DesignerSidebarProps {
 /** Palette icon: the item's own icon, or a generic component icon for project symbols. */
 function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
   const Icon = item.icon ?? (item.symbolId ? Component : Blocks)
-  return <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+  return <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
 }
 
 const WIDGET_PANEL_CLASS = 'flex min-h-0 flex-1 flex-col'
@@ -341,7 +341,7 @@ export function DesignerSidebar({
                         </Button>
 
                         {!collapsed && (
-                          <div role="group" className="mt-1 grid grid-cols-2 gap-2 px-1">
+                          <div role="group" className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-1.5 px-1">
                             {items.map((item) => {
                               const localizedLabel = getWidgetLabel(item)
                               const localizedItem = item.symbolId
