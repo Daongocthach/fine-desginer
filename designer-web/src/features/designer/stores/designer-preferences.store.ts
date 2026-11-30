@@ -37,7 +37,6 @@ const RECENT_LIMIT = 6
 const VALID_SIDEBAR_TABS = new Set<string>([
   'widgets',
   'components',
-  'templates',
   'screens',
   'communication',
   'database',

@@ -16,7 +16,6 @@ import {
 } from '@/common/components/ui/alert-dialog'
 import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
-import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { PublishProjectDialog } from '@/features/projects/components/PublishProjectDialog'
 import type { Project } from '@/features/projects/types'
@@ -27,25 +26,16 @@ import { DesignerLayout } from '@/layouts/DesignerLayout'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import { useMediaQuery } from '@/hooks'
 import { cn } from '@/utils/cn'
-import {
-  LAYOUT_TEMPLATES,
-  TEMPLATE_SYMBOL_PREFIX,
-  layoutTemplateSize,
-  type LayoutTemplateTheme,
-} from '../constants/layout-templates.constants'
 import { SYMBOL_PALETTE_TYPE, type DesignerPaletteItem } from '../constants/palette.constants'
 import { instantiateLinkedSymbol, stripSymbolLinks } from '../utils/linked-symbol.utils'
 import { useDeleteProjectSymbol, useProjectSymbols } from '../hooks/useProjectSymbols'
 import { SIDEBAR_WIDTH_LIMITS, isWideSidebarTab, useDesignerPreferences } from '../stores/designer-preferences.store'
-import { buildLayoutTemplate } from '../utils/layout-templates.utils'
 import {
-  instantiateSymbol,
   parseSymbolDefinition,
   slotsOf,
   type SymbolDefinition,
   type TemplateSlot,
 } from '../utils/symbol.utils'
-import { isContainer } from '../utils/widget-arrange.utils'
 import { snapValue } from '../utils/precision.utils'
 import { DesignerSaveFlushContext } from '../designer-save.context'
 import { useDesignerAutosave } from '../hooks/useDesignerAutosave'
@@ -88,7 +78,6 @@ import { SaveSymbolDialog } from './SaveSymbolDialog'
 import { ShortcutsDialog } from './ShortcutsDialog'
 import { SidebarResizer } from './SidebarResizer'
 import { formatShortcut } from '../utils/shortcut.utils'
-import { ProjectTemplatesTab } from './sidebar/ProjectTemplatesTab'
 import { TagArrayDialog } from './TagArrayDialog'
 import { TemplateBindingDialog, type TemplateBindingRequest } from './TemplateBindingDialog'
 import { IconPickerDialog } from './IconPickerDialog'
@@ -104,7 +93,7 @@ import { scadaInsertDefaults } from '@/features/widgets/utils/scada-defaults.uti
 const PHONE_LAYOUT_QUERY = '(max-width: 767px)'
 
 /** Project sidebar tabs reached from the phone "Insert" tab. */
-const INSERT_SIDEBAR_TABS: readonly ProjectSidebarTab[] = ['widgets', 'components', 'templates']
+const INSERT_SIDEBAR_TABS: readonly ProjectSidebarTab[] = ['widgets', 'components']
 
 /** Tab on the screen edge that reopens a collapsed sidebar. */
 const EDGE_TOGGLE_CLASS_NAME =
@@ -417,59 +406,6 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     [tagsQuery.data],
   )
 
-  const insertTemplate = useCallback(
-    (key: string, theme: LayoutTemplateTheme = 'dark', dropAt?: { x: number; y: number }) => {
-      const template = LAYOUT_TEMPLATES.find((item) => item.key === key)
-      const state = store.getState()
-      if (!template || !state.screen) return
-      const { screen } = state
-      const size = layoutTemplateSize(template.key, screen)
-      const definition = buildLayoutTemplate(template.key, t, size, theme)
-      const containers = state.widgets.filter((widget) => isContainer(widget))
-      const selected =
-        state.selectedIds.length === 1 ? containers.find((widget) => widget.id === state.selectedIds[0]) : undefined
-      const at =
-        dropAt ??
-        (selected
-          ? { x: selected.x + selected.width / 2, y: selected.y + selected.height / 2 }
-          : { x: screen.width / 2, y: screen.height / 2 })
-      const parent = template.fullScreen
-        ? undefined
-        : ((!dropAt ? selected : undefined) ??
-          [...containers]
-            .reverse()
-            .find(
-              (widget) =>
-                at.x >= widget.x &&
-                at.x <= widget.x + widget.width &&
-                at.y >= widget.y &&
-                at.y <= widget.y + widget.height,
-            ))
-      const origin = template.fullScreen
-        ? { x: 0, y: 0 }
-        : {
-            x: Math.round(Math.max(0, Math.min(screen.width - size.width, at.x - size.width / 2))),
-            y: Math.round(Math.max(0, Math.min(screen.height - size.height, at.y - size.height / 2))),
-          }
-      const place = (slotTags: Record<string, string>) => {
-        const current = store.getState()
-        const baseZ = Math.max(0, ...current.widgets.map((widget) => widget.zIndex)) + 1
-        const created = instantiateSymbol(definition, origin, screen.id, baseZ, {
-          parentWidgetId: parent?.id ?? null,
-          slotTags,
-        })
-        current.actions.applyChanges({
-          add: created,
-          select: created
-            .filter((widget) => widget.parentWidgetId === (parent?.id ?? null))
-            .flatMap((widget) => (widget.id ? [widget.id] : [])),
-        })
-      }
-      requestInsert(t(`designer.templates.items.${template.key}.name`), definition.slots ?? [], '', place)
-    },
-    [requestInsert, store, t],
-  )
-
   const openBulkBinding = useCallback(() => setBulkBindingOpen(true), [])
   const openTagArray = useCallback(() => setTagArray({ open: true, template: null }), [])
   const openSaveSymbol = useCallback(() => setSaveSymbolOpen(true), [])
@@ -478,11 +414,6 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   /** Inserts a saved component centered on `at` (screen pixels). */
   const insertSymbol = useCallback(
     (symbolId: string, at: { x: number; y: number }) => {
-      if (symbolId.startsWith(TEMPLATE_SYMBOL_PREFIX)) {
-        const [key, theme] = symbolId.slice(TEMPLATE_SYMBOL_PREFIX.length).split(':')
-        insertTemplate(key, theme === 'light' ? 'light' : 'dark', at)
-        return
-      }
       const entry = symbols.find((item) => item.symbol.id === symbolId)
       const state = store.getState()
       if (!entry || !state.screen) return
@@ -513,7 +444,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
       const { slots, slotPrefix } = slotsOf(definition, tagsQuery.data ?? [])
       requestInsert(entry.symbol.name, slots, slotPrefix, place)
     },
-    [insertTemplate, requestInsert, store, symbols, tagsQuery.data],
+    [requestInsert, store, symbols, tagsQuery.data],
   )
 
   const handleSymbolAction = useCallback(
@@ -735,26 +666,6 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             sheetExpanded={sheetExpanded}
             onSheetExpandedChange={setSheetExpanded}
             onClose={() => setLeftSidebarOpen(false)}
-            sheetToolbar={
-              activeMobileTab === 'insert' && (
-                <ToggleGroup
-                  type="single"
-                  size="sm"
-                  value={sidebarMode === 'templates' ? 'templates' : 'widgets'}
-                  onValueChange={(value) => value && setSidebarMode(value as 'widgets' | 'templates')}
-                >
-                  {(['widgets', 'templates'] as const).map((id) => (
-                    <ToggleGroupItem
-                      key={id}
-                      value={id}
-                      className="px-3 data-[state=on]:border data-[state=on]:border-border data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground"
-                    >
-                      {t(`designer.sidebar.menu.${id}`)}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              )
-            }
           >
             {screen?.projectId && (
               <DesignerProjectSidebar
@@ -770,13 +681,6 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
                 localizationWriteDisabled={hasUnsavedChanges}
                 translatedEditingLanguage={
                   languages.find((language) => language.locale === editingLocale && !language.isDefault)?.displayName
-                }
-                templatesPanel={
-                  <ProjectTemplatesTab
-                    screenWidth={screen.width}
-                    screenHeight={screen.height}
-                    onInsert={insertTemplate}
-                  />
                 }
                 designerPanel={
                   <DesignerSidebar

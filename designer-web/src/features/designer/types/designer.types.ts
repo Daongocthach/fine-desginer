@@ -20,7 +20,6 @@ export interface DesignerScreen {
 export type ProjectSidebarTab =
   | 'widgets'
   | 'components'
-  | 'templates'
   | 'screens'
   | 'communication'
   | 'database'

@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import i18n from '@/i18n/config'
 import type { DesignerWidget, WidgetConfig } from '@/features/widgets/types'
 import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
-import { LAYOUT_TEMPLATES, layoutTemplateSize } from '../constants/layout-templates.constants'
 import { createInitialDesignerState, designerReducer } from '../stores/designer.reducer'
 import { applyAutoLayout, layoutItemPatchForResize, parseTrackList } from './auto-layout.utils'
-import { buildLayoutTemplate } from './layout-templates.utils'
 
 const SCREEN = { width: 1000, height: 600 }
 
@@ -150,84 +147,6 @@ describe('parseTrackList', () => {
   })
 })
 
-describe('buildLayoutTemplate', () => {
-  it.each(LAYOUT_TEMPLATES.map((template) => [template.key, template] as const))(
-    '%s builds a binding-free template inside its bounds',
-    (key, template) => {
-      const size = template.fullScreen ? { width: 1280, height: 720 } : template.size
-      const definition = buildLayoutTemplate(key, i18n.t, size)
-      expect(definition.widgets.length).toBeGreaterThan(0)
-      for (const widget of definition.widgets) {
-        expect(widget.bindings).toEqual([])
-        expect(widget.actions ?? []).toEqual([])
-        expect(widget.x).toBeGreaterThanOrEqual(0)
-        expect(widget.y).toBeGreaterThanOrEqual(0)
-        expect(widget.x + widget.width).toBeLessThanOrEqual(size.width)
-        expect(widget.y + widget.height).toBeLessThanOrEqual(size.height)
-      }
-      // Every child stays inside its parent.
-      const byId = new Map(definition.widgets.map((widget) => [widget.id, widget]))
-      for (const widget of definition.widgets) {
-        const parent = widget.parentWidgetId ? byId.get(widget.parentWidgetId) : undefined
-        if (!parent) continue
-        expect(widget.x).toBeGreaterThanOrEqual(parent.x)
-        expect(widget.y).toBeGreaterThanOrEqual(parent.y)
-        expect(widget.x + widget.width).toBeLessThanOrEqual(parent.x + parent.width)
-        expect(widget.y + widget.height).toBeLessThanOrEqual(parent.y + parent.height)
-      }
-    },
-  )
-
-  it.each([360, 600, 900, 1680, 1920])('fits the header at %s px in both themes and all locales', (width) => {
-    const size = layoutTemplateSize('appHeader', { width, height: 1080 })
-    for (const language of ['vi', 'en', 'zh']) {
-      for (const theme of ['light', 'dark'] as const) {
-        const definition = buildLayoutTemplate('appHeader', i18n.getFixedT(language), size, theme)
-        for (const widget of definition.widgets) {
-          expect([
-            'PANEL',
-            'GROUP',
-            'TEXT',
-            'ICON',
-            'IMAGE',
-            'ELLIPSE',
-            'NUMERIC_VALUE',
-            'DATETIME',
-            'LANGUAGE_SELECTOR',
-          ]).toContain(widget.type)
-          expect(widget.x).toBeGreaterThanOrEqual(0)
-          expect(widget.y).toBeGreaterThanOrEqual(0)
-          expect(widget.x + widget.width).toBeLessThanOrEqual(width)
-          expect(widget.y + widget.height).toBeLessThanOrEqual(size.height)
-          if (widget.type === 'TEXT') {
-            expect(widget.config?.wrap).toBe(true)
-            expect(widget.height).toBeGreaterThanOrEqual(Number(widget.config?.fontSize))
-          }
-        }
-        // The title always stays; the right cluster drops what does not fit next to it.
-        expect(definition.widgets.some((w) => w.name === 'Title')).toBe(true)
-        expect(definition.widgets.some((w) => w.type === 'LANGUAGE_SELECTOR')).toBe(true)
-      }
-    }
-  })
-
-  it('leftSidebar follows screen size with an anchored sidebar', () => {
-    const definition = buildLayoutTemplate('leftSidebar', i18n.t, { width: 1920, height: 1080 }, 'dark')
-    const widgets = definition.widgets.map((widget) => normalizeWidget({ ...widget, screenId: 's' }))
-    for (const width of [1920, 900, 600, 360]) {
-      const result = applyAutoLayout(widgets, { width, height: 720 })
-      const sidebar = result.find((widget) => widget.name === 'Sidebar')!
-      expect(sidebar.width).toBe(188)
-      expect(sidebar.height).toBe(720)
-      expect(sidebar.x).toBe(0)
-      for (const widget of result) {
-        expect(widget.x + widget.width).toBeLessThanOrEqual(width)
-        expect(widget.y + widget.height).toBeLessThanOrEqual(720)
-      }
-    }
-  })
-})
-
 describe('anchored free placement', () => {
   const parent = (width: number) =>
     make('p', { x: 0, y: 0, width, height: 80 }, { layoutItem: { width: 'fixed' } }, null, 'PANEL')
@@ -254,17 +173,5 @@ describe('anchored free placement', () => {
     const moved = kids.map((kid) => (kid.id === 'r' ? { ...kid, x: 200 } : kid))
     const next = applyAutoLayout([parent(400), ...moved], SCREEN, previous)
     expect(rectOf(next, 'r')?.x).toBe(200)
-  })
-
-  it('keeps the right cluster of the header on the right edge when the screen widens', () => {
-    const header = buildLayoutTemplate('appHeader', i18n.t, layoutTemplateSize('appHeader', SCREEN), 'light')
-    const account = header.widgets.find((widget) => widget.name === 'Session')!
-    expect(account.x + account.width).toBe(SCREEN.width - 20)
-    expect(header.widgets.some((widget) => widget.config.autoLayout)).toBe(false)
-    const widgets = header.widgets.map((widget) => normalizeWidget({ ...widget, screenId: 's' }))
-    const wide = applyAutoLayout(widgets, { width: 1600, height: 900 })
-    const moved = wide.find((widget) => widget.name === 'Session')!
-    expect(moved.x + moved.width).toBe(1600 - 20)
-    expect(wide.find((widget) => widget.name === 'Title')?.x).toBe(widgets.find((widget) => widget.name === 'Title')?.x)
   })
 })

@@ -68,8 +68,6 @@ export interface DesignerProjectSidebarProps {
   onShowTab?: (tab: ProjectSidebarTab) => void
   onClose: () => void
   designerPanel: ReactNode
-  /** Layout template gallery (see `ProjectTemplatesTab`). */
-  templatesPanel?: ReactNode
   agentPanel: ReactNode
   onProjectLoaded?: (project: Project) => void
   onProjectSettingsSaved?: (project: Project) => void
@@ -88,7 +86,6 @@ export function DesignerProjectSidebar({
   onShowTab,
   onClose,
   designerPanel,
-  templatesPanel,
   agentPanel,
   onProjectLoaded,
   onProjectSettingsSaved,
@@ -254,8 +251,6 @@ export function DesignerProjectSidebar({
           {tab !== 'agent' &&
             (tab === 'widgets' || tab === 'components' ? (
               <div className="h-full min-h-0">{designerPanel}</div>
-            ) : tab === 'templates' ? (
-              templatesPanel
             ) : tab === 'screens' ? (
               screensPanel
             ) : tab === 'communication' ? (

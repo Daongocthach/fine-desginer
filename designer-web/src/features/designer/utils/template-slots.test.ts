@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import i18n from '@/i18n/config'
-import { buildLayoutTemplate } from './layout-templates.utils'
 import {
   commonNamePrefix,
   deriveSymbolSlots,
@@ -47,19 +45,6 @@ describe('template slots', () => {
       { prefix: 'P101_', matches: 4 },
       { prefix: 'P102_', matches: 2 },
     ])
-  })
-
-  it.each(['leftSidebar'] as const)('%s needs no alarm tag bindings', (key) => {
-    const definition = buildLayoutTemplate(key, i18n.t, { width: 1680, height: 945 }, 'light')
-    expect(definition.slots ?? []).toEqual([])
-    const created = instantiateSymbol(definition, { x: 0, y: 0 }, 's1', 1)
-    expect(created.flatMap((widget) => widget.bindings ?? [])).toEqual([])
-  })
-
-  it('leaves a built-in template unbound without tags', () => {
-    const definition = buildLayoutTemplate('appHeader', i18n.t, { width: 1680, height: 76 }, 'light')
-    const created = instantiateSymbol(definition, { x: 0, y: 0 }, 's1', 1)
-    expect(created.flatMap((widget) => widget.bindings ?? [])).toEqual([])
   })
 
   it('turns the tags of a saved component into slots and rebinds them for another prefix', () => {

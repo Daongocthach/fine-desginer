@@ -13,7 +13,7 @@ import { PROJECT_NAV_ITEMS, type ProjectNavItemId } from '../constants/project-n
 export type DesignerMobileTab = 'screens' | 'insert' | 'properties' | 'layers' | 'more'
 
 /** Project destinations with a tab of their own; the rest go in the "More" menu. */
-const TABBED_NAV_ITEMS: readonly ProjectNavItemId[] = ['screens', 'widgets', 'components', 'templates']
+const TABBED_NAV_ITEMS: readonly ProjectNavItemId[] = ['screens', 'widgets', 'components']
 const MORE_NAV_ITEMS = PROJECT_NAV_ITEMS.filter((item) => !TABBED_NAV_ITEMS.includes(item.id))
 
 const TABS: { id: Exclude<DesignerMobileTab, 'more'>; icon: LucideIcon; labelKey: string }[] = [

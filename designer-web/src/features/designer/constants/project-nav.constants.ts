@@ -5,7 +5,6 @@ import {
   Database,
   Globe,
   Languages,
-  LayoutTemplate,
   Link2,
   Monitor,
   Network,
@@ -33,13 +32,6 @@ export const PROJECT_NAV_ITEMS: readonly ProjectNavItemDef[] = [
     kind: 'tab',
     labelKey: 'designer.sidebar.screensLabel',
     menuLabelKey: 'designer.sidebar.menu.screens',
-  },
-  {
-    id: 'templates',
-    icon: LayoutTemplate,
-    kind: 'tab',
-    labelKey: 'designer.sidebar.templatesLabel',
-    menuLabelKey: 'designer.sidebar.menu.templates',
   },
   {
     id: 'widgets',
