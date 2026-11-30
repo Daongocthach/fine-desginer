@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { toast } from '@/common/components/ui/sonner'
+import { toast, toastError } from '@/common/components/ui/sonner'
 import { PROJECT_REFRESH_MS } from '@/features/projects/constants'
 import type { TagValuesSource } from '@/features/tags/hooks'
 import type { TagWritePayload } from '@/features/tags/types'
@@ -115,8 +115,8 @@ export function useRuntimeTagWriter(projectId: string | undefined, releaseId?: s
       } catch (error) {
         if (isReleaseOutdated(error)) {
           onOutdated?.()
-          toast.error(t('runtime.release.writeOutdated'))
-        } else toast.error(getErrorMessage(error, t('liveData.writeFailed')))
+          toastError(t('runtime.release.writeOutdated'))
+        } else toastError(getErrorMessage(error, t('liveData.writeFailed')))
         return false
       }
     },

@@ -9,6 +9,8 @@ export interface ConfirmOptions {
   cancelLabel?: string
   /** Styles the confirm button as a destructive action (delete, discard...). */
   destructive?: boolean
+  /** Error alert: one "OK" button, no cancel (see `alertError`). */
+  alert?: boolean
 }
 
 interface PendingConfirm extends ConfirmOptions {
@@ -34,6 +36,19 @@ export const useConfirmStore = create<ConfirmState>((set, get) => ({
 }))
 
 let nextId = 0
+
+/**
+ * Shows an error in an app-styled alert dialog with a single OK button; resolves when it is closed.
+ * The same message already waiting in the queue is not shown twice.
+ */
+export function alertError(message: string, title?: string): Promise<void> {
+  const { queue } = useConfirmStore.getState()
+  if (queue.some((item) => item.alert && item.message === message && item.title === title)) return Promise.resolve()
+  return new Promise((resolve) => {
+    nextId += 1
+    useConfirmStore.getState().push({ message, title, alert: true, id: nextId, resolve: () => resolve() })
+  })
+}
 
 /**
  * App-styled replacement for `window.confirm`. Resolves true when the user confirms.

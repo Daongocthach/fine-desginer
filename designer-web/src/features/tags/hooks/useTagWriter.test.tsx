@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { toast } from '@/common/components/ui/sonner'
+import { toast, toastError } from '@/common/components/ui/sonner'
 import { ApiError } from '@/services/api/api-error'
 import { renderHookWithProviders } from '@/test/render'
 import * as services from '../services'
@@ -12,6 +12,7 @@ vi.mock('../services', async (importOriginal) => ({
 }))
 vi.mock('@/common/components/ui/sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+  toastError: vi.fn(),
 }))
 
 describe('useTagWriter', () => {
@@ -37,7 +38,7 @@ describe('useTagWriter', () => {
       ok = await result.current('t1', true)
     })
     expect(ok).toBe(false)
-    expect(toast.error).toHaveBeenCalledWith('Tag is read-only')
+    expect(toastError).toHaveBeenCalledWith('Tag is read-only')
     expect(toast.success).not.toHaveBeenCalled()
   })
 

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { toast } from '@/common/components/ui/sonner'
+import { toastError } from '@/common/components/ui/sonner'
 import * as screenServices from '@/features/screens/services'
 import type { SavedScreenDesign, SaveScreenDesignPayload } from '@/features/screens/types'
 import { DESIGN_VERSION_CONFLICT } from '@/features/screens/utils/design-conflict.utils'
@@ -16,6 +16,7 @@ import { useDesignerAutosave } from './useDesignerAutosave'
 vi.mock('@/features/screens/services', () => ({ saveScreenDesign: vi.fn() }))
 vi.mock('@/common/components/ui/sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
+  toastError: vi.fn(),
 }))
 // The leave prompt needs a data router; it is not what these tests cover.
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -85,7 +86,7 @@ describe('useDesignerAutosave', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.mocked(screenServices.saveScreenDesign).mockReset()
-    vi.mocked(toast.error).mockClear()
+    vi.mocked(toastError).mockClear()
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -282,12 +283,12 @@ describe('useDesignerAutosave', () => {
     expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(1)
     expect(result.current.autosave.saveState).toBe('error')
     expect(result.current.store.getState().saveRetryable).toBe(false)
-    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(toastError).toHaveBeenCalledTimes(1)
 
     // Advancing past the retry delay does NOT trigger a second PUT or another toast
     await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_RETRY_DELAY_MS * 2))
     expect(screenServices.saveScreenDesign).toHaveBeenCalledTimes(1)
-    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(toastError).toHaveBeenCalledTimes(1)
 
     // Making a new edit resumes autosaving and triggers a new PUT
     act(() => actions.updateWidget('w1', { x: 60 }))

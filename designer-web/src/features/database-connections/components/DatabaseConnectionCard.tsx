@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight, Clock3, Database, Lock, Pencil, PlugZap, Table2, Trash2, User } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
+import { toast } from '@/common/components/ui/sonner'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'

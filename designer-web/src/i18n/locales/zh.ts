@@ -174,6 +174,7 @@ export const zh: TranslationResource = {
     loading: '加载中...',
     success: '成功',
     error: '发生错误',
+    ok: '知道了',
     logout: '登出',
     confirm: '确认',
     search: '搜索...',

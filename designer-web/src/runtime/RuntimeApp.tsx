@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { ConfirmDialogHost } from '@/common/components/feedback/ConfirmDialogHost'
 import { Toaster } from '@/common/components/ui/sonner'
 import { RuntimeShell } from '@/features/runtime/components/RuntimeShell'
 import {
@@ -62,6 +63,7 @@ export function RuntimeApp({ releaseId, projectId, pathname, runtimeScreenPath }
     <QueryProvider>
       <ThemeProvider>
         <RouterProvider router={router} />
+        <ConfirmDialogHost />
         <Toaster richColors closeButton position="top-right" theme={resolvedTheme} />
       </ThemeProvider>
     </QueryProvider>

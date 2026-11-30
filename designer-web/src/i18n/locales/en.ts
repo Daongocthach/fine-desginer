@@ -177,6 +177,7 @@ export const en: TranslationResource = {
     loading: 'Loading...',
     success: 'Success',
     error: 'An error occurred',
+    ok: 'OK',
     logout: 'Logout',
     confirm: 'Confirm',
     search: 'Search...',

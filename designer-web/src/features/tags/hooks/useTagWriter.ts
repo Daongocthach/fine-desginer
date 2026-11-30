@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from '@/common/components/ui/sonner'
+import { toast, toastError } from '@/common/components/ui/sonner'
 import type { TagWriteValue } from '@/features/widgets/types'
 import { getErrorMessage } from '@/services/api'
 import type { TagValueConsumer } from '../types'
@@ -23,7 +23,7 @@ export function useTagWriter(projectId: string | undefined, consumer: TagValueCo
         toast.success(t('liveData.writeSuccess', { value: String(value) }))
         return true
       } catch (error) {
-        toast.error(getErrorMessage(error, t('liveData.writeFailed')))
+        toastError(getErrorMessage(error, t('liveData.writeFailed')))
         return false
       }
     },

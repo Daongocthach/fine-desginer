@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { toast } from '@/common/components/ui/sonner'
+import { toast, toastError } from '@/common/components/ui/sonner'
 import { ApiError } from '@/services/api/api-error'
 import { renderHookWithProviders } from '@/test/render'
 import * as runtimeService from '../services/runtime.service'
@@ -12,6 +12,7 @@ vi.mock('../services/runtime.service', async (importOriginal) => ({
 }))
 vi.mock('@/common/components/ui/sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+  toastError: vi.fn(),
 }))
 
 async function write(hook: () => (tagId: string, value: number | boolean | string) => Promise<boolean>) {
@@ -39,7 +40,7 @@ describe('useRuntimeTagWriter', () => {
     const onOutdated = vi.fn()
     const ok = await write(() => useRuntimeTagWriter('p1', 'rel-1', onOutdated))
     expect(ok).toBe(false)
-    expect(toast.error).toHaveBeenCalledWith('Forbidden')
+    expect(toastError).toHaveBeenCalledWith('Forbidden')
     expect(onOutdated).not.toHaveBeenCalled()
   })
 
@@ -51,8 +52,8 @@ describe('useRuntimeTagWriter', () => {
     const ok = await write(() => useRuntimeTagWriter('p1', 'rel-1', onOutdated))
     expect(ok).toBe(false)
     expect(onOutdated).toHaveBeenCalledTimes(1)
-    expect(toast.error).toHaveBeenCalledTimes(1)
-    expect(toast.error).not.toHaveBeenCalledWith('Outdated')
+    expect(toastError).toHaveBeenCalledTimes(1)
+    expect(toastError).not.toHaveBeenCalledWith('Outdated')
   })
 
   it('resolves false without a project', async () => {

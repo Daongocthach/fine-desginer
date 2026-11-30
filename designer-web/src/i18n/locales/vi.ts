@@ -173,6 +173,7 @@ export const vi = {
     loading: 'Đang tải...',
     success: 'Thành công',
     error: 'Đã có lỗi xảy ra',
+    ok: 'Đã hiểu',
     logout: 'Đăng xuất',
     confirm: 'Xác nhận',
     search: 'Tìm kiếm...',

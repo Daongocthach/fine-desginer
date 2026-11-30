@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from '@/common/components/ui/sonner'
+import { toastError } from '@/common/components/ui/sonner'
 import { useSaveScreenDesign } from '@/features/screens/hooks'
 import { isClientValidationError, isDesignVersionConflict } from '@/features/screens/utils'
 import type { DesignerWidget } from '@/features/widgets/types'
@@ -131,7 +131,7 @@ export function useDesignerAutosave({
       // One toast per failure streak; retries continue silently. A failure of an
       // older revision is not shown: newer edits are saved right after it.
       if (!errorNotifiedRef.current && store.getState().documentRevision === revision) {
-        toast.error(t('designer.page.autosaveRetry', { message }))
+        toastError(t('designer.page.autosaveRetry', { message }))
         errorNotifiedRef.current = true
       }
     } finally {
@@ -187,7 +187,11 @@ export function useDesignerAutosave({
     schedule(store.getState().saveState)
     const unsubscribe = store.subscribe((state, previous) => {
       // A rejected design is not retried, so the next edit's failure is a new streak worth a toast.
-      if (state.documentRevision !== previous.documentRevision && previous.saveState === 'error' && !previous.saveRetryable)
+      if (
+        state.documentRevision !== previous.documentRevision &&
+        previous.saveState === 'error' &&
+        !previous.saveRetryable
+      )
         errorNotifiedRef.current = false
       if (state.documentRevision !== previous.documentRevision || state.saveState !== previous.saveState)
         schedule(state.saveState)

@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react'
+import { Check, Trash2, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -32,19 +32,21 @@ export function ConfirmDialogHost() {
             <div className="mb-1 flex items-center gap-2.5">
               <span
                 className={
-                  current.destructive
+                  current.destructive || current.alert
                     ? 'flex shrink-0 items-center justify-center rounded-md bg-destructive/10 p-2 text-destructive'
                     : 'flex shrink-0 items-center justify-center rounded-md bg-primary/10 p-2 text-primary'
                 }
               >
                 <TriangleAlert size={20} aria-hidden="true" />
               </span>
-              <AlertDialogTitle>{current.title ?? t('common.confirm')}</AlertDialogTitle>
+              <AlertDialogTitle>
+                {current.title ?? (current.alert ? t('common.error') : t('common.confirm'))}
+              </AlertDialogTitle>
             </div>
             <AlertDialogDescription className="whitespace-pre-line">{current.message}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{current.cancelLabel ?? t('common.cancel')}</AlertDialogCancel>
+            {!current.alert && <AlertDialogCancel>{current.cancelLabel ?? t('common.cancel')}</AlertDialogCancel>}
             <AlertDialogAction
               className={current.destructive ? buttonVariants({ variant: 'destructive' }) : undefined}
               onClick={(event) => {
@@ -52,7 +54,12 @@ export function ConfirmDialogHost() {
                 settle(current.id, true)
               }}
             >
-              {current.confirmLabel ?? t('common.confirm')}
+              {current.destructive && !current.alert ? (
+                <Trash2 size={16} aria-hidden="true" />
+              ) : (
+                <Check size={16} aria-hidden="true" />
+              )}
+              {current.confirmLabel ?? (current.alert ? t('common.ok') : t('common.confirm'))}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
