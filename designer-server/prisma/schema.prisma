@@ -155,6 +155,10 @@ model Project {
   screenTheme     String              @default("light") @map("screen_theme") @db.VarChar(10)
   /// Background of every screen without its own colour. Null: the theme's default.
   screenBackground String?            @map("screen_background") @db.VarChar(100)
+  /// Project widget theme: { fontFamily?, radius?, light?: {token: colour}, dark?: {token: colour} }. Null: built-in theme.
+  hmiTheme        Json?               @map("hmi_theme")
+  /// Named widget styles: [{ id, name, type, config }]; a widget with `config.styleId` draws the style under its own config.
+  widgetStyles    Json                @default("[]") @map("widget_styles")
   /// Favicon of the runtime (uploaded PNG). Null: the FinePro logo of the Runtime template.
   runtimeFaviconUrl String?           @map("runtime_favicon_url") @db.VarChar(2048)
   /// Dedicated HTTP port for this project's runtime (optional).

@@ -26,7 +26,10 @@ import {
   ProjectTagPageQueryDto,
   ProjectTagSearchQueryDto,
 } from './dto/project-tag-list.dto';
-import { UpdateProjectDto } from './dto/update-project.dto';
+import {
+  UpdateProjectDto,
+  UpdateWidgetStylesDto,
+} from './dto/update-project.dto';
 import {
   ProjectRuntimePortResponseDto,
   UpdateProjectRuntimePortDto,
@@ -67,6 +70,16 @@ export class ProjectsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.service.update(id, dto, user);
+  }
+  /** Named widget styles are design work: editors manage them, not only admins. */
+  @Put(':id/widget-styles')
+  @ProjectAccess(ProjectPermission.EDIT, 'project')
+  updateWidgetStyles(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateWidgetStylesDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.updateWidgetStyles(id, dto.styles, user);
   }
   /**
    * Creates an immutable release of all screen documents and queues its

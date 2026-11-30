@@ -1,4 +1,8 @@
 import { withoutRuntimeAuth } from '../../hmi-core/runtime-retired';
+import {
+  normalizeHmiTheme,
+  normalizeWidgetStyles,
+} from '../projects/project-design';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { type ScreenDocument } from '../../hmi-core';
 import {
@@ -71,6 +75,8 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
       'screenBackground',
       100,
     ),
+    hmiTheme: normalizeHmiTheme(projectRaw.hmiTheme),
+    widgetStyles: normalizeWidgetStyles(projectRaw.widgetStyles),
     defaultScreenId: uuid(
       P.project,
       projectRaw.defaultScreenId,

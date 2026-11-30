@@ -25,6 +25,7 @@ import {
   isProjectFaviconUrl,
   ProjectImagesService,
 } from './project-images.service';
+import { normalizeHmiTheme, normalizeWidgetStyles } from './project-design';
 import { STARTER_GLOSSARY } from './project-starter-glossary';
 import { TAG_LIST_ORDER, tagListWhere } from './tag-list-query';
 
@@ -190,6 +191,12 @@ export class ProjectsService {
                 ? undefined
                 : this.normalizeOptional(dto.screenBackground),
             runtimeFaviconUrl,
+            hmiTheme:
+              dto.hmiTheme === undefined
+                ? undefined
+                : ((normalizeHmiTheme(
+                    dto.hmiTheme,
+                  ) as Prisma.InputJsonValue | null) ?? Prisma.DbNull),
           },
         });
         if (dto.screenWidth !== undefined || dto.screenHeight !== undefined) {
@@ -266,6 +273,19 @@ export class ProjectsService {
    * its runtime SQLite directory is removed after commit; OPC UA sessions and
    * cached values are released afterwards.
    */
+  /** Replaces the project's named widget styles (designers with EDIT access). */
+  async updateWidgetStyles(id: string, styles: unknown[], user: AuthUser) {
+    await this.prisma.project.update({
+      where: { id },
+      data: {
+        widgetStyles: normalizeWidgetStyles(
+          styles,
+        ) as unknown as Prisma.InputJsonValue,
+      },
+    });
+    return this.findOne(id, user);
+  }
+
   async remove(id: string) {
     const connections = await this.prisma.datasource.findMany({
       where: { projectId: id },

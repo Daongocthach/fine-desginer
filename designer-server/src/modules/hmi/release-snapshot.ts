@@ -2,6 +2,10 @@ import { withoutRuntimeAuth } from '../../hmi-core/runtime-retired';
 /** The immutable release snapshot and how ReleasesService.publish assembles it. */
 import { Prisma } from '@prisma/client';
 import {
+  normalizeHmiTheme,
+  normalizeWidgetStyles,
+} from '../projects/project-design';
+import {
   type ScreenDocument,
   type ComponentVersionRecord,
   popupInstanceRows,
@@ -29,6 +33,9 @@ export interface ReleaseSnapshotV2 {
     screenBackground?: string | null;
     /** Uploaded runtime favicon; absent/null: the FinePro logo of the Runtime template. */
     runtimeFaviconUrl?: string | null;
+    /** Project widget theme and named widget styles (absent in releases published before them). */
+    hmiTheme?: unknown;
+    widgetStyles?: unknown[];
     defaultScreenId: string;
   };
   screens: Array<{
@@ -177,6 +184,8 @@ export async function buildReleaseSnapshot(
       screenTheme: project.screenTheme,
       screenBackground: project.screenBackground,
       runtimeFaviconUrl: project.runtimeFaviconUrl,
+      hmiTheme: normalizeHmiTheme(project.hmiTheme),
+      widgetStyles: normalizeWidgetStyles(project.widgetStyles),
       defaultScreenId: startup.id,
     },
     screens: project.screens.map((screen) => ({
