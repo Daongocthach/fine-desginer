@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { HeaderControls } from '@/common/components/HeaderControls'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import type { ProjectPresenceUser } from '@/features/designer/types'
 import { getAvatarStyle, getInitials } from '@/utils/avatar.utils'
@@ -35,7 +36,6 @@ interface DesignerHeaderProps {
   /** Saves pending edits before the preview opens. */
   onBeforePreview?: () => Promise<unknown> | void
   /** Opens the AI design assistant. */
-  onOpenAssistant?: () => void
   /** Centre of the bar: screen size and zoom. */
   canvasControls?: ReactNode
   /** Undo / redo, before the collaborators. */
@@ -94,8 +94,10 @@ export function DesignerHeader({
           simulatorEnabled={props.simulatorEnabled}
           simulatorStatus={simulatorStatus}
           onToggleSimulator={props.onToggleSimulator}
-          onOpenAssistant={props.onOpenAssistant}
         />
+        <div className="max-md:hidden">
+          <HeaderControls />
+        </div>
         <HeaderUserMenu
           screenId={props.screenId}
           projectId={props.projectId}

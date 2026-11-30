@@ -1091,7 +1091,6 @@ export const en: TranslationResource = {
   designerHeader: {
     breadcrumb: 'Project path',
     userMenu: 'Account and options',
-    aiAssistant: 'AI assistant',
     onlineNow: 'Online now',
     onlineUsers: '{{count}} people online',
     startProject: 'Start',

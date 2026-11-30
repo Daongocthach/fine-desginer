@@ -210,7 +210,6 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
     },
     [showSidebarTab],
   )
-  const openAssistant = useCallback(() => showSidebarTab('agent'), [showSidebarTab])
   const openProjectSettings = useCallback(() => showSidebarTab('settings'), [showSidebarTab])
 
   const { activeMobileTab } = sidebars
@@ -245,7 +244,6 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
               simulatorEnabled={simulator.active}
               onToggleSimulator={simulator.toggle}
               onBeforePreview={flush}
-              onOpenAssistant={projectId ? openAssistant : undefined}
               history={<HeaderHistoryButtons />}
               canvasControls={<HeaderZoomControl onFitToWindow={requestFitToWindow} />}
             />

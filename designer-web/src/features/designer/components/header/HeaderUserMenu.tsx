@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Eye, Globe, MonitorPlay, Moon, Play, Square, Sun, Upload } from 'lucide-react'
+import { Check, Eye, Globe, Menu, MonitorPlay, Moon, Play, Square, Sun, Upload } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -56,7 +56,7 @@ export interface HeaderUserMenuProps {
   onBeforePreview?: () => Promise<unknown> | void
 }
 
-/** The signed-in user's avatar: account info, project start/stop, runtime, language and theme. */
+/** The signed-in user's avatar: account info, project start/stop, runtime (plus language and theme on phones). */
 export function HeaderUserMenu({
   screenId,
   projectId,
@@ -89,21 +89,16 @@ export function HeaderUserMenu({
   return (
     <>
       <DropdownMenu>
-        <SimpleTooltip content={displayName}>
+        <SimpleTooltip content={t('designerHeader.userMenu')}>
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
               variant="ghost"
-              className="size-9 shrink-0 rounded-full p-0 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-primary/40"
+              size="icon"
+              className="size-9 shrink-0 text-foreground/80"
               aria-label={t('designerHeader.userMenu')}
             >
-              <span
-                data-slot="avatar"
-                aria-hidden="true"
-                className="flex size-8 items-center justify-center rounded-full border border-border bg-muted text-2xs font-bold text-foreground/80 transition-colors hover:border-primary/50"
-              >
-                {initials}
-              </span>
+              <Menu size={18} aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
         </SimpleTooltip>
@@ -184,10 +179,11 @@ export function HeaderUserMenu({
               {t('designerHeader.publish')}
             </DropdownMenuItem>
           )}
-          {(canControlProject || projectId) && <DropdownMenuSeparator />}
+          {/* Language and theme sit in the header pill from md; phones reach them here. */}
+          {(canControlProject || projectId) && <DropdownMenuSeparator className="md:hidden" />}
 
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger className={ITEM_CLASS}>
+            <DropdownMenuSubTrigger className={cn(ITEM_CLASS, 'md:hidden')}>
               <Globe size={14} />
               <span className="flex-1">{t('common.language')}</span>
               <span className="mr-1 text-2xs font-semibold uppercase text-muted-foreground">{currentLang.code}</span>
@@ -208,7 +204,7 @@ export function HeaderUserMenu({
               ))}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
-          <DropdownMenuItem onClick={toggleTheme} className={cn(ITEM_CLASS, 'justify-between')}>
+          <DropdownMenuItem onClick={toggleTheme} className={cn(ITEM_CLASS, 'justify-between md:hidden')}>
             <span className="flex items-center gap-2">
               {isDarkMode ? <Sun size={14} className="text-warning" /> : <Moon size={14} className="text-primary" />}
               {t('designerHeader.theme')}

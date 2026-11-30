@@ -1074,7 +1074,6 @@ export const zh: TranslationResource = {
   designerHeader: {
     breadcrumb: '项目路径',
     userMenu: '账户与选项',
-    aiAssistant: 'AI 助手',
     onlineNow: '当前在线',
     onlineUsers: '{{count}} 人在线',
     startProject: '启动',

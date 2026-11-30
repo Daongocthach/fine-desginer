@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Eye, Play, Rocket, Sparkles } from 'lucide-react'
+import { Eye, Play, Rocket } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Spinner } from '@/common/components/ui/spinner'
 import { Toggle } from '@/common/components/ui/toggle'
@@ -18,7 +18,6 @@ export interface DesignerHeaderActionsProps {
   simulatorEnabled?: boolean
   simulatorStatus?: 'idle' | 'loading' | 'connected' | 'error'
   onToggleSimulator?: () => void
-  onOpenAssistant?: () => void
 }
 
 /** Session actions on the header's right: simulator, preview, publish and the AI assistant. Hidden on phones. */
@@ -32,7 +31,6 @@ export function DesignerHeaderActions({
   simulatorEnabled = false,
   simulatorStatus = 'idle',
   onToggleSimulator,
-  onOpenAssistant,
 }: DesignerHeaderActionsProps) {
   const { t } = useTranslation()
   const simulatorLabel = simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')
@@ -91,20 +89,6 @@ export function DesignerHeaderActions({
               <span className="max-lg:hidden">{t('designerHeader.publish')}</span>
             </Button>
           </span>
-        </SimpleTooltip>
-      )}
-      {onOpenAssistant && (
-        <SimpleTooltip content={t('designerHeader.aiAssistant')}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-9 text-foreground/80 hover:text-primary"
-            onClick={onOpenAssistant}
-            aria-label={t('designerHeader.aiAssistant')}
-          >
-            <Sparkles size={18} aria-hidden="true" />
-          </Button>
         </SimpleTooltip>
       )}
     </div>

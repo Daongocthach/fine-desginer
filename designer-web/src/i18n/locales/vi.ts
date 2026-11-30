@@ -1086,7 +1086,6 @@ export const vi = {
   designerHeader: {
     breadcrumb: 'Đường dẫn dự án',
     userMenu: 'Tài khoản và tuỳ chọn',
-    aiAssistant: 'Trợ lý AI',
     onlineNow: 'Đang online',
     onlineUsers: '{{count}} người đang online',
     startProject: 'Khởi động',
