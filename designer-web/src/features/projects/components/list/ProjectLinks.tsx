@@ -55,12 +55,7 @@ export function OperatorRuntimeLink({ project }: { project: Project }) {
     return (
       <SimpleTooltip content={label}>
         <Button asChild type="button" variant="ghost" size="sm" className="gap-1.5 font-mono text-xs">
-          <a
-            href={runtimePublicUrl(project)}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={label}
-          >
+          <a href={runtimePublicUrl(project)} target="_blank" rel="noopener noreferrer" aria-label={label}>
             <ExternalLink size={15} />
             <span>{hostPort}</span>
           </a>

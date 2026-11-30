@@ -1,109 +1,74 @@
-import { FolderInput, Plus, RefreshCw } from 'lucide-react'
+import { Archive } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { SearchField } from '@/common/components/SearchField'
 import { Button } from '@/common/components/ui/button'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
-import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
-import type { ProjectStatusFilter } from '../../utils/project-list.utils'
-
-const STATUS_FILTERS: readonly { value: ProjectStatusFilter; labelKey: string }[] = [
-  { value: 'ALL', labelKey: 'projects.status.all' },
-  { value: 'RUNNING', labelKey: 'projects.status.running' },
-  { value: 'STOPPED', labelKey: 'projects.status.stopped' },
-  { value: 'DRAFT', labelKey: 'projects.status.draft' },
-]
+import { SearchField } from '@/common/components/SearchField'
+import type { SortState } from '@/hooks/useSortState'
+import type { ProjectViewMode } from '../../hooks/useProjectList'
+import type { ProjectSortField } from '../../utils/project-list.utils'
+import { ProjectSortSelect, ProjectViewToggle } from './ProjectListControls'
 
 interface ProjectsToolbarProps {
   search: string
   onSearchChange: (value: string) => void
-  status: ProjectStatusFilter
-  onStatusChange: (value: ProjectStatusFilter) => void
-  refreshing: boolean
-  onRefresh: () => void
+  totalCount: number
+  sort: SortState<ProjectSortField>
+  onSortChange: (sort: SortState<ProjectSortField>) => void
+  viewMode: ProjectViewMode
+  onViewModeChange: (value: ProjectViewMode) => void
 }
 
-/** Status tabs on the left; search and refresh on the right, above the projects table. */
+/** "All projects / Archive" tabs on the left; sort, search and view toggle on the right. */
 export function ProjectsToolbar({
   search,
   onSearchChange,
-  status,
-  onStatusChange,
-  refreshing,
-  onRefresh,
+  totalCount,
+  sort,
+  onSortChange,
+  viewMode,
+  onViewModeChange,
 }: ProjectsToolbarProps) {
   const { t } = useTranslation()
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
-      <ToggleGroup
-        type="single"
-        value={status}
-        onValueChange={(value) => value && onStatusChange(value as ProjectStatusFilter)}
-        aria-label={t('projects.columns.status')}
-        className="gap-0.5 rounded-lg border border-border bg-muted p-0.5"
-      >
-        {STATUS_FILTERS.map(({ value, labelKey }) => (
-          <ToggleGroupItem
-            key={value}
-            value={value}
-            className="h-8 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm"
-          >
-            {t(labelKey)}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+    <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-1 rounded-lg bg-pj-hover p-1" role="tablist">
+        <Button
+          variant="ghost"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          className="h-auto gap-1.5 rounded-md bg-pj-surface px-3 py-1.5 text-xs font-medium text-pj-fg shadow-sm hover:bg-pj-surface hover:text-pj-fg active:scale-100"
+        >
+          <span>{t('projects.status.allProjects')}</span>
+          <span className="rounded-full bg-pj-accent-soft px-1.5 py-0.5 text-3xs font-semibold leading-none text-pj-accent">
+            {totalCount}
+          </span>
+        </Button>
+        {/* Archive is not implemented yet: the tab is shown but does nothing. */}
+        <Button
+          variant="ghost"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          className="h-auto gap-1.5 rounded-md px-3 py-1.5 text-xs font-normal text-pj-muted hover:bg-pj-surface/50 hover:text-pj-fg active:scale-100"
+        >
+          <Archive size={15} aria-hidden="true" />
+          <span>{t('projects.status.archived')}</span>
+        </Button>
+      </div>
 
-      <div className="flex flex-1 items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <ProjectSortSelect sort={sort} onSortChange={onSortChange} />
         <SearchField
           value={search}
           onChange={onSearchChange}
           placeholder={t('projects.searchPlaceholder')}
           hideLabel
-          className="min-w-[220px] max-w-xs"
-          inputClassName="bg-card"
+          className="w-[280px] max-w-full flex-none"
+          inputClassName="h-[34px] rounded-lg border-pj-border bg-pj-surface text-xs text-pj-fg shadow-pj-xs placeholder:text-pj-placeholder focus-visible:border-pj-accent focus-visible:ring-2 focus-visible:ring-pj-accent-soft"
         />
-        <SimpleTooltip content={t('projects.refresh')}>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={onRefresh}
-            disabled={refreshing}
-            aria-label={t('projects.refresh')}
-            className="h-9 w-9 shrink-0 bg-card"
-          >
-            <RefreshCw size={15} className={refreshing ? 'animate-spin' : undefined} />
-          </Button>
-        </SimpleTooltip>
+        <ProjectViewToggle value={viewMode} onChange={onViewModeChange} />
       </div>
-    </div>
-  )
-}
-
-interface ProjectsHeaderActionsProps {
-  /** Shown only for users allowed to create projects. */
-  onCreate?: () => void
-  /** Import a project package; shown only for users allowed to create projects. */
-  onImport?: () => void
-}
-
-/** Page-header buttons, mirroring the Users page "Add User" action. */
-export function ProjectsHeaderActions({ onCreate, onImport }: ProjectsHeaderActionsProps) {
-  const { t } = useTranslation()
-  if (!onCreate && !onImport) return null
-
-  return (
-    <div className="flex items-center gap-2">
-      {onImport && (
-        <Button type="button" variant="outline" size="sm" onClick={onImport}>
-          <FolderInput size={16} aria-hidden="true" /> {t('projects.import.button')}
-        </Button>
-      )}
-      {onCreate && (
-        <Button type="button" size="sm" onClick={onCreate}>
-          <Plus size={16} aria-hidden="true" /> {t('projects.newProjectBtn')}
-        </Button>
-      )}
     </div>
   )
 }

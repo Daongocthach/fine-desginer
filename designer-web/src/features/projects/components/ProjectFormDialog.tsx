@@ -1,47 +1,40 @@
 import { useState } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { FormErrorAlert, FormSelect, useFieldError } from '@/common/components/form'
+import { Check, Plus } from 'lucide-react'
+import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/common/components/ui/dialog'
+import { Dialog } from '@/common/components/ui/dialog'
+import { CharCount, FormDialogContent } from '@/common/components/ui/form-dialog'
 import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
 import { Textarea } from '@/common/components/ui/textarea'
 import { getErrorMessage } from '@/services/api'
-import { PROJECT_CODE_MAX_LENGTH, PROJECT_DESCRIPTION_MAX_LENGTH, PROJECT_NAME_MAX_LENGTH } from '../constants'
+import { PROJECT_DESCRIPTION_MAX_LENGTH, PROJECT_NAME_MAX_LENGTH } from '../constants'
 import { useProjectImageSelection } from '../hooks/useProjectImageSelection'
 import { useCreateProject, useUpdateProject, useUploadProjectThumbnail } from '../hooks/useProjects'
 import { projectSchema, type ProjectFormValues } from '../schemas'
 import type { Project } from '../types'
 import { toCreateProjectPayload, toProjectFormValues, toUpdateProjectPayload } from '../utils/project.mapper'
-import { ProjectThumbnailPicker } from './form/ProjectThumbnailPicker'
+import { ProjectIconPicker } from './form/ProjectIconPicker'
 
 interface ProjectFormDialogProps {
   open: boolean
   /** Project being edited; null to create one. */
   project: Project | null
-  /** Picks the preset thumbnail of a new project. */
-  presetIndex?: number
   onClose: () => void
 }
 
-export function ProjectFormDialog({ open, project, presetIndex = 0, onClose }: ProjectFormDialogProps) {
+export function ProjectFormDialog({ open, project, onClose }: ProjectFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      {open && <ProjectForm key={project?.id ?? 'new'} project={project} presetIndex={presetIndex} onClose={onClose} />}
+      {open && <ProjectForm key={project?.id ?? 'new'} project={project} onClose={onClose} />}
     </Dialog>
   )
 }
 
-function ProjectForm({ project, presetIndex, onClose }: Omit<ProjectFormDialogProps, 'open'>) {
+function ProjectForm({ project, onClose }: Omit<ProjectFormDialogProps, 'open'>) {
   const { t } = useTranslation()
   const fieldError = useFieldError()
   const createProject = useCreateProject()
@@ -59,12 +52,9 @@ function ProjectForm({ project, presetIndex, onClose }: Omit<ProjectFormDialogPr
     formState: { errors, isSubmitting },
   } = useForm<ProjectFormValues>({
     resolver: zodResolver(projectSchema),
-    defaultValues: toProjectFormValues(project, presetIndex),
+    defaultValues: toProjectFormValues(project),
   })
-  const statusOptions = [
-    { value: 'STOPPED', label: t('projects.status.stopped') },
-    { value: 'RUNNING', label: t('projects.status.running') },
-  ]
+  const [name, description] = useWatch({ control, name: ['name', 'description'] })
 
   const onSubmit = handleSubmit(async (values) => {
     let saved: Project
@@ -96,80 +86,64 @@ function ProjectForm({ project, presetIndex, onClose }: Omit<ProjectFormDialogPr
     onClose()
   })
 
+  const editing = Boolean(savedProject)
+
   return (
-    <DialogContent className="max-w-xl">
-      <DialogHeader>
-        <DialogTitle>
-          {savedProject ? t('projects.createModal.editTitle') : t('projects.createModal.createTitle')}
-        </DialogTitle>
-        <DialogDescription className="sr-only">{t('projects.createModal.subtitle')}</DialogDescription>
-      </DialogHeader>
-
-      <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
-        {savedProject ? (
-          <Input
-            label={t('projects.createModal.nameLabel')}
-            required
-            maxLength={PROJECT_NAME_MAX_LENGTH}
-            placeholder={t('projects.createModal.namePlaceholder')}
-            error={fieldError(errors.name)}
-            {...register('name')}
-          />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input
-              label={t('projects.createModal.nameLabel')}
-              required
-              maxLength={PROJECT_NAME_MAX_LENGTH}
-              placeholder={t('projects.createModal.namePlaceholder')}
-              error={fieldError(errors.name)}
-              {...register('name')}
-            />
-            <Input
-              label={t('projects.createModal.codeLabel')}
-              maxLength={PROJECT_CODE_MAX_LENGTH}
-              placeholder={t('projects.createModal.codePlaceholder')}
-              className="font-mono"
-              error={fieldError(errors.code)}
-              {...register('code')}
-            />
-          </div>
-        )}
-
-        <FormSelect control={control} name="status" label={t('table.status')} options={statusOptions} />
-
-        <Controller
-          control={control}
-          name="thumbnailUrl"
-          render={({ field }) => <ProjectThumbnailPicker value={field.value} onChange={field.onChange} image={image} />}
-        />
-
-        <Textarea
-          enableSymbols
-          label={t('projects.createModal.descriptionLabel')}
-          maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
-          rows={3}
-          placeholder={t('projects.createModal.descriptionPlaceholder')}
-          className="resize-none"
-          error={fieldError(errors.description)}
-          {...register('description')}
-        />
-
-        <FormErrorAlert message={errors.root?.server?.message} className="p-2.5 text-xs" />
-
-        <DialogFooter className="gap-2 sm:gap-0">
-          <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
+    <FormDialogContent
+      title={editing ? t('projects.createModal.editTitle') : t('projects.createModal.createTitle')}
+      description={t('projects.createModal.subtitle')}
+      onSubmit={(event) => void onSubmit(event)}
+      footer={
+        <>
+          <Button type="button" variant="outline" size="lg" onClick={onClose} disabled={isSubmitting}>
             {t('projects.createModal.cancel')}
           </Button>
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" size="lg" disabled={isSubmitting}>
+            {isSubmitting ? null : editing ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
             {isSubmitting
               ? t('projects.createModal.saving')
-              : savedProject
+              : editing
                 ? t('projects.createModal.submitUpdate')
                 : t('projects.createModal.submitCreate')}
           </Button>
-        </DialogFooter>
-      </form>
-    </DialogContent>
+        </>
+      }
+    >
+      <Input
+        label={t('projects.createModal.nameLabel')}
+        required
+        maxLength={PROJECT_NAME_MAX_LENGTH}
+        placeholder={t('projects.createModal.namePlaceholder')}
+        className="h-11"
+        hint={<CharCount value={name} max={PROJECT_NAME_MAX_LENGTH} />}
+        error={fieldError(errors.name)}
+        {...register('name')}
+      />
+
+      <Controller
+        control={control}
+        name="thumbnailUrl"
+        render={({ field }) => <ProjectIconPicker value={field.value} onChange={field.onChange} image={image} />}
+      />
+
+      <Textarea
+        enableSymbols
+        label={
+          <>
+            {t('projects.createModal.descriptionLabel')}{' '}
+            <span className="font-normal text-muted-foreground">({t('projects.createModal.optional')})</span>
+          </>
+        }
+        maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
+        rows={4}
+        placeholder={t('projects.createModal.descriptionPlaceholder')}
+        className="resize-none"
+        hint={<CharCount value={description} max={PROJECT_DESCRIPTION_MAX_LENGTH} />}
+        error={fieldError(errors.description)}
+        {...register('description')}
+      />
+
+      <FormErrorAlert message={errors.root?.server?.message} className="p-2.5 text-xs" />
+    </FormDialogContent>
   )
 }

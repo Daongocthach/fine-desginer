@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Activity, Eye, History, MoreHorizontal, Pencil, Play, Square, Trash2, Upload, UserCog } from 'lucide-react'
+import { Eye, History, MoreHorizontal, Pencil, Play, Square, Trash2, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import {
@@ -11,7 +11,7 @@ import {
 } from '@/common/components/ui/dropdown-menu'
 import { paths } from '@/constants/routes'
 import type { Project } from '../../types'
-import { formatRuntimeHostPort, runtimePublicUrl } from '../../utils/runtime-port.utils'
+import { runtimePublicUrl } from '../../utils/runtime-port.utils'
 import type { ProjectActionHandler } from './project-actions'
 
 /** Row menu of the project table. */
@@ -23,26 +23,13 @@ export function ProjectActionsMenu({ project, onAction }: { project: Project; on
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+          className="h-7 w-7 rounded-md text-pj-muted hover:bg-pj-hover hover:text-pj-fg"
           aria-label={t('projects.actions.menuNamed', { name: project.name })}
         >
-          <MoreHorizontal size={17} />
+          <MoreHorizontal size={16} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuItem asChild className="flex cursor-pointer items-center gap-2.5 text-info">
-          <Link to={`/projects/${project.id}/dashboard`}>
-            <Activity size={14} />
-            <span>Live Dashboard</span>
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => onAction('members', project)}
-          className="flex items-center gap-2.5 cursor-pointer"
-        >
-          <UserCog size={14} />
-          <span>{t('projects.actions.members')}</span>
-        </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => onAction('edit', project)}
           className="flex items-center gap-2.5 cursor-pointer"
@@ -54,7 +41,7 @@ export function ProjectActionsMenu({ project, onAction }: { project: Project; on
         {project.status === 'RUNNING' ? (
           <DropdownMenuItem
             onClick={() => onAction('toggleStatus', project)}
-            className="flex items-center gap-2.5 text-warning focus:text-warning focus:bg-warning/10 cursor-pointer"
+            className="flex items-center gap-2.5 text-destructive focus:text-destructive focus:bg-destructive/10 cursor-pointer"
           >
             <Square size={14} className="fill-current" />
             <span>{t('projects.actions.stop')}</span>
@@ -70,19 +57,11 @@ export function ProjectActionsMenu({ project, onAction }: { project: Project; on
         )}
         <DropdownMenuSeparator />
         {project.publishedAt && (
-          <DropdownMenuItem asChild className="flex cursor-pointer items-center justify-between gap-2.5">
+          <DropdownMenuItem asChild className="flex cursor-pointer items-center gap-2.5">
             {project.runtimePort ? (
-              <a
-                href={runtimePublicUrl(project)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between w-full"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Eye size={14} />
-                  <span>{t('projects.actions.openPublished')}</span>
-                </span>
-                <span className="text-3xs text-muted-foreground font-mono">{formatRuntimeHostPort(project)}</span>
+              <a href={runtimePublicUrl(project)} target="_blank" rel="noopener noreferrer">
+                <Eye size={14} />
+                <span>{t('projects.actions.openPublished')}</span>
               </a>
             ) : (
               <Link reloadDocument to={paths.runtime(project.id)}>
@@ -111,7 +90,7 @@ export function ProjectActionsMenu({ project, onAction }: { project: Project; on
           onClick={() => onAction('delete', project)}
           className="flex items-center gap-2.5 text-destructive focus:text-destructive focus:bg-destructive/10 cursor-pointer"
         >
-          <Trash2 size={14} className="text-destructive" />
+          <Trash2 size={14} />
           <span>{t('projects.actions.delete')}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>

@@ -4,7 +4,7 @@ import type { SortOrder } from '@/hooks/useSortState'
 import type { User } from '@/types/user.types'
 import type { Project } from '../types'
 
-export type ProjectSortField = 'updatedAt' | 'name' | 'screens' | 'tags'
+export type ProjectSortField = 'updatedAt' | 'name' | 'status' | 'description' | 'screens' | 'tags'
 export type ProjectStatusFilter = 'ALL' | 'RUNNING' | 'STOPPED' | 'DRAFT'
 export type ProjectTypeFilter = 'ALL' | 'SCADA' | 'WATER' | 'CONVEYOR' | 'PACKAGING' | 'POWER'
 
@@ -30,6 +30,24 @@ export function isOperator(user: User | null | undefined) {
   return user?.role === ROLES.operator
 }
 
+function isDraftProject(project: Project) {
+  return !project.publishedAt && !project.publishedVersion
+}
+
+function matchesStatus(project: Project, status: ProjectStatusFilter) {
+  const rawStatus = (project.status || '').toUpperCase()
+  if (status === 'RUNNING') return rawStatus === 'RUNNING'
+  if (status === 'STOPPED') return rawStatus === 'STOPPED'
+  if (status === 'DRAFT') return isDraftProject(project)
+  return true
+}
+
+/** Status rank used for sorting: running, stopped, then draft. */
+function statusRank(project: Project) {
+  if ((project.status || '').toUpperCase() === 'RUNNING') return 0
+  return isDraftProject(project) ? 2 : 1
+}
+
 export function filterAndSortProjects(
   projects: readonly Project[],
   {
@@ -48,12 +66,7 @@ export function filterAndSortProjects(
 ): Project[] {
   const query = search.trim().toLowerCase()
   const result = projects.filter((project) => {
-    const rawStatus = (project.status || '').toUpperCase()
-    const isDraft = !project.publishedAt && !project.publishedVersion
-
-    if (status === 'RUNNING' && rawStatus !== 'RUNNING') return false
-    if (status === 'STOPPED' && rawStatus !== 'STOPPED') return false
-    if (status === 'DRAFT' && !isDraft) return false
+    if (!matchesStatus(project, status)) return false
 
     if (projectType && projectType !== 'ALL') {
       const typeKey = projectType.toLowerCase()
@@ -119,6 +132,10 @@ export function filterAndSortProjects(
     switch (field) {
       case 'name':
         return a.name.localeCompare(b.name)
+      case 'status':
+        return statusRank(a) - statusRank(b)
+      case 'description':
+        return (a.description ?? '').localeCompare(b.description ?? '')
       case 'screens':
         return (a._count?.screens ?? 0) - (b._count?.screens ?? 0)
       case 'tags':

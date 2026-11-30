@@ -5,7 +5,7 @@ import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { paths } from '@/constants/routes'
 import type { Project } from '../../types'
-import { formatRuntimeHostPort, runtimePublicUrl } from '../../utils/runtime-port.utils'
+import { runtimePublicUrl } from '../../utils/runtime-port.utils'
 import type { ProjectActionHandler } from './project-actions'
 
 const neutralClassName = 'h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-accent'
@@ -63,7 +63,7 @@ export function ProjectCardActions({ project, onAction }: { project: Project; on
           onClick={() => onAction('toggleStatus', project)}
           className={
             running
-              ? 'h-8 w-8 text-warning hover:text-warning hover:bg-warning/10'
+              ? 'h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10'
               : 'h-8 w-8 text-success hover:text-success hover:bg-success/10'
           }
           aria-label={
@@ -76,24 +76,14 @@ export function ProjectCardActions({ project, onAction }: { project: Project; on
         </Button>
       </SimpleTooltip>
       {project.publishedAt && (
-        <SimpleTooltip
-          content={
-            project.runtimePort
-              ? `${t('projects.actions.openPublished')} (${formatRuntimeHostPort(project)})`
-              : t('projects.actions.openPublished')
-          }
-        >
+        <SimpleTooltip content={t('projects.actions.openPublished')}>
           <Button asChild type="button" variant="ghost" size="icon" className={publishClassName}>
             {project.runtimePort ? (
               <a
                 href={runtimePublicUrl(project)}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={
-                  project.runtimePort
-                    ? `${t('projects.actions.openPublishedNamed', { name: project.name })} (${formatRuntimeHostPort(project)})`
-                    : t('projects.actions.openPublishedNamed', { name: project.name })
-                }
+                aria-label={t('projects.actions.openPublishedNamed', { name: project.name })}
               >
                 <Eye size={14} />
               </a>

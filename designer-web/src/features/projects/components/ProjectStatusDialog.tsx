@@ -46,7 +46,7 @@ export function ProjectStatusDialog({ project, onClose }: { project: Project | n
             <span
               className={cn(
                 'p-2 rounded-xl flex items-center justify-center shrink-0',
-                running ? 'bg-warning/15 text-warning' : 'bg-success/15 text-success',
+                running ? 'bg-destructive/10 text-destructive' : 'bg-success/15 text-success',
               )}
               aria-hidden="true"
             >
@@ -68,7 +68,7 @@ export function ProjectStatusDialog({ project, onClose }: { project: Project | n
             }}
             className={
               running
-                ? 'bg-warning hover:bg-warning/90 text-warning-foreground focus:ring-warning'
+                ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground focus:ring-destructive'
                 : 'bg-success hover:bg-success/90 text-success-foreground focus:ring-success'
             }
           >

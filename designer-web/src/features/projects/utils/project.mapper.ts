@@ -1,4 +1,4 @@
-import { DEFAULT_PROJECT_SCREEN_SIZE, INDUSTRIAL_PRESETS } from '../constants'
+import { DEFAULT_PROJECT_ICON, DEFAULT_PROJECT_SCREEN_SIZE } from '../constants'
 import type { ProjectFormValues, ProjectSettingsFormValues, ProjectSettingsValues } from '../schemas'
 import type { Project, ProjectPayload } from '../types'
 import { normalizeProjectThumbnail } from './project-image.utils'
@@ -21,15 +21,15 @@ export function toProjectSettingsPayload(values: ProjectSettingsValues): Partial
   return { name, description, screenWidth, screenHeight, screenTheme, screenBackground, runtimeFaviconUrl }
 }
 
-/** Form values for editing `project`, or a new project with the preset thumbnail at `presetIndex`. */
-export function toProjectFormValues(project: Project | null, presetIndex = 0): ProjectFormValues {
+/** Form values for editing `project`, or a new project with the default icon. */
+export function toProjectFormValues(project: Project | null): ProjectFormValues {
   if (!project) {
     return {
       name: '',
       code: '',
       description: '',
       status: 'STOPPED',
-      thumbnailUrl: INDUSTRIAL_PRESETS[presetIndex % INDUSTRIAL_PRESETS.length].thumb,
+      thumbnailUrl: DEFAULT_PROJECT_ICON,
     }
   }
   return {
@@ -37,7 +37,7 @@ export function toProjectFormValues(project: Project | null, presetIndex = 0): P
     code: project.code || '',
     description: project.description || '',
     status: project.status === 'RUNNING' ? 'RUNNING' : 'STOPPED',
-    thumbnailUrl: normalizeProjectThumbnail(project.thumbnailUrl) || INDUSTRIAL_PRESETS[0].thumb,
+    thumbnailUrl: normalizeProjectThumbnail(project.thumbnailUrl) || DEFAULT_PROJECT_ICON,
   }
 }
 
@@ -52,7 +52,7 @@ export function toCreateProjectPayload({
   return { name, code: code || undefined, description, status, thumbnailUrl }
 }
 
-/** The code cannot change after creation. */
-export function toUpdateProjectPayload({ name, description, status, thumbnailUrl }: ProjectFormValues): ProjectPayload {
-  return { name, description, status, thumbnailUrl }
+/** The code cannot change after creation; the status is changed by Start / Stop, not here. */
+export function toUpdateProjectPayload({ name, description, thumbnailUrl }: ProjectFormValues): ProjectPayload {
+  return { name, description, thumbnailUrl }
 }

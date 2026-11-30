@@ -17,3 +17,5 @@ export {
 export type { ProjectImagePreset } from './project.constants'
 export { WORLD_LANGUAGES } from './world-languages.constants'
 export type { WorldLanguageOption } from './world-languages.constants'
+export { DEFAULT_PROJECT_ICON, PROJECT_ICON_PREFIX, PROJECT_ICONS } from './project-icons.constants'
+export type { ProjectIconOption } from './project-icons.constants'

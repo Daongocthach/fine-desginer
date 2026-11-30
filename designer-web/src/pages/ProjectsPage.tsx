@@ -3,7 +3,6 @@ import { Folder } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ListPagination } from '@/common/components/data-table'
 import { EmptyState, ErrorBanner, LoadingState } from '@/common/components/feedback'
-import { toast } from '@/common/components/ui/sonner'
 import { PERMISSIONS } from '@/features/auth/constants'
 import { usePermission } from '@/features/auth/hooks'
 import { useProjectList, useProjects, type Project } from '@/features/projects'
@@ -15,8 +14,11 @@ import { ProjectStatusDialog } from '@/features/projects/components/ProjectStatu
 import { PublishProjectDialog } from '@/features/projects/components/PublishProjectDialog'
 import type { ProjectAction } from '@/features/projects/components/list/project-actions'
 import { ProjectReleasesDialog } from '@/features/projects/components/releases/ProjectReleasesDialog'
+import { ProjectsGrid } from '@/features/projects/components/list/ProjectsGrid'
 import { ProjectsTable } from '@/features/projects/components/list/ProjectsTable'
-import { ProjectsHeaderActions, ProjectsToolbar } from '@/features/projects/components/list/ProjectsToolbar'
+import { ProjectsPageHeader } from '@/features/projects/components/list/ProjectsPageHeader'
+import { ProjectsPagination } from '@/features/projects/components/list/ProjectsPagination'
+import { ProjectsToolbar } from '@/features/projects/components/list/ProjectsToolbar'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 import { getErrorMessage } from '@/services/api'
 
@@ -51,7 +53,6 @@ export default function ProjectsPage() {
   const projects = projectsQuery.data ?? NO_PROJECTS
   const list = useProjectList(projects)
   const [dialogs, setDialogs] = useState<DialogState>(CLOSED)
-  const refreshing = projectsQuery.isFetching && !projectsQuery.isLoading
 
   const openDialog = (patch: Partial<DialogState>) => setDialogs({ ...CLOSED, ...patch })
   const closeDialog = (name: keyof DialogState) => setDialogs((current) => ({ ...current, [name]: CLOSED[name] }))
@@ -75,18 +76,10 @@ export default function ProjectsPage() {
     }
   }
 
-  const refresh = async () => {
-    const result = await projectsQuery.refetch()
-    if (!result.error) toast.success(t('projects.toast.refreshed'))
-  }
-
   return (
-    <DashboardLayout
-      title={t('projects.title')}
-      breadcrumb={t('projects.breadcrumb')}
-      action={<ProjectsHeaderActions onCreate={openCreate} onImport={openImport} />}
-    >
-      <div className="flex-1 min-h-0 flex flex-col gap-4">
+    <DashboardLayout contentClassName="projects-ui bg-pj-bg text-pj-fg md:px-8 md:py-6">
+      <ProjectsPageHeader onCreate={openCreate} onImport={openImport} />
+      <div className="flex-1 min-h-0 flex flex-col">
         {projectsQuery.isError && (
           <ErrorBanner message={getErrorMessage(projectsQuery.error, t('projects.loadError'))} />
         )}
@@ -94,36 +87,44 @@ export default function ProjectsPage() {
         <ProjectsToolbar
           search={list.search}
           onSearchChange={list.setSearch}
-          status={list.status}
-          onStatusChange={list.setStatus}
-          refreshing={projectsQuery.isLoading || refreshing}
-          onRefresh={() => void refresh()}
+          totalCount={projects.length}
+          sort={list.sort}
+          onSortChange={list.setSort}
+          viewMode={list.viewMode}
+          onViewModeChange={list.setViewMode}
         />
 
         {projectsQuery.isLoading ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-border bg-card p-6 shadow-sm">
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-pj-border bg-pj-surface p-6 shadow-pj-xs">
             <LoadingState message={t('projects.loading')} className="rounded-none border-0" />
           </div>
         ) : list.visible.length === 0 ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-border bg-card p-6 shadow-sm">
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-pj-border bg-pj-surface p-6 shadow-pj-xs">
             <EmptyState icon={Folder} title={t('projects.empty.title')} description={t('projects.empty.description')} />
           </div>
+        ) : list.viewMode === 'grid' ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-4">
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <ProjectsGrid
+                projects={list.pagination.pageItems}
+                canOpenDesigner={canOpenDesigner}
+                onAction={handleAction}
+              />
+            </div>
+            <ListPagination pagination={list.pagination} itemsLabel={t('pagination.projects')} variant="card" />
+          </div>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <div className="flex items-center gap-2 border-b border-border px-4 py-3.5">
-              <h2 className="text-base font-semibold text-foreground">{t('projects.allProjects')}</h2>
-              <span className="text-sm text-muted-foreground">{list.visible.length}</span>
+          <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-pj-border bg-pj-surface shadow-pj-xs">
+            <div className="min-h-0 overflow-auto scrollbar-visible">
+              <ProjectsTable
+                projects={list.pagination.pageItems}
+                canOpenDesigner={canOpenDesigner}
+                sort={list.sort}
+                onSort={list.toggleSort}
+                onAction={handleAction}
+              />
             </div>
-            <ProjectsTable
-              projects={list.pagination.pageItems}
-              canOpenDesigner={canOpenDesigner}
-              sort={list.sort}
-              onSort={list.toggleSort}
-              onAction={handleAction}
-            />
-            <div className="border-t border-border">
-              <ListPagination pagination={list.pagination} itemsLabel={t('pagination.projects')} />
-            </div>
+            <ProjectsPagination pagination={list.pagination} />
           </div>
         )}
       </div>
@@ -131,7 +132,6 @@ export default function ProjectsPage() {
       <ProjectFormDialog
         open={Boolean(dialogs.form)}
         project={dialogs.form?.project ?? null}
-        presetIndex={projects.length}
         onClose={() => closeDialog('form')}
       />
       {dialogs.members && <ProjectMembersDialog project={dialogs.members} onClose={() => closeDialog('members')} />}

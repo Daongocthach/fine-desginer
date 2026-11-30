@@ -1,10 +1,9 @@
 import { useMemo, type CSSProperties } from 'react'
 import { Crown, UserCog, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { avatarColorStyle, getAvatarStyle, getSingleInitial, OWNER_AVATAR_COLOR } from '@/utils/avatar.utils'
+import { getAvatarStyle, getSingleInitial } from '@/utils/avatar.utils'
 import type { Project } from '../types'
 import { Avatar, AvatarFallback, AvatarGroup } from '@/common/components/ui/avatar'
-import { Badge } from '@/common/components/ui/badge'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
@@ -15,6 +14,14 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from '@/common/components/ui/dropdown-menu'
+
+const FIRST_AVATAR_STYLE: CSSProperties = {
+  backgroundColor: 'var(--primary)',
+  color: 'var(--primary-foreground)',
+}
+/** Owner crown: amber gold (decorative), independent of the brownish warning token. */
+const CROWN_COLOR = '#f59e0b'
+const CROWN_CLASS = 'drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]'
 
 interface ProjectMembersAvatarGroupProps {
   project: Project
@@ -59,7 +66,7 @@ export function ProjectMembersAvatarGroup({
           name,
           username: m.user?.username ? `@${m.user.username}` : '',
           initials,
-          avatarStyle: isOwner ? avatarColorStyle(OWNER_AVATAR_COLOR) : getAvatarStyle(initials),
+          avatarStyle: getAvatarStyle(initials),
           isOwner,
           permission: m.permission,
         })
@@ -73,14 +80,15 @@ export function ProjectMembersAvatarGroup({
         name: ownerName,
         username: project.owner.username ? `@${project.owner.username}` : '',
         initials,
-        avatarStyle: avatarColorStyle(OWNER_AVATAR_COLOR),
+        avatarStyle: FIRST_AVATAR_STYLE,
         isOwner: true,
         permission: 'ADMIN',
       })
     }
 
-    // Always sort so owner is first
+    // Always sort so owner is first; the first avatar wears the primary colour.
     list.sort((a, b) => (b.isOwner ? 1 : 0) - (a.isOwner ? 1 : 0))
+    if (list[0]) list[0].avatarStyle = FIRST_AVATAR_STYLE
     return list
   }, [project, t])
 
@@ -132,7 +140,9 @@ export function ProjectMembersAvatarGroup({
                   >
                     <Crown
                       size={sizeClasses.crownIcon}
-                      className="fill-warning text-warning drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+                      color={CROWN_COLOR}
+                      fill={CROWN_COLOR}
+                      className={CROWN_CLASS}
                     />
                   </span>
                 )}
@@ -184,21 +194,13 @@ export function ProjectMembersAvatarGroup({
                     aria-label={t('projects.members.owner')}
                     className="absolute top-0 left-1/2 -translate-x-1/2 z-10 flex items-center justify-center pointer-events-none"
                   >
-                    <Crown size={12} className="fill-warning text-warning drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]" />
+                    <Crown size={12} color={CROWN_COLOR} fill={CROWN_COLOR} className={CROWN_CLASS} />
                   </span>
                 )}
               </div>
 
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-medium text-foreground truncate">{m.name}</span>
-                  {m.isOwner && (
-                    <Badge variant="warning" className="shrink-0 gap-1">
-                      <Crown size={9} className="fill-warning" />
-                      {t('projects.members.owner')}
-                    </Badge>
-                  )}
-                </div>
+                <div className="text-xs font-medium text-foreground truncate">{m.name}</div>
                 {m.username && <div className="text-2xs text-muted-foreground truncate">{m.username}</div>}
               </div>
             </div>
