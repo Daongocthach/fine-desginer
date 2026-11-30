@@ -27,7 +27,7 @@ interface PopupParamsFormProps {
 export function PopupParamsForm({ action, tags, onChange }: PopupParamsFormProps) {
   const { t } = useTranslation()
   const widgetsQuery = useScreenWidgets(action.target ?? undefined)
-  const screenWidgets = widgetsQuery.data ?? []
+  const screenWidgets = useMemo(() => widgetsQuery.data ?? [], [widgetsQuery.data])
   const tagMap = popupTagMapOf(action.config) ?? {}
   const prefixValue =
     typeof (action.config as { tagPrefix?: unknown } | undefined)?.tagPrefix === 'string'

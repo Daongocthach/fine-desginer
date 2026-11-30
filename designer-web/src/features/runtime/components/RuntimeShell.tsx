@@ -267,7 +267,6 @@ export function RuntimeShell({
       liveWidgets,
       popupWidgets,
       session.tagIds,
-      snapshot,
     ],
   )
 

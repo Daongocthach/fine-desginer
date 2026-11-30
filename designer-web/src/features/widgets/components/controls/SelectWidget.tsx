@@ -25,7 +25,7 @@ function menuStyle(config: { menuBackground?: unknown; menuTextColor?: unknown }
 /** Items of a menu with its own colours take the menu's text colour and a translucent highlight. */
 function menuItemClass(config: { menuBackground?: unknown }): string | undefined {
   return typeof config.menuBackground === 'string' && config.menuBackground
-    ? 'text-[inherit] focus:bg-white/10 focus:text-[inherit]'
+    ? 'text-[inherit] focus:bg-current/10 focus:text-[inherit]'
     : undefined
 }
 
