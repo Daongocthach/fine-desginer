@@ -105,7 +105,10 @@ export function UsersTable({
                 <div className="flex min-w-0 items-center gap-3">
                   <span
                     aria-hidden="true"
-                    className="flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                    className={cn(
+                      listTable.avatar,
+                      'flex shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                    )}
                     style={getAvatarStyle(initial)}
                   >
                     {initial}

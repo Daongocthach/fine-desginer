@@ -15,7 +15,10 @@ export const listTable = {
   head: 'h-auto bg-pj-surface px-4 py-3 text-pj-body font-medium normal-case tracking-normal text-pj-fg-2 whitespace-nowrap',
   body: 'divide-y-0',
   row: 'group border-0 transition-colors hover:bg-pj-row-hover [&>td]:border-b [&>td]:border-pj-divider last:[&>td]:border-b-0',
-  cell: 'px-4 py-2.5 text-xs',
+  /** Fixed row height so every list table has the same rhythm, whatever the content. */
+  cell: 'h-14 px-4 py-2 text-xs',
+  /** Avatar / thumbnail size in a row (users, project icon, member avatars). */
+  avatar: 'size-8',
   /** Primary text of a row (name). */
   title: 'truncate text-pj-body font-medium leading-tight text-pj-fg',
   /** Secondary line under the title (code, username). */

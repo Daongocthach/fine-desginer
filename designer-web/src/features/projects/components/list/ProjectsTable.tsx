@@ -96,7 +96,7 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
                       alt={project.name}
                       presetName={project.name}
                       appearance="icon"
-                      className="h-8 w-8 shrink-0 rounded-full"
+                      className={cn(listTable.avatar, 'shrink-0 rounded-full')}
                     />
                   </ProjectDesignerLink>
                   <div className="min-w-0">
@@ -133,7 +133,7 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
                   project={project}
                   canManage={canAddProjectMembers(user, project)}
                   onManageMembers={(target) => onAction('members', target)}
-                  avatarSize="sm"
+                  avatarSize="md"
                 />
               </TableCell>
               <TableCell
