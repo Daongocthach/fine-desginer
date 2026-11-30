@@ -32,7 +32,7 @@ const THUMBNAIL_COLORS = {
   blue: { bg: '#2563eb', text: '#ffffff' },
   slate: { bg: '#1e293b', text: '#fbbf24', border: 'rgb(51 65 85 / 0.6)' },
   emerald: { bg: '#059669', text: '#ffffff' },
-  amber: { bg: '#d97706', text: '#ffffff' },
+  amber: { bg: '#f97316', text: '#ffffff' },
 } satisfies Record<string, ThumbnailColor>
 
 /** Bare-icon set of the project list (matches the Stitch "Quản lý dự án" mock). */
@@ -43,8 +43,8 @@ const LIST_ICONS: ReadonlyArray<{ Icon: LucideIcon; color: string }> = [
   { Icon: Clock, color: '#9333ea' },
   { Icon: Factory, color: '#db2777' },
   { Icon: BarChart3, color: '#0d9488' },
-  { Icon: ShoppingCart, color: '#ca8a04' },
-  { Icon: Grid3x3, color: '#57534e' },
+  { Icon: ShoppingCart, color: '#f59e0b' },
+  { Icon: Grid3x3, color: '#64748b' },
 ]
 
 /** Glyph standing in for each bundled preset image in the list (colour comes from the preset). */

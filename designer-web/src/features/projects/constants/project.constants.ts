@@ -38,7 +38,7 @@ export const INDUSTRIAL_PRESETS: readonly ProjectImagePreset[] = [
     name: 'Power Distribution Station',
     thumb: '/images/project-presets/power.svg',
     legacyThumb: 'https://images.unsplash.com/photo-1473341304170-971dccb5ac1e?w=160&auto=format&fit=crop&q=80',
-    color: '#d97706',
+    color: '#f97316',
   },
   {
     id: 'compressor',

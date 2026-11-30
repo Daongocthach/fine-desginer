@@ -19,7 +19,7 @@ export function getSingleInitial(name: string | null | undefined, fallback = '?'
  * Per-user identity colours (data, not theme tokens): purple, blue, amber, sky, indigo, emerald.
  * Applied through inline style so each user keeps a stable hue in both themes.
  */
-export const AVATAR_PALETTE = ['#9333ea', '#2563eb', '#d97706', '#0284c7', '#4f46e5', '#059669'] as const
+export const AVATAR_PALETTE = ['#9333ea', '#2563eb', '#f97316', '#0284c7', '#4f46e5', '#059669'] as const
 
 /** Identity colour reserved for project owners. */
 export const OWNER_AVATAR_COLOR = AVATAR_PALETTE[0]

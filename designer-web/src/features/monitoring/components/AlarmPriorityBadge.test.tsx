@@ -9,7 +9,7 @@ describe('AlarmPriorityBadge', () => {
     const badge = container.firstElementChild as HTMLElement
     expect(badge).toBeInTheDocument()
     const color = PRIORITY_COLORS[1]
-    expect(badge.style.color).toBe('rgb(220, 38, 38)') // #dc2626 in rgb
+    expect(badge.style.color).toBe('rgb(239, 68, 68)') // #ef4444 in rgb
     expect(badge).toHaveStyle({ borderColor: `${color}40`, backgroundColor: `${color}1a` })
     expect(screen.getByText(/Khẩn cấp|Critical/i)).toBeInTheDocument()
   })
@@ -19,7 +19,7 @@ describe('AlarmPriorityBadge', () => {
     const badge = container.firstElementChild as HTMLElement
     expect(badge).toBeInTheDocument()
     const fallbackColor = PRIORITY_COLORS[2]
-    expect(badge.style.color).toBe('rgb(234, 88, 12)') // #ea580c in rgb
+    expect(badge.style.color).toBe('rgb(249, 115, 22)') // #f97316 in rgb
     expect(badge).toHaveStyle({ borderColor: `${fallbackColor}40`, backgroundColor: `${fallbackColor}1a` })
     expect(screen.getByText('99')).toBeInTheDocument()
   })

@@ -123,15 +123,15 @@
   --placeholder: #9ca3af;
   --accent: #eef0f3;
   --accent-foreground: #111827;
-  --destructive: #dc2626;
+  --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  /* Status colours (badges, alerts, connection state). Tinted surfaces use the /10 opacity modifier.
-     Success/warning stay dark enough for text-success/text-warning to keep AA contrast on white. */
-  --success: #1b7f3b;
+  /* Status colours (badges, alerts, connection state): bright, saturated tones (no muddy brown/olive).
+     Tinted surfaces use the /10 opacity modifier. */
+  --success: #16a34a;
   --success-foreground: #ffffff;
-  --warning: #a85a00;
+  --warning: #f97316;
   --warning-foreground: #ffffff;
-  --info: #0b6a9e;
+  --info: #0ea5e9;
   --info-foreground: #ffffff;
   --border: #e6e8ec;
   /* Form controls (Input, Select, Textarea, NumberInput) */
@@ -177,10 +177,10 @@
   --accent-foreground: #e8e9eb;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --success: #3fcf6e;
+  --success: #4ade80;
   --success-foreground: #052e16;
-  --warning: #f5b23d;
-  --warning-foreground: #451a03;
+  --warning: #fb923c;
+  --warning-foreground: #431407;
   --info: #38bdf8;
   --info-foreground: #082f49;
   --border: rgba(255, 255, 255, 0.1);
