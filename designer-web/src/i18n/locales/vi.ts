@@ -1084,6 +1084,9 @@ export const vi = {
     },
   },
   designerHeader: {
+    breadcrumb: 'Đường dẫn dự án',
+    userMenu: 'Tài khoản và tuỳ chọn',
+    aiAssistant: 'Trợ lý AI',
     onlineNow: 'Đang online',
     onlineUsers: '{{count}} người đang online',
     startProject: 'Khởi động',
@@ -1671,6 +1674,10 @@ export const vi = {
       collapseSidebar: 'Thu gọn thanh bên',
       expandSidebar: 'Mở thanh bên trái',
       widgetList: 'Danh sách Tiện ích',
+      paletteItemCount: '{{count}} mục',
+      paletteFilterAll: 'Tất cả',
+      paletteFilterAria: 'Lọc theo nhóm',
+      dragToCanvasHint: 'Kéo thả vào canvas',
       findWidgets: 'Tìm kiếm tiện ích',
       clearSearch: 'Xoá tìm kiếm',
       noWidgetFound: 'Không tìm thấy tiện ích phù hợp.',
@@ -4265,7 +4272,8 @@ export const vi = {
       button: 'Xoá tài khoản',
       dialogTitle: 'Xoá tài khoản?',
       dialogDescriptionBefore: 'Tài khoản',
-      dialogDescriptionAfter: 'cùng token truy cập, phiên đăng nhập và quyền thành viên dự án sẽ bị xoá vĩnh viễn. Hành động này không thể hoàn tác.',
+      dialogDescriptionAfter:
+        'cùng token truy cập, phiên đăng nhập và quyền thành viên dự án sẽ bị xoá vĩnh viễn. Hành động này không thể hoàn tác.',
       signOutNotice: 'Bạn sẽ bị đăng xuất ngay sau khi xoá.',
       typeToConfirmBefore: 'Nhập',
       typeToConfirmAfter: 'để xác nhận',
@@ -4274,7 +4282,8 @@ export const vi = {
       deleting: 'Đang xoá...',
       errors: {
         invalidPassword: 'Mật khẩu hiện tại không đúng.',
-        lastAdmin: 'Bạn là quản trị viên cuối cùng đang hoạt động. Hãy cấp quyền quản trị cho người khác trước khi xoá tài khoản.',
+        lastAdmin:
+          'Bạn là quản trị viên cuối cùng đang hoạt động. Hãy cấp quyền quản trị cho người khác trước khi xoá tài khoản.',
         ownsProjects: 'Bạn vẫn đang sở hữu dự án. Hãy xoá các dự án của mình trước khi xoá tài khoản.',
         generic: 'Không thể xoá tài khoản.',
       },

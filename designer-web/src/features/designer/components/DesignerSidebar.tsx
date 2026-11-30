@@ -1,30 +1,7 @@
-import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type DragEvent,
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-} from 'react'
+import { useCallback, useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import {
-  Activity,
-  ChartSpline,
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  Clock3,
-  Image as ImageIcon,
-  LayoutGrid,
-  PanelLeftClose,
-  Search,
-  Trash2,
-  X,
-} from 'lucide-react'
+import { ChevronDown, ChevronRight, Component, LayoutGrid, PanelLeftClose, Search, Trash2, X } from 'lucide-react'
 import { Button, buttonVariants } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
@@ -32,9 +9,11 @@ import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { JsonEditorPanel, type JsonEditorPanelProps } from './JsonEditorPanel'
 import { PaletteItemTile } from './PaletteItemTile'
-import { Blocks, DEFAULT_PALETTE, DESIGNER_WIDGET_MIME } from '../constants/palette.constants'
+import { PaletteCategoryChips } from './PaletteCategoryChips'
+import { Blocks, DEFAULT_PALETTE } from '../constants/palette.constants'
 import type { DesignerPaletteItem } from '../constants/palette.constants'
 import { localizeWidgetDefaults } from '../utils/palette.utils'
+import { usePaletteDrag } from '../hooks/usePaletteDrag'
 export type { DesignerPaletteItem } from '../constants/palette.constants'
 
 export type DesignerSidebarMode = 'widgets' | 'components' | 'json'
@@ -45,14 +24,6 @@ export interface PalettePointerDrop {
   /** Drop point; omitted for a click, which inserts at the center of the view. */
   clientX?: number
   clientY?: number
-}
-
-interface PalettePointerInteraction {
-  pointerId: number
-  item: DesignerPaletteItem
-  startClientX: number
-  startClientY: number
-  dragging: boolean
 }
 
 export interface DesignerSidebarProps {
@@ -85,159 +56,10 @@ export interface DesignerSidebarProps {
   hideModeTabs?: boolean
 }
 
-function getDragPayload(item: DesignerPaletteItem) {
-  return JSON.stringify({
-    type: item.type,
-    label: item.label,
-    defaultSize: item.defaultSize,
-    defaultConfig: item.defaultConfig,
-    defaultVisible: item.defaultVisible,
-    symbolId: item.symbolId,
-  })
-}
-
+/** Palette icon: the item's own icon, or a generic component icon for project symbols. */
 function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
-  const { t } = useTranslation()
-  const type = item.type.toUpperCase()
-  const Icon = item.icon ?? Blocks
-
-  if (item.icon) {
-    return <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
-  }
-
-  switch (type) {
-    case 'BUTTON':
-      return (
-        <div className="flex h-5 w-14 items-center justify-center rounded bg-primary px-1 text-3xs font-semibold text-primary-foreground shadow-xs">
-          {t('designer.palette.preview.button')}
-        </div>
-      )
-    case 'PUSH_BUTTON':
-      return (
-        <div className="flex h-5 w-14 items-center justify-center rounded bg-primary px-1 text-3xs font-bold text-primary-foreground shadow-xs">
-          {t('widgets.defaults.PUSH_BUTTON.text')}
-        </div>
-      )
-    case 'TOGGLE_BUTTON':
-      return (
-        <div className="flex h-5 w-14 items-center justify-center rounded bg-success px-1 text-3xs font-semibold text-success-foreground shadow-xs">
-          {t('widgets.states.running')}
-        </div>
-      )
-    case 'SWITCH':
-      return (
-        <div className="flex items-center gap-1">
-          <div className="relative h-3.5 w-6 rounded-full bg-success p-0.5 shadow-2xs">
-            <div className="ml-auto h-2.5 w-2.5 rounded-full bg-success-foreground shadow-xs" />
-          </div>
-        </div>
-      )
-    case 'INPUT':
-      return (
-        <div className="flex h-5 w-14 items-center justify-between rounded border border-border bg-card px-1 font-mono text-3xs text-foreground shadow-2xs">
-          <span>50%</span>
-          <div className="flex flex-col text-muted-foreground" aria-hidden="true">
-            <ChevronUp size={6} strokeWidth={3} />
-            <ChevronDown size={6} strokeWidth={3} />
-          </div>
-        </div>
-      )
-    case 'NAVIGATION_BUTTON':
-      return (
-        <div className="flex h-5 w-14 items-center justify-between rounded border border-border bg-card px-1.5 text-3xs font-medium text-foreground shadow-2xs">
-          <span>{t('designer.palette.preview.navigation')}</span>
-          <span className="text-3xs text-primary">›</span>
-        </div>
-      )
-    case 'PROGRESS_BAR':
-      return (
-        <div className="flex h-5 w-14 flex-col justify-center gap-0.5">
-          <div className="flex justify-between text-3xs font-mono leading-none text-muted-foreground">
-            <span>87%</span>
-          </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
-            <div className="h-full w-[87%] rounded-full bg-primary" />
-          </div>
-        </div>
-      )
-    case 'DATETIME':
-      return (
-        <div className="flex items-center gap-1 rounded border border-border bg-muted px-1 py-0.5 font-mono text-3xs font-bold text-foreground shadow-2xs">
-          <Clock3 size={9} className="text-primary" />
-          <span>12:45</span>
-        </div>
-      )
-    case 'CHART':
-      return (
-        <div className="flex h-5 w-11 items-end justify-center gap-1 border-b border-border pb-0.5">
-          <div className="h-2 w-1.5 rounded-t-xs bg-primary/60" />
-          <div className="h-4 w-1.5 rounded-t-xs bg-primary" />
-          <div className="h-2.5 w-1.5 rounded-t-xs bg-primary/80" />
-        </div>
-      )
-    case 'REALTIME_TREND':
-      return (
-        <div className="flex h-5 w-11 items-center justify-center text-primary">
-          <ChartSpline size={18} />
-        </div>
-      )
-    case 'TAG_TABLE':
-    case 'DATA_TABLE':
-      return (
-        <div className="flex h-5 w-11 flex-col justify-center gap-0.5 rounded border border-border bg-card p-0.5 shadow-2xs">
-          <div className="h-1 w-full rounded-2xs bg-primary/40" />
-          <div className="h-0.5 w-full rounded-2xs bg-border" />
-          <div className="h-0.5 w-full rounded-2xs bg-border" />
-        </div>
-      )
-    case 'TEXT':
-      return (
-        <div className="flex h-5 items-center justify-center text-xs font-bold text-foreground">
-          Aa {t('widgets.defaults.TEXT.text')}
-        </div>
-      )
-    case 'IMAGE':
-      return (
-        <div className="flex h-5 w-10 items-center justify-center rounded border border-dashed border-border bg-muted/80 text-muted-foreground">
-          <ImageIcon size={13} />
-        </div>
-      )
-    case 'ICON':
-      return (
-        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Activity size={13} />
-        </div>
-      )
-    case 'RECTANGLE':
-      return <div className="h-4.5 w-10 rounded border border-muted-foreground/50 bg-muted shadow-2xs" />
-    case 'ELLIPSE':
-    case 'CIRCLE':
-      return <div className="h-5 w-5 rounded-full border border-muted-foreground/50 bg-muted shadow-2xs" />
-    case 'LINE':
-      return (
-        <div className="flex h-5 w-10 items-center justify-center">
-          <div className="h-0.5 w-full rounded-full bg-muted-foreground/60" />
-        </div>
-      )
-    case 'PANEL':
-      return (
-        <div className="flex h-5 w-11 flex-col rounded border border-border bg-card p-0.5 shadow-2xs">
-          <div className="h-1 w-2/3 rounded-xs bg-border" />
-        </div>
-      )
-    case 'GROUP':
-      return (
-        <div className="flex h-5 w-11 items-center justify-center rounded border border-dashed border-muted-foreground/50 text-3xs font-mono text-muted-foreground">
-          {t('designer.palette.preview.group')}
-        </div>
-      )
-    default:
-      return (
-        <div className="flex h-5 w-5 items-center justify-center rounded bg-primary/10 text-primary">
-          <Icon size={14} />
-        </div>
-      )
-  }
+  const Icon = item.icon ?? (item.symbolId ? Component : Blocks)
+  return <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
 }
 
 const WIDGET_PANEL_CLASS = 'flex min-h-0 flex-1 flex-col'
@@ -276,38 +98,16 @@ export function DesignerSidebar({
   const { t } = useTranslation()
   const [internalMode, setInternalMode] = useState<DesignerSidebarMode>(defaultMode)
   const [search, setSearch] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(new Set())
-  const pointerInteractionRef = useRef<PalettePointerInteraction | null>(null)
-  const suppressNextClickRef = useRef(false)
-  const dragSessionRef = useRef<{
-    item: DesignerPaletteItem
-    startX: number
-    startY: number
-    startTime: number
-    movedFar: boolean
-  } | null>(null)
-  const lastClickTimestampRef = useRef(0)
-  // Touch drags have no native drag image; this ghost follows the finger. It is
-  // moved with a transform from a frame callback, so dragging costs no renders.
-  const [dragGhostItem, setDragGhostItem] = useState<DesignerPaletteItem | null>(null)
-  const dragGhostRef = useRef<HTMLDivElement>(null)
-  const dragGhostPointRef = useRef({ x: 0, y: 0 })
-  const dragGhostFrameRef = useRef<number | null>(null)
+  const { itemHandlers, dragGhostItem, dragGhostRef } = usePaletteDrag({
+    disabled,
+    onWidgetClick,
+    onWidgetDragStart,
+    onWidgetPointerDrop,
+  })
   const mode = activeMode ?? internalMode
   const showWidgetPanel = mode === 'widgets' || mode === 'components' || !jsonValue || !onJsonSave
-
-  const placeDragGhost = useCallback(() => {
-    dragGhostFrameRef.current = null
-    const ghost = dragGhostRef.current
-    if (!ghost) return
-    const { x, y } = dragGhostPointRef.current
-    // Centered above the touch point, so the finger does not hide it.
-    ghost.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, calc(-100% - 12px))`
-  }, [])
-
-  useLayoutEffect(() => {
-    if (dragGhostItem) placeDragGhost()
-  }, [dragGhostItem, placeDragGhost])
 
   const getCategoryLabel = useCallback(
     (category: string) => {
@@ -376,6 +176,21 @@ export function DesignerSidebar({
     }, groups)
   }, [getCategoryLabel, getWidgetDescription, paletteItems, search, symbolItems, t])
 
+  const categories = useMemo(() => {
+    const keys = symbolItems?.length ? ['components'] : []
+    for (const item of paletteItems) {
+      const category = item.category || 'Widgets'
+      if (!keys.includes(category)) keys.push(category)
+    }
+    return keys
+  }, [paletteItems, symbolItems])
+  // A filter for a category that disappeared (e.g. the last project component was deleted) shows everything.
+  const activeFilter = categoryFilter && categories.includes(categoryFilter) ? categoryFilter : null
+  const visibleGroups = activeFilter
+    ? Object.fromEntries(Object.entries(groupedItems).filter(([category]) => category === activeFilter))
+    : groupedItems
+  const totalCount = paletteItems.length + (symbolItems?.length ?? 0)
+
   const setMode = (nextMode: DesignerSidebarMode) => {
     setInternalMode(nextMode)
     onModeChange?.(nextMode)
@@ -388,135 +203,6 @@ export function DesignerSidebar({
       else next.add(category)
       return next
     })
-  }
-
-  const triggerWidgetClick = useCallback(
-    (item: DesignerPaletteItem, timeStamp?: number) => {
-      const now = timeStamp ?? Date.now()
-      if (now - lastClickTimestampRef.current < 250) return
-      lastClickTimestampRef.current = now
-      onWidgetClick?.(item)
-    },
-    [onWidgetClick],
-  )
-
-  const handleDragStart = useCallback(
-    (event: DragEvent<HTMLButtonElement>, item: DesignerPaletteItem) => {
-      dragSessionRef.current = {
-        item,
-        startX: event.clientX,
-        startY: event.clientY,
-        startTime: event.timeStamp,
-        movedFar: false,
-      }
-      event.dataTransfer.setData(DESIGNER_WIDGET_MIME, getDragPayload(item))
-      // Keep application/json for compatibility with the canvas drop handler.
-      event.dataTransfer.setData('application/json', getDragPayload(item))
-      event.dataTransfer.effectAllowed = 'copy'
-      onWidgetDragStart?.(event, item)
-    },
-    [onWidgetDragStart],
-  )
-
-  const handleDrag = useCallback((event: DragEvent<HTMLButtonElement>) => {
-    const session = dragSessionRef.current
-    if (session && (event.clientX !== 0 || event.clientY !== 0)) {
-      if (Math.hypot(event.clientX - session.startX, event.clientY - session.startY) >= 8) {
-        session.movedFar = true
-      }
-    }
-  }, [])
-
-  const handleDragEnd = useCallback(
-    (event: DragEvent<HTMLButtonElement>, item: DesignerPaletteItem) => {
-      const session = dragSessionRef.current
-      dragSessionRef.current = null
-      if (!session) return
-
-      if (event.clientX !== 0 || event.clientY !== 0) {
-        if (Math.hypot(event.clientX - session.startX, event.clientY - session.startY) >= 8) {
-          session.movedFar = true
-        }
-      }
-
-      if (event.dataTransfer?.dropEffect === 'copy' || event.dataTransfer?.dropEffect === 'move') {
-        session.movedFar = true
-      }
-
-      // If the mouse did not move far during the drag gesture and was not dropped on a valid drop target,
-      // this was a click intent where the browser initiated an HTML5 drag and suppressed the native click event.
-      const isClickIntent =
-        !session.movedFar && (event.dataTransfer?.dropEffect === 'none' || !event.dataTransfer?.dropEffect)
-      if (isClickIntent) {
-        triggerWidgetClick(item, event.timeStamp)
-      }
-    },
-    [triggerWidgetClick],
-  )
-
-  const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>, item: DesignerPaletteItem) => {
-    if (
-      disabled ||
-      !event.isPrimary ||
-      event.button !== 0 ||
-      pointerInteractionRef.current ||
-      (event.pointerType !== 'touch' && event.pointerType !== 'pen')
-    )
-      return
-    event.currentTarget.setPointerCapture(event.pointerId)
-    pointerInteractionRef.current = {
-      pointerId: event.pointerId,
-      item,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      dragging: false,
-    }
-  }
-
-  const handlePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    const interaction = pointerInteractionRef.current
-    if (!interaction || interaction.pointerId !== event.pointerId) return
-    if (
-      !interaction.dragging &&
-      Math.hypot(event.clientX - interaction.startClientX, event.clientY - interaction.startClientY) >= 8
-    ) {
-      interaction.dragging = true
-      setDragGhostItem(interaction.item)
-    }
-    if (!interaction.dragging) return
-    event.preventDefault()
-    dragGhostPointRef.current = { x: event.clientX, y: event.clientY }
-    if (dragGhostFrameRef.current === null) dragGhostFrameRef.current = window.requestAnimationFrame(placeDragGhost)
-  }
-
-  const finishPointerInteraction = (event: ReactPointerEvent<HTMLButtonElement>, cancelled = false) => {
-    const interaction = pointerInteractionRef.current
-    if (!interaction || interaction.pointerId !== event.pointerId) return
-    pointerInteractionRef.current = null
-    if (dragGhostFrameRef.current !== null) {
-      window.cancelAnimationFrame(dragGhostFrameRef.current)
-      dragGhostFrameRef.current = null
-    }
-    setDragGhostItem(null)
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId)
-    }
-    if (!cancelled && !interaction.dragging) {
-      triggerWidgetClick(interaction.item)
-    }
-    if (!cancelled && interaction.dragging) {
-      event.preventDefault()
-      suppressNextClickRef.current = true
-      onWidgetPointerDrop?.(interaction.item, { clientX: event.clientX, clientY: event.clientY })
-    }
-  }
-
-  const handleWidgetClick = (item: DesignerPaletteItem) => {
-    if (suppressNextClickRef.current) {
-      suppressNextClickRef.current = false
-      return
-    }
-    triggerWidgetClick(item)
   }
 
   return (
@@ -567,11 +253,17 @@ export function DesignerSidebar({
         {showWidgetPanel ? (
           <WidgetPanelRoot asTabPanel={!hideModeTabs}>
             <div className="shrink-0">
-              <div className="flex min-h-13 shrink-0 items-center gap-2 border-b border-border px-3 py-2.5">
-                <SidebarPanelTitle>{t('designer.sidebar.widgetList')}</SidebarPanelTitle>
+              <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
+                <Blocks size={15} className="shrink-0 text-primary" aria-hidden="true" />
+                <h2 className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-foreground">
+                  {t('designer.sidebar.widgetList')}
+                </h2>
+                <span className="shrink-0 font-mono text-2xs text-muted-foreground">
+                  {t('designer.sidebar.paletteItemCount', { count: totalCount })}
+                </span>
               </div>
 
-              <div className="relative px-3 pt-2.5 pb-2">
+              <div className="relative px-3 pt-3 pb-2.5">
                 <Input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
@@ -594,10 +286,18 @@ export function DesignerSidebar({
                   </Button>
                 )}
               </div>
+              {!search && (
+                <PaletteCategoryChips
+                  categories={categories}
+                  value={activeFilter}
+                  onChange={setCategoryFilter}
+                  getLabel={getCategoryLabel}
+                />
+              )}
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto py-1 pb-8 sm:pb-10 [padding-bottom:max(2rem,calc(1rem+env(safe-area-inset-bottom,0px)))]">
-              {Object.keys(groupedItems).length === 0 ? (
+            <div className="min-h-0 flex-1 overflow-y-auto border-t border-border pt-2 pb-4">
+              {Object.keys(visibleGroups).length === 0 ? (
                 <div className="rounded-lg border border-dashed border-border/90 p-6 text-center text-xs">
                   <p className="text-muted-foreground">{t('designer.sidebar.noWidgetFound')}</p>
                   {search && (
@@ -613,7 +313,7 @@ export function DesignerSidebar({
                 </div>
               ) : (
                 <div role="tree" aria-label={t('designer.sidebar.widgetsLabel')} className="space-y-3 px-2">
-                  {Object.entries(groupedItems).map(([category, items]) => {
+                  {Object.entries(visibleGroups).map(([category, items]) => {
                     const collapsed = !search && collapsedCategories.has(category)
                     return (
                       <section
@@ -632,7 +332,7 @@ export function DesignerSidebar({
                           <span className="flex size-4 items-center justify-center text-muted-foreground">
                             {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          <span className="min-w-0 flex-1 truncate text-2xs font-semibold uppercase tracking-wider text-foreground/70">
                             {getCategoryLabel(category)}
                           </span>
                           <span className="ml-auto pr-1 text-2xs font-medium tabular-nums text-muted-foreground">
@@ -658,7 +358,10 @@ export function DesignerSidebar({
                                   }
                               const symbolId = item.symbolId
                               return (
-                                <div key={symbolId ?? item.paletteId ?? item.type} className="group/item relative min-w-0">
+                                <div
+                                  key={symbolId ?? item.paletteId ?? item.type}
+                                  className="group/item relative min-w-0"
+                                >
                                   <SimpleTooltip
                                     content={
                                       getWidgetDescription(item) ||
@@ -668,16 +371,8 @@ export function DesignerSidebar({
                                     <PaletteItemTile
                                       preview={<WidgetVisualPreview item={item} />}
                                       label={localizedLabel}
-                                      draggable={!disabled}
                                       disabled={disabled}
-                                      onDragStart={(event) => handleDragStart(event, localizedItem)}
-                                      onDrag={handleDrag}
-                                      onDragEnd={(event) => handleDragEnd(event, localizedItem)}
-                                      onPointerDown={(event) => handlePointerDown(event, localizedItem)}
-                                      onPointerMove={handlePointerMove}
-                                      onPointerUp={(event) => finishPointerInteraction(event)}
-                                      onPointerCancel={(event) => finishPointerInteraction(event, true)}
-                                      onClick={() => handleWidgetClick(localizedItem)}
+                                      {...itemHandlers(localizedItem)}
                                     />
                                   </SimpleTooltip>
 
@@ -719,6 +414,10 @@ export function DesignerSidebar({
                   })}
                 </div>
               )}
+            </div>
+            <div className="flex h-9 shrink-0 items-center gap-2 border-t border-border px-3 pb-[env(safe-area-inset-bottom,0px)] text-2xs text-muted-foreground">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-muted-foreground/60" />
+              {t('designer.sidebar.dragToCanvasHint')}
             </div>
           </WidgetPanelRoot>
         ) : (

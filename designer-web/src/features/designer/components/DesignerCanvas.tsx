@@ -57,6 +57,8 @@ interface DesignerCanvasProps {
   onWidgetSelect?: (widgetId: string) => void
   palettePointerDrop?: PalettePointerDrop | null
   zoomTarget?: { id: number; widgetIds: readonly string[] } | null
+  /** Bumped by controls outside the canvas (the header zoom menu) to fit the screen to the window. */
+  fitRequest?: number
   /** Live values; defaults to the simulator values of `DesignerSimulatorProvider`. */
   tagValues?: TagValueSnapshot
   /** Editing commands; enables the selection toolbar and the context menu. */
@@ -85,6 +87,7 @@ export function DesignerCanvas({
   onWidgetSelect,
   palettePointerDrop,
   zoomTarget,
+  fitRequest = 0,
   tagValues: tagValuesProp,
   commands,
   tags,
@@ -101,8 +104,6 @@ export function DesignerCanvas({
   const tagValues = tagValuesProp ?? simulatorValues
   const state = useDesignerStore(
     useShallow((s) => ({
-      canRedo: s.future.length > 0,
-      canUndo: s.past.length > 0,
       gridSize: s.gridSize,
       screen: s.screen,
       selectedIds: s.selectedIds,
@@ -143,6 +144,13 @@ export function DesignerCanvas({
   const viewport = useCanvasViewport({ screen, zoom, widgets, actions, zoomTarget, scrollportRef, canvasRef, stageRef })
   const { handleFitToWindow } = viewport
   const { tool, setTool, handActive } = useCanvasKeyboard(handleFitToWindow)
+  const fitToWindowRef = useRef(handleFitToWindow)
+  useEffect(() => {
+    fitToWindowRef.current = handleFitToWindow
+  })
+  useEffect(() => {
+    if (fitRequest > 0) fitToWindowRef.current()
+  }, [fitRequest])
 
   const gesture = useWidgetGesture({
     widgets,
@@ -314,10 +322,6 @@ export function DesignerCanvas({
       <CanvasToolbar
         tool={tool}
         onToolChange={setTool}
-        canUndo={state.canUndo}
-        canRedo={state.canRedo}
-        onUndo={actions.undo}
-        onRedo={actions.redo}
         onFitToWindow={handleFitToWindow}
         hasScreen={Boolean(screen)}
         commands={commands}
@@ -435,15 +439,10 @@ export function DesignerCanvas({
       </div>
 
       <CanvasStatusBar
-        screen={screen}
         showGrid={showGrid}
         onGridChange={(shown) => setPreference('showGrid', shown)}
-        zoom={zoom}
         showRulers={showRulers}
         onRulersChange={(shown) => setPreference('showRulers', shown)}
-        onFitToWindow={handleFitToWindow}
-        onZoomChange={actions.setZoom}
-        commands={commands}
         forcedCount={runtime ? forcedCount : 0}
         onReleaseForced={simulatorOverrides.clear}
       />

@@ -1089,6 +1089,9 @@ export const en: TranslationResource = {
     },
   },
   designerHeader: {
+    breadcrumb: 'Project path',
+    userMenu: 'Account and options',
+    aiAssistant: 'AI assistant',
     onlineNow: 'Online now',
     onlineUsers: '{{count}} people online',
     startProject: 'Start',
@@ -1675,6 +1678,10 @@ export const en: TranslationResource = {
       collapseSidebar: 'Collapse sidebar',
       expandSidebar: 'Expand sidebar',
       widgetList: 'Widget List',
+      paletteItemCount: '{{count}} items',
+      paletteFilterAll: 'All',
+      paletteFilterAria: 'Filter by group',
+      dragToCanvasHint: 'Drag onto the canvas',
       findWidgets: 'Find Widgets',
       clearSearch: 'Clear search',
       noWidgetFound: 'No matching widgets found.',
@@ -4273,11 +4280,13 @@ export const en: TranslationResource = {
   profile: {
     deleteAccount: {
       zoneTitle: 'Danger zone',
-      zoneDescription: 'Permanently delete your account and the personal data that goes with it. This cannot be undone.',
+      zoneDescription:
+        'Permanently delete your account and the personal data that goes with it. This cannot be undone.',
       button: 'Delete account',
       dialogTitle: 'Delete account?',
       dialogDescriptionBefore: 'The account',
-      dialogDescriptionAfter: 'will be permanently deleted together with its access tokens, sessions and project memberships. This cannot be undone.',
+      dialogDescriptionAfter:
+        'will be permanently deleted together with its access tokens, sessions and project memberships. This cannot be undone.',
       signOutNotice: 'You will be signed out right after the deletion.',
       typeToConfirmBefore: 'Type',
       typeToConfirmAfter: 'to confirm',
@@ -4286,7 +4295,8 @@ export const en: TranslationResource = {
       deleting: 'Deleting...',
       errors: {
         invalidPassword: 'The current password is incorrect.',
-        lastAdmin: 'You are the last active administrator. Make someone else an administrator before deleting your account.',
+        lastAdmin:
+          'You are the last active administrator. Make someone else an administrator before deleting your account.',
         ownsProjects: 'You still own projects. Delete your projects before deleting your account.',
         generic: 'Could not delete the account.',
       },

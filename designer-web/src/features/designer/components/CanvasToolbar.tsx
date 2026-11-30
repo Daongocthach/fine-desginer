@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Check, CopyPlus, Hand, Keyboard, Languages, MousePointer2, Redo2, Scan, Trash2, Undo2 } from 'lucide-react'
+import { Check, CopyPlus, Hand, Keyboard, Languages, MousePointer2, Scan, Trash2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import {
   DropdownMenu,
@@ -19,10 +19,6 @@ import { formatShortcut } from '../utils/shortcut.utils'
 interface CanvasToolbarProps {
   tool: CanvasTool
   onToolChange: (tool: CanvasTool) => void
-  canUndo: boolean
-  canRedo: boolean
-  onUndo: () => void
-  onRedo: () => void
   onFitToWindow: () => void
   hasScreen: boolean
   commands?: DesignerCommands
@@ -34,14 +30,10 @@ interface CanvasToolbarProps {
   onLocaleChange?: (locale: string) => void
 }
 
-/** Floating tool bar over the canvas: pointer/hand tool, undo/redo, shortcuts and the design language. */
+/** Floating tool bar over the canvas: pointer/hand tool, edit actions, shortcuts and the design language. Undo/redo live in the header. */
 export function CanvasToolbar({
   tool,
   onToolChange,
-  canUndo,
-  canRedo,
-  onUndo,
-  onRedo,
   onFitToWindow,
   hasScreen,
   commands,
@@ -91,35 +83,6 @@ export function CanvasToolbar({
             aria-label={t('designer.canvas.fitToWindow')}
           >
             <Scan size={18} />
-          </Button>
-        </span>
-      </SimpleTooltip>
-      <Separator orientation="vertical" className="mx-1 h-6" />
-      <SimpleTooltip content={`${t('designerHeader.undo')} (${formatShortcut(['mod', 'Z'])})`}>
-        <span className="inline-flex">
-          <Button
-            type="button"
-            size="icon-lg"
-            variant="ghost"
-            onClick={onUndo}
-            disabled={!canUndo}
-            aria-label={t('designerHeader.undo')}
-          >
-            <Undo2 size={18} />
-          </Button>
-        </span>
-      </SimpleTooltip>
-      <SimpleTooltip content={`${t('designerHeader.redo')} (${formatShortcut(['mod', 'shift', 'Z'])})`}>
-        <span className="inline-flex">
-          <Button
-            type="button"
-            size="icon-lg"
-            variant="ghost"
-            onClick={onRedo}
-            disabled={!canRedo}
-            aria-label={t('designerHeader.redo')}
-          >
-            <Redo2 size={18} />
           </Button>
         </span>
       </SimpleTooltip>
