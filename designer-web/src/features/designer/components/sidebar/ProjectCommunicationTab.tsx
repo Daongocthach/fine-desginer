@@ -1,7 +1,7 @@
 import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, Plus, RefreshCw, Search, X } from 'lucide-react'
+import { Plus, RefreshCw, Search, X } from 'lucide-react'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
@@ -9,6 +9,7 @@ import { toast } from '@/common/components/ui/sonner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
 import { AddConnectionMenu } from './AddConnectionMenu'
+import { GroupChevron, GroupCount, GroupName, GroupRule } from './SidebarGroupLabel'
 import { CommunicationClientItem, type CommChildItem } from './CommunicationClientItem'
 import { ConnectionFormDialog } from '@/features/datasources/components/ConnectionFormDialog'
 import type { ConnectionProtocol } from '@/features/datasources/constants'
@@ -323,7 +324,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
               : t(canManageConnections ? 'designer.communicationTab.emptyCanAdd' : 'designer.communicationTab.empty')}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {visibleGroups.map((group) => {
               const isCollapsed = collapsedGroups[group.id] ?? false
               const addLabel = t('designer.communicationTab.addConnection', { protocol: group.name })
@@ -332,25 +333,19 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                 <Collapsible key={group.id} asChild open={!isCollapsed} onOpenChange={() => toggleGroup(group.id)}>
                   <section className="select-none">
                     {/* Protocol header */}
-                    <div className="group/header flex h-8 items-center gap-1 rounded-lg pr-1 hover:bg-accent/60">
+                    <div className="group/header flex h-8 items-center gap-1.5 pr-1">
                       <CollapsibleTrigger asChild>
                         <Button
                           type="button"
                           variant="ghost"
-                          className="h-8 min-w-0 flex-1 justify-start gap-1.5 px-2 text-sm font-bold text-foreground hover:bg-transparent"
+                          className="h-8 min-w-0 shrink justify-start gap-1.5 px-2 hover:bg-transparent"
                         >
-                          <ChevronDown
-                            className={cn(
-                              'size-3.5 shrink-0 text-muted-foreground transition-transform',
-                              isCollapsed && '-rotate-90',
-                            )}
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere] text-left font-bold">
-                            {group.name}
-                          </span>
+                          <GroupChevron collapsed={isCollapsed} />
+                          <GroupName>{group.name}</GroupName>
                         </Button>
                       </CollapsibleTrigger>
+                      <GroupRule />
+                      <GroupCount value={group.items.length} />
                       {canManageConnections && (
                         <SimpleTooltip content={addLabel}>
                           <Button
@@ -369,8 +364,8 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
 
                     <CollapsibleContent>
                       {/* The tree rail sits under the chevron centre. */}
-                      <ul className="ml-[15px] space-y-0">
-                        {group.items.map((item, index) => {
+                      <ul className="mt-0.5 space-y-1">
+                        {group.items.map((item) => {
                           const datasource = projectDatasources.find((candidate) => candidate.id === item.datasourceId)
                           return (
                             <CommunicationClientItem
@@ -379,7 +374,6 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                               protocol={group.protocol}
                               projectId={projectId}
                               datasource={datasource}
-                              isLast={index === group.items.length - 1}
                               canManage={canManageConnections}
                               modbusTesting={
                                 modbusTest.isPending && modbusTest.variables?.datasourceId === item.datasourceId

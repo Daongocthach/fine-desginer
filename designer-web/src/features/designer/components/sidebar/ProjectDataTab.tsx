@@ -1,7 +1,7 @@
 import { SidebarPanelTitle, SidebarAddButton } from '@/common/components/ui/sidebar-panel'
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, ChevronDown, PlusCircle, RefreshCw, Search, X } from 'lucide-react'
+import { CheckCircle2, PlusCircle, RefreshCw, Search, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Badge } from '@/common/components/ui/badge'
 import { CountBadge } from '@/common/components/ui/count-badge'
@@ -36,6 +36,7 @@ import { TagUsagesDialog } from '../TagUsagesDialog'
 import { TagDeleteDialog } from './TagDeleteDialog'
 import { TagListRow, TAG_ROW_GRID } from './TagListRow'
 import { TagRowMenu } from './TagRowMenu'
+import { GroupChevron, GroupCount, GroupName, GroupRule } from './SidebarGroupLabel'
 import { useUsedTagIds } from '../../hooks/useUsedTagIds'
 import { DatabaseQueryTagList } from '@/features/datasources/components/DatabaseQueryTagList'
 import { useShowTagUsagesOnCanvas } from '../../hooks/useShowTagUsagesOnCanvas'
@@ -338,13 +339,9 @@ export function ProjectDataTab({
                     onDragStart={dragIds ? (event) => startTagDrag(event, dragIds) : undefined}
                     aria-expanded={!collapsed}
                     aria-label={t('designer.dataTab.connectionGroup', { name })}
-                    className="flex h-full w-full items-center justify-start gap-1.5 rounded-lg px-2 text-left hover:bg-accent/60"
+                    className="group/header flex h-full w-full items-center justify-start gap-1.5 rounded-lg px-2 text-left hover:bg-transparent"
                   >
-                    <ChevronDown
-                      size={14}
-                      className={cn('shrink-0 text-muted-foreground transition-transform', collapsed && '-rotate-90')}
-                      aria-hidden="true"
-                    />
+                    <GroupChevron collapsed={collapsed} />
                     <SimpleTooltip
                       content={
                         group.count > TAG_LIST_PAGE_SIZE
@@ -352,9 +349,12 @@ export function ProjectDataTab({
                           : name
                       }
                     >
-                      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">{name}</span>
+                      <span className="flex min-w-0 shrink items-center">
+                        <GroupName>{name}</GroupName>
+                      </span>
                     </SimpleTooltip>
-                    <CountBadge className="ml-auto" value={group.count.toLocaleString()} />
+                    <GroupRule />
+                    <GroupCount value={group.count.toLocaleString()} />
                   </Button>
                 )
               }

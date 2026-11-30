@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/common/components/ui/dropdown-menu'
-import { StatusBadge, type StatusBadgeTone } from '@/common/components/ui/status-badge'
+import type { StatusBadgeTone } from '@/common/components/ui/status-badge'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { ConnectionProtocol } from '@/features/datasources/constants'
 import { useModbusTestResult } from '@/features/datasources/hooks'
@@ -17,7 +17,6 @@ import { useModbusStatusView } from '@/features/datasources/hooks/useModbusStatu
 import type { Datasource } from '@/features/datasources/types'
 import type { ModbusStatusKind } from '@/features/datasources/utils/modbus.utils'
 import { cn } from '@/utils/cn'
-import { TreeGuide } from './TreeGuide'
 
 export interface CommChildItem {
   id: string
@@ -36,7 +35,6 @@ export interface CommunicationClientItemProps {
   protocol: ConnectionProtocol
   projectId: string
   datasource?: Datasource
-  isLast: boolean
   canManage: boolean
   modbusTesting: boolean
   onOpen: () => void
@@ -46,13 +44,12 @@ export interface CommunicationClientItemProps {
   onDelete: () => void
 }
 
-/** One client of a protocol group: tree connector, name, endpoint and status dot. */
+/** One client of a protocol group as a small card: status dot, name, endpoint and tag count. */
 export function CommunicationClientItem({
   item,
   protocol,
   projectId,
   datasource,
-  isLast,
   canManage,
   modbusTesting,
   onOpen,
@@ -68,38 +65,43 @@ export function CommunicationClientItem({
   const hasTagManager = Boolean(item.isModbus) || protocol === 'MQTT'
 
   return (
-    <li className="group relative flex items-center pl-4">
-      <TreeGuide isLast={isLast} />
-
-      <div className="relative flex min-w-0 flex-1 items-center rounded-lg transition-colors hover:bg-accent/60">
+    <li className="group/row relative">
+      <div
+        className={cn(
+          'relative flex min-w-0 items-center rounded-lg border border-border/60 bg-card/50 transition-all duration-200',
+          'hover:-translate-y-px hover:border-primary/40 hover:bg-accent/40 hover:shadow-sm',
+        )}
+      >
         <Button
           type="button"
           variant="ghost"
           onClick={onOpen}
-          className="h-auto min-w-0 flex-1 items-center justify-start gap-2 py-1.5 pr-1 pl-2 text-left font-normal whitespace-normal hover:bg-transparent"
+          className="h-auto min-w-0 flex-1 items-center justify-start gap-2.5 py-2 pr-2 pl-2.5 text-left font-normal whitespace-normal hover:bg-transparent"
         >
+          {item.isModbus && datasource ? (
+            <ModbusStatusDot projectId={projectId} datasource={datasource} testing={modbusTesting} />
+          ) : (
+            <StatusDot tone={CONNECTION_TONE[item.status]} label={statusLabel} />
+          )}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex min-w-0 items-start justify-between gap-2">
-              <SimpleTooltip content={`${item.name} · ${tagCountLabel}`}>
-                <span className="min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere] text-xs font-medium text-foreground">
-                  {item.name}
-                </span>
-              </SimpleTooltip>
-              {item.isModbus && datasource ? (
-                <ModbusStatusPill projectId={projectId} datasource={datasource} testing={modbusTesting} />
-              ) : (
-                <StatusPill tone={CONNECTION_TONE[item.status]} label={statusLabel} />
-              )}
-            </span>
+            <SimpleTooltip content={`${item.name} · ${tagCountLabel}`}>
+              <span className="min-w-0 truncate text-xs font-medium text-foreground">{item.name}</span>
+            </SimpleTooltip>
             {item.endpoint && (
               <SimpleTooltip content={item.endpoint}>
-                <span className="block whitespace-normal [overflow-wrap:anywhere] font-mono text-2xs leading-4 text-muted-foreground">
+                <span className="block truncate font-mono text-2xs leading-4 text-muted-foreground">
                   {item.endpoint}
                 </span>
               </SimpleTooltip>
             )}
-            <span className="sr-only">{tagCountLabel}</span>
           </span>
+          <span
+            aria-hidden="true"
+            className="shrink-0 font-mono text-2xs text-muted-foreground/80 tabular-nums transition-opacity [@media(hover:hover)]:group-hover/row:opacity-0"
+          >
+            {(item.tagCount ?? 0).toLocaleString()}
+          </span>
+          <span className="sr-only">{tagCountLabel}</span>
         </Button>
 
         {canManage && datasource && (
@@ -111,9 +113,9 @@ export function CommunicationClientItem({
                   size="icon-xs"
                   variant="ghost"
                   className={cn(
-                    'mr-1 size-6 shrink-0 text-muted-foreground transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100',
-                    // With a pointer it floats over the dot on hover instead of reserving room for the name.
-                    '[@media(hover:hover)]:absolute [@media(hover:hover)]:right-1 [@media(hover:hover)]:bg-background [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:shadow-xs',
+                    'mr-1 size-6 shrink-0 text-muted-foreground transition-opacity group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100',
+                    // With a pointer it floats over the tag count on hover instead of reserving room for the name.
+                    '[@media(hover:hover)]:absolute [@media(hover:hover)]:right-1 [@media(hover:hover)]:opacity-0',
                   )}
                   aria-label={optionsLabel}
                 >
@@ -181,18 +183,38 @@ function connectionStatusLabel(t: TFunction, status: CommChildItem['status']) {
   return t('designer.communicationTab.status.unknown')
 }
 
-/** Compact status badge with a tooltip. */
-function StatusPill({ tone, label }: { tone: StatusTone; label: string }) {
-  if (!tone) return null
+const DOT_COLOR: Record<StatusBadgeTone, string> = {
+  ok: 'bg-success ring-success/20',
+  warn: 'bg-warning ring-warning/20',
+  bad: 'bg-destructive ring-destructive/20',
+  info: 'bg-info ring-info/25 motion-safe:animate-pulse',
+  paused: 'bg-info ring-info/20',
+  muted: 'bg-muted-foreground/50 ring-muted-foreground/15',
+}
+
+/** Status as a glowing dot; the label is in the tooltip and for screen readers. No status shows a hollow dot. */
+function StatusDot({ tone, label }: { tone: StatusTone; label: string }) {
+  if (!tone) {
+    return <span aria-hidden="true" className="size-2 shrink-0 rounded-full border border-muted-foreground/40" />
+  }
   return (
     <SimpleTooltip content={label}>
-      <StatusBadge tone={tone} label={label} className="max-w-[45%] shrink-0" />
+      <span className="relative flex size-2 shrink-0">
+        {tone === 'ok' && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full bg-success/60 motion-safe:animate-ping motion-safe:[animation-duration:2.4s]"
+          />
+        )}
+        <span aria-hidden="true" className={cn('relative size-2 rounded-full ring-3', DOT_COLOR[tone])} />
+        <span className="sr-only">{label}</span>
+      </span>
     </SimpleTooltip>
   )
 }
 
 /** Status of a Modbus connection, from the last explicit test only. */
-function ModbusStatusPill({
+function ModbusStatusDot({
   projectId,
   datasource,
   testing,
@@ -205,7 +227,7 @@ function ModbusStatusPill({
   const status = useModbusStatusView(datasource, stored.data, testing)
   return (
     <span aria-live="polite" className="contents">
-      <StatusPill tone={MODBUS_TONE[status.kind]} label={status.label} />
+      <StatusDot tone={MODBUS_TONE[status.kind]} label={status.label} />
     </span>
   )
 }
