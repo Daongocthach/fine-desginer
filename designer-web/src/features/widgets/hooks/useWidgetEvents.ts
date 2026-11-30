@@ -14,6 +14,7 @@ import {
 } from '../utils/event-actions.utils'
 import { executeEventAction, type ActionEventData } from '../utils/execute-action.utils'
 import { useRuntimeActions } from './useRuntimeActions'
+import { newestValues, useLatestTagValues } from './useLatestTagValues'
 import type { DesignerWidget, TagWriter, WidgetAction } from '../types'
 
 export type WidgetEventData = ActionEventData
@@ -71,6 +72,7 @@ export interface UseWidgetEventsOptions {
 export function useWidgetEvents(options: UseWidgetEventsOptions) {
   const host = useScriptHost()
   const runtimeActions = useRuntimeActions()
+  const latestValues = useLatestTagValues()
   const latest = useRef(options)
   const hostRef = useRef(host)
   const actionsRef = useRef(runtimeActions)
@@ -98,33 +100,37 @@ export function useWidgetEvents(options: UseWidgetEventsOptions) {
     }
   }, [widget.actions])
 
-  const execute = useCallback((action: WidgetAction, event: string, data: WidgetEventData) => {
-    const current = latest.current
-    const pressEvent = (PRESS_EVENTS as readonly string[]).includes(event)
-    return executeEventAction(action, event, data, {
-      ...actionsRef.current,
-      values: current.values,
-      host: hostRef.current,
-      onNavigate: current.onNavigate,
-      onOpenPopup: current.onOpenPopup,
-      onClosePopup: current.onClosePopup,
-      onWriteTag: current.onWriteTag,
-      confirmWrite: pressEvent
-        ? undefined
-        : (value, message) =>
-            current.requestWrite({
-              name: current.widgetName,
-              value,
-              confirm: true,
-              message: message || current.widgetConfirmMessage,
-            }),
-      alwaysConfirm: !pressEvent && event !== 'KEY' && current.widgetConfirms,
-      skipWriteTagId: current.skipWriteTagId,
-      widget: { id: current.widget.id, name: current.widgetName },
-      boundValues: current.boundValues,
-      source: `${current.widgetName} · ${event}`,
-    })
-  }, [])
+  const execute = useCallback(
+    (action: WidgetAction, event: string, data: WidgetEventData) => {
+      const current = latest.current
+      const pressEvent = (PRESS_EVENTS as readonly string[]).includes(event)
+      return executeEventAction(action, event, data, {
+        ...actionsRef.current,
+        // Read at run time: the widget may not have re-rendered since the tags its actions read changed.
+        values: newestValues(latestValues, current.values),
+        host: hostRef.current,
+        onNavigate: current.onNavigate,
+        onOpenPopup: current.onOpenPopup,
+        onClosePopup: current.onClosePopup,
+        onWriteTag: current.onWriteTag,
+        confirmWrite: pressEvent
+          ? undefined
+          : (value, message) =>
+              current.requestWrite({
+                name: current.widgetName,
+                value,
+                confirm: true,
+                message: message || current.widgetConfirmMessage,
+              }),
+        alwaysConfirm: !pressEvent && event !== 'KEY' && current.widgetConfirms,
+        skipWriteTagId: current.skipWriteTagId,
+        widget: { id: current.widget.id, name: current.widgetName },
+        boundValues: current.boundValues,
+        source: `${current.widgetName} · ${event}`,
+      })
+    },
+    [latestValues],
+  )
 
   /** The operator's go-ahead for a chain with "ask for confirmation"; true when none is required. */
   const confirmChain = useCallback((event: string, chain: readonly WidgetAction[]) => {

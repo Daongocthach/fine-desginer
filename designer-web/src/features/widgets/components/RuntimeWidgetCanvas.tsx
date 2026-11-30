@@ -2,6 +2,7 @@ import type { PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { EmbeddedScreenContext, useEmbeddedScreen, type EmbeddedScreenInfo } from '../hooks/useEmbeddedScreen'
 import { NavigationSelectionContext } from '../hooks/useNavigationSelection'
+import { LatestTagValuesContext, useLatestTagValuesHolder } from '../hooks/useLatestTagValues'
 import { RepeaterHostContext, type RepeaterHostValue, type RepeaterItemRenderArgs } from '../hooks/useRepeaterHost'
 import { repeaterOwnerIds, repeaterTemplates } from '../utils/repeater.utils'
 import type { ProjectLanguage } from '@/features/projects/types'
@@ -93,7 +94,7 @@ function RuntimeWidgetCanvasComponent({
       onNavigate,
       onOpenPopup,
       onWriteTag,
-          projectId,
+      projectId,
       projectLanguages,
       values,
     ],
@@ -126,50 +127,57 @@ function RuntimeWidgetCanvasComponent({
   const navigationSelection = useMemo(() => ({ screenId, selected, select }), [screenId, selected, select])
   // Scripts may move and resize widgets (`ctx.widget(...).set({ x, y, width, height })`).
   const scriptProps = useScriptWidgetMap()
+  // Actions read the newest snapshot, also for widgets the memo kept from re-rendering.
+  const latestValues = useLatestTagValuesHolder(values)
 
   return (
-    <EmbeddedScreenContext.Provider value={embeddedValue}>
-      <RepeaterHostContext.Provider value={repeaterHost}>
-        <NavigationSelectionContext.Provider value={navigationSelection}>
-          {widgets.map((widget) => {
-            if (repeaterOwners.has(widget.id)) return null
-            const box = scriptGeometry(widgetPropsOf(scriptProps, widget), widget)
-            return (
-              // The wrapper takes no clicks itself: a hidden widget renders nothing inside it,
-              // and an empty full-size wrapper must not block the widgets below.
-              <div
-                key={widget.id}
-                className="pointer-events-none [&>*]:pointer-events-auto"
-                style={{
-                  position: 'absolute',
-                  left: box.x,
-                  top: box.y,
-                  width: box.width,
-                  height: box.height,
-                  transform: `rotate(${widget.rotation}deg)`,
-                  zIndex: widget.zIndex,
-                  transition: box === widget ? undefined : 'left 200ms ease, top 200ms ease, width 200ms ease, height 200ms ease',
-                }}
-              >
-                <WidgetRenderer
-                  projectId={projectId}
-                  runtime
-                  locale={locale}
-                  projectLanguages={projectLanguages}
-                  onLocaleChange={onLocaleChange}
-                  widget={widget}
-                  values={values}
-                  onNavigate={onNavigate}
-                  onOpenPopup={onOpenPopup}
-                  onClosePopup={onClosePopup}
-                  onWriteTag={onWriteTag}
-                />
-              </div>
-            )
-          })}
-        </NavigationSelectionContext.Provider>
-      </RepeaterHostContext.Provider>
-    </EmbeddedScreenContext.Provider>
+    <LatestTagValuesContext.Provider value={latestValues}>
+      <EmbeddedScreenContext.Provider value={embeddedValue}>
+        <RepeaterHostContext.Provider value={repeaterHost}>
+          <NavigationSelectionContext.Provider value={navigationSelection}>
+            {widgets.map((widget) => {
+              if (repeaterOwners.has(widget.id)) return null
+              const box = scriptGeometry(widgetPropsOf(scriptProps, widget), widget)
+              return (
+                // The wrapper takes no clicks itself: a hidden widget renders nothing inside it,
+                // and an empty full-size wrapper must not block the widgets below.
+                <div
+                  key={widget.id}
+                  className="pointer-events-none [&>*]:pointer-events-auto"
+                  style={{
+                    position: 'absolute',
+                    left: box.x,
+                    top: box.y,
+                    width: box.width,
+                    height: box.height,
+                    transform: `rotate(${widget.rotation}deg)`,
+                    zIndex: widget.zIndex,
+                    transition:
+                      box === widget
+                        ? undefined
+                        : 'left 200ms ease, top 200ms ease, width 200ms ease, height 200ms ease',
+                  }}
+                >
+                  <WidgetRenderer
+                    projectId={projectId}
+                    runtime
+                    locale={locale}
+                    projectLanguages={projectLanguages}
+                    onLocaleChange={onLocaleChange}
+                    widget={widget}
+                    values={values}
+                    onNavigate={onNavigate}
+                    onOpenPopup={onOpenPopup}
+                    onClosePopup={onClosePopup}
+                    onWriteTag={onWriteTag}
+                  />
+                </div>
+              )
+            })}
+          </NavigationSelectionContext.Provider>
+        </RepeaterHostContext.Provider>
+      </EmbeddedScreenContext.Provider>
+    </LatestTagValuesContext.Provider>
   )
 }
 

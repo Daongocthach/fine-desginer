@@ -1,7 +1,7 @@
 import type { TagValueSnapshot } from '@/features/tags/types'
 import type { DesignerWidget, WidgetBinding, WidgetConfig } from '../types'
 import { getTextTemplate, resolveTextTemplate, textTemplateTagIds } from './text-template'
-import { scriptTagIds } from './event-actions.utils'
+import { actionsForEvent, eventOptionsOf, scriptTagIds } from './event-actions.utils'
 import { htmlTagRefIds } from '@/features/project-code/utils/html-tag-refs.utils'
 import { ExprError, evaluate, parseExpression, type ExprNode } from './expr.utils'
 
@@ -282,6 +282,9 @@ export function sameBoundTagValues(
   // Every tag of a text template counts, not only the first one.
   for (const tagId of textTemplateTagIds(getTextTemplate(widget))) if (changed(tagId)) return false
   for (const tagId of htmlTagRefIds(widget.config)) if (changed(tagId)) return false
+  // VALUE_CHANGE watching its own tags: the widget re-renders so the event sees the change.
+  for (const tagId of eventOptionsOf(actionsForEvent(widget.actions, 'VALUE_CHANGE')).tagIds ?? [])
+    if (changed(tagId)) return false
   return true
 }
 

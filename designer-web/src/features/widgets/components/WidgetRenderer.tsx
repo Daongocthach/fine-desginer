@@ -23,6 +23,7 @@ import { TriangleAlert } from 'lucide-react'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { STALE_AFTER_MS } from '../constants/live-data.constants'
 import { useLiveDataStale } from '../hooks/useLiveDataStale'
+import { newestValues, useLatestTagValues } from '../hooks/useLatestTagValues'
 import {
   primaryBindingValue,
   resolveWidgetBindingValues,
@@ -78,6 +79,7 @@ function WidgetRendererComponent({
   const isGlobalStale = useLiveDataStale()
   const requestWrite = useWidgetWriteGuard()
   const scriptHost = useScriptHost()
+  const latestValues = useLatestTagValues()
   // Props a script set (`ctx.widget(...).set`, `ctx.setText`): they win over config and bound values.
   const {
     text: scriptSourceText,
@@ -171,7 +173,9 @@ function WidgetRendererComponent({
   const onValueChange =
     runtime && onWriteTag && writeBinding && writeTagId && controlWrites && effectiveConfig.disabled !== true
       ? async (uiValue: unknown): Promise<boolean> => {
-          const tagValue = toTagWriteValue(writeBinding, uiValue, values?.[writeTagId]?.value)
+          // The newest reading: a WRITE-only binding does not re-render the widget when its tag changes.
+          const current = newestValues(latestValues, values)?.[writeTagId]?.value
+          const tagValue = toTagWriteValue(writeBinding, uiValue, current)
           if (tagValue === undefined) return false
           const granted = await requestWrite({
             name: widgetName,
