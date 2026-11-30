@@ -1073,6 +1073,11 @@ export const zh: TranslationResource = {
   },
   designerHeader: {
     breadcrumb: '项目路径',
+    projectMenu: '项目菜单',
+    stopProjectAction: '停止项目',
+    startProjectAction: '启动项目',
+    publishNewVersion: '发布新版本',
+    viewProject: '查看项目',
     userMenu: '账户与选项',
     onlineNow: '当前在线',
     onlineUsers: '{{count}} 人在线',

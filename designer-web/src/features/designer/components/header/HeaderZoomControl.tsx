@@ -41,7 +41,7 @@ export function HeaderZoomControl({ onFitToWindow }: HeaderZoomControlProps) {
           variant="outline"
           disabled={!screen}
           aria-label={t('designerHeader.zoom')}
-          className="h-9 gap-2 rounded-lg border-border bg-muted/50 px-3 font-mono text-sm font-medium text-foreground shadow-none hover:bg-accent"
+          className="h-9 gap-2 rounded-lg border-border bg-card px-3 font-mono text-sm font-medium text-foreground shadow-none hover:bg-accent"
         >
           <Monitor size={15} className="text-muted-foreground" aria-hidden="true" />
           {screen && (

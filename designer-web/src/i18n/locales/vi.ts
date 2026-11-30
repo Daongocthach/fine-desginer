@@ -1085,6 +1085,11 @@ export const vi = {
   },
   designerHeader: {
     breadcrumb: 'Đường dẫn dự án',
+    projectMenu: 'Menu dự án',
+    stopProjectAction: 'Dừng dự án',
+    startProjectAction: 'Khởi động dự án',
+    publishNewVersion: 'Xuất phiên bản mới',
+    viewProject: 'Xem dự án',
     userMenu: 'Tài khoản và tuỳ chọn',
     onlineNow: 'Đang online',
     onlineUsers: '{{count}} người đang online',

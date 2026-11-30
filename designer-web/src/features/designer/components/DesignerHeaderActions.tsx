@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { Eye, Play, Rocket } from 'lucide-react'
+import { Eye, Play } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
-import { Spinner } from '@/common/components/ui/spinner'
 import { Toggle } from '@/common/components/ui/toggle'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
@@ -9,10 +8,6 @@ import { openScreenPreview } from '../utils/screen-preview.utils'
 
 export interface DesignerHeaderActionsProps {
   screenId?: string
-  canPublish?: boolean
-  publishPending?: boolean
-  publishDisabled?: boolean
-  onPublish?: () => void
   /** Saves pending edits before the preview opens. */
   onBeforePreview?: () => Promise<unknown> | void
   simulatorEnabled?: boolean
@@ -20,13 +15,9 @@ export interface DesignerHeaderActionsProps {
   onToggleSimulator?: () => void
 }
 
-/** Session actions on the header's right: simulator, preview, publish and the AI assistant. Hidden on phones. */
+/** Session actions on the header's right: simulator and preview. Hidden on phones. */
 export function DesignerHeaderActions({
   screenId,
-  canPublish = false,
-  publishPending = false,
-  publishDisabled = false,
-  onPublish,
   onBeforePreview,
   simulatorEnabled = false,
   simulatorStatus = 'idle',
@@ -74,23 +65,6 @@ export function DesignerHeaderActions({
         <span className="max-xl:hidden">{t('designerHeader.preview')}</span>
         <span className="sr-only xl:hidden">{t('designerHeader.preview')}</span>
       </Button>
-      {onPublish && canPublish && (
-        <SimpleTooltip content={publishDisabled ? t('designerHeader.publishAfterSave') : t('designerHeader.publish')}>
-          {/* The span keeps the tooltip working while the button is disabled. */}
-          <span className="inline-flex">
-            <Button
-              type="button"
-              className="h-9 gap-2 px-4"
-              disabled={publishPending || publishDisabled}
-              onClick={() => onPublish()}
-              aria-label={t('designerHeader.publish')}
-            >
-              {publishPending ? <Spinner className="size-4" /> : <Rocket size={16} aria-hidden="true" />}
-              <span className="max-lg:hidden">{t('designerHeader.publish')}</span>
-            </Button>
-          </span>
-        </SimpleTooltip>
-      )}
     </div>
   )
 }

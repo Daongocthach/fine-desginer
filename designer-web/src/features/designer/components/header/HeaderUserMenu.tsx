@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Eye, Globe, Menu, MonitorPlay, Moon, Play, Square, Sun, Upload } from 'lucide-react'
+import { Check, Eye, Globe, Menu, MonitorPlay, Moon, Play, Rocket, Square, Sun } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,7 +11,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/common/components/ui/alert-dialog'
-import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import {
   DropdownMenu,
@@ -28,15 +27,9 @@ import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { ProjectStatusBadge } from '@/features/projects/components/list/ProjectStatusBadge'
 import { formatRuntimeHostPort, runtimePublicUrl } from '@/features/projects/utils'
 import { SUPPORTED_LANGUAGES } from '@/i18n/config'
-import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
-import { getInitials } from '@/utils/avatar.utils'
 import { cn } from '@/utils/cn'
-import { getRoleLabel } from '@/utils/role-label'
 import { openScreenPreview } from '../../utils/screen-preview.utils'
-
-// Signed-in user's avatar: identity colour (data), not a theme token.
-const USER_AVATAR_GRADIENT = 'linear-gradient(to bottom right, #7928ca, #8b5cf6, #2563eb)'
 
 const ITEM_CLASS = 'flex cursor-pointer items-center gap-2 px-2.5 py-2 text-xs'
 
@@ -56,7 +49,7 @@ export interface HeaderUserMenuProps {
   onBeforePreview?: () => Promise<unknown> | void
 }
 
-/** The signed-in user's avatar: account info, project start/stop, runtime (plus language and theme on phones). */
+/** Project menu: start/stop, publish a new version, open the runtime (plus preview, language and theme on phones). */
 export function HeaderUserMenu({
   screenId,
   projectId,
@@ -73,54 +66,29 @@ export function HeaderUserMenu({
   onBeforePreview,
 }: HeaderUserMenuProps) {
   const { i18n, t } = useTranslation()
-  const user = useAuthStore(selectCurrentUser)
   const isDarkMode = useThemeStore(selectResolvedTheme) === 'dark'
   const toggleTheme = useThemeStore((state) => state.toggleTheme)
   const [statusDialogOpen, setStatusDialogOpen] = useState(false)
   const currentLang = SUPPORTED_LANGUAGES.find((l) => i18n.language?.startsWith(l.code)) || SUPPORTED_LANGUAGES[0]
   const running = projectStatus === 'RUNNING'
-  const displayName = user?.displayName || user?.username || 'Fine Admin'
-  const initials = user?.displayName
-    ? getInitials(user.displayName)
-    : user?.username
-      ? user.username.slice(0, 2).toUpperCase()
-      : 'FA'
 
   return (
     <>
       <DropdownMenu>
-        <SimpleTooltip content={t('designerHeader.userMenu')}>
+        <SimpleTooltip content={t('designerHeader.projectMenu')}>
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
               variant="ghost"
               size="icon"
               className="size-9 shrink-0 text-foreground/80"
-              aria-label={t('designerHeader.userMenu')}
+              aria-label={t('designerHeader.projectMenu')}
             >
               <Menu size={18} aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
         </SimpleTooltip>
         <DropdownMenuContent align="end" className="w-60 p-1.5">
-          <div className="flex items-center gap-2.5 px-2 py-1.5">
-            <span
-              className="relative flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-primary-foreground shadow-xs"
-              style={{ backgroundImage: USER_AVATAR_GRADIENT }}
-            >
-              {initials}
-              <span className="absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-success ring-2 ring-popover" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-foreground">{displayName}</p>
-              <div className="mt-0.5 flex items-center gap-1.5">
-                <Badge variant="offline">{getRoleLabel(t, user?.role || 'ADMIN')}</Badge>
-                <span className="truncate text-3xs text-muted-foreground">({t('common.you')})</span>
-              </div>
-            </div>
-          </div>
-          <DropdownMenuSeparator />
-
           {canControlProject && onToggleProject && (
             <DropdownMenuItem
               onClick={() => setStatusDialogOpen(true)}
@@ -133,9 +101,24 @@ export function HeaderUserMenu({
                 ) : (
                   <Play size={13} className="text-success" fill="currentColor" />
                 )}
-                {running ? t('designerHeader.stopProject') : t('designerHeader.startProject')}
+                {running ? t('designerHeader.stopProjectAction') : t('designerHeader.startProjectAction')}
               </span>
               <ProjectStatusBadge status={projectStatus} />
+            </DropdownMenuItem>
+          )}
+          {onPublish && canPublish && (
+            <DropdownMenuItem
+              onClick={() => onPublish()}
+              disabled={publishPending || publishDisabled}
+              className={cn(ITEM_CLASS, 'justify-between')}
+            >
+              <span className="flex items-center gap-2">
+                {publishPending ? <Spinner className="size-3.5 text-primary" /> : <Rocket size={14} />}
+                {t('designerHeader.publishNewVersion')}
+              </span>
+              {publishDisabled && (
+                <span className="truncate text-3xs text-muted-foreground">{t('designerHeader.saving')}</span>
+              )}
             </DropdownMenuItem>
           )}
           {projectId && (
@@ -149,7 +132,7 @@ export function HeaderUserMenu({
             >
               <span className="flex items-center gap-2">
                 <MonitorPlay size={14} className={publishedAt ? 'text-primary' : 'text-muted-foreground'} />
-                {t('designerHeader.runtime')}
+                {t('designerHeader.viewProject')}
               </span>
               <span className="font-mono text-3xs text-muted-foreground">
                 {!publishedAt
@@ -160,7 +143,8 @@ export function HeaderUserMenu({
               </span>
             </DropdownMenuItem>
           )}
-          {/* Preview and publish live in the header from md; phones reach them here. */}
+          {/* Preview, language and theme live in the header from md; phones reach them here. */}
+          <DropdownMenuSeparator className="md:hidden" />
           <DropdownMenuItem
             disabled={!screenId}
             onClick={() => screenId && openScreenPreview(screenId, onBeforePreview)}
@@ -169,19 +153,7 @@ export function HeaderUserMenu({
             <Eye size={14} />
             {t('designerHeader.preview')}
           </DropdownMenuItem>
-          {onPublish && (
-            <DropdownMenuItem
-              onClick={() => onPublish()}
-              disabled={!canPublish || publishPending || publishDisabled}
-              className={cn(ITEM_CLASS, 'md:hidden')}
-            >
-              {publishPending ? <Spinner className="size-3.5 text-primary" /> : <Upload size={14} />}
-              {t('designerHeader.publish')}
-            </DropdownMenuItem>
-          )}
           {/* Language and theme sit in the header pill from md; phones reach them here. */}
-          {(canControlProject || projectId) && <DropdownMenuSeparator className="md:hidden" />}
-
           <DropdownMenuSub>
             <DropdownMenuSubTrigger className={cn(ITEM_CLASS, 'md:hidden')}>
               <Globe size={14} />

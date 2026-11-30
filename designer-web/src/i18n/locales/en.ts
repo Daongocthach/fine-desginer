@@ -1090,6 +1090,11 @@ export const en: TranslationResource = {
   },
   designerHeader: {
     breadcrumb: 'Project path',
+    projectMenu: 'Project menu',
+    stopProjectAction: 'Stop project',
+    startProjectAction: 'Start project',
+    publishNewVersion: 'Publish new version',
+    viewProject: 'View project',
     userMenu: 'Account and options',
     onlineNow: 'Online now',
     onlineUsers: '{{count}} people online',

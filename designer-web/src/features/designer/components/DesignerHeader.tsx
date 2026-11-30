@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HeaderControls } from '@/common/components/HeaderControls'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import type { ProjectPresenceUser } from '@/features/designer/types'
 import { getAvatarStyle, getInitials } from '@/utils/avatar.utils'
-import { otherOnlineUsers } from '../utils/presence-client.utils'
+import { onlineUsersWithSelf } from '../utils/presence-client.utils'
 import { useSimulatorStatus } from '../hooks/useSimulatorValues'
 import { DesignerHeaderActions } from './DesignerHeaderActions'
 import { HeaderBreadcrumb, type HeaderSaveTone } from './header/HeaderBreadcrumb'
@@ -53,6 +53,8 @@ function useSaveStatus(saveState: string) {
   return { tone: 'saved' as HeaderSaveTone, label: t('designerHeader.saved') }
 }
 
+const FIRST_AVATAR_STYLE: CSSProperties = { backgroundColor: 'var(--primary)', color: 'var(--primary-foreground)' }
+
 /** Designer app bar: brand and breadcrumb, canvas size/zoom in the centre, session actions on the right. */
 export function DesignerHeader({
   projectName,
@@ -69,10 +71,13 @@ export function DesignerHeader({
   const simulatorStatus = simulatorStatusProp ?? contextSimulatorStatus
   const user = useAuthStore(selectCurrentUser)
   const save = useSaveStatus(saveState)
-  const collaborators: HeaderCollaborator[] = otherOnlineUsers(onlineUsers, user?.id).map((person) => {
+  const collaborators: HeaderCollaborator[] = onlineUsersWithSelf(onlineUsers, user).map((person, index) => {
     const name = person.displayName || person.username
     const initials = getInitials(name)
-    return { id: person.id, name, initials, role: person.role, avatarStyle: getAvatarStyle(initials) }
+    const isSelf = person.id === user?.id
+    // The first avatar wears the primary colour, like the project list's member stack.
+    const avatarStyle = index === 0 ? FIRST_AVATAR_STYLE : getAvatarStyle(initials)
+    return { id: person.id, name, initials, role: person.role, isSelf, avatarStyle }
   })
 
   return (
@@ -86,10 +91,6 @@ export function DesignerHeader({
         <HeaderCollaborators collaborators={collaborators} />
         <DesignerHeaderActions
           screenId={props.screenId}
-          canPublish={props.canPublish}
-          publishPending={props.publishPending}
-          publishDisabled={props.publishDisabled}
-          onPublish={props.onPublish}
           onBeforePreview={props.onBeforePreview}
           simulatorEnabled={props.simulatorEnabled}
           simulatorStatus={simulatorStatus}

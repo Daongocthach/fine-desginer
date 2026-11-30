@@ -30,3 +30,21 @@ export function otherOnlineUsers<T extends { id: string }>(users: readonly T[], 
     return true
   })
 }
+
+interface PresencePerson {
+  id: string
+  username: string
+  displayName?: string | null
+  role?: string
+}
+
+/**
+ * Everyone with the project open, the signed-in user first (added from the
+ * session even before presence reports them), each user once.
+ */
+export function onlineUsersWithSelf(users: readonly PresencePerson[], currentUser?: PresencePerson | null) {
+  const others = otherOnlineUsers(users, currentUser?.id)
+  if (!currentUser) return others
+  const self = users.find((user) => user.id === currentUser.id) ?? currentUser
+  return [{ ...self, role: self.role ?? currentUser.role }, ...others]
+}
