@@ -1,10 +1,9 @@
 import { useId, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Lock } from 'lucide-react'
+import { Lock, Save } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
-import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Label } from '@/common/components/ui/label'
@@ -12,10 +11,9 @@ import { toast } from '@/common/components/ui/sonner'
 import { SettingsCard } from '@/features/settings/components/SettingsCard'
 import { getErrorMessage } from '@/services/api'
 import type { User } from '@/types/user.types'
-import { getRoleLabel } from '@/utils/role-label'
 import { useUpdateProfile } from '../hooks/useUpdateProfile'
 import { DISPLAY_NAME_MAX_LENGTH, profileSchema, type ProfileFormValues } from '../schemas'
-import { AccountStatusBadge } from './AccountStatusBadge'
+import { UserRoleBadge, UserStatusBadge } from '@/features/users/components/UserBadges'
 
 /** Label column + value column; one row of the account information card. */
 function InfoRow({ label, labelFor, children }: { label: string; labelFor?: string; children: ReactNode }) {
@@ -83,7 +81,6 @@ export function ProfileForm({ user }: { user: User }) {
               id={nameId}
               required
               maxLength={DISPLAY_NAME_MAX_LENGTH}
-              hint={t('profile.displayNameHint')}
               error={fieldError(errors.displayName)}
               {...register('displayName')}
             />
@@ -97,13 +94,11 @@ export function ProfileForm({ user }: { user: User }) {
           <RowNote>{t('profile.usernameImmutable')}</RowNote>
         </InfoRow>
         <InfoRow label={t('profile.role')}>
-          <Badge variant="primary" className="rounded">
-            {getRoleLabel(t, user.role)}
-          </Badge>
+          <UserRoleBadge role={user.role} />
           <RowNote>{t('profile.roleAssignedByAdmin')}</RowNote>
         </InfoRow>
         <InfoRow label={t('profile.status')}>
-          <AccountStatusBadge status={user.status} />
+          <UserStatusBadge status={user.status} />
           <RowNote>{t('profile.activeSince', { date: activeSince })}</RowNote>
         </InfoRow>
         <div className="flex items-center justify-end gap-2.5 px-5 py-4">
@@ -116,6 +111,7 @@ export function ProfileForm({ user }: { user: User }) {
             {t('common.cancel')}
           </Button>
           <Button type="submit" disabled={!isDirty || isSubmitting}>
+            <Save size={16} aria-hidden="true" />
             {isSubmitting ? t('profile.saving') : t('profile.saveProfile')}
           </Button>
         </div>

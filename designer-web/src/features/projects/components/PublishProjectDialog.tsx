@@ -119,6 +119,7 @@ export function PublishProjectDialog({ project, onClose }: { project: Project | 
                   void confirm()
                 }}
               >
+                <Upload size={16} aria-hidden="true" />
                 {publishProject.isPending ? t('projects.publishModal.publishing') : t('projects.publishModal.confirm')}
               </AlertDialogAction>
             </>

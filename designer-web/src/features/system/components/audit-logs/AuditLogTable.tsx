@@ -1,4 +1,4 @@
-import { ClipboardList, Eye } from 'lucide-react'
+import { ClipboardList, Eye, FilterX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Avatar, AvatarFallback } from '@/common/components/ui/avatar'
 import { Button } from '@/common/components/ui/button'
@@ -52,6 +52,7 @@ export function AuditLogTable({ entries, onInspect, onClearFilters }: AuditLogTa
                   onClick={onClearFilters}
                   className="mt-3 text-primary"
                 >
+                  <FilterX size={16} aria-hidden="true" />
                   {t('auditLogs.empty.clearFilters')}
                 </Button>
               </div>

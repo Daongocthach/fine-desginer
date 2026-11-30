@@ -4,18 +4,19 @@ import { StatusBadge, type StatusBadgeTone } from './status-badge'
 
 describe('StatusBadge', () => {
   const tones: Array<{ tone: StatusBadgeTone; expectedVariantClass: string }> = [
-    { tone: 'ok', expectedVariantClass: 'text-success' },
+    { tone: 'ok', expectedVariantClass: 'text-badge-ok' },
     { tone: 'warn', expectedVariantClass: 'text-warning' },
     { tone: 'bad', expectedVariantClass: 'text-destructive' },
     { tone: 'info', expectedVariantClass: 'text-info' },
-    { tone: 'muted', expectedVariantClass: 'text-muted-foreground' },
+    { tone: 'paused', expectedVariantClass: 'text-badge-violet' },
+    { tone: 'muted', expectedVariantClass: 'text-badge-neutral' },
   ]
 
   tones.forEach(({ tone, expectedVariantClass }) => {
-    it(`renders a borderless pill without a dot for tone="${tone}"`, () => {
+    it(`renders a borderless soft badge without a dot for tone="${tone}"`, () => {
       const { container } = render(<StatusBadge tone={tone} label={`Status ${tone}`} />)
       const badge = container.firstElementChild as HTMLElement
-      expect(badge).toHaveClass(expectedVariantClass, 'rounded-full', 'border-transparent')
+      expect(badge).toHaveClass(expectedVariantClass, 'rounded-md', 'border-transparent')
       expect(screen.getByText(`Status ${tone}`)).toBeInTheDocument()
       expect(container.querySelector('span[aria-hidden="true"]')).toBeNull()
     })

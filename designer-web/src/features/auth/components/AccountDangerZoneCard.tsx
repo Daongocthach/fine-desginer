@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { TriangleAlert } from 'lucide-react'
+import { Trash2, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Card } from '@/common/components/ui/card'
@@ -28,6 +28,7 @@ export function AccountDangerZoneCard({ user }: { user: User }) {
         className="self-start whitespace-nowrap sm:self-center"
         onClick={() => setOpen(true)}
       >
+        <Trash2 size={16} aria-hidden="true" />
         {t('profile.deleteAccount.button')}
       </Button>
       <DeleteAccountDialog user={user} open={open} onOpenChange={setOpen} />

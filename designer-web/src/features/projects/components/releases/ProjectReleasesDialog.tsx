@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { History } from 'lucide-react'
+import { Download, History, RotateCcw, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ErrorBanner } from '@/common/components/feedback/ErrorBanner'
 import { LoadingState } from '@/common/components/feedback/LoadingState'
@@ -203,6 +203,13 @@ function ReleasesContent({ project }: { project: Project }) {
                 void runConfirmed()
               }}
             >
+              {confirm?.kind === 'export' ? (
+                <Download size={16} aria-hidden="true" />
+              ) : confirm?.kind === 'delete' ? (
+                <Trash2 size={16} aria-hidden="true" />
+              ) : (
+                <RotateCcw size={16} aria-hidden="true" />
+              )}
               {confirm?.kind === 'export'
                 ? t('projects.releases.export')
                 : confirm?.kind === 'delete'

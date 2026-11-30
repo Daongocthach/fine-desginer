@@ -1,5 +1,17 @@
 import { Link } from 'react-router-dom'
-import { Activity, Eye, History, Pencil, Play, Square, Trash2, Upload, UserCog } from 'lucide-react'
+import {
+  Activity,
+  Archive,
+  ArchiveRestore,
+  History,
+  Play,
+  Square,
+  SquareArrowOutUpRight,
+  SquarePen,
+  Trash2,
+  Upload,
+  UserCog,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
@@ -15,6 +27,7 @@ const publishClassName = 'h-8 w-8 text-primary hover:bg-primary/10 hover:text-pr
 export function ProjectCardActions({ project, onAction }: { project: Project; onAction: ProjectActionHandler }) {
   const { t } = useTranslation()
   const running = project.status === 'RUNNING'
+  const archived = Boolean(project.archivedAt)
   return (
     <>
       <SimpleTooltip content="Live Dashboard">
@@ -52,7 +65,7 @@ export function ProjectCardActions({ project, onAction }: { project: Project; on
           className={neutralClassName}
           aria-label={t('projects.actions.editNamed', { name: project.name })}
         >
-          <Pencil size={14} />
+          <SquarePen size={14} />
         </Button>
       </SimpleTooltip>
       <SimpleTooltip content={running ? t('projects.actions.stop') : t('projects.actions.start')}>
@@ -85,7 +98,7 @@ export function ProjectCardActions({ project, onAction }: { project: Project; on
                 rel="noopener noreferrer"
                 aria-label={t('projects.actions.openPublishedNamed', { name: project.name })}
               >
-                <Eye size={14} />
+                <SquareArrowOutUpRight size={14} />
               </a>
             ) : (
               <Link
@@ -93,7 +106,7 @@ export function ProjectCardActions({ project, onAction }: { project: Project; on
                 to={paths.runtime(project.id)}
                 aria-label={t('projects.actions.openPublishedNamed', { name: project.name })}
               >
-                <Eye size={14} />
+                <SquareArrowOutUpRight size={14} />
               </Link>
             )}
           </Button>
@@ -123,18 +136,41 @@ export function ProjectCardActions({ project, onAction }: { project: Project; on
           <History size={14} />
         </Button>
       </SimpleTooltip>
-      <SimpleTooltip content={t('projects.actions.delete')}>
+      <SimpleTooltip content={archived ? t('projects.actions.restore') : t('projects.actions.archive')}>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          onClick={() => onAction('delete', project)}
-          className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-          aria-label={t('projects.actions.deleteNamed', { name: project.name })}
+          onClick={() => onAction(archived ? 'restore' : 'archive', project)}
+          className={neutralClassName}
+          aria-label={
+            archived
+              ? t('projects.actions.restoreNamed', { name: project.name })
+              : t('projects.actions.archiveNamed', { name: project.name })
+          }
         >
-          <Trash2 size={14} className="text-destructive" />
+          {archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
         </Button>
       </SimpleTooltip>
+      <DeleteButton project={project} onAction={onAction} />
     </>
+  )
+}
+
+function DeleteButton({ project, onAction }: { project: Project; onAction: ProjectActionHandler }) {
+  const { t } = useTranslation()
+  return (
+    <SimpleTooltip content={t('projects.actions.delete')}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={() => onAction('delete', project)}
+        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+        aria-label={t('projects.actions.deleteNamed', { name: project.name })}
+      >
+        <Trash2 size={14} className="text-destructive" />
+      </Button>
+    </SimpleTooltip>
   )
 }

@@ -2,7 +2,7 @@ import { LoadingState } from '@/common/components/feedback'
 import { useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
+import { ChevronDown, RefreshCw } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
@@ -139,6 +139,7 @@ export default function AuditLogsPage() {
             onClick={() => void query.fetchNextPage()}
             disabled={query.isFetchingNextPage}
           >
+            <ChevronDown size={14} aria-hidden="true" />
             {t('auditLogs.more')}
           </Button>
         )}

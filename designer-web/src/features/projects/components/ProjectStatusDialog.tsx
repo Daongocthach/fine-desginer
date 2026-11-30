@@ -1,4 +1,4 @@
-import { AlertTriangle, Play } from 'lucide-react'
+import { AlertTriangle, Play, Square } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -72,6 +72,7 @@ export function ProjectStatusDialog({ project, onClose }: { project: Project | n
                 : 'bg-success hover:bg-success/90 text-success-foreground focus:ring-success'
             }
           >
+            {running ? <Square size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
             {updateProject.isPending ? t('projects.createModal.saving') : t(`${modal}.confirm`)}
           </AlertDialogAction>
         </AlertDialogFooter>

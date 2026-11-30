@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { SortableHeaderButton } from '@/common/components/data-table'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
+import { listTable } from '@/common/components/ui/list-table'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import type { SortState } from '@/hooks/useSortState'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
@@ -28,9 +29,8 @@ interface ProjectsTableProps {
   onAction: ProjectActionHandler
 }
 
-const headClassName =
-  'h-auto bg-pj-surface px-4 py-3 text-pj-body font-medium normal-case tracking-normal text-pj-fg-2 whitespace-nowrap'
-const cellClassName = 'px-4 py-2.5 text-xs'
+const headClassName = listTable.head
+const cellClassName = listTable.cell
 /** Action column stays pinned to the right edge when the table scrolls horizontally. */
 const stickyActionClassName = 'sticky right-0 z-10'
 const sortButtonClassName = 'font-medium text-pj-fg-2 hover:text-pj-fg'
@@ -57,26 +57,19 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
   )
 
   return (
-    <Table
-      wrapperClassName="rounded-none border-0 bg-pj-surface flex-none h-auto scrollbar-visible"
-      className="w-full min-w-4xl table-fixed text-left border-separate border-spacing-0"
-    >
-      <TableHeader className="sticky top-0 z-20 [&_tr]:border-0">
-        <TableRow className="border-0 hover:bg-transparent [&>th]:border-b [&>th]:border-pj-border">
+    <Table wrapperClassName={listTable.wrapper} className={cn(listTable.table, 'min-w-4xl table-fixed')}>
+      <TableHeader className={listTable.header}>
+        <TableRow className={listTable.headRow}>
           <TableHead className={cn(headClassName, 'w-[34%]')}>{sortable('name', t('projects.columns.name'))}</TableHead>
-          <TableHead className={cn(headClassName, 'w-[15%]')}>
-            {sortable('status', t('projects.columns.status'))}
-          </TableHead>
-          <TableHead className={cn(headClassName, 'w-[32%]')}>
-            {sortable('description', t('projects.columns.description'))}
-          </TableHead>
+          <TableHead className={cn(headClassName, 'w-[15%]')}>{t('projects.columns.status')}</TableHead>
+          <TableHead className={cn(headClassName, 'w-[32%]')}>{t('projects.columns.description')}</TableHead>
           <TableHead className={cn(headClassName, 'w-[14%]')}>{t('projects.columns.members')}</TableHead>
           <TableHead className={cn(headClassName, stickyActionClassName, 'w-[8%] text-right')}>
             <span className="pr-2">{t('projects.columns.actions')}</span>
           </TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody className="divide-y-0">
+      <TableBody className={listTable.body}>
         {projects.map((project) => {
           const canManage = canManageProject(user, project)
           const isDraft = !project.publishedAt && !project.publishedVersion
@@ -85,10 +78,7 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
           return (
             <TableRow
               key={project.id}
-              className={cn(
-                'group border-0 transition-colors hover:bg-pj-row-hover [&>td]:border-b [&>td]:border-pj-divider last:[&>td]:border-b-0',
-                canOpenDesigner && 'cursor-pointer',
-              )}
+              className={cn(listTable.row, canOpenDesigner && 'cursor-pointer')}
               onClick={(event) => open.onClick(event, project)}
               onKeyDown={(event) => open.onKeyDown(event, project)}
               tabIndex={canOpenDesigner ? 0 : undefined}
@@ -113,16 +103,16 @@ export function ProjectsTable({ projects, canOpenDesigner, sort, onSort, onActio
                     <ProjectDesignerLink
                       project={project}
                       enabled={canOpenDesigner}
-                      className="block truncate text-pj-body font-medium leading-tight text-pj-fg transition-colors group-hover:text-pj-accent"
+                      className={cn('block transition-colors group-hover:text-pj-accent', listTable.title)}
                     >
                       {project.name}
                     </ProjectDesignerLink>
-                    <p className="mt-0.5 truncate text-2xs text-pj-muted">{project.code}</p>
+                    <p className={listTable.subtitle}>{project.code}</p>
                   </div>
                 </div>
               </TableCell>
               <TableCell className={cn(cellClassName, 'whitespace-nowrap')}>
-                <ProjectStatusBadge status={project.status} isDraft={isDraft} appearance="soft" />
+                <ProjectStatusBadge status={project.status} isDraft={isDraft} />
               </TableCell>
               <TableCell className={cellClassName}>
                 <SimpleTooltip content={project.description}>

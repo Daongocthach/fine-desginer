@@ -1,7 +1,7 @@
+import { UserMinus } from 'lucide-react'
 import { buttonVariants } from '@/common/components/ui/button'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Users } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,8 +12,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/common/components/ui/alert-dialog'
-import { Alert, AlertDescription } from '@/common/components/ui/alert'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
+import { ErrorBanner } from '@/common/components/feedback/ErrorBanner'
+import { LoadingState } from '@/common/components/feedback/LoadingState'
+import { Dialog } from '@/common/components/ui/dialog'
+import { FormDialogContent } from '@/common/components/ui/form-dialog'
 import { toast } from '@/common/components/ui/sonner'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import { getErrorMessage } from '@/services/api'
@@ -53,48 +55,51 @@ export function ProjectMembersDialog({ project, onClose }: ProjectMembersDialogP
   return (
     <>
       <Dialog open onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Users size={20} className="text-primary" aria-hidden="true" />
-              <span>{t('projectMembers.title')}</span>
-            </DialogTitle>
-            <DialogDescription>
-              {project.name} {project.code && `· ${project.code}`}
-            </DialogDescription>
-          </DialogHeader>
-
+        <FormDialogContent
+          title={t('projectMembers.title')}
+          description={project.code ? `${project.name} · ${project.code}` : project.name}
+          className="max-w-3xl"
+        >
           {membersQuery.isError && (
-            <Alert variant="destructive" className="rounded-md p-3">
-              <AlertDescription className="text-sm">
-                {getErrorMessage(membersQuery.error, t('projectMembers.loadError'))}
-              </AlertDescription>
-            </Alert>
+            <ErrorBanner message={getErrorMessage(membersQuery.error, t('projectMembers.loadError'))} />
           )}
 
-          <AddMemberForm
-            projectId={project.id}
-            maxPermission={isProjectAdmin ? 'ADMIN' : project.accessPermission}
-            canGrantMemberManagement={isProjectAdmin}
-          />
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-foreground">{t('projectMembers.addTitle')}</h3>
+            <AddMemberForm
+              projectId={project.id}
+              maxPermission={isProjectAdmin ? 'ADMIN' : project.accessPermission}
+              canGrantMemberManagement={isProjectAdmin}
+            />
+          </section>
 
-          <div className="overflow-hidden rounded-md border border-border bg-card">
+          <section className="space-y-3">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              {t('projectMembers.listTitle')}
+              {members.length > 0 && (
+                <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
+                  {members.length}
+                </span>
+              )}
+            </h3>
             {membersQuery.isLoading ? (
-              <p className="p-5 text-sm text-muted-foreground text-center" role="status">
-                {t('projectMembers.loading')}
-              </p>
+              <LoadingState message={t('projectMembers.loading')} className="min-h-[160px] p-6" />
             ) : members.length === 0 ? (
-              <p className="p-5 text-sm text-muted-foreground text-center">{t('projectMembers.empty')}</p>
+              <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+                {t('projectMembers.empty')}
+              </div>
             ) : (
-              <MemberList project={project} members={members} onRemove={setDeletingMember} editable={isProjectAdmin} />
+              <div className="overflow-hidden rounded-xl border border-border">
+                <MemberList
+                  project={project}
+                  members={members}
+                  onRemove={setDeletingMember}
+                  editable={isProjectAdmin}
+                />
+              </div>
             )}
-          </div>
-
-          <p className="text-xs text-muted-foreground">
-            VIEW: {t('projectMembers.permissions.VIEW')} · EDIT: {t('projectMembers.permissions.EDIT')} · ADMIN:{' '}
-            {t('projectMembers.permissions.ADMIN')}. {t('projectMembers.manageHint')}
-          </p>
-        </DialogContent>
+          </section>
+        </FormDialogContent>
       </Dialog>
 
       <AlertDialog open={Boolean(deletingMember)} onOpenChange={(open) => !open && setDeletingMember(null)}>
@@ -117,6 +122,7 @@ export function ProjectMembersDialog({ project, onClose }: ProjectMembersDialogP
               disabled={removeMember.isPending}
               className={buttonVariants({ variant: 'destructive' })}
             >
+              <UserMinus size={16} aria-hidden="true" />
               {removeMember.isPending
                 ? t('projectMembers.deleteModal.deleting')
                 : t('projectMembers.deleteModal.confirm')}

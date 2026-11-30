@@ -1,3 +1,4 @@
+import { RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { SearchField } from '@/common/components/SearchField'
 import { Button } from '@/common/components/ui/button'
@@ -71,6 +72,7 @@ export function AuditLogFilters({
           </div>
           {filtered && (
             <Button type="button" variant="secondary" onClick={onReset}>
+              <RotateCcw size={16} aria-hidden="true" />
               {t('auditLogs.resetFilters')}
             </Button>
           )}

@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -50,6 +51,7 @@ export function DeleteUserDialog({ user, onClose }: { user: User | null; onClose
             disabled={deleteUser.isPending}
             className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
           >
+            <Trash2 size={16} aria-hidden="true" />
             {deleteUser.isPending ? t('users.deleteModal.deleting') : t('users.deleteModal.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>

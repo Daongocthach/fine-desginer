@@ -30,7 +30,8 @@ function CommandPaletteBody({ onRun, onLogout }: { onRun: (action: () => void) =
   const { t } = useTranslation()
   const navigate = useNavigate()
   const sections = useDashboardNavSections()
-  const projects = useProjects().data ?? []
+  // Archived projects stay out of the quick switcher.
+  const projects = (useProjects().data ?? []).filter((project) => !project.archivedAt)
   const canCreate = usePermission(PERMISSIONS.projectsCreate)
   const toggleTheme = useThemeStore((state) => state.toggleTheme)
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertTriangle, CheckCircle2, FileArchive } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, FileArchive, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
@@ -285,6 +285,7 @@ function ImportReview({
             {t('common.cancel')}
           </Button>
           <Button type="submit" disabled={isSubmitting}>
+            <Upload size={16} aria-hidden="true" />
             {isSubmitting ? t('projects.import.importing') : t('projects.import.confirm')}
           </Button>
         </DialogFooter>

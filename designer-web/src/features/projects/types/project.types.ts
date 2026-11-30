@@ -21,6 +21,8 @@ export interface Project {
   ownerId: string
   status: ProjectStatusType
   publishedAt: string | null
+  /** When the project was archived (hidden from the main list); null when it is not archived. */
+  archivedAt?: string | null
   /** Version runtime serves (null until a release is READY). */
   publishedVersion: string | null
   /** Dedicated HTTP runtime port (null if unassigned or disabled). */

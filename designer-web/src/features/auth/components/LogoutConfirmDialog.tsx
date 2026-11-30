@@ -58,6 +58,7 @@ export function LogoutConfirmDialog({ open, onOpenChange }: LogoutConfirmDialogP
             }}
             className="border-destructive/20 bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
+            <LogOut size={16} aria-hidden="true" />
             {isPending ? t('common.loading') : t('auth.logoutModal.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -1,6 +1,6 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
@@ -73,6 +73,7 @@ export default function NewProjectPage() {
               </Link>
             </Button>
             <Button type="submit" disabled={isSubmitting}>
+              <Plus size={16} aria-hidden="true" />
               {isSubmitting ? t('projects.createModal.saving') : t('projects.createModal.submitCreate')}
             </Button>
           </div>

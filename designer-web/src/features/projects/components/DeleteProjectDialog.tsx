@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react'
 import { buttonVariants } from '@/common/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import {
@@ -50,6 +51,7 @@ export function DeleteProjectDialog({ project, onClose }: { project: Project | n
             disabled={deleteProject.isPending}
             className={buttonVariants({ variant: 'destructive' })}
           >
+            <Trash2 size={16} aria-hidden="true" />
             {deleteProject.isPending ? t('projects.deleteModal.deleting') : t('projects.deleteModal.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>

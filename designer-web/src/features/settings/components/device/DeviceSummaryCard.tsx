@@ -34,7 +34,7 @@ export function DeviceSummaryCard({ info }: { info: DeviceInfo }) {
         <p className="mt-0.5 break-words text-sm text-muted-foreground">{details}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Badge variant={info.online ? 'active' : 'offline'} shape="pill" size="lg">
+        <Badge variant={info.online ? 'active' : 'offline'} shape="soft" size="lg">
           {info.online ? <Wifi size={13} aria-hidden="true" /> : <WifiOff size={13} aria-hidden="true" />}
           {t(`settings.deviceInfo.values.${info.online ? 'online' : 'offline'}`)}
         </Badge>

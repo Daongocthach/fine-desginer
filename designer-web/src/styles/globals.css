@@ -17,12 +17,13 @@
   --color-pj-accent: var(--pj-accent);
   --color-pj-accent-hover: var(--pj-accent-hover);
   --color-pj-accent-soft: var(--pj-accent-soft);
-  --color-pj-ok: var(--pj-ok);
-  --color-pj-ok-bg: var(--pj-ok-bg);
-  --color-pj-paused: var(--pj-paused);
-  --color-pj-paused-bg: var(--pj-paused-bg);
-  --color-pj-draft: var(--pj-draft);
-  --color-pj-draft-bg: var(--pj-draft-bg);
+  /* Badge tints (shared `Badge` component): green ok, violet, neutral grey. */
+  --color-badge-ok: var(--badge-ok);
+  --color-badge-ok-bg: var(--badge-ok-bg);
+  --color-badge-violet: var(--badge-violet);
+  --color-badge-violet-bg: var(--badge-violet-bg);
+  --color-badge-neutral: var(--badge-neutral);
+  --color-badge-neutral-bg: var(--badge-neutral-bg);
   --shadow-pj-xs: 0 1px 2px rgb(16 24 40 / 0.04);
   --text-pj-body: 0.8125rem;
   --text-pj-title: 1.375rem;
@@ -198,8 +199,7 @@ html.ui-comfortable {
   --control-h: 2.25rem;
 }
 
-/* Projects management page tokens: aliases of the app tokens (one palette for the whole app),
-   plus the status tints only the projects list uses. */
+/* Projects management page tokens: aliases of the app tokens (one palette for the whole app). */
 .projects-ui {
   --pj-bg: var(--page);
   --pj-surface: var(--card);
@@ -214,21 +214,25 @@ html.ui-comfortable {
   --pj-accent: var(--primary);
   --pj-accent-hover: color-mix(in srgb, var(--primary) 88%, black);
   --pj-accent-soft: color-mix(in srgb, var(--primary) 10%, transparent);
-  --pj-ok: #16a34a;
-  --pj-ok-bg: #ecfbef;
-  --pj-paused: #7c3aed;
-  --pj-paused-bg: #f3eeff;
-  --pj-draft: #4b5563;
-  --pj-draft-bg: #f3f4f6;
 }
 
-.dark .projects-ui {
-  --pj-ok: #4ade80;
-  --pj-ok-bg: rgb(22 163 74 / 0.16);
-  --pj-paused: #a78bfa;
-  --pj-paused-bg: rgb(124 58 237 / 0.2);
-  --pj-draft: #d1d5db;
-  --pj-draft-bg: rgb(255 255 255 / 0.08);
+/* Badge tints used by the shared `Badge` component everywhere in the app. */
+:root {
+  --badge-ok: #16a34a;
+  --badge-ok-bg: #ecfbef;
+  --badge-violet: #7c3aed;
+  --badge-violet-bg: #f3eeff;
+  --badge-neutral: #4b5563;
+  --badge-neutral-bg: #f3f4f6;
+}
+
+.dark {
+  --badge-ok: #4ade80;
+  --badge-ok-bg: rgb(22 163 74 / 0.16);
+  --badge-violet: #a78bfa;
+  --badge-violet-bg: rgb(124 58 237 / 0.2);
+  --badge-neutral: #d1d5db;
+  --badge-neutral-bg: rgb(255 255 255 / 0.08);
 }
 
 /*

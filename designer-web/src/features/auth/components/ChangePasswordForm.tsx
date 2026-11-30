@@ -1,3 +1,4 @@
+import { KeyRound } from 'lucide-react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
@@ -71,6 +72,7 @@ export function ChangePasswordForm({ onCancel, onSuccess }: ChangePasswordFormPr
           {t('common.cancel')}
         </Button>
         <Button type="submit" disabled={isSubmitting}>
+          <KeyRound size={16} aria-hidden="true" />
           {isSubmitting ? t('profile.saving') : t('profile.submitChangePassword')}
         </Button>
       </div>

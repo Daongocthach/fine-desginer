@@ -3,7 +3,7 @@ import { Badge, type BadgeProps } from '@/common/components/ui/badge'
 import { Spinner } from '@/common/components/ui/spinner'
 import { cn } from '@/utils/cn'
 
-export type StatusBadgeTone = 'ok' | 'warn' | 'bad' | 'info' | 'muted'
+export type StatusBadgeTone = 'ok' | 'warn' | 'bad' | 'info' | 'paused' | 'muted'
 
 export interface StatusBadgeProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> {
   tone: StatusBadgeTone
@@ -19,10 +19,11 @@ const TONE_VARIANT: Record<StatusBadgeTone, NonNullable<BadgeProps['variant']>> 
   warn: 'warning',
   bad: 'destructive',
   info: 'info',
+  paused: 'violet',
   muted: 'offline',
 }
 
-/** Status label: soft tinted pill, no dot; an explicit `icon` or a loading spinner may lead the text. */
+/** Status label: soft tinted, lightly rounded, no dot; an explicit `icon` or a loading spinner may lead the text. */
 export function StatusBadge({
   tone,
   label,
@@ -35,7 +36,7 @@ export function StatusBadge({
   const variant = TONE_VARIANT[tone]
 
   return (
-    <Badge variant={variant} shape="pill" className={className} {...props}>
+    <Badge variant={variant} shape="soft" className={className} {...props}>
       {loading ? <Spinner className="size-3 shrink-0" /> : icon}
       <span className={cn('truncate', labelClassName)}>{label}</span>
     </Badge>

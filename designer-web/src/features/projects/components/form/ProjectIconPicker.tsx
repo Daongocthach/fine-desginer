@@ -45,7 +45,11 @@ export function ProjectIconPicker({ value, onChange, image }: ProjectIconPickerP
             className="group relative size-11 shrink-0 overflow-hidden rounded-lg border border-primary/30 bg-primary/10 p-0 text-primary hover:border-primary hover:bg-primary/10 hover:text-primary active:scale-100"
           >
             {imagePreview ? (
-              <img src={imagePreview} alt={t('projects.createModal.selectedImageAlt')} className="size-full object-cover" />
+              <img
+                src={imagePreview}
+                alt={t('projects.createModal.selectedImageAlt')}
+                className="size-full object-cover"
+              />
             ) : PreviewIcon ? (
               <PreviewIcon size={22} aria-hidden="true" />
             ) : null}
@@ -80,7 +84,11 @@ export function ProjectIconPicker({ value, onChange, image }: ProjectIconPickerP
 
       <div className="mt-2 rounded-xl border border-border bg-muted/40 p-3">
         {icons.length ? (
-          <div role="radiogroup" aria-label={t('projects.createModal.iconLabel')} className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
+          <div
+            role="radiogroup"
+            aria-label={t('projects.createModal.iconLabel')}
+            className="grid grid-cols-6 gap-1.5 sm:grid-cols-8"
+          >
             {icons.map(({ id, Icon }) => {
               const iconValue = `${PROJECT_ICON_PREFIX}${id}`
               const selected = selectedIcon?.id === id

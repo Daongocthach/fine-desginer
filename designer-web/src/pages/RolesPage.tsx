@@ -1,3 +1,4 @@
+import { listTable } from '@/common/components/ui/list-table'
 import { LoadingState } from '@/common/components/feedback'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -36,8 +37,8 @@ export default function RolesPage() {
             <p className="text-pj-body text-pj-muted">{t('roles.empty')}</p>
           </div>
         ) : (
-          <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-pj-border bg-pj-surface shadow-pj-xs">
-            <div className="min-h-0 overflow-auto scrollbar-visible">
+          <div className={listTable.container}>
+            <div className={listTable.scroll}>
               <PermissionMatrixTable matrix={matrix} />
             </div>
           </div>

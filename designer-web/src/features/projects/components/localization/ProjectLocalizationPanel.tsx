@@ -1,3 +1,4 @@
+import { RefreshCw } from 'lucide-react'
 import { type MutableRefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
@@ -59,6 +60,7 @@ export function ProjectLocalizationPanel({
             {getErrorMessage(languagesQuery.error, t('localization.loadError'))}
           </p>
           <Button className="mt-3.5" variant="outline" size="sm" onClick={() => void languagesQuery.refetch()}>
+            <RefreshCw size={14} aria-hidden="true" />
             {t('localization.retry')}
           </Button>
         </div>

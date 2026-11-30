@@ -1,10 +1,9 @@
 import { useMemo, type CSSProperties } from 'react'
-import { Crown, UserCog, Users } from 'lucide-react'
+import { Crown, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { getAvatarStyle, getSingleInitial } from '@/utils/avatar.utils'
 import type { Project } from '../types'
 import { Avatar, AvatarFallback, AvatarGroup } from '@/common/components/ui/avatar'
-import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import {
@@ -12,7 +11,6 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
 } from '@/common/components/ui/dropdown-menu'
 
 const FIRST_AVATAR_STYLE: CSSProperties = {
@@ -168,12 +166,21 @@ export function ProjectMembersAvatarGroup({
         className="w-64 p-2 shadow-xl border border-border bg-popover rounded-xl z-50"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-2 py-1.5 flex items-center justify-between border-b border-border mb-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Users size={13} className="text-muted-foreground" />
-            <span>{t('projects.members.listTitle')}</span>
-          </div>
-          <CountBadge value={membersList.length} className="font-mono" />
+        <div className="mb-1 flex h-8 items-center justify-between gap-2 border-b border-border pb-1 pl-2">
+          <span className="truncate text-xs font-semibold text-foreground">
+            {t('projects.members.listTitle')} ({membersList.length})
+          </span>
+          {canManage && onManageMembers && (
+            <SimpleTooltip content={t('projects.actions.members')}>
+              <DropdownMenuItem
+                aria-label={t('projects.actions.members')}
+                onSelect={() => onManageMembers(project)}
+                className="size-7 shrink-0 cursor-pointer justify-center rounded-md p-0 text-muted-foreground focus:bg-accent focus:text-foreground"
+              >
+                <Settings size={15} />
+              </DropdownMenuItem>
+            </SimpleTooltip>
+          )}
         </div>
 
         <div className="max-h-60 overflow-y-auto space-y-1 py-0.5">
@@ -206,22 +213,6 @@ export function ProjectMembersAvatarGroup({
             </div>
           ))}
         </div>
-
-        {canManage && onManageMembers && (
-          <>
-            <DropdownMenuSeparator className="my-1" />
-            <DropdownMenuItem
-              onClick={(e) => {
-                e.stopPropagation()
-                onManageMembers(project)
-              }}
-              className="flex items-center gap-2 text-xs font-medium text-primary cursor-pointer focus:text-primary focus:bg-primary/10 rounded-lg px-2 py-1.5"
-            >
-              <UserCog size={14} />
-              <span>{t('projects.actions.members')}</span>
-            </DropdownMenuItem>
-          </>
-        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

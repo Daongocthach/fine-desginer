@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
@@ -106,6 +107,7 @@ function RoleForm({ onClose }: { onClose: () => void }) {
             {t('common.cancel')}
           </Button>
           <Button type="submit" disabled={isSubmitting}>
+            <Plus size={16} aria-hidden="true" />
             {isSubmitting ? t('roles.saving') : t('roles.create')}
           </Button>
         </DialogFooter>

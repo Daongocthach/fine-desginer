@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LogOut } from 'lucide-react'
+import { KeyRound, LogOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { SettingsCard, SettingsItem } from '@/features/settings/components/SettingsCard'
@@ -17,6 +17,7 @@ export function AccountSecurityCard() {
       <SettingsCard title={t('profile.security')} description={t('profile.securitySubtitle')}>
         <SettingsItem title={t('profile.password')} description={t('profile.passwordDescription')}>
           <Button type="button" variant="outline" onClick={() => setPasswordOpen(true)}>
+            <KeyRound size={16} className="text-muted-foreground" aria-hidden="true" />
             {t('profile.changePassword')}
           </Button>
         </SettingsItem>

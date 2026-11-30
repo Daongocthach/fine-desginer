@@ -54,7 +54,7 @@ export function AddMemberForm({ projectId, maxPermission, canGrantMemberManageme
   const addMember = useAddProjectMember(projectId)
   const { control, handleSubmit, reset, setValue, formState } = useForm<AddMemberFormValues>({
     resolver: zodResolver(addMemberSchema),
-    defaultValues: { userId: '', permission: 'VIEW', canManageMembers: false },
+    defaultValues: { userId: '', permission: maxPermission, canManageMembers: false },
   })
   const fieldError = useFieldError()
   const saving = formState.isSubmitting || addMember.isPending
@@ -91,12 +91,8 @@ export function AddMemberForm({ projectId, maxPermission, canGrantMemberManageme
   })
 
   return (
-    <form
-      onSubmit={(event) => void onSubmit(event)}
-      className="space-y-3 rounded-xl border border-border bg-muted/50 p-4"
-      noValidate
-    >
-      <div className="grid items-end gap-3 sm:grid-cols-[1fr_170px_auto]">
+    <form onSubmit={(event) => void onSubmit(event)} className="space-y-3" noValidate>
+      <div className="grid items-start gap-3 sm:grid-cols-[1fr_190px_auto]">
         <FormField
           label={t('projectMembers.userLabel')}
           htmlFor={pickerId}
@@ -112,7 +108,7 @@ export function AddMemberForm({ projectId, maxPermission, canGrantMemberManageme
                 role="combobox"
                 aria-expanded={open}
                 disabled={saving}
-                className="w-full justify-between bg-field font-normal"
+                className="h-11 w-full justify-between bg-field font-normal"
               >
                 <span className={cn('truncate', !selected && 'text-muted-foreground')}>
                   {selected
@@ -186,9 +182,10 @@ export function AddMemberForm({ projectId, maxPermission, canGrantMemberManageme
           placeholder={t('projectMembers.permissionPlaceholder')}
           options={permissionOptions}
           disabled={saving}
+          className="h-11"
         />
-        <Button type="submit" disabled={saving} className="shrink-0 gap-1.5">
-          <Plus size={16} />
+        <Button type="submit" size="lg" disabled={saving} className="h-11 shrink-0 sm:mt-[22px]">
+          <Plus aria-hidden="true" />
           <span>{t('projectMembers.add')}</span>
         </Button>
       </div>
@@ -197,14 +194,14 @@ export function AddMemberForm({ projectId, maxPermission, canGrantMemberManageme
           control={control}
           name="canManageMembers"
           render={({ field }) => (
-            <div className="flex items-center gap-2 px-1">
+            <div className="flex items-center gap-2">
               <Checkbox
                 id={manageId}
                 checked={field.value}
                 onCheckedChange={(checked) => field.onChange(checked === true)}
                 disabled={saving}
               />
-              <Label htmlFor={manageId} className="cursor-pointer text-xs font-normal text-muted-foreground">
+              <Label htmlFor={manageId} className="cursor-pointer text-sm font-normal text-muted-foreground">
                 {t('projectMembers.canManageMembers')}
               </Label>
             </div>

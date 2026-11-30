@@ -42,7 +42,7 @@ describe('AddMemberForm', () => {
     await waitFor(() =>
       expect(addProjectMember).toHaveBeenCalledWith('p-1', {
         userId: 'u-1',
-        permission: 'VIEW',
+        permission: 'ADMIN',
         canManageMembers: true,
       }),
     )

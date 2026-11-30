@@ -18,14 +18,16 @@ const badgeVariants = cva(
         archived: 'border-muted-foreground/20 bg-transparent text-muted-foreground/80',
         destructive:
           'border-destructive/25 bg-destructive/10 text-destructive dark:border-destructive/30 dark:bg-destructive/15',
-        active: 'border-success/25 bg-success/10 text-success dark:border-success/30 dark:bg-success/15',
+        active: 'border-badge-ok/25 bg-badge-ok-bg text-badge-ok',
+        violet: 'border-badge-violet/25 bg-badge-violet-bg text-badge-violet',
         warning: 'border-warning/25 bg-warning/10 text-warning dark:border-warning/30 dark:bg-warning/15',
         info: 'border-info/25 bg-info/10 text-info dark:border-info/30 dark:bg-info/15',
       },
-      // `pill` is the status shape (running, connected, release state...): soft fill, no outline.
+      // `soft` is the status shape (running, connected, active, release state...): soft fill, no outline,
+      // lightly rounded corners — the same look as the user role/status labels.
       shape: {
         default: 'rounded-lg',
-        pill: 'rounded-full border-transparent dark:border-transparent',
+        soft: 'rounded-md border-transparent dark:border-transparent',
       },
       size: {
         default: 'px-2.5 py-0.5 text-xs',
@@ -36,8 +38,13 @@ const badgeVariants = cva(
     },
     // Neutral statuses (stopped, unknown...) still need a fill once the outline is gone.
     compoundVariants: [
-      { shape: 'pill', variant: ['offline', 'secondary', 'outline'], className: 'bg-muted' },
-      { shape: 'pill', variant: 'archived', className: 'bg-muted/60' },
+      { shape: 'soft', className: 'px-2 whitespace-nowrap' },
+      {
+        shape: 'soft',
+        variant: ['offline', 'secondary', 'outline'],
+        className: 'bg-badge-neutral-bg text-badge-neutral',
+      },
+      { shape: 'soft', variant: 'archived', className: 'bg-badge-neutral-bg/60' },
     ],
     defaultVariants: {
       variant: 'default',

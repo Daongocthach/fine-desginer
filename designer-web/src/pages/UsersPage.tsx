@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LoadingState } from '@/common/components/feedback'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
-import { Card } from '@/common/components/ui/card'
+import { listTable } from '@/common/components/ui/list-table'
 import { useAccessRoles, type AccessRole } from '@/features/access-control'
 import { ProjectsPagination } from '@/features/projects/components/list/ProjectsPagination'
 import { filterUsers, manageableRoleCodes, useUsers } from '@/features/users'
@@ -68,25 +68,27 @@ export default function UsersPage() {
           </AlertDescription>
         </Alert>
       )}
-      <Card className="overflow-hidden border-pj-border">
+      <div className={listTable.container}>
         {usersQuery.isLoading ? (
           <LoadingState message={t('users.loading')} className="rounded-none border-0 py-10" />
         ) : visibleUsers.length === 0 ? (
           <p className="px-4 py-10 text-center text-pj-body text-pj-muted">{t('users.empty')}</p>
         ) : (
           <>
-            <UsersTable
-              users={pagination.pageItems}
-              currentUserId={currentUser?.id}
-              roleNames={roleNames}
-              canManage={(user) => manageable.has(user.role)}
-              onEdit={(user) => setForm({ user })}
-              onDelete={setDeletingUser}
-            />
+            <div className={listTable.scroll}>
+              <UsersTable
+                users={pagination.pageItems}
+                currentUserId={currentUser?.id}
+                roleNames={roleNames}
+                canManage={(user) => manageable.has(user.role)}
+                onEdit={(user) => setForm({ user })}
+                onDelete={setDeletingUser}
+              />
+            </div>
             <ProjectsPagination pagination={pagination} itemsLabel={t('pagination.users')} />
           </>
         )}
-      </Card>
+      </div>
 
       <UserFormDialog
         open={Boolean(form)}

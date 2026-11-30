@@ -68,7 +68,7 @@ export function StartupScriptCard({
           {t('scripts.startup.title')}
         </h3>
         {run && (
-          <Badge variant={STATUS_VARIANT[run.status]} size="sm" shape="pill">
+          <Badge variant={STATUS_VARIANT[run.status]} size="sm" shape="soft">
             {t(`scripts.startup.status.${run.status}`)}
           </Badge>
         )}

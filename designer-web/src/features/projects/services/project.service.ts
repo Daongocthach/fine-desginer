@@ -48,6 +48,11 @@ export function uploadProjectFavicon(id: string, image: File) {
   return api.post<{ url: string }>(`/projects/${id}/favicon`, body)
 }
 
+/** Archives a stopped project (hidden from the main list) or restores it. */
+export function setProjectArchived(id: string, archived: boolean) {
+  return api.post<Project>(`/projects/${id}/${archived ? 'archive' : 'restore'}`)
+}
+
 export function deleteProject(id: string) {
   return api.delete<Project>(`/projects/${id}`)
 }

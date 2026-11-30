@@ -8,7 +8,7 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from 'react'
-import { Search, Sparkles, Trash2, X } from 'lucide-react'
+import { RefreshCw, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
@@ -90,6 +90,7 @@ export function GlossaryPanel({
             {getErrorMessage(query.error, t('localization.glossary.loadError'))}
           </p>
           <Button className="mt-3.5" variant="outline" size="sm" onClick={() => void query.refetch()}>
+            <RefreshCw size={14} aria-hidden="true" />
             {t('localization.retry')}
           </Button>
         </div>
@@ -472,6 +473,7 @@ function GlossaryEditor({
               className="h-7 px-2 text-xs text-muted-foreground"
               onClick={() => setSelected(new Set())}
             >
+              <X size={13} aria-hidden="true" />
               {t('localization.glossary.clearSelection')}
             </Button>
           </div>
@@ -488,6 +490,7 @@ function GlossaryEditor({
           <AlertDescription>
             {saveError}
             <Button type="button" variant="outline" size="xs" onClick={retry}>
+              <RefreshCw size={14} aria-hidden="true" />
               {t('localization.retry')}
             </Button>
           </AlertDescription>

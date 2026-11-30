@@ -8,6 +8,7 @@ import {
   getProjectPublication,
   listProjects,
   publishProject,
+  setProjectArchived,
   updateProject,
   uploadProjectThumbnail,
 } from '../services'
@@ -90,5 +91,14 @@ export function useDeleteProject() {
       queryClient.removeQueries({ queryKey: projectKeys.detail(id) })
       return queryClient.invalidateQueries({ queryKey: projectKeys.list() })
     },
+  })
+}
+
+/** Archives (`archived: true`) or restores a project. */
+export function useSetProjectArchived() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, archived }: { id: string; archived: boolean }) => setProjectArchived(id, archived),
+    onSuccess: (project) => applySavedProject(queryClient, project),
   })
 }

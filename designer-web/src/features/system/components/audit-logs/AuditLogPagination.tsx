@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
@@ -41,6 +42,7 @@ export function AuditLogPagination({ pagination }: { pagination: Pagination }) {
 
       <div className="flex items-center gap-2">
         <Button type="button" variant="outline" size="xs" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+          <ChevronLeft size={14} aria-hidden="true" />
           {t('pagination.previous')}
         </Button>
         <span>
@@ -54,6 +56,7 @@ export function AuditLogPagination({ pagination }: { pagination: Pagination }) {
           onClick={() => setPage(page + 1)}
         >
           {t('pagination.next')}
+          <ChevronRight size={14} aria-hidden="true" />
         </Button>
       </div>
     </div>

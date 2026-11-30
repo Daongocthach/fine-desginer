@@ -1,6 +1,6 @@
 export { useProjectLanguageActions } from './useProjectLanguageActions'
 export { useProjectList } from './useProjectList'
-export type { ProjectViewMode } from './useProjectList'
+export type { ProjectListScope, ProjectViewMode } from './useProjectList'
 export {
   useAiTranslate,
   usePutProjectGlossary,
@@ -24,6 +24,7 @@ export {
   useProject,
   useProjectPublication,
   useProjects,
+  useSetProjectArchived,
   usePublishProject,
   useUpdateProject,
   useUploadProjectThumbnail,

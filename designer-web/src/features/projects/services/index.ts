@@ -24,6 +24,7 @@ export {
   getRuntimePort,
   listProjects,
   publishProject,
+  setProjectArchived,
   setRuntimePort,
   updateProject,
   uploadProjectFavicon,

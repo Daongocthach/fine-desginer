@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { TriangleAlert } from 'lucide-react'
+import { Check, Plus, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FormErrorAlert, FormSelect, useFieldError } from '@/common/components/form'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
@@ -97,6 +97,7 @@ function AccessTokenCreateForm({ serverUrl, onClose }: Omit<AccessTokenCreateDia
         <CopyableCode label={t('settings.accessTokens.claudeCode')} value={claudeMcpCommand(serverUrl, token)} />
         <DialogFooter>
           <Button type="button" onClick={onClose}>
+            <Check size={16} aria-hidden="true" />
             {t('settings.accessTokens.done')}
           </Button>
         </DialogFooter>
@@ -139,6 +140,7 @@ function AccessTokenCreateForm({ serverUrl, onClose }: Omit<AccessTokenCreateDia
             {t('common.cancel')}
           </Button>
           <Button type="submit" disabled={isSubmitting}>
+            <Plus size={16} aria-hidden="true" />
             {isSubmitting ? t('settings.accessTokens.creating') : t('settings.accessTokens.createBtn')}
           </Button>
         </DialogFooter>
