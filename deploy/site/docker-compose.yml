@@ -50,6 +50,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET chưa đặt trong .env}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
       REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
+      SESSION_TOKEN_TTL_HOURS: ${SESSION_TOKEN_TTL_HOURS:-12}
       # auto: cookie Secure chỉ khi truy cập qua HTTPS (FINE_TLS=on); HTTP thuần vẫn đăng nhập được.
       COOKIE_SECURE: auto
       COOKIE_SAME_SITE: lax

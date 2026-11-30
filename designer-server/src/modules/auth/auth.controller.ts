@@ -25,6 +25,7 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { DeleteAccountDto } from './dto/delete-account.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @ApiTags('Authentication')
@@ -46,8 +47,8 @@ export class AuthController {
   ) {
     this.assertTrustedOrigin(request);
     const result = await this.authService.register(dto, this.metadata(request));
-    this.setRefreshCookie(response, result.refreshToken);
-    const { refreshToken: _, ...body } = result;
+    this.setRefreshCookie(response, result.refreshToken, result.persistent);
+    const { refreshToken: _, persistent: __, ...body } = result;
     return body;
   }
 
@@ -63,8 +64,8 @@ export class AuthController {
   ) {
     this.assertTrustedOrigin(request);
     const result = await this.authService.login(dto, this.metadata(request));
-    this.setRefreshCookie(response, result.refreshToken);
-    const { refreshToken: _, ...body } = result;
+    this.setRefreshCookie(response, result.refreshToken, result.persistent);
+    const { refreshToken: _, persistent: __, ...body } = result;
     return body;
   }
 
@@ -85,8 +86,8 @@ export class AuthController {
     if (!refreshToken) throw new UnauthorizedException('Missing refresh token');
     try {
       const result = await this.authService.refresh(refreshToken);
-      this.setRefreshCookie(response, result.refreshToken);
-      const { refreshToken: _, ...body } = result;
+      this.setRefreshCookie(response, result.refreshToken, result.persistent);
+      const { refreshToken: _, persistent: __, ...body } = result;
       return body;
     } catch (error) {
       this.clearRefreshCookie(response);
@@ -145,6 +146,26 @@ export class AuthController {
     @Body() dto: ChangePasswordDto,
   ) {
     return this.authService.changePassword(user, dto);
+  }
+
+  @Post('delete-account')
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header('Cache-Control', 'no-store')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Delete the signed-in account (password confirmed)',
+  })
+  async deleteAccount(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: DeleteAccountDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    this.assertTrustedOrigin(request);
+    await this.authService.deleteAccount(user, dto);
+    this.clearRefreshCookie(response);
   }
 
   private metadata(request: Request) {
@@ -210,8 +231,18 @@ export class AuthController {
     }
   }
 
-  private setRefreshCookie(response: Response, token: string) {
-    response.cookie(this.cookieName(), token, this.cookieOptions(response.req));
+  /** A non-persistent ("remember me" off) session gets a browser-session cookie: no maxAge. */
+  private setRefreshCookie(
+    response: Response,
+    token: string,
+    persistent: boolean,
+  ) {
+    const { maxAge, ...options } = this.cookieOptions(response.req);
+    response.cookie(
+      this.cookieName(),
+      token,
+      persistent ? { ...options, maxAge } : options,
+    );
   }
 
   private clearRefreshCookie(response: Response) {

@@ -139,6 +139,7 @@ Phiên designer, thời hạn và trạng thái thu hồi.
 | `revokedAt`  | `revoked_at` | `DateTime?` | `@map("revoked_at") @db.Timestamptz(6)`                            |
 | `userAgent`  | `user_agent` | `String?`   | `@map("user_agent") @db.VarChar(500)`                              |
 | `ipAddress`  | `ip_address` | `String?`   | `@map("ip_address") @db.VarChar(100)`                              |
+| `persistent` | `persistent` | `Boolean`   | `@default(true)` — "Ghi nhớ đăng nhập"; false = cookie theo phiên trình duyệt, TTL ngắn |
 | `createdAt`  | `created_at` | `DateTime`  | `@default(now()) @map("created_at") @db.Timestamptz(6)`            |
 | `updatedAt`  | `updated_at` | `DateTime`  | `@default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)` |
 

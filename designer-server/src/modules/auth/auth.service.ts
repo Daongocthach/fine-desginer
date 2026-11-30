@@ -8,7 +8,7 @@ import {
 import { AuditService } from '../audit/audit.service';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { Prisma } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
@@ -16,6 +16,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { DeleteAccountDto } from './dto/delete-account.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 
 const publicUserSelect = {
@@ -115,7 +116,11 @@ export class AuthService {
       ip: metadata.ipAddress,
     });
     const { passwordHash: _, ...selectedUser } = user;
-    return this.issueSession(this.serializeUser(selectedUser), metadata);
+    return this.issueSession(
+      this.serializeUser(selectedUser),
+      metadata,
+      dto.remember !== false,
+    );
   }
 
   async refresh(rawRefreshToken: string) {
@@ -180,6 +185,7 @@ export class AuthService {
     return {
       accessToken: await this.issueAccessToken(safeUser, storedToken.sessionId),
       refreshToken: nextRefreshToken,
+      persistent: storedToken.session.persistent,
       user: safeUser,
     };
   }
@@ -239,6 +245,52 @@ export class AuthService {
     ]);
   }
 
+  /**
+   * Deletes the signed-in account after checking its password. Refused while it
+   * is the last active administrator or still owns projects (their members and
+   * runtimes must not disappear with it). Sessions, tokens and memberships go
+   * with the account (cascade).
+   */
+  async deleteAccount(user: AuthUser, dto: DeleteAccountDto) {
+    const account = await this.prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { username: true, passwordHash: true, role: true, status: true },
+    });
+    if (!(await bcrypt.compare(dto.password, account.passwordHash))) {
+      throw new UnauthorizedException({
+        code: 'INVALID_PASSWORD',
+        message: 'Current password is incorrect',
+      });
+    }
+    if (account.role === Role.ADMIN && account.status === 'ACTIVE') {
+      const otherAdmins = await this.prisma.user.count({
+        where: { id: { not: user.id }, role: Role.ADMIN, status: 'ACTIVE' },
+      });
+      if (otherAdmins === 0) {
+        throw new ConflictException({
+          code: 'LAST_ADMIN',
+          message: 'At least one active administrator is required',
+        });
+      }
+    }
+    const ownedProjects = await this.prisma.project.count({
+      where: { ownerId: user.id },
+    });
+    if (ownedProjects > 0) {
+      throw new ConflictException({
+        code: 'OWNS_PROJECTS',
+        message: `Delete your ${ownedProjects} project(s) before deleting your account`,
+      });
+    }
+    await this.prisma.user.delete({ where: { id: user.id } });
+    this.audit?.log({
+      action: 'auth.account_deleted',
+      userId: user.id,
+      actor: account.username,
+      target: account.username,
+    });
+  }
+
   private serializeUser(user: SelectedPublicUser) {
     const { accessRole, ...publicUser } = user;
     return {
@@ -257,20 +309,23 @@ export class AuthService {
       permissions: string[];
     },
     metadata: SessionMetadata,
+    persistent = true,
   ) {
     const refreshToken = this.generateRefreshToken();
-    const expiresAt = new Date(
-      Date.now() +
-        this.config.get<number>('REFRESH_TOKEN_TTL_DAYS', 7) *
-          24 *
-          60 *
-          60 *
-          1000,
-    );
+    // Without "remember me" the session also ends server-side after a working shift.
+    const ttlMs = persistent
+      ? this.config.get<number>('REFRESH_TOKEN_TTL_DAYS', 7) *
+        24 *
+        60 *
+        60 *
+        1000
+      : this.config.get<number>('SESSION_TOKEN_TTL_HOURS', 12) * 60 * 60 * 1000;
+    const expiresAt = new Date(Date.now() + ttlMs);
     const session = await this.prisma.authSession.create({
       data: {
         userId: user.id,
         expiresAt,
+        persistent,
         userAgent: metadata.userAgent?.slice(0, 500),
         ipAddress: metadata.ipAddress?.slice(0, 100),
         refreshTokens: {
@@ -284,6 +339,7 @@ export class AuthService {
     return {
       accessToken: await this.issueAccessToken(user, session.id),
       refreshToken,
+      persistent,
       user,
     };
   }

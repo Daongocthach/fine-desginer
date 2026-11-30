@@ -66,6 +66,10 @@ export function validateEnvironment(config: Record<string, unknown>) {
   if (!Number.isInteger(refreshTokenTtlDays) || refreshTokenTtlDays < 1) {
     throw new Error('REFRESH_TOKEN_TTL_DAYS must be a positive integer');
   }
+  const sessionTokenTtlHours = Number(config.SESSION_TOKEN_TTL_HOURS ?? 12);
+  if (!Number.isInteger(sessionTokenTtlHours) || sessionTokenTtlHours < 1) {
+    throw new Error('SESSION_TOKEN_TTL_HOURS must be a positive integer');
+  }
   const cookieSameSite = String(config.COOKIE_SAME_SITE ?? 'lax').toLowerCase();
   if (!['strict', 'lax', 'none'].includes(cookieSameSite)) {
     throw new Error('COOKIE_SAME_SITE must be strict, lax, or none');
@@ -198,7 +202,9 @@ export function validateEnvironment(config: Record<string, unknown>) {
   const rawFirst = config.RUNTIME_PORT_FIRST;
   const rawLast = config.RUNTIME_PORT_LAST;
   const hasFirst =
-    rawFirst !== undefined && rawFirst !== null && String(rawFirst).trim() !== '';
+    rawFirst !== undefined &&
+    rawFirst !== null &&
+    String(rawFirst).trim() !== '';
   const hasLast =
     rawLast !== undefined && rawLast !== null && String(rawLast).trim() !== '';
 
@@ -238,9 +244,9 @@ export function validateEnvironment(config: Record<string, unknown>) {
     runtimePortLast = last;
   }
 
-  const runtimePortListen = String(
-    config.RUNTIME_PORT_LISTEN ?? 'false',
-  ).trim().toLowerCase();
+  const runtimePortListen = String(config.RUNTIME_PORT_LISTEN ?? 'false')
+    .trim()
+    .toLowerCase();
   if (!['true', 'false'].includes(runtimePortListen)) {
     throw new Error('RUNTIME_PORT_LISTEN must be true or false');
   }
@@ -305,6 +311,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
     PORT: port,
     JWT_EXPIRES_IN: config.JWT_EXPIRES_IN ?? '15m',
     REFRESH_TOKEN_TTL_DAYS: refreshTokenTtlDays,
+    SESSION_TOKEN_TTL_HOURS: sessionTokenTtlHours,
     REFRESH_COOKIE_NAME: config.REFRESH_COOKIE_NAME ?? 'fine_refresh_token',
     COOKIE_SAME_SITE: cookieSameSite,
     COOKIE_SECURE: cookieSecure,

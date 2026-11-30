@@ -72,6 +72,7 @@ Nguồn: [.env.example](.env.example), [env.validation.ts](src/config/env.valida
 | `JWT_SECRET`                                             | Bắt buộc, ít nhất 32 ký tự                                                                      |
 | `JWT_EXPIRES_IN`                                         | `15m`                                                                                           |
 | `REFRESH_TOKEN_TTL_DAYS`, `REFRESH_COOKIE_NAME`          | `7`, `fine_refresh_token`                                                                       |
+| `SESSION_TOKEN_TTL_HOURS`                                | `12` (phiên không tick "Ghi nhớ đăng nhập")                                                     |
 | `PORT`, `NODE_ENV`                                       | PORT 3000; NODE_ENV quyết định nhiều fallback và Swagger                                        |
 | `CORS_ORIGINS`                                           | `http://localhost:5173`, phân cách bằng dấu phẩy                                                |
 | `COOKIE_SAME_SITE`, `COOKIE_SECURE`                      | `lax`; secure mặc định true ở production, false ngoài production                                |

@@ -90,7 +90,7 @@ Script sẽ:
 5. Tạo tài khoản quản trị đầu tiên.
 6. Khởi động hệ thống và chờ các service healthy.
 
-Các biến khác trong `.env` (có giá trị mặc định): `ALLOW_REGISTRATION` (tự đăng ký tài khoản designer, mặc định `false`), `MONITORING_ENABLED` (báo động và lưu lịch sử biến khi dự án chạy, mặc định `true`), `HISTORY_RETENTION_DAYS` / `ALARM_RETENTION_DAYS` / `AUDIT_RETENTION_DAYS` (90 / 365 / 365 ngày), `JWT_EXPIRES_IN`, `REFRESH_TOKEN_TTL_DAYS`, `BACKUP_DIR`, `BACKUP_KEEP`, `AI_*`.
+Các biến khác trong `.env` (có giá trị mặc định): `ALLOW_REGISTRATION` (tự đăng ký tài khoản designer, mặc định `false`), `MONITORING_ENABLED` (báo động và lưu lịch sử biến khi dự án chạy, mặc định `true`), `HISTORY_RETENTION_DAYS` / `ALARM_RETENTION_DAYS` / `AUDIT_RETENTION_DAYS` (90 / 365 / 365 ngày), `JWT_EXPIRES_IN`, `REFRESH_TOKEN_TTL_DAYS` (phiên có "Ghi nhớ đăng nhập"), `SESSION_TOKEN_TTL_HOURS` (phiên không ghi nhớ, mặc định 12 giờ), `BACKUP_DIR`, `BACKUP_KEEP`, `AI_*`.
 
 Muốn cố định giá trị khác, đặt sẵn biến môi trường `SITE_NAME`, `SITE_ADDRESSES`, `MODBUS_ALLOWED_HOSTS`, `OPC_UA_ALLOWED_HOSTS`, `FINE_ADMIN_USERNAME`, `FINE_ADMIN_PASSWORD`.
 
