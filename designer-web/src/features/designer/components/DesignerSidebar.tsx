@@ -6,10 +6,11 @@ import { Button, buttonVariants } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
+import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { cn } from '@/utils/cn'
 import { JsonEditorPanel, type JsonEditorPanelProps } from './JsonEditorPanel'
 import { PaletteItemTile } from './PaletteItemTile'
-import { PaletteCategoryChips } from './PaletteCategoryChips'
 import { Blocks, DEFAULT_PALETTE } from '../constants/palette.constants'
 import type { DesignerPaletteItem } from '../constants/palette.constants'
 import { localizeWidgetDefaults } from '../utils/palette.utils'
@@ -98,7 +99,6 @@ export function DesignerSidebar({
   const { t } = useTranslation()
   const [internalMode, setInternalMode] = useState<DesignerSidebarMode>(defaultMode)
   const [search, setSearch] = useState('')
-  const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(new Set())
   const { itemHandlers, dragGhostItem, dragGhostRef } = usePaletteDrag({
     disabled,
@@ -176,19 +176,6 @@ export function DesignerSidebar({
     }, groups)
   }, [getCategoryLabel, getWidgetDescription, paletteItems, search, symbolItems, t])
 
-  const categories = useMemo(() => {
-    const keys = symbolItems?.length ? ['components'] : []
-    for (const item of paletteItems) {
-      const category = item.category || 'Widgets'
-      if (!keys.includes(category)) keys.push(category)
-    }
-    return keys
-  }, [paletteItems, symbolItems])
-  // A filter for a category that disappeared (e.g. the last project component was deleted) shows everything.
-  const activeFilter = categoryFilter && categories.includes(categoryFilter) ? categoryFilter : null
-  const visibleGroups = activeFilter
-    ? Object.fromEntries(Object.entries(groupedItems).filter(([category]) => category === activeFilter))
-    : groupedItems
   const totalCount = paletteItems.length + (symbolItems?.length ?? 0)
 
   const setMode = (nextMode: DesignerSidebarMode) => {
@@ -253,23 +240,18 @@ export function DesignerSidebar({
         {showWidgetPanel ? (
           <WidgetPanelRoot asTabPanel={!hideModeTabs}>
             <div className="shrink-0">
-              <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
-                <Blocks size={15} className="shrink-0 text-primary" aria-hidden="true" />
-                <h2 className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-foreground">
-                  {t('designer.sidebar.widgetList')}
-                </h2>
-                <span className="shrink-0 font-mono text-2xs text-muted-foreground">
-                  {t('designer.sidebar.paletteItemCount', { count: totalCount })}
-                </span>
+              <div className="flex min-h-13 shrink-0 items-center gap-2 border-b border-border px-3 py-2.5">
+                <SidebarPanelTitle>{t('designer.sidebar.widgetList')}</SidebarPanelTitle>
+                <CountBadge value={totalCount} />
               </div>
 
-              <div className="relative px-3 pt-3 pb-2.5">
+              <div className="relative px-3 pt-2.5 pb-2">
                 <Input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder={t('designer.sidebar.findWidgets')}
                   aria-label={t('designer.sidebar.findWidgets')}
-                  startIcon={<Search size={14} />}
+                  startIcon={<Search size={13} />}
                   disabled={disabled}
                   className="pr-8"
                 />
@@ -282,23 +264,15 @@ export function DesignerSidebar({
                     aria-label={t('designer.sidebar.clearSearch')}
                     className="absolute right-4 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   >
-                    <X size={13} aria-hidden="true" />
+                    <X size={12} aria-hidden="true" />
                   </Button>
                 )}
               </div>
-              {!search && (
-                <PaletteCategoryChips
-                  categories={categories}
-                  value={activeFilter}
-                  onChange={setCategoryFilter}
-                  getLabel={getCategoryLabel}
-                />
-              )}
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto border-t border-border pt-2 pb-4">
-              {Object.keys(visibleGroups).length === 0 ? (
-                <div className="rounded-lg border border-dashed border-border/90 p-6 text-center text-xs">
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 pb-8">
+              {Object.keys(groupedItems).length === 0 ? (
+                <div className="rounded-md border border-dashed border-border px-3 py-3 text-center text-2xs">
                   <p className="text-muted-foreground">{t('designer.sidebar.noWidgetFound')}</p>
                   {search && (
                     <Button
@@ -312,8 +286,8 @@ export function DesignerSidebar({
                   )}
                 </div>
               ) : (
-                <div role="tree" aria-label={t('designer.sidebar.widgetsLabel')} className="space-y-3 px-2">
-                  {Object.entries(visibleGroups).map(([category, items]) => {
+                <div role="tree" aria-label={t('designer.sidebar.widgetsLabel')} className="space-y-4">
+                  {Object.entries(groupedItems).map(([category, items]) => {
                     const collapsed = !search && collapsedCategories.has(category)
                     return (
                       <section
@@ -321,27 +295,26 @@ export function DesignerSidebar({
                         aria-label={getCategoryLabel(category)}
                         role="treeitem"
                         aria-expanded={!collapsed}
-                        className="transition-colors"
+                        className="space-y-1"
                       >
                         <Button
                           type="button"
                           variant="ghost"
                           onClick={() => toggleCategory(category)}
-                          className="h-7 w-full justify-start gap-1 px-1 text-left font-normal hover:bg-transparent hover:text-foreground active:scale-100"
+                          className="h-8 w-full justify-start gap-1.5 rounded-md bg-muted/60 pl-1.5 pr-2 text-left text-xs font-semibold text-foreground hover:bg-accent/70 hover:text-foreground active:scale-100"
                         >
-                          <span className="flex size-4 items-center justify-center text-muted-foreground">
+                          <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">
                             {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-2xs font-semibold uppercase tracking-wider text-foreground/70">
-                            {getCategoryLabel(category)}
-                          </span>
-                          <span className="ml-auto pr-1 text-2xs font-medium tabular-nums text-muted-foreground">
-                            {items.length}
-                          </span>
+                          <span className="min-w-0 flex-1 truncate">{getCategoryLabel(category)}</span>
+                          <CountBadge
+                            className="shrink-0 rounded-full bg-background px-1.5 py-px"
+                            value={items.length}
+                          />
                         </Button>
 
                         {!collapsed && (
-                          <div role="group" className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-1.5 px-1">
+                          <div role="group" className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-1.5 pt-0.5">
                             {items.map((item) => {
                               const localizedLabel = getWidgetLabel(item)
                               const localizedItem = item.symbolId
@@ -414,10 +387,6 @@ export function DesignerSidebar({
                   })}
                 </div>
               )}
-            </div>
-            <div className="flex h-9 shrink-0 items-center gap-2 border-t border-border px-3 pb-[env(safe-area-inset-bottom,0px)] text-2xs text-muted-foreground">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-muted-foreground/60" />
-              {t('designer.sidebar.dragToCanvasHint')}
             </div>
           </WidgetPanelRoot>
         ) : (

@@ -4,7 +4,7 @@ import { useMediaQuery } from '@/hooks'
 import type { DesignerMobileTab } from '../components/DesignerMobileTabBar'
 import type { ProjectSidebarTab } from '../components/DesignerProjectSidebar'
 import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
-import { SIDEBAR_WIDTH_LIMITS, isWideSidebarTab, useDesignerPreferences } from '../stores/designer-preferences.store'
+import { SIDEBAR_WIDTH_LIMITS, useDesignerPreferences } from '../stores/designer-preferences.store'
 import type { RightSidebarTab } from '../types'
 
 /**
@@ -25,12 +25,9 @@ type OpenValue = boolean | ((open: boolean) => boolean)
 export function useWorkspaceSidebars() {
   const leftSidebarOpen = useDesignerPreferences((prefs) => prefs.leftSidebarOpen)
   const rightSidebarOpen = useDesignerPreferences((prefs) => prefs.rightSidebarOpen)
-  // Data-heavy tabs (tags, database, code…) remember their own, wider panel width.
-  const leftWidthKey = useDesignerPreferences((prefs) =>
-    isWideSidebarTab(prefs.leftSidebarTab) ? 'leftWidePanelWidth' : 'leftPanelWidth',
-  )
-  const leftWidthLimits = SIDEBAR_WIDTH_LIMITS[leftWidthKey === 'leftWidePanelWidth' ? 'leftWide' : 'left']
-  const leftPanelWidth = useDesignerPreferences((prefs) => prefs[leftWidthKey])
+  // Every tab shares one panel width.
+  const leftWidthLimits = SIDEBAR_WIDTH_LIMITS.left
+  const leftPanelWidth = useDesignerPreferences((prefs) => prefs.leftPanelWidth)
   const rightSidebarWidth = useDesignerPreferences((prefs) => prefs.rightSidebarWidth)
   const sidebarMode = useDesignerPreferences((prefs) => prefs.leftSidebarTab)
   const setPreference = useDesignerPreferences((prefs) => prefs.setPreference)
@@ -131,7 +128,7 @@ export function useWorkspaceSidebars() {
     setRightSidebarOpen,
     leftPanelWidth,
     leftWidthLimits,
-    setLeftPanelWidth: (width: number) => setPreference(leftWidthKey, width),
+    setLeftPanelWidth: (width: number) => setPreference('leftPanelWidth', width),
     rightSidebarWidth,
     setRightSidebarWidth: (width: number) => setPreference('rightSidebarWidth', width),
     sidebarMode,

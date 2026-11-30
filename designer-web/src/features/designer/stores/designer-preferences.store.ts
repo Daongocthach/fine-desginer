@@ -10,8 +10,6 @@ export interface DesignerPreferences {
   rightSidebarOpen: boolean
   /** Width of the left panel; stored under a new name since the nav rail moved to the header, so old wider values are not reused. */
   leftPanelWidth: number
-  /** Width of the left panel on the data-heavy tabs (see `isWideSidebarTab`). */
-  leftWidePanelWidth: number
   /** Screen list shown above the widget library. */
   screensSectionOpen: boolean
   rightSidebarWidth: number
@@ -23,8 +21,8 @@ export interface DesignerPreferences {
 }
 
 export const SIDEBAR_WIDTH_LIMITS = {
-  left: { min: 220, max: 560, default: 320 },
-  leftWide: { min: 360, max: 960, default: 520 },
+  /** One width for every left-sidebar tab, so switching tabs never jumps the canvas. */
+  left: { min: 220, max: 960, default: 320 },
   right: { min: 260, max: 560, default: 340 },
 } as const
 
@@ -55,27 +53,11 @@ function parseSidebarTab(value: unknown): ProjectSidebarTab {
   return typeof value === 'string' && VALID_SIDEBAR_TABS.has(value) ? (value as ProjectSidebarTab) : 'widgets'
 }
 
-/** Tabs holding tables and forms: they get a wider panel than the widget and screen lists. */
-const WIDE_SIDEBAR_TABS = new Set<ProjectSidebarTab>([
-  'tags',
-  'data',
-  'database',
-  'restApi',
-  'code',
-  'alarms',
-  'settings',
-])
-
-export function isWideSidebarTab(tab: ProjectSidebarTab): boolean {
-  return WIDE_SIDEBAR_TABS.has(tab)
-}
-
 const DEFAULT_PREFERENCES: DesignerPreferences = {
   leftSidebarOpen: true,
   leftSidebarTab: 'widgets',
   rightSidebarOpen: true,
   leftPanelWidth: SIDEBAR_WIDTH_LIMITS.left.default,
-  leftWidePanelWidth: SIDEBAR_WIDTH_LIMITS.leftWide.default,
   screensSectionOpen: true,
   rightSidebarWidth: SIDEBAR_WIDTH_LIMITS.right.default,
   showGrid: true,
@@ -112,12 +94,6 @@ export function parseDesignerPreferences(raw: string | null): DesignerPreference
       SIDEBAR_WIDTH_LIMITS.left.min,
       SIDEBAR_WIDTH_LIMITS.left.max,
       SIDEBAR_WIDTH_LIMITS.left.default,
-    ),
-    leftWidePanelWidth: clamp(
-      parsed.leftWidePanelWidth,
-      SIDEBAR_WIDTH_LIMITS.leftWide.min,
-      SIDEBAR_WIDTH_LIMITS.leftWide.max,
-      SIDEBAR_WIDTH_LIMITS.leftWide.default,
     ),
     screensSectionOpen: bool('screensSectionOpen'),
     rightSidebarWidth: clamp(

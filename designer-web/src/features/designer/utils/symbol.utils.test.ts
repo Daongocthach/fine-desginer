@@ -163,7 +163,7 @@ describe('designer preferences and shortcuts', () => {
     const parsed = parseDesignerPreferences(
       JSON.stringify({ leftPanelWidth: 5000, showRulers: false, gridColor: 'red', leftSidebarTab: 'screens' }),
     )
-    expect(parsed.leftPanelWidth).toBe(560)
+    expect(parsed.leftPanelWidth).toBe(960)
     expect(parsed.showRulers).toBe(false)
     expect(parsed.gridColor).toBe('#94a3b8')
     expect(parsed.leftSidebarTab).toBe('screens')
