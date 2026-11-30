@@ -1,3 +1,4 @@
+import { Archive, ArchiveRestore } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -56,6 +57,7 @@ export function ArchiveProjectDialog({ project, onClose }: { project: Project | 
             }}
             disabled={setArchived.isPending}
           >
+            {restoring ? <ArchiveRestore size={16} aria-hidden="true" /> : <Archive size={16} aria-hidden="true" />}
             {setArchived.isPending
               ? t('projects.archiveModal.pending')
               : t(restoring ? 'projects.archiveModal.restoreConfirm' : 'projects.archiveModal.archiveConfirm')}

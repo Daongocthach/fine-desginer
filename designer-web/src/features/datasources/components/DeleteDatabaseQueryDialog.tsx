@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -38,6 +39,7 @@ export function DeleteDatabaseQueryDialog({
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             onClick={onConfirm}
           >
+            <Trash2 size={16} aria-hidden="true" />
             {t('common.delete')}
           </AlertDialogAction>
         </AlertDialogFooter>

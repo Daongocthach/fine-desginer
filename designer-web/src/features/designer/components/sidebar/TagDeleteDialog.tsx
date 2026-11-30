@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -121,6 +122,7 @@ export function TagDeleteDialog({ projectId, tag, onClose, onShowUsages }: TagDe
             }}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
+            <Trash2 size={16} aria-hidden="true" />
             {savingScreen
               ? t('designer.dataTab.deleteDialog.savingScreen')
               : deleteTag.isPending

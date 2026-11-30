@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -74,6 +75,7 @@ export function WidgetWriteGuardProvider({ children }: { children: ReactNode }) 
           <AlertDialogFooter>
             <AlertDialogCancel>{pending?.request.cancelLabel?.trim() || t('widgets.write.cancel')}</AlertDialogCancel>
             <AlertDialogAction onClick={() => settle(true)}>
+              <Check size={16} aria-hidden="true" />
               {pending?.request.confirmLabel?.trim() || t('widgets.write.confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>

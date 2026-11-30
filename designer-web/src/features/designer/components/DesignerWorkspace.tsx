@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
+import { PanelLeftOpen, PanelRightOpen, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
@@ -902,6 +902,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
                   setSymbolToDelete(null)
                 }}
               >
+                <Trash2 size={16} aria-hidden="true" />
                 {t('designer.symbols.delete')}
               </AlertDialogAction>
             </AlertDialogFooter>

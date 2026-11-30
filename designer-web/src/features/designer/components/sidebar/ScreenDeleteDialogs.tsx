@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -42,7 +43,10 @@ export function ScreenDeleteDialogs({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={onConfirmGroup}>{t('designer.screensTab.deleteGroup')}</AlertDialogAction>
+            <AlertDialogAction onClick={onConfirmGroup}>
+              <Trash2 size={16} aria-hidden="true" />
+              {t('designer.screensTab.deleteGroup')}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -56,7 +60,10 @@ export function ScreenDeleteDialogs({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={onConfirmScreen}>{t('designer.screensTab.delete')}</AlertDialogAction>
+            <AlertDialogAction onClick={onConfirmScreen}>
+              <Trash2 size={16} aria-hidden="true" />
+              {t('designer.screensTab.delete')}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

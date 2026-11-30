@@ -390,6 +390,7 @@ export function RuntimeQueryToolDialog({
               }}
               className="bg-warning text-warning-foreground hover:bg-warning/90"
             >
+              <Play size={16} aria-hidden="true" />
               {t('runtime.sqlTool.confirmRun')}
             </AlertDialogAction>
           </AlertDialogFooter>

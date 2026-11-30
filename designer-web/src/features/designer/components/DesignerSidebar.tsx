@@ -31,6 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { JsonEditorPanel, type JsonEditorPanelProps } from './JsonEditorPanel'
+import { PaletteItemTile } from './PaletteItemTile'
 import { Blocks, DEFAULT_PALETTE, DESIGNER_WIDGET_MIME } from '../constants/palette.constants'
 import type { DesignerPaletteItem } from '../constants/palette.constants'
 import { localizeWidgetDefaults } from '../utils/palette.utils'
@@ -611,7 +612,7 @@ export function DesignerSidebar({
                   )}
                 </div>
               ) : (
-                <div role="tree" aria-label={t('designer.sidebar.widgetsLabel')} className="space-y-1.5 px-2">
+                <div role="tree" aria-label={t('designer.sidebar.widgetsLabel')} className="space-y-3 px-2">
                   {Object.entries(groupedItems).map(([category, items]) => {
                     const collapsed = !search && collapsedCategories.has(category)
                     return (
@@ -622,29 +623,26 @@ export function DesignerSidebar({
                         aria-expanded={!collapsed}
                         className="transition-colors"
                       >
-                        {/* Title / Category Header */}
                         <Button
                           type="button"
                           variant="ghost"
                           onClick={() => toggleCategory(category)}
-                          className="h-8 w-full justify-start gap-1.5 px-1 text-left font-normal hover:bg-accent/70 active:scale-100"
+                          className="h-7 w-full justify-start gap-1 px-1 text-left font-normal hover:bg-transparent hover:text-foreground active:scale-100"
                         >
-                          <span className="flex size-4.5 items-center justify-center text-muted-foreground">
-                            {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                          <span className="flex size-4 items-center justify-center text-muted-foreground">
+                            {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
+                          <span className="min-w-0 flex-1 truncate text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                             {getCategoryLabel(category)}
                           </span>
-                          <span className="ml-auto pr-1 text-xs font-mono font-medium text-muted-foreground">
+                          <span className="ml-auto pr-1 text-2xs font-medium tabular-nums text-muted-foreground">
                             {items.length}
                           </span>
                         </Button>
 
-                        {/* Level 1 List with Tree Line & Connector Dots */}
                         {!collapsed && (
-                          <div role="group" className="relative mt-0.5">
-                            {items.map((item, index) => {
-                              const isLast = index === items.length - 1
+                          <div role="group" className="mt-1 grid grid-cols-2 gap-2 px-1">
+                            {items.map((item) => {
                               const localizedLabel = getWidgetLabel(item)
                               const localizedItem = item.symbolId
                                 ? item
@@ -660,42 +658,16 @@ export function DesignerSidebar({
                                   }
                               const symbolId = item.symbolId
                               return (
-                                <div
-                                  key={symbolId ?? item.paletteId ?? item.type}
-                                  className="group/item relative flex w-full items-center py-0.5"
-                                >
-                                  {/* Tree vertical line segment - stops at dot for last item */}
-                                  <span
-                                    aria-hidden="true"
-                                    className={cn(
-                                      'pointer-events-none absolute left-[11px] w-px bg-border',
-                                      isLast ? 'top-0 h-1/2' : 'inset-y-0',
-                                    )}
-                                  />
-
-                                  {/* Tree branch horizontal connector */}
-                                  <span
-                                    aria-hidden="true"
-                                    className="pointer-events-none absolute left-[11px] top-1/2 h-px w-2.5 -translate-y-1/2 bg-border"
-                                  />
-
-                                  {/* Tree dot */}
-                                  <span
-                                    aria-hidden="true"
-                                    className="pointer-events-none absolute left-[8.5px] top-1/2 size-1.5 -translate-y-1/2 rounded-full border border-background bg-muted-foreground/40 transition-all duration-150 group-hover/item:scale-125 group-hover/item:bg-primary group-hover/item:ring-2 group-hover/item:ring-primary/20"
-                                  />
-
-                                  {/* Item Button */}
+                                <div key={symbolId ?? item.paletteId ?? item.type} className="group/item relative min-w-0">
                                   <SimpleTooltip
                                     content={
                                       getWidgetDescription(item) ||
                                       t('designer.sidebar.dragWidgetHint', { label: localizedLabel })
                                     }
                                   >
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      role="treeitem"
+                                    <PaletteItemTile
+                                      preview={<WidgetVisualPreview item={item} />}
+                                      label={localizedLabel}
                                       draggable={!disabled}
                                       disabled={disabled}
                                       onDragStart={(event) => handleDragStart(event, localizedItem)}
@@ -706,30 +678,21 @@ export function DesignerSidebar({
                                       onPointerUp={(event) => finishPointerInteraction(event)}
                                       onPointerCancel={(event) => finishPointerInteraction(event, true)}
                                       onClick={() => handleWidgetClick(localizedItem)}
-                                      className="relative ml-5 h-8 w-[calc(100%-20px)] touch-pan-y cursor-grab justify-start gap-2 px-1.5 text-left font-normal hover:bg-accent active:scale-100 active:cursor-grabbing disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-50"
-                                    >
-                                      <span className="pointer-events-none flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-input/60 bg-muted/40 overflow-hidden text-foreground/80 transition-colors group-hover/item:border-primary/40 group-hover/item:bg-primary/5">
-                                        <WidgetVisualPreview item={item} />
-                                      </span>
-                                      <span className="pointer-events-none min-w-0 flex-1 truncate text-2xs font-bold tracking-tight text-foreground/80 transition-colors group-hover/item:text-primary">
-                                        {localizedLabel}
-                                      </span>
-                                    </Button>
+                                    />
                                   </SimpleTooltip>
 
-                                  {/* Symbol actions if symbol */}
                                   {symbolId && onSymbolAction && (
-                                    <div className="absolute right-1 hidden items-center gap-0.5 group-hover/item:flex group-focus-within/item:flex">
+                                    <div className="absolute right-0.5 top-0.5 hidden items-center gap-0.5 rounded-md bg-card/90 group-hover/item:flex group-focus-within/item:flex">
                                       <SimpleTooltip content={t('designer.tagArray.open')}>
                                         <Button
                                           type="button"
                                           variant="ghost"
                                           size="icon-xs"
-                                          className="h-6 w-6"
+                                          className="h-5 w-5"
                                           aria-label={t('designer.tagArray.openFor', { name: item.label })}
                                           onClick={() => onSymbolAction(symbolId, 'repeat')}
                                         >
-                                          <LayoutGrid size={12} />
+                                          <LayoutGrid size={11} />
                                         </Button>
                                       </SimpleTooltip>
                                       <SimpleTooltip content={t('designer.symbols.delete')}>
@@ -737,11 +700,11 @@ export function DesignerSidebar({
                                           type="button"
                                           variant="ghost"
                                           size="icon-xs"
-                                          className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                                          className="h-5 w-5 text-muted-foreground hover:text-destructive"
                                           aria-label={t('designer.symbols.deleteNamed', { name: item.label })}
                                           onClick={() => onSymbolAction(symbolId, 'delete')}
                                         >
-                                          <Trash2 size={12} />
+                                          <Trash2 size={11} />
                                         </Button>
                                       </SimpleTooltip>
                                     </div>

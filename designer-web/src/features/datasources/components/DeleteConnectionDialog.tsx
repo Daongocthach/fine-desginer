@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import {
@@ -161,6 +162,7 @@ function DeleteConnectionContent({
           disabled={!confirmed || deleteDatasource.isPending || usage.isLoading || usage.isError || running.length > 0}
           onClick={() => void remove()}
         >
+          <Trash2 size={16} aria-hidden="true" />
           {deleteDatasource.isPending ? t('common.deleting') : t('connections.delete.confirm')}
         </Button>
       </AlertDialogFooter>

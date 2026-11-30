@@ -1,6 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Activity, ArrowDown, ArrowUp, ArrowUpDown, Plus, Save, ScanSearch, Search, Settings2, X } from 'lucide-react'
+import {
+  Activity,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Pencil,
+  Plus,
+  Save,
+  ScanSearch,
+  Search,
+  Settings2,
+  Trash2,
+  Undo2,
+  X,
+} from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -555,118 +569,110 @@ function ManagerBody({
                 </p>
               ) : (
                 <Table className={canEdit ? 'min-w-[1080px]' : undefined}>
-                    <TableHeader className="sticky top-0 z-10 bg-card [&_tr]:bg-primary/10 [&_th]:text-xs [&_th]:font-medium [&_th]:tracking-normal [&_th]:normal-case">
-                      {canEdit ? (
-                        <TableRow className="hover:bg-transparent">
-                          {sortHeader('name', t('modbus.columns.name'), 'min-w-40')}
-                          {sortHeader('address', t('modbus.columns.address'), 'w-44 px-1.5')}
-                          <TableHead className="h-10 w-28 px-1.5">{t('modbus.columns.type')}</TableHead>
-                          <TableHead className="h-10 w-24 px-1.5">{t('modbus.columns.byteOrder')}</TableHead>
-                          <TableHead className="h-10 w-48 px-1.5">{t('modbus.columns.conversion')}</TableHead>
-                          <TableHead className="h-10 w-20 px-1.5">{t('modbus.columns.unit')}</TableHead>
-                          <SimpleTooltip content={t('modbus.tag.allowWrite')}>
-                            <TableHead className="h-10 w-12 px-1.5 text-center">{t('modbus.columns.write')}</TableHead>
-                          </SimpleTooltip>
-                          {sortHeader(
-                            'value',
-                            t('modbus.columns.value'),
-                            'w-32 text-right [&>button]:flex-row-reverse',
-                          )}
-                          <TableHead className="h-10 w-32 px-3">{t('modbus.columns.quality')}</TableHead>
-                          <TableHead className="h-10 w-16 px-2">
-                            <span className="sr-only">{t('modbus.columns.actions')}</span>
-                          </TableHead>
-                        </TableRow>
+                  <TableHeader className="sticky top-0 z-10 bg-card [&_tr]:bg-primary/10 [&_th]:text-xs [&_th]:font-medium [&_th]:tracking-normal [&_th]:normal-case">
+                    {canEdit ? (
+                      <TableRow className="hover:bg-transparent">
+                        {sortHeader('name', t('modbus.columns.name'), 'min-w-40')}
+                        {sortHeader('address', t('modbus.columns.address'), 'w-44 px-1.5')}
+                        <TableHead className="h-10 w-28 px-1.5">{t('modbus.columns.type')}</TableHead>
+                        <TableHead className="h-10 w-24 px-1.5">{t('modbus.columns.byteOrder')}</TableHead>
+                        <TableHead className="h-10 w-48 px-1.5">{t('modbus.columns.conversion')}</TableHead>
+                        <TableHead className="h-10 w-20 px-1.5">{t('modbus.columns.unit')}</TableHead>
+                        <SimpleTooltip content={t('modbus.tag.allowWrite')}>
+                          <TableHead className="h-10 w-12 px-1.5 text-center">{t('modbus.columns.write')}</TableHead>
+                        </SimpleTooltip>
+                        {sortHeader('value', t('modbus.columns.value'), 'w-32 text-right [&>button]:flex-row-reverse')}
+                        <TableHead className="h-10 w-32 px-3">{t('modbus.columns.quality')}</TableHead>
+                        <TableHead className="h-10 w-16 px-2">
+                          <span className="sr-only">{t('modbus.columns.actions')}</span>
+                        </TableHead>
+                      </TableRow>
+                    ) : (
+                      <TableRow className="hover:bg-transparent">
+                        {sortHeader('name', t('modbus.columns.name'))}
+                        {sortHeader('address', t('modbus.columns.address'), 'w-36')}
+                        <TableHead className="h-10 w-28 px-3">{t('modbus.columns.type')}</TableHead>
+                        <TableHead className="h-10 w-32 px-3">{t('modbus.columns.conversion')}</TableHead>
+                        {sortHeader('value', t('modbus.columns.value'), 'w-36 text-right [&>button]:flex-row-reverse')}
+                        <TableHead className="h-10 w-36 px-3">{t('modbus.columns.quality')}</TableHead>
+                      </TableRow>
+                    )}
+                  </TableHeader>
+                  <TableBody>
+                    {canEdit &&
+                      drafts.map((draft) => (
+                        <ModbusTagRow
+                          key={draft.key}
+                          rowKey={draft.key}
+                          projectId={projectId}
+                          datasource={datasource}
+                          tag={null}
+                          draftValues={draft.values}
+                          allTags={tags}
+                          autoFocus={focusKey === draft.key}
+                          onSaved={onRowSaved}
+                          onRemoveDraft={removeDraft}
+                          onDelete={setDeleting}
+                          onDirtyChange={onDirtyChange}
+                          registerSave={registerSave}
+                        />
+                      ))}
+                    {visible.map((row) =>
+                      canEdit ? (
+                        <ModbusTagRow
+                          key={row.tag.id}
+                          rowKey={row.tag.id}
+                          projectId={projectId}
+                          datasource={datasource}
+                          tag={row.tag}
+                          allTags={tags}
+                          reading={snapshot?.values[row.tag.id]}
+                          onSaved={onRowSaved}
+                          onRemoveDraft={removeDraft}
+                          onDelete={setDeleting}
+                          onDirtyChange={onDirtyChange}
+                          registerSave={registerSave}
+                        />
                       ) : (
-                        <TableRow className="hover:bg-transparent">
-                          {sortHeader('name', t('modbus.columns.name'))}
-                          {sortHeader('address', t('modbus.columns.address'), 'w-36')}
-                          <TableHead className="h-10 w-28 px-3">{t('modbus.columns.type')}</TableHead>
-                          <TableHead className="h-10 w-32 px-3">{t('modbus.columns.conversion')}</TableHead>
-                          {sortHeader(
-                            'value',
-                            t('modbus.columns.value'),
-                            'w-36 text-right [&>button]:flex-row-reverse',
-                          )}
-                          <TableHead className="h-10 w-36 px-3">{t('modbus.columns.quality')}</TableHead>
-                        </TableRow>
-                      )}
-                    </TableHeader>
-                    <TableBody>
-                      {canEdit &&
-                        drafts.map((draft) => (
-                          <ModbusTagRow
-                            key={draft.key}
-                            rowKey={draft.key}
-                            projectId={projectId}
-                            datasource={datasource}
-                            tag={null}
-                            draftValues={draft.values}
-                            allTags={tags}
-                            autoFocus={focusKey === draft.key}
-                            onSaved={onRowSaved}
-                            onRemoveDraft={removeDraft}
-                            onDelete={setDeleting}
-                            onDirtyChange={onDirtyChange}
-                            registerSave={registerSave}
-                          />
-                        ))}
-                      {visible.map((row) =>
-                        canEdit ? (
-                          <ModbusTagRow
-                            key={row.tag.id}
-                            rowKey={row.tag.id}
-                            projectId={projectId}
-                            datasource={datasource}
-                            tag={row.tag}
-                            allTags={tags}
-                            reading={snapshot?.values[row.tag.id]}
-                            onSaved={onRowSaved}
-                            onRemoveDraft={removeDraft}
-                            onDelete={setDeleting}
-                            onDirtyChange={onDirtyChange}
-                            registerSave={registerSave}
-                          />
-                        ) : (
-                          <TableRow key={row.tag.id} className="border-border/70">
-                            <TableCell className="max-w-0 px-3 py-2.5">
-                              <SimpleTooltip content={row.tag.name}>
-                                <span className="block truncate font-medium text-foreground">{row.tag.name}</span>
-                              </SimpleTooltip>
-                            </TableCell>
-                            <TableCell className="px-3 py-2.5 whitespace-nowrap">
-                              {row.area ? (
-                                <span className="inline-flex items-center gap-1.5">
-                                  <SimpleTooltip content={t(`modbus.areas.${row.area}`)}>
-                                    <span
-                                      className={cn(
-                                        'inline-flex h-5 items-center rounded-md px-1.5 font-mono text-2xs font-semibold ring-1 ring-inset',
-                                        AREA_CHIP[row.area],
-                                      )}
-                                    >
-                                      {row.area}
-                                    </span>
-                                  </SimpleTooltip>
-                                  <span className="font-mono text-xs text-foreground tabular-nums">
-                                    {row.addressLabel.slice(row.area.length + 1)}
+                        <TableRow key={row.tag.id} className="border-border/70">
+                          <TableCell className="max-w-0 px-3 py-2.5">
+                            <SimpleTooltip content={row.tag.name}>
+                              <span className="block truncate font-medium text-foreground">{row.tag.name}</span>
+                            </SimpleTooltip>
+                          </TableCell>
+                          <TableCell className="px-3 py-2.5 whitespace-nowrap">
+                            {row.area ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                <SimpleTooltip content={t(`modbus.areas.${row.area}`)}>
+                                  <span
+                                    className={cn(
+                                      'inline-flex h-5 items-center rounded-md px-1.5 font-mono text-2xs font-semibold ring-1 ring-inset',
+                                      AREA_CHIP[row.area],
+                                    )}
+                                  >
+                                    {row.area}
                                   </span>
+                                </SimpleTooltip>
+                                <span className="font-mono text-xs text-foreground tabular-nums">
+                                  {row.addressLabel.slice(row.area.length + 1)}
                                 </span>
-                              ) : (
-                                <span className="font-mono text-xs">{row.tag.address}</span>
-                              )}
-                            </TableCell>
-                            <TableCell className="px-3 py-2.5 font-mono text-xs text-muted-foreground">
-                              {row.dataType}
-                            </TableCell>
-                            <TableCell className="px-3 py-2.5 font-mono text-xs whitespace-nowrap text-muted-foreground">
-                              {conversionLabel(row, i18n.language) || <span className="opacity-60">—</span>}
-                            </TableCell>
-                            <LiveCells reading={snapshot?.values[row.tag.id]} unit={row.tag.unit ?? undefined} />
-                          </TableRow>
-                        ),
-                      )}
-                    </TableBody>
-                  </Table>
+                              </span>
+                            ) : (
+                              <span className="font-mono text-xs">{row.tag.address}</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="px-3 py-2.5 font-mono text-xs text-muted-foreground">
+                            {row.dataType}
+                          </TableCell>
+                          <TableCell className="px-3 py-2.5 font-mono text-xs whitespace-nowrap text-muted-foreground">
+                            {conversionLabel(row, i18n.language) || <span className="opacity-60">—</span>}
+                          </TableCell>
+                          <LiveCells reading={snapshot?.values[row.tag.id]} unit={row.tag.unit ?? undefined} />
+                        </TableRow>
+                      ),
+                    )}
+                  </TableBody>
+                </Table>
               )}
             </div>
 
@@ -705,13 +711,16 @@ function ManagerBody({
             <AlertDialogDescription>{t('modbus.manager.unsavedClose', { count: unsavedCount })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t('modbus.unsaved.keep')}</AlertDialogCancel>
+            <AlertDialogCancel icon={<Pencil size={16} aria-hidden="true" />}>
+              {t('modbus.unsaved.keep')}
+            </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 setConfirmClose(false)
                 onClose()
               }}
             >
+              <Undo2 size={16} aria-hidden="true" />
               {t('modbus.unsaved.discard')}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -736,6 +745,7 @@ function ManagerBody({
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
+              <Trash2 size={16} aria-hidden="true" />
               {deleteTag.isPending ? t('common.deleting') : t('common.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>

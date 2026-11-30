@@ -1,3 +1,4 @@
+import { Pencil, Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -27,8 +28,13 @@ export function TableGridDiscardDialog({ open, onOpenChange, onDiscard }: TableG
           <AlertDialogDescription>{t('designer.tableGrid.discardDescription')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{t('designer.tableGrid.keepEditing')}</AlertDialogCancel>
-          <AlertDialogAction onClick={onDiscard}>{t('designer.tableGrid.discard')}</AlertDialogAction>
+          <AlertDialogCancel icon={<Pencil size={16} aria-hidden="true" />}>
+            {t('designer.tableGrid.keepEditing')}
+          </AlertDialogCancel>
+          <AlertDialogAction onClick={onDiscard}>
+            <Undo2 size={16} aria-hidden="true" />
+            {t('designer.tableGrid.discard')}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

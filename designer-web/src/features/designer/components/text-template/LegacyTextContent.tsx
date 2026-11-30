@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link2 } from 'lucide-react'
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/common/components/ui/alert-dialog'
+import { ArrowRightLeft, Link2 } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/common/components/ui/alert-dialog'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import type { DesignerWidget } from '@/features/widgets/types'
@@ -111,7 +120,10 @@ export function LegacyTextContent({ widget, projectId }: { widget: DesignerWidge
           </code>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={convert}>{t('designer.textTemplate.convertConfirm')}</AlertDialogAction>
+            <AlertDialogAction onClick={convert}>
+              <ArrowRightLeft size={16} aria-hidden="true" />
+              {t('designer.textTemplate.convertConfirm')}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

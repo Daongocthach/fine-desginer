@@ -323,6 +323,7 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={handleDeleteDatabase}
             >
+              <Trash2 size={16} aria-hidden="true" />
               {t('common.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>

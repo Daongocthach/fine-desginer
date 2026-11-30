@@ -598,6 +598,11 @@ export function DesignerHeader({
               }}
               className={projectStatus === 'RUNNING' ? 'bg-destructive text-destructive-foreground' : undefined}
             >
+              {projectStatus === 'RUNNING' ? (
+                <Square size={16} aria-hidden="true" />
+              ) : (
+                <Play size={16} aria-hidden="true" />
+              )}
               {projectStatus === 'RUNNING' ? t('designerHeader.stopProject') : t('designerHeader.startProject')}
             </AlertDialogAction>
           </AlertDialogFooter>

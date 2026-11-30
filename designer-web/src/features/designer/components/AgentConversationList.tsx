@@ -157,6 +157,7 @@ export function AgentConversationList({
                 void onDelete(pendingDelete.id).then(() => setPendingDelete(undefined))
               }}
             >
+              <Trash2 size={16} aria-hidden="true" />
               {deleting ? t('designer.agent.conversations.deleting') : t('designer.agent.conversations.deleteConfirm')}
             </AlertDialogAction>
           </AlertDialogFooter>

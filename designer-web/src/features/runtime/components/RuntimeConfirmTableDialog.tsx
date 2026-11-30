@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, Eraser, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -98,7 +98,13 @@ export function RuntimeConfirmTableDialog({
             onClick={handleConfirm}
             className="gap-1.5"
           >
-            {isPending && <Spinner className="size-3.5" />}
+            {isPending ? (
+              <Spinner className="size-3.5" />
+            ) : isDrop ? (
+              <Trash2 size={16} aria-hidden="true" />
+            ) : (
+              <Eraser size={16} aria-hidden="true" />
+            )}
             {isDrop ? t('runtime.database.menu.deleteTable') : t('runtime.database.menu.truncateTable')}
           </Button>
         </AlertDialogFooter>

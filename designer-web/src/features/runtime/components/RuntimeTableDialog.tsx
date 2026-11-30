@@ -15,14 +15,7 @@ import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogBar, DialogContent, DialogFooter } from '@/common/components/ui/dialog'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/common/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { toast } from '@/common/components/ui/sonner'
 import { getErrorMessage } from '@/services/api'
 import { useDeleteRuntimeRow, useRuntimeTableData } from '../hooks/useRuntimeAdmin'
@@ -52,12 +45,7 @@ function formatCellValue(cell: unknown): React.ReactNode {
 }
 
 /** Modal dialog browsing and editing rows and columns of a runtime SQLite table (50 rows/page). */
-export function RuntimeTableDialog({
-  projectId,
-  tableName,
-  canManage = false,
-  onClose,
-}: RuntimeTableDialogProps) {
+export function RuntimeTableDialog({ projectId, tableName, canManage = false, onClose }: RuntimeTableDialogProps) {
   const { t } = useTranslation()
   const [prevTable, setPrevTable] = useState(tableName)
   const [page, setPage] = useState(0)
@@ -145,77 +133,73 @@ export function RuntimeTableDialog({
             </div>
           ) : !data || data.rows.length === 0 ? (
             <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-4">
-              <p className="text-center text-sm text-muted-foreground">
-                {t('runtime.database.emptyTable')}
-              </p>
+              <p className="text-center text-sm text-muted-foreground">{t('runtime.database.emptyTable')}</p>
             </div>
           ) : (
             <Table>
-                <TableHeader className="bg-primary/10">
-                  <TableRow>
-                    {data.columns.map((col) => (
-                      <TableHead key={col} className="whitespace-nowrap font-semibold">
-                        {col}
-                      </TableHead>
-                    ))}
-                    {isEditable && (
-                      <TableHead className="w-16 text-right font-semibold">
-                        {t('runtime.database.actions')}
-                      </TableHead>
-                    )}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.rows.map((row, rIdx) => {
-                    const rowId = data.rowIds?.[rIdx]
-                    return (
-                      <TableRow key={rIdx}>
-                        {row.map((cell, cIdx) => (
-                          <TableCell key={cIdx} className="max-w-xs truncate text-xs">
-                            {formatCellValue(cell)}
-                          </TableCell>
-                        ))}
-                        {isEditable && (
-                          <TableCell className="w-16 text-right">
-                            <div className="flex items-center justify-end gap-1">
-                              <SimpleTooltip content={t('runtime.database.edit')}>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-6 w-6"
-                                  onClick={() => setEditingRow({ rowId: rowId ?? null, initialRow: row })}
-                                  aria-label={`${t('runtime.database.edit')} ${rIdx + 1}`}
-                                >
-                                  <Pencil className="h-3 w-3" />
-                                </Button>
-                              </SimpleTooltip>
-                              <SimpleTooltip content={t('runtime.database.deleteRow')}>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                                  onClick={() => {
-                                    if (rowId !== null && rowId !== undefined) {
-                                      setDeletingRowId(rowId)
-                                    }
-                                  }}
-                                  disabled={rowId === null || rowId === undefined}
-                                  aria-label={`${t('runtime.database.deleteRow')} ${rIdx + 1}`}
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
-                              </SimpleTooltip>
-                            </div>
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            )}
+              <TableHeader className="bg-primary/10">
+                <TableRow>
+                  {data.columns.map((col) => (
+                    <TableHead key={col} className="whitespace-nowrap font-semibold">
+                      {col}
+                    </TableHead>
+                  ))}
+                  {isEditable && (
+                    <TableHead className="w-16 text-right font-semibold">{t('runtime.database.actions')}</TableHead>
+                  )}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.rows.map((row, rIdx) => {
+                  const rowId = data.rowIds?.[rIdx]
+                  return (
+                    <TableRow key={rIdx}>
+                      {row.map((cell, cIdx) => (
+                        <TableCell key={cIdx} className="max-w-xs truncate text-xs">
+                          {formatCellValue(cell)}
+                        </TableCell>
+                      ))}
+                      {isEditable && (
+                        <TableCell className="w-16 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <SimpleTooltip content={t('runtime.database.edit')}>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6"
+                                onClick={() => setEditingRow({ rowId: rowId ?? null, initialRow: row })}
+                                aria-label={`${t('runtime.database.edit')} ${rIdx + 1}`}
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </Button>
+                            </SimpleTooltip>
+                            <SimpleTooltip content={t('runtime.database.deleteRow')}>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                                onClick={() => {
+                                  if (rowId !== null && rowId !== undefined) {
+                                    setDeletingRowId(rowId)
+                                  }
+                                }}
+                                disabled={rowId === null || rowId === undefined}
+                                aria-label={`${t('runtime.database.deleteRow')} ${rIdx + 1}`}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </SimpleTooltip>
+                          </div>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          )}
 
           <DialogFooter className="flex h-12 shrink-0 items-center justify-between gap-2 border-t border-border px-4 pt-0 sm:justify-between">
             <span className="text-xs text-muted-foreground">
@@ -287,6 +271,7 @@ export function RuntimeTableDialog({
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={deleteRow.isPending}
             >
+              <Trash2 size={16} aria-hidden="true" />
               {t('runtime.database.deleteRow')}
             </AlertDialogAction>
           </AlertDialogFooter>
