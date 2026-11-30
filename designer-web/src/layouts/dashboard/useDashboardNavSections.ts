@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { Activity, Folder, Settings, ShieldCheck, Users } from 'lucide-react'
+import { Folder, Settings, ShieldCheck, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ROUTES } from '@/constants/routes'
 import { PERMISSIONS } from '@/features/auth/constants'
@@ -34,7 +34,6 @@ export function useDashboardNavSections(): DashboardNavSection[] {
     {
       title: t('nav.system'),
       items: [
-        { to: ROUTES.systemHealth, icon: Activity, label: t('nav.systemHealth') },
         { to: ROUTES.settings, icon: Settings, label: t('nav.settings') },
       ],
     },

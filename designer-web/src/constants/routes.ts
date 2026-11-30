@@ -10,7 +10,6 @@ export const ROUTES = {
   roles: '/roles',
   connections: '/connections',
   apiDocs: '/api-docs',
-  systemHealth: '/system-health',
   auditLogs: '/audit-logs',
   settings: '/settings',
   helpCenter: '/settings/help',

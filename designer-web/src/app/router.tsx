@@ -33,7 +33,6 @@ const registerPage = lazy(() => import('@/pages/RegisterPage'))
 const rolesPage = lazy(() => import('@/pages/RolesPage'))
 const screenManagerPage = lazy(() => import('@/pages/ScreenManagerPage'))
 const settingsPage = lazy(() => import('@/pages/SettingsPage'))
-const systemHealthPage = lazy(() => import('@/pages/SystemHealthPage'))
 const usersPage = lazy(() => import('@/pages/UsersPage'))
 
 function lazyRoute<TProps extends object>(Page: LazyExoticComponent<ComponentType<TProps>>, props: TProps) {
@@ -89,7 +88,6 @@ export const router = createBrowserRouter([
           // Connections now belong to a project (designer Communication tab).
           { path: ROUTES.connections, element: <Navigate to={ROUTES.projects} replace /> },
           { path: ROUTES.apiDocs, element: lazyRoute(placeholderPage, { pageKey: 'api-docs' }) },
-          { path: ROUTES.systemHealth, element: lazyRoute(systemHealthPage, {}) },
           {
             element: <PermissionRoute permissions={[PERMISSIONS.usersManage]} />,
             children: [{ path: ROUTES.auditLogs, element: lazyRoute(auditLogsPage, {}) }],
