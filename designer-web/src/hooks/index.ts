@@ -1,3 +1,4 @@
+export { useComfortableControls } from './useComfortableControls'
 export { useDebouncedValue } from './useDebouncedValue'
 export { useMediaQuery } from './useMediaQuery'
 export { PAGE_SIZE_OPTIONS, usePagination } from './usePagination'

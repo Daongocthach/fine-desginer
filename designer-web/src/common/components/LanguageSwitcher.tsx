@@ -13,7 +13,7 @@ import { SimpleTooltip } from '@/common/components/ui/tooltip'
 interface LanguageSwitcherProps {
   className?: string
   showLabel?: boolean
-  variant?: 'header' | 'compact' | 'pill'
+  variant?: 'header' | 'compact' | 'pill' | 'segment'
 }
 
 export function LanguageSwitcher({ className, showLabel = false, variant = 'header' }: LanguageSwitcherProps) {
@@ -31,22 +31,26 @@ export function LanguageSwitcher({ className, showLabel = false, variant = 'head
         <DropdownMenuTrigger
           className={cn(
             'inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors outline-none cursor-pointer',
-            variant === 'header'
-              ? 'p-2 text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary/20 rounded-lg'
-              : variant === 'pill'
-                ? 'h-8 px-2.5 rounded-full bg-muted text-foreground/80 hover:bg-accent hover:text-foreground'
-                : 'h-8 px-2.5 border border-border bg-card hover:bg-muted text-foreground rounded-lg',
+            variant === 'segment'
+              ? 'h-7 gap-1 rounded-full pl-2 pr-1.5 text-foreground/80 hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring'
+              : variant === 'header'
+                ? 'h-8 px-2 text-foreground/80 hover:text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-lg'
+                : variant === 'pill'
+                  ? 'h-8 px-2.5 rounded-full bg-muted text-foreground/80 hover:bg-accent hover:text-foreground'
+                  : 'h-8 px-2.5 border border-border bg-card hover:bg-muted text-foreground rounded-lg',
             className,
           )}
           aria-label={t('common.selectLanguage')}
         >
-          <Globe size={variant === 'pill' ? 15 : 18} className="shrink-0 text-muted-foreground" />
+          <Globe size={variant === 'pill' ? 15 : 16} className="shrink-0" />
           {showLabel ? (
             <span className="text-xs font-medium">{currentLang.label}</span>
           ) : (
             <span className="text-xs font-semibold uppercase">{currentLang.code}</span>
           )}
-          {variant === 'pill' && <ChevronDown size={13} className="shrink-0 text-muted-foreground" />}
+          {(variant === 'pill' || variant === 'segment') && (
+            <ChevronDown size={13} className="shrink-0 opacity-70" />
+          )}
         </DropdownMenuTrigger>
       </SimpleTooltip>
 

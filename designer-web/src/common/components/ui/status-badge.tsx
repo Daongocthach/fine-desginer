@@ -8,7 +8,6 @@ export type StatusBadgeTone = 'ok' | 'warn' | 'bad' | 'info' | 'muted'
 export interface StatusBadgeProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> {
   tone: StatusBadgeTone
   label: React.ReactNode
-  pulse?: boolean
   icon?: React.ReactNode
   loading?: boolean
   labelClassName?: string
@@ -23,18 +22,10 @@ const TONE_VARIANT: Record<StatusBadgeTone, NonNullable<BadgeProps['variant']>> 
   muted: 'offline',
 }
 
-const TONE_DOT: Record<StatusBadgeTone, string> = {
-  ok: 'bg-success',
-  warn: 'bg-warning',
-  bad: 'bg-destructive',
-  info: 'bg-info',
-  muted: 'bg-muted-foreground',
-}
-
+/** Status label: soft tinted pill, no dot; an explicit `icon` or a loading spinner may lead the text. */
 export function StatusBadge({
   tone,
   label,
-  pulse = false,
   icon,
   loading = false,
   labelClassName,
@@ -45,16 +36,7 @@ export function StatusBadge({
 
   return (
     <Badge variant={variant} shape="pill" className={className} {...props}>
-      {loading ? (
-        <Spinner className="size-3 shrink-0" />
-      ) : icon ? (
-        icon
-      ) : (
-        <span
-          aria-hidden="true"
-          className={cn('size-1.5 shrink-0 rounded-full', TONE_DOT[tone], pulse && 'animate-pulse')}
-        />
-      )}
+      {loading ? <Spinner className="size-3 shrink-0" /> : icon}
       <span className={cn('truncate', labelClassName)}>{label}</span>
     </Badge>
   )

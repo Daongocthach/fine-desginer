@@ -46,7 +46,7 @@ const SelectTrigger = React.forwardRef<React.ElementRef<typeof SelectPrimitive.T
         aria-describedby={joinIds(ariaDescribedBy, hintId, errorId)}
         className={cn(
           fieldSurfaceClassName,
-          'group/trigger flex h-9 w-full min-w-0 cursor-pointer items-center justify-between gap-2 px-3 text-left text-sm outline-none',
+          'group/trigger flex h-(--control-h) w-full min-w-0 cursor-pointer items-center justify-between gap-2 px-3 text-left text-sm outline-none',
           'focus-visible:border-primary',
           'data-[state=open]:border-primary data-[state=open]:bg-field',
           'data-[placeholder]:text-muted-foreground',

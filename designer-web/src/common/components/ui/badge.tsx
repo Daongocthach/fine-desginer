@@ -22,10 +22,10 @@ const badgeVariants = cva(
         warning: 'border-warning/25 bg-warning/10 text-warning dark:border-warning/30 dark:bg-warning/15',
         info: 'border-info/25 bg-info/10 text-info dark:border-info/30 dark:bg-info/15',
       },
-      // `pill` is the status shape (running, connected, release state...); size is shared.
+      // `pill` is the status shape (running, connected, release state...): soft fill, no outline.
       shape: {
         default: 'rounded-lg',
-        pill: 'rounded-full',
+        pill: 'rounded-full border-transparent dark:border-transparent',
       },
       size: {
         default: 'px-2.5 py-0.5 text-xs',
@@ -34,6 +34,11 @@ const badgeVariants = cva(
         lg: 'px-2.5 py-0.5 text-xs',
       },
     },
+    // Neutral statuses (stopped, unknown...) still need a fill once the outline is gone.
+    compoundVariants: [
+      { shape: 'pill', variant: ['offline', 'secondary', 'outline'], className: 'bg-muted' },
+      { shape: 'pill', variant: 'archived', className: 'bg-muted/60' },
+    ],
     defaultVariants: {
       variant: 'default',
       shape: 'default',

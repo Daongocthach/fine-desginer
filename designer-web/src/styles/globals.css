@@ -3,11 +3,35 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  /* App chrome. Chinese has no bundled font: the system CJK font fills those glyphs. */
+  /* Projects page palette (warm stone + blue), scoped to `.projects-ui`. */
+  --color-pj-bg: var(--pj-bg);
+  --color-pj-surface: var(--pj-surface);
+  --color-pj-border: var(--pj-border);
+  --color-pj-divider: var(--pj-divider);
+  --color-pj-fg: var(--pj-fg);
+  --color-pj-fg-2: var(--pj-fg-2);
+  --color-pj-muted: var(--pj-muted);
+  --color-pj-placeholder: var(--pj-placeholder);
+  --color-pj-hover: var(--pj-hover);
+  --color-pj-row-hover: var(--pj-row-hover);
+  --color-pj-accent: var(--pj-accent);
+  --color-pj-accent-hover: var(--pj-accent-hover);
+  --color-pj-accent-soft: var(--pj-accent-soft);
+  --color-pj-ok: var(--pj-ok);
+  --color-pj-ok-bg: var(--pj-ok-bg);
+  --color-pj-paused: var(--pj-paused);
+  --color-pj-paused-bg: var(--pj-paused-bg);
+  --color-pj-draft: var(--pj-draft);
+  --color-pj-draft-bg: var(--pj-draft-bg);
+  --shadow-pj-xs: 0 1px 2px rgb(16 24 40 / 0.04);
+  --text-pj-body: 0.8125rem;
+  --text-pj-title: 1.375rem;
+  --text-pj-title--line-height: 1.75rem;
+  /* App chrome (Stitch "Fine Designer" design system: Inter). Chinese has no bundled font: the system CJK font fills those glyphs. */
   --font-sans:
-    'Be Vietnam Pro', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, BlinkMacSystemFont,
+    'Inter Variable', 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, BlinkMacSystemFont,
     'Segoe UI', sans-serif;
-  /* Widgets on a screen keep Inter, so existing screens keep their text metrics. */
+  /* Widgets on a screen: kept separate from the chrome so a chrome change never moves screen text. */
   --font-hmi:
     'Inter Variable', 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system,
     BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -28,6 +52,8 @@
   --color-tooltip-foreground: var(--tooltip-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-placeholder: var(--placeholder);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -65,33 +91,38 @@
   --radius-lg: var(--ui-radius-lg, var(--radius));
   --radius-xl: var(--ui-radius-xl, calc(var(--radius) + 2px));
   --radius-2xl: var(--ui-radius-2xl, calc(var(--radius) + 4px));
+  --radius-card: 0.75rem;
+  --shadow-card: var(--card-shadow);
 }
 
 :root {
   --ui-text-2xs: 0.6875rem;
   --ui-text-3xs: 0.625rem;
-  /* Modern minimal (Linear/Vercel lineage): page, card, popover and field share one ground (white / black)
-     and are told apart by hairline borders only; one indigo accent for actions and selection. */
+  /* Stitch "Fine Designer" design system: grey page (#F5F6F8), white cards with a 1px #E6E8EC border and a
+     soft shadow, one blue accent (#2563EB) for actions and selection, Inter text in #111827 / #6B7280. */
   --background: #ffffff;
-  --foreground: #111214;
-  /* Dashboard page ground: a faint grey under white cards (designer and dialogs keep --background). */
-  --page: #f7f8fa;
+  --foreground: #111827;
+  /* Dashboard page ground: grey under white cards (designer and dialogs keep --background). */
+  --page: #f5f6f8;
   --card: #ffffff;
-  --card-foreground: #111214;
+  --card-foreground: #111827;
+  --card-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 4px 12px rgb(16 24 40 / 0.06);
   --popover: #ffffff;
-  --popover-foreground: #111214;
+  --popover-foreground: #111827;
   /* Tooltips sit one step above the ground so they read as a raised surface, not a black slab. */
   --tooltip: #ffffff;
-  --tooltip-foreground: #111214;
-  --primary: #5b5fd6;
+  --tooltip-foreground: #111827;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
   --primary-foreground: #ffffff;
-  --secondary: #f1f2f4;
-  --secondary-foreground: #111214;
+  --secondary: #f3f4f6;
+  --secondary-foreground: #111827;
   --muted: #f3f4f6;
-  --muted-foreground: #62666d;
-  --accent: #eceef1;
-  --accent-foreground: #111214;
-  --destructive: #c62828;
+  --muted-foreground: #6b7280;
+  --placeholder: #9ca3af;
+  --accent: #eef0f3;
+  --accent-foreground: #111827;
+  --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   /* Status colours (badges, alerts, connection state). Tinted surfaces use the /10 opacity modifier.
      Success/warning stay dark enough for text-success/text-warning to keep AA contrast on white. */
@@ -101,13 +132,16 @@
   --warning-foreground: #ffffff;
   --info: #0b6a9e;
   --info-foreground: #ffffff;
-  --border: #e4e6ea;
+  --border: #e6e8ec;
   /* Form controls (Input, Select, Textarea, NumberInput) */
-  --input: #d6d9de;
+  --input: #dcdfe4;
   --field: #ffffff;
-  --field-hover: #fafafa;
-  --ring: #5b5fd6;
+  --field-hover: #fafbfc;
+  --ring: #2563eb;
   --radius: 0.5rem;
+  /* Height of default buttons, inputs and selects. Dashboard pages raise it to 40px (`html.ui-comfortable`);
+     the designer keeps 36px so its panels stay dense. */
+  --control-h: 2.25rem;
 
   font-family: var(--font-sans);
   color: var(--foreground);
@@ -125,16 +159,19 @@
   --page: #050506;
   --card: #0a0a0b;
   --card-foreground: #e8e9eb;
+  --card-shadow: none;
   --popover: #141518;
   --popover-foreground: #e8e9eb;
   --tooltip: #222328;
   --tooltip-foreground: #e8e9eb;
-  --primary: #5e6ad2;
+  --primary: #2563eb;
+  --primary-hover: #3b82f6;
   --primary-foreground: #ffffff;
   --secondary: #18191c;
   --secondary-foreground: #e8e9eb;
   --muted: #141518;
   --muted-foreground: #8a8f98;
+  --placeholder: #6b7079;
   --accent: #1c1d21;
   --accent-foreground: #e8e9eb;
   --destructive: #ef4444;
@@ -149,7 +186,49 @@
   --input: rgba(255, 255, 255, 0.12);
   --field: #0a0a0b;
   --field-hover: #111113;
-  --ring: #7c85e8;
+  --ring: #3b82f6;
+}
+
+html.ui-comfortable {
+  --control-h: 2.5rem;
+}
+
+/* Widgets on a screen keep 36px controls wherever they render (thumbnails on dashboard pages included). */
+.hmi-theme {
+  --control-h: 2.25rem;
+}
+
+/* Projects management page tokens: aliases of the app tokens (one palette for the whole app),
+   plus the status tints only the projects list uses. */
+.projects-ui {
+  --pj-bg: var(--page);
+  --pj-surface: var(--card);
+  --pj-border: var(--border);
+  --pj-divider: color-mix(in srgb, var(--border) 70%, transparent);
+  --pj-fg: var(--foreground);
+  --pj-fg-2: color-mix(in srgb, var(--foreground) 75%, var(--muted-foreground));
+  --pj-muted: var(--muted-foreground);
+  --pj-placeholder: var(--placeholder);
+  --pj-hover: var(--accent);
+  --pj-row-hover: color-mix(in srgb, var(--accent) 50%, transparent);
+  --pj-accent: var(--primary);
+  --pj-accent-hover: color-mix(in srgb, var(--primary) 88%, black);
+  --pj-accent-soft: color-mix(in srgb, var(--primary) 10%, transparent);
+  --pj-ok: #16a34a;
+  --pj-ok-bg: #ecfbef;
+  --pj-paused: #7c3aed;
+  --pj-paused-bg: #f3eeff;
+  --pj-draft: #4b5563;
+  --pj-draft-bg: #f3f4f6;
+}
+
+.dark .projects-ui {
+  --pj-ok: #4ade80;
+  --pj-ok-bg: rgb(22 163 74 / 0.16);
+  --pj-paused: #a78bfa;
+  --pj-paused-bg: rgb(124 58 237 / 0.2);
+  --pj-draft: #d1d5db;
+  --pj-draft-bg: rgb(255 255 255 / 0.08);
 }
 
 /*

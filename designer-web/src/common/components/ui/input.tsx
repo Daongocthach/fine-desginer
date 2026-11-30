@@ -47,8 +47,8 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         aria-describedby={joinIds(ariaDescribedBy, hintId, errorId)}
         className={cn(
           fieldSurfaceClassName,
-          'flex h-9 w-full min-w-0 px-3 py-1.5 text-sm outline-none',
-          'placeholder:text-muted-foreground/70 selection:bg-primary/20',
+          'flex h-(--control-h) w-full min-w-0 px-3 py-1.5 text-sm outline-none',
+          'placeholder:text-placeholder selection:bg-primary/20',
           'file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground',
           'focus-visible:border-primary focus-visible:bg-field',
           'aria-invalid:border-destructive/70 aria-invalid:focus-visible:border-destructive',

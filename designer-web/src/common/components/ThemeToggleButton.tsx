@@ -1,6 +1,7 @@
 import { Moon, Sun } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button, type ButtonProps } from '@/common/components/ui/button'
+import { cn } from '@/utils/cn'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 
@@ -23,11 +24,26 @@ export function ThemeToggleButton({
 
   return (
     <SimpleTooltip content={label}>
-      <Button type="button" variant="ghost" size={size} onClick={toggleTheme} aria-label={label} className={className}>
+      <Button
+        type="button"
+        variant="ghost"
+        size={size}
+        onClick={toggleTheme}
+        aria-label={label}
+        className={cn('text-foreground/80 hover:bg-primary/10 hover:text-primary', className)}
+      >
         {isDark ? (
-          <Sun size={iconSize} strokeWidth={iconStrokeWidth} />
+          <Sun
+            size={iconSize}
+            strokeWidth={iconStrokeWidth}
+            className="transition-transform duration-300 hover:rotate-45"
+          />
         ) : (
-          <Moon size={iconSize} strokeWidth={iconStrokeWidth} />
+          <Moon
+            size={iconSize}
+            strokeWidth={iconStrokeWidth}
+            className="transition-transform duration-300 hover:-rotate-12"
+          />
         )}
       </Button>
     </SimpleTooltip>
