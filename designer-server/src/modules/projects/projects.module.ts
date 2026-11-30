@@ -3,6 +3,7 @@ import { DatasourcesModule } from '../datasources/datasources.module';
 import { DesignerAgentModule } from '../designer-agent/designer-agent.module';
 import { HmiModule } from '../hmi/hmi.module';
 import { StartupScriptsModule } from '../startup-scripts/startup-scripts.module';
+import { ProjectArchiveService } from './project-archive.service';
 import { ProjectCodeController } from './project-code.controller';
 import { ProjectCodeService } from './project-code.service';
 import { ProjectImagesService } from './project-images.service';
@@ -33,6 +34,7 @@ import { RuntimePortService } from './runtime-port.service';
   ],
   providers: [
     ProjectsService,
+    ProjectArchiveService,
     ProjectImagesService,
     ProjectCodeService,
     ProjectStartupService,

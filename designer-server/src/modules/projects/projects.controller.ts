@@ -31,6 +31,7 @@ import {
   ProjectRuntimePortResponseDto,
   UpdateProjectRuntimePortDto,
 } from './dto/update-runtime-port.dto';
+import { ProjectArchiveService } from './project-archive.service';
 import { ProjectsService } from './projects.service';
 import { RuntimePortService } from './runtime-port.service';
 import { PublishProjectDto } from '../hmi/dto/hmi.dto';
@@ -44,6 +45,7 @@ export class ProjectsController {
     private readonly service: ProjectsService,
     private readonly releases: ReleasesService,
     private readonly runtimePorts: RuntimePortService,
+    private readonly archives: ProjectArchiveService,
   ) {}
   @Get() findAll(@CurrentUser() user: AuthUser) {
     return this.service.findAll(user);
@@ -151,6 +153,27 @@ export class ProjectsController {
     @UploadedFile() image: Express.Multer.File | undefined,
   ) {
     return this.service.uploadFavicon(id, image);
+  }
+  /** Files the project under the Archive tab of the list; it keeps running and publishing as before. */
+  @Post(':id/archive')
+  @HttpCode(200)
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  async archive(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.archives.archive(id, user);
+    return this.service.findOne(id, user);
+  }
+  @Post(':id/restore')
+  @HttpCode(200)
+  @ProjectAccess(ProjectPermission.ADMIN, 'project')
+  async restore(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.archives.restore(id, user);
+    return this.service.findOne(id, user);
   }
   @Delete(':id') @ProjectAccess(ProjectPermission.ADMIN, 'project') remove(
     @Param('id', ParseUUIDPipe) id: string,

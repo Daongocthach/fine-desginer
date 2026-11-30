@@ -1,5 +1,6 @@
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { ReleasesService } from '../hmi/releases.service';
+import { ProjectArchiveService } from './project-archive.service';
 import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
 import { RuntimePortService } from './runtime-port.service';
@@ -38,6 +39,7 @@ describe('ProjectsController - Runtime port & Publish', () => {
       service as unknown as ProjectsService,
       releases as unknown as ReleasesService,
       runtimePorts as unknown as RuntimePortService,
+      {} as unknown as ProjectArchiveService,
     );
   });
 
