@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Outlet } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { AuthStatusScreen } from './AuthStatusScreen'
 import { selectIsAuthenticated, useAuthStore } from '@/providers/auth/authStore'
 import { useRedirectAfterAuth } from '../hooks/useRedirectAfterAuth'
 
@@ -19,13 +20,6 @@ export function GuestRoute() {
     if (isAuthenticated) redirectAfterAuth()
   }, [isAuthenticated, redirectAfterAuth])
 
-  if (isRestoring || isAuthenticated)
-    return (
-      <main className="auth-page">
-        <p className="auth-status" role="status">
-          {t('auth.checkingSession')}
-        </p>
-      </main>
-    )
+  if (isRestoring || isAuthenticated) return <AuthStatusScreen message={t('auth.checkingSession')} />
   return <Outlet />
 }

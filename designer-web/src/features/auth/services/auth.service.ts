@@ -1,6 +1,13 @@
 import { api } from '@/services/api'
 import type { User } from '@/types/user.types'
-import type { AuthResponse, ChangePasswordPayload, LoginPayload, RegisterPayload, UpdateProfilePayload } from '../types'
+import type {
+  AuthResponse,
+  ChangePasswordPayload,
+  DeleteAccountPayload,
+  LoginPayload,
+  RegisterPayload,
+  UpdateProfilePayload,
+} from '../types'
 
 export function login(payload: LoginPayload) {
   return api.post<AuthResponse>('/auth/login', payload)
@@ -21,6 +28,11 @@ export function updateProfile(payload: UpdateProfilePayload) {
 
 export function changePassword(payload: ChangePasswordPayload) {
   return api.patch<null>('/auth/password', payload)
+}
+
+/** Deletes the signed-in account (password confirmed). The server also clears the refresh cookie. */
+export function deleteAccount(payload: DeleteAccountPayload) {
+  return api.post<null>('/auth/delete-account', payload)
 }
 
 /** Sign-in options of the server (self-registration on or off). */

@@ -1,58 +1,68 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FineLogo } from '@/common/components/FineLogo'
-import { LanguageSwitcher } from '@/common/components/LanguageSwitcher'
-import { ThemeToggleButton } from '@/common/components/ThemeToggleButton'
-import '@/styles/login.css'
+import { HeaderControls } from '@/common/components/HeaderControls'
+import { APP_VERSION } from '@/constants/app.constants'
+import { useComfortableControls } from '@/hooks/useComfortableControls'
 
 interface AuthLayoutProps {
-  /** Text in the divider above the form, e.g. "Sign in to your account". */
-  heading: string
+  /** Card title, e.g. "Sign in". */
+  title: string
+  /** Muted line under the title. */
+  subtitle?: string
   children: ReactNode
+  /** Content below the card (health panel, etc.). */
+  below?: ReactNode
 }
 
-/** Shell of the sign-in and registration pages. */
-export function AuthLayout({ heading, children }: AuthLayoutProps) {
+/** Engineering grid behind the card: fine 16px lines, a stronger 80px major grid, fading out towards the edges. */
+const GRID_BACKGROUND: CSSProperties = {
+  backgroundImage: [
+    'radial-gradient(ellipse at 50% 42%, transparent 0%, var(--page) 72%)',
+    'linear-gradient(color-mix(in srgb, var(--border) 70%, transparent) 1px, transparent 1px)',
+    'linear-gradient(90deg, color-mix(in srgb, var(--border) 70%, transparent) 1px, transparent 1px)',
+    'linear-gradient(color-mix(in srgb, var(--border) 35%, transparent) 1px, transparent 1px)',
+    'linear-gradient(90deg, color-mix(in srgb, var(--border) 35%, transparent) 1px, transparent 1px)',
+  ].join(', '),
+  backgroundSize: '100% 100%, 80px 80px, 80px 80px, 16px 16px, 16px 16px',
+  backgroundPosition: 'center',
+}
+
+/** Shell of the sign-in and registration pages (Stitch "Đăng nhập - Fine Designer"). */
+export function AuthLayout({ title, subtitle, children, below }: AuthLayoutProps) {
   const { t } = useTranslation()
+  useComfortableControls()
 
   return (
-    <div className="login-screen">
-      <div className="absolute top-[max(1rem,calc(0.75rem+env(safe-area-inset-top,0px)))] right-4 sm:top-5 sm:right-6 flex items-center gap-2 z-10">
-        <LanguageSwitcher className="h-9 px-2.5 rounded-md" />
-        <ThemeToggleButton
-          iconSize={18}
-          iconStrokeWidth={1.75}
-          className="h-9 w-9 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/80"
-        />
+    <div
+      className="relative flex min-h-dvh w-full flex-col items-center justify-center bg-page px-4 py-10 text-foreground"
+      style={GRID_BACKGROUND}
+    >
+      <div className="absolute right-4 top-[max(1rem,env(safe-area-inset-top,0px))] z-10 flex items-center gap-2 sm:right-6 sm:top-5">
+        <HeaderControls />
       </div>
 
-      <main className="login-main-wrapper">
-        <section className="login-container-card">
-          <header className="login-brand-header">
-            <FineLogo size={50} />
-            <div className="brand-text-col">
-              <div className="brand-title">
-                <span className="brand-word-fine">Fine</span>
-                <span className="brand-word-designer">Design</span>
-              </div>
-              <div className="brand-tagline">
-                <span>{t('auth.tagline.design')}</span>
-                <span className="dot" aria-hidden="true">
-                  •
-                </span>
-                <span>{t('auth.tagline.configure')}</span>
-                <span className="dot" aria-hidden="true">
-                  •
-                </span>
-                <span>{t('auth.tagline.visualize')}</span>
-              </div>
-            </div>
+      <main className="w-full max-w-[400px]">
+        <section className="rounded-xl border border-border bg-card p-8 text-card-foreground shadow-[0_1px_2px_rgb(28_25_23/0.04)]">
+          <header className="flex items-center gap-3">
+            <FineLogo size={48} />
+            <span className="text-2xl font-semibold tracking-tight">FineDesign</span>
           </header>
-          <div className="login-divider">
-            <span>{heading}</span>
+          <div className="mb-6 mt-5">
+            <h1 className="text-xl font-semibold leading-snug tracking-tight">{title}</h1>
+            {subtitle && <p className="mt-1 text-pj-body text-muted-foreground">{subtitle}</p>}
           </div>
           {children}
         </section>
+
+        {below}
+
+        <footer className="mt-4 space-y-1 text-center text-xs leading-relaxed text-muted-foreground select-none">
+          <p>
+            {t('auth.forgotPassword')} <span className="font-medium text-primary">{t('auth.contactAdmin')}</span>
+          </p>
+          <p>FineDesign v{APP_VERSION}</p>
+        </footer>
       </main>
     </div>
   )

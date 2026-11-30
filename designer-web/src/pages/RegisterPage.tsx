@@ -5,7 +5,7 @@ import { AuthLayout } from '@/layouts/AuthLayout'
 export default function RegisterPage() {
   const { t } = useTranslation()
   return (
-    <AuthLayout heading={t('auth.signUpTitle')}>
+    <AuthLayout title={t('auth.signUpTitle')} subtitle={t('auth.signUpSubtitle')}>
       <RegisterForm />
     </AuthLayout>
   )

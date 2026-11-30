@@ -1,57 +1,52 @@
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { SuccessNotice } from '@/common/components/feedback'
 import { FormErrorAlert, useFieldError } from '@/common/components/form'
 import { Button } from '@/common/components/ui/button'
-import { Input } from '@/common/components/ui/input'
 import { getErrorMessage } from '@/services/api'
-import { cn } from '@/utils/cn'
 import { useChangePassword } from '../hooks/useChangePassword'
 import { changePasswordSchema, PASSWORD_MAX_LENGTH, type ChangePasswordFormValues } from '../schemas'
 import { toChangePasswordPayload } from '../utils/auth.mapper'
+import { PasswordField } from './PasswordField'
+import { PasswordStrength } from './PasswordStrength'
 
 const EMPTY_VALUES: ChangePasswordFormValues = { currentPassword: '', newPassword: '', confirmPassword: '' }
 
-export function ChangePasswordForm({ className }: { className?: string }) {
+interface ChangePasswordFormProps {
+  onCancel: () => void
+  onSuccess: () => void
+}
+
+/** Body and footer of the change-password dialog. */
+export function ChangePasswordForm({ onCancel, onSuccess }: ChangePasswordFormProps) {
   const { t } = useTranslation()
   const fieldError = useFieldError()
   const changePassword = useChangePassword()
-  const [saved, setSaved] = useState(false)
   const {
     register,
     handleSubmit,
-    reset,
+    control,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<ChangePasswordFormValues>({
     resolver: zodResolver(changePasswordSchema),
     defaultValues: EMPTY_VALUES,
   })
+  const newPassword = useWatch({ control, name: 'newPassword' })
 
   const onSubmit = handleSubmit(async (values) => {
-    setSaved(false)
     try {
       await changePassword.mutateAsync(toChangePasswordPayload(values))
-      reset(EMPTY_VALUES)
-      setSaved(true)
+      onSuccess()
     } catch (error) {
       setError('root.server', { message: getErrorMessage(error, t('profile.passwordError')) })
     }
   })
 
-  const passwordField = (
-    name: keyof ChangePasswordFormValues,
-    label: string,
-    autoComplete: 'current-password' | 'new-password',
-    hint?: string,
-  ) => (
-    <Input
+  const field = (name: keyof ChangePasswordFormValues, label: string, autoComplete: string) => (
+    <PasswordField
       label={label}
-      hint={hint}
       required
-      type="password"
       maxLength={PASSWORD_MAX_LENGTH}
       autoComplete={autoComplete}
       error={fieldError(errors[name])}
@@ -60,15 +55,25 @@ export function ChangePasswordForm({ className }: { className?: string }) {
   )
 
   return (
-    <form onSubmit={(event) => void onSubmit(event)} className={cn('max-w-md space-y-5', className)} noValidate>
-      {saved && <SuccessNotice message={t('profile.passwordSuccess')} />}
-      <FormErrorAlert message={errors.root?.server?.message} />
-      {passwordField('currentPassword', t('profile.currentPassword'), 'current-password')}
-      {passwordField('newPassword', t('profile.newPassword'), 'new-password', t('profile.passwordMinLength'))}
-      {passwordField('confirmPassword', t('profile.confirmPassword'), 'new-password')}
-      <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? t('profile.saving') : t('profile.submitChangePassword')}
-      </Button>
+    <form onSubmit={(event) => void onSubmit(event)} noValidate>
+      <div className="space-y-4 p-5">
+        <FormErrorAlert message={errors.root?.server?.message} />
+        {field('currentPassword', t('profile.currentPassword'), 'current-password')}
+        <div className="space-y-2">
+          {field('newPassword', t('profile.newPassword'), 'new-password')}
+          <PasswordStrength password={newPassword} />
+          <p className="text-xs text-muted-foreground">{t('profile.passwordMinLength')}</p>
+        </div>
+        {field('confirmPassword', t('profile.confirmPassword'), 'new-password')}
+      </div>
+      <div className="flex items-center justify-end gap-3 border-t border-border bg-muted/40 px-5 py-4">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          {t('common.cancel')}
+        </Button>
+        <Button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? t('profile.saving') : t('profile.submitChangePassword')}
+        </Button>
+      </div>
     </form>
   )
 }

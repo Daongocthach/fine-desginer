@@ -2,7 +2,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Lock, User } from 'lucide-react'
+import { CircleAlert } from 'lucide-react'
 import { useFieldError } from '@/common/components/form'
 import { ROUTES } from '@/constants/routes'
 import { getErrorMessage } from '@/services/api'
@@ -16,8 +16,9 @@ import {
   type RegisterFormValues,
 } from '../schemas'
 import { toRegisterPayload } from '../utils/auth.mapper'
+import { Alert, AlertDescription } from '@/common/components/ui/alert'
+import { AuthSubmitButton } from './AuthSubmitButton'
 import { AuthTextField } from './AuthTextField'
-import { Button } from '@/common/components/ui/button'
 
 export function RegisterForm() {
   const { t } = useTranslation()
@@ -44,72 +45,72 @@ export function RegisterForm() {
   })
 
   return (
-    <form className="login-form" onSubmit={(event) => void onSubmit(event)} noValidate>
-      <AuthTextField
-        id="register-displayName"
-        label={t('auth.fullName')}
-        icon={User}
-        placeholder={t('auth.enterFullName')}
-        autoComplete="name"
-        maxLength={DISPLAY_NAME_MAX_LENGTH}
-        aria-required="true"
-        error={fieldError(errors.displayName)}
-        {...register('displayName')}
-      />
-      <AuthTextField
-        id="register-username"
-        label={t('auth.username')}
-        icon={User}
-        placeholder={t('auth.enterUsername')}
-        autoComplete="username"
-        maxLength={USERNAME_MAX_LENGTH}
-        aria-required="true"
-        error={fieldError(errors.username)}
-        {...register('username')}
-      />
-      <AuthTextField
-        id="register-password"
-        label={t('auth.password')}
-        icon={Lock}
-        type="password"
-        revealable
-        placeholder={t('auth.enterPassword')}
-        autoComplete="new-password"
-        maxLength={PASSWORD_MAX_LENGTH}
-        aria-required="true"
-        error={fieldError(errors.password)}
-        {...register('password')}
-      />
-      <AuthTextField
-        id="register-confirm-password"
-        label={t('auth.confirmPassword')}
-        icon={Lock}
-        type="password"
-        revealable
-        placeholder={t('auth.enterConfirmPassword')}
-        autoComplete="new-password"
-        maxLength={PASSWORD_MAX_LENGTH}
-        aria-required="true"
-        error={fieldError(errors.confirmPassword)}
-        {...register('confirmPassword')}
-      />
+    <form onSubmit={(event) => void onSubmit(event)} noValidate>
+      <fieldset disabled={isSubmitting} className="space-y-4">
+        {errors.root?.server?.message && (
+          <Alert variant="destructive" className="text-pj-body">
+            <CircleAlert aria-hidden="true" />
+            <AlertDescription>{errors.root.server.message}</AlertDescription>
+          </Alert>
+        )}
+        <AuthTextField
+          id="register-displayName"
+          label={t('auth.fullName')}
+          placeholder={t('auth.enterFullName')}
+          autoComplete="name"
+          maxLength={DISPLAY_NAME_MAX_LENGTH}
+          aria-required="true"
+          error={fieldError(errors.displayName)}
+          {...register('displayName')}
+        />
+        <AuthTextField
+          id="register-username"
+          label={t('auth.username')}
+          placeholder={t('auth.enterUsername')}
+          autoComplete="username"
+          maxLength={USERNAME_MAX_LENGTH}
+          aria-required="true"
+          error={fieldError(errors.username)}
+          {...register('username')}
+        />
+        <AuthTextField
+          id="register-password"
+          label={t('auth.password')}
+          type="password"
+          revealable
+          placeholder={t('auth.enterPassword')}
+          autoComplete="new-password"
+          maxLength={PASSWORD_MAX_LENGTH}
+          aria-required="true"
+          error={fieldError(errors.password)}
+          {...register('password')}
+        />
+        <AuthTextField
+          id="register-confirm-password"
+          label={t('auth.confirmPassword')}
+          type="password"
+          revealable
+          placeholder={t('auth.enterConfirmPassword')}
+          autoComplete="new-password"
+          maxLength={PASSWORD_MAX_LENGTH}
+          aria-required="true"
+          error={fieldError(errors.confirmPassword)}
+          {...register('confirmPassword')}
+        />
 
-      {errors.root?.server?.message && (
-        <p className="login-error-alert" role="alert">
-          {errors.root.server.message}
-        </p>
-      )}
+        <AuthSubmitButton
+          pending={isSubmitting}
+          label={t('auth.createAccount')}
+          pendingLabel={t('auth.creatingAccount')}
+        />
+      </fieldset>
 
-      <Button className="login-submit-btn" disabled={isSubmitting} type="submit">
-        {isSubmitting ? t('auth.creatingAccount') : t('auth.createAccount')}
-      </Button>
-
-      <div className="login-card-footer">
-        <span>{t('auth.hasAccount')}</span>
-        <Link to={ROUTES.login} className="login-create-link">
+      <p className="mt-5 text-center text-pj-body text-muted-foreground">
+        {t('auth.hasAccount')}{' '}
+        <Link to={ROUTES.login} className="font-medium text-primary hover:underline">
           {t('auth.signIn')}
         </Link>
-      </div>
+      </p>
     </form>
   )
 }

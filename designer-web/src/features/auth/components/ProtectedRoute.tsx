@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { AuthStatusScreen } from './AuthStatusScreen'
 import { ROUTES } from '@/constants/routes'
 import { selectIsAuthenticated, selectIsAuthLoading, useAuthStore } from '@/providers/auth/authStore'
 
@@ -10,14 +11,7 @@ export function ProtectedRoute() {
   const isLoading = useAuthStore(selectIsAuthLoading)
   const location = useLocation()
 
-  if (isLoading)
-    return (
-      <main className="auth-page">
-        <p className="auth-status" role="status">
-          {t('auth.checkingSession')}
-        </p>
-      </main>
-    )
+  if (isLoading) return <AuthStatusScreen message={t('auth.checkingSession')} />
   if (!isAuthenticated) return <Navigate to={ROUTES.login} replace state={{ from: location.pathname }} />
   return <Outlet />
 }

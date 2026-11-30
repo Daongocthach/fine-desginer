@@ -1,4 +1,5 @@
 export { useChangePassword } from './useChangePassword'
+export { useDeleteAccount } from './useDeleteAccount'
 export { useLogin } from './useLogin'
 export { useLogout } from './useLogout'
 export { useAnyPermission, usePermission } from './usePermission'

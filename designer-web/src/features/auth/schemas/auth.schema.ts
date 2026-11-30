@@ -11,6 +11,7 @@ export const PASSWORD_MAX_LENGTH = 72
 export const loginSchema = z.object({
   username: requiredText(USERNAME_MAX_LENGTH),
   password: secretText(PASSWORD_MAX_LENGTH),
+  remember: z.boolean().optional(),
 })
 
 export type LoginFormValues = z.input<typeof loginSchema>

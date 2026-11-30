@@ -6,9 +6,8 @@ import { AuthLayout } from '@/layouts/AuthLayout'
 export default function LoginPage() {
   const { t } = useTranslation()
   return (
-    <AuthLayout heading={t('auth.signInTitle')}>
+    <AuthLayout title={t('auth.signInTitle')} subtitle={t('auth.signInSubtitle')} below={<LoginHealthPanel />}>
       <LoginForm />
-      <LoginHealthPanel />
     </AuthLayout>
   )
 }
