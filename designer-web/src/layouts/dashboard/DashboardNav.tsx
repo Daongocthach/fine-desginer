@@ -1,9 +1,25 @@
+import type { ComponentType } from 'react'
 import { NavLink, useMatch } from 'react-router-dom'
+import { CircleUserRound, LogOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Separator } from '@/common/components/ui/separator'
+import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
+import { ROUTES } from '@/constants/routes'
 import { cn } from '@/utils/cn'
 import { useDashboardNavSections, type DashboardNavItem } from './useDashboardNavSections'
+
+const ICON_SIZE = 18
+
+/** One sidebar row (Stitch "Fine Designer": 34px tall, 13px medium text, blue tint when active). */
+function navItemClassName(collapsed: boolean, active = false) {
+  return cn(
+    'flex h-[34px] w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-pj-body font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    collapsed && 'md:justify-center md:px-0',
+    active
+      ? 'bg-primary/10 text-primary'
+      : 'text-foreground/70 hover:bg-accent hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground',
+  )
+}
 
 interface NavItemProps {
   item: DashboardNavItem
@@ -17,44 +33,73 @@ function NavItem({ item: { to, icon: Icon, label }, collapsed, onNavigate }: Nav
   const isActive = Boolean(useMatch({ path: to, end: false }))
   return (
     <SimpleTooltip content={collapsed ? label : undefined} side="right">
-      <NavLink
-        to={to}
-        onClick={onNavigate}
-        className={cn(
-          'flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          collapsed && 'md:justify-center md:px-0',
-          isActive
-            ? 'bg-accent text-foreground [&>svg]:text-foreground'
-            : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-        )}
-      >
-        <Icon size={16} className="shrink-0" />
+      <NavLink to={to} onClick={onNavigate} className={navItemClassName(collapsed, isActive)}>
+        <Icon size={ICON_SIZE} className="shrink-0" />
         <span className={cn('truncate', collapsed && 'md:sr-only')}>{label}</span>
       </NavLink>
     </SimpleTooltip>
   )
 }
 
-/** Sidebar navigation; `collapsed` turns it into an icon rail on desktop. */
-export function DashboardNav({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate: () => void }) {
+interface NavButtonProps {
+  icon: ComponentType<{ size?: number; className?: string }>
+  label: string
+  collapsed: boolean
+  onClick: () => void
+}
+
+function NavButton({ icon: Icon, label, collapsed, onClick }: NavButtonProps) {
+  return (
+    <SimpleTooltip content={collapsed ? label : undefined} side="right">
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={onClick}
+        className={cn(navItemClassName(collapsed), 'justify-start [&_svg]:size-auto', collapsed && 'md:justify-center')}
+      >
+        <Icon size={ICON_SIZE} className="shrink-0" />
+        <span className={cn('truncate', collapsed && 'md:sr-only')}>{label}</span>
+      </Button>
+    </SimpleTooltip>
+  )
+}
+
+interface DashboardNavProps {
+  collapsed?: boolean
+  onNavigate: () => void
+  onLogout: () => void
+}
+
+/**
+ * Sidebar navigation: one flat list (pages the user may open, then Account and Settings; Sign out pinned to the bottom).
+ * `collapsed` turns it into an icon rail on desktop.
+ */
+export function DashboardNav({ collapsed = false, onNavigate, onLogout }: DashboardNavProps) {
   const { t } = useTranslation()
-  const sections = useDashboardNavSections()
+  const items = useDashboardNavSections().flatMap((section) => section.items)
+  const pages = items.filter((item) => item.to !== ROUTES.settings)
+  const settings = items.find((item) => item.to === ROUTES.settings)
+  const account: DashboardNavItem = { to: ROUTES.profile, icon: CircleUserRound, label: t('nav.account') }
 
   return (
-    <nav className={cn('flex-1 space-y-4 px-2 py-3', collapsed && 'md:space-y-2')} aria-label={t('nav.main')}>
-      {sections.map((section, index) => (
-        <div key={section.title}>
-          <div className={cn('mb-1 px-2.5 text-2xs font-medium text-muted-foreground', collapsed && 'md:sr-only')}>
-            {section.title}
-          </div>
-          {collapsed && index > 0 && <Separator className="mx-2 mb-2 hidden w-auto md:block" aria-hidden="true" />}
-          <div className="space-y-0.5">
-            {section.items.map((item) => (
-              <NavItem key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />
-            ))}
-          </div>
-        </div>
+    <nav className="flex flex-1 flex-col gap-1" aria-label={t('nav.main')}>
+      {pages.map((item) => (
+        <NavItem key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />
       ))}
+      <NavItem item={account} collapsed={collapsed} onNavigate={onNavigate} />
+      {settings && <NavItem item={settings} collapsed={collapsed} onNavigate={onNavigate} />}
+      {/* Sign out sits at the very bottom of the sidebar, just above the version info */}
+      <div className="mt-auto pt-2">
+        <NavButton
+          icon={LogOut}
+          label={t('common.logout')}
+          collapsed={collapsed}
+          onClick={() => {
+            onNavigate()
+            onLogout()
+          }}
+        />
+      </div>
     </nav>
   )
 }
