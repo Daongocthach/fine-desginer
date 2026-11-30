@@ -7,6 +7,7 @@ import {
 } from '@/features/screens/utils/screen-theme.utils'
 import { useProject } from '@/features/projects/hooks'
 import { remapTagIds, type PopupTagMap } from '@/features/widgets/utils/popup-params.utils'
+import { projectThemeVars } from '@/features/widgets/utils/hmi-theme.utils'
 import { X } from 'lucide-react'
 import { useMemo } from 'react'
 import { Button } from '@/common/components/ui/button'
@@ -109,7 +110,11 @@ function PopupScreenLayer({
       : source
   }, [defaultLocale, glossary, locale, popupScreenId, tagMap, translations, widgetsByScreen, widgetsQuery.data])
   const popupHandlers = useMemo(
-    () => remapTagIds((handlers ?? []).filter((handler) => handler.screenId === popupScreenId), tagMap),
+    () =>
+      remapTagIds(
+        (handlers ?? []).filter((handler) => handler.screenId === popupScreenId),
+        tagMap,
+      ),
     [handlers, popupScreenId, tagMap],
   )
   const error = screenQuery.error ?? widgetsQuery.error
@@ -126,7 +131,11 @@ function PopupScreenLayer({
         onClick={active && popup?.closeOnBackdrop !== false ? onClose : undefined}
         data-popup-backdrop={popupScreenId}
         className="absolute inset-0"
-        style={{ zIndex, pointerEvents: active ? 'auto' : 'none', background: popup?.backdropColor ?? 'rgba(15, 23, 42, 0.55)' }}
+        style={{
+          zIndex,
+          pointerEvents: active ? 'auto' : 'none',
+          background: popup?.backdropColor ?? 'rgba(15, 23, 42, 0.55)',
+        }}
       />
       <DialogPrimitive.Content
         className="absolute w-auto border-0 bg-transparent p-0 outline-none"
@@ -137,7 +146,9 @@ function PopupScreenLayer({
           transform: atPoint ? undefined : 'translate(-50%, -50%)',
           pointerEvents: active ? 'auto' : 'none',
         }}
-        onEscapeKeyDown={(event) => { if (!active) event.preventDefault() }}
+        onEscapeKeyDown={(event) => {
+          if (!active) event.preventDefault()
+        }}
         onInteractOutside={(event) => event.preventDefault()}
       >
         <DialogTitle className="sr-only">{popup?.title ?? screen?.name ?? t('runtime.popup.description')}</DialogTitle>
@@ -158,6 +169,7 @@ function PopupScreenLayer({
             data-hmi-theme={screenThemeOf(screen.config, screenDefaults)}
             className="relative shrink-0 overflow-hidden"
             style={{
+              ...projectThemeVars(screenDefaults?.hmiTheme, screenThemeOf(screen.config, screenDefaults)),
               width: screen.width,
               height: screen.height,
               backgroundColor: screenBackground(screen, screenDefaults),

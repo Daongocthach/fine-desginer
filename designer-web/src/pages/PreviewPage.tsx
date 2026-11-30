@@ -16,6 +16,7 @@ import { useProject, useProjectGlossary, useProjectLanguages, useProjectTranslat
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
 import { applyGlossaryToWidgets, localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
 import { RuntimeActionsProvider } from '@/features/runtime/components/RuntimeActionsProvider'
+import { ProjectDesignProvider } from '@/features/widgets/components/ProjectDesignProvider'
 import { useRuntimeDataTableSource } from '@/features/runtime/hooks/useRuntimeData'
 import { RuntimeLiveStatus } from '@/features/runtime/components/RuntimeLiveStatus'
 import { ScaledStage } from '@/features/runtime/components/ScaledStage'
@@ -144,9 +145,14 @@ export default function PreviewPage() {
         ...new Set([
           ...boundTagIds(liveWidgets, popupWidgets),
           ...handlerTagIds(activeHandlers),
-          ...popups.stack.flatMap((id) => handlerTagIds(remapTagIds(
-            (handlersQuery.data ?? []).filter((handler) => handler.screenId === id), popups.tagMaps[id],
-          ))),
+          ...popups.stack.flatMap((id) =>
+            handlerTagIds(
+              remapTagIds(
+                (handlersQuery.data ?? []).filter((handler) => handler.screenId === id),
+                popups.tagMaps[id],
+              ),
+            ),
+          ),
           ...embedded.tagIds,
         ]),
       ]
@@ -256,126 +262,128 @@ export default function PreviewPage() {
     )
 
   return (
-    <TagListTableContext.Provider value={PREVIEW_TAG_LIST_DATA}>
-      <DataTableSourceContext.Provider value={dataTableSource}>
-        <HttpTableSourceContext.Provider value={PREVIEW_HTTP_TABLE_SOURCE}>
-        <MonitoringSourceContext.Provider value={PREVIEW_MONITORING_SOURCE}>
-          <WidgetWriteGuardProvider>
-            <VariableWriterContext.Provider value={writeVariable}>
-              <WidgetViewerContext.Provider value={viewerContextValue}>
-                <WidgetSampleModeContext.Provider value={isDemo}>
-                  <RuntimeActionsProvider
-                    projectId={screen.projectId}
-                    stale={stale}
-                    languages={languages}
-                    onSetLanguage={changeLocale}
-                  >
-                    <ScriptRuntime
-                      resolveText={resolveScriptText}
-                      projectId={screen.projectId}
-                      screen={{ id: screen.id, name: screen.name }}
-                      handlers={activeHandlers}
-                      writers={scopedScriptWriters}
-                      values={tagValues}
-                      onNavigate={navigateToScreen}
-                      onOpenPopup={popups.open}
-                      onClosePopup={popups.close}
-                      onWriteTag={writeTag}
-                      callApi={callApi}
-                      showErrors={!consoleOpen}
-                      onScreenHost={setScreenHost}
-                    >
-                      <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
-                        <RuntimeLiveStatus
-                          showBadge={false}
+    <ProjectDesignProvider project={screenDefaults}>
+      <TagListTableContext.Provider value={PREVIEW_TAG_LIST_DATA}>
+        <DataTableSourceContext.Provider value={dataTableSource}>
+          <HttpTableSourceContext.Provider value={PREVIEW_HTTP_TABLE_SOURCE}>
+            <MonitoringSourceContext.Provider value={PREVIEW_MONITORING_SOURCE}>
+              <WidgetWriteGuardProvider>
+                <VariableWriterContext.Provider value={writeVariable}>
+                  <WidgetViewerContext.Provider value={viewerContextValue}>
+                    <WidgetSampleModeContext.Provider value={isDemo}>
+                      <RuntimeActionsProvider
+                        projectId={screen.projectId}
+                        stale={stale}
+                        languages={languages}
+                        onSetLanguage={changeLocale}
+                      >
+                        <ScriptRuntime
+                          resolveText={resolveScriptText}
+                          projectId={screen.projectId}
+                          screen={{ id: screen.id, name: screen.name }}
+                          handlers={activeHandlers}
+                          writers={scopedScriptWriters}
                           values={tagValues}
-                          error={tagValuesQuery.error}
-                          partialErrors={tagValuesQuery.data?.errors ?? []}
-                          fetching={tagValuesQuery.isFetching}
-                          updatedAt={tagValuesQuery.dataUpdatedAt}
-                          onStaleChange={setStale}
-                        />
-                        {isDemo && (
-                          <div
-                            role="status"
-                            className="pointer-events-none fixed bottom-2 left-1/2 z-50 -translate-x-1/2 rounded-md border border-warning/40 bg-card/95 px-3 py-1 text-xs font-medium text-warning shadow"
-                          >
-                            {t('preview.sampleNotice', 'Đang hiển thị dữ liệu mẫu — không phải dữ liệu thực')}
-                          </div>
-                        )}
-                        <ScaledStage
-                          width={screen.width}
-                          height={screen.height}
-                          background={screenBackground(screen, screenDefaults)}
-                          theme={screenThemeOf(screen.config, screenDefaults)}
-                          mode={scaleMode}
+                          onNavigate={navigateToScreen}
+                          onOpenPopup={popups.open}
+                          onClosePopup={popups.close}
+                          onWriteTag={writeTag}
+                          callApi={callApi}
+                          showErrors={!consoleOpen}
+                          onScreenHost={setScreenHost}
                         >
-                          <RuntimeWidgetCanvas
-                            widgets={stageWidgets}
-                            screenId={screen.id}
-                            width={screen.width}
-                            height={screen.height}
-                            projectId={screen.projectId}
-                            locale={previewLocale}
-                            projectLanguages={languages}
-                            values={tagValues}
-
-                            onLocaleChange={changeLocale}
-                            onNavigate={navigateToScreen}
-                            onOpenPopup={popups.open}
-                            onClosePopup={popups.close}
-                            onWriteTag={writeTag}
-                            getScreenWidgets={embedded.getScreenWidgets}
-                            getScreenInfo={embedded.getScreenInfo}
-                          />
-                        {(
-                          <RuntimePopupDialog
-                            stack={popups.stack}
-                              handlers={handlersQuery.data}
-                            tagMaps={popups.tagMaps}
-                            projectId={screen.projectId}
-                            locale={previewLocale}
-                            languages={languages}
-                            translations={translations}
-                            glossary={glossary}
-                            values={tagValues}
-                            onLocaleChange={changeLocale}
-                            onNavigate={navigateToScreen}
-                            onOpenPopup={popups.open}
-                            onClose={popups.close}
-                            onWriteTag={writeTag}
-                          />
-                        )}
-                        </ScaledStage>
-                        <div className="fixed bottom-2 right-2 z-50 flex flex-col items-end gap-2">
-                          {consoleOpen && (
-                            <ScriptConsolePanel
-                              hosts={[screenHost]}
-                              className="h-64 w-[min(720px,calc(100vw-1rem))] rounded-xl border shadow-xl"
+                          <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
+                            <RuntimeLiveStatus
+                              showBadge={false}
+                              values={tagValues}
+                              error={tagValuesQuery.error}
+                              partialErrors={tagValuesQuery.data?.errors ?? []}
+                              fetching={tagValuesQuery.isFetching}
+                              updatedAt={tagValuesQuery.dataUpdatedAt}
+                              onStaleChange={setStale}
                             />
-                          )}
-                          <Toggle
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="gap-1.5 shadow"
-                            pressed={consoleOpen}
-                            onPressedChange={setConsoleOpen}
-                          >
-                            <Terminal size={14} aria-hidden="true" />
-                            {t('scripts.console.toggle')}
-                          </Toggle>
-                        </div>
-                      </main>
-                    </ScriptRuntime>
-                  </RuntimeActionsProvider>
-                </WidgetSampleModeContext.Provider>
-              </WidgetViewerContext.Provider>
-            </VariableWriterContext.Provider>
-          </WidgetWriteGuardProvider>
-        </MonitoringSourceContext.Provider>
-        </HttpTableSourceContext.Provider>
-      </DataTableSourceContext.Provider>
-    </TagListTableContext.Provider>
+                            {isDemo && (
+                              <div
+                                role="status"
+                                className="pointer-events-none fixed bottom-2 left-1/2 z-50 -translate-x-1/2 rounded-md border border-warning/40 bg-card/95 px-3 py-1 text-xs font-medium text-warning shadow"
+                              >
+                                {t('preview.sampleNotice', 'Đang hiển thị dữ liệu mẫu — không phải dữ liệu thực')}
+                              </div>
+                            )}
+                            <ScaledStage
+                              width={screen.width}
+                              height={screen.height}
+                              background={screenBackground(screen, screenDefaults)}
+                              theme={screenThemeOf(screen.config, screenDefaults)}
+                              mode={scaleMode}
+                            >
+                              <RuntimeWidgetCanvas
+                                widgets={stageWidgets}
+                                screenId={screen.id}
+                                width={screen.width}
+                                height={screen.height}
+                                projectId={screen.projectId}
+                                locale={previewLocale}
+                                projectLanguages={languages}
+                                values={tagValues}
+
+                                onLocaleChange={changeLocale}
+                                onNavigate={navigateToScreen}
+                                onOpenPopup={popups.open}
+                                onClosePopup={popups.close}
+                                onWriteTag={writeTag}
+                                getScreenWidgets={embedded.getScreenWidgets}
+                                getScreenInfo={embedded.getScreenInfo}
+                              />
+                              {
+                                <RuntimePopupDialog
+                                  stack={popups.stack}
+                                  handlers={handlersQuery.data}
+                                  tagMaps={popups.tagMaps}
+                                  projectId={screen.projectId}
+                                  locale={previewLocale}
+                                  languages={languages}
+                                  translations={translations}
+                                  glossary={glossary}
+                                  values={tagValues}
+                                  onLocaleChange={changeLocale}
+                                  onNavigate={navigateToScreen}
+                                  onOpenPopup={popups.open}
+                                  onClose={popups.close}
+                                  onWriteTag={writeTag}
+                                />
+                              }
+                            </ScaledStage>
+                            <div className="fixed bottom-2 right-2 z-50 flex flex-col items-end gap-2">
+                              {consoleOpen && (
+                                <ScriptConsolePanel
+                                  hosts={[screenHost]}
+                                  className="h-64 w-[min(720px,calc(100vw-1rem))] rounded-xl border shadow-xl"
+                                />
+                              )}
+                              <Toggle
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="gap-1.5 shadow"
+                                pressed={consoleOpen}
+                                onPressedChange={setConsoleOpen}
+                              >
+                                <Terminal size={14} aria-hidden="true" />
+                                {t('scripts.console.toggle')}
+                              </Toggle>
+                            </div>
+                          </main>
+                        </ScriptRuntime>
+                      </RuntimeActionsProvider>
+                    </WidgetSampleModeContext.Provider>
+                  </WidgetViewerContext.Provider>
+                </VariableWriterContext.Provider>
+              </WidgetWriteGuardProvider>
+            </MonitoringSourceContext.Provider>
+          </HttpTableSourceContext.Provider>
+        </DataTableSourceContext.Provider>
+      </TagListTableContext.Provider>
+    </ProjectDesignProvider>
   )
 }

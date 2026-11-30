@@ -68,8 +68,8 @@ export function ScadaSymbolView(props: ScadaSymbolViewProps) {
             textAnchor="middle"
             fontSize={Math.min(symbol.width, symbol.height) * 0.05}
             fontWeight={800}
-            fill="#1e293b"
-            stroke="#ffffff"
+            fill="var(--hmi-text-secondary)"
+            stroke="var(--hmi-surface)"
             strokeWidth={Math.min(symbol.width, symbol.height) * 0.004}
             paintOrder="stroke"
           >

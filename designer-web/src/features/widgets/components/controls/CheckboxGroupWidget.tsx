@@ -1,4 +1,3 @@
-import { HMI_COLORS } from '../../constants/hmi-colors.constants'
 import type { WidgetComponentProps } from '../../types'
 import { checkedValues, disabledClass, optionList } from '../../utils/control-widgets.utils'
 import { widgetNumber as number, widgetText as text } from '../../utils/widget-values.utils'
@@ -10,8 +9,8 @@ export function CheckboxGroupWidget({ widget, value }: WidgetComponentProps) {
   const vertical = config.orientation === 'vertical'
   const gap = number(config.gap, 16)
   const size = Math.max(10, number(config.boxSize ?? config.size, 16))
-  const checkedColor = text(config.checkedColor ?? config.activeColor, HMI_COLORS.accent)
-  const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, HMI_COLORS.neutral)
+  const checkedColor = text(config.checkedColor ?? config.activeColor, 'var(--hmi-accent)')
+  const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, 'var(--hmi-neutral)')
   const checkColor = text(config.checkColor ?? config.dotColor, '#ffffff')
 
   return (

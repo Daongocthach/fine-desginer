@@ -44,7 +44,7 @@ describe('ScadaDialView', () => {
     const container = draw({ value: 7.5, min: 0, max: 10, unit: 'bar' })
     const unit = container.querySelector('[data-dial-unit]')
     expect(unit?.textContent).toBe('bar')
-    expect(unit?.getAttribute('fill')).toBe('#0f172a')
+    expect(unit?.getAttribute('fill')).toBe('var(--hmi-text)')
     expect(Number(unit?.getAttribute('font-size'))).toBeGreaterThanOrEqual(20)
     expect(container.querySelector('[data-dial-readout]')).toBeNull()
     expect(container.querySelector('[data-dial-needle]')?.getAttribute('data-dial-needle')).toBe('67.5')
@@ -64,6 +64,13 @@ describe('ScadaDialView', () => {
     expect(draw({ unit: '%', gaugeStyle: 'dark' }).querySelector('[data-dial-unit]')?.getAttribute('fill')).toBe(
       '#f8fafc',
     )
+  })
+
+  it('draws the default face from the HMI theme tokens, not hex literals', () => {
+    const html = draw({ unit: 'bar' }).innerHTML
+    expect(html).toContain('var(--hmi-surface)')
+    expect(html).toContain('var(--hmi-text-secondary)')
+    expect(html).not.toMatch(/(fill|stroke|stop-color)="#(1e293b|334155|0f172a)"/)
   })
 
   it('writes the scale numbers large and thins out long ones', () => {

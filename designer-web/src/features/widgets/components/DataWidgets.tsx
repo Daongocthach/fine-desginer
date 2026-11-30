@@ -1,4 +1,3 @@
-import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { ServerAlarmList } from '@/features/monitoring/components/ServerAlarmList'
 import { useState } from 'react'
 import { Button } from '@/common/components/ui/button'
@@ -584,7 +583,7 @@ function TableFrameBody({
           className="mb-2.5 flex shrink-0 items-center gap-2 text-sm font-semibold text-hmi-text "
           style={{ color: hasCustomTitleColor ? text(config.titleColor) : undefined }}
         >
-          {alarm && <TriangleAlert size={16} color={text(config.iconColor, HMI_COLORS.warn)} />}
+          {alarm && <TriangleAlert size={16} color={text(config.iconColor, 'var(--hmi-warn)')} />}
           <span className="truncate">{title}</span>
         </div>
       )}
@@ -640,7 +639,10 @@ function TableFrameBody({
                   style={{
                     borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
                     // Striped rows: a light tint on every other row.
-                    background: config.striped === true && index % 2 === 1 ? 'rgba(148, 163, 184, 0.10)' : undefined,
+                    background:
+                      config.striped === true && index % 2 === 1
+                        ? 'color-mix(in srgb, var(--hmi-neutral) 10%, transparent)'
+                        : undefined,
                   }}
                 >
                   {columns.map((column, columnIndex) => (
@@ -787,7 +789,7 @@ function TableCell({
         background: style.background,
         borderLeft:
           layout.gridLines === 'all' && !first
-            ? `1px solid ${typeof config.dividerColor === 'string' ? config.dividerColor : 'rgba(148, 163, 184, 0.35)'}`
+            ? `1px solid ${typeof config.dividerColor === 'string' ? config.dividerColor : 'color-mix(in srgb, var(--hmi-neutral) 35%, transparent)'}`
             : undefined,
       }}
     >

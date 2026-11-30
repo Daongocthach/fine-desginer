@@ -1,4 +1,5 @@
 import { screenBackground, screenThemeOf } from '@/features/screens/utils/screen-theme.utils'
+import { useProjectThemeVars } from '@/features/widgets/hooks/useProjectDesign'
 import { useProject } from '@/features/projects/hooks'
 import { useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -233,6 +234,7 @@ export function DesignerCanvas({
   const projectId = screen?.projectId
   // Screens without their own theme or colour follow the project settings.
   const screenDefaults = useProject(projectId).data
+  const themeVars = useProjectThemeVars(screenThemeOf(screen?.config, screenDefaults))
   const display = useCanvasDisplay({ widgets, selectedIds, projectId, locale, projectLanguages })
   const { displayWidgetsById } = display
   const effectiveGridColor = gridLineColor(gridColor)
@@ -390,6 +392,7 @@ export function DesignerCanvas({
                   }}
                   onDrop={handleDrop}
                   style={{
+                    ...themeVars,
                     width: screen.width,
                     height: screen.height,
                     transform: `scale(${zoom})`,

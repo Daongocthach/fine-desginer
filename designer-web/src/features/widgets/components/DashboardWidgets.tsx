@@ -1,4 +1,3 @@
-import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { cn } from '@/utils/cn'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,8 +25,8 @@ import { pipeConditionUnavailable } from '../utils/flex-pipe.utils'
 import { DEFAULT_DATE_TIME_FORMAT, formatDateTime, resolveDisplayDate } from '../utils/date-time-widget.utils'
 
 /** Defaults the inspector shows for KPI/stat cards (`WidgetPropertyPanel`); drawn while the config leaves them unset. */
-const CARD_ICON_BACKGROUND = '#eff6ff'
-const TREND_UP_COLOR = '#059669'
+const CARD_ICON_BACKGROUND = 'color-mix(in srgb, var(--hmi-accent) 12%, transparent)'
+const TREND_UP_COLOR = 'var(--hmi-ok)'
 
 const icons: Record<string, LucideIcon> = {
   activity: Activity,
@@ -149,9 +148,9 @@ export function NumericValueWidget({ widget, value, tagSnapshot, runtime }: Widg
   const isWarning = status === 'warning' || status === 'warn' || dataState === 'uncertain'
   const isBad = dataState === 'bad'
 
-  const warningColor = text(config.warningColor, HMI_COLORS.warn)
-  const alarmColor = text(config.alarmColor, HMI_COLORS.bad)
-  const badColor = text(config.badColor, HMI_COLORS.neutral)
+  const warningColor = text(config.warningColor, 'var(--hmi-warn)')
+  const alarmColor = text(config.alarmColor, 'var(--hmi-bad)')
+  const badColor = text(config.badColor, 'var(--hmi-neutral)')
 
   const statusColor = isAlarm ? alarmColor : isWarning ? warningColor : undefined
   const hasCustomTextColor = typeof config.textColor === 'string'
@@ -663,7 +662,7 @@ function IconGraphic({ widget, values, runtime, tagSnapshot }: WidgetComponentPr
   return (
     <div
       className="relative flex h-full w-full items-center justify-center p-1"
-      style={{ color: text(config.color, HMI_COLORS.accent) }}
+      style={{ color: text(config.color, 'var(--hmi-accent)') }}
     >
       <DynamicIcon
         name={iconName}
@@ -683,13 +682,13 @@ function IconGraphic({ widget, values, runtime, tagSnapshot }: WidgetComponentPr
       {Boolean(config.badgeDot) && !iconBadgeText(config, values?.badge, sampleAllowed) && (
         <span
           className="pointer-events-none absolute top-1 right-1 h-2.5 w-2.5 rounded-full"
-          style={{ backgroundColor: text(config.badgeColor, HMI_COLORS.bad) }}
+          style={{ backgroundColor: text(config.badgeColor, 'var(--hmi-bad)') }}
         />
       )}
       {iconBadgeText(config, values?.badge, sampleAllowed) && (
         <span
           className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-2xs font-bold leading-none text-hmi-surface shadow ring-2 ring-hmi-surface/80"
-          style={{ backgroundColor: text(config.badgeColor, HMI_COLORS.bad) }}
+          style={{ backgroundColor: text(config.badgeColor, 'var(--hmi-bad)') }}
         >
           {iconBadgeText(config, values?.badge, sampleAllowed)}
         </span>
@@ -766,7 +765,7 @@ export function ProgressBarWidget({ widget, value }: WidgetComponentProps) {
         style={{
           [vertical ? 'height' : 'width']: `${percentage}%`,
           borderRadius: barRadius,
-          backgroundColor: text(config.color, HMI_COLORS.accent),
+          backgroundColor: text(config.color, 'var(--hmi-accent)'),
         }}
       />
       {showValue && (
@@ -913,7 +912,7 @@ export function IconWidget(props: WidgetComponentProps) {
   return (
     <div
       className="flex h-full w-full flex-col items-center gap-1 p-1"
-      style={{ color: text(config.color, HMI_COLORS.neutral) }}
+      style={{ color: text(config.color, 'var(--hmi-neutral)') }}
     >
       {config.iconHideGraphic !== true && (
         <div className="min-h-0 w-full flex-1">

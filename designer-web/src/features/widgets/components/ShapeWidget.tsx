@@ -9,11 +9,11 @@ function fillLevelOf(value: unknown): number | undefined {
 export function ShapeWidget({ widget }: WidgetComponentProps) {
   const config = widget.config
   const type = widget.type.toUpperCase()
-  const stroke = typeof config.stroke === 'string' ? config.stroke : '#475569'
+  const stroke = typeof config.stroke === 'string' ? config.stroke : 'var(--hmi-border)'
   const fill = typeof config.fill === 'string' ? config.fill : 'transparent'
   // Bound `fillLevel`: a liquid/progress fill from the bottom (or left with fillDirection "right").
   const level = fillLevelOf(config.fillLevel)
-  const levelColor = typeof config.fillLevelColor === 'string' ? config.fillLevelColor : '#3b82f6'
+  const levelColor = typeof config.fillLevelColor === 'string' ? config.fillLevelColor : 'var(--hmi-accent)'
   const horizontal = config.fillDirection === 'right'
   if (type === 'LINE')
     return (

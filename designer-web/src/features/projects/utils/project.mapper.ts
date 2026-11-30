@@ -2,6 +2,7 @@ import { DEFAULT_PROJECT_ICON, DEFAULT_PROJECT_SCREEN_SIZE } from '../constants'
 import type { ProjectFormValues, ProjectSettingsFormValues, ProjectSettingsValues } from '../schemas'
 import type { Project, ProjectPayload } from '../types'
 import { normalizeProjectThumbnail } from './project-image.utils'
+import { toHmiThemeFormValues, toHmiThemePayload, type HmiThemeFormValues } from './project-theme.utils'
 
 export function toProjectSettingsValues(project: Project): ProjectSettingsFormValues {
   return {
@@ -12,13 +13,15 @@ export function toProjectSettingsValues(project: Project): ProjectSettingsFormVa
     screenTheme: project.screenTheme === 'dark' ? 'dark' : 'light',
     screenBackground: project.screenBackground || '',
     runtimeFaviconUrl: project.runtimeFaviconUrl || '',
+    hmiTheme: toHmiThemeFormValues(project.hmiTheme),
   }
 }
 
 /** An empty description or background is sent as such, so clearing it works like in the project dialog. */
 export function toProjectSettingsPayload(values: ProjectSettingsValues): Partial<ProjectPayload> {
   const { name, description, screenWidth, screenHeight, screenTheme, screenBackground, runtimeFaviconUrl } = values
-  return { name, description, screenWidth, screenHeight, screenTheme, screenBackground, runtimeFaviconUrl }
+  const hmiTheme = toHmiThemePayload(values.hmiTheme as HmiThemeFormValues)
+  return { name, description, screenWidth, screenHeight, screenTheme, screenBackground, runtimeFaviconUrl, hmiTheme }
 }
 
 /** Form values for editing `project`, or a new project with the default icon. */

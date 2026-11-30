@@ -7,6 +7,7 @@ import { Skeleton } from '@/common/components/ui/skeleton'
 import type { Screen } from '@/features/screens/types'
 import { RuntimeWidgetCanvas } from '@/features/widgets/components/RuntimeWidgetCanvas'
 import { useScreenWidgets } from '@/features/widgets/hooks/useScreenWidgets'
+import { useProjectThemeVars } from '@/features/widgets/hooks/useProjectDesign'
 import { WidgetSampleModeContext } from '@/features/widgets/hooks/useWidgetSampleMode'
 import type { DesignerWidget } from '@/features/widgets/types'
 import { cn } from '@/utils/cn'
@@ -42,6 +43,7 @@ const ThumbnailFrame = memo(function ThumbnailFrame({
   const { t } = useTranslation()
   const boxRef = useRef<HTMLDivElement>(null)
   const [boxWidth, setBoxWidth] = useState(0)
+  const themeVars = useProjectThemeVars(theme ?? 'light')
 
   useLayoutEffect(() => {
     const box = boxRef.current
@@ -64,7 +66,7 @@ const ThumbnailFrame = memo(function ThumbnailFrame({
         data-hmi-theme={theme}
         aria-hidden="true"
         className="pointer-events-none relative w-full select-none overflow-hidden rounded-md border border-border"
-        style={{ aspectRatio: `${safeWidth} / ${safeHeight}`, backgroundColor: background || '#ffffff' }}
+        style={{ ...themeVars, aspectRatio: `${safeWidth} / ${safeHeight}`, backgroundColor: background || '#ffffff' }}
       >
         {scale > 0 && widgets && widgets.length > 0 && (
           <div

@@ -590,7 +590,7 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                     x2={getX(hoveredIndex, renderedPoints.length)}
                     y1={0}
                     y2={130}
-                    stroke="#64748b"
+                    stroke="var(--hmi-text-muted)"
                     strokeDasharray="4,3"
                     vectorEffect="non-scaling-stroke"
                   />

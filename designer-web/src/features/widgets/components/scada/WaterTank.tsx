@@ -302,7 +302,7 @@ export function WaterTank({
 
         {/* 7. GRADUATED LEVEL SCALE (THƯỚC ĐO MỨC NƯỚC 0 - 100%) */}
         {showScale && (
-          <g id="tank-scale" fontFamily="monospace" fontSize="9" fontWeight="600" fill="#64748b">
+          <g id="tank-scale" fontFamily="monospace" fontSize="9" fontWeight="600" fill="var(--hmi-text-muted)">
             {/* 100% */}
             <line
               x1={windowX - 12}
@@ -415,7 +415,7 @@ export function WaterTank({
         <text
           x="140"
           y="62"
-          fill="#1e293b"
+          fill="var(--hmi-text-secondary)"
           fontSize="13"
           fontWeight="800"
           textAnchor="middle"

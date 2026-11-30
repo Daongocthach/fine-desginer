@@ -39,3 +39,4 @@ export {
   useReleaseBuild,
 } from './useProjectReleases'
 export { useProjectRuntimePort, useSetProjectRuntimePort } from './useProjectRuntimePort'
+export { useSaveWidgetStyles } from './useProjectWidgetStyles'

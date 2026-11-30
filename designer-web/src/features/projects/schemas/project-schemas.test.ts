@@ -20,6 +20,8 @@ describe('projectSchema', () => {
 })
 
 describe('projectSettingsSchema', () => {
+  const NO_THEME = { fontFamily: '', radius: '', light: {}, dark: {} }
+
   it('requires whole screen sizes of at least 320 × 240', () => {
     const base = {
       name: 'Line',
@@ -29,6 +31,7 @@ describe('projectSettingsSchema', () => {
       screenTheme: 'light',
       screenBackground: '',
       runtimeFaviconUrl: '',
+      hmiTheme: NO_THEME,
     }
     expect(projectSettingsSchema.safeParse(base).success).toBe(true)
     expect(projectSettingsSchema.safeParse({ ...base, screenWidth: 319 }).success).toBe(false)
@@ -44,9 +47,24 @@ describe('projectSettingsSchema', () => {
       screenHeight: 1080,
       screenBackground: '',
       runtimeFaviconUrl: '',
+      hmiTheme: NO_THEME,
     }
     expect(projectSettingsSchema.safeParse({ ...base, screenTheme: 'dark' }).success).toBe(true)
     expect(projectSettingsSchema.safeParse({ ...base, screenTheme: 'blue' }).success).toBe(false)
+  })
+
+  it('caps the widget corner radius at 64 px', () => {
+    const base = {
+      name: 'Line',
+      description: '',
+      screenWidth: 1920,
+      screenHeight: 1080,
+      screenTheme: 'light',
+      screenBackground: '',
+      runtimeFaviconUrl: '',
+    }
+    expect(projectSettingsSchema.safeParse({ ...base, hmiTheme: { ...NO_THEME, radius: '12' } }).success).toBe(true)
+    expect(projectSettingsSchema.safeParse({ ...base, hmiTheme: { ...NO_THEME, radius: '65' } }).success).toBe(false)
   })
 })
 

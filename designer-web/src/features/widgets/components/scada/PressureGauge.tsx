@@ -168,7 +168,15 @@ export function PressureGauge({
         <path d="M34 50 A46 46 0 0 1 106 50 Z" fill="#ffffff" fillOpacity="0.22" />
 
         {/* Tag code plate */}
-        <text x="70" y="18" fill="#0f172a" fontSize="10" fontWeight="800" textAnchor="middle" fontFamily="monospace">
+        <text
+          x="70"
+          y="18"
+          fill="var(--hmi-text)"
+          fontSize="10"
+          fontWeight="800"
+          textAnchor="middle"
+          fontFamily="monospace"
+        >
           {tagCode}
         </text>
 

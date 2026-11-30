@@ -4,7 +4,6 @@ import { DynamicIcon, type IconName } from 'lucide-react/dynamic'
 import { Button } from '@/common/components/ui/button'
 import { cn } from '@/utils/cn'
 import { CONTROL_ICON_SET } from '../../constants/control-widgets.constants'
-import { HMI_COLORS } from '../../constants/hmi-colors.constants'
 import { useNavigationButtonState } from '../../hooks/useNavigationButtonState'
 import type { WidgetComponentProps } from '../../types'
 import { widgetText as text } from '../../utils/widget-values.utils'
@@ -33,7 +32,7 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
     values,
     runtime,
   })
-  const activeBg = typeof config.activeBackground === 'string' ? config.activeBackground : HMI_COLORS.accent
+  const activeBg = typeof config.activeBackground === 'string' ? config.activeBackground : 'var(--hmi-accent)'
   const activeColor = typeof config.activeTextColor === 'string' ? config.activeTextColor : '#ffffff'
   const isConfigured = Boolean(targetScreenId)
 
@@ -69,9 +68,7 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
       title={!isConfigured ? t('widgets.navigation.unset', 'Chưa chọn màn hình đích') : undefined}
     >
       {IconComponent}
-      <span className="truncate flex-1 text-left">
-        {text(config.text, t('widgets.fallback.openScreen'))}
-      </span>
+      <span className="truncate flex-1 text-left">{text(config.text, t('widgets.fallback.openScreen'))}</span>
       {badgeText && (
         <span
           className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-hmi-bad px-1.5 text-2xs font-bold text-hmi-surface shadow-xs"
@@ -80,9 +77,7 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
           {badgeText}
         </span>
       )}
-      {config.showIcon === false ? null : (
-        <ChevronRight size={15} className="shrink-0 opacity-60" />
-      )}
+      {config.showIcon === false ? null : <ChevronRight size={15} className="shrink-0 opacity-60" />}
     </Button>
   )
 }

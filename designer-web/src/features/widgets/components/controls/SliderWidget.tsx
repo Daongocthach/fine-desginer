@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/utils/cn'
-import { HMI_COLORS } from '../../constants/hmi-colors.constants'
 import { RUNTIME_FOCUS_CLASS } from '../../constants/runtime-controls.constants'
 import { useControlDraft } from '../../hooks/useControlDraft'
 import type { WidgetComponentProps } from '../../types'
@@ -58,7 +57,7 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
             onKeyUp={commit}
             onBlur={commit}
             className={cn('h-full max-h-11 min-h-6 min-w-0 flex-1 cursor-pointer', RUNTIME_FOCUS_CLASS)}
-            style={{ accentColor: text(config.color, HMI_COLORS.accent) }}
+            style={{ accentColor: text(config.color, 'var(--hmi-accent)') }}
           />
           <span className="font-mono text-3xs">{max}</span>
           <span className="font-mono text-hmi-text font-medium">{shown}</span>
@@ -83,7 +82,7 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
           value={value}
           aria-label={label || undefined}
           className="min-w-0 flex-1"
-          style={{ accentColor: text(config.color, HMI_COLORS.accent) }}
+          style={{ accentColor: text(config.color, 'var(--hmi-accent)') }}
         />
         <span className="font-mono text-3xs">{max}</span>
         <span className="font-mono text-hmi-text font-medium">{value}</span>

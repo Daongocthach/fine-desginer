@@ -24,16 +24,16 @@ interface DialTheme {
 
 const THEMES: Readonly<Record<DialStyle, DialTheme>> = {
   classic: {
-    bezel: ['#ffffff', '#94a3b8', '#334155'],
-    face: ['#ffffff', '#e2e8f0'],
-    rim: '#1e293b',
-    tick: '#1e293b',
-    label: '#334155',
-    unit: '#0f172a',
+    bezel: ['var(--hmi-surface)', 'var(--hmi-border)', 'var(--hmi-text-secondary)'],
+    face: ['var(--hmi-surface)', 'var(--hmi-border-subtle)'],
+    rim: 'var(--hmi-text-secondary)',
+    tick: 'var(--hmi-text-secondary)',
+    label: 'var(--hmi-text-secondary)',
+    unit: 'var(--hmi-text)',
     needle: '#dc2626',
-    hub: '#1e293b',
+    hub: 'var(--hmi-text-secondary)',
     glare: 0.22,
-    band: '#cbd5e1',
+    band: 'var(--hmi-border)',
   },
   dark: {
     bezel: ['#475569', '#1e293b', '#020617'],
@@ -60,28 +60,28 @@ const THEMES: Readonly<Record<DialStyle, DialTheme>> = {
     band: '#22c55e',
   },
   semi: {
-    bezel: ['#ffffff', '#94a3b8', '#334155'],
-    face: ['#ffffff', '#f1f5f9'],
-    rim: '#1e293b',
-    tick: '#1e293b',
-    label: '#334155',
-    unit: '#0f172a',
-    needle: '#1d4ed8',
-    hub: '#1e293b',
+    bezel: ['var(--hmi-surface)', 'var(--hmi-border)', 'var(--hmi-text-secondary)'],
+    face: ['var(--hmi-surface)', 'var(--hmi-surface-muted)'],
+    rim: 'var(--hmi-text-secondary)',
+    tick: 'var(--hmi-text-secondary)',
+    label: 'var(--hmi-text-secondary)',
+    unit: 'var(--hmi-text)',
+    needle: 'var(--hmi-accent)',
+    hub: 'var(--hmi-text-secondary)',
     glare: 0.2,
-    band: '#e2e8f0',
+    band: 'var(--hmi-border-subtle)',
   },
   flat: {
-    bezel: ['#334155', '#334155', '#334155'],
-    face: ['#ffffff', '#ffffff'],
-    rim: '#334155',
-    tick: '#334155',
-    label: '#334155',
-    unit: '#0f172a',
-    needle: '#0f172a',
-    hub: '#0f172a',
+    bezel: ['var(--hmi-text-secondary)', 'var(--hmi-text-secondary)', 'var(--hmi-text-secondary)'],
+    face: ['var(--hmi-surface)', 'var(--hmi-surface)'],
+    rim: 'var(--hmi-text-secondary)',
+    tick: 'var(--hmi-text-secondary)',
+    label: 'var(--hmi-text-secondary)',
+    unit: 'var(--hmi-text)',
+    needle: 'var(--hmi-text)',
+    hub: 'var(--hmi-text)',
     glare: 0,
-    band: '#e2e8f0',
+    band: 'var(--hmi-border-subtle)',
   },
 }
 
@@ -223,7 +223,7 @@ export function ScadaDialView({ config, alt, locale }: ScadaDialViewProps) {
         <path
           d={arcPath(cx, cy, tickOuter + 3, -style.sweep / 2, angle)}
           fill="none"
-          stroke={statusColor ?? (semi ? '#3b82f6' : '#22d3ee')}
+          stroke={statusColor ?? (semi ? 'var(--hmi-accent)' : '#22d3ee')}
           strokeWidth={5}
           strokeLinecap="round"
           data-dial-progress=""
@@ -333,7 +333,7 @@ export function ScadaDialView({ config, alt, locale }: ScadaDialViewProps) {
         />
       </g>
       <circle cx={cx} cy={cy} r={8} fill={theme.hub} />
-      <circle cx={cx} cy={cy} r={3.5} fill={style.id === 'dark' ? '#0f172a' : '#e2e8f0'} />
+      <circle cx={cx} cy={cy} r={3.5} fill={style.id === 'dark' ? '#0f172a' : 'var(--hmi-surface-muted)'} />
 
       {/* Glass glare */}
       {theme.glare > 0 && !semi && (

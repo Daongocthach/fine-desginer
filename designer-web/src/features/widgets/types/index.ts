@@ -72,3 +72,4 @@ export type {
   ModelAsset,
 } from './model-3d.types'
 export * from './frame-style.types'
+export type * from './widget-design.types'

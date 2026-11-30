@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { HMI_COLORS } from '../../constants/hmi-colors.constants'
 import type { WidgetComponentProps } from '../../types'
 import { controlName, optionList, pressHandlers, withRuntimeControl } from '../../utils/control-widgets.utils'
 import { isActiveState, widgetText as text } from '../../utils/widget-values.utils'
@@ -13,8 +12,8 @@ export function RadioWidget(props: WidgetComponentProps) {
   // A radio with options is a radio group (label + value per option).
   if (optionList(config.options).length > 0) return <RadioGroupWidget {...props} />
   const checked = isActiveState(value ?? config.value ?? config.state)
-  const active = text(config.activeColor ?? config.checkedColor, HMI_COLORS.accent)
-  const inactive = text(config.inactiveColor ?? config.uncheckedColor, HMI_COLORS.neutral)
+  const active = text(config.activeColor ?? config.checkedColor, 'var(--hmi-accent)')
+  const inactive = text(config.inactiveColor ?? config.uncheckedColor, 'var(--hmi-neutral)')
   const dotColor = text(config.checkColor ?? config.dotColor, active)
   const hasLabel = Boolean(typeof config.label === 'string' ? config.label.trim() : config.label)
   // A single radio can only be selected, not cleared, by the user.

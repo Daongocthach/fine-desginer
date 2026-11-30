@@ -1,6 +1,9 @@
 import { z } from 'zod'
+import { validationMessage } from '@/i18n/validation'
 import { integerInRange, optionalText, requiredText } from '@/utils/schema.utils'
 import { PROJECT_DESCRIPTION_MAX_LENGTH, PROJECT_NAME_MAX_LENGTH, PROJECT_SCREEN_SIZE_LIMITS } from '../constants'
+
+const themeColors = z.record(z.string(), z.string().max(100))
 
 /** Project settings edited in the designer: name, description, the default screen size and screen look. */
 export const projectSettingsSchema = z.object({
@@ -13,6 +16,15 @@ export const projectSettingsSchema = z.object({
   screenBackground: optionalText(100),
   /** Uploaded runtime favicon; empty: the FinePro logo. */
   runtimeFaviconUrl: z.string().max(2048),
+  /** Project widget theme; every empty field keeps the built-in value. */
+  hmiTheme: z.object({
+    fontFamily: z.string().max(300),
+    radius: z.string().refine((value) => !value.trim() || (Number(value) >= 0 && Number(value) <= 64), {
+      message: validationMessage('validation.max', { max: 64 }),
+    }),
+    light: themeColors,
+    dark: themeColors,
+  }),
 })
 
 export type ProjectSettingsFormValues = z.input<typeof projectSettingsSchema>

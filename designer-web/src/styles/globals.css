@@ -284,9 +284,16 @@ html.ui-comfortable {
 
 .hmi-theme {
   color: var(--hmi-text);
-  font-family: var(--font-hmi);
+  /* Project widget theme (font, corner radius) set on the screen root; else the built-in look. */
+  font-family: var(--screen-hmi-font, var(--font-hmi));
   /* Widgets keep their own corner scale, independent of the app chrome's tighter radius. */
-  --radius: 0.5rem;
+  --radius: var(--screen-hmi-radius, 0.5rem);
+  /* Drop the designer chrome's fixed corners so widgets round the same on the canvas and at runtime. */
+  --ui-radius-sm: initial;
+  --ui-radius-md: initial;
+  --ui-radius-lg: initial;
+  --ui-radius-xl: initial;
+  --ui-radius-2xl: initial;
 }
 
 /* ==========================================================================

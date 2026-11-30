@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { useScreenLocalValues, useWidgetLocalValue } from '@/features/project-code/script-host/screen-local-values'
-import { HMI_COLORS } from '../../constants/hmi-colors.constants'
 import type { WidgetComponentProps } from '../../types'
 import {
   controlName,
@@ -26,8 +25,8 @@ export function CheckboxWidget({ widget, value, onValueChange, writePending }: W
   const current = localChoice && localValue !== undefined ? localValue : value
   const checked = isActiveState(current ?? config.value ?? config.state)
   const toggle = onValueChange ? (next: boolean) => void onValueChange(next) : localChoice ? setLocalValue : undefined
-  const checkedColor = text(config.checkedColor ?? config.activeColor, HMI_COLORS.accent)
-  const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, HMI_COLORS.neutral)
+  const checkedColor = text(config.checkedColor ?? config.activeColor, 'var(--hmi-accent)')
+  const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, 'var(--hmi-neutral)')
   const checkColor = text(config.checkColor ?? config.dotColor, '#ffffff')
   const hasLabel = Boolean(typeof config.label === 'string' ? config.label.trim() : config.label)
   const interactive = toggle

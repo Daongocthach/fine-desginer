@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/utils/cn'
-import { HMI_COLORS } from '../../constants/hmi-colors.constants'
 import { useRadioGroupNavigation } from '../../hooks/useRadioGroupNavigation'
 import type { WidgetComponentProps } from '../../types'
 import { controlName, disabledClass, optionList, runtimeControlClass } from '../../utils/control-widgets.utils'
@@ -15,8 +14,8 @@ export function RadioGroupWidget({ widget, value, onValueChange, writePending }:
   const vertical = config.orientation === 'vertical'
   const gap = number(config.gap, 16)
   const size = Math.max(10, number(config.boxSize ?? config.size, 16))
-  const active = text(config.activeColor ?? config.checkedColor, HMI_COLORS.accent)
-  const inactive = text(config.inactiveColor ?? config.uncheckedColor, HMI_COLORS.neutral)
+  const active = text(config.activeColor ?? config.checkedColor, 'var(--hmi-accent)')
+  const inactive = text(config.inactiveColor ?? config.uncheckedColor, 'var(--hmi-neutral)')
   const dotColor = text(config.checkColor ?? config.dotColor, active)
   const { optionRefs, selectedIndex, choose, onKeyDown } = useRadioGroupNavigation(options, selected, onValueChange)
 

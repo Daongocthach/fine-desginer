@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useScreen } from '@/features/screens/hooks/useScreens'
 import { EmbeddedScreenContext, useEmbeddedScreen, type EmbeddedScreenInfo } from '../hooks/useEmbeddedScreen'
 import { useScreenWidgets } from '../hooks/useScreenWidgets'
+import { useProjectDesign } from '../hooks/useProjectDesign'
+import { projectThemeVars } from '../utils/hmi-theme.utils'
 import { embeddedScreenInfoOf } from '../utils/embedded-screen.utils'
 import { remapTagIds } from '../utils/popup-params.utils'
 import {
@@ -58,6 +60,7 @@ function EmbeddedScreenSample({
 export function ScreenContainerWidget({ widget, values, projectId, runtime }: WidgetComponentProps) {
   const { t } = useTranslation()
   const embedded = useEmbeddedScreen()
+  const projectTheme = useProjectDesign().hmiTheme
   const config = useMemo(() => screenContainerConfigOf(widget.config), [widget.config])
   const target = selectScreenContainerPage(config, values?.page)
   const screenId = target?.screenId
@@ -103,6 +106,7 @@ export function ScreenContainerWidget({ widget, values, projectId, runtime }: Wi
         data-hmi-theme={info.theme}
         className="absolute left-0 top-0 overflow-hidden"
         style={{
+          ...projectThemeVars(projectTheme, info.theme ?? 'light'),
           width: info.width,
           height: info.height,
           background: info.background,

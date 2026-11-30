@@ -1,7 +1,7 @@
 import type { CodeAsset } from '@/features/project-code/types'
 import type { EventHandler } from '@/features/event-handlers/types'
 import type { Screen } from '@/features/screens/types'
-import type { DesignerWidget } from '@/features/widgets/types'
+import type { DesignerWidget, ProjectHmiTheme, ProjectWidgetStyle } from '@/features/widgets/types'
 import type { UserRole, UserStatus } from '@/types/user.types'
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from './project-localization.types'
 import type { ProjectRelease, ProjectReleaseSummary } from './release.types'
@@ -37,6 +37,10 @@ export interface Project {
   screenBackground?: string | null
   /** Uploaded favicon of the runtime; null: the FinePro logo. */
   runtimeFaviconUrl?: string | null
+  /** Widget theme of the project (accent, font, corners, light/dark colours); null: built-in. */
+  hmiTheme?: ProjectHmiTheme | null
+  /** Named widget styles; widgets refer to one with `config.styleId`. */
+  widgetStyles?: ProjectWidgetStyle[]
   createdAt: string
   updatedAt: string
   tagsCount: number
@@ -61,7 +65,15 @@ export interface ProjectPublication {
     /** `loginScreenId`: the project's sign-in screen, when the viewer may open it (runtime only). */
     project: Pick<
       Project,
-      'id' | 'name' | 'screenWidth' | 'screenHeight' | 'screenTheme' | 'screenBackground' | 'defaultScreenId'
+      | 'id'
+      | 'name'
+      | 'screenWidth'
+      | 'screenHeight'
+      | 'screenTheme'
+      | 'screenBackground'
+      | 'hmiTheme'
+      | 'widgetStyles'
+      | 'defaultScreenId'
     > & {
       loginScreenId?: string | null
     }
@@ -101,6 +113,8 @@ export interface ProjectPayload {
   screenBackground?: string
   /** URL from uploadProjectFavicon; empty: the FinePro logo. */
   runtimeFaviconUrl?: string
+  /** Null: back to the built-in widget theme. */
+  hmiTheme?: ProjectHmiTheme | null
 }
 
 export interface ProjectMemberUser {

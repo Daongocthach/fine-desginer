@@ -1,4 +1,3 @@
-import { HMI_COLORS } from '../constants/hmi-colors.constants'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
@@ -8,6 +7,9 @@ import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../constants/runt
 import { clickNavigateTarget, useNavigationActive, useWidgetBadgeText } from '../hooks/useNavigationHighlight'
 import type { WidgetComponentProps } from '../types'
 import { widgetFontStyle } from '../utils/widget-values.utils'
+
+/** Text drawn on top of the accent colour (primary / highlighted buttons). */
+const ON_ACCENT_TEXT = '#ffffff'
 
 const ICON_NAMES = new Set<string>(iconNames)
 
@@ -35,14 +37,14 @@ export function ButtonWidget({ widget, onValueChange, writePending, values, runt
   const background = highlighted
     ? typeof config.activeBackground === 'string'
       ? config.activeBackground
-      : HMI_COLORS.accent
+      : 'var(--hmi-accent)'
     : disabled && typeof config.disabledBackground === 'string'
       ? config.disabledBackground
       : typeof config.background === 'string'
         ? config.background
         : variant === 'primary'
-          ? HMI_COLORS.accent
-          : '#1e293b'
+          ? 'var(--hmi-accent)'
+          : 'var(--hmi-surface-muted)'
   const icon = typeof config.icon === 'string' && ICON_NAMES.has(config.icon) ? (config.icon as IconName) : undefined
   const fontSize = typeof config.fontSize === 'number' ? config.fontSize : undefined
   const justify = config.align === 'left' ? 'flex-start' : config.align === 'right' ? 'flex-end' : 'center'
@@ -102,15 +104,21 @@ export function ButtonWidget({ widget, onValueChange, writePending, values, runt
     color: highlighted
       ? typeof config.activeTextColor === 'string'
         ? config.activeTextColor
-        : '#ffffff'
+        : ON_ACCENT_TEXT
       : typeof config.textColor === 'string'
         ? config.textColor
-        : '#ffffff',
+        : variant === 'primary'
+          ? ON_ACCENT_TEXT
+          : 'var(--hmi-text)',
     fontSize,
     ...widgetFontStyle(config),
     justifyContent: justify,
     borderColor:
-      typeof config.borderColor === 'string' ? config.borderColor : variant === 'secondary' ? '#475569' : 'transparent',
+      typeof config.borderColor === 'string'
+        ? config.borderColor
+        : variant === 'secondary'
+          ? 'var(--hmi-border)'
+          : 'transparent',
     borderWidth: 1,
     '--btn-hover': !disabled && typeof config.hoverBackground === 'string' ? config.hoverBackground : undefined,
     '--btn-pressed': !disabled && typeof config.pressedBackground === 'string' ? config.pressedBackground : undefined,

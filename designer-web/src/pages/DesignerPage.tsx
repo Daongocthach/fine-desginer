@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
+import { useProject } from '@/features/projects/hooks'
+import { ProjectDesignProvider } from '@/features/widgets/components/ProjectDesignProvider'
 import { DesignerWorkspace } from '@/features/designer/components/DesignerWorkspace'
 import { DesignerProvider } from '@/features/designer/stores/designer.store'
 import { toDesignerScreen } from '@/features/designer/utils/design-payload.utils'
@@ -71,9 +73,16 @@ function DesignerScreenLoader({ screenId }: { screenId: string }) {
 
   return (
     <DesignerProvider initial={{ screen: toDesignerScreen(loaded.screen), widgets: loaded.widgets }}>
-      <DesignerWorkspace screenId={screenId} />
+      <DesignerProjectDesign projectId={loaded.screen.projectId}>
+        <DesignerWorkspace screenId={screenId} />
+      </DesignerProjectDesign>
     </DesignerProvider>
   )
+}
+
+/** The project's widget theme and styles for the canvas, thumbnails and the inspector (follows edits). */
+function DesignerProjectDesign({ projectId, children }: { projectId: string; children: ReactNode }) {
+  return <ProjectDesignProvider project={useProject(projectId).data}>{children}</ProjectDesignProvider>
 }
 
 function DesignerLoading() {

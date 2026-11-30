@@ -1,9 +1,12 @@
 import type { Screen } from '../types'
+import type { ProjectHmiTheme } from '@/features/widgets/types'
 export type ScreenTheme = 'light' | 'dark'
 /** Project-wide screen look (project settings): screens without their own theme or colour follow it. */
 export interface ProjectScreenDefaults {
   screenTheme?: unknown
   screenBackground?: string | null
+  /** Project widget theme (colours per mode, font, corners); see `projectThemeVars`. */
+  hmiTheme?: ProjectHmiTheme | null
 }
 const THEME_BACKGROUND: Record<ScreenTheme, string> = { light: '#ffffff', dark: '#0f172a' }
 const isDefaultWhite = (color: string) => /^#(?:fff|ffffff)$/i.test(color)

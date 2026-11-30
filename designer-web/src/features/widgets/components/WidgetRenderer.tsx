@@ -36,6 +36,8 @@ import { widgetFrameStyle } from '../utils/frame-style.utils'
 import { withoutInvalidScadaBindings } from '../utils/scada-symbol-render.utils'
 import { widgetBlinkPeriod, widgetMotionTransform } from '../utils/widget-motion.utils'
 import { hmiThemeVars } from '../utils/hmi-theme.utils'
+import { applyWidgetStyles } from '../utils/widget-style.utils'
+import { useWidgetStyles } from '../hooks/useProjectDesign'
 import { getWidgetComponent } from './widget-registry'
 import type { DesignerWidget, TagWriter, TagWriteValue, WidgetComponentProps, WidgetConfig } from '../types'
 import type { TagValueSnapshot } from '@/features/tags/types'
@@ -72,8 +74,13 @@ function WidgetRendererComponent({
   onLocaleChange,
 }: WidgetRendererProps) {
   const { t } = useTranslation()
+  const widgetStyles = useWidgetStyles()
   // Legacy script keys (old releases) run as RUN_SCRIPT actions; same object when there are none.
-  const widget = useMemo(() => withMigratedScript(migrateRetiredEquipment(sourceWidget)), [sourceWidget])
+  // A named style (`config.styleId`) is drawn under the widget's own config.
+  const widget = useMemo(
+    () => applyWidgetStyles(withMigratedScript(migrateRetiredEquipment(sourceWidget)), widgetStyles),
+    [sourceWidget, widgetStyles],
+  )
   // Hooks stay above every early return below.
   const sampleAllowed = useWidgetSampleMode(runtime)
   const isGlobalStale = useLiveDataStale()

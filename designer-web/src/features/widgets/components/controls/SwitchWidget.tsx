@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { SWITCH_SIZES } from '../../constants/control-widgets.constants'
-import { HMI_COLORS } from '../../constants/hmi-colors.constants'
 import type { WidgetComponentProps } from '../../types'
 import { disabledClass, pressHandlers, withRuntimeControl } from '../../utils/control-widgets.utils'
 import { isActiveState, widgetText as text } from '../../utils/widget-values.utils'
@@ -41,7 +40,10 @@ export function SwitchWidget({ widget, value, onValueChange, writePending }: Wid
         style={{
           width: size.width,
           height: size.height,
-          background: text(active ? config.activeColor : config.inactiveColor, active ? HMI_COLORS.ok : '#cbd5e1'),
+          background: text(
+            active ? config.activeColor : config.inactiveColor,
+            active ? 'var(--hmi-ok)' : 'var(--hmi-border)',
+          ),
         }}
       >
         <span
@@ -50,7 +52,7 @@ export function SwitchWidget({ widget, value, onValueChange, writePending }: Wid
             width: thumb,
             height: thumb,
             left: active ? size.width - thumb - 4 : 4,
-            background: text(config.thumbColor, '#ffffff'),
+            background: text(config.thumbColor, 'var(--hmi-surface)'),
           }}
         />
       </span>

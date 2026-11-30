@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { ScreenTheme } from '@/features/screens/utils/screen-theme.utils'
+import { useProjectThemeVars } from '@/features/widgets/hooks/useProjectDesign'
 import { cn } from '@/utils/cn'
 import { stageScale, type ScreenScaleMode } from '../utils/runtime-stage.utils'
 
@@ -38,6 +39,7 @@ export function ScaledStage({ width, height, background, theme = 'light', mode, 
   }, [])
 
   const scale = stageScale(mode, view, { width, height })
+  const themeVars = useProjectThemeVars(theme)
   const scaled = scale.x !== 1 || scale.y !== 1
   return (
     <div
@@ -54,6 +56,7 @@ export function ScaledStage({ width, height, background, theme = 'light', mode, 
           data-hmi-theme={theme}
           className="relative origin-top-left overflow-hidden"
           style={{
+            ...themeVars,
             width,
             height,
             backgroundColor: background || '#ffffff',

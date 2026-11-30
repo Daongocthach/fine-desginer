@@ -16,3 +16,11 @@ export {
   type NavigationSelectionContextValue,
 } from './useNavigationSelection'
 export * from './useHttpTableRows'
+export {
+  ProjectDesignContext,
+  useProjectDesign,
+  useProjectDesignValue,
+  useProjectThemeVars,
+  useStyledWidget,
+  useWidgetStyles,
+} from './useProjectDesign'

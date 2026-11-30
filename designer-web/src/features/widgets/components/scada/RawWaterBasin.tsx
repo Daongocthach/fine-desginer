@@ -12,7 +12,7 @@ export function RawWaterBasin({
   className,
   style,
   fit = false,
-  labelColor = '#1e293b',
+  labelColor = 'var(--hmi-text-secondary)',
   id: customId,
 }: RawWaterBasinProps) {
   const reactId = useId()
