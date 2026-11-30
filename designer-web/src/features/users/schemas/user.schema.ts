@@ -19,9 +19,15 @@ const baseUserSchema = {
   status: z.enum(['ACTIVE', 'INACTIVE']),
 }
 
-/** A new user needs a password. */
+/** Lower-case letters, digits and dots, no diacritics (only checked for new users). */
+const USERNAME_PATTERN = /^[a-z0-9.]+$/
+
+/** A new user needs a password and a plain username. */
 export const createUserSchema = z.object({
   ...baseUserSchema,
+  username: requiredText(USER_NAME_MAX_LENGTH).refine((username) => USERNAME_PATTERN.test(username), {
+    message: validationMessage('users.validation.username'),
+  }),
   password: secretText(USER_PASSWORD_MAX_LENGTH, USER_PASSWORD_MIN_LENGTH),
 })
 

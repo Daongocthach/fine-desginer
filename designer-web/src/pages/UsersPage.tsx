@@ -1,82 +1,92 @@
-import { LoadingState } from '@/common/components/feedback'
 import { useMemo, useState } from 'react'
-import { Plus, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
+import { LoadingState } from '@/common/components/feedback'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
-import { Input } from '@/common/components/ui/input'
+import { Card } from '@/common/components/ui/card'
 import { useAccessRoles, type AccessRole } from '@/features/access-control'
+import { ProjectsPagination } from '@/features/projects/components/list/ProjectsPagination'
 import { filterUsers, manageableRoleCodes, useUsers } from '@/features/users'
 import { DeleteUserDialog } from '@/features/users/components/DeleteUserDialog'
 import { UserFormDialog } from '@/features/users/components/UserFormDialog'
+import { UsersPageHeader } from '@/features/users/components/UsersPageHeader'
 import { UsersTable } from '@/features/users/components/UsersTable'
+import { UsersToolbar } from '@/features/users/components/UsersToolbar'
+import { usePagination } from '@/hooks/usePagination'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
 import { getErrorMessage } from '@/services/api'
-import type { User } from '@/types/user.types'
+import type { User, UserStatus } from '@/types/user.types'
 
 const NO_USERS: User[] = []
 const NO_ROLES: AccessRole[] = []
 
+/** Users (Stitch): status tabs, role filter and search over a paged table in one card. */
 export default function UsersPage() {
   const { t } = useTranslation()
   const currentUser = useAuthStore(selectCurrentUser)
   const usersQuery = useUsers()
   const rolesQuery = useAccessRoles()
   const users = usersQuery.data ?? NO_USERS
+  const roles = rolesQuery.data ?? NO_ROLES
   const [query, setQuery] = useState('')
+  const [status, setStatus] = useState<UserStatus | ''>('')
+  const [role, setRole] = useState('')
   const [form, setForm] = useState<{ user: User | null } | null>(null)
   const [deletingUser, setDeletingUser] = useState<User | null>(null)
-  const visibleUsers = useMemo(() => filterUsers(users, query), [query, users])
-  const roles = rolesQuery.data ?? NO_ROLES
+  const visibleUsers = useMemo(() => filterUsers(users, { query, status, role }), [query, role, status, users])
+  const pagination = usePagination(visibleUsers)
+  const { resetPage } = pagination
+  const roleNames = useMemo(() => new Map(roles.map((item) => [item.code, item.name])), [roles])
   // The server refuses the other roles and their accounts (UsersService).
   const manageable = useMemo(() => manageableRoleCodes(currentUser, roles), [currentUser, roles])
-  const assignableRoles = useMemo(() => roles.filter((role) => manageable.has(role.code)), [manageable, roles])
+  const assignableRoles = useMemo(() => roles.filter((item) => manageable.has(item.code)), [manageable, roles])
+
+  const withReset =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value)
+      resetPage()
+    }
 
   return (
-    <DashboardLayout
-      title={t('users.title')}
-      breadcrumb={t('users.breadcrumb')}
-      action={
-        <Button onClick={() => setForm({ user: null })} size="sm">
-          <Plus size={16} /> {t('users.addBtn')}
-        </Button>
-      }
-    >
-      <div className="flex-1 min-h-0 flex flex-col gap-4">
-        {usersQuery.isError && (
-          <Alert variant="destructive" className="p-3 text-sm">
-            <AlertDescription className="text-sm">
-              {getErrorMessage(usersQuery.error, t('users.loadError'))}
-            </AlertDescription>
-          </Alert>
-        )}
-        <Input
-          label={t('common.searchLabel')}
-          startIcon={<Search size={16} />}
-          containerClassName="max-w-md"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('users.searchPlaceholder')}
-        />
+    <DashboardLayout contentClassName="projects-ui bg-pj-bg text-pj-fg md:px-8 md:py-6">
+      <UsersPageHeader onCreate={() => setForm({ user: null })} />
+      <UsersToolbar
+        totalCount={users.length}
+        status={status}
+        onStatusChange={withReset(setStatus)}
+        role={role}
+        roles={roles}
+        onRoleChange={withReset(setRole)}
+        search={query}
+        onSearchChange={withReset(setQuery)}
+      />
+      {usersQuery.isError && (
+        <Alert variant="destructive" className="mb-4 p-3 text-sm">
+          <AlertDescription className="text-sm">
+            {getErrorMessage(usersQuery.error, t('users.loadError'))}
+          </AlertDescription>
+        </Alert>
+      )}
+      <Card className="overflow-hidden border-pj-border">
         {usersQuery.isLoading ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
-            <LoadingState message={t('users.loading')} className="rounded-none border-0" />
-          </div>
+          <LoadingState message={t('users.loading')} className="rounded-none border-0 py-10" />
         ) : visibleUsers.length === 0 ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-border bg-card p-6">
-            <p className="text-sm text-muted-foreground">{t('users.empty')}</p>
-          </div>
+          <p className="px-4 py-10 text-center text-pj-body text-pj-muted">{t('users.empty')}</p>
         ) : (
-          <UsersTable
-            users={visibleUsers}
-            currentUserId={currentUser?.id}
-            canManage={(user) => manageable.has(user.role)}
-            onEdit={(user) => setForm({ user })}
-            onDelete={setDeletingUser}
-          />
+          <>
+            <UsersTable
+              users={pagination.pageItems}
+              currentUserId={currentUser?.id}
+              roleNames={roleNames}
+              canManage={(user) => manageable.has(user.role)}
+              onEdit={(user) => setForm({ user })}
+              onDelete={setDeletingUser}
+            />
+            <ProjectsPagination pagination={pagination} itemsLabel={t('pagination.users')} />
+          </>
         )}
-      </div>
+      </Card>
 
       <UserFormDialog
         open={Boolean(form)}

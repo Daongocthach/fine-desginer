@@ -1,25 +1,30 @@
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/common/components/ui/badge'
-import { StatusBadge } from '@/common/components/ui/status-badge'
 import { ROLES } from '@/features/auth/constants'
 import type { UserRole, UserStatus } from '@/types/user.types'
+import { cn } from '@/utils/cn'
 import { getRoleLabel } from '@/utils/role-label'
 
-export function UserRoleBadge({ role }: { role: UserRole }) {
+const SOFT_BADGE = 'inline-flex h-[22px] items-center whitespace-nowrap rounded-md px-2 text-xs font-medium'
+
+/** Role label: blue for administrators, violet for engineers, grey for the other roles (needs `.projects-ui`). */
+export function UserRoleBadge({ role, name }: { role: UserRole; name?: string }) {
   const { t } = useTranslation()
-  const variant =
+  const tone =
     role === ROLES.admin
-      ? 'default'
+      ? 'bg-pj-accent-soft text-pj-accent'
       : role === ROLES.engineer
-        ? 'info'
-        : role === ROLES.operator
-          ? 'warning'
-          : 'secondary'
-  return <Badge variant={variant}>{getRoleLabel(t, role)}</Badge>
+        ? 'bg-pj-paused-bg text-pj-paused'
+        : 'bg-pj-draft-bg text-pj-draft'
+  return <span className={cn(SOFT_BADGE, tone)}>{getRoleLabel(t, role, name)}</span>
 }
 
+/** Active (green) or locked (red) label (needs `.projects-ui`). */
 export function UserStatusBadge({ status }: { status: UserStatus }) {
   const { t } = useTranslation()
   const active = status === 'ACTIVE'
-  return <StatusBadge tone={active ? 'ok' : 'muted'} label={active ? t('users.active') : t('users.inactive')} />
+  return (
+    <span className={cn(SOFT_BADGE, active ? 'bg-pj-ok-bg text-pj-ok' : 'bg-destructive/10 text-destructive')}>
+      {active ? t('users.active') : t('users.inactive')}
+    </span>
+  )
 }
