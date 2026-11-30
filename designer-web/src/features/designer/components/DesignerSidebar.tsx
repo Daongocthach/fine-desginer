@@ -60,7 +60,7 @@ export interface DesignerSidebarProps {
 /** Palette icon: the item's own icon, or a generic component icon for project symbols. */
 function WidgetVisualPreview({ item }: { item: DesignerPaletteItem }) {
   const Icon = item.icon ?? (item.symbolId ? Component : Blocks)
-  return <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+  return <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
 }
 
 const WIDGET_PANEL_CLASS = 'flex min-h-0 flex-1 flex-col'
@@ -301,20 +301,22 @@ export function DesignerSidebar({
                           type="button"
                           variant="ghost"
                           onClick={() => toggleCategory(category)}
-                          className="h-8 w-full justify-start gap-1.5 rounded-md bg-muted/60 pl-1.5 pr-2 text-left text-xs font-semibold text-foreground hover:bg-accent/70 hover:text-foreground active:scale-100"
+                          className="group/cat h-6 w-full justify-start gap-1 rounded-md px-0.5 text-left text-2xs font-semibold uppercase tracking-wide text-muted-foreground hover:bg-transparent hover:text-foreground active:scale-100"
                         >
-                          <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">
-                            {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-                          </span>
                           <span className="min-w-0 flex-1 truncate">{getCategoryLabel(category)}</span>
-                          <CountBadge
-                            className="shrink-0 rounded-full bg-background px-1.5 py-px"
-                            value={items.length}
-                          />
+                          <span
+                            className={cn(
+                              'flex size-4 shrink-0 items-center justify-center opacity-0 transition-opacity group-hover/cat:opacity-100 group-focus-visible/cat:opacity-100',
+                              collapsed && 'opacity-100',
+                            )}
+                          >
+                            {collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+                          </span>
+                          <CountBadge className="shrink-0 font-medium normal-case" value={items.length} />
                         </Button>
 
                         {!collapsed && (
-                          <div role="group" className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-1.5 pt-0.5">
+                          <div role="group" className="grid grid-cols-2 gap-2 pt-0.5">
                             {items.map((item) => {
                               const localizedLabel = getWidgetLabel(item)
                               const localizedItem = item.symbolId
