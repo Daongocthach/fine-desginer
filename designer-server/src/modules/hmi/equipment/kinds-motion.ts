@@ -133,7 +133,10 @@ const robotArm: EquipmentKind = {
         note: 'axis 6, tool flange',
       },
     ];
-    return { root: part('Robot', undefined, {}, undefined, [base]), motions };
+    return {
+      root: part('Robot', undefined, {}, undefined, [base]),
+      motions,
+    };
   },
 };
 

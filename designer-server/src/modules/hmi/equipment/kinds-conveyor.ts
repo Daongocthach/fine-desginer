@@ -164,7 +164,12 @@ const conveyor: EquipmentKind = {
           axis: 'z',
           note: 'head pulley (negative spin carries goods to +X)',
         },
-        { part: 'TailPulley', motion: 'spin', axis: 'z', note: 'tail pulley' },
+        {
+          part: 'TailPulley',
+          motion: 'spin',
+          axis: 'z',
+          note: 'tail pulley',
+        },
       );
     }
     if (flag(p, 'load')) {

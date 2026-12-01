@@ -282,7 +282,14 @@ const fan: EquipmentKind = {
       );
     return {
       root: part('Fan', undefined, {}, undefined, children),
-      motions: [{ part: 'Rotor', motion: 'spin', axis: 'z', note: 'impeller' }],
+      motions: [
+        {
+          part: 'Rotor',
+          motion: 'spin',
+          axis: 'z',
+          note: 'impeller',
+        },
+      ],
     };
   },
 };
