@@ -9,6 +9,8 @@ import { useAgentChat, useCancelAgentChat } from './useDesignerAgent'
 export interface AgentTask {
   id: string
   conversationId: string
+  /** Screen the request was sent from: it designs this screen, even after the user moves on. */
+  screenId: string
   mode: AgentChatMode
   approvedPlanId?: string
   content: string
@@ -40,7 +42,7 @@ const EMPTY_RUN: ConversationRun = {
   unread: false,
 }
 
-interface ScreenRuns {
+interface ProjectRuns {
   runs: Record<string, ConversationRun>
   controllers: Map<string, AbortController>
   cancellations: Map<string, Promise<unknown>>
@@ -49,12 +51,13 @@ interface ScreenRuns {
   listeners: Set<() => void>
 }
 
-// Requests belong to a screen and login session, rather than its mounted panel.
-const sessions = new WeakMap<QueryClient, Map<string, ScreenRuns>>()
-function screenRuns(client: QueryClient, key: string): ScreenRuns {
-  let screens = sessions.get(client)
-  if (!screens) sessions.set(client, (screens = new Map()))
-  let session = screens.get(key)
+// Requests belong to a project and login session, rather than its mounted panel:
+// they keep running while the user moves between the screens of the project.
+const sessions = new WeakMap<QueryClient, Map<string, ProjectRuns>>()
+function projectRuns(client: QueryClient, key: string): ProjectRuns {
+  let projects = sessions.get(client)
+  if (!projects) sessions.set(client, (projects = new Map()))
+  let session = projects.get(key)
   if (!session) {
     session = {
       runs: {},
@@ -64,7 +67,7 @@ function screenRuns(client: QueryClient, key: string): ScreenRuns {
       acceptance: new Map(),
       listeners: new Set(),
     }
-    screens.set(key, session)
+    projects.set(key, session)
   }
   return session
 }
@@ -76,7 +79,9 @@ function isAbortError(error: unknown) {
 }
 
 interface UseAgentConversationRunsOptions {
+  /** Open screen: cancellations are sent from it. */
   screenId: string
+  projectId: string
   /** Queued requests start only while this is true (editable, saved, not applying). */
   ready: boolean
   /** Captures the draft, images and settings when a request is enqueued. */
@@ -90,17 +95,18 @@ interface UseAgentConversationRunsOptions {
 
 export function useAgentConversationRuns({
   screenId,
+  projectId,
   ready,
   buildInput,
   onResult,
   onSettled,
   fallbackError,
 }: UseAgentConversationRunsOptions) {
-  const chat = useAgentChat(screenId)
+  const chat = useAgentChat()
   const { mutateAsync: cancelRequestAsync } = useCancelAgentChat(screenId)
   const queryClient = useQueryClient()
   const version = useAuthStore((state) => state.sessionVersion)
-  const session = screenRuns(queryClient, `${version}:${screenId}`)
+  const session = projectRuns(queryClient, `${version}:${projectId}`)
   const mounted = useRef(false)
   const subscribe = useCallback(
     (listener: () => void) => {
@@ -154,6 +160,7 @@ export function useAgentConversationRuns({
         if (!useAuthStore.getState().isCurrentVersion(version)) throw new DOMException('Session changed', 'AbortError')
         update(task.conversationId, (run) => (run.active?.id === task.id ? { ...run, phase: 'responding' } : run))
         return await chat.mutateAsync({
+          screenId: task.screenId,
           input: { ...prepared.input, priority: priority || undefined },
           signal: controller.signal,
           onAccepted: accepted,

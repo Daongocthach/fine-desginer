@@ -31,6 +31,11 @@ function createConversations() {
     replies,
     plans,
     assertOwned: jest.fn().mockResolvedValue({ id: 'owned' }),
+    // Each test screen stands for its own project.
+    ownerOf: jest.fn(async (screenId: string, userId: string) => ({
+      projectId: `project:${screenId}`,
+      userId,
+    })),
     history: jest.fn().mockResolvedValue([]),
     startTurn: jest.fn(
       async (
@@ -40,7 +45,7 @@ function createConversations() {
         const current = owners.get(input.conversationId);
         if (
           current &&
-          (current.screenId !== owner.screenId ||
+          (current.projectId !== owner.projectId ||
             current.userId !== owner.userId)
         )
           throw new Error('not owned');
@@ -85,7 +90,7 @@ function createConversations() {
         if (
           !plan ||
           plan.conversationId !== conversationId ||
-          planOwner?.screenId !== owner.screenId ||
+          planOwner?.projectId !== owner.projectId ||
           planOwner?.userId !== owner.userId ||
           plan.usedAt !== undefined ||
           plan.expiresAt <= Date.now()
@@ -277,6 +282,7 @@ describe('Designer agent', () => {
     expect(conversations.history).toHaveBeenCalledWith(
       conversationId,
       input.requestId,
+      id,
     );
     const messages = gateway.complete.mock.calls[0][1] as {
       role: string;
@@ -545,25 +551,29 @@ describe('Designer agent', () => {
     await new Promise((done) => setImmediate(done));
     await service.submit(id, userId, second);
     expect(conversations.turns.get(second.requestId)?.status).toBe('RUNNING');
-    expect(service.job(id, userId, first.requestId).status).toBe('RUNNING');
-    expect(service.job(id, userId, second.requestId).status).toBe('QUEUED');
+    expect((await service.job(id, userId, first.requestId)).status).toBe(
+      'RUNNING',
+    );
+    expect((await service.job(id, userId, second.requestId)).status).toBe(
+      'QUEUED',
+    );
     const calls = gateway.complete.mock.calls.length;
     // A retry after the acknowledgement was lost must not execute twice.
     await service.submit(id, userId, first);
     expect(gateway.complete).toHaveBeenCalledTimes(calls);
-    expect(() => service.job(id, randomUUID(), first.requestId)).toThrow(
-      'Request not found',
-    );
+    await expect(
+      service.job(id, randomUUID(), first.requestId),
+    ).rejects.toThrow('Request not found');
     completeFirst({
       model: 'test',
       content: JSON.stringify({ message: 'first reply', readyToDesign: false }),
     });
     await new Promise((done) => setImmediate(done));
-    expect(service.job(id, userId, first.requestId)).toMatchObject({
+    expect(await service.job(id, userId, first.requestId)).toMatchObject({
       status: 'DONE',
       result: { kind: 'message' },
     });
-    expect(service.job(id, userId, second.requestId)).toMatchObject({
+    expect(await service.job(id, userId, second.requestId)).toMatchObject({
       status: 'DONE',
       result: { kind: 'message' },
     });
@@ -590,10 +600,10 @@ describe('Designer agent', () => {
     await service.submit(id, userId, first);
     await new Promise((done) => setImmediate(done));
     await service.submit(id, userId, second);
-    expect(service.cancel(id, randomUUID(), second.requestId)).toEqual({
+    expect(await service.cancel(id, randomUUID(), second.requestId)).toEqual({
       cancelled: false,
     });
-    expect(service.cancel(id, userId, second.requestId)).toEqual({
+    expect(await service.cancel(id, userId, second.requestId)).toEqual({
       cancelled: true,
     });
     expect(conversations.turns.get(second.requestId)?.status).toBe('CANCELLED');
@@ -604,7 +614,9 @@ describe('Designer agent', () => {
     });
     await new Promise((done) => setImmediate(done));
     expect(gateway.complete).toHaveBeenCalledTimes(calls);
-    expect(service.job(id, userId, second.requestId).status).toBe('CANCELLED');
+    expect((await service.job(id, userId, second.requestId)).status).toBe(
+      'CANCELLED',
+    );
   });
 
   it('rejects jobs outside the owned conversation before persisting or starting work', async () => {
@@ -614,7 +626,7 @@ describe('Designer agent', () => {
       'not owned',
     );
     expect(conversations.startTurn).toHaveBeenCalledTimes(calls);
-    expect(() => service.job(id, userId, input.requestId)).toThrow(
+    await expect(service.job(id, userId, input.requestId)).rejects.toThrow(
       'Request not found',
     );
   });
@@ -710,7 +722,9 @@ describe('Designer agent', () => {
     });
     await new Promise((done) => setImmediate(done));
     expect(resolvers).toHaveLength(2);
-    expect(service.runningConversations(id, userId)).toHaveLength(2);
+    expect(service.runningConversations(`project:${id}`, userId)).toHaveLength(
+      2,
+    );
     const reply = {
       model: 'test',
       content: JSON.stringify({
@@ -721,7 +735,7 @@ describe('Designer agent', () => {
     resolvers.forEach((done) => done(reply));
     await expect(first).resolves.toMatchObject({ kind: 'proposal' });
     await expect(second).resolves.toMatchObject({ kind: 'proposal' });
-    expect(service.runningConversations(id, userId)).toEqual([]);
+    expect(service.runningConversations(`project:${id}`, userId)).toEqual([]);
   });
   it('rejects design without a valid approval for the same conversation', async () => {
     await expect(design({ approvedPlanId: undefined })).rejects.toThrow(
@@ -813,7 +827,7 @@ describe('Designer agent', () => {
     expect(result).toHaveProperty('planId', expect.any(String));
     expect(result).not.toHaveProperty('normalizedProposal');
     expect(conversations.startTurn).toHaveBeenLastCalledWith(
-      { screenId: id, userId },
+      { projectId: `project:${id}`, userId },
       expect.objectContaining({ imageNames: ['mau.png'], mode: 'discuss' }),
     );
     expect(conversations.replies.at(-1)).toMatchObject({
@@ -861,12 +875,12 @@ describe('Designer agent', () => {
     const first = service.chat(id, userId, input);
     await new Promise((done) => setImmediate(done));
     expect(
-      service.cancel(id, userId, '30000000-0000-4000-8000-000000000003'),
+      await service.cancel(id, userId, '30000000-0000-4000-8000-000000000003'),
     ).toEqual({ cancelled: false });
-    expect(service.cancel(id, randomUUID(), input.requestId)).toEqual({
+    expect(await service.cancel(id, randomUUID(), input.requestId)).toEqual({
       cancelled: false,
     });
-    expect(service.cancel(id, userId, input.requestId)).toEqual({
+    expect(await service.cancel(id, userId, input.requestId)).toEqual({
       cancelled: true,
     });
     expect(gateway.complete.mock.calls[0][3].signal.aborted).toBe(true);
@@ -891,7 +905,7 @@ describe('Designer agent', () => {
     });
     const pending = service.chat(id, userId, input);
     await new Promise((done) => setImmediate(done));
-    expect(service.cancel(id, userId, input.requestId)).toEqual({
+    expect(await service.cancel(id, userId, input.requestId)).toEqual({
       cancelled: true,
     });
     continueValidation();

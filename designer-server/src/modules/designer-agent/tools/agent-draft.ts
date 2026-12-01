@@ -58,6 +58,25 @@ export interface AgentGlossaryOperation {
   isNew: boolean;
 }
 
+/** Screen the draft tools edit. A pending screen is created when the proposal is applied. */
+export interface DraftScreen {
+  id: string;
+  projectId: string;
+  width: number;
+  height: number;
+  name?: string;
+  pending?: boolean;
+  /** Stored design version when the screen was loaded. */
+  designVersion?: number;
+}
+
+/** Draft of one screen of the request. */
+export interface DraftScreenState {
+  base: SaveScreenDesignDto;
+  document: SaveScreenDesignDto;
+  screen: DraftScreen;
+}
+
 export interface DraftTag {
   id: string;
   name: string;
@@ -70,13 +89,18 @@ export interface DraftTag {
 }
 
 /**
- * Working copy of a screen document and of project tag changes that the
- * agent tools edit during one request. Nothing is stored until the user
- * applies the resulting proposal.
+ * Working copy of the screen documents and of project tag changes that the
+ * agent tools edit during one request. The tools edit one screen at a time:
+ * the request's own screen first, others after `openScreen`. Nothing is
+ * stored until the user applies the resulting proposal.
  */
 export class AgentDraft {
-  readonly base: SaveScreenDesignDto;
+  base: SaveScreenDesignDto;
   document: SaveScreenDesignDto;
+  /** Screen the request was sent from; the proposal's main operations change it. */
+  readonly primaryScreenId: string;
+  /** Drafts of the opened screens other than the one being edited. */
+  private readonly parked = new Map<string, DraftScreenState>();
   readonly tagOperations: AgentTagOperation[] = [];
   /** Screens the request creates; actions can target them before they exist. */
   readonly screenOperations: AgentScreenOperation[] = [];
@@ -88,16 +112,70 @@ export class AgentDraft {
 
   constructor(
     base: SaveScreenDesignDto,
-    readonly screen: {
-      id: string;
-      projectId: string;
-      width: number;
-      height: number;
-    },
+    public screen: DraftScreen,
   ) {
+    this.primaryScreenId = screen.id;
     this.base = structuredClone(base);
     this.document = structuredClone(base);
     this.document.widgets = this.document.widgets.map(migrateRetiredEquipment);
+  }
+
+  /** The screen was opened by this request (its draft is kept). */
+  hasScreen(id: string) {
+    return id === this.screen.id || this.parked.has(id);
+  }
+
+  /**
+   * Makes another screen the one the tools edit. The current draft is kept
+   * for the proposal. `base` is the stored document of a screen not opened
+   * yet (empty for a pending screen).
+   */
+  openScreen(screen: DraftScreen, base?: SaveScreenDesignDto) {
+    if (screen.id === this.screen.id) return;
+    const kept = this.parked.get(screen.id);
+    if (!kept && !base)
+      throw new BadRequestException(`Màn hình ${screen.id} chưa được tải.`);
+    this.parked.set(this.screen.id, {
+      base: this.base,
+      document: this.document,
+      screen: this.screen,
+    });
+    this.parked.delete(screen.id);
+    if (kept) {
+      ({
+        base: this.base,
+        document: this.document,
+        screen: this.screen,
+      } = kept);
+      return;
+    }
+    this.base = structuredClone(base!);
+    this.document = structuredClone(base!);
+    this.document.widgets = this.document.widgets.map(migrateRetiredEquipment);
+    this.screen = screen;
+  }
+
+  /** Back to the request's own screen. */
+  focusPrimary() {
+    const primary = this.parked.get(this.primaryScreenId);
+    if (primary) this.openScreen(primary.screen);
+  }
+
+  /** Drafts of every opened screen, the one being edited included. */
+  screenStates(): DraftScreenState[] {
+    return [
+      { base: this.base, document: this.document, screen: this.screen },
+      ...this.parked.values(),
+    ];
+  }
+
+  /** Other screens the request changed (pending screens with widgets included). */
+  otherScreenChanges(): DraftScreenState[] {
+    return this.screenStates().filter(
+      (state) =>
+        state.screen.id !== this.primaryScreenId &&
+        JSON.stringify(state.base) !== JSON.stringify(state.document),
+    );
   }
 
   get widgets() {
@@ -305,7 +383,10 @@ export class AgentDraft {
       this.tagOperations.length > 0 ||
       this.screenOperations.length > 0 ||
       this.glossaryOperations.length > 0 ||
-      JSON.stringify(this.base) !== JSON.stringify(this.document)
+      this.screenStates().some(
+        (state) =>
+          JSON.stringify(state.base) !== JSON.stringify(state.document),
+      )
     );
   }
 }

@@ -132,6 +132,18 @@ export interface AgentLintReport {
   issues: AgentLintIssue[]
 }
 
+/** Widget operations of another screen of one proposal (the assistant opened it). */
+export interface AgentScreenDesign {
+  /** Stored screen, or the placeholder id of a CREATE_SCREEN operation. */
+  screenId: string
+  name: string
+  /** Created by the proposal. */
+  pending?: boolean
+  baseVersion: number
+  operations: AgentDesignOperation[]
+  warnings: string[]
+}
+
 export interface AgentProgress {
   running: boolean
   steps: AgentStep[]
@@ -153,6 +165,8 @@ export interface AgentProposal {
   screenOperations?: AgentScreenOperation[]
   /** Glossary terms added or completed by a screen translation. */
   glossaryOperations?: AgentGlossaryOperation[]
+  /** Changes to other screens of the project, saved together. */
+  screenDesigns?: AgentScreenDesign[]
   steps?: AgentStep[]
   lint?: AgentLintReport
 }
@@ -163,6 +177,7 @@ export interface ApplyAgentProposalInput {
   tagOperations?: AgentTagOperation[]
   screenOperations?: AgentScreenOperation[]
   glossaryOperations?: AgentGlossaryOperation[]
+  screenDesigns?: Pick<AgentScreenDesign, 'screenId' | 'operations'>[]
   /** Assistant message carrying the proposal; the server marks it applied. */
   messageId?: string
 }
@@ -182,7 +197,7 @@ export type AgentProposalResponse = AgentProposal & { messageId: string; proposa
 
 export type AgentChatResponse = AgentProposalResponse | AgentMessageResponse
 
-/** A chat of the current user with the assistant on one screen. */
+/** A chat of the current user with the assistant in one project; it follows them across screens. */
 export interface AgentConversation {
   id: string
   /** Null until the first message names it. */
@@ -200,6 +215,9 @@ export type AgentProposalState = 'PENDING' | 'APPLIED'
 export interface AgentStoredMessage {
   id: string
   conversationId: string
+  /** Screen the message was sent from; its proposal applies there. Null once deleted. */
+  screenId?: string | null
+  screenName?: string | null
   role: 'USER' | 'ASSISTANT'
   mode: 'discuss' | 'design'
   content: string
@@ -251,7 +269,10 @@ export interface DesignerAgentContext {
 }
 
 /** The design stored after applying a proposal. */
-export type AppliedAgentDesign = SavedScreenDesign
+export type AppliedAgentDesign = SavedScreenDesign & {
+  /** Other screens the proposal saved. */
+  otherScreens?: { id: string; name: string }[]
+}
 
 /** The current user's pending draft of a screen from an MCP client (Claude Code, VSCode). */
 export interface McpDraft {

@@ -20,6 +20,12 @@ import { HTML_DESIGN_GUIDE } from './tools/html-design';
 import { runQuickCommand } from './tools/quick-commands';
 import { lintScreen, type LintReport } from './tools/screen-lint';
 import { WIDGET_CHOICE_GUIDE } from './tools/widget-config';
+import { completeWidgetPatches, dropBindings } from './agent-proposal-patches';
+import {
+  draftScreenDesigns,
+  loadDraftScreen,
+  validateDraftScreens,
+} from './agent-screen-designs';
 
 import type { AgentIntegrations } from './agent-integrations';
 import type { AgentProposalValidator } from './agent-proposal-validator';
@@ -215,9 +221,9 @@ export class AgentProposals {
       modelParts: this.integrations.modelParts(context.screen.projectId),
       modelJoints: this.integrations.modelJoints(context.screen.projectId),
       modelLibrary: this.integrations.modelLibrary(context.screen.projectId),
-      generateModel: this.integrations.modelGenerator(
-        context.screen.projectId,
-      ),
+      generateModel: this.integrations.modelGenerator(context.screen.projectId),
+      loadScreen: (id) =>
+        loadDraftScreen(this.validator, context.screen.projectId, id),
     });
     return { context, base, draft, tools };
   }
@@ -267,7 +273,13 @@ export class AgentProposals {
       true,
     );
     const hasImages = Boolean(dto.images?.length);
-    const options = await loopOptions(this.gateway, dto, history, draft, request.controller.signal);
+    const options = await loopOptions(
+      this.gateway,
+      dto,
+      history,
+      draft,
+      request.controller.signal,
+    );
     const result = await runAgentLoop({
       ...options,
       prompt: dto.prompt,
@@ -278,22 +290,18 @@ export class AgentProposals {
       tools,
       signal: request.controller.signal,
       complete: (messages, opts) =>
-        this.gateway.complete(dto.model, messages, hasImages || options.vision, opts),
-      validate: async () =>
-        (
-          await this.validate(
-            screenId,
-            {
-              assistantMessage: 'Đề xuất.',
-              design: structuredClone(draft.document),
-            },
-            new Set(draft.pendingTags.keys()),
-            this.validator.savedBindings(draft.base),
-          )
-        ).warnings,
+        this.gateway.complete(
+          dto.model,
+          messages,
+          hasImages || options.vision,
+          opts,
+        ),
+      // Every screen the request changed must be savable.
+      validate: () =>
+        validateDraftScreens(draft, this.validator, this.validate),
       applyLegacy: async (operations) => {
-        this.dropBindings(operations);
-        this.completeWidgetPatches(draft.document, operations);
+        dropBindings(operations);
+        completeWidgetPatches(draft.document, operations);
         const proposal = plainToInstance(ValidateAgentDesignDto, {
           assistantMessage: 'Đề xuất.',
           operations,
@@ -341,6 +349,13 @@ export class AgentProposals {
       lint?: LintReport;
     },
   ) {
+    // The main operations are those of the request's own screen.
+    draft.focusPrimary();
+    const screenDesigns = await draftScreenDesigns(
+      draft,
+      this.validator,
+      this.validate,
+    );
     const checked = await this.validate(
       screenId,
       {
@@ -358,6 +373,7 @@ export class AgentProposals {
       ...(draft.screenOperations.length
         ? { screenOperations: draft.screenOperations }
         : {}),
+      ...(screenDesigns.length ? { screenDesigns } : {}),
       ...(meta.steps ? { steps: meta.steps } : {}),
       lint: meta.lint ?? lintScreen(draft.document, draft.screen),
     };
@@ -425,9 +441,9 @@ export class AgentProposals {
         throw new BadGatewayException('AI trả phản hồi không hợp lệ.');
       return { kind: 'answer' as const, message };
     }
-    this.dropBindings(body.operations);
+    dropBindings(body.operations);
     delete (body as Record<string, unknown>).tagOperations;
-    this.completeWidgetPatches(baseDocument, body.operations);
+    completeWidgetPatches(baseDocument, body.operations);
     const proposal = plainToInstance(ValidateAgentDesignDto, body);
     const errors = await validateDto(proposal, {
       whitelist: true,
@@ -457,53 +473,6 @@ export class AgentProposals {
       this.validator.savedBindings(baseDocument),
     );
     return { kind: 'proposal' as const, checked };
-  }
-
-  /**
-   * UPDATE_WIDGET patches may omit the name and type of the widget they
-   * change; fill them in from the current document before DTO validation.
-   */
-  /**
-   * The assistant designs UI only: binding lists in model operations are
-   * dropped, so new widgets come unbound and existing ones keep theirs.
-   */
-  dropBindings(operations: unknown) {
-    if (!Array.isArray(operations)) return;
-    for (const operation of operations as unknown[]) {
-      const widget =
-        operation && typeof operation === 'object'
-          ? (operation as Record<string, unknown>).widget
-          : undefined;
-      if (widget && typeof widget === 'object' && !Array.isArray(widget))
-        delete (widget as Record<string, unknown>).bindings;
-    }
-  }
-
-  completeWidgetPatches(
-    baseDocument: SaveScreenDesignDto,
-    operations: unknown,
-  ) {
-    if (!Array.isArray(operations)) return;
-    const byId = new Map(
-      baseDocument.widgets.map((widget) => [widget.id, widget]),
-    );
-    for (const operation of operations as unknown[]) {
-      if (!operation || typeof operation !== 'object') continue;
-      const { type, widgetId, widget } = operation as Record<string, unknown>;
-      if (
-        type !== 'UPDATE_WIDGET' ||
-        typeof widgetId !== 'string' ||
-        !widget ||
-        typeof widget !== 'object' ||
-        Array.isArray(widget)
-      )
-        continue;
-      const current = byId.get(widgetId);
-      if (!current) continue;
-      const patch = widget as Record<string, unknown>;
-      patch.name ??= current.name;
-      patch.type ??= current.type;
-    }
   }
 
   async validateProposal(screenId: string, proposal: ValidateAgentDesignDto) {

@@ -77,12 +77,12 @@ export function useAgentProgress(screenId: string, requestId: string | undefined
 /** Polling interval while the server still processes a request this tab does not track. */
 const RUNNING_POLL_MS = 3000
 
-/** The current user's conversations on the screen, most recent first. */
-export function useAgentConversations(screenId: string, enabled = true) {
+/** The current user's conversations in the project of the screen, most recent first. */
+export function useAgentConversations(screenId: string, projectId: string, enabled = true) {
   return useQuery({
-    queryKey: designerAgentKeys.conversations(screenId),
+    queryKey: designerAgentKeys.conversations(projectId),
     queryFn: ({ signal }) => listAgentConversations(screenId, signal),
-    enabled,
+    enabled: enabled && Boolean(projectId),
     refetchInterval: (query) =>
       query.state.data?.some((conversation) => conversation.running) ? RUNNING_POLL_MS : false,
   })
@@ -92,11 +92,16 @@ export function useAgentConversations(screenId: string, enabled = true) {
  * Stored messages of a conversation. `pollWhileRunning` keeps refreshing while a
  * stored request is still RUNNING (for example after reloading the page).
  */
-export function useAgentMessages(screenId: string, conversationId: string | null, pollWhileRunning: boolean) {
+export function useAgentMessages(
+  screenId: string,
+  projectId: string,
+  conversationId: string | null,
+  pollWhileRunning: boolean,
+) {
   return useQuery({
-    queryKey: designerAgentKeys.messages(screenId, conversationId ?? ''),
+    queryKey: designerAgentKeys.messages(projectId, conversationId ?? ''),
     queryFn: ({ signal }) => listAgentMessages(screenId, conversationId ?? '', signal),
-    enabled: Boolean(conversationId),
+    enabled: Boolean(conversationId && projectId),
     refetchInterval: (query) =>
       pollWhileRunning &&
       query.state.data?.some((message) => message.status === 'RUNNING' || message.status === 'QUEUED')
@@ -105,40 +110,43 @@ export function useAgentMessages(screenId: string, conversationId: string | null
   })
 }
 
-export function useCreateAgentConversation(screenId: string) {
+export function useCreateAgentConversation(screenId: string, projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => createAgentConversation(screenId),
     onSuccess: (conversation) => {
-      queryClient.setQueryData<AgentConversation[]>(designerAgentKeys.conversations(screenId), (current = []) => [
+      queryClient.setQueryData<AgentConversation[]>(designerAgentKeys.conversations(projectId), (current = []) => [
         conversation,
         ...current.filter((item) => item.id !== conversation.id),
       ])
-      queryClient.setQueryData<AgentStoredMessage[]>(designerAgentKeys.messages(screenId, conversation.id), [])
+      queryClient.setQueryData<AgentStoredMessage[]>(designerAgentKeys.messages(projectId, conversation.id), [])
     },
   })
 }
 
-export function useDeleteAgentConversation(screenId: string) {
+export function useDeleteAgentConversation(screenId: string, projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (conversationId: string) => deleteAgentConversation(screenId, conversationId),
     onSuccess: (_result, conversationId) => {
-      queryClient.setQueryData<AgentConversation[]>(designerAgentKeys.conversations(screenId), (current = []) =>
+      queryClient.setQueryData<AgentConversation[]>(designerAgentKeys.conversations(projectId), (current = []) =>
         current.filter((item) => item.id !== conversationId),
       )
-      queryClient.removeQueries({ queryKey: designerAgentKeys.messages(screenId, conversationId) })
+      queryClient.removeQueries({ queryKey: designerAgentKeys.messages(projectId, conversationId) })
     },
   })
 }
 
-export function useAgentChat(screenId: string) {
+/** Sends a request from `screenId`: the screen it designs, which the user may leave while it runs. */
+export function useAgentChat() {
   return useMutation({
     mutationFn: ({
+      screenId,
       input,
       signal,
       onAccepted,
     }: {
+      screenId: string
       input: AgentChatInput
       signal?: AbortSignal
       onAccepted?: () => void
@@ -163,12 +171,15 @@ export function useCancelAgentChat(screenId: string) {
 export function useApplyAgentProposal(screenId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: ApplyAgentProposalInput) => applyDesignerAgentProposal(screenId, input),
+    /** `targetScreenId`: the screen the proposal was made on, when it is not the open one. */
+    mutationFn: ({ targetScreenId, ...input }: ApplyAgentProposalInput & { targetScreenId?: string }) =>
+      applyDesignerAgentProposal(targetScreenId ?? screenId, input),
     retry: false,
     onSuccess: (screen, input) => {
-      cacheAppliedProposal(queryClient, screenId, screen, input)
+      cacheAppliedProposal(queryClient, input.targetScreenId ?? screenId, screen, input)
       // The proposal message is now marked applied on the server.
-      if (input.messageId) void queryClient.invalidateQueries({ queryKey: designerAgentKeys.conversations(screenId) })
+      if (input.messageId)
+        void queryClient.invalidateQueries({ queryKey: designerAgentKeys.conversations(screen.projectId) })
     },
   })
 }
@@ -178,15 +189,25 @@ function cacheAppliedProposal(
   queryClient: QueryClient,
   screenId: string,
   screen: AppliedAgentDesign,
-  proposal: Pick<ApplyAgentProposalInput, 'tagOperations' | 'screenOperations' | 'glossaryOperations'>,
+  proposal: Pick<
+    ApplyAgentProposalInput,
+    'tagOperations' | 'screenOperations' | 'glossaryOperations' | 'screenDesigns'
+  >,
 ) {
   queryClient.setQueryData(screenKeys.detail(screen.id), screen)
   queryClient.setQueryData(widgetKeys.screen(screen.id), screen.widgets)
   void queryClient.invalidateQueries({ queryKey: designerAgentKeys.context(screenId) })
+  // Other screens the proposal saved are refetched when opened.
+  for (const other of screen.otherScreens ?? []) {
+    void queryClient.invalidateQueries({ queryKey: screenKeys.detail(other.id) })
+    void queryClient.invalidateQueries({ queryKey: widgetKeys.screen(other.id) })
+    void queryClient.invalidateQueries({ queryKey: designerAgentKeys.context(other.id) })
+  }
   // Created, renamed or deleted tags show up in the tag lists and pickers.
   if (proposal.tagOperations?.length) void queryClient.invalidateQueries({ queryKey: tagKeys.all })
   // New screens show up in the screen list and the navigation pickers.
-  if (proposal.screenOperations?.length) void queryClient.invalidateQueries({ queryKey: screenKeys.all })
+  if (proposal.screenOperations?.length || proposal.screenDesigns?.length)
+    void queryClient.invalidateQueries({ queryKey: screenKeys.all })
   // New `{t.key}` terms resolve on the canvas once the glossary is refetched.
   if (proposal.glossaryOperations?.length)
     void queryClient.invalidateQueries({ queryKey: projectKeys.glossary(screen.projectId) })

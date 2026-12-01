@@ -170,6 +170,7 @@ model Project {
   tags            Tag[]
   screens         Screen[]
   screenGroups    ScreenGroup[]
+  agentConversations AgentConversation[]
   codeAssets      ProjectCodeAsset[]
   /// Screen event handlers. Rows with a null screenId were project-level events, now retired.
   eventHandlers   EventHandler[]
@@ -381,7 +382,7 @@ model Screen {
   widgets       Widget[]
   document      ScreenDocumentRow?
   eventHandlers EventHandler[]
-  agentConversations AgentConversation[]
+  agentMessages AgentMessage[]
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -655,20 +656,20 @@ model ProjectAsset {
   @@map("project_assets")
 }
 
-/// Designer AI assistant chat of one user on one screen. Private to its user.
+/// Designer AI assistant chat of one user in one project; it follows the user across screens. Private to its user.
 model AgentConversation {
   id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  screenId  String         @map("screen_id") @db.Uuid
+  projectId String         @map("project_id") @db.Uuid
   userId    String         @map("user_id") @db.Uuid
   /// Null until the first message names the conversation.
   title     String?        @db.VarChar(200)
-  screen    Screen         @relation(fields: [screenId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  project   Project        @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   user      User           @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   messages  AgentMessage[]
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@index([screenId, userId, updatedAt], map: "idx_agent_conversations_screen_user_updated")
+  @@index([projectId, userId, updatedAt], map: "idx_agent_conversations_project_user_updated")
   @@index([userId], map: "idx_agent_conversations_user_id")
   @@map("agent_conversations")
 }
@@ -677,6 +678,9 @@ model AgentConversation {
 model AgentMessage {
   id             String            @id @db.Uuid
   conversationId String            @map("conversation_id") @db.Uuid
+  /// Screen open when the message was sent; its proposal applies to it. Null once the screen is deleted.
+  screenId       String?           @map("screen_id") @db.Uuid
+  screen         Screen?           @relation(fields: [screenId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   /// USER | ASSISTANT
   role           String            @db.VarChar(20)
   /// discuss | design

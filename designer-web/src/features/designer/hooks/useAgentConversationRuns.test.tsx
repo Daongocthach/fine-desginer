@@ -13,21 +13,22 @@ vi.mock('../services', () => ({
 const send = vi.mocked(services.sendDesignerAgentChat)
 const cancelChat = vi.mocked(services.cancelDesignerAgentChat)
 
-function task(conversationId: string, id: string): AgentTask {
-  return { id, conversationId, mode: 'discuss', content: id, files: [], imageNames: [] }
+function task(conversationId: string, id: string, screenId = 'screen-1'): AgentTask {
+  return { id, conversationId, screenId, mode: 'discuss', content: id, files: [], imageNames: [] }
 }
 
 function reply(messageId: string): AgentChatResponse {
   return { kind: 'message', messageId, message: 'ok', readyToDesign: false, revision: 1 }
 }
 
-function setup(queryClient = createTestQueryClient(), screenId = 'screen-1') {
+function setup(queryClient = createTestQueryClient(), screenId = 'screen-1', projectId = 'project-1') {
   const onResult = vi.fn()
   const onSettled = vi.fn()
   const hook = renderHookWithProviders(
     () =>
       useAgentConversationRuns({
         screenId,
+        projectId,
         ready: true,
         fallbackError: 'failed',
         buildInput: async (item) => ({ conversationId: item.conversationId, requestId: item.id }) as AgentChatInput,
@@ -41,6 +42,26 @@ function setup(queryClient = createTestQueryClient(), screenId = 'screen-1') {
 
 describe('useAgentConversationRuns', () => {
   afterEach(() => vi.clearAllMocks())
+
+  it('keeps the requests of a project while the user moves to another of its screens', async () => {
+    const client = createTestQueryClient()
+    const answer = deferred<AgentChatResponse>()
+    send.mockImplementationOnce((_screenId, _input, _signal, accepted) => {
+      accepted?.()
+      return answer.promise
+    })
+    const first = setup(client)
+    act(() => first.result.current.enqueue(task('a', 'a1')))
+    await waitFor(() => expect(first.result.current.runs.a?.active?.id).toBe('a1'))
+    first.unmount()
+
+    const next = setup(client, 'screen-2')
+    expect(next.result.current.runs.a?.active?.id).toBe('a1')
+    // The request is sent from (and designs) the screen it was written on.
+    expect(send.mock.calls[0][0]).toBe('screen-1')
+    await act(async () => answer.resolve(reply('m1')))
+    await waitFor(() => expect(next.result.current.runs.a.active).toBeUndefined())
+  })
 
   it('hands the entire queue to the server immediately and presents replies in order', async () => {
     const pending = new Map<string, ReturnType<typeof deferred<AgentChatResponse>>>()
@@ -105,7 +126,7 @@ describe('useAgentConversationRuns', () => {
     expect(signal?.aborted).toBe(false)
     expect(cancelChat).not.toHaveBeenCalled()
 
-    const other = setup(client, 'screen-2')
+    const other = setup(client, 'screen-9', 'project-2')
     expect(other.result.current.runs).toEqual({})
     await act(async () => firstReply.resolve(reply('m1')))
     await waitFor(() => expect(send).toHaveBeenCalledTimes(2))

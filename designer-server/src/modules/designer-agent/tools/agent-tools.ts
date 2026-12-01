@@ -22,6 +22,7 @@ import { RENDER_PREVIEW_TOOL } from './render-preview';
 import { READ_TOOLS } from './read-tools';
 import { SECTION_TEMPLATE_TOOLS } from './section-templates';
 import { SCREEN_DATA_TOOLS } from './screen-data-tools';
+import { SCREEN_SWITCH_TOOLS } from './screen-switch-tools';
 import { TAG_ADMIN_TOOL_LIST } from './tag-admin-tools';
 import { THEME_TOOLS } from './theme-tools';
 import { asArgs } from './tool-args';
@@ -44,6 +45,7 @@ const tools: AgentTool[] = [
   ...THEME_TOOLS,
   ...BINDING_TOOLS,
   ...SCREEN_DATA_TOOLS,
+  ...SCREEN_SWITCH_TOOLS,
   ...COMPOSE_TOOLS,
   ...SECTION_TEMPLATE_TOOLS,
   ...TAG_ADMIN_TOOL_LIST,
@@ -120,6 +122,9 @@ const TOOL_ALIASES: Record<string, string> = {
   change_theme: 'recolor_screen',
   set_theme: 'recolor_screen',
   recolor: 'recolor_screen',
+  switch_screen: 'open_screen',
+  edit_screen: 'open_screen',
+  goto_screen: 'open_screen',
 };
 
 /** Tool for a name, accepting known aliases, case and singular/plural slips. */
@@ -169,6 +174,7 @@ export function createToolContext(
     modelJoints?: ModelJointsLookup;
     modelLibrary?: ModelLibrary;
     generateModel?: ModelGenerator;
+    loadScreen?: AgentToolContext['loadScreen'];
   } = {},
 ): AgentToolContext {
   const cache = new Map<string, unknown>();
@@ -186,5 +192,6 @@ export function createToolContext(
     modelJoints: options.modelJoints,
     modelLibrary: options.modelLibrary,
     generateModel: options.generateModel,
+    loadScreen: options.loadScreen,
   };
 }

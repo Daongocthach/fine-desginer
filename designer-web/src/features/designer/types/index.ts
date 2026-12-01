@@ -21,6 +21,7 @@ export type {
   AgentTagOperation,
   AgentGlossaryOperation,
   AgentScreenOperation,
+  AgentScreenDesign,
   AgentTagResource,
   AgentWidgetDefinition,
   AppliedAgentDesign,

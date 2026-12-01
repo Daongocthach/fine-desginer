@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowUp,
@@ -72,6 +73,8 @@ import { AgentProposalDialog } from './AgentProposalDialog'
 import { AgentConversationList } from './AgentConversationList'
 import { AgentImagePreviewDialog, type AgentImagePreview } from './AgentImagePreviewDialog'
 import { AgentMessageWidgets } from './AgentMessageWidgets'
+import { AgentMessageScreen } from './AgentMessageScreen'
+import { useRememberedConversation } from '../hooks/useRememberedConversation'
 import { cn } from '@/utils/cn'
 import { copyText } from '@/features/settings/utils/clipboard'
 import { widgetDisplayName } from '../utils/widget-display.utils'
@@ -106,6 +109,8 @@ interface OpenProposal {
   conversationId: string
   messageId?: string
   applied: boolean
+  /** Screen the proposal was made on, when it is not the open one. */
+  targetScreen?: { id: string; name: string }
 }
 
 export interface DesignerAgentPanelProps {
@@ -147,9 +152,10 @@ function localMessage(task: AgentTask, status: MessageStatus, error?: string): C
   }
 }
 
-export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelProps) {
+export function DesignerAgentPanel({ screenId, screenName, onApplied }: DesignerAgentPanelProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const state = useDesignerStore(
     useShallow((s) => ({ screen: s.screen, documentReady: s.saveState === 'idle' || s.saveState === 'saved' })),
   )
@@ -158,19 +164,21 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
   )
   const actions = useDesignerActions()
   const store = useDesignerStoreApi()
+  // Conversations belong to the project: the same chat follows the user across its screens.
+  const projectId = state.screen?.projectId ?? ''
   const settingsQuery = useAgentSettings(screenId)
   const applyProposalMutation = useApplyAgentProposal(screenId)
-  const createConversation = useCreateAgentConversation(screenId)
-  const deleteConversation = useDeleteAgentConversation(screenId)
+  const createConversation = useCreateAgentConversation(screenId, projectId)
+  const deleteConversation = useDeleteAgentConversation(screenId, projectId)
   const recoveredCancel = useCancelAgentChat(screenId)
   const project = useProject(state.screen?.projectId)
   const canEdit = !!project.data && project.data.accessPermission !== 'VIEW'
-  const conversationsQuery = useAgentConversations(screenId, canEdit)
+  const conversationsQuery = useAgentConversations(screenId, projectId, canEdit)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [openProposal, setOpenProposal] = useState<OpenProposal>()
   const [panelError, setPanelError] = useState('')
   /** Undefined until the user picks one: the most recent conversation is shown. Null is a new chat. */
-  const [selectedId, setSelectedId] = useState<string | null>()
+  const [selectedId, setSelectedId] = useRememberedConversation(projectId)
   const [view, setView] = useState<'chat' | 'list'>('chat')
   const [now, setNow] = useState(() => Date.now())
   const preferences = useAgentPreferences()
@@ -214,13 +222,14 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
 
   const refreshConversation = async (conversationId: string) => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: designerAgentKeys.messages(screenId, conversationId) }),
-      queryClient.invalidateQueries({ queryKey: designerAgentKeys.conversations(screenId), exact: true }),
+      queryClient.invalidateQueries({ queryKey: designerAgentKeys.messages(projectId, conversationId) }),
+      queryClient.invalidateQueries({ queryKey: designerAgentKeys.conversations(projectId), exact: true }),
     ])
   }
 
   const runner = useAgentConversationRuns({
     screenId,
+    projectId,
     ready: Boolean(state.screen) && canEdit && documentReady && !isApplying,
     fallbackError: t('designer.agent.errors.sendFailed'),
     buildInput: async (task, signal) => {
@@ -250,6 +259,12 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
       if (result.kind === 'message' && result.planId && task.files.length > 0)
         planFilesRef.current.set(result.planId, task.files)
       const visible = activeIdRef.current === task.conversationId && viewRef.current === 'chat'
+      // A proposal for a screen the user has left waits in the chat for review.
+      if (result.kind === 'proposal' && task.screenId !== screenId) {
+        toast.info(t('designer.agent.screens.proposalReady'))
+        if (!visible) runner.markUnread(task.conversationId)
+        return
+      }
       // Proposals go straight onto the canvas; the change stays undoable.
       if (result.kind === 'proposal' && (await autoApply(task.conversationId, result))) {
         if (!visible) runner.markUnread(task.conversationId)
@@ -270,7 +285,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
   const run = conversationRun(runner.runs, activeId)
   const activeTask = run.active
   // Recover server-owned work after reload or opening a new browser tab.
-  const messagesQuery = useAgentMessages(screenId, activeId, true)
+  const messagesQuery = useAgentMessages(screenId, projectId, activeId, true)
   const storedMessages = messagesQuery.data
   const recoveredTask = storedMessages?.find((message) => message.status === 'RUNNING')
   const requestId = activeTask?.id ?? recoveredTask?.id
@@ -400,6 +415,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
   ): AgentTask => ({
     id: randomUuid(),
     conversationId,
+    screenId,
     mode,
     approvedPlanId,
     content,
@@ -464,20 +480,34 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
     }
   }
 
-  /** Saves a proposal through the backend and loads the result into the canvas. */
-  async function saveProposal(proposal: AgentProposal, messageId?: string) {
+  /**
+   * Saves a proposal through the backend and loads the result into the canvas.
+   * A proposal of another screen is saved there; the user can open it.
+   */
+  async function saveProposal(proposal: AgentProposal, messageId?: string, targetScreen?: OpenProposal['targetScreen']) {
     setPanelError('')
     actions.setDocumentLocked(true)
     try {
       const saved = await applyProposalMutation.mutateAsync({
+        targetScreenId: targetScreen?.id,
         baseVersion: proposal.baseVersion,
         operations: proposal.operations,
         tagOperations: proposal.tagOperations?.length ? proposal.tagOperations : undefined,
         screenOperations: proposal.screenOperations?.length ? proposal.screenOperations : undefined,
         glossaryOperations: proposal.glossaryOperations?.length ? proposal.glossaryOperations : undefined,
+        screenDesigns: proposal.screenDesigns?.length
+          ? proposal.screenDesigns.map(({ screenId: id, operations }) => ({ screenId: id, operations }))
+          : undefined,
         messageId,
       })
-      onApplied(saved)
+      if (targetScreen) {
+        // The open screen picks up its own changes (if any) from the collaboration channel.
+        actions.setDocumentLocked(false)
+        toast.success(t('designer.agent.screens.appliedTo', { name: targetScreen.name }), {
+          action: { label: t('designer.agent.screens.open'), onClick: () => navigate(`/designer/${targetScreen.id}`) },
+        })
+      } else onApplied(saved)
+      announceOtherScreens(saved.otherScreens, targetScreen?.id)
       return true
     } catch (requestError) {
       actions.setDocumentLocked(false)
@@ -488,7 +518,17 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
 
   async function applyProposal() {
     if (!openProposal || !state.screen || !canEdit || !documentReady) return
-    if (await saveProposal(openProposal.proposal, openProposal.messageId)) setOpenProposal(undefined)
+    if (await saveProposal(openProposal.proposal, openProposal.messageId, openProposal.targetScreen))
+      setOpenProposal(undefined)
+  }
+
+  /** Other screens the proposal changed, with a link to open them. */
+  function announceOtherScreens(screens: { id: string; name: string }[] | undefined, skip?: string) {
+    const others = (screens ?? []).filter((item) => item.id !== screenId && item.id !== skip)
+    if (others.length === 0) return
+    toast.info(t('designer.agent.screens.alsoChanged', { names: others.map((item) => item.name).join(', ') }), {
+      action: { label: t('designer.agent.screens.open'), onClick: () => navigate(`/designer/${others[0].id}`) },
+    })
   }
 
   /**
@@ -685,6 +725,12 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                         message.status === 'failed' && 'ring-1 ring-destructive',
                       )}
                     >
+                      <AgentMessageScreen
+                        screenId={stored?.role === 'USER' ? stored.screenId : undefined}
+                        screenName={stored?.screenName}
+                        currentScreenId={screenId}
+                        inverted
+                      />
                       {message.content && (
                         <div className="group/message relative">
                           <p className="select-text whitespace-pre-wrap">{message.content}</p>
@@ -813,6 +859,10 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                                 conversationId: activeId,
                                 messageId: stored.id,
                                 applied: stored.proposalState === 'APPLIED',
+                                targetScreen:
+                                  stored.screenId && stored.screenId !== screenId
+                                    ? { id: stored.screenId, name: stored.screenName ?? '' }
+                                    : undefined,
                               })
                             }
                           >
@@ -966,7 +1016,13 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
             onChange={(event) => setPrompt(event.target.value)}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
-            placeholder={requestId ? t('designer.agent.queuePlaceholder') : t('designer.agent.placeholder')}
+            placeholder={
+              requestId
+                ? t('designer.agent.queuePlaceholder')
+                : screenName
+                  ? t('designer.agent.screens.placeholder', { name: screenName })
+                  : t('designer.agent.placeholder')
+            }
             aria-label={t('designer.agent.inputLabel')}
             className="min-h-14 max-h-[120px] resize-none rounded-none border-0 bg-transparent px-3 py-2 text-xs shadow-none hover:bg-transparent focus-visible:bg-transparent focus-visible:ring-0"
           />
@@ -1100,6 +1156,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
         <AgentProposalDialog
           proposal={openProposal.proposal}
           screen={state.screen}
+          targetScreenName={openProposal.targetScreen?.name}
           applying={applyProposalMutation.isPending}
           applied={openProposal.applied}
           onApply={() => void applyProposal()}

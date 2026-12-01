@@ -55,8 +55,8 @@ Có **36 model** trong schema hiện tại.
 | `ComponentDefinition`        | `component_definitions`          | Definition template/composite thuộc project; builtins nằm trong code.            |
 | `ComponentVersion`           | `component_versions`             | Source/checksum theo version; SQL bảo vệ version PUBLISHED.                      |
 | `ProjectAsset`               | `project_assets`                 | Metadata ảnh và mô hình 3D upload của project; file nằm ngoài PostgreSQL.        |
-| `AgentConversation`          | `agent_conversations`            | Hội thoại riêng của user trên screen.                                            |
-| `AgentMessage`               | `agent_messages`                 | Tin nhắn, proposal, plan, trạng thái apply; imageNames chỉ giữ tên ảnh.          |
+| `AgentConversation`          | `agent_conversations`            | Hội thoại riêng của user trong project, theo user qua mọi screen (migration 062). |
+| `AgentMessage`               | `agent_messages`                 | Tin nhắn, proposal, plan, trạng thái apply; screen_id = màn gửi; imageNames chỉ giữ tên ảnh. |
 | `ProjectDatabaseConnection`  | `project_database_connections`   | Kết nối PostgreSQL/MySQL/SQL Server ngoài, cấu hình và test; mật khẩu mã hóa.    |
 | `TagAlarm`                   | `tag_alarms`                     | Điều kiện báo động trên tag, được đánh giá khi dự án RUNNING.                    |
 | `AlarmEvent`                 | `alarm_events`                   | Mỗi lần phát/hết/xác nhận báo động.                                              |
@@ -721,12 +721,12 @@ Khóa/index khai báo trong Prisma:
 
 ## AgentConversation — agent_conversations
 
-Hội thoại riêng của user trên screen.
+Hội thoại riêng của user trong một project; theo user qua mọi screen của project. Mỗi tin nhắn nhớ screen gửi (`agent_messages.screen_id`).
 
 | Field Prisma | Cột SQL      | Kiểu       | Khai báo                                                           |
 | ------------ | ------------ | ---------- | ------------------------------------------------------------------ |
 | `id`         | `id`         | `String`   | `@id @default(dbgenerated("gen_random_uuid()")) @db.Uuid`          |
-| `screenId`   | `screen_id`  | `String`   | `@map("screen_id") @db.Uuid`                                       |
+| `projectId`  | `project_id` | `String`   | `@map("project_id") @db.Uuid`                                      |
 | `userId`     | `user_id`    | `String`   | `@map("user_id") @db.Uuid`                                         |
 | `title`      | `title`      | `String?`  | `@db.VarChar(200)`                                                 |
 | `createdAt`  | `created_at` | `DateTime` | `@default(now()) @map("created_at") @db.Timestamptz(6)`            |
@@ -735,7 +735,7 @@ Hội thoại riêng của user trên screen.
 Khóa/index khai báo trong Prisma:
 
 ```prisma
-@@index([screenId, userId, updatedAt], map: "idx_agent_conversations_screen_user_updated")
+@@index([projectId, userId, updatedAt], map: "idx_agent_conversations_project_user_updated")
 @@index([userId], map: "idx_agent_conversations_user_id")
 ```
 
@@ -747,6 +747,7 @@ Tin nhắn, proposal, plan, trạng thái apply; imageNames chỉ giữ tên ả
 | ---------------- | ----------------- | ----------- | ------------------------------------------------------- |
 | `id`             | `id`              | `String`    | `@id @db.Uuid`                                          |
 | `conversationId` | `conversation_id` | `String`    | `@map("conversation_id") @db.Uuid`                      |
+| `screenId`       | `screen_id`       | `String?`  | `@map("screen_id") @db.Uuid` — screen gửi tin; SetNull khi xóa screen |
 | `role`           | `role`            | `String`    | `@db.VarChar(20)`                                       |
 | `mode`           | `mode`            | `String`    | `@db.VarChar(20)`                                       |
 | `content`        | `content`         | `String`    | —                                                       |

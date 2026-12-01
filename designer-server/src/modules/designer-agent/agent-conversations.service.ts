@@ -17,8 +17,9 @@ export const MAX_CONVERSATION_MESSAGES = 400;
 export const HISTORY_LIMIT = 12;
 const TITLE_LENGTH = 80;
 
+/** Conversations belong to one user in one project; they follow the user across screens. */
 export interface ConversationOwner {
-  screenId: string;
+  projectId: string;
   userId: string;
 }
 
@@ -42,11 +43,22 @@ const conversationSelect = {
 
 /**
  * Persistent chat history of the designer assistant. Every query is scoped to
- * the conversation's screen *and* user: conversations are private.
+ * the conversation's project *and* user: conversations are private. Each
+ * message remembers the screen it was sent from.
  */
 @Injectable()
 export class AgentConversationsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Owner of the conversations a user opens from a screen: its project. */
+  async ownerOf(screenId: string, userId: string): Promise<ConversationOwner> {
+    const screen = await this.prisma.screen.findUnique({
+      where: { id: screenId },
+      select: { projectId: true },
+    });
+    if (!screen) throw new NotFoundException('Screen not found');
+    return { projectId: screen.projectId, userId };
+  }
 
   list(owner: ConversationOwner) {
     return this.prisma.agentConversation.findMany({
@@ -87,8 +99,14 @@ export class AgentConversationsService {
       where: { conversationId: id },
       orderBy: { createdAt: 'desc' },
       take: CONVERSATION_MESSAGE_LIMIT,
+      include: { screen: { select: { name: true } } },
     });
-    return rows.reverse();
+    return rows
+      .reverse()
+      .map(({ screen, ...row }) => ({
+        ...row,
+        screenName: screen?.name ?? null,
+      }));
   }
 
   async assertOwned(owner: ConversationOwner, id: string) {
@@ -107,6 +125,8 @@ export class AgentConversationsService {
     input: {
       conversationId: string;
       requestId: string;
+      /** Screen the request was sent from. */
+      screenId: string;
       mode: 'discuss' | 'design';
       prompt: string;
       imageNames: string[];
@@ -127,6 +147,7 @@ export class AgentConversationsService {
           data: {
             id: input.requestId,
             conversationId: input.conversationId,
+            screenId: input.screenId,
             role: 'USER',
             mode: input.mode,
             content: input.prompt,
@@ -153,18 +174,34 @@ export class AgentConversationsService {
     }
   }
 
-  /** Completed turns before `beforeId`, oldest first, as model history. */
-  async history(conversationId: string, beforeId: string) {
+  /**
+   * Completed turns before `beforeId`, oldest first, as model history. A user
+   * message sent from another screen than `screenId` names that screen, so
+   * the model does not confuse the screens of one conversation.
+   */
+  async history(conversationId: string, beforeId: string, screenId?: string) {
     const rows = await this.prisma.agentMessage.findMany({
       where: { conversationId, status: 'DONE', id: { not: beforeId } },
       orderBy: { createdAt: 'desc' },
       take: HISTORY_LIMIT,
-      select: { role: true, content: true },
+      select: {
+        role: true,
+        content: true,
+        screenId: true,
+        screen: { select: { name: true } },
+      },
     });
-    return rows.reverse().map((row) => ({
-      role: row.role === 'USER' ? ('user' as const) : ('assistant' as const),
-      content: row.content.slice(0, 8000),
-    }));
+    return rows.reverse().map((row) => {
+      const content = row.content.slice(0, 8000);
+      const elsewhere =
+        row.role === 'USER' && screenId && row.screenId !== screenId;
+      return {
+        role: row.role === 'USER' ? ('user' as const) : ('assistant' as const),
+        content: elsewhere
+          ? `[Sent from screen "${row.screen?.name ?? 'deleted screen'}"] ${content}`
+          : content,
+      };
+    });
   }
 
   /** Marks the request done and stores the assistant reply (with its plan approval). */
@@ -173,6 +210,12 @@ export class AgentConversationsService {
     requestId: string,
     reply: AssistantReply,
   ) {
+    // The reply belongs to the screen its request was sent from.
+    const request = await this.prisma.agentMessage.findUnique({
+      where: { id: requestId },
+      select: { screenId: true },
+    });
+    const screenId = request?.screenId ?? undefined;
     const planId = reply.readyToDesign ? randomUUID() : undefined;
     const id = randomUUID();
     const [, message] = await this.prisma.$transaction([
@@ -184,6 +227,7 @@ export class AgentConversationsService {
         data: {
           id,
           conversationId,
+          screenId,
           role: 'ASSISTANT',
           mode: reply.mode,
           content: reply.content,
@@ -236,7 +280,7 @@ export class AgentConversationsService {
     });
     if (count !== 1)
       throw new ConflictException(
-        'Kế hoạch không hợp lệ, đã hết hạn, đã được sử dụng hoặc thuộc màn hình khác.',
+        'Kế hoạch không hợp lệ, đã hết hạn, đã được sử dụng hoặc thuộc cuộc trò chuyện khác.',
       );
   }
 

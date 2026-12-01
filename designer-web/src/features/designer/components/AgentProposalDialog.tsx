@@ -7,10 +7,13 @@ import { Button } from '@/common/components/ui/button'
 import { WidgetRenderer } from '@/features/widgets/components/WidgetRenderer'
 import { normalizeWidget } from '@/features/widgets/utils/widget-model.utils'
 import type { DesignerScreen } from '@/features/designer/types'
+import { proposalChangeCount } from '../utils/agent-auto-apply.utils'
+import { AgentScreenDesignList } from './AgentScreenDesignList'
 
 export function AgentProposalDialog({
   proposal,
   screen,
+  targetScreenName,
   applying,
   applied = false,
   title,
@@ -21,6 +24,8 @@ export function AgentProposalDialog({
 }: {
   proposal: AgentProposal
   screen: DesignerScreen
+  /** The proposal was made on another screen than the open one; it is applied there. */
+  targetScreenName?: string
   applying: boolean
   /** Already applied from the history: shown for review only. */
   applied?: boolean
@@ -66,8 +71,8 @@ export function AgentProposalDialog({
     deleted: tagOperations.filter((operation) => operation.type === 'DELETE_TAG').length,
   }
   const screenOperations = proposal.screenOperations ?? []
-  const changeCount =
-    proposal.operations.length + tagOperations.length + screenOperations.length + glossaryOperations.length
+  const screenDesigns = proposal.screenDesigns ?? []
+  const changeCount = proposalChangeCount(proposal)
   return (
     <Dialog
       open
@@ -84,6 +89,11 @@ export function AgentProposalDialog({
             ? t('designer.agent.proposal.summaryWithScreen', summaryValues)
             : t('designer.agent.proposal.summary', summaryValues)}
         </p>
+        {targetScreenName !== undefined && (
+          <p className="rounded-md border border-warning/40 bg-warning/10 px-2 py-1 text-xs">
+            {t('designer.agent.screens.proposalFor', { name: targetScreenName })}
+          </p>
+        )}
         {proposal.normalizedProposal.assistantMessage && (
           <p className="text-xs text-muted-foreground">{proposal.normalizedProposal.assistantMessage}</p>
         )}
@@ -137,6 +147,7 @@ export function AgentProposalDialog({
             </p>
           </section>
         )}
+        {screenDesigns.length > 0 && <AgentScreenDesignList designs={screenDesigns} />}
         {glossaryOperations.length > 0 && <GlossaryOperationList operations={glossaryOperations} />}
         {tagOperations.length > 0 && <TagOperationList operations={tagOperations} counts={tagCounts} />}
         {proposal.steps && proposal.steps.length > 0 && (
@@ -173,7 +184,10 @@ export function AgentProposalDialog({
               ? t('designer.agent.proposal.applied')
               : applying
                 ? t('designer.agent.proposal.applying')
-                : tagOperations.length > 0 || screenOperations.length > 0 || glossaryOperations.length > 0
+                : tagOperations.length > 0 ||
+                    screenOperations.length > 0 ||
+                    glossaryOperations.length > 0 ||
+                    screenDesigns.length > 0
                   ? t('designer.agent.proposal.applyWithTags', { count: changeCount })
                   : t('designer.agent.proposal.apply', { count: proposal.operations.length })}
           </Button>

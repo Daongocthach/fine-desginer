@@ -24,7 +24,7 @@ describe('restoring agent work from the server', () => {
       .mockResolvedValueOnce([message('QUEUED')])
       .mockResolvedValueOnce([message('RUNNING')])
       .mockResolvedValue([message('DONE')])
-    const hook = renderHookWithProviders(() => useAgentMessages('screen', 'conversation', true))
+    const hook = renderHookWithProviders(() => useAgentMessages('screen', 'project', 'conversation', true))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1)
     })

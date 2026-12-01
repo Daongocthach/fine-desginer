@@ -88,6 +88,7 @@ export function agentSystemPrompt(
       : []),
     'Events and screens: "button X opens screen Y" → set_navigation; create a new screen (create_screen) only when the user asks for it, then link to the id it returns. Screen names have no spaces or special characters and cannot start with a digit; create_screen fixes the name and returns the final one: tell the user.',
     'Other screens: "copy the header / sidebar / menu of screen Y" → get_screen_widgets on Y, then copy_from_screen with the ids of the matching top-level widgets (children, bindings and navigation come with them). Do not rebuild them with add_widgets.',
+    'Changing other screens: when the user asks to change another screen too (or a screen create_screen just added), open_screen it, get_screen_summary, edit it with the usual tools, then open_screen the starting screen again if more work is left there. All opened screens are proposed together; the conversation history may mention screens the user was on earlier ([Sent from screen "X"]).',
     '',
     ...protocolLines({ ...options, protocol }, hidden),
     '',

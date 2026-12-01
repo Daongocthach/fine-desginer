@@ -72,6 +72,10 @@ describe('Designer agent with tools', () => {
     status: jest.fn(),
   };
   const conversations = {
+    ownerOf: jest.fn(async (screen: string, user: string) => ({
+      projectId: `project:${screen}`,
+      userId: user,
+    })),
     startTurn: jest.fn(async () => undefined),
     history: jest.fn(async () => []),
     finishTurn: jest.fn(async () => ({
@@ -487,15 +491,15 @@ describe('Designer agent with tools', () => {
     const requestId = randomUUID();
     const pending = chat('Câu hỏi', { requestId });
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(service.progress(screenId, userId, requestId)).toEqual({
+    expect(await service.progress(screenId, userId, requestId)).toEqual({
       running: true,
       steps: [],
     });
-    expect(service.progress(screenId, 'someone-else', requestId).running).toBe(
-      false,
-    );
+    expect(
+      (await service.progress(screenId, 'someone-else', requestId)).running,
+    ).toBe(false);
     release();
     await pending;
-    expect(service.progress(screenId, userId, requestId).running).toBe(false);
+    expect((await service.progress(screenId, userId, requestId)).running).toBe(false);
   });
 });

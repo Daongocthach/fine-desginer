@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import type { GlossaryMergeUndo } from '../projects/project-localization.service';
+import type { SaveScreenDesignDto } from '../screens/dto/save-screen-design.dto';
 import { ScreensService } from '../screens/screens.service';
 import { TagsService } from '../tags/tags.service';
 import { AgentConversationsService } from './agent-conversations.service';
@@ -41,11 +42,13 @@ export class AgentProposalApplier {
     const tagOperations = dto.tagOperations ?? [];
     const screenOperations = dto.screenOperations ?? [];
     const glossaryOperations = dto.glossaryOperations ?? [];
+    const screenDesigns = dto.screenDesigns ?? [];
     if (
       dto.operations.length === 0 &&
       tagOperations.length === 0 &&
       screenOperations.length === 0 &&
-      glossaryOperations.length === 0
+      glossaryOperations.length === 0 &&
+      screenDesigns.every((design) => design.operations.length === 0)
     )
       throw new BadRequestException('Proposal must contain an operation');
     if (!this.screens)
@@ -57,50 +60,70 @@ export class AgentProposalApplier {
       : undefined;
     if (glossaryOperations.length && !localization)
       throw new ConflictException('Localization service is unavailable');
-    const projectId = glossaryOperations.length
-      ? (
-          await this.prisma.screen.findUnique({
-            where: { id: screenId },
-            select: { projectId: true },
-          })
-        )?.projectId
-      : undefined;
-    if (glossaryOperations.length && !projectId)
-      throw new NotFoundException('Screen not found');
+    const projectId = (
+      await this.prisma.screen.findUnique({
+        where: { id: screenId },
+        select: { projectId: true },
+      })
+    )?.projectId;
+    if (!projectId) throw new NotFoundException('Screen not found');
+    await this.assertProjectScreens(projectId, screenDesigns, screenOperations);
 
     const screens = await this.createScreens(screenId, screenOperations);
     let glossary: GlossaryMergeUndo | undefined;
     let changes:
       Awaited<ReturnType<typeof this.applyTagOperations>> | undefined;
+    const restore: { screenId: string; design: SaveScreenDesignDto }[] = [];
     const undo = async () => {
+      // Other screens saved before the failure get their previous design back.
+      for (const item of restore.reverse())
+        await this.screens!.saveDesign(item.screenId, item.design, {
+          source: 'agent',
+        }).catch(() => undefined);
       if (changes) await this.rollbackTagChanges(changes);
       if (glossary)
         await localization!
-          .revertGlossaryMerge(projectId!, glossary)
+          .revertGlossaryMerge(projectId, glossary)
           .catch(() => undefined);
       await this.removeScreens(screens.created);
     };
     try {
       // Terms first, so the saved `{t.key}` texts resolve at once.
       glossary = glossaryOperations.length
-        ? await localization!.mergeGlossary(projectId!, glossaryOperations)
+        ? await localization!.mergeGlossary(projectId, glossaryOperations)
         : undefined;
       changes = tagOperations.length
         ? await this.applyTagOperations(screenId, tagOperations)
         : undefined;
-      const operations = this.remapScreenIds(
-        changes
-          ? this.remapTagIds(dto.operations, changes.created)
-          : dto.operations,
-        screens.ids,
-      );
-      const saved = await this.saveOperations(screenId, operations);
+      const remap = (operations: AgentDesignOperationDto[]) =>
+        this.remapScreenIds(
+          changes ? this.remapTagIds(operations, changes.created) : operations,
+          screens.ids,
+        );
+      const otherScreens: { id: string; name: string }[] = [];
+      for (const design of screenDesigns) {
+        if (!design.operations.length) continue;
+        const target = screens.ids.get(design.screenId) ?? design.screenId;
+        if (!screens.created.includes(target)) {
+          const stored = await this.validator.getContext(target);
+          restore.push({
+            screenId: target,
+            design: this.validator.documentFromContext(stored),
+          });
+        }
+        const saved = await this.saveOperations(
+          target,
+          remap(design.operations),
+        );
+        otherScreens.push({ id: target, name: saved.name });
+      }
+      const saved = await this.saveOperations(screenId, remap(dto.operations));
       const deleted = changes
         ? await this.deleteUnusedTags(screenId, tagOperations)
         : undefined;
       if (dto.messageId)
         await this.conversations
-          .markApplied({ screenId, userId }, dto.messageId)
+          .markApplied({ projectId, userId }, dto.messageId)
           .catch(() => undefined);
       return {
         ...saved,
@@ -117,6 +140,7 @@ export class AgentProposalApplier {
         ...(screenOperations.length
           ? { screenChanges: { created: screens.created.length } }
           : {}),
+        ...(otherScreens.length ? { otherScreens } : {}),
         ...(glossary
           ? {
               glossaryChanges: {
@@ -130,6 +154,27 @@ export class AgentProposalApplier {
       await undo();
       throw error;
     }
+  }
+
+  /**
+   * Other screens of a proposal must be stored screens of the same project,
+   * or placeholders of its CREATE_SCREEN operations.
+   */
+  async assertProjectScreens(
+    projectId: string,
+    designs: { screenId: string }[],
+    screenOperations: AgentScreenOperationDto[],
+  ) {
+    const placeholders = new Set(screenOperations.map((item) => item.screenId));
+    const ids = designs
+      .map((design) => design.screenId)
+      .filter((id) => !placeholders.has(id));
+    if (!ids.length) return;
+    const found = await this.prisma.screen.count({
+      where: { id: { in: ids }, projectId },
+    });
+    if (found !== new Set(ids).size)
+      throw new BadRequestException('Màn hình của đề xuất không thuộc dự án.');
   }
 
   /**

@@ -39,6 +39,7 @@ export class DesignerAgentService {
     string,
     {
       screenId: string;
+      projectId: string;
       userId: string;
       dto: ChatAgentDto;
       status: 'SAVING' | 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED';
@@ -49,14 +50,12 @@ export class DesignerAgentService {
   private readonly workers = new Set<string>();
 
   async submit(screenId: string, userId: string, dto: ChatAgentDto) {
-    await this.conversations.assertOwned(
-      { screenId, userId },
-      dto.conversationId,
-    );
+    const owner = await this.conversations.ownerOf(screenId, userId);
+    await this.conversations.assertOwned(owner, dto.conversationId);
     const existing = this.jobs.get(dto.requestId);
     if (existing) {
       if (
-        existing.screenId !== screenId ||
+        existing.projectId !== owner.projectId ||
         existing.userId !== userId ||
         existing.dto.conversationId !== dto.conversationId
       )
@@ -78,23 +77,22 @@ export class DesignerAgentService {
     // start a second model call. The worker starts only after the row is saved.
     const job = {
       screenId,
+      projectId: owner.projectId,
       userId,
       dto,
       status: 'SAVING' as 'SAVING' | 'QUEUED',
     };
     this.jobs.set(dto.requestId, job);
     try {
-      await this.conversations.startTurn(
-        { screenId, userId },
-        {
-          conversationId: dto.conversationId,
-          requestId: dto.requestId,
-          mode: dto.mode === 'auto' ? 'design' : dto.mode,
-          prompt: dto.prompt,
-          imageNames: dto.imageNames ?? [],
-          selection: dto.selection ?? [],
-        },
-      );
+      await this.conversations.startTurn(owner, {
+        conversationId: dto.conversationId,
+        requestId: dto.requestId,
+        screenId,
+        mode: dto.mode === 'auto' ? 'design' : dto.mode,
+        prompt: dto.prompt,
+        imageNames: dto.imageNames ?? [],
+        selection: dto.selection ?? [],
+      });
     } catch (error) {
       this.jobs.delete(dto.requestId);
       void this.work(dto.conversationId);
@@ -105,9 +103,11 @@ export class DesignerAgentService {
     return { requestId: dto.requestId };
   }
 
-  job(screenId: string, userId: string, requestId: string) {
+  /** Result of a request, polled from any screen of its project. */
+  async job(screenId: string, userId: string, requestId: string) {
+    const { projectId } = await this.conversations.ownerOf(screenId, userId);
     const job = this.jobs.get(requestId);
-    if (!job || job.screenId !== screenId || job.userId !== userId)
+    if (!job || job.projectId !== projectId || job.userId !== userId)
       throw new NotFoundException('Request not found');
     return { status: job.status, result: job.result, error: job.error };
   }
@@ -193,11 +193,8 @@ export class DesignerAgentService {
   }
 
   async settings(screenId: string) {
-    const screen = await this.prisma.screen.findUnique({
-      where: { id: screenId },
-      select: { id: true },
-    });
-    if (!screen) throw new NotFoundException('Screen not found');
+    // 404 for an unknown screen.
+    await this.conversations.ownerOf(screenId, '');
     return {
       ...(await this.gateway.status()),
       defaultSkills: DEFAULT_AGENT_SKILLS,
@@ -206,32 +203,39 @@ export class DesignerAgentService {
 
   /** Remaining AI provider quota (9Router dashboard), for the screen's agent panel. */
   async usage(screenId: string) {
-    const screen = await this.prisma.screen.findUnique({
-      where: { id: screenId },
-      select: { id: true },
-    });
-    if (!screen) throw new NotFoundException('Screen not found');
+    // 404 for an unknown screen.
+    await this.conversations.ownerOf(screenId, '');
     return this.gateway.usage();
   }
 
-  cancelConversation(screenId: string, userId: string, conversationId: string) {
+  cancelConversation(
+    projectId: string,
+    userId: string,
+    conversationId: string,
+  ) {
     for (const [requestId, job] of this.jobs) {
       if (
         job.dto.conversationId === conversationId &&
-        job.screenId === screenId &&
+        job.projectId === projectId &&
         job.userId === userId
       )
-        this.cancel(screenId, userId, requestId);
+        this.cancelRequest(projectId, userId, requestId);
     }
     const current = this.running.get(conversationId);
-    if (current) this.cancel(screenId, userId, current.requestId);
+    if (current) this.cancelRequest(projectId, userId, current.requestId);
   }
 
-  cancel(screenId: string, userId: string, requestId: string) {
+  /** Stops a request of the user, from any screen of its project. */
+  async cancel(screenId: string, userId: string, requestId: string) {
+    const { projectId } = await this.conversations.ownerOf(screenId, userId);
+    return this.cancelRequest(projectId, userId, requestId);
+  }
+
+  private cancelRequest(projectId: string, userId: string, requestId: string) {
     const job = this.jobs.get(requestId);
     if (
       job &&
-      job.screenId === screenId &&
+      job.projectId === projectId &&
       job.userId === userId &&
       (job.status === 'QUEUED' || job.status === 'RUNNING')
     ) {
@@ -247,7 +251,7 @@ export class DesignerAgentService {
     for (const [conversationId, current] of this.running) {
       if (
         current.requestId !== requestId ||
-        current.screenId !== screenId ||
+        current.projectId !== projectId ||
         current.userId !== userId
       )
         continue;
@@ -264,7 +268,7 @@ export class DesignerAgentService {
    */
   async messages(screenId: string, userId: string, conversationId: string) {
     const rows = await this.conversations.messages(
-      { screenId, userId },
+      await this.conversations.ownerOf(screenId, userId),
       conversationId,
     );
     const active = this.running.get(conversationId)?.requestId;
@@ -277,14 +281,14 @@ export class DesignerAgentService {
     );
   }
 
-  /** Conversation ids of the user's requests in progress on a screen. */
-  runningConversations(screenId: string, userId: string) {
+  /** Conversation ids of the user's requests in progress in a project. */
+  runningConversations(projectId: string, userId: string) {
     const requests = new Map<
       string,
       { conversationId: string; requestId: string }
     >();
     for (const [conversationId, request] of this.running) {
-      if (request.screenId === screenId && request.userId === userId)
+      if (request.projectId === projectId && request.userId === userId)
         requests.set(request.requestId, {
           conversationId,
           requestId: request.requestId,
@@ -292,7 +296,7 @@ export class DesignerAgentService {
     }
     for (const [requestId, job] of this.jobs) {
       if (
-        job.screenId === screenId &&
+        job.projectId === projectId &&
         job.userId === userId &&
         (job.status === 'QUEUED' || job.status === 'RUNNING')
       )
@@ -310,7 +314,7 @@ export class DesignerAgentService {
     dto: ChatAgentDto,
     recorded = false,
   ) {
-    const owner = { screenId, userId };
+    const owner = await this.conversations.ownerOf(screenId, userId);
     if (this.running.has(dto.conversationId))
       throw new ConflictException(
         'Cuộc trò chuyện đang có yêu cầu AI. Vui lòng chờ hoàn tất.',
@@ -318,6 +322,7 @@ export class DesignerAgentService {
     const request: RunningRequest = {
       requestId: dto.requestId,
       screenId,
+      projectId: owner.projectId,
       userId,
       controller: new AbortController(),
       steps: [],
@@ -330,6 +335,7 @@ export class DesignerAgentService {
         await this.conversations.startTurn(owner, {
           conversationId: dto.conversationId,
           requestId: dto.requestId,
+          screenId,
           // History stores the two message kinds; an auto request is a design request.
           mode: dto.mode === 'auto' ? 'design' : dto.mode,
           prompt: dto.prompt,
@@ -340,6 +346,7 @@ export class DesignerAgentService {
       const history = await this.conversations.history(
         dto.conversationId,
         dto.requestId,
+        screenId,
       );
 
       // Slash commands run the tools directly: no model, works offline.
@@ -483,12 +490,13 @@ export class DesignerAgentService {
     }
   }
 
-  /** Steps of a request in progress (the user's own). */
-  progress(screenId: string, userId: string, requestId: string) {
+  /** Steps of a request in progress (the user's own), from any screen of its project. */
+  async progress(screenId: string, userId: string, requestId: string) {
+    const { projectId } = await this.conversations.ownerOf(screenId, userId);
     for (const request of this.running.values())
       if (
         request.requestId === requestId &&
-        request.screenId === screenId &&
+        request.projectId === projectId &&
         request.userId === userId
       )
         return { running: true, steps: request.steps };
@@ -496,7 +504,7 @@ export class DesignerAgentService {
     return {
       running: Boolean(
         job &&
-        job.screenId === screenId &&
+        job.projectId === projectId &&
         job.userId === userId &&
         (job.status === 'QUEUED' || job.status === 'RUNNING'),
       ),

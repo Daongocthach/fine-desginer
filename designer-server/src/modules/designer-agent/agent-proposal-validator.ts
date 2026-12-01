@@ -5,6 +5,7 @@ import { validateWidgetCode } from '../../common/validation/widget-code';
 import { PrismaService } from '../../database/prisma.service';
 import { ICON_DATA_PROPERTIES } from '../../hmi-core/icon-bindings';
 import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
+import { parsePartBindingProperty } from '../hmi/model-parts';
 import { SaveScreenDesignDto } from '../screens/dto/save-screen-design.dto';
 import {
   DESIGN_AGENT_INSTRUCTIONS,
@@ -217,6 +218,10 @@ export class AgentProposalValidator {
         (/^series_[\w-]+$/.test(property) ||
           property === 'value' ||
           property === 'value2');
+      // MODEL_3D binds per part (`part_<key>_spin`…), checked by bind_tags against the model.
+      const partProperty = (property: string) =>
+        definition.type === 'MODEL_3D' &&
+        parsePartBindingProperty(property) !== undefined;
       if (
         bindable &&
         (widget.bindings ?? []).some((binding) => {
@@ -224,6 +229,7 @@ export class AgentProposalValidator {
           return (
             !bindable.has(property) &&
             !seriesProperty(property) &&
+            !partProperty(property) &&
             !existingBindings.has(`${widget.id}|${binding.property}`)
           );
         })

@@ -5,13 +5,14 @@ import { isDesignerDocumentClean } from './design-sync.utils'
 /** How long an AI proposal waits for pending canvas edits to be saved before it is applied. */
 export const AUTO_APPLY_SAVE_WAIT_MS = 15_000
 
-/** Number of changes a proposal makes (widgets, tags, screens and glossary). */
+/** Number of changes a proposal makes (widgets of every screen, tags, screens and glossary). */
 export function proposalChangeCount(proposal: AgentProposal): number {
   return (
     proposal.operations.length +
     (proposal.tagOperations?.length ?? 0) +
     (proposal.screenOperations?.length ?? 0) +
-    (proposal.glossaryOperations?.length ?? 0)
+    (proposal.glossaryOperations?.length ?? 0) +
+    (proposal.screenDesigns ?? []).reduce((total, design) => total + design.operations.length, 0)
   )
 }
 

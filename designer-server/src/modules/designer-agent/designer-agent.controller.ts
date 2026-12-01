@@ -49,20 +49,18 @@ export class DesignerAgentController {
     return this.service.usage(id);
   }
 
-  /** The current user's conversations on the screen, most recent first. */
+  /** The current user's conversations in the screen's project, most recent first. */
   @Get(':id/conversations')
   @ProjectAccess(ProjectPermission.EDIT, 'screen')
   async listConversations(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthUser,
   ) {
-    const conversations = await this.conversations.list({
-      screenId: id,
-      userId: user.id,
-    });
+    const owner = await this.conversations.ownerOf(id, user.id);
+    const conversations = await this.conversations.list(owner);
     const running = new Set(
       this.service
-        .runningConversations(id, user.id)
+        .runningConversations(owner.projectId, user.id)
         .map((item) => item.conversationId),
     );
     return conversations.map((conversation) => ({
@@ -79,7 +77,7 @@ export class DesignerAgentController {
     @Body() dto: CreateAgentConversationDto,
   ) {
     const conversation = await this.conversations.create(
-      { screenId: id, userId: user.id },
+      await this.conversations.ownerOf(id, user.id),
       dto.title,
     );
     return { ...conversation, running: false };
@@ -87,14 +85,14 @@ export class DesignerAgentController {
 
   @Patch(':id/conversations/:conversationId')
   @ProjectAccess(ProjectPermission.EDIT, 'screen')
-  renameConversation(
+  async renameConversation(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('conversationId', ParseUUIDPipe) conversationId: string,
     @CurrentUser() user: AuthUser,
     @Body() dto: RenameAgentConversationDto,
   ) {
     return this.conversations.rename(
-      { screenId: id, userId: user.id },
+      await this.conversations.ownerOf(id, user.id),
       conversationId,
       dto.title,
     );
@@ -107,12 +105,11 @@ export class DesignerAgentController {
     @Param('conversationId', ParseUUIDPipe) conversationId: string,
     @CurrentUser() user: AuthUser,
   ) {
+    const owner = await this.conversations.ownerOf(id, user.id);
+    await this.conversations.assertOwned(owner, conversationId);
     // Stop a request in progress so it does not write into a deleted conversation.
-    this.service.cancelConversation(id, user.id, conversationId);
-    return this.conversations.remove(
-      { screenId: id, userId: user.id },
-      conversationId,
-    );
+    this.service.cancelConversation(owner.projectId, user.id, conversationId);
+    return this.conversations.remove(owner, conversationId);
   }
 
   @Get(':id/conversations/:conversationId/messages')

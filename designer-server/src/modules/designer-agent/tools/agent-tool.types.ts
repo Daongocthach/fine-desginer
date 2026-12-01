@@ -1,5 +1,6 @@
 import type { PrismaService } from '../../../database/prisma.service';
-import type { AgentDraft } from './agent-draft';
+import type { SaveScreenDesignDto } from '../../screens/dto/save-screen-design.dto';
+import type { AgentDraft, DraftScreen } from './agent-draft';
 import type { AgentDatabase } from './data-table';
 import type { AgentTranslator } from './glossary';
 import type { ModelGenerator } from './model-generate-tools';
@@ -49,6 +50,10 @@ export interface AgentToolContext {
   modelLibrary?: ModelLibrary;
   /** Saves generated equipment models; absent when the model module is unavailable. */
   generateModel?: ModelGenerator;
+  /** Stored document of another screen of the project, for open_screen. */
+  loadScreen?: (
+    screenId: string,
+  ) => Promise<{ screen: DraftScreen; base: SaveScreenDesignDto }>;
 }
 
 export interface AgentTool {

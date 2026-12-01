@@ -152,6 +152,19 @@ export class AgentGlossaryOperationDto {
   isNew?: boolean;
 }
 
+/** Widget operations of another screen than the one the proposal is applied from. */
+export class AgentScreenDesignDto {
+  /** Stored screen, or the placeholder id of a CREATE_SCREEN operation. */
+  @IsUUID()
+  screenId: string;
+
+  @IsArray()
+  @ArrayMaxSize(1000)
+  @ValidateNested({ each: true })
+  @Type(() => AgentDesignOperationDto)
+  operations: AgentDesignOperationDto[];
+}
+
 export class ApplyAgentProposalDto {
   @IsInt()
   @Min(1)
@@ -188,6 +201,14 @@ export class ApplyAgentProposalDto {
   @ValidateNested({ each: true })
   @Type(() => AgentGlossaryOperationDto)
   glossaryOperations?: AgentGlossaryOperationDto[];
+
+  /** Changes to other screens of the project, saved together with this one. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => AgentScreenDesignDto)
+  screenDesigns?: AgentScreenDesignDto[];
 
   /** Assistant message carrying the proposal; it is marked applied. */
   @IsOptional()

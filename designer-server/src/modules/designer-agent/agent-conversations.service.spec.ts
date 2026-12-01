@@ -12,8 +12,9 @@ import {
 } from './agent-conversations.service';
 
 describe('AgentConversationsService', () => {
+  const screenId = '10000000-0000-4000-8000-000000000009';
   const owner = {
-    screenId: '10000000-0000-4000-8000-000000000001',
+    projectId: '10000000-0000-4000-8000-000000000001',
     userId: '20000000-0000-4000-8000-000000000002',
   };
   const conversationId = '30000000-0000-4000-8000-000000000003';
@@ -37,6 +38,7 @@ describe('AgentConversationsService', () => {
         update: jest.fn((args: unknown) => args),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findMany: jest.fn().mockResolvedValue([]),
+        findUnique: jest.fn().mockResolvedValue({ screenId }),
       },
       $transaction: jest.fn((operations: unknown[]) => Promise.all(operations)),
     };
@@ -57,7 +59,7 @@ describe('AgentConversationsService', () => {
     );
   });
 
-  it('hides conversations of other users or screens', async () => {
+  it('hides conversations of other users or projects', async () => {
     const { prisma, service } = setup();
     prisma.agentConversation.findFirst.mockResolvedValueOnce(null);
     await expect(service.messages(owner, conversationId)).rejects.toThrow(
@@ -74,6 +76,7 @@ describe('AgentConversationsService', () => {
     await service.startTurn(owner, {
       conversationId,
       requestId,
+      screenId,
       mode: 'discuss',
       prompt,
       imageNames: ['a.png'],
@@ -102,6 +105,7 @@ describe('AgentConversationsService', () => {
     const turn = {
       conversationId,
       requestId,
+      screenId,
       mode: 'discuss' as const,
       prompt: 'x',
       imageNames: [],
