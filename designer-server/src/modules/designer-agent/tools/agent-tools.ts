@@ -16,7 +16,6 @@ import {
 } from './model-generate-tools';
 import { MODEL_JOINT_TOOLS, type ModelJointsLookup } from './model-joint-tools';
 import { MODEL_LAYOUT_TOOLS, type ModelLibrary } from './model-layout-tools';
-import { MODEL_MOCK_TOOLS } from './model-mock-tools';
 import { MODEL_PART_TOOLS, type ModelPartsLookup } from './model-part-tools';
 import { projectTags } from './project-tags';
 import { RENDER_PREVIEW_TOOL } from './render-preview';
@@ -51,7 +50,6 @@ const tools: AgentTool[] = [
 ];
 tools.push(...MODEL_PART_TOOLS);
 tools.push(...MODEL_JOINT_TOOLS);
-tools.push(...MODEL_MOCK_TOOLS);
 tools.push(...MODEL_LAYOUT_TOOLS);
 tools.push(...MODEL_GENERATE_TOOLS);
 

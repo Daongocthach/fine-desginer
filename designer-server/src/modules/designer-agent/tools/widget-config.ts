@@ -77,7 +77,7 @@ export const WIDGET_PURPOSES: Record<string, string> = {
   DATA_TABLE:
     'rows of a database table or SELECT query; fill it with set_data_table',
   MODEL_3D:
-    '3D model of a machine/line (GLB/STL/OBJ/STEP) the user uploads; only when asked. Parts (color, visible, motion: angle/spin/move along axis, eased by motionTime): inspect_model_parts, detect_model_joints/set_part_joints for robot joints, then bind_tags with part or simulate_model_parts; tag-free demo motion: mock_model_parts. Plant/line 3D layout from a floor-plan image (with or without uploaded models): add the MODEL_3D, then ALWAYS call layout_model_scene on it; add_widgets alone leaves an empty viewer, never claim machines you did not place',
+    '3D model of a machine/line (GLB/STL/OBJ/STEP) the user uploads; only when asked. Parts (color, visible, motion: angle/spin/move along axis, eased by motionTime): inspect_model_parts, detect_model_joints/set_part_joints for robot joints, then bind_tags with part or simulate_model_parts. Plant/line 3D layout from a floor-plan image (with or without uploaded models): add the MODEL_3D, then ALWAYS call layout_model_scene on it; add_widgets alone leaves an empty viewer, never claim machines you did not place',
   RECTANGLE: 'background block or frame',
   ELLIPSE: 'round shape or indicator lamp',
   TRIANGLE: 'arrow or direction mark',
