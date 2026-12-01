@@ -5582,6 +5582,8 @@ export const vi = {
         tables: 'Bảng',
         columns: 'Cột',
         primaryKey: 'Khóa chính',
+        key: 'Key',
+        constraints: 'Ràng buộc',
       },
       menu: {
         viewFirst100: 'Xem 100 dòng đầu',

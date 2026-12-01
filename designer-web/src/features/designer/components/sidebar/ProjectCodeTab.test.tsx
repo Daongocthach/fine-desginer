@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import type { CodeAsset } from '@/features/project-code/types'
@@ -50,7 +50,7 @@ describe('ProjectCodeTab', () => {
     const scripts = screen.getByRole('region', { name: 'Scripts' })
     // Virtual folder from the name.
     expect(within(scripts).getByText('pumps')).toBeInTheDocument()
-    // One line per file; usages stay hidden until the chevron is opened.
+    // One line per file; usages are not listed in the sidebar.
     expect(within(scripts).queryByText('Widget w1')).toBeNull()
     const used = within(scripts).getByText('start.js').closest('button')!
     expect(within(used).queryByText('start()')).toBeNull()
@@ -58,11 +58,8 @@ describe('ProjectCodeTab', () => {
     const idle = within(scripts).getByText('unused.js').closest('button')!
     expect(within(idle).getByText('Không dùng')).toBeInTheDocument()
     expect(within(scripts).getByText('Lỗi dòng 1')).toBeInTheDocument()
-    fireEvent.click(within(scripts).getByRole('button', { name: 'Nơi sử dụng' }))
-    // Grouped by screen: the screen name once, then one line per widget.
-    const main = within(scripts).getByRole('region', { name: 'Main' })
-    expect(within(main).getByText('Widget w1')).toBeInTheDocument()
-    expect(within(main).getByText('Widget w2')).toBeInTheDocument()
+    // The file list has no usage toggle any more.
+    expect(within(scripts).queryByRole('button', { name: 'Nơi sử dụng' })).toBeNull()
     // Legacy HTML is out of the script list, in its own collapsed group.
     expect(within(scripts).queryByText('card.html')).toBeNull()
     expect(screen.getByText('HTML (cũ) · 1 file')).toBeInTheDocument()

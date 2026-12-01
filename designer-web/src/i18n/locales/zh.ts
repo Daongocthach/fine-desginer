@@ -5513,6 +5513,8 @@ export const zh: TranslationResource = {
         tables: '数据表',
         columns: '列',
         primaryKey: '主键',
+        key: '键',
+        constraints: '约束',
       },
       menu: {
         viewFirst100: '查看前 100 行',

@@ -24,7 +24,7 @@ export function GroupChevron({ collapsed }: { collapsed: boolean }) {
 /** Group name of a sidebar list, styled like the widget palette's category headers: bold uppercase in the foreground colour. */
 export function GroupName({ children }: { children: string }) {
   return (
-    <span className="min-w-0 flex-1 truncate text-2xs font-bold uppercase tracking-wide text-foreground">
+    <span className="min-w-0 flex-1 truncate text-left text-2xs font-bold uppercase tracking-wide text-foreground">
       {children}
     </span>
   )

@@ -5593,6 +5593,8 @@ export const en: TranslationResource = {
         tables: 'Tables',
         columns: 'Columns',
         primaryKey: 'Primary Key',
+        key: 'Key',
+        constraints: 'Constraints',
       },
       menu: {
         viewFirst100: 'View first 100 rows',

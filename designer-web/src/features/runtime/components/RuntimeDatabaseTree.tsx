@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, Copy, FileCode, Pencil, Play, Plus, RotateCw, Trash2 } from 'lucide-react'
+import { Copy, FileCode, Pencil, Play, Plus, RotateCw, Table2, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ContextMenu,
@@ -11,13 +11,13 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from '@/common/components/ui/context-menu'
-import { CountBadge } from '@/common/components/ui/count-badge'
 import { toast } from '@/common/components/ui/sonner'
 import { cn } from '@/utils/cn'
 import { GroupChevron, GroupCount, GroupName } from '@/features/designer/components/sidebar/SidebarGroupLabel'
+import { TreeGuide } from '@/features/designer/components/sidebar/TreeGuide'
 import type { RuntimeSchemaTable } from '../types/runtime.types'
 import { generateSqlScript } from '../utils/runtime-sql.utils'
-import { ColumnNode } from './RuntimeDatabaseColumnNode'
+import { ColumnGrid, ColumnNode } from './RuntimeDatabaseColumnNode'
 import { RuntimeConfirmTableDialog } from './RuntimeConfirmTableDialog'
 import { copyText } from '@/features/settings/utils/clipboard'
 
@@ -103,8 +103,8 @@ export function RuntimeDatabaseTree({
               setTablesGroupExpanded((prev) => !prev)
             }}
             className={cn(
-              'group/header flex cursor-pointer items-center gap-1 rounded-lg px-2 py-2 transition-colors hover:bg-accent/60',
-              selectedNode === 'tables-group' && 'bg-accent/60',
+              'group/header flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 transition-colors hover:bg-accent/40',
+              selectedNode === 'tables-group' && 'bg-accent/40',
             )}
           >
             <GroupName>{t('runtime.database.tree.tables')}</GroupName>
@@ -138,188 +138,189 @@ export function RuntimeDatabaseTree({
 
       {/* Table List under Tables Group */}
       {tablesGroupExpanded && (
-        <div className="ml-[15px] border-l border-border/50 pl-1 space-y-0.5">
+        <div className="pl-[15px]">
           {schemaTables.length === 0 ? (
-            <div className="px-2 py-1.5 text-2xs italic text-muted-foreground">{t('runtime.database.noTablesYet')}</div>
+            <div className="group/row relative flex h-8 items-center pl-5">
+              <TreeGuide isLast />
+              <span className="pl-1.5 text-2xs italic text-muted-foreground">{t('runtime.database.noTablesYet')}</span>
+            </div>
           ) : (
-            schemaTables.map((table) => {
+            schemaTables.map((table, index) => {
               const isTableOpen = Boolean(expandedTables[table.name])
-              const isSelected = selectedNode === `table:${table.name}`
               const cols = table.columns ?? []
+              const isLast = index === schemaTables.length - 1
 
               return (
-                <div key={table.name} className="space-y-0.5">
-                  <ContextMenu modal={false}>
-                    <ContextMenuTrigger asChild>
-                      <div
-                        onClick={() => {
-                          setSelectedNode(`table:${table.name}`)
-                          toggleTableExpanded(table.name)
-                        }}
-                        onDoubleClick={() => handleTableDoubleClick(table)}
-                        className={cn(
-                          'group flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-2 transition-colors hover:bg-accent/60',
-                          isSelected && 'bg-accent/60 font-medium',
-                        )}
-                      >
-                        <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium">
-                          {cols.length > 0 ? (
-                            isTableOpen ? (
-                              <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
-                            ) : (
-                              <ChevronRight className="size-3 shrink-0 text-muted-foreground" />
-                            )
-                          ) : (
-                            <span className="size-3 shrink-0" />
-                          )}
-                          <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{table.name}</span>
+                <div key={table.name}>
+                  <div className="group/row relative h-8 pl-5">
+                    <TreeGuide isLast={isLast} />
+                    <ContextMenu modal={false}>
+                      <ContextMenuTrigger asChild>
+                        <div
+                          onClick={() => {
+                            setSelectedNode(`table:${table.name}`)
+                            toggleTableExpanded(table.name)
+                          }}
+                          onDoubleClick={() => handleTableDoubleClick(table)}
+                          aria-expanded={cols.length > 0 ? isTableOpen : undefined}
+                          className="flex h-full min-w-0 cursor-pointer items-center gap-1.5 pr-2 pl-1 text-xs"
+                        >
+                          <Table2
+                            aria-hidden="true"
+                            className={cn('size-3.5 shrink-0 text-muted-foreground', isTableOpen && 'text-primary')}
+                          />
+                          <span className="min-w-0 flex-1 truncate font-medium text-foreground">{table.name}</span>
+                          <span className="shrink-0 font-mono text-2xs tabular-nums text-muted-foreground">
+                            {t('runtime.database.rowCount', { count: table.rowCount })}
+                          </span>
                         </div>
-                        <CountBadge
-                          value={t('runtime.database.rowCount', { count: table.rowCount })}
-                          className="ml-2 shrink-0"
-                        />
-                      </div>
-                    </ContextMenuTrigger>
+                      </ContextMenuTrigger>
 
-                    {canManage && (
-                      <ContextMenuContent className="w-56">
-                        <ContextMenuItem
-                          onClick={() =>
-                            onOpenQueryTool({ sql: generateSqlScript('SELECT_100', { table }), autoRun: true })
-                          }
-                        >
-                          <Play className="size-3.5 mr-2 text-primary" />
-                          {t('runtime.database.menu.viewFirst100')}
-                        </ContextMenuItem>
-                        <ContextMenuItem
-                          onClick={() =>
-                            onOpenQueryTool({ sql: generateSqlScript('SELECT', { table }), autoRun: true })
-                          }
-                        >
-                          <Play className="size-3.5 mr-2 text-primary" />
-                          {t('runtime.database.menu.viewAll')}
-                        </ContextMenuItem>
-                        <ContextMenuItem
-                          onClick={() => onOpenQueryTool({ sql: generateSqlScript('COUNT', { table }), autoRun: true })}
-                        >
-                          <FileCode className="size-3.5 mr-2" />
-                          {t('runtime.database.menu.countRows')}
-                        </ContextMenuItem>
-
-                        <ContextMenuSub>
-                          <ContextMenuSubTrigger>
+                      {canManage && (
+                        <ContextMenuContent className="w-56">
+                          <ContextMenuItem
+                            onClick={() =>
+                              onOpenQueryTool({ sql: generateSqlScript('SELECT_100', { table }), autoRun: true })
+                            }
+                          >
+                            <Play className="size-3.5 mr-2 text-primary" />
+                            {t('runtime.database.menu.viewFirst100')}
+                          </ContextMenuItem>
+                          <ContextMenuItem
+                            onClick={() =>
+                              onOpenQueryTool({ sql: generateSqlScript('SELECT', { table }), autoRun: true })
+                            }
+                          >
+                            <Play className="size-3.5 mr-2 text-primary" />
+                            {t('runtime.database.menu.viewAll')}
+                          </ContextMenuItem>
+                          <ContextMenuItem
+                            onClick={() =>
+                              onOpenQueryTool({ sql: generateSqlScript('COUNT', { table }), autoRun: true })
+                            }
+                          >
                             <FileCode className="size-3.5 mr-2" />
-                            {t('runtime.database.menu.scripts')}
-                          </ContextMenuSubTrigger>
-                          <ContextMenuSubContent className="w-48">
-                            <ContextMenuItem
-                              onClick={() =>
-                                onOpenQueryTool({ sql: generateSqlScript('SELECT', { table }), autoRun: false })
-                              }
-                            >
-                              {t('runtime.database.menu.scriptSelect')}
-                            </ContextMenuItem>
-                            <ContextMenuItem
-                              onClick={() =>
-                                onOpenQueryTool({ sql: generateSqlScript('INSERT', { table }), autoRun: false })
-                              }
-                            >
-                              {t('runtime.database.menu.scriptInsert')}
-                            </ContextMenuItem>
-                            <ContextMenuItem
-                              onClick={() =>
-                                onOpenQueryTool({ sql: generateSqlScript('UPDATE', { table }), autoRun: false })
-                              }
-                            >
-                              {t('runtime.database.menu.scriptUpdate')}
-                            </ContextMenuItem>
-                            <ContextMenuItem
-                              onClick={() =>
-                                onOpenQueryTool({ sql: generateSqlScript('DELETE', { table }), autoRun: false })
-                              }
-                            >
-                              {t('runtime.database.menu.scriptDelete')}
-                            </ContextMenuItem>
-                            <ContextMenuSeparator />
-                            <ContextMenuItem
-                              onClick={() =>
-                                onOpenQueryTool({
-                                  sql: generateSqlScript('CREATE_TABLE', { table }),
-                                  autoRun: false,
-                                })
-                              }
-                            >
-                              {t('runtime.database.menu.scriptCreateTable')}
-                            </ContextMenuItem>
-                          </ContextMenuSubContent>
-                        </ContextMenuSub>
+                            {t('runtime.database.menu.countRows')}
+                          </ContextMenuItem>
 
-                        <ContextMenuSeparator />
+                          <ContextMenuSub>
+                            <ContextMenuSubTrigger>
+                              <FileCode className="size-3.5 mr-2" />
+                              {t('runtime.database.menu.scripts')}
+                            </ContextMenuSubTrigger>
+                            <ContextMenuSubContent className="w-48">
+                              <ContextMenuItem
+                                onClick={() =>
+                                  onOpenQueryTool({ sql: generateSqlScript('SELECT', { table }), autoRun: false })
+                                }
+                              >
+                                {t('runtime.database.menu.scriptSelect')}
+                              </ContextMenuItem>
+                              <ContextMenuItem
+                                onClick={() =>
+                                  onOpenQueryTool({ sql: generateSqlScript('INSERT', { table }), autoRun: false })
+                                }
+                              >
+                                {t('runtime.database.menu.scriptInsert')}
+                              </ContextMenuItem>
+                              <ContextMenuItem
+                                onClick={() =>
+                                  onOpenQueryTool({ sql: generateSqlScript('UPDATE', { table }), autoRun: false })
+                                }
+                              >
+                                {t('runtime.database.menu.scriptUpdate')}
+                              </ContextMenuItem>
+                              <ContextMenuItem
+                                onClick={() =>
+                                  onOpenQueryTool({ sql: generateSqlScript('DELETE', { table }), autoRun: false })
+                                }
+                              >
+                                {t('runtime.database.menu.scriptDelete')}
+                              </ContextMenuItem>
+                              <ContextMenuSeparator />
+                              <ContextMenuItem
+                                onClick={() =>
+                                  onOpenQueryTool({
+                                    sql: generateSqlScript('CREATE_TABLE', { table }),
+                                    autoRun: false,
+                                  })
+                                }
+                              >
+                                {t('runtime.database.menu.scriptCreateTable')}
+                              </ContextMenuItem>
+                            </ContextMenuSubContent>
+                          </ContextMenuSub>
 
-                        <ContextMenuItem onClick={() => onEditTableData(table.name)}>
-                          <Pencil className="size-3.5 mr-2" />
-                          {t('runtime.database.menu.editData')}
-                        </ContextMenuItem>
-                        <ContextMenuItem
-                          onClick={() =>
-                            onOpenQueryTool({ sql: generateSqlScript('ADD_COLUMN', { table }), autoRun: false })
-                          }
-                        >
-                          <Plus className="size-3.5 mr-2" />
-                          {t('runtime.database.menu.addColumn')}
-                        </ContextMenuItem>
-                        <ContextMenuItem
-                          onClick={() =>
-                            onOpenQueryTool({ sql: generateSqlScript('RENAME_TABLE', { table }), autoRun: false })
-                          }
-                        >
-                          <Pencil className="size-3.5 mr-2" />
-                          {t('runtime.database.menu.renameTable')}
-                        </ContextMenuItem>
-                        <ContextMenuItem onClick={() => handleCopy(table.name)}>
-                          <Copy className="size-3.5 mr-2" />
-                          {t('runtime.database.menu.copyName')}
-                        </ContextMenuItem>
-                        <ContextMenuItem onClick={onRefresh}>
-                          <RotateCw className="size-3.5 mr-2" />
-                          {t('runtime.database.menu.refresh')}
-                        </ContextMenuItem>
+                          <ContextMenuSeparator />
 
-                        <ContextMenuSeparator />
+                          <ContextMenuItem onClick={() => onEditTableData(table.name)}>
+                            <Pencil className="size-3.5 mr-2" />
+                            {t('runtime.database.menu.editData')}
+                          </ContextMenuItem>
+                          <ContextMenuItem
+                            onClick={() =>
+                              onOpenQueryTool({ sql: generateSqlScript('ADD_COLUMN', { table }), autoRun: false })
+                            }
+                          >
+                            <Plus className="size-3.5 mr-2" />
+                            {t('runtime.database.menu.addColumn')}
+                          </ContextMenuItem>
+                          <ContextMenuItem
+                            onClick={() =>
+                              onOpenQueryTool({ sql: generateSqlScript('RENAME_TABLE', { table }), autoRun: false })
+                            }
+                          >
+                            <Pencil className="size-3.5 mr-2" />
+                            {t('runtime.database.menu.renameTable')}
+                          </ContextMenuItem>
+                          <ContextMenuItem onClick={() => handleCopy(table.name)}>
+                            <Copy className="size-3.5 mr-2" />
+                            {t('runtime.database.menu.copyName')}
+                          </ContextMenuItem>
+                          <ContextMenuItem onClick={onRefresh}>
+                            <RotateCw className="size-3.5 mr-2" />
+                            {t('runtime.database.menu.refresh')}
+                          </ContextMenuItem>
 
-                        <ContextMenuItem
-                          onClick={() => setConfirmDialog({ open: true, tableName: table.name, action: 'truncate' })}
-                          className="text-destructive focus:text-destructive"
-                        >
-                          <Trash2 className="size-3.5 mr-2" />
-                          {t('runtime.database.menu.truncateTable')}
-                        </ContextMenuItem>
-                        <ContextMenuItem
-                          onClick={() => setConfirmDialog({ open: true, tableName: table.name, action: 'drop' })}
-                          className="text-destructive focus:text-destructive"
-                        >
-                          <Trash2 className="size-3.5 mr-2" />
-                          {t('runtime.database.menu.deleteTable')}
-                        </ContextMenuItem>
-                      </ContextMenuContent>
-                    )}
-                  </ContextMenu>
+                          <ContextMenuSeparator />
 
-                  {/* Columns under table */}
+                          <ContextMenuItem
+                            onClick={() => setConfirmDialog({ open: true, tableName: table.name, action: 'truncate' })}
+                            className="text-destructive focus:text-destructive"
+                          >
+                            <Trash2 className="size-3.5 mr-2" />
+                            {t('runtime.database.menu.truncateTable')}
+                          </ContextMenuItem>
+                          <ContextMenuItem
+                            onClick={() => setConfirmDialog({ open: true, tableName: table.name, action: 'drop' })}
+                            className="text-destructive focus:text-destructive"
+                          >
+                            <Trash2 className="size-3.5 mr-2" />
+                            {t('runtime.database.menu.deleteTable')}
+                          </ContextMenuItem>
+                        </ContextMenuContent>
+                      )}
+                    </ContextMenu>
+                  </div>
+
+                  {/* Columns under table, as a grid */}
                   {isTableOpen && cols.length > 0 && (
-                    <div className="ml-5 border-l border-border/30 pl-1 space-y-0.5">
-                      {cols.map((col) => (
-                        <ColumnNode
-                          key={col.name}
-                          table={table}
-                          column={col}
-                          canManage={canManage}
-                          isSelected={selectedNode === `col:${table.name}.${col.name}`}
-                          onSelect={() => setSelectedNode(`col:${table.name}.${col.name}`)}
-                          onCopy={handleCopy}
-                          onOpenQueryTool={onOpenQueryTool}
-                        />
-                      ))}
+                    <div className="relative py-1.5 pr-1 pl-5">
+                      {!isLast && <span aria-hidden="true" className="absolute top-0 left-0 h-full w-px bg-border" />}
+                      <ColumnGrid>
+                        {cols.map((col) => (
+                          <ColumnNode
+                            key={col.name}
+                            table={table}
+                            column={col}
+                            canManage={canManage}
+                            isSelected={selectedNode === `col:${table.name}.${col.name}`}
+                            onSelect={() => setSelectedNode(`col:${table.name}.${col.name}`)}
+                            onCopy={handleCopy}
+                            onOpenQueryTool={onOpenQueryTool}
+                          />
+                        ))}
+                      </ColumnGrid>
                     </div>
                   )}
                 </div>

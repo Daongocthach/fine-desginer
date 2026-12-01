@@ -236,7 +236,7 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="flex-1 justify-start gap-2"
+                  className="mr-auto gap-2"
                   onClick={() => setQueryToolState({ open: true, sql: '' })}
                 >
                   <Play className="size-3.5" />
