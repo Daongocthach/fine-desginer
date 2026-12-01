@@ -211,9 +211,11 @@ function answerApiCall(
     reply({ ok: false, error: 'API calls are unavailable here' })
     return
   }
-  const plainVars = vars && typeof vars === 'object' && !Array.isArray(vars) ? (vars as Record<string, unknown>) : undefined
+  const plainVars =
+    vars && typeof vars === 'object' && !Array.isArray(vars) ? (vars as Record<string, unknown>) : undefined
   void callApi(name, plainVars).then(
     (value) => reply({ ok: true, value }),
-    (error: unknown) => reply({ ok: false, error: (error instanceof Error ? error.message : String(error)).slice(0, 500) }),
+    (error: unknown) =>
+      reply({ ok: false, error: (error instanceof Error ? error.message : String(error)).slice(0, 500) }),
   )
 }

@@ -1,21 +1,23 @@
 import { SidebarPanelTitle, SidebarAddButton } from '@/common/components/ui/sidebar-panel'
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronRight, FileCode2, Folder, Search } from 'lucide-react'
+import { ChevronDown, FileCode2, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
-import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
-import { Card } from '@/common/components/ui/card'
 import { Input } from '@/common/components/ui/input'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { paths } from '@/constants/routes'
+import { cn } from '@/utils/cn'
 import { useProject } from '@/features/projects/hooks'
 import { useProjectCode } from '@/features/project-code/hooks/useProjectCode'
 import type { CodeAsset, CodeUsage } from '@/features/project-code/types'
 import { preloadCodeEditor } from '@/features/project-code/utils/code-editor-loader.utils'
+import { useCodeUsageExpanded } from '@/features/project-code/stores/code-usage-expanded.store'
+import { ScriptUsageList } from '@/features/project-code/components/ScriptUsageList'
 import { CodeEditorDialog } from '@/features/project-code/components/CodeEditorDialog'
 import { StartupScriptCard } from '@/features/project-code/components/StartupScriptCard'
+import { GroupChevron, GroupCount, GroupName } from './SidebarGroupLabel'
 import { buildScriptTree, type ScriptFileInfo, type ScriptFolder } from '@/features/project-code/utils/code-tree.utils'
 
 /**
@@ -118,7 +120,7 @@ export function ProjectCodeTab({
             projectRunning={project.data?.status === 'RUNNING'}
           />
         )}
-        <section aria-label={t('scripts.codeTab.scripts')} className="space-y-1">
+        <section aria-label={t('scripts.codeTab.scripts')}>
           {query.data && !hasScripts && <p className="text-xs text-muted-foreground">{t('designer.codeTab.empty')}</p>}
           <FolderView folder={tree} depth={0} onOpen={open} onOpenUsage={openUsage} />
         </section>
@@ -174,6 +176,29 @@ export function ProjectCodeTab({
   )
 }
 
+/** Files of a folder and all its subfolders. */
+function countFiles(folder: ScriptFolder): number {
+  return folder.files.length + folder.folders.reduce((sum, child) => sum + countFiles(child), 0)
+}
+
+/**
+ * Rail on the left edge of a nested item, lined up under its folder's chevron. It lights up while
+ * the file row (`group/row`) is hovered; the last item's rail stops at its first line.
+ */
+function ItemRail({ isLast }: { isLast: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'absolute top-0 left-0 w-px rounded-full bg-border transition-colors',
+        'group-hover/row:bg-primary/70 group-focus-within/row:bg-primary/70',
+        isLast ? 'h-[22px]' : 'h-full',
+      )}
+    />
+  )
+}
+
+/** Folders as group headers (like the tag manager), their files indented under a rail. */
 function FolderView({
   folder,
   depth,
@@ -185,22 +210,19 @@ function FolderView({
   onOpen: (asset: CodeAsset) => void
   onOpenUsage: (usage: CodeUsage) => void
 }) {
+  const total = folder.folders.length + folder.files.length
+  const nested = depth > 0
   return (
-    <ul className="space-y-1" style={depth ? { paddingLeft: 10 } : undefined}>
-      {folder.folders.map((child) => (
-        <li key={child.path}>
-          <details open className="group">
-            <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium hover:bg-accent">
-              <ChevronRight size={12} className="transition-transform group-open:rotate-90" aria-hidden="true" />
-              <Folder size={13} className="text-warning" aria-hidden="true" />
-              {child.name}
-            </summary>
-            <FolderView folder={child} depth={depth + 1} onOpen={onOpen} onOpenUsage={onOpenUsage} />
-          </details>
+    <ul className={cn(nested && 'pl-[15px]')}>
+      {folder.folders.map((child, index) => (
+        <li key={child.path} className={cn('relative', nested && 'pl-5')}>
+          {nested && <ItemRail isLast={index === total - 1} />}
+          <FolderNode folder={child} depth={depth} onOpen={onOpen} onOpenUsage={onOpenUsage} />
         </li>
       ))}
-      {folder.files.map((file) => (
-        <li key={file.asset.id}>
+      {folder.files.map((file, index) => (
+        <li key={file.asset.id} className={cn('group/row relative', nested && 'pl-5')}>
+          {nested && <ItemRail isLast={folder.folders.length + index === total - 1} />}
           <ScriptFileItem file={file} onOpen={onOpen} onOpenUsage={onOpenUsage} />
         </li>
       ))}
@@ -208,6 +230,39 @@ function FolderView({
   )
 }
 
+function FolderNode({
+  folder,
+  depth,
+  onOpen,
+  onOpenUsage,
+}: {
+  folder: ScriptFolder
+  depth: number
+  onOpen: (asset: CodeAsset) => void
+  onOpenUsage: (usage: CodeUsage) => void
+}) {
+  const [collapsed, setCollapsed] = useState(false)
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        aria-expanded={!collapsed}
+        onClick={() => setCollapsed((value) => !value)}
+        className="group/header flex h-8 w-full items-center justify-start gap-1 rounded-lg px-2 text-left hover:bg-transparent"
+      >
+        <span className="flex min-w-0 flex-1 items-center">
+          <GroupName>{folder.name}</GroupName>
+        </span>
+        <GroupChevron collapsed={collapsed} />
+        <GroupCount value={countFiles(folder)} />
+      </Button>
+      {!collapsed && <FolderView folder={folder} depth={depth + 1} onOpen={onOpen} onOpenUsage={onOpenUsage} />}
+    </>
+  )
+}
+
+/** One line per file: its name only; the count and chevron at the end open where it is used. */
 function ScriptFileItem({
   file,
   onOpen,
@@ -218,60 +273,58 @@ function ScriptFileItem({
   onOpenUsage: (usage: CodeUsage) => void
 }) {
   const { t } = useTranslation()
+  const expanded = useCodeUsageExpanded((state) => state.expandedId === file.asset.id)
+  const toggleExpanded = useCodeUsageExpanded((state) => state.toggle)
   const usages = file.asset.usages
-  const unused = usages.length === 0 && file.importedBy.length === 0
+  const usageCount = usages.length + file.importedBy.length
+  const error = file.analysis.syntaxError
+  const status = error
+    ? t('scripts.codeTab.syntaxError', { line: error.line })
+    : usageCount
+      ? undefined
+      : t('scripts.codeTab.unused')
   return (
-    <Card className="border-border/70 bg-card/50 p-1.5">
-      <div className="flex items-center gap-1.5">
-        <SimpleTooltip content={file.asset.name}>
+    <div>
+      <div
+        className={cn('flex h-8 items-center gap-0.5 rounded-md hover:bg-accent/60', expanded && 'bg-accent/60')}
+      >
+        <SimpleTooltip content={error ? `${file.asset.name} — ${status}: ${error.message}` : file.asset.name}>
           <Button
             variant="ghost"
             size="xs"
-            className="min-w-0 flex-1 justify-start px-1"
+            className="h-full min-w-0 flex-1 justify-start rounded-md px-1.5 font-normal hover:bg-transparent"
             onClick={() => onOpen(file.asset)}
           >
-            <FileCode2 size={13} className="shrink-0 text-muted-foreground" />
-            <span className="truncate font-mono">{file.fileName}</span>
+            <span
+              className={cn(
+                'truncate text-xs',
+                error ? 'text-destructive' : usageCount ? 'text-foreground' : 'text-muted-foreground',
+              )}
+            >
+              {file.fileName}
+            </span>
+            {status && <span className="sr-only">{status}</span>}
           </Button>
         </SimpleTooltip>
-        {file.analysis.syntaxError && (
-          <SimpleTooltip content={file.analysis.syntaxError.message}>
-            <Badge variant="destructive">
-              {t('scripts.codeTab.syntaxError', { line: file.analysis.syntaxError.line })}
-            </Badge>
+        {usageCount > 0 && (
+          <SimpleTooltip content={t('scripts.codeTab.whereUsed')}>
+            <Button
+              variant="ghost"
+              size="xs"
+              className="h-6 shrink-0 gap-0.5 px-1 text-2xs text-muted-foreground tabular-nums hover:text-foreground"
+              aria-label={t('scripts.codeTab.whereUsed')}
+              aria-expanded={expanded}
+              onClick={() => toggleExpanded(file.asset.id)}
+            >
+              {usageCount}
+              <ChevronDown size={14} className={cn('transition-transform', expanded && 'rotate-180')} />
+            </Button>
           </SimpleTooltip>
         )}
-        {unused && <Badge variant="offline">{t('scripts.codeTab.unused')}</Badge>}
       </div>
-      {(usages.length > 0 || file.importedBy.length > 0) && (
-        <details className="mt-1 min-w-0 px-1 text-2xs">
-          <summary className="cursor-pointer text-muted-foreground">{t('scripts.codeTab.whereUsed')}</summary>
-          <ul className="mt-1 min-w-0 space-y-0.5">
-            {usages.map((usage, index) => (
-              <li key={`${usage.widgetId ?? usage.handlerId ?? ''}:${usage.event ?? ''}:${index}`} className="min-w-0">
-                <Button
-                  variant="link"
-                  size="xs"
-                  className="h-auto max-w-full min-w-0 justify-start p-0 text-left text-2xs whitespace-normal break-words"
-                  disabled={!usage.screenId}
-                  onClick={() => onOpenUsage(usage)}
-                >
-                  {usage.kind === 'startup'
-                    ? t('scripts.usage.startup')
-                    : `${usage.screenName ?? ''}${usage.widgetName ? ` › ${usage.widgetName}` : ''}`}
-                  {usage.event ? ` · ${t(`scripts.events.${usage.event}`, usage.event)}` : ''}
-                  {usage.function ? ` → ${usage.function}()` : ''}
-                </Button>
-              </li>
-            ))}
-            {file.importedBy.map((name) => (
-              <li key={name} className="break-words text-muted-foreground">
-                {t('scripts.codeTab.importedBy', { name })}
-              </li>
-            ))}
-          </ul>
-        </details>
+      {expanded && usageCount > 0 && (
+        <ScriptUsageList usages={usages} importedBy={file.importedBy} onOpenUsage={onOpenUsage} />
       )}
-    </Card>
+    </div>
   )
 }

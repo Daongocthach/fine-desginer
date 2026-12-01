@@ -87,9 +87,7 @@ export function ScriptHost({
   // `fine.api` of HTML widgets: the same caller as `ctx.api`, stable across renders.
   const htmlApi = useCallback(
     (name: string, vars?: Record<string, unknown>) =>
-      callApiRef.current
-        ? callApiRef.current(name, vars)
-        : Promise.reject(new Error(t('scripts.host.unavailable'))),
+      callApiRef.current ? callApiRef.current(name, vars) : Promise.reject(new Error(t('scripts.host.unavailable'))),
     [t],
   )
   useEffect(() => {
