@@ -285,6 +285,31 @@ describe('9Router gateway', () => {
       ['kr/claude-opus-5.5', false],
     ]);
   });
+  it('offers only AI_MODELS, in their configured order', async () => {
+    const configured = new AgentGatewayService(
+      new ConfigService({
+        AI_BASE_URL: 'http://localhost:20128/v1',
+        AI_API_KEY: 'test-only-key',
+        AI_MODELS: ['kr/claude-opus-5.5', 'kr/claude-haiku-*'],
+      }),
+    );
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: [
+            { id: 'kr/claude-haiku-5.5' },
+            { id: 'kr/claude-opus-5.5-thinking' },
+            { id: 'kr/claude-opus-5.5' },
+            { id: 'kr/auto' },
+          ],
+        }),
+      ),
+    );
+    expect((await configured.models()).map((model) => model.id)).toEqual([
+      'kr/claude-opus-5.5',
+      'kr/claude-haiku-5.5',
+    ]);
+  });
   it('rejects truncated model output', async () => {
     fetchMock.mockResolvedValueOnce(models()).mockResolvedValueOnce(
       new Response(

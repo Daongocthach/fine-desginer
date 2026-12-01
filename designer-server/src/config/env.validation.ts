@@ -18,22 +18,9 @@ export function validateEnvironment(config: Record<string, unknown>) {
   if (!Number.isInteger(aiTimeout) || aiTimeout < 1000 || aiTimeout > 300000)
     throw new Error('AI_TIMEOUT_MS must be between 1000 and 300000');
   // Comma-separated model id patterns (`*` wildcard) that accept images; empty keeps the defaults.
-  const aiVisionModels =
-    config.AI_VISION_MODELS === undefined ||
-    String(config.AI_VISION_MODELS).trim() === ''
-      ? undefined
-      : String(config.AI_VISION_MODELS)
-          .split(',')
-          .map((pattern) => pattern.trim())
-          .filter(Boolean);
-  if (
-    aiVisionModels &&
-    (aiVisionModels.length > 50 ||
-      aiVisionModels.some((pattern) => !/^[\w.*/:-]{1,100}$/.test(pattern)))
-  )
-    throw new Error(
-      'AI_VISION_MODELS must be comma-separated model id patterns (letters, digits, . _ - / : and *)',
-    );
+  const aiVisionModels = modelPatterns(config, 'AI_VISION_MODELS');
+  // Models the designer may offer and call (id patterns); empty offers every 9Router model.
+  const aiModels = modelPatterns(config, 'AI_MODELS');
   // Thinking depth sent as `reasoning_effort`; empty leaves the model default.
   const aiReasoningEffort =
     String(config.AI_REASONING_EFFORT ?? '')
@@ -295,6 +282,7 @@ export function validateEnvironment(config: Record<string, unknown>) {
     AI_BASE_URL: aiUrl.toString().replace(/\/$/, ''),
     AI_TIMEOUT_MS: aiTimeout,
     AI_VISION_MODELS: aiVisionModels,
+    AI_MODELS: aiModels,
     AI_REASONING_EFFORT: aiReasoningEffort,
     // Tool-using agent loop; "false" keeps the single-call design agent.
     AI_AGENT_LOOP: !['false', '0', 'off', 'no'].includes(
@@ -328,4 +316,22 @@ export function validateEnvironment(config: Record<string, unknown>) {
     OPC_UA_SIMULATOR_PORT: opcUaSimulatorPort,
     OPC_UA_SIMULATOR_RESOURCE_PATH: opcUaSimulatorResourcePath,
   };
+}
+
+/** Comma-separated model id patterns (`*` wildcard); undefined when empty. */
+function modelPatterns(config: Record<string, unknown>, key: string) {
+  const raw = config[key];
+  if (raw === undefined || String(raw).trim() === '') return undefined;
+  const patterns = String(raw)
+    .split(',')
+    .map((pattern) => pattern.trim())
+    .filter(Boolean);
+  if (
+    patterns.length > 50 ||
+    patterns.some((pattern) => !/^[\w.*/:-]{1,100}$/.test(pattern))
+  )
+    throw new Error(
+      `${key} must be comma-separated model id patterns (letters, digits, . _ - / : and *)`,
+    );
+  return patterns;
 }

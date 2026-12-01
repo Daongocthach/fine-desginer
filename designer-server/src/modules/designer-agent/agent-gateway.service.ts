@@ -16,6 +16,10 @@ import {
   type GatewayChoice,
   type NativeCall,
 } from './agent-gateway-reply';
+import {
+  DEFAULT_VISION_MODEL_PATTERNS,
+  visionModelMatcher,
+} from './agent-model-patterns';
 
 export interface GatewayModel {
   id: string;
@@ -81,34 +85,6 @@ export function parseRouterQuotas(body: unknown): QuotaWindow[] {
   });
 }
 
-/**
- * Model families that read images. 9Router often omits `capabilities.vision`,
- * so models it does not describe are matched against these id patterns
- * (`*` matches any text). `AI_VISION_MODELS` replaces the list.
- */
-export const DEFAULT_VISION_MODEL_PATTERNS = [
-  '*claude-*',
-  '*gpt-4o*',
-  '*gpt-4.1*',
-  '*gpt-5*',
-  '*gemini*',
-];
-
-export function visionModelMatcher(patterns: readonly string[]) {
-  const expressions = patterns.map(
-    (pattern) =>
-      new RegExp(
-        `^${pattern
-          .split('*')
-          .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-          .join('.*')}$`,
-        'i',
-      ),
-  );
-  return (modelId: string) =>
-    expressions.some((expression) => expression.test(modelId));
-}
-
 const MAX_RESPONSE_BYTES = 4_000_000;
 
 /** How long the gateway model list is reused by completions. */
@@ -133,7 +109,9 @@ export class AgentGatewayService {
    * native reply after its reasoning with no tool call (agent-eval, 30/11/2026).
    */
   toolProtocol(_model?: string): 'native' | 'json' {
-    const value = String(this.config.get<unknown>('AI_TOOL_PROTOCOL') ?? 'json').toLowerCase();
+    const value = String(
+      this.config.get<unknown>('AI_TOOL_PROTOCOL') ?? 'json',
+    ).toLowerCase();
     return value === 'native' ? 'native' : 'json';
   }
 
@@ -158,6 +136,20 @@ export class AgentGatewayService {
         : [];
     const usable = patterns.filter(Boolean);
     return usable.length ? usable : DEFAULT_VISION_MODEL_PATTERNS;
+  }
+
+  /**
+   * Position of a model in AI_MODELS (id patterns), -1 when it is not offered.
+   * Without AI_MODELS every 9Router model is offered in gateway order.
+   */
+  private allowedModelRank() {
+    const configured = this.config.get<unknown>('AI_MODELS');
+    const patterns = Array.isArray(configured)
+      ? configured.filter((item): item is string => typeof item === 'string')
+      : [];
+    if (!patterns.length) return (_id: string) => 0;
+    const matchers = patterns.map((pattern) => visionModelMatcher([pattern]));
+    return (id: string) => matchers.findIndex((matches) => matches(id));
   }
 
   private baseUrl() {
@@ -298,8 +290,11 @@ export class AgentGatewayService {
     if (!Array.isArray(body?.data))
       throw new BadGatewayException('Danh sách model không hợp lệ.');
     const reportsVision = visionModelMatcher(this.visionPatterns());
+    const allowed = this.allowedModelRank();
     const models = body.data
       .filter((model) => typeof model?.id === 'string')
+      .filter((model) => allowed(model.id as string) >= 0)
+      .sort((a, b) => allowed(a.id as string) - allowed(b.id as string))
       .map((model) => {
         const id = model.id as string;
         const reported = model.capabilities?.vision;
@@ -501,7 +496,11 @@ export class AgentGatewayService {
     model: string | undefined,
     messages: unknown[],
     hasImages: boolean,
-    options: { maxTokens?: number; signal?: AbortSignal; tools?: unknown[] } = {},
+    options: {
+      maxTokens?: number;
+      signal?: AbortSignal;
+      tools?: unknown[];
+    } = {},
   ): Promise<{ content: string; model: string; toolCalls?: NativeCall[] }> {
     const wanted = model || this.config.get<string>('AI_MODEL') || undefined;
     const models = await this.knownModels(options.signal, wanted);
