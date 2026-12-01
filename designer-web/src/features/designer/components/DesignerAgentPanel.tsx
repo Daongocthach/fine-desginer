@@ -61,6 +61,8 @@ import { designerAgentKeys } from '../designer.keys'
 import type { AgentProposal, AgentProposalResponse, AgentStoredMessage } from '@/features/designer/types'
 import type { SavedScreenDesign } from '@/features/screens/types'
 import { AgentSettingsDialog } from './AgentSettingsDialog'
+import { AgentOutlineActions } from './AgentOutlineActions'
+import { isAgentOutline } from '../utils/agent-outline.utils'
 import {
   proposalChangeCount,
   proposalNeedsReview,
@@ -179,6 +181,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
   )
   const legacyModel = typeof state.screen?.config?.agentModel === 'string' ? state.screen.config.agentModel : ''
   const savedModel = preferences ? preferences.model : legacyModel
+  const outlineFirst = preferences?.outlineFirst !== false
   // A saved model the gateway no longer offers would fail every request: fall back to automatic.
   const model = isModelAvailable(savedModel, settingsQuery.data?.models) ? savedModel : ''
   const usageQuery = useAgentUsage(screenId, Boolean(settingsQuery.data?.connected))
@@ -232,6 +235,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
         approvedPlanId: task.approvedPlanId,
         prompt: task.content,
         model: model || undefined,
+        outlineFirst,
         revision: current.documentRevision,
         baseVersion: current.serverVersion,
         draft: current.screen ? agentDraft(current.screen, current.widgets) : { widgets: [] },
@@ -758,6 +762,22 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
                       {message.status === 'failed' && message.error && (
                         <p className="mt-1 text-3xs opacity-90">{message.error}</p>
                       )}
+                      {message.role === 'assistant' &&
+                        message.id === messages.at(-1)?.id &&
+                        canEdit &&
+                        isAgentOutline(message.content) && (
+                          <AgentOutlineActions
+                            disabled={!activeId}
+                            onBuild={() =>
+                              activeId &&
+                              runner.enqueue(newTask(activeId, 'auto', t('designer.agent.outline.buildPrompt'), []))
+                            }
+                            onAdjust={() => {
+                              setPrompt(t('designer.agent.outline.adjustPrefix'))
+                              textareaRef.current?.focus()
+                            }}
+                          />
+                        )}
                       {planOpen && canEdit && !planExpired && (
                         <div className="mt-2 flex flex-wrap gap-1.5 border-t border-border pt-2">
                           <Button size="sm" className="h-7 text-3xs" onClick={() => stored && startDesign(stored)}>
@@ -1059,6 +1079,7 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
           settings={settingsQuery.data}
           initialSkills={skills}
           initialModel={model}
+          initialOutlineFirst={outlineFirst}
           canEdit={canEdit}
           refreshing={settingsQuery.isFetching}
           onRefresh={() => void settingsQuery.refetch()}
@@ -1066,9 +1087,10 @@ export function DesignerAgentPanel({ screenId, onApplied }: DesignerAgentPanelPr
           usageRefreshing={usageQuery.isFetching}
           onRefreshUsage={() => void usageQuery.refetch()}
           onClose={() => setSettingsOpen(false)}
-          onSave={(nextSkills, nextModel) =>
+          onSave={(nextSkills, nextModel, nextOutlineFirst) =>
             saveAgentPreferences({
               model: nextModel,
+              outlineFirst: nextOutlineFirst,
               skills: nextSkills.map((skill) => ({ id: skill.id, enabled: skill.enabled })),
             })
           }

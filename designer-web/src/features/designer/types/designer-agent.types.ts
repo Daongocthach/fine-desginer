@@ -51,6 +51,8 @@ export interface AgentChatInput {
   approvedPlanId?: string
   prompt: string
   model?: string
+  /** Ask for an outline before building a new screen (default on). */
+  outlineFirst?: boolean
   revision: number
   baseVersion: number
   draft: SaveScreenDesignPayload

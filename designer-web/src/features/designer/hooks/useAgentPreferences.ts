@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react'
 export interface AgentPreferences {
   model: string
   skills: { id: string; enabled: boolean }[]
+  /** Outline before building a new screen; on when unset. */
+  outlineFirst?: boolean
 }
 
 const STORAGE_KEY = 'fine-design.agent-preferences'
@@ -22,6 +24,7 @@ function parse(raw: string | null): AgentPreferences | null {
               !!item && typeof item.id === 'string' && typeof item.enabled === 'boolean',
           )
         : [],
+      ...(typeof value.outlineFirst === 'boolean' ? { outlineFirst: value.outlineFirst } : {}),
     }
   } catch {
     return null

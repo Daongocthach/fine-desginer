@@ -19,6 +19,7 @@ export function AgentSettingsDialog({
   settings,
   initialSkills,
   initialModel,
+  initialOutlineFirst = true,
   canEdit,
   refreshing,
   onRefresh,
@@ -31,21 +32,26 @@ export function AgentSettingsDialog({
   settings: AgentSettings
   initialSkills: AgentSkill[]
   initialModel: string
+  initialOutlineFirst?: boolean
   canEdit: boolean
   refreshing: boolean
   onRefresh: () => void
   usage?: AgentUsage
   usageRefreshing?: boolean
   onRefreshUsage?: () => void
-  onSave: (skills: AgentSkill[], model: string) => void
+  onSave: (skills: AgentSkill[], model: string, outlineFirst: boolean) => void
   onClose: () => void
 }) {
   const { t, i18n } = useTranslation()
   const [skills, setSkills] = useState(() => structuredClone(initialSkills))
   const [model, setModel] = useState(initialModel)
+  const [outlineFirst, setOutlineFirst] = useState(initialOutlineFirst)
   const [confirmReset, setConfirmReset] = useState(false)
   const enabledCount = skills.filter((skill) => skill.enabled).length
-  const dirty = model !== initialModel || JSON.stringify(skills) !== JSON.stringify(initialSkills)
+  const dirty =
+    model !== initialModel ||
+    outlineFirst !== initialOutlineFirst ||
+    JSON.stringify(skills) !== JSON.stringify(initialSkills)
 
   async function close() {
     if (!dirty || (await confirmDialog({ message: t('designer.agent.settings.discardConfirm'), destructive: true }))) {
@@ -115,6 +121,27 @@ export function AgentSettingsDialog({
                           ))}
                         </SelectContent>
                       </Select>
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableHead
+                      scope="row"
+                      className="h-auto bg-muted/30 px-3 py-3 text-xs font-medium normal-case tracking-normal"
+                    >
+                      {t('designer.agent.settings.outlineFirstHeading')}
+                    </TableHead>
+                    <TableCell className="p-3">
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          id="agent-settings-outline"
+                          checked={outlineFirst}
+                          disabled={!canEdit}
+                          onCheckedChange={(checked) => setOutlineFirst(checked === true)}
+                        />
+                        <Label htmlFor="agent-settings-outline" className="text-xs font-normal">
+                          {t('designer.agent.settings.outlineFirstLabel')}
+                        </Label>
+                      </div>
                     </TableCell>
                   </TableRow>
                   <TableRow>
@@ -306,6 +333,7 @@ export function AgentSettingsDialog({
               }
               setSkills(structuredClone(settings.defaultSkills))
               setModel('')
+              setOutlineFirst(true)
               setConfirmReset(false)
             }}
           >
@@ -319,7 +347,7 @@ export function AgentSettingsDialog({
             <Button
               disabled={!canEdit || !dirty}
               onClick={() => {
-                onSave(skills, model === '__auto' ? '' : model)
+                onSave(skills, model === '__auto' ? '' : model, outlineFirst)
                 onClose()
               }}
             >
