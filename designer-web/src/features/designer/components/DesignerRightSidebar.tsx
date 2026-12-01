@@ -7,7 +7,6 @@ import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
 import { FOCUS_CHART_SERIES_EVENT } from '@/features/widgets/utils/chart-series.utils'
-import { FOCUS_MODEL_PART_EVENT } from '@/features/widgets/utils/model-3d.utils'
 import { InspectorSectionsContext, useInspectorSectionsState } from '../hooks/useInspectorSections'
 import { InspectorScrollContext } from '../hooks/useInspectorScroll'
 import { selectSelectedWidget } from '../stores/designer.selectors'
@@ -55,11 +54,7 @@ export function DesignerRightSidebar({
     }
     window.addEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
     window.addEventListener(FOCUS_CHART_SERIES_EVENT, handleFocusTemplate)
-    // A part clicked on a 3D model: its joint and tags are on the Data tab.
-    const handleFocusPart = () => setTab('operation')
-    window.addEventListener(FOCUS_MODEL_PART_EVENT, handleFocusPart)
     return () => {
-      window.removeEventListener(FOCUS_MODEL_PART_EVENT, handleFocusPart)
       window.removeEventListener(FOCUS_TEXT_TEMPLATE_EVENT, handleFocusTemplate)
       window.removeEventListener(FOCUS_CHART_SERIES_EVENT, handleFocusTemplate)
     }

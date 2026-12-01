@@ -1,12 +1,9 @@
 import {
   Box3,
   BoxHelper,
-  DirectionalLight,
   Group,
-  HemisphereLight,
   Mesh,
   PerspectiveCamera,
-  PMREMGenerator,
   Scene,
   Sphere,
   Vector3,
@@ -15,8 +12,7 @@ import {
   type Object3D,
   type Texture,
 } from 'three'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import type { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type {
   Model3DCamera,
   Model3DFormat,
@@ -24,7 +20,6 @@ import type {
   Model3DLabelValues,
   Model3DObject,
   Model3DObjectValues,
-  Model3DVector,
   Model3DPart,
   Model3DPartStyle,
   Model3DPartValues,
@@ -35,16 +30,19 @@ import type {
 } from '../../types'
 import { ModelRig } from './model-3d-joints'
 import { disposeObject, loadModelFile, materialsOf } from './model-3d-loaders'
-import { hasMockSwing, withMockValues } from '../../utils/model-3d-mock.utils'
 import { ObjectGizmo, type GizmoMode } from './model-3d-gizmo'
 import { ModelLabels } from './model-3d-labels'
 import { mergeStaticMeshes } from './model-3d-merge'
-import { objectTransform, SceneObjects } from './model-3d-objects'
+import { DrawProxies, proxyActiveKeys } from './model-3d-draw-proxies'
+import { addStudioLighting } from './model-3d-lighting'
+import { AdaptiveResolution } from './model-3d-resolution'
+import { objectChange, SceneObjects } from './model-3d-objects'
 import { ScenePointer } from './model-3d-pointer'
 import { objectSelectionKey, objectsExtent, selectedObjectId } from '../../utils/model-3d-objects.utils'
 import { hasActivePartBelow } from '../../utils/model-3d.utils'
 import { applyLook, partLook, updateBlinking, type BlinkingMaterial } from './model-3d-looks'
 import { PartMotion } from './model-3d-motion'
+import { createOrbitControls, KeyboardWalk } from './model-3d-navigation'
 import { fitDistance, groundPosition, modelOrientation, VIEW_DIRECTIONS } from './model-3d-placement'
 import { gridObjects, niceSize } from './model-3d-grid'
 
@@ -81,6 +79,8 @@ export class Model3DScene {
   private readonly camera = new PerspectiveCamera(45, 1, 0.01, 1000)
   private readonly target = new Vector3()
   private readonly controls?: OrbitControls
+  /** WASD walking while the canvas has focus (interactive scenes). */
+  private readonly walk?: KeyboardWalk
   private readonly grid = new Group()
   /** Centres the model on the grid (world-space offset). */
   private readonly modelRoot = new Group()
@@ -135,6 +135,14 @@ export class Model3DScene {
   private autoRotate = false
   /** The user stopped orbiting; the camera is reported once damping settles. */
   private cameraSettling = false
+  /** Designer: static parts drawn merged (`setDrawProxies`); runtime merges for good instead. */
+  private drawProxies = false
+  private readonly proxies = new DrawProxies({
+    added: (mesh) => this.originalMaterials.set(mesh, mesh.material),
+    removed: (mesh) => this.originalMaterials.delete(mesh),
+    materialOf: (mesh) => this.originalMaterials.get(mesh) ?? mesh.material,
+  })
+  private readonly resolution: AdaptiveResolution
   private frame = 0
   private loadToken = 0
   private disposed = false
@@ -144,7 +152,7 @@ export class Model3DScene {
     private readonly options: Model3DSceneOptions,
   ) {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    this.resolution = new AdaptiveResolution(this.renderer, window.devicePixelRatio || 1)
     this.renderer.setClearColor(0x000000, 0)
     const canvas = this.renderer.domElement
     canvas.style.display = 'block'
@@ -152,25 +160,14 @@ export class Model3DScene {
     canvas.style.height = '100%'
     container.appendChild(canvas)
 
-    // Soft studio lighting that works offline (no HDR file to download).
-    const pmrem = new PMREMGenerator(this.renderer)
-    this.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    pmrem.dispose()
-    this.scene.environment = this.environment
-    this.scene.add(new HemisphereLight(0xffffff, 0x8d8d8d, 0.8))
-    const key = new DirectionalLight(0xffffff, 1.2)
-    key.position.set(3, 5, 4)
-    this.scene.add(key)
+    this.environment = addStudioLighting(this.renderer, this.scene)
 
     this.modelRoot.add(this.pivot)
     this.scene.add(this.modelRoot, this.grid, this.rig.marker, this.objects.root)
     this.buildGrid(EMPTY_SIZE)
 
     if (options.interactive) {
-      const controls = new OrbitControls(this.camera, canvas)
-      controls.enableDamping = true
-      controls.dampingFactor = 0.12
-      controls.screenSpacePanning = true
+      const controls = createOrbitControls(this.camera, canvas)
       controls.addEventListener('change', () => this.requestRender())
       // Damping keeps moving the camera after the input ends: reported now (the
       // editor may close at once) and again where it settles.
@@ -180,6 +177,8 @@ export class Model3DScene {
         this.requestRender()
       })
       this.controls = controls
+      const settled = () => options.onCameraChange?.(this.getCamera())
+      this.walk = new KeyboardWalk(canvas, { start: () => this.requestRender(), stop: settled })
     }
     if (options.interactive && options.onObjectChange)
       this.gizmo = new ObjectGizmo(
@@ -233,6 +232,7 @@ export class Model3DScene {
       this.model = undefined
     }
     this.originalMaterials.clear()
+    this.proxies.forget()
     this.motion.clear()
     this.labels.clear()
     this.rig.clear()
@@ -332,7 +332,9 @@ export class Model3DScene {
     this.model.traverse((object) => {
       object.visible = true
     })
-    const values = this.partValues()
+    const values = this.boundParts
+    if (this.drawProxies)
+      this.proxies.update(this.model, (object) => this.rig.keyOf(object), proxyActiveKeys(this.staticParts, values))
     const keys = [...new Set([...Object.keys(this.staticParts), ...Object.keys(values)])].sort(
       (a, b) => a.split('/').length - b.split('/').length,
     )
@@ -351,13 +353,20 @@ export class Model3DScene {
 
   /** Poses the driven parts after `delta` seconds (see `PartMotion`). */
   private applyMotion(delta: number) {
-    const moving = this.motion.update(this.partValues(), this.staticParts, this.modelSize, delta)
-    this.moving = moving || hasMockSwing(this.staticParts)
+    this.moving = this.motion.update(this.boundParts, this.staticParts, this.modelSize, delta)
     this.requestRender()
   }
 
-  /** Bound values over the parts' tag-free sample motion at this moment. */
-  private partValues = () => withMockValues(this.staticParts, this.boundParts, performance.now() / 1000)
+  /**
+   * Draws the parts nothing styles, drives or joints merged (designer): the
+   * original meshes stay pickable. Off at runtime, which merges for good.
+   */
+  setDrawProxies(enabled: boolean) {
+    if (enabled === this.drawProxies) return
+    this.drawProxies = enabled
+    if (!enabled) this.proxies.clear()
+    this.applyParts()
+  }
 
   /** Outlines one part (designer part list); `null` clears it. */
   setHighlight(key: string | null) {
@@ -376,16 +385,17 @@ export class Model3DScene {
   }
 
   setView(view: Model3DView) {
-    const direction = new Vector3(...VIEW_DIRECTIONS[view]).normalize()
-    this.camera.position.copy(this.target).addScaledVector(direction, fitDistance(this.camera, this.radius))
-    this.camera.lookAt(this.target)
-    this.syncControls()
+    this.lookFrom(new Vector3(...VIEW_DIRECTIONS[view]))
   }
 
   /** Keeps the viewing direction and zooms so the whole model fits. */
   fit() {
     const direction = this.camera.position.clone().sub(this.target)
-    if (direction.lengthSq() === 0) direction.set(1, 0.8, 1)
+    this.lookFrom(direction.lengthSq() === 0 ? direction.set(1, 0.8, 1) : direction)
+  }
+
+  /** Looks at the target from a direction, far enough away to see the whole model. */
+  private lookFrom(direction: Vector3) {
     this.camera.position.copy(this.target).addScaledVector(direction.normalize(), fitDistance(this.camera, this.radius))
     this.camera.lookAt(this.target)
     this.syncControls()
@@ -415,6 +425,7 @@ export class Model3DScene {
     cancelAnimationFrame(this.frame)
     this.resizeObserver.disconnect()
     this.controls?.dispose()
+    this.walk?.dispose()
     this.pointer.dispose()
     this.gizmo?.dispose()
     this.objects.dispose()
@@ -485,13 +496,7 @@ export class Model3DScene {
   /** A gizmo drag ended: the object's new place (and size, from its scale) goes back to the config. */
   private commitObject(root: Object3D) {
     const config = this.objectConfigs.find((object) => object.id === root.userData.objectId)
-    if (!config) return
-    const scale = root.scale.toArray()
-    const round = (value: number) => Number(value.toPrecision(6))
-    const size = (config.kind === 'model' ? scale : config.size.map((value, axis) => value * scale[axis])).map(
-      round,
-    ) as Model3DVector
-    this.options.onObjectChange?.(config.id, { ...objectTransform(root), size })
+    if (config) this.options.onObjectChange?.(config.id, objectChange(config, root))
   }
 
   private restoreMaterials() {
@@ -577,8 +582,9 @@ export class Model3DScene {
 
   private render() {
     if (this.disposed) return
+    const walking = this.controls ? (this.walk?.step(this.camera, this.controls.target, this.radius) ?? false) : false
     // Damping and auto-rotate keep moving after the input stops.
-    const moving = this.controls?.update() ?? false
+    const moving = (this.controls?.update() ?? false) || walking
     if (this.controls) this.target.copy(this.controls.target)
     if (this.cameraSettling && !moving) {
       this.cameraSettling = false
@@ -593,6 +599,7 @@ export class Model3DScene {
     const objectsMoving = this.objects.update(now)
     this.highlight?.update()
     this.rig.updateMarker(this.modelSize, (key) => this.motion.jointOf(key))
+    this.resolution.frame(now)
     this.renderer.render(this.scene, this.camera)
     this.labels.render(this.scene, this.camera)
     if (moving || this.moving || objectsMoving || this.blinking.length || (this.autoRotate && this.controls))

@@ -169,6 +169,12 @@ export function Model3DViewport({
     }
   }, [modelFormat, modelName, partsChanged, scene, url])
 
+  // Without runtime merging (designer), static parts are drawn merged and stay pickable.
+  const drawProxies = !mergeStatic
+  useEffect(() => {
+    scene?.setDrawProxies(drawProxies)
+  }, [scene, drawProxies])
+
   // Options re-apply after each load (the new model starts without them).
   const rotationKey = JSON.stringify(settings.modelRotation)
   const groundKey = JSON.stringify(settings.gridOffset)

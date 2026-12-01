@@ -23,6 +23,7 @@ import { useDesignerProject } from '../hooks/useDesignerProject'
 import { useDesignerRemoteSync } from '../hooks/useDesignerRemoteSync'
 import { useDesignerSimulator } from '../hooks/useDesignerSimulator'
 import { useEditingLocale } from '../hooks/useEditingLocale'
+import { useModel3DEditorRoute } from '../hooks/useModel3DEditorRoute'
 import { useSaveConflictToast } from '../hooks/useSaveConflictToast'
 import { useWorkspaceShortcuts } from '../hooks/useWorkspaceShortcuts'
 import { useWorkspaceSidebars } from '../hooks/useWorkspaceSidebars'
@@ -47,6 +48,7 @@ import { HeaderHistoryButtons } from './header/HeaderHistoryButtons'
 import { HeaderZoomControl } from './header/HeaderZoomControl'
 import { IconPickerDialog } from './IconPickerDialog'
 import { McpDraftNotice } from './McpDraftNotice'
+import { Model3DFullEditor } from './model-3d-editor/Model3DFullEditor'
 import { SaveSymbolDialog } from './SaveSymbolDialog'
 import { ShortcutsDialog } from './ShortcutsDialog'
 import { SidebarResizer } from './SidebarResizer'
@@ -174,7 +176,11 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const openSaveSymbol = useCallback(() => setSaveSymbolOpen(true), [])
   const openShortcuts = useCallback(() => setShortcutsOpen(true), [])
 
+  const model3DEditor = useModel3DEditorRoute()
+  const editing3DWidgetId = routeScreenId === screenId ? model3DEditor.widgetId : null
+
   useWorkspaceShortcuts({
+    model3DEditorOpen: Boolean(editing3DWidgetId),
     commands,
     onSave: flush,
     onToggleLeftSidebar: () => setLeftSidebarOpen((open) => !open),
@@ -424,6 +430,14 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             />
           </SidebarFrame>
         </DesignerLayout>
+        {editing3DWidgetId && (
+          <Model3DFullEditor
+            widgetId={editing3DWidgetId}
+            projectId={projectId}
+            onClose={model3DEditor.close}
+            onOpenCode={openCodeAsset}
+          />
+        )}
         <McpDraftNotice screenId={screenId} onApplied={handleAgentApplied} />
         <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
         <PublishProjectDialog project={publishOpen ? (project ?? null) : null} onClose={closePublish} />

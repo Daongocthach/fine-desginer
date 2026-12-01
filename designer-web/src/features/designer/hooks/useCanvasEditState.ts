@@ -52,18 +52,7 @@ export function useCanvasEditState(
     return () => window.removeEventListener('keydown', handleKey)
   }, [editingWidgetId, focusedContainerId, onInlineEditEnd])
 
-  // A 3D widget being edited lets the mouse orbit its model and pick parts.
-  const editedModelId =
-    editingWidgetId &&
-    widgets.some((widget) => widget.id === editingWidgetId && widget.type.toUpperCase() === 'MODEL_3D')
-      ? editingWidgetId
-      : null
-  useEffect(() => {
-    useModel3DEditorStore.getState().setInteractive(editedModelId)
-    return () => useModel3DEditorStore.getState().setInteractive(null)
-  }, [editedModelId])
-
-  // Orbiting a 3D model on the canvas saves the view it ends on (no separate save step).
+  // Orbiting a 3D model in the 3D editor saves the view it ends on (no separate save step).
   const pendingCamera = useModel3DEditorStore((state) => state.pendingCamera)
   useEffect(() => {
     if (!pendingCamera) return

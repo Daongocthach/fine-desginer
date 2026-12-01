@@ -7,11 +7,15 @@ export interface MergeResult {
   added: Mesh[]
 }
 
+/** A mesh's own material, before any look replaced it (looks clone materials). */
+export type MaterialOf = (mesh: Mesh) => Mesh['material']
+
 /** Meshes that can be merged: plain meshes with one untextured material without vertex colours. */
-function mergeable(object: Object3D): object is Mesh {
+function mergeable(object: Object3D, materialOf: MaterialOf): object is Mesh {
   if (!(object instanceof Mesh) || object instanceof InstancedMesh || object instanceof SkinnedMesh) return false
-  if (Array.isArray(object.material)) return false
-  const material = object.material as Material & { map?: unknown; vertexColors?: boolean }
+  const own = materialOf(object)
+  if (Array.isArray(own)) return false
+  const material = own as Material & { map?: unknown; vertexColors?: boolean }
   return !material.map && !material.vertexColors && Boolean(object.geometry.getAttribute('position'))
 }
 
@@ -27,17 +31,35 @@ function prepared(mesh: Mesh, toUnit: Matrix4): BufferGeometry {
   return geometry.applyMatrix4(toUnit)
 }
 
-/** Merges the meshes below `unit` into one mesh per material, children of `unit`. */
-function mergeInto(unit: Object3D, result: MergeResult) {
+/** Meshes below a part merged into one mesh per material (`merged`, in the part's frame, not attached yet). */
+export interface UnitMerge {
+  sources: Mesh[]
+  merged: Mesh[]
+}
+
+export interface UnitMergeOptions {
+  /** Objects left out with everything below them (parts jointed in from elsewhere). */
+  skip?: (object: Object3D) => boolean
+  materialOf?: MaterialOf
+}
+
+/** Merges the visible plain meshes below `unit` by material; materials used once stay as they are. */
+export function mergeUnit(unit: Object3D, { skip, materialOf = (mesh) => mesh.material }: UnitMergeOptions = {}) {
   const meshes: Mesh[] = []
-  unit.traverse((object) => {
-    if (object !== unit && mergeable(object) && object.visible) meshes.push(object)
-  })
-  if (meshes.length < 2) return
+  const collect = (object: Object3D) => {
+    for (const child of object.children) {
+      if (skip?.(child)) continue
+      if (mergeable(child, materialOf) && child.visible) meshes.push(child)
+      collect(child)
+    }
+  }
+  collect(unit)
+  const result: UnitMerge = { sources: [], merged: [] }
+  if (meshes.length < 2) return result
   const toUnit = new Matrix4().copy(unit.matrixWorld).invert()
   const byMaterial = new Map<Material, Mesh[]>()
   for (const mesh of meshes) {
-    const material = mesh.material as Material
+    const material = materialOf(mesh) as Material
     byMaterial.set(material, [...(byMaterial.get(material) ?? []), mesh])
   }
   for (const [material, group] of byMaterial) {
@@ -48,12 +70,22 @@ function mergeInto(unit: Object3D, result: MergeResult) {
     if (!geometry) continue
     const merged = new Mesh(geometry, material)
     merged.name = ''
-    for (const mesh of group) {
-      mesh.removeFromParent()
-      result.removed.push(mesh)
-    }
-    unit.add(merged)
-    result.added.push(merged)
+    result.sources.push(...group)
+    result.merged.push(merged)
+  }
+  return result
+}
+
+/** Merges the meshes below `unit` into one mesh per material, children of `unit`, in place of them. */
+function mergeInto(unit: Object3D, result: MergeResult) {
+  const { sources, merged } = mergeUnit(unit)
+  for (const mesh of sources) {
+    mesh.removeFromParent()
+    result.removed.push(mesh)
+  }
+  for (const mesh of merged) {
+    unit.add(mesh)
+    result.added.push(mesh)
   }
 }
 

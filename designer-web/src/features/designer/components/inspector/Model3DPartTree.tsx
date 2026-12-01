@@ -1,10 +1,11 @@
 import { ChevronDown, ChevronRight, Eye, EyeOff, Link2, RotateCcw } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { Model3DPart, Model3DSettings, WidgetConfig } from '@/features/widgets/types'
 import { withPartStyle } from '@/features/widgets/utils/model-3d.utils'
+import { useStableCallback } from '@/hooks/useStableCallback'
 import { cn } from '@/utils/cn'
 
 interface PartListProps {
@@ -17,18 +18,44 @@ interface PartListProps {
   onConfigChange: (patch: WidgetConfig) => void
 }
 
-/** Part tree of the 3D viewer: select, hide and recolour parts. */
-export function PartList({ parts, ...rest }: PartListProps) {
+/** What a row draws from; rows re-render only when part, depth, highlight or revision change. */
+interface RowProps extends Omit<PartListProps, 'parts'> {
+  part: Model3DPart
+  /** Changes with any part style or bound part: settings and bound keys are compared through it. */
+  revision: string
+}
+
+/** Selected key when it is `key` or lies below it, else `null` (other rows need not re-render). */
+function rowHighlight(highlight: string | null, key: string) {
+  return highlight && (highlight === key || highlight.startsWith(`${key}/`)) ? highlight : null
+}
+
+/** Part tree of the 3D viewer: select, hide and recolour parts. Large CAD trees have thousands of rows. */
+export function PartList({ parts, onHighlight, onConfigChange, ...rest }: PartListProps) {
+  // Stable callbacks: memoised rows that skip a render still call the latest ones.
+  const highlightPart = useStableCallback(onHighlight)
+  const changeConfig = useStableCallback(onConfigChange)
+  const revision = `${JSON.stringify(rest.settings.parts)}|${[...rest.boundKeys].sort().join(',')}`
+  return <Rows parts={parts} {...rest} onHighlight={highlightPart} onConfigChange={changeConfig} revision={revision} />
+}
+
+function Rows({ parts, ...rest }: Omit<RowProps, 'part'> & { parts: Model3DPart[] }) {
   return (
     <ul role={rest.depth === 0 ? 'tree' : 'group'} className="space-y-px">
       {parts.map((part) => (
-        <PartRow key={part.key} part={part} {...rest} />
+        <PartRow key={part.key} part={part} {...rest} highlight={rowHighlight(rest.highlight, part.key)} />
       ))}
     </ul>
   )
 }
 
-function PartRow({
+const sameRow = (before: RowProps, after: RowProps) =>
+  before.part === after.part &&
+  before.depth === after.depth &&
+  before.highlight === after.highlight &&
+  before.revision === after.revision
+
+const PartRow = memo(function PartRow({
   part,
   depth,
   settings,
@@ -36,7 +63,8 @@ function PartRow({
   highlight,
   onHighlight,
   onConfigChange,
-}: { part: Model3DPart } & Omit<PartListProps, 'parts'>) {
+  revision,
+}: RowProps) {
   const { t } = useTranslation()
   // Assemblies start open two levels deep, and open when a part inside is selected (clicked on the model).
   const [expanded, setExpanded] = useState(depth < 2)
@@ -130,7 +158,7 @@ function PartRow({
         </Button>
       </div>
       {expanded && part.children.length > 0 && (
-        <PartList
+        <Rows
           parts={part.children}
           depth={depth + 1}
           settings={settings}
@@ -138,8 +166,9 @@ function PartRow({
           highlight={highlight}
           onHighlight={onHighlight}
           onConfigChange={onConfigChange}
+          revision={revision}
         />
       )}
     </li>
   )
-}
+}, sameRow)

@@ -59,6 +59,8 @@ export class ModelRig {
       }
     })
     this.marker.visible = false
+    // Meshes drawn by a merged proxy sit on another layer; picking still reaches them.
+    this.raycaster.layers.enableAll()
   }
 
   /** Indexes a new model and returns its part tree. The loader's own root is not a part; its children are. */

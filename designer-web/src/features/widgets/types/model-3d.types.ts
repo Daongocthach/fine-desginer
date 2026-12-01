@@ -53,28 +53,8 @@ export interface Model3DPartStyle {
    * part's motion. Unset keeps the file hierarchy (children follow parents).
    */
   parent?: string
-  /** Sample motion without tags (demos, mock-ups); a bound tag wins over it. */
-  mock?: Model3DPartMock
 }
 
-/** Back-and-forth motion between two values: starts at `min`, reaches `max` after half a `period` (seconds). */
-export interface Model3DMockSwing {
-  min: number
-  max: number
-  period: number
-}
-
-/** Tag-free motion of a part, run by the viewer itself. */
-export interface Model3DPartMock {
-  /** Continuous rotation in degrees per second. */
-  spin?: number
-  /** Swing of the angle, in degrees. */
-  angle?: Model3DMockSwing
-  /** Swing of the travel, in % of the model's largest dimension. */
-  move?: Model3DMockSwing
-  /** Glows on and off. */
-  blink?: boolean
-}
 
 /** Part properties a tag can drive (binding property `part_<path>_<name>`). */
 export type Model3DPartProperty = 'color' | 'visible' | 'angle' | 'spin' | 'move' | 'opacity' | 'blink'

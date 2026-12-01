@@ -17,6 +17,7 @@ import {
   type Material,
   type Object3D,
 } from 'three'
+import { paintFallbackColor } from '@/common/utils/color-paint.utils'
 import type { Model3DObject, Model3DObjectValues, Model3DVector } from '../../types'
 import { DEFAULT_BLINK_COLOR, DEFAULT_BLINK_PERIOD_MS } from '../../utils/model-3d.utils'
 import { disposeObject, loadModelFile } from './model-3d-loaders'
@@ -53,7 +54,7 @@ function place(root: Object3D, config: Model3DObject) {
 }
 
 function material(color: string) {
-  return new MeshStandardMaterial({ color, metalness: 0.15, roughness: 0.6 })
+  return new MeshStandardMaterial({ color: paintFallbackColor(color), metalness: 0.15, roughness: 0.6 })
 }
 
 /** Belt, side rails and legs of a conveyor along local X, standing on y = 0, plus its items. */
@@ -284,4 +285,14 @@ export function objectTransform(root: Object3D): { position: Model3DVector; rota
     position: root.position.toArray().map(round) as Model3DVector,
     rotation: [euler.x, euler.y, euler.z].map((radians) => round(MathUtils.radToDeg(radians))) as Model3DVector,
   }
+}
+
+/** New place of an object after a gizmo drag; its size takes the gizmo's scale (models keep it as their scale). */
+export function objectChange(config: Model3DObject, root: Object3D) {
+  const scale = root.scale.toArray()
+  const round = (value: number) => Number(value.toPrecision(6))
+  const size = (config.kind === 'model' ? scale : config.size.map((value, axis) => value * scale[axis])).map(
+    round,
+  ) as Model3DVector
+  return { ...objectTransform(root), size }
 }

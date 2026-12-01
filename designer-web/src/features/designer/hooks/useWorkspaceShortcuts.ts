@@ -6,6 +6,8 @@ import type { DesignerCommands } from './useDesignerCommands'
 import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 
 interface UseWorkspaceShortcutsOptions {
+  /** The full-screen 3D editor is open: only undo, redo and save act (Delete, arrows... would hit the canvas behind it). */
+  model3DEditorOpen?: boolean
   commands: DesignerCommands
   onSave: () => void
   onToggleLeftSidebar: () => void
@@ -15,6 +17,7 @@ interface UseWorkspaceShortcutsOptions {
 
 /** Editor keyboard shortcuts. Paste turns clipboard images into image widgets, otherwise pastes widgets. */
 export function useWorkspaceShortcuts({
+  model3DEditorOpen = false,
   commands,
   onSave,
   onToggleLeftSidebar,
@@ -54,30 +57,34 @@ export function useWorkspaceShortcuts({
     [actions, commands, store, t],
   )
 
-  useKeyboardShortcuts({
-    onUndo: commands.undo,
-    onRedo: commands.redo,
-    onSave,
-    onZoomIn: commands.zoomIn,
-    onZoomOut: commands.zoomOut,
-    onZoomReset: commands.zoomReset,
-    onAdjustFontSize: commands.adjustFontSize,
-    onDuplicate: commands.duplicate,
-    onCopy: commands.copy,
-    onPaste: handlePaste,
-    onSelectAll: commands.selectAll,
-    onClearSelection: commands.clearSelection,
-    onNudge: commands.nudge,
-    onToggleLeftSidebar,
-    onToggleRightSidebar,
-    onCut: commands.cut,
-    onDelete: commands.deleteSelection,
-    onGroup: commands.group,
-    onUngroup: commands.ungroup,
-    onArrange: commands.arrange,
-    onAlign: commands.align,
-    onToggleLock: commands.toggleLock,
-    onToggleVisible: commands.toggleVisible,
-    onShowShortcuts,
-  })
+  useKeyboardShortcuts(
+    model3DEditorOpen
+      ? { onUndo: commands.undo, onRedo: commands.redo, onSave }
+      : {
+          onUndo: commands.undo,
+          onRedo: commands.redo,
+          onSave,
+          onZoomIn: commands.zoomIn,
+          onZoomOut: commands.zoomOut,
+          onZoomReset: commands.zoomReset,
+          onAdjustFontSize: commands.adjustFontSize,
+          onDuplicate: commands.duplicate,
+          onCopy: commands.copy,
+          onPaste: handlePaste,
+          onSelectAll: commands.selectAll,
+          onClearSelection: commands.clearSelection,
+          onNudge: commands.nudge,
+          onToggleLeftSidebar,
+          onToggleRightSidebar,
+          onCut: commands.cut,
+          onDelete: commands.deleteSelection,
+          onGroup: commands.group,
+          onUngroup: commands.ungroup,
+          onArrange: commands.arrange,
+          onAlign: commands.align,
+          onToggleLock: commands.toggleLock,
+          onToggleVisible: commands.toggleVisible,
+          onShowShortcuts,
+        },
+  )
 }

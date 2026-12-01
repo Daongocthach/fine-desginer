@@ -1,5 +1,4 @@
 import { ArrowLeftRight, Crosshair, Cylinder, RotateCcw } from 'lucide-react'
-import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
@@ -13,8 +12,9 @@ import type {
   Model3DVector,
   WidgetConfig,
 } from '@/features/widgets/types'
-import { jointParentOptions, partAxisOf, unitVector, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
-import { InspectorHint, NumberControl, SegmentedControl, SelectControl } from './InspectorControls'
+import { partAxisOf, unitVector, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
+import { InspectorHint, NumberControl, SegmentedControl } from './InspectorControls'
+import { Model3DParentPicker } from './Model3DParentPicker'
 
 interface Model3DJointControlsProps {
   part: Model3DPart
@@ -62,16 +62,6 @@ export function Model3DJointControls({
   const limits = style?.limits
   const setStyle = (patch: Parameters<typeof withPartStyle>[2]) =>
     onConfigChange({ parts: withPartStyle(settings.parts, part.key, patch) })
-  const parentOptions = useMemo(
-    () => [
-      { value: '', label: t('designer.model3d.joint.parentTree') },
-      ...jointParentOptions(tree, part.key, settings.parts).map((option) => ({
-        value: option.key,
-        label: `${option.name} · ${option.key}`,
-      })),
-    ],
-    [part.key, settings.parts, t, tree],
-  )
   const changePivot = (index: number, value: number) => {
     const next = [...(pivot ?? [0, 0, 0])] as [number, number, number]
     next[index] = value
@@ -97,10 +87,12 @@ export function Model3DJointControls({
           {t('designer.model3d.joint.title', { name: part.name })}
         </p>
       </SimpleTooltip>
-      <SelectControl
+      <Model3DParentPicker
         label={t('designer.model3d.joint.parent')}
+        partKey={part.key}
         value={style?.parent ?? ''}
-        options={parentOptions}
+        tree={tree}
+        parts={settings.parts}
         onChange={(parent) => setStyle({ parent: parent || undefined })}
       />
       <SegmentedControl<AxisChoice>

@@ -9,13 +9,7 @@ import type { Model3DCamera, Model3DPart, Model3DPick, WidgetComponentProps } fr
 import type { Model3DViewportHandle } from './model-3d/Model3DViewport'
 import { labelBoundValues } from '../utils/model-3d-labels.utils'
 import { objectBoundValues, selectedObjectId } from '../utils/model-3d-objects.utils'
-import {
-  activePartKeys,
-  FOCUS_MODEL_PART_EVENT,
-  model3DSettings,
-  partBoundValues,
-  pickedPartKey,
-} from '../utils/model-3d.utils'
+import { activePartKeys, model3DSettings, partBoundValues, pickedPartKey } from '../utils/model-3d.utils'
 
 // three.js is large: only screens with a 3D widget download it.
 const Model3DViewport = lazy(() =>
@@ -24,21 +18,39 @@ const Model3DViewport = lazy(() =>
 
 /**
  * MODEL_3D: a 3D model on a grid. In the designer it shows the saved camera and
- * leaves the mouse to the canvas until the widget is double-clicked: then the
- * mouse orbits the model and a click selects a part, whose joint and tags the
- * Data tab shows. In preview/runtime the operator can orbit, zoom and pan when
- * allowed. Tags bound to `part_<path>_<color|visible|angle|spin|move>` drive single parts.
+ * leaves the mouse to the canvas; parts, joints and objects are edited in the
+ * full-screen 3D editor (`Model3DFullEditor`), while it is open the canvas only
+ * shows a placeholder (one WebGL view per model). In preview/runtime the
+ * operator can orbit, zoom and pan when allowed. Tags bound to
+ * `part_<path>_<color|visible|angle|spin|move>` drive single parts.
  */
-export function Model3DWidget({ widget, runtime, values, onPartClick }: WidgetComponentProps) {
+export function Model3DWidget(props: WidgetComponentProps) {
+  const { t } = useTranslation()
+  const widgetId = props.widget.id
+  const inEditor = useModel3DEditorStore((state) => !props.runtime && state.interactiveWidgetId === widgetId)
+  if (inEditor)
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-muted/40 p-3 text-center text-xs text-muted-foreground">
+        <Rotate3D size={22} aria-hidden="true" />
+        <span>{t('designer.model3d.editor.openOnCanvas')}</span>
+      </div>
+    )
+  return <Model3DScene {...props} />
+}
+
+interface Model3DSceneProps extends WidgetComponentProps {
+  /** Full-screen 3D editor: the mouse orbits the model, a click selects a part, the gizmo moves objects. */
+  editing?: boolean
+}
+
+/** The model of a MODEL_3D widget, on the canvas, in the 3D editor or at runtime. */
+export function Model3DScene({ widget, runtime, values, onPartClick, editing: editorOpen = false }: Model3DSceneProps) {
   const { t } = useTranslation()
   const settings = model3DSettings(widget.config)
   const url = settings.modelUrl ? resolveApiAssetUrl(settings.modelUrl) : undefined
   const widgetId = widget.id
   const selection = useModel3DEditorStore((state) => (runtime ? null : selectionOf(state, widgetId)))
-  // Double-clicked on the canvas, or placing a joint origin picked from the Data tab.
-  const editing = useModel3DEditorStore(
-    (state) => !runtime && (state.interactiveWidgetId === widgetId || Boolean(selectionOf(state, widgetId)?.picking)),
-  )
+  const editing = !runtime && editorOpen
   const bound = partBoundValues(values)
   const interaction = useModel3DPartInteraction({
     runtime,
@@ -89,7 +101,6 @@ export function Model3DWidget({ widget, runtime, values, onPartClick }: WidgetCo
         return
       }
       store.select(widgetId, pick ? pickedPartKey(pick.key, current?.key ?? null) : null)
-      if (pick) window.dispatchEvent(new CustomEvent(FOCUS_MODEL_PART_EVENT, { detail: { widgetId } }))
     },
     [t, widgetId],
   )

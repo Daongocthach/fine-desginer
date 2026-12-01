@@ -18,6 +18,7 @@ import { chartLegendSeriesAt, isContainerType, isRepeatTap, type Interaction } f
 import { isTableWidget, tableCellKeyAt, tableColumnResizeAt } from '../utils/table-cell.utils'
 import type { ResizeHandle } from '../components/CanvasWidget'
 import { trackCanvasPointer } from '../utils/canvas-pointer.utils'
+import { openModel3DEditor } from './useModel3DEditorRoute'
 
 interface UseCanvasWidgetPointerOptions {
   widgets: DesignerWidget[]
@@ -128,10 +129,10 @@ export function useCanvasWidgetPointer({
       return
     }
 
-    // 3D model: the mouse orbits it and a click selects a part (Escape or a click outside ends it).
+    // 3D model: opens the full-screen 3D editor (parts, joints, scene objects).
     if (type === 'MODEL_3D') {
       focusWidget(event, widget, false)
-      setEditingWidgetId(widget.id)
+      openModel3DEditor(widget.id)
       return
     }
 

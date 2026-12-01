@@ -18,6 +18,7 @@ import { useModelPreviewFile } from '../../hooks/useModelPreviewFile'
 import { canPreviewModelFile, modelFileProblem, uploadWidgetModel } from '../../utils/designer-model.utils'
 import { InspectorHint, SelectControl, ToggleControl } from './InspectorControls'
 import { Model3DPlacementControls } from './Model3DPlacementControls'
+import { OpenModel3DEditorButton } from './OpenModel3DEditorButton'
 import { Model3DPreviewDialog } from './Model3DPreviewDialog'
 import { AdvancedStyleSection } from './widget-design/AdvancedStyleSection'
 import { AdvancedGeometryFields, Section } from './widget-design/DesignFields'
@@ -33,8 +34,8 @@ export interface Model3DDesignProps {
 
 /**
  * Design tab of a MODEL_3D widget: upload (GLB/STL/OBJ previewed first, CAD
- * files converted by the server), model orientation, ground and display options. Parts, joints and
- * their tags are on the Data tab (`Model3DPartsPanel`).
+ * files converted by the server), model orientation, ground and display options. Parts, joints,
+ * scene objects and their tags are edited in the full-screen 3D editor (`Model3DFullEditor`).
  */
 export function Model3DDesign({ widget, projectId, onChange, onConfigChange, widgets }: Model3DDesignProps) {
   const { t } = useTranslation()
@@ -154,6 +155,7 @@ export function Model3DDesign({ widget, projectId, onChange, onConfigChange, wid
           </Button>
         )}
         <FormErrorAlert message={error} />
+        <OpenModel3DEditorButton widgetId={widget.id} />
       </Section>
 
       <Section flat id="model3dDisplay" title={t('designer.model3d.sectionDisplay')}>

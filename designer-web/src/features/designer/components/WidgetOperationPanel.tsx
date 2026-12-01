@@ -5,13 +5,8 @@ import { WidgetCodePanel } from '@/features/project-code/components/WidgetCodePa
 import { inlineHtmlOf } from '@/features/project-code/utils/inline-html.utils'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import { DataBindingPanel } from './DataBindingPanel'
-import { Model3DPartsPanel } from './inspector/Model3DPartsPanel'
-import {
-  InspectorCardList,
-  InspectorDot,
-  InspectorSection,
-  InspectorToggle,
-} from './InspectorSection'
+import { OpenModel3DEditorButton } from './inspector/OpenModel3DEditorButton'
+import { InspectorCardList, InspectorDot, InspectorSection, InspectorToggle } from './InspectorSection'
 import { Input } from '@/common/components/ui/input'
 import { STRICT_DATA_TYPES } from '../constants/inspector.constants'
 import { TextTemplateField } from './text-template/TextTemplateField'
@@ -74,15 +69,7 @@ export function WidgetOperationPanel({
       )}
       {type === 'MODEL_3D' && (
         <OperationSection title={t('designer.model3d.canvas.section')}>
-          <Model3DPartsPanel
-            widget={widget}
-            widgets={widgets}
-            projectId={projectId}
-            onConfigChange={onConfigChange}
-            onBindingsChange={(bindings) => onChange({ bindings })}
-            onActionsChange={(actions) => onChange({ actions })}
-            onOpenCode={onOpenCode}
-          />
+          <OpenModel3DEditorButton widgetId={widget.id} hint />
         </OperationSection>
       )}
       {/* Tables read their rows themselves (tag list, database query). */}

@@ -13,7 +13,6 @@ import type {
   WidgetConfig,
 } from '../types'
 import { parseLabelBindingProperty, readLabels } from './model-3d-labels.utils'
-import { readMock } from './model-3d-mock.utils'
 import { readObjects } from './model-3d-objects.utils'
 
 /** Mesh formats shown as they are. */
@@ -139,7 +138,6 @@ function readParts(value: unknown): Record<string, Model3DPartStyle> {
       blinkColor,
       blinkPeriodMs,
       tooltip,
-      mock,
     } = raw as Record<string, unknown>
     const style: Model3DPartStyle = {}
     if (typeof visible === 'boolean') style.visible = visible
@@ -157,8 +155,6 @@ function readParts(value: unknown): Record<string, Model3DPartStyle> {
     if (period !== undefined && period !== DEFAULT_BLINK_PERIOD_MS) style.blinkPeriodMs = period
     if (typeof tooltip === 'string' && tooltip.trim()) style.tooltip = tooltip.slice(0, MAX_TOOLTIP_LENGTH)
     if (isPartKey(parent) && parent !== key && !parent.startsWith(`${key}/`)) style.parent = parent
-    const partMock = readMock(mock)
-    if (partMock) style.mock = partMock
     if (Object.keys(style).length) parts[key] = style
   }
   return parts
@@ -239,9 +235,6 @@ export function withPartStyle(
     style.tooltip = style.tooltip.slice(0, MAX_TOOLTIP_LENGTH)
   else delete style.tooltip
   if (!isPartKey(style.parent) || style.parent === key || style.parent.startsWith(`${key}/`)) delete style.parent
-  const mock = readMock(style.mock)
-  if (mock) style.mock = mock
-  else delete style.mock
   if (Object.keys(style).length) next[key] = style
   else delete next[key]
   return next
@@ -463,6 +456,3 @@ export function hasActivePartBelow(activeKeys: readonly string[], key: string): 
   const prefix = `${key}/`
   return activeKeys.some((active) => active.startsWith(prefix))
 }
-
-/** Dispatched on `window` when a part is clicked on the canvas: the sidebar opens the Data tab. */
-export const FOCUS_MODEL_PART_EVENT = 'fine-design:focus-model-part'
