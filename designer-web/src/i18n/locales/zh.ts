@@ -1078,6 +1078,7 @@ export const zh: TranslationResource = {
     startProjectAction: '启动项目',
     publishNewVersion: '发布新版本',
     viewProject: '查看项目',
+    viewReleases: '查看版本',
     userMenu: '账户与选项',
     onlineNow: '当前在线',
     onlineUsers: '{{count}} 人在线',
@@ -3635,6 +3636,8 @@ export const zh: TranslationResource = {
         description: '选择模型和设计风格。助手会使用项目中的组件、画面尺寸和数据。',
         connected: 'AI 已就绪',
         disconnected: '已断开',
+        outlineFirstHeading: '先出大纲',
+        outlineFirstLabel: '新建界面时，AI 先给出大纲供确认再搭建',
         connectionHeading: 'AI 连接',
         recheckConnection: '重新检查 AI 连接',
         modelHeading: '设计模型',
@@ -3661,6 +3664,12 @@ export const zh: TranslationResource = {
         save: '保存设置',
       },
       imageOnlyPrompt: '根据参考图片设计界面。',
+      outline: {
+        build: '按大纲搭建',
+        adjust: '修改大纲',
+        buildPrompt: '按这个大纲搭建。',
+        adjustPrefix: '修改大纲：',
+      },
       startDesignPrompt: '按照已确认的计划开始设计。\n原始需求：{{prompt}}',
       planExpired: '该计划已过期。请重新发送需求以制定新计划。',
       conversations: {
@@ -5501,7 +5510,7 @@ export const zh: TranslationResource = {
       tableTruncated: '已清空表 {{name}} 的所有数据。',
       tree: {
         database: '数据库',
-        tables: '数据表 ({{count}})',
+        tables: '数据表',
         columns: '列',
         primaryKey: '主键',
       },
@@ -5982,8 +5991,10 @@ export const zh: TranslationResource = {
     scope: {
       label: '范围',
       project: '项目（共享）',
-      session: '会话（仅此画面）',
+      session: '会话（每个运行中的标签页各自独立）',
       badge: '会话',
+      typeAndScope: '{{type}} · {{scope}}',
+      projectShort: '项目',
       description: {
         PROJECT: '由服务器保存值；所有画面和设备看到的是同一个值。',
         SESSION: '值仅保存在当前运行的画面或预览标签页中。写入不会发送到服务器，其他画面也看不到。',
@@ -6327,6 +6338,7 @@ export const zh: TranslationResource = {
     usage: {
       startup: '项目启动时运行',
       screen: '画面',
+      screenEvent: '画面事件',
     },
     save: {
       functionInUseTitle: '函数正在使用',

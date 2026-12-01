@@ -1090,6 +1090,7 @@ export const vi = {
     startProjectAction: 'Khởi động dự án',
     publishNewVersion: 'Xuất phiên bản mới',
     viewProject: 'Xem dự án',
+    viewReleases: 'Xem các phiên bản',
     userMenu: 'Tài khoản và tuỳ chọn',
     onlineNow: 'Đang online',
     onlineUsers: '{{count}} người đang online',
@@ -3677,6 +3678,8 @@ export const vi = {
           'Chọn bộ não và phong cách thiết kế. Trợ lý sẽ dùng đúng widget, kích thước màn hình và dữ liệu trong dự án.',
         connected: 'AI sẵn sàng',
         disconnected: 'Mất kết nối',
+        outlineFirstHeading: 'Dàn ý trước',
+        outlineFirstLabel: 'Khi tạo màn hình mới, AI đưa dàn ý để duyệt trước khi dựng',
         connectionHeading: 'Kết nối AI',
         recheckConnection: 'Kiểm tra lại kết nối AI',
         modelHeading: 'Model thiết kế',
@@ -3703,6 +3706,12 @@ export const vi = {
         save: 'Lưu cấu hình',
       },
       imageOnlyPrompt: 'Thiết kế giao diện theo ảnh tham chiếu.',
+      outline: {
+        build: 'Dựng theo dàn ý',
+        adjust: 'Sửa dàn ý',
+        buildPrompt: 'Dựng theo dàn ý này.',
+        adjustPrefix: 'Sửa dàn ý: ',
+      },
       startDesignPrompt: 'Bắt đầu thiết kế theo kế hoạch đã thống nhất.\nYêu cầu gốc: {{prompt}}',
       planExpired: 'Kế hoạch đã hết hạn. Gửi lại yêu cầu để lập kế hoạch mới.',
       conversations: {
@@ -5570,7 +5579,7 @@ export const vi = {
       tableTruncated: 'Đã xoá toàn bộ dữ liệu bảng {{name}}.',
       tree: {
         database: 'Cơ sở dữ liệu',
-        tables: 'Bảng ({{count}})',
+        tables: 'Bảng',
         columns: 'Cột',
         primaryKey: 'Khóa chính',
       },
@@ -6055,8 +6064,10 @@ export const vi = {
     scope: {
       label: 'Phạm vi',
       project: 'Dự án (dùng chung)',
-      session: 'Phiên (chỉ màn hình này)',
+      session: 'Phiên (riêng từng tab đang chạy)',
       badge: 'Phiên',
+      typeAndScope: '{{type}} · {{scope}}',
+      projectShort: 'Dự án',
       description: {
         PROJECT: 'Máy chủ giữ giá trị; mọi màn hình và thiết bị thấy cùng một giá trị.',
         SESSION:
@@ -6401,6 +6412,7 @@ export const vi = {
     usage: {
       startup: 'Chạy khi dự án khởi động',
       screen: 'màn hình',
+      screenEvent: 'Sự kiện màn hình',
     },
     save: {
       functionInUseTitle: 'Hàm đang được sử dụng',

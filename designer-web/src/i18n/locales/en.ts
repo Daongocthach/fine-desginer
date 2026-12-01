@@ -1095,6 +1095,7 @@ export const en: TranslationResource = {
     startProjectAction: 'Start project',
     publishNewVersion: 'Publish new version',
     viewProject: 'View project',
+    viewReleases: 'View releases',
     userMenu: 'Account and options',
     onlineNow: 'Online now',
     onlineUsers: '{{count}} people online',
@@ -3684,6 +3685,8 @@ export const en: TranslationResource = {
           "Choose the model and design style. The assistant uses the project's widgets, screen size and data.",
         connected: 'AI ready',
         disconnected: 'Disconnected',
+        outlineFirstHeading: 'Outline first',
+        outlineFirstLabel: 'For a new screen, the AI proposes an outline to approve before building',
         connectionHeading: 'AI connection',
         recheckConnection: 'Check the AI connection again',
         modelHeading: 'Design model',
@@ -3711,6 +3714,12 @@ export const en: TranslationResource = {
         save: 'Save settings',
       },
       imageOnlyPrompt: 'Design the interface from the reference image.',
+      outline: {
+        build: 'Build this outline',
+        adjust: 'Change outline',
+        buildPrompt: 'Build this outline.',
+        adjustPrefix: 'Change the outline: ',
+      },
       startDesignPrompt: 'Start designing according to the agreed plan.\nOriginal request: {{prompt}}',
       planExpired: 'This plan has expired. Send the request again to make a new plan.',
       conversations: {
@@ -5581,7 +5590,7 @@ export const en: TranslationResource = {
       tableTruncated: 'Truncated all data in table {{name}}.',
       tree: {
         database: 'Database',
-        tables: 'Tables ({{count}})',
+        tables: 'Tables',
         columns: 'Columns',
         primaryKey: 'Primary Key',
       },
@@ -6067,8 +6076,10 @@ export const en: TranslationResource = {
     scope: {
       label: 'Scope',
       project: 'Project (shared)',
-      session: 'Session (this screen only)',
+      session: 'Session (each running tab)',
       badge: 'Session',
+      typeAndScope: '{{type}} · {{scope}}',
+      projectShort: 'Project',
       description: {
         PROJECT: 'The server keeps the value; every screen and device sees the same value.',
         SESSION:
@@ -6420,6 +6431,7 @@ export const en: TranslationResource = {
     usage: {
       startup: 'Runs when the project starts',
       screen: 'screen',
+      screenEvent: 'Screen event',
     },
     save: {
       functionInUseTitle: 'Functions in use',
