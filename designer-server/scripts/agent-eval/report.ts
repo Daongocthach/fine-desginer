@@ -5,6 +5,8 @@ export interface CaseResult {
   run: number;
   ok: boolean;
   error?: string;
+  /** Top stack frames of the error, to locate it without re-running. */
+  stack?: string;
   /** The agent answered in text instead of proposing a design. */
   answeredOnly?: boolean;
   ms: number;

@@ -158,6 +158,7 @@ async function main() {
       }
     } catch (error) {
       base.error = error instanceof Error ? error.message : String(error);
+      if (error instanceof Error && error.stack) base.stack = error.stack.split('\n').slice(0, 8).join('\n');
       if (process.env.AI_DEBUG_EMPTY && error instanceof Error) console.warn('EVAL_STACK', error.stack);
     } finally {
       base.ms = Date.now() - started;
