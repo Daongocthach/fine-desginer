@@ -106,7 +106,7 @@ export class ModelAssetsService {
     originalName: string,
     input: Uint8Array | undefined,
     quality: CadQuality,
-    userId: string,
+    userId: string | undefined,
   ) {
     if (!input?.length) throw new BadRequestException('Model file is required');
     const cad = cadFormatOf(originalName);
@@ -326,7 +326,7 @@ export class ModelAssetsService {
   }
 
   /** Stored file of a project model, by its `/uploads/...` URL or asset id. */
-  private async modelFile(projectId: string, ref: string) {
+  async modelFile(projectId: string, ref: string) {
     const id = ref.replace(/^asset:/, '');
     const asset = await this.prisma.projectAsset.findFirst({
       where: {

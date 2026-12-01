@@ -26,7 +26,7 @@ Bản đồ ngắn để tìm đúng chỗ mà không cần quét cả repo. `W`
 | Script khởi động (server chạy khi dự án khởi động) | `W/features/project-code/components/StartupScriptCard.tsx`, `hooks/useProjectStartup.ts` | `S/modules/startup-scripts/` (sandbox QuickJS), `S/modules/projects/project-startup.service.ts` |
 | Màn hình, cộng tác realtime | `W/features/screens` | `S/modules/screens` (`screen-collaboration.gateway.ts`, `screen-document-sync.ts`) |
 | Mô hình tài liệu HMI (binding, expr, template, layout) | — | `S/hmi-core/` |
-| Asset, 3D model, thư viện component | `W/features/widgets/components/model-3d` | `S/modules/hmi` (`model-*.ts`, `assets.service.ts`) |
+| Asset, 3D model, thư viện component | `W/features/widgets/components/model-3d` | `S/modules/hmi` (`model-*.ts`, `assets.service.ts`); thiết bị 3D tham số → GLB `S/modules/hmi/equipment/` (tool agent `generate_equipment_model`) |
 | Đóng gói/release/import dự án | `W/features/projects` (`hooks/useProjectReleases.ts`, `utils/release.utils.ts`) | `S/modules/release-packages` |
 
 ## Trình thiết kế (`W/features/designer`)

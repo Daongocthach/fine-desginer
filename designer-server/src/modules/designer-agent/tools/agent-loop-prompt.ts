@@ -38,7 +38,10 @@ function outlineRule(protocol: ToolProtocol) {
   return `- Outline first: for a request to build a NEW screen or rebuild most of one, ${call} before any edit; the user approves or changes it. Skip the outline when the user approved one in the conversation (e.g. "dựng theo dàn ý", "ok", "build it"), says to build directly, gives a reference image, or asks for a small change. After approval build exactly that outline with build_layout.`;
 }
 
-function protocolLines(options: Required<Pick<PromptOptions, 'protocol'>> & PromptOptions, hidden: Set<string>) {
+function protocolLines(
+  options: Required<Pick<PromptOptions, 'protocol'>> & PromptOptions,
+  hidden: Set<string>,
+) {
   if (options.protocol === 'native')
     return [
       'Work through the provided tools; put independent calls in the same turn.',
@@ -61,7 +64,8 @@ export function agentSystemPrompt(
 ) {
   const protocol = options.protocol ?? 'json';
   const intent = options.intent ?? allFeatures();
-  const on = (feature: Parameters<AgentIntent['features']['has']>[0]) => intent.features.has(feature);
+  const on = (feature: Parameters<AgentIntent['features']['has']>[0]) =>
+    intent.features.has(feature);
   const hidden = hiddenTools(intent);
   return [
     'You are the UI design assistant of FineDesign, a web SCADA/HMI screen editor. You edit the CURRENT DRAFT of one screen only through tools; the result is a proposal the user reviews. Never write PLC values, publish, or claim changes are saved.',
@@ -69,6 +73,7 @@ export function agentSystemPrompt(
     ...(on('model3d')
       ? [
           '3D models: when the user asks to simulate parts of a 3D model (MODEL_3D), including motion (rotation, spinning, travel of cylinders/lifts/doors, arm joints), call inspect_model_parts, then simulate_model_parts for exactly the parts the user named; it creates SIMULATOR tags for them. 3D part motion is supported: angle/spin/move with axis (x|y|z or a [x,y,z] model-frame vector) and motionTime; never tell the user it is not. For a robot arm or jointed machine, call detect_model_joints first (it sets the parent, pivot and tilted axis of each link from the model), set what it could not find with set_part_joints, then simulate one angle per joint. Ask which part when a name matches several or none. When the user wants mock/sample/demo motion of 3D parts without tags, call inspect_model_parts, then mock_model_parts (no tags are created).',
+          'New 3D equipment: when the user wants a 3D tank, silo, mixer, pump, motor, valve, conveyor, fan, robot arm, cabinet, cylinder, heat exchanger (or other equipment) and names no uploaded model, generate it with generate_equipment_model (sizes from the user, else defaults; widgetId = the MODEL_3D widget to show it) instead of an empty viewer or plain boxes; anything else is a custom model from primitives. Its parts already have joints: go straight to mock_model_parts / simulate_model_parts with the returned part names, without detect_model_joints. For a plant layout, generate each machine type once and pass its model name to layout_model_scene (unit "m").',
         ]
       : []),
     ...(on('translate')
@@ -93,7 +98,9 @@ export function agentSystemPrompt(
     '- Results with "cols"/"rows" are tables: each row lists values in column order.',
     '- Before adding widgets of a type that is not on the screen yet with add_widgets, call get_widget_catalog once (use and size of every type); build_layout does not need it.',
     '- Skip a tool instead of calling it with an empty list. Display widgets show sample values (config sampleValue/value) until the user binds tags.',
-    ...(on('build') && options.outlineFirst !== false ? [outlineRule(protocol)] : []),
+    ...(on('build') && options.outlineFirst !== false
+      ? [outlineRule(protocol)]
+      : []),
     LAYOUT_TREE_GUIDE,
     ...(on('html') ? [HTML_DESIGN_GUIDE] : []),
     ADD_SECTION_GUIDE,
@@ -120,7 +127,11 @@ export function agentSystemPrompt(
 
 export interface NativeTool {
   type: 'function';
-  function: { name: string; description: string; parameters: Record<string, unknown> };
+  function: {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+  };
 }
 
 const LOOSE = { type: 'object', additionalProperties: true };
@@ -130,16 +141,31 @@ const LOOSE = { type: 'object', additionalProperties: true };
  * compact signature the JSON protocol uses) with a loose schema, so one tool
  * list serves both protocols.
  */
-export function nativeTools(intent: AgentIntent = allFeatures(), outline = true): NativeTool[] {
-  const tools: NativeTool[] = offeredTools({ explicitTags: true, hidden: hiddenTools(intent) }).map((tool) => ({
+export function nativeTools(
+  intent: AgentIntent = allFeatures(),
+  outline = true,
+): NativeTool[] {
+  const tools: NativeTool[] = offeredTools({
+    explicitTags: true,
+    hidden: hiddenTools(intent),
+  }).map((tool) => ({
     type: 'function',
     function: {
       name: tool.name,
-      description: `${tool.kind === 'read' ? '* read only. ' : ''}${tool.description} Args: ${tool.args}`.slice(0, 4000),
+      description:
+        `${tool.kind === 'read' ? '* read only. ' : ''}${tool.description} Args: ${tool.args}`.slice(
+          0,
+          4000,
+        ),
       parameters: LOOSE,
     },
   }));
-  const control = (name: string, description: string, key: string, extra: Record<string, unknown> = {}) => ({
+  const control = (
+    name: string,
+    description: string,
+    key: string,
+    extra: Record<string, unknown> = {},
+  ) => ({
     type: 'function' as const,
     function: {
       name,
@@ -152,22 +178,38 @@ export function nativeTools(intent: AgentIntent = allFeatures(), outline = true)
     },
   });
   tools.push(
-    control(FINISH_TOOL, 'End the turn after the proposal tools succeeded.', 'message'),
-    control(ASK_TOOL, 'Ask the user for a detail that cannot be inferred; ends the turn.', 'question'),
+    control(
+      FINISH_TOOL,
+      'End the turn after the proposal tools succeeded.',
+      'message',
+    ),
+    control(
+      ASK_TOOL,
+      'Ask the user for a detail that cannot be inferred; ends the turn.',
+      'question',
+    ),
   );
   if (outline && intent.features.has('build'))
     tools.push(
-      control(OUTLINE_TOOL, `Propose the screen outline for approval before building; ends the turn. Args: ${OUTLINE_ARGS}`, 'title', {
-        regions: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: { name: { type: 'string' }, content: { type: 'string' } },
-            required: ['name', 'content'],
+      control(
+        OUTLINE_TOOL,
+        `Propose the screen outline for approval before building; ends the turn. Args: ${OUTLINE_ARGS}`,
+        'title',
+        {
+          regions: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                content: { type: 'string' },
+              },
+              required: ['name', 'content'],
+            },
           },
+          notes: { type: 'string' },
         },
-        notes: { type: 'string' },
-      }),
+      ),
     );
   return tools;
 }

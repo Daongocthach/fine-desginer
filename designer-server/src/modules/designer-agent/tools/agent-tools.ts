@@ -10,6 +10,10 @@ import { COMPOSE_TOOLS } from './compose-tools';
 import { type AgentDatabase } from './data-table';
 import { type AgentTranslator } from './glossary';
 import { BUILD_LAYOUT_TOOL } from './layout-tree-tool';
+import {
+  MODEL_GENERATE_TOOLS,
+  type ModelGenerator,
+} from './model-generate-tools';
 import { MODEL_JOINT_TOOLS, type ModelJointsLookup } from './model-joint-tools';
 import { MODEL_LAYOUT_TOOLS, type ModelLibrary } from './model-layout-tools';
 import { MODEL_MOCK_TOOLS } from './model-mock-tools';
@@ -49,6 +53,7 @@ tools.push(...MODEL_PART_TOOLS);
 tools.push(...MODEL_JOINT_TOOLS);
 tools.push(...MODEL_MOCK_TOOLS);
 tools.push(...MODEL_LAYOUT_TOOLS);
+tools.push(...MODEL_GENERATE_TOOLS);
 
 export const AGENT_TOOLS: ReadonlyMap<string, AgentTool> = new Map(
   tools.map((tool) => [tool.name, tool]),
@@ -165,6 +170,7 @@ export function createToolContext(
     modelParts?: ModelPartsLookup;
     modelJoints?: ModelJointsLookup;
     modelLibrary?: ModelLibrary;
+    generateModel?: ModelGenerator;
   } = {},
 ): AgentToolContext {
   const cache = new Map<string, unknown>();
@@ -181,5 +187,6 @@ export function createToolContext(
     modelParts: options.modelParts,
     modelJoints: options.modelJoints,
     modelLibrary: options.modelLibrary,
+    generateModel: options.generateModel,
   };
 }

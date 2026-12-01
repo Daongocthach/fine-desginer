@@ -94,6 +94,30 @@ export class AgentIntegrations {
     };
   }
 
+  /** Saves generated equipment models through the model asset service, resolved lazily. */
+  modelGenerator(projectId: string): AgentToolContext['generateModel'] {
+    const moduleRef = this.moduleRef;
+    if (!moduleRef) return undefined;
+    return async (name, glb) => {
+      const [
+        { ModelAssetsService },
+        { storeGeneratedModel },
+        { PrismaService },
+      ] = await Promise.all([
+        import('../hmi/model-assets.service'),
+        import('../hmi/equipment/store-generated'),
+        import('../../database/prisma.service'),
+      ]);
+      return storeGeneratedModel(
+        moduleRef.get(ModelAssetsService, { strict: false }),
+        moduleRef.get(PrismaService, { strict: false }),
+        projectId,
+        name,
+        glb,
+      );
+    };
+  }
+
   browser(projectId: string): AgentToolContext['browse'] {
     const moduleRef = this.moduleRef;
     if (!moduleRef) return undefined;

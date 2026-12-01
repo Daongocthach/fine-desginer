@@ -2,6 +2,7 @@ import type { PrismaService } from '../../../database/prisma.service';
 import type { AgentDraft } from './agent-draft';
 import type { AgentDatabase } from './data-table';
 import type { AgentTranslator } from './glossary';
+import type { ModelGenerator } from './model-generate-tools';
 import type { ModelJointsLookup } from './model-joint-tools';
 import type { ModelLibrary } from './model-layout-tools';
 import type { ModelPartsLookup } from './model-part-tools';
@@ -46,6 +47,8 @@ export interface AgentToolContext {
   modelJoints?: ModelJointsLookup;
   /** Project 3D models by name, with their size; absent when the model module is unavailable. */
   modelLibrary?: ModelLibrary;
+  /** Saves generated equipment models; absent when the model module is unavailable. */
+  generateModel?: ModelGenerator;
 }
 
 export interface AgentTool {

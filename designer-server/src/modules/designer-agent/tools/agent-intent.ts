@@ -26,6 +26,7 @@ export const FEATURE_TOOLS: Record<Exclude<AgentFeature, 'build'>, string[]> = {
     'detect_model_joints',
     'set_part_joints',
     'layout_model_scene',
+    'generate_equipment_model',
   ],
   translate: ['translate_screen'],
   database: ['list_database_connections', 'read_database_schema', 'set_data_table'],
@@ -45,7 +46,7 @@ const PATTERNS: Record<AgentFeature, RegExp> = {
   build:
     /\b(tao|dung|thiet ke|lam|ve|xay)\b.{0,40}\b(man hinh|giao dien|trang|dashboard|bo cuc|layout|bang dieu khien|tong quan|overview|scada|hmi)\b|\b(build|create|design|make)\b.{0,40}\b(screen|page|dashboard|layout|ui|overview)\b|\b(dashboard|bo cuc|layout|wireframe|dan y)\b|\b(lam lai|lam dep|dep hon|redesign|bo tri lai)\b/,
   model3d:
-    /\b(3d|model_3d|mo hinh|robot|canh tay|khop|xi lanh|xylanh|cylinder|joint|arm|truc quay|mo phong chuyen dong|animation)\b/,
+    /\b(3d|model_3d|mo hinh|robot|canh tay|khop|xi lanh|xylanh|cylinder|joint|arm|truc quay|mo phong chuyen dong|animation|glb|thiet bi 3d|model thiet bi)\b/,
   translate: /\b(dich|translate|ngon ngu|tieng anh|tieng viet|english|vietnamese|language|locale|glossary|tu dien)\b/,
   database: /\b(database|co so du lieu|csdl|sql|select|bang du lieu|data_table|data table|bang .{1,30} trong db|schema)\b/,
   html: /\b(html|css)\b/,
