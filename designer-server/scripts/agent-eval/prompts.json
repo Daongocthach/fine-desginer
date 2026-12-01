@@ -1,0 +1,116 @@
+[
+  {
+    "id": "plant-overview",
+    "prompt": "Thiết kế màn hình tổng quan nhà máy: hàng KPI phía trên (sản lượng, hiệu suất OEE, điện năng, số cảnh báo), bên dưới có biểu đồ xu hướng nhiệt độ và áp suất, bên phải là danh sách cảnh báo đang hoạt động.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 12, "types": ["KPI|NUMERIC_VALUE|TEXT", "REALTIME_TREND|AREA_CHART|CHART", "ALARM_LIST|ALARM_INFO"], "noTags": true }
+  },
+  {
+    "id": "pump-station",
+    "prompt": "Vẽ sơ đồ trạm bơm gồm 2 máy bơm, 1 bể chứa và các đường ống nối giữa bể với hai bơm, có nút bật tắt cho từng bơm.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 8, "types": ["BUTTON|SWITCH|TOGGLE_BUTTON|ROCKER_BUTTON"], "noTags": true }
+  },
+  {
+    "id": "login",
+    "prompt": "Làm màn hình đăng nhập: logo ở trên, ô tên đăng nhập, ô mật khẩu và nút Đăng nhập, nền tối, căn giữa màn hình.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 5, "types": ["INPUT", "BUTTON"], "noTags": true }
+  },
+  {
+    "id": "sidebar-layout",
+    "prompt": "Tạo bố cục có thanh menu điều hướng bên trái (Tổng quan, Thiết bị, Cảnh báo, Báo cáo, Cài đặt), thanh tiêu đề phía trên có tên hệ thống và đồng hồ, vùng nội dung bên phải để trống.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 4, "types": ["TEXT"], "noTags": true }
+  },
+  {
+    "id": "equipment-detail",
+    "prompt": "Trang chi tiết thiết bị cho máy bơm P-101: thông tin chung (model, vị trí, giờ chạy), các thông số vận hành (dòng điện, điện áp, nhiệt độ, rung), biểu đồ xu hướng và nút Start/Stop.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 12, "types": ["BUTTON", "REALTIME_TREND|AREA_CHART|CHART"], "noTags": true }
+  },
+  {
+    "id": "tank-farm",
+    "prompt": "Màn hình giám sát khu bồn chứa gồm 6 bồn, mỗi bồn hiển thị mức chứa theo phần trăm, tên bồn và nhiệt độ, sắp xếp thành 2 hàng 3 cột.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 12, "noTags": true }
+  },
+  {
+    "id": "energy-report",
+    "prompt": "Báo cáo năng lượng: biểu đồ cột điện năng tiêu thụ theo tháng, biểu đồ tròn tỷ lệ tiêu thụ theo khu vực, 3 ô tổng kết (tổng kWh, chi phí, so với tháng trước).",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 7, "types": ["CHART|AREA_CHART", "PIE_CHART|DONUT_CHART"], "noTags": true }
+  },
+  {
+    "id": "single-header",
+    "prompt": "Thêm một thanh tiêu đề phía trên cùng màn hình, nền xanh đậm, chữ trắng 'HỆ THỐNG GIÁM SÁT NHÀ MÁY NƯỚC'.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 1, "types": ["TEXT"], "noTags": true }
+  },
+  {
+    "id": "kpi-row",
+    "prompt": "Tạo một hàng 4 ô KPI nằm ngang: Lưu lượng, Áp suất, Nhiệt độ, Công suất, mỗi ô có đơn vị.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 4, "noTags": true }
+  },
+  {
+    "id": "alarm-page",
+    "prompt": "Trang quản lý cảnh báo: bộ đếm cảnh báo theo mức độ (nghiêm trọng, cảnh báo, thông tin) và bảng danh sách cảnh báo chiếm phần lớn màn hình.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 5, "types": ["ALARM_LIST|DATA_TABLE|TAG_TABLE"], "noTags": true }
+  },
+  {
+    "id": "boiler-diagram",
+    "prompt": "Sơ đồ công nghệ lò hơi: lò hơi ở giữa, bơm cấp nước bên trái, van hơi bên phải, ống dẫn nối các thiết bị, kèm ô hiển thị áp suất và nhiệt độ hơi.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 8, "noTags": true }
+  },
+  {
+    "id": "hvac-control",
+    "prompt": "Màn hình điều khiển điều hòa tòa nhà: chọn chế độ (Auto, Cool, Fan), thanh trượt đặt nhiệt độ, công tắc bật tắt và hiển thị nhiệt độ phòng hiện tại.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 6, "types": ["SLIDER", "SWITCH|TOGGLE_BUTTON|ROCKER_BUTTON|BUTTON"], "noTags": true }
+  },
+  {
+    "id": "production-line",
+    "prompt": "Tổng quan dây chuyền sản xuất gồm 5 công đoạn nối tiếp nhau bằng mũi tên, mỗi công đoạn có tên, trạng thái chạy/dừng bằng màu và số sản phẩm đã làm.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 12, "noTags": true }
+  },
+  {
+    "id": "water-quality",
+    "prompt": "Giám sát chất lượng nước: bốn thông số pH, độ đục, clo dư, độ dẫn điện, mỗi thông số có một đồng hồ hoặc thanh tiến trình và giá trị, bên dưới là biểu đồ xu hướng.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 9, "types": ["REALTIME_TREND|AREA_CHART|CHART"], "noTags": true }
+  },
+  {
+    "id": "tablet-home",
+    "prompt": "Trang chủ cho máy tính bảng của người vận hành: 6 nút lớn để chuyển trang (Sản xuất, Năng lượng, Cảnh báo, Bảo trì, Báo cáo, Cài đặt) xếp 2 hàng 3 cột và tiêu đề ở trên.",
+    "screen": { "width": 1280, "height": 800 },
+    "expect": { "minWidgets": 7, "types": ["BUTTON|NAVIGATION_BUTTON"], "noTags": true }
+  },
+  {
+    "id": "mobile-status",
+    "prompt": "Màn hình trạng thái cho điện thoại, dọc: tiêu đề, 3 thẻ trạng thái (Bơm 1, Bơm 2, Bể chứa) xếp dọc và nút Xác nhận cảnh báo ở dưới.",
+    "screen": { "width": 480, "height": 900 },
+    "expect": { "minWidgets": 6, "types": ["BUTTON"], "noTags": true }
+  },
+  {
+    "id": "footer-nav",
+    "prompt": "Thêm một thanh chân trang chứa 4 nút điều hướng và dòng bản quyền nhỏ ở giữa.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 5, "types": ["BUTTON|NAVIGATION_BUTTON", "TEXT"], "noTags": true }
+  },
+  {
+    "id": "named-tag-tank",
+    "prompt": "Tạo ô hiển thị mức bồn chứa, gắn với tag Tank1_Level, kèm thanh tiến trình thể hiện phần trăm mức.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 2, "bindsTags": ["Tank1_Level"] }
+  },
+  {
+    "id": "named-tag-pump",
+    "prompt": "Làm một thẻ điều khiển bơm P1 có chữ tên bơm, ô số hiển thị tốc độ gắn với tag Pump1_Speed và nút bật tắt.",
+    "screen": { "width": 1920, "height": 1080 },
+    "expect": { "minWidgets": 3, "bindsTags": ["Pump1_Speed"] }
+  }
+]

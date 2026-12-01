@@ -8,3 +8,4 @@ storage/
 .local/
 # Native CAD converter (pnpm cad:setup)
 .cad-venv/
+scripts/agent-eval/results/

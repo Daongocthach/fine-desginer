@@ -13,6 +13,7 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
     "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
+    "agent:eval": "ts-node --transpile-only scripts/agent-eval/run.ts",
     "bench:tag-values": "tsx scripts/tag-values-benchmark.ts",
     "modbus:simulator": "tsx scripts/modbus-simulator.ts",
     "mqtt:broker": "tsx scripts/mqtt-broker.ts",

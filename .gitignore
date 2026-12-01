@@ -6,3 +6,6 @@
 
 # Local screenshots of the app
 /screenshots/
+
+# AI agent benchmark output
+/designer-server/scripts/agent-eval/results/
