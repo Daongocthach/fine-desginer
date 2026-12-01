@@ -438,6 +438,9 @@ export class DesignerAgentService {
           message: proposal.message,
           readyToDesign: false,
           model: proposal.model,
+          ...('outline' in proposal && proposal.outline
+            ? { outline: proposal.outline }
+            : {}),
           revision: dto.revision,
         };
       }

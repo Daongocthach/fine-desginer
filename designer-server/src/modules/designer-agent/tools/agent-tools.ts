@@ -9,6 +9,7 @@ import { BINDING_TOOLS } from './binding-tools';
 import { COMPOSE_TOOLS } from './compose-tools';
 import { type AgentDatabase } from './data-table';
 import { type AgentTranslator } from './glossary';
+import { BUILD_LAYOUT_TOOL } from './layout-tree-tool';
 import { MODEL_JOINT_TOOLS, type ModelJointsLookup } from './model-joint-tools';
 import { MODEL_LAYOUT_TOOLS, type ModelLibrary } from './model-layout-tools';
 import { MODEL_MOCK_TOOLS } from './model-mock-tools';
@@ -35,6 +36,7 @@ const tools: AgentTool[] = [
   IMPORT_WEB_DESIGN_TOOL,
   ...READ_TOOLS,
   RENDER_PREVIEW_TOOL,
+  BUILD_LAYOUT_TOOL,
   ...WIDGET_EDIT_TOOLS,
   ...THEME_TOOLS,
   ...BINDING_TOOLS,
@@ -69,10 +71,22 @@ export const TAG_ADMIN_TOOLS: ReadonlySet<string> = new Set([
   'delete_tags',
 ]);
 
+/** Tools offered to the model: tag admin tools are off in chat, `hidden` ones are left out. */
+export function offeredTools(
+  options: { explicitTags?: boolean; hidden?: ReadonlySet<string> } = {},
+) {
+  return tools.filter(
+    (tool) =>
+      (!options.explicitTags || !TAG_ADMIN_TOOLS.has(tool.name)) &&
+      !options.hidden?.has(tool.name),
+  );
+}
+
 /** Tool list for the system prompt. */
-export function describeTools(options: { explicitTags?: boolean } = {}) {
-  return tools
-    .filter((tool) => !options.explicitTags || !TAG_ADMIN_TOOLS.has(tool.name))
+export function describeTools(
+  options: { explicitTags?: boolean; hidden?: ReadonlySet<string> } = {},
+) {
+  return offeredTools(options)
     .map(
       (tool) =>
         `${tool.name}${tool.kind === 'read' ? '*' : ''} ${tool.args} ${tool.description}`,

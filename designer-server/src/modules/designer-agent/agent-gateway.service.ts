@@ -9,6 +9,13 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { readFile } from 'node:fs/promises';
+import {
+  isCut,
+  nativeCompletion,
+  replyContent,
+  type GatewayChoice,
+  type NativeCall,
+} from './agent-gateway-reply';
 
 export interface GatewayModel {
   id: string;
@@ -118,6 +125,28 @@ export class AgentGatewayService {
   agentLoopEnabled() {
     const value = this.config.get<unknown>('AI_AGENT_LOOP');
     return value !== false && String(value ?? 'true').toLowerCase() !== 'false';
+  }
+
+  /**
+   * Tool protocol of the agent loop: AI_TOOL_PROTOCOL native|json (default
+   * json). Native calls are opt-in: through 9Router (Kiro) Claude often ends a
+   * native reply after its reasoning with no tool call (agent-eval, 30/11/2026).
+   */
+  toolProtocol(_model?: string): 'native' | 'json' {
+    const value = String(this.config.get<unknown>('AI_TOOL_PROTOCOL') ?? 'json').toLowerCase();
+    return value === 'native' ? 'native' : 'json';
+  }
+
+  /** Whether the gateway lists a model as reading images. */
+  async modelReadsImages(model?: string, signal?: AbortSignal) {
+    const wanted = model || this.config.get<string>('AI_MODEL') || undefined;
+    try {
+      const models = await this.knownModels(signal, wanted);
+      const selected = wanted || models[0]?.id;
+      return Boolean(models.find((item) => item.id === selected)?.vision);
+    } catch {
+      return false;
+    }
   }
 
   private visionPatterns(): readonly string[] {
@@ -472,8 +501,8 @@ export class AgentGatewayService {
     model: string | undefined,
     messages: unknown[],
     hasImages: boolean,
-    options: { maxTokens?: number; signal?: AbortSignal } = {},
-  ) {
+    options: { maxTokens?: number; signal?: AbortSignal; tools?: unknown[] } = {},
+  ): Promise<{ content: string; model: string; toolCalls?: NativeCall[] }> {
     const wanted = model || this.config.get<string>('AI_MODEL') || undefined;
     const models = await this.knownModels(options.signal, wanted);
     const selected = wanted || models[0]?.id;
@@ -494,13 +523,16 @@ export class AgentGatewayService {
             messages,
             stream: false,
             max_tokens: options.maxTokens ?? 16000,
-            response_format: { type: 'json_object' },
+            ...(options.tools?.length
+              ? { tools: options.tools, tool_choice: 'auto' }
+              : { response_format: { type: 'json_object' } }),
             ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
           },
           options.signal,
         )) as { choices?: GatewayChoice[] }
       )?.choices?.[0];
     let choice = await ask();
+    if (options.tools?.length) return nativeCompletion(choice, ask, selected);
     // Gemini through 9Router often ends with "malformed_function_call" when the
     // prompt describes many tools; the content is usually fine, and an empty
     // one mostly comes back on a second try.
@@ -519,40 +551,4 @@ export class AgentGatewayService {
       );
     return { content, model: selected };
   }
-}
-
-interface GatewayChoice {
-  message?: {
-    content?: unknown;
-    tool_calls?: { function?: { name?: unknown; arguments?: unknown } }[];
-  };
-  finish_reason?: string;
-}
-
-/** Gemini through 9Router reports "max_tokens" instead of "length". */
-function isCut(choice: GatewayChoice | undefined) {
-  return (
-    choice?.finish_reason === 'length' || choice?.finish_reason === 'max_tokens'
-  );
-}
-
-/**
- * The reply text, or the JSON protocol for native tool calls: models such as
- * Gemini through 9Router sometimes answer with `tool_calls` and no content.
- */
-function replyContent(choice: GatewayChoice | undefined): string {
-  const content = choice?.message?.content;
-  if (typeof content === 'string' && content.trim()) return content;
-  const calls = (choice?.message?.tool_calls ?? [])
-    .map((call) => call.function)
-    .filter((call) => typeof call?.name === 'string' && call.name);
-  return calls.length
-    ? JSON.stringify({
-        action: 'tools',
-        calls: calls.map((call) => ({
-          name: call!.name,
-          arguments: call!.arguments,
-        })),
-      })
-    : '';
 }

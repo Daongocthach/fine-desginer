@@ -43,6 +43,8 @@ export class ChatAgentDto {
   @IsIn(AGENT_CHAT_MODES) mode: AgentChatMode;
   @IsString() @MinLength(1) @MaxLength(8000) prompt: string;
   @IsOptional() @IsString() @MaxLength(200) model?: string;
+  /** Ask for an outline before building a new screen (agent setting, default on). */
+  @IsOptional() @IsBoolean() outlineFirst?: boolean;
   @IsOptional() @IsUUID() approvedPlanId?: string;
   @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) revision: number;
   @IsOptional()

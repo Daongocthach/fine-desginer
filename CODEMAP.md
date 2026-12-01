@@ -82,7 +82,7 @@ Bản đồ ngắn để tìm đúng chỗ mà không cần quét cả repo. `W`
 
 | Việc | Vị trí |
 | --- | --- |
-| Designer agent (server) | `S/modules/designer-agent/` — vòng lặp `tools/agent-loop.ts`, định nghĩa tool `tools/agent-tools.ts`, thao tác thiết kế `tools/design-operations.ts`, symbol SCADA `tools/scada-*.ts` |
+| Designer agent (server) | `S/modules/designer-agent/` — vòng lặp `tools/agent-loop.ts` (prompt `agent-loop-prompt.ts`, lọc tool theo ý định `agent-intent.ts`, tự kiểm tra `agent-loop-review.ts`), cây bố cục `tools/layout-tree*.ts` (`build_layout`), bộ bài đo `designer-server/scripts/agent-eval/`, định nghĩa tool `tools/agent-tools.ts`, thao tác thiết kế `tools/design-operations.ts`, symbol SCADA `tools/scada-*.ts` |
 | MCP server, access token | `S/modules/mcp/` (`mcp-tools.service.ts`, `mcp-protocol.ts`), web `W/pages/AccessTokensPage.tsx` |
 
 ## Tài liệu

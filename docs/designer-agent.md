@@ -1,6 +1,6 @@
 # Trợ lý thiết kế (Designer Agent)
 
-Đối chiếu source ngày 23/10/2026. Code: `designer-server/src/modules/designer-agent/` (backend), `designer-web/src/features/designer/components/DesignerAgentPanel.tsx` và `AgentProposalDialog.tsx` (frontend).
+Đối chiếu source ngày 30/11/2026. Code: `designer-server/src/modules/designer-agent/` (backend), `designer-web/src/features/designer/components/DesignerAgentPanel.tsx` và `AgentProposalDialog.tsx` (frontend).
 
 ## Hai cách dùng
 
@@ -30,7 +30,26 @@ Gõ trong ô chat của Trợ lý. Widget đang chọn trên canvas (đã lưu) 
 
 ## Chat tự do (vòng lặp công cụ)
 
-`AI_AGENT_LOOP=true` (mặc định): model trả lời bằng giao thức JSON `{"action":"tools"|"ask"|"answer"|"final"}`, gọi tối đa 10 công cụ mỗi lượt, 12 lượt mỗi yêu cầu, kể cả lượt sửa lỗi (`tools/agent-loop.ts`). Lỗi công cụ được trả lại để model tự sửa; trước khi trả đề xuất, bản nháp được kiểm tra (`validate`) và chấm điểm (`lint`). Giao thức không cần tool calling gốc nên chạy được với model local; nếu model vẫn trả `tool_calls` gốc thì gateway cũng nhận. `AI_AGENT_LOOP=false` dùng lại agent gọi model một lần.
+`AI_AGENT_LOOP=true` (mặc định) chạy vòng lặp công cụ `tools/agent-loop.ts`. Có hai giao thức (`AI_TOOL_PROTOCOL`):
+
+| Giao thức | Khi nào | Cách model trả lời |
+| --- | --- | --- |
+| `native` | Đặt `AI_TOOL_PROTOCOL=native` | Tool calling gốc (`tools` của OpenAI); kết thúc bằng tool `finish`, hỏi lại bằng `ask_user`, trả lời không sửa gì bằng văn bản thường |
+| `json` | Mặc định |  Một object JSON `{"action":"tools"\|"ask"\|"answer"\|"final"\|"outline"}`; gateway vẫn nhận `tool_calls` gốc nếu model gửi |
+
+Native chưa bật mặc định: qua 9Router (provider Kiro) Claude hay dừng sau phần suy nghĩ mà không gọi tool (bộ bài đo 30/11/2026); phản hồi rỗng được nhắc lại tối đa 2 lần. Bật lại khi gateway ổn và bộ bài đo cho kết quả tốt hơn JSON.
+
+Tối đa 10 công cụ mỗi lượt, 24 lượt mỗi yêu cầu (32 khi dựng màn hình), kể cả lượt sửa lỗi; `AI_AGENT_MAX_STEPS` ghi đè. Lỗi công cụ được trả lại để model tự sửa; trước khi trả đề xuất, bản nháp được kiểm tra (`validate`) và chấm điểm (`lint`).
+
+**Lọc công cụ theo ý định** (`tools/agent-intent.ts`): từ khóa trong yêu cầu (bỏ dấu), 2 câu gần nhất của người dùng, ảnh đính kèm và loại widget trên màn hình quyết định nhóm nào được đưa vào prompt: dựng màn hình, 3D, dịch, database, HTML, nhập web. Nhóm không liên quan bị ẩn khỏi prompt (model vẫn gọi được nếu nêu đúng tên), nên prompt ngắn và ít chọn nhầm. Prompt nằm ở `tools/agent-loop-prompt.ts`.
+
+**Dựng bằng cây bố cục** (`build_layout`, `tools/layout-tree*.ts`): model không viết tọa độ. Nó gửi một cây gồm khung (`column`, `row`, `grid`, `card`) và nội dung (`title`, `text`, `label`, `value`, `metric`, `status`, `button`, `nav`, `trend`, `chart`, `gauge`, `level`, `table`, `alarms`, `datetime`, `language`, `image`, `symbol`, `divider`, `widget` cho loại bất kỳ). Kích thước: số px, `"fill"` (chia phần còn trống, `grow` là trọng số) hoặc `"auto"`. Bộ biên dịch tính chiều rộng từ trên xuống, chiều cao tự nhiên từ dưới lên, chia phần cao còn thừa cho nút `height:"fill"`, rồi tạo PANEL + auto layout có thể sửa tiếp trong Designer, màu theo theme dự án (trừ màu trạng thái). `tag`/`tags` chỉ nhận tên người dùng nêu, được kiểm tra trước khi thêm widget; gắn lỗi thì gỡ hết widget vừa thêm. Không vừa chỗ thì báo đúng nút (`root.children[1]: row too narrow`) để model sửa. Màn hình đã có widget thì phải truyền `region` hoặc `parent`.
+
+**Dàn ý trước khi dựng** (cài đặt Trợ lý “Dàn ý trước”, mặc định bật, gửi `outlineFirst`): yêu cầu tạo màn hình mới hoặc làm lại phần lớn màn hình thì model gọi `propose_outline` (hoặc `{"action":"outline"}`) và dừng, không sửa gì. Server trả tin nhắn dạng `Dàn ý: …` kèm các vùng đánh số (và trường `outline`); web hiện nút **Dựng theo dàn ý** / **Sửa dàn ý** ở tin nhắn cuối. Bỏ qua dàn ý khi người dùng đã duyệt, bảo dựng luôn, gửi ảnh mẫu hoặc chỉ sửa nhỏ.
+
+**Tự kiểm tra trước khi trả** (`tools/agent-loop-review.ts`): khi dựng (từ 5 widget thay đổi) với model đọc được ảnh, server render bản nháp một lần và yêu cầu model tự soát như designer (lệch, chật, chữ tràn, khoảng trống, phân cấp, tương phản) rồi sửa hoặc kết thúc. Điểm lint dưới 80 ở widget vừa dựng thì model được yêu cầu sửa thêm một lượt. Có ảnh mẫu thì vẫn so với ảnh mẫu như trước.
+
+**Bộ bài đo**: `designer-server/scripts/agent-eval/` (xem README trong đó), `npm run agent:eval` chạy ~20 yêu cầu mẫu trên màn hình trống, lưu điểm lint, số bước, thời gian, ảnh render và so sánh giữa hai lần chạy (`--compare`).
 
 Chat chỉ gắn tag **người dùng nêu tên** (`explicitTags`): `bind_tags`/`set_chart_series` nhận id hoặc tên tag (không phân biệt hoa thường, dấu, `_`/khoảng trắng); không khớp hoặc khớp nhiều tag thì báo lỗi kèm tên gần giống, không tự chọn tag khác. `auto_bind`, `match_tags`, `find_tag_issues`, `list_datasources`, `browse_datasource` và các công cụ tạo/sửa/đổi tên/xóa tag tắt trong chat; `add_equipment`, `clone_and_remap` không tự gắn tag. Lệnh nhanh và MCP vẫn dùng đủ bộ.
 
@@ -63,6 +82,8 @@ Dưới `/api/designer-agent/screens/:id`:
 
 
 ## Danh mục công cụ
+
+Dựng: `build_layout` (cây bố cục), `add_section`.
 
 Đọc: `get_screen_summary`, `read_widgets`, `search_widget_types`, `inspect_widget_type`, `list_screens`, `search_scada_symbols`, `list_datasources`, `search_tags`, `inspect_tags`, `match_tags`, `find_tag_issues`, `browse_datasource` (OPC UA), `list_database_connections`, `read_database_schema`, `lint_screen`, `list_templates`, `get_widget_catalog`, `get_html_design_guide`, `get_screen_widgets` (widget của màn hình khác).
 
@@ -111,6 +132,8 @@ Thư viện ký hiệu bên thứ ba (ThingsBoard 3d/flat, FUXA pid) đã bỏ. 
 | `AI_TIMEOUT_MS` | 120000 | Timeout mỗi lần gọi model (1000–300000) |
 | `AI_REASONING_EFFORT` | (trống) | Mức suy nghĩ gửi kèm `reasoning_effort` (`none`, `minimal`, `low`, `medium`, `high`; tùy model). Thấp hơn thì rẻ và nhanh hơn |
 | `AI_AGENT_LOOP` | `true` | Bật vòng lặp công cụ |
+| `AI_TOOL_PROTOCOL` | `json` | `json` hoặc `native` (tool calling gốc) |
+| `AI_AGENT_MAX_STEPS` | 24 / 32 | Số lượt model mỗi yêu cầu (32 khi dựng màn hình) |
 
 Lệnh nhanh không cần biến nào.
 

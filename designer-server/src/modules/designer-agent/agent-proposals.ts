@@ -13,6 +13,7 @@ import {
 import { ChatAgentDto } from './dto/chat-agent.dto';
 import { ValidateAgentDesignDto } from './dto/validate-agent-design.dto';
 import { AgentDraft } from './tools/agent-draft';
+import { loopOptions } from './agent-loop-options';
 import { runAgentLoop, type AgentStep } from './tools/agent-loop';
 import { createToolContext } from './tools/agent-tools';
 import { HTML_DESIGN_GUIDE } from './tools/html-design';
@@ -263,7 +264,9 @@ export class AgentProposals {
       true,
     );
     const hasImages = Boolean(dto.images?.length);
+    const options = await loopOptions(this.gateway, dto, history, draft, request.controller.signal);
     const result = await runAgentLoop({
+      ...options,
       prompt: dto.prompt,
       history,
       images: dto.images,
@@ -271,8 +274,8 @@ export class AgentProposals {
       draft,
       tools,
       signal: request.controller.signal,
-      complete: (messages, options) =>
-        this.gateway.complete(dto.model, messages, hasImages, options),
+      complete: (messages, opts) =>
+        this.gateway.complete(dto.model, messages, hasImages || options.vision, opts),
       validate: async () =>
         (
           await this.validate(
@@ -303,11 +306,12 @@ export class AgentProposals {
       },
       onStep: (step) => request.steps.push(step),
     });
-    if (result.kind === 'answer')
+    if (result.kind === 'answer' || result.kind === 'outline')
       return {
         kind: 'answer' as const,
         message: result.message,
         model: result.model,
+        ...(result.kind === 'outline' ? { outline: result.outline } : {}),
       };
     return this.proposalFromDraft(screenId, context, base, draft, {
       message: result.message,
