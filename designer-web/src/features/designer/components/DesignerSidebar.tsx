@@ -301,7 +301,7 @@ export function DesignerSidebar({
                           type="button"
                           variant="ghost"
                           onClick={() => toggleCategory(category)}
-                          className="group/cat h-6 w-full justify-start gap-1 rounded-md px-0.5 text-left text-2xs font-semibold uppercase tracking-wide text-muted-foreground hover:bg-transparent hover:text-foreground active:scale-100"
+                          className="group/cat h-6 w-full justify-start gap-1 rounded-md px-0.5 text-left text-2xs font-bold uppercase tracking-wide text-foreground hover:bg-transparent active:scale-100"
                         >
                           <span className="min-w-0 flex-1 truncate">{getCategoryLabel(category)}</span>
                           <span
@@ -312,7 +312,7 @@ export function DesignerSidebar({
                           >
                             {collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
                           </span>
-                          <CountBadge className="shrink-0 font-medium normal-case" value={items.length} />
+                          <CountBadge className="shrink-0 font-bold normal-case text-foreground" value={items.length} />
                         </Button>
 
                         {!collapsed && (

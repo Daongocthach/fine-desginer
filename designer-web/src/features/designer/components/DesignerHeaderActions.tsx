@@ -36,35 +36,37 @@ export function DesignerHeaderActions({
             onPressedChange={() => onToggleSimulator()}
             aria-label={simulatorLabel}
             className={cn(
-              'relative size-9 p-0 shadow-none',
+              'relative h-9 gap-2 px-3.5 shadow-none',
               simulatorEnabled
-                ? 'border-success bg-success text-success-foreground hover:bg-success/90 data-[state=on]:border-success data-[state=on]:bg-success data-[state=on]:text-success-foreground'
-                : 'border-border bg-card text-success hover:bg-accent',
+                ? 'border-success bg-success text-success-foreground hover:bg-success/90 hover:text-success-foreground data-[state=on]:border-success data-[state=on]:bg-success data-[state=on]:text-success-foreground'
+                : 'border-border bg-card text-foreground hover:bg-accent',
             )}
           >
             <Play
               size={15}
-              fill="currentColor"
               aria-hidden="true"
               className={cn(simulatorEnabled && simulatorStatus === 'loading' && 'animate-pulse')}
             />
+            <span>{t('designerHeader.simulator')}</span>
             {simulatorStatus === 'error' && (
               <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-destructive ring-2 ring-card" />
             )}
           </Toggle>
         </SimpleTooltip>
       )}
-      <Button
-        type="button"
-        variant="outline"
-        className="h-9 gap-2 px-3.5 shadow-none"
-        disabled={!screenId}
-        onClick={() => screenId && openScreenPreview(screenId, onBeforePreview)}
-      >
-        <Eye size={16} aria-hidden="true" />
-        <span className="max-xl:hidden">{t('designerHeader.preview')}</span>
-        <span className="sr-only xl:hidden">{t('designerHeader.preview')}</span>
-      </Button>
+      <SimpleTooltip content={t('designerHeader.preview')}>
+        <Button
+          type="button"
+          variant="default"
+          aria-label={t('designerHeader.preview')}
+          className="h-9 gap-2 px-3.5 shadow-none @max-7xl/header:w-9 @max-7xl/header:px-0"
+          disabled={!screenId}
+          onClick={() => screenId && openScreenPreview(screenId, onBeforePreview)}
+        >
+          <Eye size={16} aria-hidden="true" />
+          <span className="@max-7xl/header:hidden">{t('designerHeader.preview')}</span>
+        </Button>
+      </SimpleTooltip>
     </div>
   )
 }

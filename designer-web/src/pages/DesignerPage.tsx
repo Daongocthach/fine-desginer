@@ -20,10 +20,32 @@ interface LoadedDesign {
   widgets: DesignerWidget[]
 }
 
-/** Loads a screen and opens it in the designer, with a fresh designer store per screen. */
+/**
+ * Loads a screen and opens it in the designer, with a fresh designer store per
+ * screen. While the next screen loads, the current editor stays on screen, so
+ * switching screens (e.g. opening a code usage) does not flash a loading page.
+ */
 export default function DesignerPage() {
   const { screenId } = useParams<{ screenId: string }>()
-  return screenId ? <DesignerScreenLoader key={screenId} screenId={screenId} /> : <DesignerLoading />
+  const { t } = useTranslation()
+  const loaded = useLoadedDesign(screenId)
+
+  if (loaded.error)
+    return (
+      <main role="alert" className="grid h-full w-full place-items-center bg-muted text-destructive">
+        {getErrorMessage(loaded.error, t('designer.page.loadError'))}
+      </main>
+    )
+  if (!loaded.design) return <DesignerLoading />
+
+  const { screen, widgets } = loaded.design
+  return (
+    <DesignerProvider key={screen.id} initial={{ screen: toDesignerScreen(screen), widgets }}>
+      <DesignerProjectDesign projectId={screen.projectId}>
+        <DesignerWorkspace screenId={screen.id} />
+      </DesignerProjectDesign>
+    </DesignerProvider>
+  )
 }
 
 /**
@@ -31,14 +53,15 @@ export default function DesignerPage() {
  * editor saves its whole widget list, so a stale start would undo changes made
  * elsewhere. The screen (with its design version) is fetched before the
  * widgets, so the version is never newer than the widgets it is paired with.
+ * The last loaded design is kept until the next one is ready.
  */
-function DesignerScreenLoader({ screenId }: { screenId: string }) {
-  const { t } = useTranslation()
+function useLoadedDesign(screenId: string | undefined) {
   const queryClient = useQueryClient()
-  const [loaded, setLoaded] = useState<LoadedDesign | null>(null)
-  const [error, setError] = useState<unknown>(null)
+  const [design, setDesign] = useState<LoadedDesign | null>(null)
+  const [error, setError] = useState<{ screenId: string; error: unknown } | null>(null)
 
   useEffect(() => {
+    if (!screenId) return
     let cancelled = false
     const load = async () => {
       try {
@@ -52,9 +75,9 @@ function DesignerScreenLoader({ screenId }: { screenId: string }) {
           queryFn: ({ signal }) => listScreenWidgets(screenId, signal),
           staleTime: 0,
         })
-        if (!cancelled) setLoaded({ screen, widgets })
+        if (!cancelled) setDesign({ screen, widgets })
       } catch (caught) {
-        if (!cancelled && !isAbortError(caught)) setError(caught)
+        if (!cancelled && !isAbortError(caught)) setError({ screenId, error: caught })
       }
     }
     void load()
@@ -63,21 +86,12 @@ function DesignerScreenLoader({ screenId }: { screenId: string }) {
     }
   }, [queryClient, screenId])
 
-  if (error)
-    return (
-      <main role="alert" className="grid h-full w-full place-items-center bg-muted text-destructive">
-        {getErrorMessage(error, t('designer.page.loadError'))}
-      </main>
-    )
-  if (!loaded) return <DesignerLoading />
-
-  return (
-    <DesignerProvider initial={{ screen: toDesignerScreen(loaded.screen), widgets: loaded.widgets }}>
-      <DesignerProjectDesign projectId={loaded.screen.projectId}>
-        <DesignerWorkspace screenId={screenId} />
-      </DesignerProjectDesign>
-    </DesignerProvider>
-  )
+  if (!screenId) return { design: null, error: null }
+  return {
+    // A design of another screen is shown only while this one loads.
+    design,
+    error: error?.screenId === screenId ? error.error : null,
+  }
 }
 
 /** The project's widget theme and styles for the canvas, thumbnails and the inspector (follows edits). */

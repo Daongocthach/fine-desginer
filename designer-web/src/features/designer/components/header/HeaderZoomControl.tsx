@@ -41,15 +41,15 @@ export function HeaderZoomControl({ onFitToWindow }: HeaderZoomControlProps) {
           variant="outline"
           disabled={!screen}
           aria-label={t('designerHeader.zoom')}
-          className="h-9 gap-2 rounded-lg border-border bg-card px-3 font-mono text-sm font-medium text-foreground shadow-none hover:bg-accent"
+          className="h-9 gap-2 rounded-lg border-border bg-card px-3 text-sm font-medium text-foreground shadow-none hover:bg-accent data-[state=open]:bg-accent"
         >
-          <Monitor size={15} className="text-muted-foreground" aria-hidden="true" />
+          <Monitor size={16} className="text-foreground/80" aria-hidden="true" />
           {screen && (
-            <span className="tabular-nums max-lg:hidden">
+            <span className="tabular-nums @max-5xl/header:hidden">
               {screen.width} × {screen.height}
             </span>
           )}
-          <span className="text-muted-foreground max-lg:hidden" aria-hidden="true">
+          <span className="text-muted-foreground @max-5xl/header:hidden" aria-hidden="true">
             ·
           </span>
           <span className="tabular-nums">{percent}%</span>

@@ -32,6 +32,8 @@ interface DesignerHeaderProps {
   publishPending?: boolean
   publishDisabled?: boolean
   onPublish?: () => void
+  /** Opens the project's releases (rollback, rebuild, export). */
+  onShowReleases?: () => void
   onlineUsers?: ProjectPresenceUser[]
   /** Saves pending edits before the preview opens. */
   onBeforePreview?: () => Promise<unknown> | void
@@ -40,6 +42,8 @@ interface DesignerHeaderProps {
   canvasControls?: ReactNode
   /** Undo / redo, before the collaborators. */
   history?: ReactNode
+  /** Hide the logo when the activity bar already shows it. */
+  hideBrand?: boolean
 }
 
 function useSaveStatus(saveState: string) {
@@ -64,6 +68,7 @@ export function DesignerHeader({
   onlineUsers = [],
   canvasControls,
   history,
+  hideBrand,
   ...props
 }: DesignerHeaderProps) {
   // Inside the designer the status comes from DesignerSimulatorProvider.
@@ -81,39 +86,50 @@ export function DesignerHeader({
   })
 
   return (
-    <header className="z-30 grid h-14 shrink-0 select-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] text-foreground max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-1.5 max-md:px-2">
-      <HeaderBreadcrumb projectName={projectName} screenName={screenName} saveTone={save.tone} saveLabel={save.label} />
-
-      <div className="flex justify-center max-md:hidden">{canvasControls}</div>
-
-      <div className="flex min-w-0 items-center justify-end gap-2">
-        {history}
-        <HeaderCollaborators collaborators={collaborators} />
-        <DesignerHeaderActions
-          screenId={props.screenId}
-          onBeforePreview={props.onBeforePreview}
-          simulatorEnabled={props.simulatorEnabled}
-          simulatorStatus={simulatorStatus}
-          onToggleSimulator={props.onToggleSimulator}
+    // The bar sits beside the activity bar and side panels, so it sizes itself by its own width
+    // (container queries), not the viewport: labels drop to icons before anything overlaps.
+    <header className="@container/header z-30 h-14 shrink-0 select-none border-b border-border bg-card pt-[env(safe-area-inset-top,0px)] text-foreground">
+      <div className="grid h-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 px-4 @max-4xl/header:grid-cols-[minmax(0,1fr)_auto] @max-3xl/header:gap-x-1.5 @max-3xl/header:px-2">
+        <HeaderBreadcrumb
+          hideBrand={hideBrand}
+          projectName={projectName}
+          screenName={screenName}
+          saveTone={save.tone}
+          saveLabel={save.label}
         />
-        <div className="max-md:hidden">
-          <HeaderControls />
+
+        <div className="flex justify-center @max-4xl/header:hidden">{canvasControls}</div>
+
+        <div className="flex min-w-0 items-center justify-end gap-2">
+          {history}
+          <HeaderCollaborators collaborators={collaborators} />
+          <DesignerHeaderActions
+            screenId={props.screenId}
+            onBeforePreview={props.onBeforePreview}
+            simulatorEnabled={props.simulatorEnabled}
+            simulatorStatus={simulatorStatus}
+            onToggleSimulator={props.onToggleSimulator}
+          />
+          <div className="max-md:hidden">
+            <HeaderControls />
+          </div>
+          <HeaderUserMenu
+            screenId={props.screenId}
+            projectId={props.projectId}
+            publishedAt={props.publishedAt}
+            runtimePort={props.runtimePort}
+            projectStatus={props.projectStatus}
+            projectStatusPending={props.projectStatusPending}
+            canControlProject={props.canControlProject}
+            onToggleProject={props.onToggleProject}
+            canPublish={props.canPublish}
+            publishPending={props.publishPending}
+            publishDisabled={props.publishDisabled}
+            onPublish={props.onPublish}
+            onShowReleases={props.onShowReleases}
+            onBeforePreview={props.onBeforePreview}
+          />
         </div>
-        <HeaderUserMenu
-          screenId={props.screenId}
-          projectId={props.projectId}
-          publishedAt={props.publishedAt}
-          runtimePort={props.runtimePort}
-          projectStatus={props.projectStatus}
-          projectStatusPending={props.projectStatusPending}
-          canControlProject={props.canControlProject}
-          onToggleProject={props.onToggleProject}
-          canPublish={props.canPublish}
-          publishPending={props.publishPending}
-          publishDisabled={props.publishDisabled}
-          onPublish={props.onPublish}
-          onBeforePreview={props.onBeforePreview}
-        />
       </div>
     </header>
   )

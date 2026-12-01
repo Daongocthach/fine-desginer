@@ -29,8 +29,14 @@ const AVATAR_CLASS =
 
 function StackAvatar({ person, index }: { person: HeaderCollaborator; index: number }) {
   return (
-    <span data-slot="avatar" style={{ zIndex: 20 - index, ...person.avatarStyle }} className={AVATAR_CLASS}>
+    <span data-slot="avatar" style={{ zIndex: index + 1, ...person.avatarStyle }} className={AVATAR_CLASS}>
       {person.initials}
+      {!person.isSelf && (
+        <span
+          aria-hidden="true"
+          className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-card bg-success"
+        />
+      )}
     </span>
   )
 }
@@ -78,7 +84,7 @@ export function HeaderCollaborators({ collaborators }: { collaborators: HeaderCo
               {visible.map((person, index) => (
                 <StackAvatar key={person.id} person={person} index={index} />
               ))}
-              <span data-slot="avatar" className={cn(AVATAR_CLASS, 'z-0 bg-muted text-foreground/80')}>
+              <span data-slot="avatar" className={cn(AVATAR_CLASS, 'z-20 bg-muted text-foreground/80')}>
                 +{hidden}
               </span>
             </span>

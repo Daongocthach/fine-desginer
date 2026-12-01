@@ -13,17 +13,11 @@ interface HeaderBreadcrumbProps {
   screenName?: string
   saveTone: HeaderSaveTone
   saveLabel: string
+  hideBrand?: boolean
 }
 
-const SAVE_DOT_CLASS: Record<HeaderSaveTone, string> = {
-  saved: 'bg-success',
-  saving: 'bg-warning animate-pulse',
-  failed: 'bg-destructive',
-  readOnly: 'bg-muted-foreground/50',
-}
-
-/** Brand, then "Projects / ● project / screen". The dot shows the save state. */
-export function HeaderBreadcrumb({ projectName, screenName, saveTone, saveLabel }: HeaderBreadcrumbProps) {
+/** Brand, then "Projects / project / screen". Hovering the project name shows the save state. */
+export function HeaderBreadcrumb({ projectName, screenName, saveTone, saveLabel, hideBrand }: HeaderBreadcrumbProps) {
   const { t } = useTranslation()
   const screenLabel = screenName ?? t('designerHeader.untitledScreen')
 
@@ -32,16 +26,22 @@ export function HeaderBreadcrumb({ projectName, screenName, saveTone, saveLabel 
       <Link
         to={ROUTES.projects}
         aria-label={t('designerHeader.backToProjects')}
-        className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn(
+          'flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          hideBrand && 'max-md:hidden',
+        )}
       >
-        <FineLogo size={30} />
-        <span className="text-base font-semibold tracking-tight text-foreground max-lg:hidden">FineDesign</span>
+        {/* The activity bar carries the logo; the header keeps the wordmark. */}
+        {!hideBrand && <FineLogo size={30} />}
+        <span className={cn('text-lg font-semibold tracking-tight text-foreground', !hideBrand && 'max-lg:hidden')}>
+          Fine<span className="text-primary">Design</span>
+        </span>
       </Link>
       <Separator orientation="vertical" className="h-5 max-md:hidden" />
       <nav aria-label={t('designerHeader.breadcrumb')} className="flex min-w-0 items-center gap-2 text-sm">
         <Link
           to={ROUTES.projects}
-          className="shrink-0 text-muted-foreground transition-colors hover:text-foreground max-md:hidden"
+          className="shrink-0 rounded-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:hidden"
         >
           {t('nav.projects')}
         </Link>
@@ -49,9 +49,13 @@ export function HeaderBreadcrumb({ projectName, screenName, saveTone, saveLabel 
           /
         </span>
         <SimpleTooltip content={saveLabel}>
-          <span className="flex min-w-0 items-center gap-2" role="status" aria-label={saveLabel}>
-            <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', SAVE_DOT_CLASS[saveTone])} />
-            <span className="truncate font-semibold text-foreground max-md:hidden">{projectName}</span>
+          <span
+            className="min-w-0 truncate font-medium text-foreground max-md:hidden"
+            role="status"
+            aria-label={saveLabel}
+            data-save-tone={saveTone}
+          >
+            {projectName}
           </span>
         </SimpleTooltip>
         <span aria-hidden="true" className="text-muted-foreground/60 max-md:hidden">

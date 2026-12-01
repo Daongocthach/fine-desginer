@@ -6,7 +6,7 @@ import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useDesignerActions, useDesignerStore } from '../../stores/designer.store'
 import { formatShortcut } from '../../utils/shortcut.utils'
 
-/** Undo / redo as one bordered group in the header. */
+/** Undo / redo as two quiet icon buttons in the header. */
 export function HeaderHistoryButtons() {
   const { t } = useTranslation()
   const { canUndo, canRedo } = useDesignerStore(
@@ -15,14 +15,14 @@ export function HeaderHistoryButtons() {
   const actions = useDesignerActions()
 
   return (
-    <div className="flex h-9 items-center rounded-lg border border-border bg-card max-md:hidden">
+    <div className="flex h-9 items-center gap-0.5 max-md:hidden">
       <SimpleTooltip content={`${t('designerHeader.undo')} (${formatShortcut(['mod', 'Z'])})`}>
         <span className="inline-flex">
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="h-full rounded-r-none"
+            className="text-foreground/80 hover:text-foreground"
             onClick={actions.undo}
             disabled={!canUndo}
             aria-label={t('designerHeader.undo')}
@@ -31,14 +31,13 @@ export function HeaderHistoryButtons() {
           </Button>
         </span>
       </SimpleTooltip>
-      <span aria-hidden="true" className="h-5 w-px bg-border" />
       <SimpleTooltip content={`${t('designerHeader.redo')} (${formatShortcut(['mod', 'shift', 'Z'])})`}>
         <span className="inline-flex">
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="h-full rounded-l-none"
+            className="text-foreground/80 hover:text-foreground"
             onClick={actions.redo}
             disabled={!canRedo}
             aria-label={t('designerHeader.redo')}

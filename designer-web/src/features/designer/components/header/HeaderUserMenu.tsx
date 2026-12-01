@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Eye, Globe, Menu, MonitorPlay, Moon, Play, Rocket, Square, Sun } from 'lucide-react'
+import { Check, Eye, Globe, History, Menu, MonitorPlay, Moon, Play, Square, Sun, Upload } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,10 +46,11 @@ export interface HeaderUserMenuProps {
   publishPending?: boolean
   publishDisabled?: boolean
   onPublish?: () => void
+  onShowReleases?: () => void
   onBeforePreview?: () => Promise<unknown> | void
 }
 
-/** Project menu: start/stop, publish a new version, open the runtime (plus preview, language and theme on phones). */
+/** Project menu: start/stop, publish a new version, open the runtime, list releases (plus preview, language and theme on phones). */
 export function HeaderUserMenu({
   screenId,
   projectId,
@@ -63,6 +64,7 @@ export function HeaderUserMenu({
   publishPending = false,
   publishDisabled = false,
   onPublish,
+  onShowReleases,
   onBeforePreview,
 }: HeaderUserMenuProps) {
   const { i18n, t } = useTranslation()
@@ -113,7 +115,7 @@ export function HeaderUserMenu({
               className={cn(ITEM_CLASS, 'justify-between')}
             >
               <span className="flex items-center gap-2">
-                {publishPending ? <Spinner className="size-3.5 text-primary" /> : <Rocket size={14} />}
+                {publishPending ? <Spinner className="size-3.5 text-primary" /> : <Upload size={14} />}
                 {t('designerHeader.publishNewVersion')}
               </span>
               {publishDisabled && (
@@ -131,7 +133,7 @@ export function HeaderUserMenu({
               className={cn(ITEM_CLASS, 'justify-between')}
             >
               <span className="flex items-center gap-2">
-                <MonitorPlay size={14} className={publishedAt ? 'text-primary' : 'text-muted-foreground'} />
+                <MonitorPlay size={14} />
                 {t('designerHeader.viewProject')}
               </span>
               <span className="font-mono text-3xs text-muted-foreground">
@@ -141,6 +143,12 @@ export function HeaderUserMenu({
                     ? formatRuntimeHostPort({ runtimePort })
                     : t('designerHeader.opensInNewTab')}
               </span>
+            </DropdownMenuItem>
+          )}
+          {onShowReleases && (
+            <DropdownMenuItem onClick={() => onShowReleases()} className={ITEM_CLASS}>
+              <History size={14} />
+              {t('designerHeader.viewReleases')}
             </DropdownMenuItem>
           )}
           {/* Preview, language and theme live in the header from md; phones reach them here. */}

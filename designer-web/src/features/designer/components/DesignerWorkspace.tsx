@@ -1,10 +1,11 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { PanelRightOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { PublishProjectDialog } from '@/features/projects/components/PublishProjectDialog'
+import { ProjectReleasesDialog } from '@/features/projects/components/releases/ProjectReleasesDialog'
 import type { Project } from '@/features/projects/types'
 import { useProjectTags } from '@/features/tags/hooks'
 import type { SavedScreenDesign } from '@/features/screens/types'
@@ -91,8 +92,10 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const requestFitToWindow = useCallback(() => setFitRequest((count) => count + 1), [])
 
   // `?select=<widgetId>[,<widgetId>...]` (e.g. a code usage or "where used" of a tag) selects those widgets once loaded.
+  // While the next screen loads this editor stays on screen; its request is left for that screen.
   const [searchParams, setSearchParams] = useSearchParams()
-  const selectRequest = searchParams.get('select')
+  const routeScreenId = useParams<{ screenId: string }>().screenId
+  const selectRequest = routeScreenId === screenId ? searchParams.get('select') : null
   useEffect(() => {
     if (!selectRequest || !widgetCount) return
     const widgetIds = new Set(store.getState().widgets.map((widget) => widget.id))
@@ -118,6 +121,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const setGridColor = useCallback((value: string) => setPreference('gridColor', value), [setPreference])
 
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [releasesOpen, setReleasesOpen] = useState(false)
   const [bulkBindingOpen, setBulkBindingOpen] = useState(false)
   const [saveSymbolOpen, setSaveSymbolOpen] = useState(false)
   const [iconPicker, setIconPicker] = useState<{ open: boolean; source: IconSet }>({ open: false, source: 'lucide' })
@@ -223,6 +227,17 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
         projectStopped={project?.status === 'STOPPED'}
       >
         <DesignerLayout
+          rail={
+            projectId &&
+            !phoneLayout && (
+              <ProjectNavBar
+                isItemActive={sidebars.isNavItemActive}
+                onSelect={sidebars.selectProjectNav}
+                sidebarOpen={leftSidebarOpen}
+                onToggleSidebar={() => setLeftSidebarOpen((open) => !open)}
+              />
+            )
+          }
           header={
             <DesignerHeader
               onlineUsers={activeOnlineUsers}
@@ -238,6 +253,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
               publishPending={publishPending}
               publishDisabled={hasUnsavedChanges}
               onPublish={publish}
+              onShowReleases={() => setReleasesOpen(true)}
               screenName={screen?.name}
               screenId={screenId}
               saveState={project?.accessPermission === 'VIEW' ? 'readOnly' : saveConflict ? 'conflict' : saveState}
@@ -245,6 +261,7 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
               onToggleSimulator={simulator.toggle}
               onBeforePreview={flush}
               history={<HeaderHistoryButtons />}
+              hideBrand={Boolean(projectId) && !phoneLayout}
               canvasControls={<HeaderZoomControl onFitToWindow={requestFitToWindow} />}
             />
           }
@@ -260,14 +277,6 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             )
           }
         >
-          {projectId && !phoneLayout && (
-            <ProjectNavBar
-              isItemActive={sidebars.isNavItemActive}
-              onSelect={sidebars.selectProjectNav}
-              sidebarOpen={leftSidebarOpen}
-              onToggleSidebar={() => setLeftSidebarOpen((open) => !open)}
-            />
-          )}
           <SidebarFrame
             phone={phoneLayout}
             open={leftSidebarOpen}
@@ -418,6 +427,10 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
         <McpDraftNotice screenId={screenId} onApplied={handleAgentApplied} />
         <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
         <PublishProjectDialog project={publishOpen ? (project ?? null) : null} onClose={closePublish} />
+        <ProjectReleasesDialog
+          project={releasesOpen ? (project ?? null) : null}
+          onClose={() => setReleasesOpen(false)}
+        />
         <BulkBindingDialog open={bulkBindingOpen} onOpenChange={setBulkBindingOpen} projectId={projectId} />
         <SaveSymbolDialog open={saveSymbolOpen} onOpenChange={setSaveSymbolOpen} projectId={projectId} />
         <WorkspaceSymbolDialogs projectId={projectId} tags={tagsQuery.data ?? []} {...symbols.dialogs} />
