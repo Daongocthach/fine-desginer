@@ -14,6 +14,7 @@ import {
 import { CountBadge } from '@/common/components/ui/count-badge'
 import { toast } from '@/common/components/ui/sonner'
 import { cn } from '@/utils/cn'
+import { GroupChevron, GroupCount, GroupName } from '@/features/designer/components/sidebar/SidebarGroupLabel'
 import type { RuntimeSchemaTable } from '../types/runtime.types'
 import { generateSqlScript } from '../utils/runtime-sql.utils'
 import { ColumnNode } from './RuntimeDatabaseColumnNode'
@@ -102,18 +103,13 @@ export function RuntimeDatabaseTree({
               setTablesGroupExpanded((prev) => !prev)
             }}
             className={cn(
-              'flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-2 transition-colors hover:bg-accent/60',
-              selectedNode === 'tables-group' && 'bg-accent/60 font-medium',
+              'group/header flex cursor-pointer items-center gap-1 rounded-lg px-2 py-2 transition-colors hover:bg-accent/60',
+              selectedNode === 'tables-group' && 'bg-accent/60',
             )}
           >
-            {tablesGroupExpanded ? (
-              <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-            ) : (
-              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
-            )}
-            <span className="text-sm font-semibold text-foreground">
-              {t('runtime.database.tree.tables', { count: schemaTables.length })}
-            </span>
+            <GroupName>{t('runtime.database.tree.tables')}</GroupName>
+            <GroupChevron collapsed={!tablesGroupExpanded} />
+            <GroupCount value={schemaTables.length} />
           </div>
         </ContextMenuTrigger>
         {canManage && (

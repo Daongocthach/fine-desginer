@@ -16,20 +16,22 @@ function renderRow(reading?: TagReading, isLast = false) {
 }
 
 describe('TagListRow', () => {
-  it('shows the name, type badge and has tabIndex 0', () => {
+  it('shows only the name and value, without a type badge, and has tabIndex 0', () => {
     renderRow()
     expect(screen.getByText('Pump.Running')).toBeInTheDocument()
-    expect(screen.getByText('Bool')).toHaveClass('bg-muted', 'text-3xs', 'text-muted-foreground')
+    expect(screen.queryByText('Bool')).not.toBeInTheDocument()
     const row = document.querySelector<HTMLElement>('[data-tag-row="t1"]')!
     expect(row).toHaveAttribute('tabindex', '0')
   })
 
-  it('marks used tags with a small badge and leaves unused tags unmarked', () => {
+  it('marks used tags with a dot on the rail and leaves unused tags unmarked', () => {
     const { rerender } = renderWithProviders(
       <TagListRow tag={tag} used isLast={false} picking={false} onDragStart={() => {}} actions={null} />,
     )
-    expect(screen.getByText('Đã gắn')).toBeInTheDocument()
+    expect(document.querySelector('[data-tag-used="t1"]')).toBeInTheDocument()
+    expect(screen.getByText('Đã gắn')).toHaveClass('sr-only')
     rerender(<TagListRow tag={tag} isLast={false} picking={false} onDragStart={() => {}} actions={null} />)
+    expect(document.querySelector('[data-tag-used="t1"]')).not.toBeInTheDocument()
     expect(screen.queryByText('Đã gắn')).not.toBeInTheDocument()
   })
 

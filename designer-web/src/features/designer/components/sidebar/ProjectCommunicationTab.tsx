@@ -9,7 +9,7 @@ import { toast } from '@/common/components/ui/sonner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
 import { AddConnectionMenu } from './AddConnectionMenu'
-import { GroupChevron, GroupCount, GroupName, GroupRule } from './SidebarGroupLabel'
+import { GroupChevron, GroupCount, GroupName } from './SidebarGroupLabel'
 import { CommunicationClientItem, type CommChildItem } from './CommunicationClientItem'
 import { ConnectionFormDialog } from '@/features/datasources/components/ConnectionFormDialog'
 import type { ConnectionProtocol } from '@/features/datasources/constants'
@@ -333,19 +333,24 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                 <Collapsible key={group.id} asChild open={!isCollapsed} onOpenChange={() => toggleGroup(group.id)}>
                   <section className="select-none">
                     {/* Protocol header */}
-                    <div className="group/header flex h-8 items-center gap-1.5 pr-1">
+                    <div className="group/header relative flex h-8 items-center gap-1 pr-2">
                       <CollapsibleTrigger asChild>
                         <Button
                           type="button"
                           variant="ghost"
-                          className="h-8 min-w-0 shrink justify-start gap-1.5 px-2 hover:bg-transparent"
+                          className="h-8 min-w-0 flex-1 justify-start gap-1 px-2 hover:bg-transparent"
                         >
-                          <GroupChevron collapsed={isCollapsed} />
                           <GroupName>{group.name}</GroupName>
+                          <GroupChevron collapsed={isCollapsed} />
                         </Button>
                       </CollapsibleTrigger>
-                      <GroupRule />
-                      <GroupCount value={group.items.length} />
+                      <GroupCount
+                        className={cn(
+                          canManageConnections &&
+                            'transition-opacity [@media(hover:hover)]:group-hover/header:opacity-0 group-focus-within/header:opacity-0',
+                        )}
+                        value={group.items.length}
+                      />
                       {canManageConnections && (
                         <SimpleTooltip content={addLabel}>
                           <Button
@@ -353,7 +358,7 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
                             size="icon-xs"
                             variant="ghost"
                             onClick={() => openCreateConnection(group.protocol)}
-                            className="size-6 shrink-0 text-muted-foreground transition-opacity group-hover/header:opacity-100 hover:text-primary focus-visible:opacity-100 [@media(hover:hover)]:opacity-0"
+                            className="size-6 shrink-0 text-muted-foreground transition-opacity group-hover/header:opacity-100 hover:text-primary focus-visible:opacity-100 [@media(hover:hover)]:absolute [@media(hover:hover)]:top-1/2 [@media(hover:hover)]:right-0.5 [@media(hover:hover)]:-translate-y-1/2 [@media(hover:hover)]:opacity-0"
                             aria-label={addLabel}
                           >
                             <Plus size={14} />

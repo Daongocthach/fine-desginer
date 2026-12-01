@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, PlusCircle, RefreshCw, Search, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
-import { Badge } from '@/common/components/ui/badge'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
@@ -29,14 +28,14 @@ import { cn } from '@/utils/cn'
 import { DESIGNER_TAG_MIME } from '../../constants/palette.constants'
 import type { TagDragPayload } from '../../utils/binding.utils'
 import { buildTagListLayout, resolveTagListRow } from '../../utils/tag-list-layout.utils'
-import { toTableItem, type TableTagItem } from '../../utils/tag-table-item.utils'
+import { formatTypeBadge, toTableItem, type TableTagItem } from '../../utils/tag-table-item.utils'
 import { RenameTagDialog } from './RenameTagDialog'
 import { TagMonitoringDialog } from '@/features/monitoring/components/TagMonitoringDialog'
 import { TagUsagesDialog } from '../TagUsagesDialog'
 import { TagDeleteDialog } from './TagDeleteDialog'
-import { TagListRow, TAG_ROW_GRID } from './TagListRow'
+import { TagListRow } from './TagListRow'
 import { TagRowMenu } from './TagRowMenu'
-import { GroupChevron, GroupCount, GroupName, GroupRule } from './SidebarGroupLabel'
+import { GroupChevron, GroupCount, GroupName } from './SidebarGroupLabel'
 import { useUsedTagIds } from '../../hooks/useUsedTagIds'
 import { DatabaseQueryTagList } from '@/features/datasources/components/DatabaseQueryTagList'
 import { useShowTagUsagesOnCanvas } from '../../hooks/useShowTagUsagesOnCanvas'
@@ -222,7 +221,13 @@ export function ProjectDataTab({
       <header className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <SidebarPanelTitle>{t('designer.dataTab.title')}</SidebarPanelTitle>
-          <CountBadge value={(summary?.total ?? 0).toLocaleString()} />
+          <CountBadge
+            value={
+              q && summary
+                ? `${summary.matched.toLocaleString()} / ${summary.total.toLocaleString()}`
+                : (summary?.total ?? 0).toLocaleString()
+            }
+          />
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -339,9 +344,8 @@ export function ProjectDataTab({
                     onDragStart={dragIds ? (event) => startTagDrag(event, dragIds) : undefined}
                     aria-expanded={!collapsed}
                     aria-label={t('designer.dataTab.connectionGroup', { name })}
-                    className="group/header flex h-full w-full items-center justify-start gap-1.5 rounded-lg px-2 text-left hover:bg-transparent"
+                    className="group/header flex h-full w-full items-center justify-start gap-1 rounded-lg px-2 text-left hover:bg-transparent"
                   >
-                    <GroupChevron collapsed={collapsed} />
                     <SimpleTooltip
                       content={
                         group.count > TAG_LIST_PAGE_SIZE
@@ -349,11 +353,11 @@ export function ProjectDataTab({
                           : name
                       }
                     >
-                      <span className="flex min-w-0 shrink items-center">
+                      <span className="flex min-w-0 flex-1 items-center">
                         <GroupName>{name}</GroupName>
                       </span>
                     </SimpleTooltip>
-                    <GroupRule />
+                    <GroupChevron collapsed={collapsed} />
                     <GroupCount value={group.count.toLocaleString()} />
                   </Button>
                 )
@@ -366,7 +370,7 @@ export function ProjectDataTab({
                     key={`pending:${group.datasourceId}:${row.position}`}
                     style={style}
                     aria-hidden="true"
-                    className={cn('grid items-center gap-2 pr-7 pl-[39px]', TAG_ROW_GRID)}
+                    className="flex items-center justify-between gap-3 pr-2 pl-[41px]"
                   >
                     <Skeleton className="h-3 w-2/5 rounded" />
                     <Skeleton className="h-3 w-14 rounded" />
@@ -385,13 +389,6 @@ export function ProjectDataTab({
                     reading={tagValues.data?.values[tag.id]}
                     isLast={row.position === group.count - 1}
                     picking={Boolean(onPickTag)}
-                    badge={
-                      variable?.scope === 'SESSION' ? (
-                        <Badge variant="outline" className="shrink-0 px-1 py-0 text-3xs leading-4">
-                          {t('variables.scope.badge')}
-                        </Badge>
-                      ) : undefined
-                    }
                     onDragStart={(event) => startTagDrag(event, [tag.id])}
                     actions={
                       onPickTag && (
@@ -423,6 +420,16 @@ export function ProjectDataTab({
                     tooltipActions={
                       <TagRowMenu
                         name={tag.name}
+                        detail={
+                          variable
+                            ? t('variables.scope.typeAndScope', {
+                                type: formatTypeBadge(tag.type),
+                                scope: t(
+                                  variable.scope === 'SESSION' ? 'variables.scope.badge' : 'variables.scope.projectShort',
+                                ),
+                              })
+                            : formatTypeBadge(tag.type)
+                        }
                         isVariable={isVariable}
                         canEdit={canEdit}
                         showUsages={!onPickTag}
@@ -447,13 +454,6 @@ export function ProjectDataTab({
           <AlertDescription className="text-2xs">{t('designer.dataTab.pageLoadError')}</AlertDescription>
         </Alert>
       )}
-
-      <div className="shrink-0 truncate border-t border-border px-3 py-1.5 text-2xs text-muted-foreground tabular-nums">
-        {t('designer.dataTab.summary', {
-          tags: t('designer.dataTab.tagCount', { count: summary?.matched ?? 0 }),
-          connections: t('designer.dataTab.connectionCount', { count: groups.length }),
-        })}
-      </div>
 
       <RenameTagDialog projectId={projectId} tag={renamingTag} onClose={() => setRenamingTag(null)} />
       {usagesTagId && (

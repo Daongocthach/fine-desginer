@@ -1,14 +1,10 @@
 import type { DragEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/common/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/common/components/ui/tooltip'
 import { formatVariableValue } from '@/features/variables/utils/variable.utils'
 import { cn } from '@/utils/cn'
-import { formatTypeBadge, type TableTagItem } from '../../utils/tag-table-item.utils'
+import type { TableTagItem } from '../../utils/tag-table-item.utils'
 import { TreeGuide } from './TreeGuide'
-
-/** Name, type and value columns; narrow enough for the left sidebar. */
-export const TAG_ROW_GRID = 'grid-cols-[minmax(0,1fr)_44px_minmax(48px,0.55fr)]'
 
 export interface TagReading {
   value: unknown
@@ -23,14 +19,15 @@ export interface TagListRowProps {
   /** Picking adds an attach button next to the menu, so the row keeps more room on the right. */
   picking: boolean
   onDragStart: (event: DragEvent<HTMLElement>) => void
-  /** Small marker after the name (e.g. the scope of a variable). */
-  badge?: ReactNode
-  /** Attach button and row menu, shown on the right. */
+  /** Row details and actions, shown in the hover card. */
   tooltipActions?: ReactNode
   actions: ReactNode
 }
 
-/** One tag of the tag manager: tree connector, name, badge type, live value and actions. */
+/**
+ * One tag of the tag manager: name and live value only. The value keeps up to 40% of the row and the
+ * name takes the rest; the type, scope and actions live in the hover card. A used tag gets a dot on the rail.
+ */
 export function TagListRow({
   tag,
   used = false,
@@ -38,7 +35,6 @@ export function TagListRow({
   isLast,
   picking,
   onDragStart,
-  badge,
   actions,
   tooltipActions,
 }: TagListRowProps) {
@@ -46,18 +42,24 @@ export function TagListRow({
   const hasValue = Boolean(reading) && !/^bad/i.test(reading!.quality) && reading!.value !== undefined
   const valueText = hasValue ? formatVariableValue(reading!.value, 120) : '—'
   const value = hasValue ? reading!.value : undefined
-  const valueTone =
-    !hasValue || value === null
-      ? 'text-muted-foreground'
+  const valueTone = !hasValue
+      ? 'text-muted-foreground/50'
       : value === true
         ? 'font-medium text-success'
-        : value === false
+        : value === null || value === false
           ? 'text-muted-foreground'
           : 'text-foreground'
 
   return (
-    <div className="group/row relative h-full pl-4">
+    <div className="group/row relative h-full pl-5">
       <TreeGuide isLast={isLast} />
+      {used && (
+        <span
+          aria-hidden="true"
+          data-tag-used={tag.id}
+          className="absolute top-1/2 left-0 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary"
+        />
+      )}
       <Tooltip>
         <TooltipTrigger asChild>
           <div
@@ -66,35 +68,21 @@ export function TagListRow({
             onDragStart={onDragStart}
             data-tag-row={tag.id}
             className={cn(
-              'grid h-full w-full cursor-grab items-center gap-2 rounded-lg pl-2 text-xs transition-colors hover:bg-accent/60 focus:bg-accent/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-              TAG_ROW_GRID,
+              'flex h-full w-full cursor-grab items-center gap-3 rounded-md pl-1.5 text-xs transition-colors hover:bg-accent/60 focus:bg-accent/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
               picking ? 'pr-10' : 'pr-2',
             )}
           >
-            <span className="flex min-w-0 items-center gap-1">
-              <span className="truncate text-xs font-normal text-foreground">{tag.name}</span>
-              {used && (
-                <Badge variant="active" className="shrink-0 px-1 py-0 text-3xs leading-4">
-                  {t('designer.tagUsages.usedBadge')}
-                </Badge>
-              )}
-              {badge}
-            </span>
-            <span className="inline-flex items-center justify-center rounded bg-muted px-1 py-px text-3xs font-medium leading-none text-muted-foreground truncate">
-              {formatTypeBadge(tag.type)}
-            </span>
+            <span className="min-w-0 truncate text-foreground">{tag.name}</span>
+            {used && <span className="sr-only">{t('designer.tagUsages.usedBadge')}</span>}
             <span
               data-tag-value={tag.id}
-              className={cn(
-                'min-w-0 truncate text-right font-mono text-2xs tabular-nums',
-                valueText === '—' ? 'text-muted-foreground/50' : valueTone,
-              )}
+              className={cn('ml-auto max-w-[40%] shrink-0 truncate text-right font-mono text-2xs tabular-nums', valueTone)}
             >
               {valueText}
             </span>
           </div>
         </TooltipTrigger>
-        <TooltipContent side="right" align="start" className="w-52 max-w-sm bg-popover p-1 text-popover-foreground">
+        <TooltipContent side="right" align="start" className="w-56 max-w-sm bg-popover p-1 text-popover-foreground">
           {tooltipActions}
         </TooltipContent>
       </Tooltip>

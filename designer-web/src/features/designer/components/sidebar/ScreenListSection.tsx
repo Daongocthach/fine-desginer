@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Folder } from 'lucide-react'
-import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { ScreenDragHandlers } from '../../hooks/useScreenDragDrop'
 import { cn } from '@/utils/cn'
+import { GroupChevron, GroupCount, GroupName } from './SidebarGroupLabel'
 
 export interface ScreenListSectionProps {
   title: string
@@ -56,7 +55,6 @@ export function ScreenListSection({
   children,
 }: ScreenListSectionProps) {
   const collapsible = Boolean(onToggleCollapsed)
-  const ToggleIcon = collapsed ? ChevronRight : ChevronDown
 
   return (
     <section className="relative space-y-1">
@@ -69,31 +67,30 @@ export function ScreenListSection({
         {...dragHandlers}
         {...dropHandlers}
         className={cn(
-          'group relative flex h-8 items-center gap-1.5 rounded-md pl-1.5 pr-2 text-xs font-semibold text-foreground transition-colors',
-          collapsible ? 'bg-muted/60 hover:bg-accent/70' : 'hover:bg-accent/60',
+          'group group/header relative flex h-8 items-center gap-1 rounded-md pl-1.5 pr-2 transition-colors',
+          'hover:bg-accent/60',
           dropActive && 'bg-primary/10 ring-1 ring-primary/50',
         )}
       >
         {depth > 0 && <TreeElbow />}
-        {collapsible && (
+        {collapsible ? (
           <SimpleTooltip content={collapsed ? expandLabel : collapseLabel}>
             <Button
               type="button"
               variant="ghost"
-              size="icon-xs"
-              className="h-5 w-5 shrink-0"
+              className="h-6 min-w-0 flex-1 justify-start gap-1 px-0.5 text-2xs font-bold uppercase tracking-wide text-foreground hover:bg-transparent active:scale-100"
               onClick={onToggleCollapsed}
-              aria-label={collapsed ? expandLabel : collapseLabel}
               aria-expanded={!collapsed}
             >
-              <ToggleIcon size={13} />
+              <GroupName>{title}</GroupName>
+              <GroupChevron collapsed={collapsed} />
             </Button>
           </SimpleTooltip>
+        ) : (
+          <GroupName>{title}</GroupName>
         )}
-        {collapsible && <Folder size={15} className="shrink-0 text-foreground" aria-hidden />}
-        <span className="min-w-0 flex-1 truncate">{title}</span>
-        <CountBadge
-          className="shrink-0 rounded-full bg-background px-1.5 py-px transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"
+        <GroupCount
+          className="transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"
           value={count}
         />
         {headerActions && (

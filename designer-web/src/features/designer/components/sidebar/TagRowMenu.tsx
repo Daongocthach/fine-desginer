@@ -4,6 +4,8 @@ import { Button } from '@/common/components/ui/button'
 import { Separator } from '@/common/components/ui/separator'
 export interface TagRowMenuProps {
   name: string
+  /** Muted line under the name, e.g. the type and scope. */
+  detail?: string
   isVariable: boolean
   canEdit: boolean
   /** Hidden while picking: the usages dialog picks tags through the tag manager itself. */
@@ -21,6 +23,7 @@ export interface TagRowMenuProps {
 /** Actions of one tag row (the tag manager has no details panel). */
 export function TagRowMenu({
   name,
+  detail,
   isVariable,
   canEdit,
   showUsages,
@@ -34,7 +37,10 @@ export function TagRowMenu({
   const { t } = useTranslation()
   return (
     <div className="flex flex-col">
-      <div className="truncate px-2 py-1.5 text-xs font-medium">{name}</div>
+      <div className="px-2 py-1.5">
+        <div className="text-xs font-medium break-all">{name}</div>
+        {detail && <div className="mt-0.5 text-2xs text-muted-foreground">{detail}</div>}
+      </div>
       <Separator className="my-1" />
       <Button
         variant="ghost"
