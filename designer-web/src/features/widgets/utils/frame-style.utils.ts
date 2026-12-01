@@ -1,4 +1,10 @@
 import type { CSSProperties } from 'react'
+import {
+  isGradientPaint,
+  mapPaintColors,
+  paintFallbackColor,
+  paintToCss,
+} from '@/common/utils/color-paint.utils'
 import type {
   BlendMode,
   BorderSides,
@@ -29,10 +35,11 @@ const num = (value: unknown, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
-/** A colour faded to `opacity` (0..1); unchanged at 1. */
+/** A colour (or gradient's stops) faded to `opacity` (0..1); unchanged at 1. */
 export function fadeColor(color: string, opacity: number | undefined): string {
   const pct = Math.round(clamp(num(opacity, 1), 0, 1) * 100)
-  return pct >= 100 ? color : `color-mix(in srgb, ${color} ${pct}%, transparent)`
+  if (pct >= 100) return color
+  return mapPaintColors(color, (solid) => `color-mix(in srgb, ${solid} ${pct}%, transparent)`)
 }
 
 function gradientStops(stops: unknown, opacity: number | undefined): string {
@@ -172,7 +179,10 @@ export function effectsStyle(effects: unknown, shadowSize: unknown) {
   let backdropBlur = 0
   for (const effect of list) {
     if (effect.type === 'drop-shadow' || effect.type === 'inner-shadow') {
-      const color = typeof effect.color === 'string' ? effect.color : 'rgba(0, 0, 0, 0.25)'
+      const color =
+        typeof effect.color === 'string'
+          ? paintFallbackColor(effect.color, 'rgba(0, 0, 0, 0.25)')
+          : 'rgba(0, 0, 0, 0.25)'
       const parts = `${num(effect.x, 0)}px ${num(effect.y, 0)}px ${Math.max(0, num(effect.blur, 0))}px ${num(effect.spread, 0)}px ${color}`
       shadows.push(effect.type === 'inner-shadow' ? `inset ${parts}` : parts)
     } else if (effect.type === 'layer-blur') {
@@ -232,7 +242,7 @@ export function textShadowCss(shadow: unknown): string | undefined {
   if (!isObject(shadow)) return undefined
   const s = shadow as Partial<TextShadow>
   if (typeof s.color !== 'string') return undefined
-  return `${num(s.x, 0)}px ${num(s.y, 0)}px ${Math.max(0, num(s.blur, 0))}px ${s.color}`
+  return `${num(s.x, 0)}px ${num(s.y, 0)}px ${Math.max(0, num(s.blur, 0))}px ${paintFallbackColor(s.color)}`
 }
 
 const CLIP_PATHS: Record<Exclude<ClipShape, 'none'>, string> = {
@@ -263,13 +273,44 @@ export function widgetFrameStyle(config: Record<string, unknown>): CSSProperties
         ? 1
         : undefined
   const effects = effectsStyle(config.effects, config.shadowSize)
+  const radius = radiusCss(config.radius, config.radiusCorners)
+  const fillStyles = fillsStyle(config.fills, config.background)
+  const isGradientBorder = isGradientPaint(borderColor) && width !== 0
+  let paintStyles: CSSProperties = { ...fillStyles, borderColor }
+  if (isGradientBorder && borderColor) {
+    const hasInnerLayers = Boolean(fillStyles.backgroundImage)
+    const rawBg = typeof config.background === 'string' ? config.background.trim() : ''
+    const hasOpaqueBg = Boolean(rawBg && rawBg.toLowerCase() !== 'transparent')
+    const borderPaint = paintToCss(borderColor, 'border', {
+      radius,
+      innerBackground: hasOpaqueBg ? rawBg : 'transparent',
+    })
+    if (hasInnerLayers && borderPaint.background) {
+      // Combine existing fill layers (padding-box) over the gradient border layer (border-box).
+      const innerCount = String(fillStyles.backgroundImage).split(/,(?![^(]*\))/).length
+      const clips = Array.from({ length: innerCount }, () => 'padding-box')
+      paintStyles = {
+        ...fillStyles,
+        borderColor: 'transparent',
+        backgroundImage: `${fillStyles.backgroundImage}, ${borderColor}`,
+        backgroundSize: `${fillStyles.backgroundSize ?? '100% 100%'}, 100% 100%`,
+        backgroundRepeat: `${fillStyles.backgroundRepeat ?? 'no-repeat'}, no-repeat`,
+        backgroundPosition: `${fillStyles.backgroundPosition ?? '0 0'}, 0 0`,
+        backgroundOrigin: [...clips, 'border-box'].join(', '),
+        backgroundClip: [...clips, 'border-box'].join(', '),
+      }
+    } else if (borderPaint.background) {
+      paintStyles = { ...fillStyles, ...borderPaint }
+    } else {
+      paintStyles = { ...fillStyles, ...borderPaint }
+    }
+  }
   return {
-    ...fillsStyle(config.fills, config.background),
-    borderColor,
+    ...paintStyles,
     borderStyle:
       typeof config.borderStyle === 'string' ? config.borderStyle : borderColor !== undefined ? 'solid' : undefined,
     borderWidth: borderWidthCss(width, config.borderSides),
-    borderRadius: radiusCss(config.radius, config.radiusCorners),
+    borderRadius: radius,
     opacity: typeof config.opacity === 'number' ? config.opacity : undefined,
     boxShadow: effects.boxShadow,
     filter: colorFilterCss(config.filter, effects.layerBlur),

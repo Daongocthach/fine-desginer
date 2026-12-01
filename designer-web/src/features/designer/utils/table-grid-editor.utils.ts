@@ -1,3 +1,4 @@
+import { paintFallbackColor } from '@/common/utils/color-paint.utils'
 import type { WidgetBinding, WidgetConfig } from '@/features/widgets/types'
 import {
   TABLE_DEFAULTS,
@@ -36,9 +37,9 @@ export function gridViewStyle(viewConfig: WidgetConfig) {
     headerFontSize:
       typeof viewConfig.headerFontSize === 'number' ? viewConfig.headerFontSize : bodyFontSize(viewConfig),
     headerBackground: configString(viewConfig, 'headerBackground', '#f1f5f9'),
-    headerColor: configString(viewConfig, 'headerColor', '#475569'),
-    textColor: configString(viewConfig, 'textColor', '#334155'),
-    gridLinesColor: configString(viewConfig, 'dividerColor', '#e2e8f0'),
+    headerColor: paintFallbackColor(configString(viewConfig, 'headerColor', '#475569'), '#475569'),
+    textColor: paintFallbackColor(configString(viewConfig, 'textColor', '#334155'), '#334155'),
+    gridLinesColor: paintFallbackColor(configString(viewConfig, 'dividerColor', '#e2e8f0'), '#e2e8f0'),
     striped: viewConfig.striped === true,
   }
 }

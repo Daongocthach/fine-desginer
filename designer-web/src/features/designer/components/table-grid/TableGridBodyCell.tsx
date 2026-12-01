@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { paintFallbackColor } from '@/common/utils/color-paint.utils'
 import type { TagTableModel } from '@/features/widgets/utils/tag-table.utils'
 import { cellBindingProperty, defaultColumnAlign, tableCellKey } from '@/features/widgets/utils/tag-table.utils'
 import { cn } from '@/utils/cn'
@@ -54,7 +55,7 @@ export function TableGridBodyCell({
       style={{
         borderColor: gridLinesColor,
         background: typeof override.background === 'string' ? override.background : undefined,
-        color: typeof override.color === 'string' ? override.color : undefined,
+        color: typeof override.color === 'string' ? paintFallbackColor(override.color) : undefined,
       }}
     >
       {binding?.tagId ? (

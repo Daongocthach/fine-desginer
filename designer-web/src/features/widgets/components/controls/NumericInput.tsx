@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { isGradientPaint, paintFallbackColor, paintToCss } from '@/common/utils/color-paint.utils'
 import { cn } from '@/utils/cn'
 import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../../constants/runtime-controls.constants'
 import { useNumericInput } from '../../hooks/useNumericInput'
@@ -18,6 +19,18 @@ export function NumericInput({ widget, value, onValueChange, writePending }: Wid
   const current = typeof value === 'number' ? value : typeof config.value === 'number' ? config.value : undefined
   const numeric = useNumericInput(config, onValueChange)
   const { draft, error, keypad, keypadOpen, discard, submit, openKeypad } = numeric
+  const bg = typeof config.background === 'string' ? config.background : undefined
+  const radius = typeof config.radius === 'number' ? config.radius : undefined
+  const borderPaint = (allowBorder: boolean) => {
+    if (!allowBorder || !hasCustomBorder) return {}
+    const border = text(config.borderColor)
+    return isGradientPaint(border)
+      ? paintToCss(border, 'border', { radius: radius ?? 8, innerBackground: bg ?? 'var(--hmi-surface)' })
+      : { borderColor: border }
+  }
+  const dividerStyle = hasCustomDivider ? paintToCss(text(config.dividerColor), 'border') : {}
+  const unitStyle = hasCustomUnit ? paintToCss(text(config.unitColor), 'text') : {}
+  const textColor = hasCustomTextColor ? paintFallbackColor(text(config.textColor)) : undefined
 
   if (onValueChange) {
     const name = controlName(widget, t('designer.palette.items.INPUT'))
@@ -31,10 +44,10 @@ export function NumericInput({ widget, value, onValueChange, writePending }: Wid
               error && 'border-hmi-bad ',
             )}
             style={{
-              borderColor: hasCustomBorder && !error ? text(config.borderColor) : undefined,
-              color: hasCustomTextColor ? text(config.textColor) : undefined,
-              background: typeof config.background === 'string' ? config.background : undefined,
-              borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
+              background: bg,
+              ...borderPaint(!error),
+              color: textColor,
+              borderRadius: radius,
               ...basicFontStyle(config),
             }}
           >
@@ -81,8 +94,8 @@ export function NumericInput({ widget, value, onValueChange, writePending }: Wid
               <span
                 className="border-l border-hmi-border-subtle px-2 text-xs text-hmi-text-muted "
                 style={{
-                  borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
-                  color: hasCustomUnit ? text(config.unitColor) : undefined,
+                  ...dividerStyle,
+                  ...unitStyle,
                 }}
               >
                 {text(config.unit)}
@@ -111,10 +124,10 @@ export function NumericInput({ widget, value, onValueChange, writePending }: Wid
     <div
       className={`flex h-full w-full items-center overflow-hidden rounded-lg border border-hmi-border bg-hmi-surface${disabledClass(config)}`}
       style={{
-        borderColor: hasCustomBorder ? text(config.borderColor) : undefined,
-        color: hasCustomTextColor ? text(config.textColor) : undefined,
-        background: typeof config.background === 'string' ? config.background : undefined,
-        borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
+        background: bg,
+        ...borderPaint(true),
+        color: textColor,
+        borderRadius: radius,
         ...basicFontStyle(config),
       }}
     >
@@ -130,8 +143,8 @@ export function NumericInput({ widget, value, onValueChange, writePending }: Wid
         <span
           className="border-l border-hmi-border-subtle px-2 text-xs text-hmi-text-muted "
           style={{
-            borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
-            color: hasCustomUnit ? text(config.unitColor) : undefined,
+            ...dividerStyle,
+            ...unitStyle,
           }}
         >
           {text(config.unit)}

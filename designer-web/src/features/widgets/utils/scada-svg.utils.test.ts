@@ -141,12 +141,27 @@ describe('recoloring', () => {
   it('ignores colors that an image cannot resolve', () => {
     expect(scadaZoneColorValue('#2563eb')).toBe('#2563eb')
     expect(scadaZoneColorValue(' rgba(1, 2, 3, 0.5) ')).toBe('rgba(1, 2, 3, 0.5)')
+    expect(scadaZoneColorValue('linear-gradient(90deg, #2563eb 0%, #0ea5e9 100%)')).toBe(
+      'linear-gradient(90deg, #2563eb 0%, #0ea5e9 100%)',
+    )
     expect(scadaZoneColorValue('var(--primary)')).toBeUndefined()
     expect(scadaZoneColorValue('url(#x)')).toBeUndefined()
     expect(scadaZoneColorValue('none')).toBeUndefined()
     expect(scadaZoneColorValue('currentColor')).toBeUndefined()
     expect(scadaZoneColorValue(12)).toBeUndefined()
     expect(scadaZoneColorValue('red;} body{display:none')).toBeUndefined()
+  })
+
+  it('injects SVG gradient defs when a SCADA zone uses a gradient paint', () => {
+    const root = parse('template-valve')
+    applyScadaZoneColors(root, analyzeScadaSvg(root), {
+      primary: 'linear-gradient(180deg, #2563eb 0%, #0ea5e9 100%)',
+    })
+    const serialized = new XMLSerializer().serializeToString(root)
+    expect(serialized).toContain('id="scada-zone-primary"')
+    expect(serialized).toContain('fill="url(#scada-zone-primary)"')
+    expect(serialized).toContain('stop-color="#2563eb"')
+    expect(serialized).toContain('stop-color="#0ea5e9"')
   })
 
   it('normalizes hex notations', () => {

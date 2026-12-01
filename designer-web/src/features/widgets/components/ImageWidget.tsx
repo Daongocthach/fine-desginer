@@ -4,6 +4,7 @@ import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/common/components/ui/dialog'
 import { useTranslation } from 'react-i18next'
 import { parseColor } from '@/common/components/ui/color-input.utils'
+import { isGradientPaint, paintToCss, useSvgPaint } from '@/common/utils/color-paint.utils'
 import { resolveApiAssetUrl } from '@/services/api'
 import type { WidgetComponentProps, WidgetConfig } from '../types'
 
@@ -16,7 +17,8 @@ const OBJECT_POSITIONS = new Set(['center', 'top', 'bottom', 'left', 'right'])
  * on the screen; `dark` picks the popup theme that keeps its text and close button readable.
  */
 function popupBackground(background: unknown): { color: string; dark: boolean } | undefined {
-  if (typeof background !== 'string' || !/^\s*(#|rgba?\()/i.test(background)) return undefined
+  if (typeof background !== 'string' || (!/^\s*(#|rgba?\()/i.test(background) && !isGradientPaint(background)))
+    return undefined
   const { hex, alpha } = parseColor(background)
   if (alpha < 100) return undefined
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
@@ -39,6 +41,8 @@ export function ImageWidget({ widget, value, values, projectId, runtime }: Widge
   const [screenTheme, setScreenTheme] = useState('light')
   const triggerRef = useRef<HTMLButtonElement>(null)
   const config = widget.config
+  const zoomIconColor = typeof config.zoomIconColor === 'string' ? config.zoomIconColor : undefined
+  const zoomIconPaint = useSvgPaint(zoomIconColor, `img-zoom-${widget.id}`)
   // A state matching the bound/static `value` picks the image; otherwise a `src` binding
   // (dynamic image) wins over the static source.
   const state = matchingState(config, values?.value ?? value)
@@ -77,12 +81,22 @@ export function ImageWidget({ widget, value, values, projectId, runtime }: Widge
         <span
           aria-hidden="true"
           className="pointer-events-none absolute bottom-2 right-2 flex items-center justify-center text-foreground"
-          style={{ color: typeof config.zoomIconColor === 'string' ? config.zoomIconColor : undefined }}
+          style={zoomIconPaint.defs ? undefined : { color: zoomIconColor }}
         >
+          {zoomIconPaint.defs && (
+            <svg aria-hidden="true" width={0} height={0} className="pointer-events-none absolute">
+              <defs>{zoomIconPaint.defs}</defs>
+            </svg>
+          )}
           {customIcon ? (
-            <DynamicIcon name={customIcon} size={iconSize} fallback={() => <Maximize2 size={iconSize} />} />
+            <DynamicIcon
+              name={customIcon}
+              color={zoomIconPaint.defs ? zoomIconPaint.paint : undefined}
+              size={iconSize}
+              fallback={() => <Maximize2 size={iconSize} color={zoomIconPaint.defs ? zoomIconPaint.paint : undefined} />}
+            />
           ) : (
-            <Maximize2 size={iconSize} />
+            <Maximize2 size={iconSize} color={zoomIconPaint.defs ? zoomIconPaint.paint : undefined} />
           )}
         </span>
       )}
@@ -124,7 +138,7 @@ export function ImageWidget({ widget, value, values, projectId, runtime }: Widge
         data-hmi-theme={popupTheme}
         style={
           {
-            backgroundColor: backdrop?.color ?? 'var(--hmi-surface)',
+            ...paintToCss(backdrop?.color ?? 'var(--hmi-surface)', 'background'),
             color: 'var(--hmi-text)',
             borderColor: 'var(--hmi-border)',
             '--muted-foreground': 'var(--hmi-text-muted)',

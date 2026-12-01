@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { isGradientPaint, paintToCss, useSvgPaint } from '@/common/utils/color-paint.utils'
 import { useScreenLocalValues, useWidgetLocalValue } from '@/features/project-code/script-host/screen-local-values'
 import type { WidgetComponentProps } from '../../types'
 import {
@@ -20,14 +21,19 @@ export function CheckboxWidget({ widget, value, onValueChange, writePending }: W
   const config = widget.config
   const screenValues = useScreenLocalValues()
   const { localValue, setLocalValue } = useWidgetLocalValue(widget, config.value)
+  const checkedColor = text(config.checkedColor ?? config.activeColor, 'var(--hmi-accent)')
+  const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, 'var(--hmi-neutral)')
+  const checkColor = text(config.checkColor ?? config.dotColor, '#ffffff')
+  const checkedPaint = useSvgPaint(checkedColor, `cb-on-${widget.id}`)
+  const uncheckedPaint = useSvgPaint(uncheckedColor, `cb-off-${widget.id}`)
+  const checkPaint = useSvgPaint(checkColor, `cb-mark-${widget.id}`)
   if (optionList(config.options).length > 0) return <CheckboxGroupWidget widget={widget} value={value} />
   const localChoice = !onValueChange && screenValues !== null
   const current = localChoice && localValue !== undefined ? localValue : value
   const checked = isActiveState(current ?? config.value ?? config.state)
   const toggle = onValueChange ? (next: boolean) => void onValueChange(next) : localChoice ? setLocalValue : undefined
-  const checkedColor = text(config.checkedColor ?? config.activeColor, 'var(--hmi-accent)')
-  const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, 'var(--hmi-neutral)')
-  const checkColor = text(config.checkColor ?? config.dotColor, '#ffffff')
+  const labelColor = typeof config.labelColor === 'string' ? config.labelColor : undefined
+  const isGradLabel = isGradientPaint(labelColor)
   const hasLabel = Boolean(typeof config.label === 'string' ? config.label.trim() : config.label)
   const interactive = toggle
     ? {
@@ -46,7 +52,7 @@ export function CheckboxWidget({ widget, value, onValueChange, writePending }: W
         Boolean(toggle),
         writePending,
       )}
-      style={{ color: typeof config.labelColor === 'string' ? config.labelColor : undefined }}
+      style={{ color: isGradLabel ? undefined : labelColor }}
       {...interactive}
     >
       <div
@@ -59,22 +65,29 @@ export function CheckboxWidget({ widget, value, onValueChange, writePending }: W
           style={{ width: '100%', height: 'auto', maxWidth: '100%', maxHeight: '100%' }}
           aria-hidden="true"
         >
+          {(checkedPaint.defs || uncheckedPaint.defs || checkPaint.defs) && (
+            <defs>
+              {checkedPaint.defs}
+              {uncheckedPaint.defs}
+              {checkPaint.defs}
+            </defs>
+          )}
           <rect
             x="6"
             y="6"
             width="88"
             height="88"
             rx="18"
-            fill={checked ? checkedColor : 'currentColor'}
+            fill={checked ? checkedPaint.paint : 'currentColor'}
             className={checked ? '' : 'fill-hmi-surface '}
-            stroke={checked ? checkedColor : uncheckedColor}
+            stroke={checked ? checkedPaint.paint : uncheckedPaint.paint}
             strokeWidth="8"
           />
           {checked ? (
             <path
               d="M26 50 L42 66 L74 34"
               fill="none"
-              stroke={checkColor}
+              stroke={checkPaint.paint}
               strokeWidth="11"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -82,7 +95,11 @@ export function CheckboxWidget({ widget, value, onValueChange, writePending }: W
           ) : null}
         </svg>
       </div>
-      {hasLabel ? <span className="truncate">{text(config.label)}</span> : null}
+      {hasLabel ? (
+        <span className="truncate" style={isGradLabel ? paintToCss(labelColor, 'text') : undefined}>
+          {text(config.label)}
+        </span>
+      ) : null}
     </div>
   )
 }

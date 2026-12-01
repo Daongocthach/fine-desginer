@@ -1,4 +1,5 @@
 import { Color, Mesh, type Material, type Object3D } from 'three'
+import { paintFallbackColor } from '@/common/utils/color-paint.utils'
 import type { Model3DPartStyle, Model3DPartValues } from '../../types'
 import { DEFAULT_BLINK_COLOR, DEFAULT_BLINK_PERIOD_MS } from '../../utils/model-3d.utils'
 
@@ -46,7 +47,7 @@ function materialsOf(mesh: Mesh): Material[] {
  * keeps glowing in its clone.
  */
 export function applyLook(object: Object3D, look: PartLook, created: Material[], blinking: BlinkingMaterial[]) {
-  const color = look.color ? new Color(look.color) : undefined
+  const color = look.color ? new Color(paintFallbackColor(look.color)) : undefined
   object.traverse((child) => {
     if (!(child instanceof Mesh)) return
     const replaced = materialsOf(child).map((material) => {
@@ -63,7 +64,7 @@ export function applyLook(object: Object3D, look: PartLook, created: Material[],
       }
       const inherited = blinking.find((entry) => entry.material === material)
       const blink = look.blink
-        ? { glow: new Color(look.blink.color), periodMs: look.blink.periodMs }
+        ? { glow: new Color(paintFallbackColor(look.blink.color)), periodMs: look.blink.periodMs }
         : inherited && { glow: inherited.glow, periodMs: inherited.periodMs }
       const channel = clone.emissive ?? clone.color
       if (blink && channel) {

@@ -41,6 +41,7 @@ import { TagSearchCommand } from '../text-template/TagSearchCommand'
 import { TagTokenDetails } from './TagTokenDetails'
 import { TAG_TOKEN_CLASS_NAME } from '../../constants/inspector.constants'
 import { INSPECTOR_FIELD_CLASS } from './inspector-styles'
+import { paintToCss } from '@/common/utils/color-paint.utils'
 import { ColorControl, NumberControl, SegmentedControl } from './InspectorControls'
 import { cn } from '@/utils/cn'
 
@@ -471,7 +472,7 @@ function SeriesColorButton({
           >
             <span
               className="size-4.5 rounded-md border border-foreground/20 shadow-2xs"
-              style={{ backgroundColor: color }}
+              style={paintToCss(color, 'background')}
             />
           </Button>
         </PopoverTrigger>

@@ -1,4 +1,5 @@
 import type { CSSProperties, KeyboardEvent } from 'react'
+import { isGradientPaint, paintFallbackColor, paintToCss } from '@/common/utils/color-paint.utils'
 import { cn } from '@/utils/cn'
 import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../constants/runtime-controls.constants'
 import type { DesignerWidget } from '../types'
@@ -25,12 +26,20 @@ export function disabledClass(config: Record<string, unknown>): string {
 
 /** Field styling shared by the input-like widgets (only keys that are set override the theme). */
 export function fieldStyle(config: Record<string, unknown>): CSSProperties {
+  const bg = typeof config.background === 'string' ? config.background : undefined
+  const border = typeof config.borderColor === 'string' ? config.borderColor : undefined
+  const radius = typeof config.radius === 'number' ? config.radius : undefined
+  const borderStyle =
+    border && isGradientPaint(border)
+      ? paintToCss(border, 'border', { radius: radius ?? 6, innerBackground: bg ?? 'var(--hmi-surface)' })
+      : { borderColor: border }
   return {
-    color: typeof config.textColor === 'string' ? config.textColor : undefined,
+    // Native <input>/<textarea> cannot reliably clip text over an opaque field background: use fallback colour.
+    color: typeof config.textColor === 'string' ? paintFallbackColor(config.textColor) : undefined,
     ...basicFontStyle(config),
-    background: typeof config.background === 'string' ? config.background : undefined,
-    borderColor: typeof config.borderColor === 'string' ? config.borderColor : undefined,
-    borderRadius: typeof config.radius === 'number' ? config.radius : undefined,
+    background: bg,
+    ...borderStyle,
+    borderRadius: radius,
   }
 }
 

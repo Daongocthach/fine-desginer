@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { isGradientPaint, paintFallbackColor, useSvgPaint } from '@/common/utils/color-paint.utils'
 import type { WaterTankProps } from '../../types/scada-components.types'
 import { cn } from '@/utils/cn'
 
@@ -21,6 +22,9 @@ export function WaterTank({
 }: WaterTankProps) {
   const reactId = useId()
   const uid = (customId || reactId).replace(/[:]/g, '_')
+  const waterPaint = useSvgPaint(waterColor, `${uid}-water`)
+  const waterSolid = paintFallbackColor(waterColor, '#38bdf8')
+  const isGradientWater = isGradientPaint(waterColor)
 
   // Clamp level strictly between 0 and 100%
   const clampedLevel = Math.max(0, Math.min(100, Number.isFinite(level) ? level : 0))
@@ -90,7 +94,7 @@ export function WaterTank({
           {/* Water liquid vertical depth gradient */}
           <linearGradient id={`${uid}-waterDepth`} x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#bae6fd" />
-            <stop offset="15%" stopColor={waterColor} />
+            <stop offset="15%" stopColor={waterSolid} />
             <stop offset="65%" stopColor="#0284c7" />
             <stop offset="100%" stopColor="#0369a1" />
           </linearGradient>
@@ -98,8 +102,9 @@ export function WaterTank({
           {/* Secondary back wave gradient for 3D fluid illusion */}
           <linearGradient id={`${uid}-waveBackGrad`} x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#ffffff" stopOpacity="0.6" />
-            <stop offset="100%" stopColor={waterColor} stopOpacity="0.3" />
+            <stop offset="100%" stopColor={waterSolid} stopOpacity="0.3" />
           </linearGradient>
+          {waterPaint.defs}
 
           {/* Strict Clip Path confining all liquid strictly inside the tank window */}
           <clipPath id={`${uid}-liquidWindowClip`}>
@@ -251,7 +256,7 @@ export function WaterTank({
                   y={liquidY}
                   width={windowWidth + 20}
                   height={fillHeight + 20}
-                  fill={`url(#${uid}-waterDepth)`}
+                  fill={isGradientWater ? waterPaint.paint : `url(#${uid}-waterDepth)`}
                   className={`${uid}-liquid-transition`}
                 />
 

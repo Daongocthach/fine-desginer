@@ -4,7 +4,7 @@ type Primitive = string | number | boolean
 
 /** Config fields shown at most; widgets with many shared fields stay manageable. */
 const MAX_SHARED_FIELDS = 40
-const COLOR_PATTERN = /^(#[0-9a-f]{3,8}|rgba?\(|hsla?\(|transparent$)/i
+const COLOR_PATTERN = /^(#[0-9a-f]{3,8}|rgba?\(|hsla?\(|(?:linear|radial)-gradient\(|transparent$)/i
 /** Fields that make no sense to set to one value for many widgets. */
 const EXCLUDED_KEYS = new Set([
   'htmlSource',

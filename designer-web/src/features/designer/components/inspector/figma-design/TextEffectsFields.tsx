@@ -73,6 +73,7 @@ export function TextEffectsFields({ widget, onConfigChange }: EffectsSectionProp
           </div>
           <ColorControl
             alpha
+            allowGradient={false}
             label={t('designer.inspector.frameStyle.color')}
             value={shadow.color}
             fallback={DEFAULT_TEXT_SHADOW.color}

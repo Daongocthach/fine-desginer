@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
+import { paintFallbackColor } from '@/common/utils/color-paint.utils'
 import { defaultColumnAlign, tableCellKey } from '@/features/widgets/utils/tag-table.utils'
 import { cn } from '@/utils/cn'
 import { GRID_CELL_INPUT_CLASS } from '../../constants/table-grid.constants'
@@ -56,7 +57,7 @@ export function TableGridHeaderRow({ editor, view }: TableGridHeaderRowProps) {
               borderColor: view.gridLinesColor,
               fontSize: view.headerFontSize,
               background: typeof override.background === 'string' ? override.background : undefined,
-              color: typeof override.color === 'string' ? override.color : undefined,
+              color: typeof override.color === 'string' ? paintFallbackColor(override.color) : undefined,
               opacity: viewConfig.showColumnHeader === false ? 0.55 : undefined,
             }}
           >

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { paintToCss } from '@/common/utils/color-paint.utils'
 import type { WidgetConfig } from '../types'
 
 /**
@@ -141,8 +142,8 @@ export function textBoxStyle(style: TextStyle): CSSProperties {
   if (style.strikethrough) decorations.push('line-through')
   const textDecoration = decorations.length > 0 ? decorations.join(' ') : undefined
   return {
-    color: style.color,
-    background: style.background,
+    ...paintToCss(style.background, 'background'),
+    ...paintToCss(style.color, 'text'),
     fontFamily: style.fontFamily || undefined,
     fontSize: style.fontSize,
     fontWeight: style.fontWeight,

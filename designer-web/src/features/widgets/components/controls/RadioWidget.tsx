@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { isGradientPaint, paintToCss } from '@/common/utils/color-paint.utils'
 import type { WidgetComponentProps } from '../../types'
 import { controlName, optionList, pressHandlers, withRuntimeControl } from '../../utils/control-widgets.utils'
 import { isActiveState, widgetText as text } from '../../utils/widget-values.utils'
@@ -29,6 +30,8 @@ export function RadioWidget(props: WidgetComponentProps) {
       }
     : {}
 
+  const labelColor = typeof config.labelColor === 'string' ? config.labelColor : undefined
+  const isGradLabel = isGradientPaint(labelColor)
   return (
     <div
       className={withRuntimeControl(
@@ -36,7 +39,7 @@ export function RadioWidget(props: WidgetComponentProps) {
         Boolean(onValueChange),
         writePending,
       )}
-      style={{ color: typeof config.labelColor === 'string' ? config.labelColor : undefined }}
+      style={{ color: isGradLabel ? undefined : labelColor }}
       {...interactive}
     >
       <div
@@ -45,7 +48,11 @@ export function RadioWidget(props: WidgetComponentProps) {
       >
         <RadioDot checked={checked} active={active} inactive={inactive} dotColor={dotColor} />
       </div>
-      {hasLabel ? <span className="truncate">{text(config.label)}</span> : null}
+      {hasLabel ? (
+        <span className="truncate" style={isGradLabel ? paintToCss(labelColor, 'text') : undefined}>
+          {text(config.label)}
+        </span>
+      ) : null}
     </div>
   )
 }

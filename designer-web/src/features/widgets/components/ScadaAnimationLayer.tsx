@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { paintFallbackColor, useSvgPaint } from '@/common/utils/color-paint.utils'
 import type { ScadaAnimationSettings } from '../utils/scada-animation.utils'
 
 interface ScadaAnimationLayerProps {
@@ -25,16 +26,18 @@ export function ScadaAnimationLayer({
   running,
   children,
 }: ScadaAnimationLayerProps) {
-  if (!running) return <>{children}</>
   const { effect, speed, color } = settings
+  const animPaint = useSvgPaint(color, 'scada-anim')
+  if (!running) return <>{children}</>
   const whole = effect === 'pulse' || effect === 'vibrate'
   const style = whole
     ? ({
-        '--hmi-anim-color': color,
+        '--hmi-anim-color': paintFallbackColor(color),
         '--hmi-anim-period': `${round((effect === 'pulse' ? 1.6 : 0.18) / speed)}s`,
         '--hmi-anim-glow': `${Math.max(4, Math.round(Math.min(viewWidth, viewHeight) / 40))}px`,
       } as CSSProperties)
     : undefined
+  const paintedSettings: ScadaAnimationSettings = { ...settings, color: animPaint.paint }
   return (
     <div
       className={`relative h-full w-full ${effect === 'pulse' ? 'hmi-anim-pulse' : effect === 'vibrate' ? 'hmi-anim-vibrate' : ''}`}
@@ -49,7 +52,8 @@ export function ScadaAnimationLayer({
           viewBox={`0 0 ${viewWidth} ${viewHeight}`}
           preserveAspectRatio={fill ? 'none' : 'xMidYMid meet'}
         >
-          <AreaEffect settings={settings} viewWidth={viewWidth} viewHeight={viewHeight} />
+          {animPaint.defs && <defs>{animPaint.defs}</defs>}
+          <AreaEffect settings={paintedSettings} viewWidth={viewWidth} viewHeight={viewHeight} />
         </svg>
       )}
     </div>

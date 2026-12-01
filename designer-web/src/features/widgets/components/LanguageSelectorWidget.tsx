@@ -1,6 +1,7 @@
 import { Languages } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { useSvgPaint } from '@/common/utils/color-paint.utils'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +19,7 @@ export function LanguageSelectorWidget({
 }: WidgetComponentProps) {
   const { t } = useTranslation()
   const iconColor = typeof widget.config.color === 'string' ? widget.config.color : undefined
+  const iconPaint = useSvgPaint(iconColor, `lang-${widget.id}`)
   const iconSize = typeof widget.config.iconSize === 'number' ? widget.config.iconSize : 22
   const canSelectLanguage = runtime && projectLanguages.length > 0 && Boolean(onLocaleChange)
   const button = (
@@ -31,7 +33,17 @@ export function LanguageSelectorWidget({
       title={canSelectLanguage ? t('common.selectLanguage') : t('widgets.languageSelector.unavailable')}
       onPointerDown={canSelectLanguage ? (event) => event.stopPropagation() : undefined}
     >
-      <Languages aria-hidden="true" size={iconSize} style={{ color: iconColor }} />
+      {iconPaint.defs && (
+        <svg aria-hidden="true" width={0} height={0} className="pointer-events-none absolute">
+          <defs>{iconPaint.defs}</defs>
+        </svg>
+      )}
+      <Languages
+        aria-hidden="true"
+        size={iconSize}
+        color={iconPaint.defs ? iconPaint.paint : undefined}
+        style={iconPaint.defs ? undefined : { color: iconColor }}
+      />
     </Button>
   )
 

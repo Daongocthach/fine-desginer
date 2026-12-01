@@ -1,3 +1,4 @@
+import { isGradientPaint, paintToCss, useSvgPaint } from '@/common/utils/color-paint.utils'
 import type { WidgetComponentProps } from '../types'
 
 /** Fill level of a shape in percent (0–100), or undefined when not set. */
@@ -15,32 +16,41 @@ export function ShapeWidget({ widget }: WidgetComponentProps) {
   const level = fillLevelOf(config.fillLevel)
   const levelColor = typeof config.fillLevelColor === 'string' ? config.fillLevelColor : 'var(--hmi-accent)'
   const horizontal = config.fillDirection === 'right'
+  const svgFill = useSvgPaint(fill, `shape-fill-${widget.id}`)
+  const svgStroke = useSvgPaint(stroke, `shape-stroke-${widget.id}`)
+  const svgLevel = useSvgPaint(levelColor, `shape-level-${widget.id}`)
   if (type === 'LINE')
     return (
       <div
         style={{
           width: '100%',
           height: Math.max(1, typeof config.strokeWidth === 'number' ? config.strokeWidth : 2),
-          backgroundColor: stroke,
+          ...paintToCss(stroke, 'background'),
         }}
       />
     )
   if (type === 'TRIANGLE') {
     const clipId = `shape-level-${widget.id}`
+    const hasDefs = level !== undefined || Boolean(svgFill.defs || svgStroke.defs || svgLevel.defs)
     // Stretches with the widget box; the 1px stroke stays 1px at any size.
     return (
       <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        {level !== undefined && (
+        {hasDefs && (
           <defs>
-            <clipPath id={clipId}>
-              <polygon points="50,0.5 99.5,99.5 0.5,99.5" />
-            </clipPath>
+            {level !== undefined && (
+              <clipPath id={clipId}>
+                <polygon points="50,0.5 99.5,99.5 0.5,99.5" />
+              </clipPath>
+            )}
+            {svgFill.defs}
+            {svgStroke.defs}
+            {svgLevel.defs}
           </defs>
         )}
         <polygon
           points="50,0.5 99.5,99.5 0.5,99.5"
-          fill={fill}
-          stroke={level === undefined ? stroke : 'none'}
+          fill={svgFill.paint}
+          stroke={level === undefined ? svgStroke.paint : 'none'}
           strokeWidth={1}
           vectorEffect="non-scaling-stroke"
           strokeLinejoin="round"
@@ -54,12 +64,12 @@ export function ShapeWidget({ widget }: WidgetComponentProps) {
               y={horizontal ? 0 : 100 - level}
               width={horizontal ? level : 100}
               height={horizontal ? 100 : level}
-              fill={levelColor}
+              fill={svgLevel.paint}
             />
             <polygon
               points="50,0.5 99.5,99.5 0.5,99.5"
               fill="none"
-              stroke={stroke}
+              stroke={svgStroke.paint}
               strokeWidth={1}
               vectorEffect="non-scaling-stroke"
               strokeLinejoin="round"
@@ -69,6 +79,15 @@ export function ShapeWidget({ widget }: WidgetComponentProps) {
       </svg>
     )
   }
+  const radius = type === 'ELLIPSE' ? '9999px' : 4
+  const gradientStroke = isGradientPaint(stroke)
+  const borderStyle = gradientStroke
+    ? {
+        borderWidth: 1,
+        borderStyle: 'solid',
+        ...paintToCss(stroke, 'border', { radius, innerBackground: fill }),
+      }
+    : { border: `1px solid ${stroke}` }
   return (
     <div
       style={{
@@ -76,9 +95,9 @@ export function ShapeWidget({ widget }: WidgetComponentProps) {
         width: '100%',
         height: '100%',
         overflow: level === undefined ? undefined : 'hidden',
-        backgroundColor: fill,
-        border: `1px solid ${stroke}`,
-        borderRadius: type === 'ELLIPSE' ? '9999px' : 4,
+        ...paintToCss(fill, 'background'),
+        ...borderStyle,
+        borderRadius: radius,
       }}
     >
       {level !== undefined && (
@@ -90,7 +109,7 @@ export function ShapeWidget({ widget }: WidgetComponentProps) {
             bottom: 0,
             width: horizontal ? `${level}%` : '100%',
             height: horizontal ? '100%' : `${level}%`,
-            backgroundColor: levelColor,
+            ...paintToCss(levelColor, 'background'),
             transition: 'width 0.4s ease, height 0.4s ease',
           }}
         />

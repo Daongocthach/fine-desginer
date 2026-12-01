@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { isGradientPaint, paintToCss } from '@/common/utils/color-paint.utils'
 import { cn } from '@/utils/cn'
 import { useRadioGroupNavigation } from '../../hooks/useRadioGroupNavigation'
 import type { WidgetComponentProps } from '../../types'
@@ -18,6 +19,8 @@ export function RadioGroupWidget({ widget, value, onValueChange, writePending }:
   const inactive = text(config.inactiveColor ?? config.uncheckedColor, 'var(--hmi-neutral)')
   const dotColor = text(config.checkColor ?? config.dotColor, active)
   const { optionRefs, selectedIndex, choose, onKeyDown } = useRadioGroupNavigation(options, selected, onValueChange)
+  const labelColor = typeof config.labelColor === 'string' ? config.labelColor : undefined
+  const isGradLabel = isGradientPaint(labelColor)
 
   if (onValueChange) {
     const groupName = controlName(widget, t('designer.palette.items.RADIO'))
@@ -38,7 +41,7 @@ export function RadioGroupWidget({ widget, value, onValueChange, writePending }:
           }`}
           style={{
             gap: vertical ? gap / 2 : `${gap / 2}px ${gap}px`,
-            color: typeof config.labelColor === 'string' ? config.labelColor : undefined,
+            color: isGradLabel ? undefined : labelColor,
           }}
         >
           {options.map((option, index) => {
@@ -59,7 +62,7 @@ export function RadioGroupWidget({ widget, value, onValueChange, writePending }:
                 className={cn('flex items-center gap-1.5 rounded-sm', runtimeControlClass())}
               >
                 <RadioDot checked={checked} size={size} active={active} inactive={inactive} dotColor={dotColor} />
-                {option.label}
+                {isGradLabel ? <span style={paintToCss(labelColor, 'text')}>{option.label}</span> : option.label}
               </span>
             )
           })}
@@ -79,7 +82,7 @@ export function RadioGroupWidget({ widget, value, onValueChange, writePending }:
         }`}
         style={{
           gap: vertical ? gap / 2 : `${gap / 2}px ${gap}px`,
-          color: typeof config.labelColor === 'string' ? config.labelColor : undefined,
+          color: isGradLabel ? undefined : labelColor,
         }}
       >
         {options.map((option) => (
@@ -91,7 +94,7 @@ export function RadioGroupWidget({ widget, value, onValueChange, writePending }:
               inactive={inactive}
               dotColor={dotColor}
             />
-            {option.label}
+            {isGradLabel ? <span style={paintToCss(labelColor, 'text')}>{option.label}</span> : option.label}
           </span>
         ))}
       </div>

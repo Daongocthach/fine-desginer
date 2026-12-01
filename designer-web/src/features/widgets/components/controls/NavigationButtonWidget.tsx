@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronRight } from 'lucide-react'
 import { DynamicIcon, type IconName } from 'lucide-react/dynamic'
 import { Button } from '@/common/components/ui/button'
+import { isGradientPaint, paintFallbackColor, paintToCss } from '@/common/utils/color-paint.utils'
 import { cn } from '@/utils/cn'
 import { CONTROL_ICON_SET } from '../../constants/control-widgets.constants'
 import { useNavigationButtonState } from '../../hooks/useNavigationButtonState'
@@ -35,6 +36,14 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
   const activeBg = typeof config.activeBackground === 'string' ? config.activeBackground : 'var(--hmi-accent)'
   const activeColor = typeof config.activeTextColor === 'string' ? config.activeTextColor : '#ffffff'
   const isConfigured = Boolean(targetScreenId)
+  const resolvedTextColor = isActive ? activeColor : hasCustomTextColor ? text(config.textColor) : undefined
+  const isGradText = isGradientPaint(resolvedTextColor)
+  const resolvedBg = isActive ? activeBg : hasCustomBg ? text(config.background) : undefined
+  const customBorder = hasCustomBorder ? text(config.borderColor) : undefined
+  const borderStyle =
+    customBorder && isGradientPaint(customBorder)
+      ? paintToCss(customBorder, 'border', { radius: 12, innerBackground: resolvedBg ?? 'var(--hmi-surface)' })
+      : { borderColor: customBorder }
 
   return (
     <Button
@@ -53,13 +62,13 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
         config.disabled === true && 'cursor-default opacity-50 disabled:opacity-50',
       )}
       style={{
-        color: isActive ? activeColor : hasCustomTextColor ? text(config.textColor) : undefined,
-        borderColor: hasCustomBorder ? text(config.borderColor) : undefined,
-        background: isActive ? activeBg : hasCustomBg ? text(config.background) : undefined,
+        color: isGradText ? paintFallbackColor(resolvedTextColor) : resolvedTextColor,
+        background: resolvedBg,
+        ...borderStyle,
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
         fontWeight: typeof config.fontWeight === 'number' ? config.fontWeight : isActive ? 600 : undefined,
         gap: typeof config.iconGap === 'number' ? config.iconGap : undefined,
-        boxShadow: isActive && config.activeGlow !== false ? `0 6px 16px -6px ${activeBg}` : undefined,
+        boxShadow: isActive && config.activeGlow !== false ? `0 6px 16px -6px ${paintFallbackColor(activeBg)}` : undefined,
       }}
       aria-current={isActive ? 'page' : undefined}
       onClick={onClick}
@@ -68,7 +77,9 @@ export function NavigationButtonWidget({ widget, onNavigate, values, runtime }: 
       title={!isConfigured ? t('widgets.navigation.unset', 'Chưa chọn màn hình đích') : undefined}
     >
       {IconComponent}
-      <span className="truncate flex-1 text-left">{text(config.text, t('widgets.fallback.openScreen'))}</span>
+      <span className="truncate flex-1 text-left" style={isGradText ? paintToCss(resolvedTextColor, 'text') : undefined}>
+        {text(config.text, t('widgets.fallback.openScreen'))}
+      </span>
       {badgeText && (
         <span
           className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-hmi-bad px-1.5 text-2xs font-bold text-hmi-surface shadow-xs"

@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { paintFallbackColor, paintToCss } from '@/common/utils/color-paint.utils'
 import type { ChartLegendSettings } from '../utils/chart-series.utils'
 import { formatWidgetNumber, widgetText as text } from '../utils/widget-values.utils'
 import { Button } from '@/common/components/ui/button'
@@ -52,7 +53,7 @@ export function ChartLegend({
   const vertical = settings.position === 'left' || settings.position === 'right'
   const style: CSSProperties = {
     fontSize: settings.fontSize,
-    color: settings.color ? text(settings.color) : undefined,
+    color: settings.color ? paintFallbackColor(text(settings.color)) : undefined,
   }
 
   return (
@@ -88,7 +89,7 @@ export function ChartLegend({
             <span
               aria-hidden="true"
               className={cn('size-[0.75em] shrink-0', swatch === 'square' ? 'rounded-xs' : 'rounded-full')}
-              style={{ backgroundColor: item.color }}
+              style={paintToCss(item.color, 'background')}
             />
             <span className={cn('min-w-0 truncate', item.hidden && 'line-through')}>{item.label}</span>
             {settings.showValue && item.value !== undefined && item.value !== null && (

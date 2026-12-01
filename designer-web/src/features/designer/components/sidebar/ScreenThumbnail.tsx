@@ -1,3 +1,4 @@
+import { paintToCss } from '@/common/utils/color-paint.utils'
 import { screenBackground, screenThemeOf, type ScreenTheme } from '@/features/screens/utils/screen-theme.utils'
 import { useProject } from '@/features/projects/hooks'
 import { memo, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
@@ -66,7 +67,11 @@ const ThumbnailFrame = memo(function ThumbnailFrame({
         data-hmi-theme={theme}
         aria-hidden="true"
         className="pointer-events-none relative w-full select-none overflow-hidden rounded-md border border-border"
-        style={{ ...themeVars, aspectRatio: `${safeWidth} / ${safeHeight}`, backgroundColor: background || '#ffffff' }}
+        style={{
+          ...themeVars,
+          aspectRatio: `${safeWidth} / ${safeHeight}`,
+          ...paintToCss(background || '#ffffff', 'background'),
+        }}
       >
         {scale > 0 && widgets && widgets.length > 0 && (
           <div

@@ -1,3 +1,4 @@
+import { isGradientPaint, paintToCss } from '@/common/utils/color-paint.utils'
 import type { WidgetComponentProps } from '../../types'
 import { checkedValues, disabledClass, optionList } from '../../utils/control-widgets.utils'
 import { widgetNumber as number, widgetText as text } from '../../utils/widget-values.utils'
@@ -12,6 +13,9 @@ export function CheckboxGroupWidget({ widget, value }: WidgetComponentProps) {
   const checkedColor = text(config.checkedColor ?? config.activeColor, 'var(--hmi-accent)')
   const uncheckedColor = text(config.uncheckedColor ?? config.inactiveColor, 'var(--hmi-neutral)')
   const checkColor = text(config.checkColor ?? config.dotColor, '#ffffff')
+  const labelColor = typeof config.labelColor === 'string' ? config.labelColor : undefined
+  const isGradLabel = isGradientPaint(labelColor)
+  const isGradCheck = isGradientPaint(checkColor)
 
   return (
     <div className={`flex h-full w-full flex-col justify-center${disabledClass(config)}`}>
@@ -24,11 +28,12 @@ export function CheckboxGroupWidget({ widget, value }: WidgetComponentProps) {
         }`}
         style={{
           gap: vertical ? gap / 2 : `${gap / 2}px ${gap}px`,
-          color: typeof config.labelColor === 'string' ? config.labelColor : undefined,
+          color: isGradLabel ? undefined : labelColor,
         }}
       >
         {options.map((option) => {
           const checked = selectedValues.includes(option.value)
+          const boxBorder = checked ? checkedColor : uncheckedColor
           return (
             <span key={option.value} className="flex items-center gap-1.5">
               <span
@@ -37,14 +42,25 @@ export function CheckboxGroupWidget({ widget, value }: WidgetComponentProps) {
                   width: size,
                   height: size,
                   fontSize: size * 0.7,
-                  borderColor: checked ? checkedColor : uncheckedColor,
                   background: checked ? checkedColor : undefined,
-                  color: checkColor,
+                  ...(isGradientPaint(boxBorder)
+                    ? paintToCss(boxBorder, 'border', {
+                        radius: 4,
+                        innerBackground: checked ? checkedColor : 'var(--hmi-surface)',
+                      })
+                    : { borderColor: boxBorder }),
+                  color: isGradCheck ? undefined : checkColor,
                 }}
               >
-                {checked ? '✓' : null}
+                {checked ? (
+                  isGradCheck ? (
+                    <span style={paintToCss(checkColor, 'text')}>✓</span>
+                  ) : (
+                    '✓'
+                  )
+                ) : null}
               </span>
-              {option.label}
+              {isGradLabel ? <span style={paintToCss(labelColor, 'text')}>{option.label}</span> : option.label}
             </span>
           )
         })}

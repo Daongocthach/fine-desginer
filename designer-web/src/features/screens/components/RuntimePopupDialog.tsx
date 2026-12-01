@@ -1,3 +1,4 @@
+import { paintToCss } from '@/common/utils/color-paint.utils'
 import { ScreenEventRunner } from '@/features/project-code/components/HandlerEventRunner'
 import type { EventHandler } from '@/features/event-handlers/types'
 import {
@@ -172,7 +173,7 @@ function PopupScreenLayer({
               ...projectThemeVars(screenDefaults?.hmiTheme, screenThemeOf(screen.config, screenDefaults)),
               width: screen.width,
               height: screen.height,
-              backgroundColor: screenBackground(screen, screenDefaults),
+              ...paintToCss(screenBackground(screen, screenDefaults), 'background'),
             }}
           >
             {/* The popup shares the script host of the screen that opened it: its scripts reach

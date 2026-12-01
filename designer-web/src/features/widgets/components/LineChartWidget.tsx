@@ -1,4 +1,5 @@
-import { useCallback, useState, useMemo, type MouseEvent as ReactMouseEvent } from 'react'
+import { useCallback, useId, useState, useMemo, type MouseEvent as ReactMouseEvent } from 'react'
+import { paintFallbackColor, paintToCss, resolveSvgPaint, useSvgPaint } from '@/common/utils/color-paint.utils'
 import { useMonitoringSource, useTagHistory } from '@/features/monitoring/hooks/useMonitoring'
 import { useTranslation } from 'react-i18next'
 import { downloadTextFile, toCsv } from '@/utils/download.utils'
@@ -455,12 +456,29 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
 
   // Hovered data point for tooltip
   const hoveredPoint = hoveredIndex !== null && renderedPoints[hoveredIndex] ? renderedPoints[hoveredIndex] : null
+  const svgUid = `line${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+  const gridPaint = useSvgPaint(hasCustomGrid ? text(config.gridColor) : 'currentColor', `${svgUid}-grid`, {
+    gradientUnits: 'userSpaceOnUse',
+    width: 400,
+    height: 130,
+  })
+  const seriesPaints = useMemo(
+    () =>
+      Object.fromEntries(
+        seriesConfig.map((s, idx) => [
+          s.id,
+          resolveSvgPaint(s.color, `${svgUid}-s${idx}`, { gradientUnits: 'userSpaceOnUse', width: 400, height: 130 }),
+        ]),
+      ),
+    [seriesConfig, svgUid],
+  )
+  const svgDefs = [gridPaint.defs, ...Object.values(seriesPaints).map((entry) => entry.defs)].filter(Boolean)
 
   return (
     <div
       className="flex h-full w-full flex-col text-hmi-text select-none"
       style={{
-        color: hasCustomTextColor ? text(config.textColor) : undefined,
+        color: hasCustomTextColor ? paintFallbackColor(text(config.textColor)) : undefined,
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
       }}
     >
@@ -524,7 +542,7 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                   const val = hoveredPoint.values[s.id]
                   return (
                     <div key={s.id} className="flex items-center gap-1.5">
-                      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: s.color }} />
+                      <span className="h-1.5 w-1.5 rounded-full" style={paintToCss(s.color, 'background')} />
                       <span className="text-hmi-border">{labels[s.id]}:</span>
                       <span className="font-mono font-bold">
                         {val !== undefined ? `${formatDisplayValue(val)} ${unit}` : '—'}
@@ -584,6 +602,7 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                     : undefined
                 }
               >
+                {svgDefs.length > 0 && <defs>{svgDefs}</defs>}
                 {valueAxis && hoveredPoint && hoveredIndex !== null && (
                   <line
                     x1={getX(hoveredIndex, renderedPoints.length)}
@@ -596,7 +615,7 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                   />
                 )}
                 <g
-                  stroke={hasCustomGrid ? text(config.gridColor) : 'currentColor'}
+                  stroke={gridPaint.paint}
                   className={hasCustomGrid ? '' : 'text-hmi-border-subtle'}
                   strokeWidth="1"
                 >
@@ -613,7 +632,7 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                       <path
                         key={`${series.id}_area_${dIdx}`}
                         d={d}
-                        fill={series.color}
+                        fill={seriesPaints[series.id]?.paint ?? series.color}
                         fillOpacity={0.25}
                         vectorEffect="non-scaling-stroke"
                       />
@@ -627,7 +646,7 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                       key={`${series.id}_line_${pIdx}`}
                       points={pts}
                       fill="none"
-                      stroke={series.color}
+                      stroke={seriesPaints[series.id]?.paint ?? series.color}
                       strokeWidth={lineWidth}
                       strokeDasharray={
                         series.lineStyle === 'dashed' ? '5,4' : series.lineStyle === 'dotted' ? '2,2' : undefined
@@ -652,7 +671,7 @@ export function LineChartWidget({ widget, value, values, runtime, projectId }: W
                           cx={pt.x}
                           cy={pt.y}
                           r={hoveredIndex === pt.index ? 3.5 : 2}
-                          fill={series.color}
+                          fill={seriesPaints[series.id]?.paint ?? series.color}
                           stroke="#ffffff"
                           strokeWidth="1"
                         />

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { isGradientPaint, paintFallbackColor, paintToCss } from '@/common/utils/color-paint.utils'
 import { cn } from '@/utils/cn'
 import { RUNTIME_FOCUS_CLASS } from '../../constants/runtime-controls.constants'
 import { useControlDraft } from '../../hooks/useControlDraft'
@@ -15,6 +16,10 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
   const value = typeof boundValue === 'number' ? boundValue : number(config.value, min)
   const label = text(config.label)
   const hasCustomTextColor = typeof config.textColor === 'string'
+  const customTextColor = hasCustomTextColor ? text(config.textColor) : undefined
+  const isGradText = isGradientPaint(customTextColor)
+  // Native <input type="range"> accentColor only accepts a solid CSS <color>.
+  const accentColor = paintFallbackColor(text(config.color, 'var(--hmi-accent)'), 'var(--hmi-accent)')
   // Value while dragging; the ref mirrors it for the release handlers.
   const { draft: drag, draftRef: dragRef, setDraft: setDrag } = useControlDraft<number>()
 
@@ -35,9 +40,13 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
           'flex h-full w-full flex-col justify-center gap-1 px-2 text-xs text-hmi-text-secondary ',
           writePending && 'opacity-70',
         )}
-        style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
+        style={{ color: isGradText ? paintFallbackColor(customTextColor) : customTextColor }}
       >
-        {label ? <span className="truncate">{label}</span> : null}
+        {label ? (
+          <span className="truncate" style={isGradText ? paintToCss(customTextColor, 'text') : undefined}>
+            {label}
+          </span>
+        ) : null}
         {/* The range takes the free height (up to 44 px) as its touch target; inputs have no ::after. */}
         <div className="flex min-h-0 flex-1 items-center gap-2">
           <span className="font-mono text-3xs">{min}</span>
@@ -57,7 +66,7 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
             onKeyUp={commit}
             onBlur={commit}
             className={cn('h-full max-h-11 min-h-6 min-w-0 flex-1 cursor-pointer', RUNTIME_FOCUS_CLASS)}
-            style={{ accentColor: text(config.color, 'var(--hmi-accent)') }}
+            style={{ accentColor }}
           />
           <span className="font-mono text-3xs">{max}</span>
           <span className="font-mono text-hmi-text font-medium">{shown}</span>
@@ -69,9 +78,13 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
   return (
     <div
       className={`flex h-full w-full flex-col justify-center gap-1 px-2 text-xs text-hmi-text-secondary${disabledClass(config)}`}
-      style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
+      style={{ color: isGradText ? paintFallbackColor(customTextColor) : customTextColor }}
     >
-      {label ? <span className="truncate">{label}</span> : null}
+      {label ? (
+        <span className="truncate" style={isGradText ? paintToCss(customTextColor, 'text') : undefined}>
+          {label}
+        </span>
+      ) : null}
       <div className="flex items-center gap-2">
         <span className="font-mono text-3xs">{min}</span>
         <input
@@ -82,7 +95,7 @@ export function SliderWidget({ widget, value: boundValue, onValueChange, writePe
           value={value}
           aria-label={label || undefined}
           className="min-w-0 flex-1"
-          style={{ accentColor: text(config.color, 'var(--hmi-accent)') }}
+          style={{ accentColor }}
         />
         <span className="font-mono text-3xs">{max}</span>
         <span className="font-mono text-hmi-text font-medium">{value}</span>

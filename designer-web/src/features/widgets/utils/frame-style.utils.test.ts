@@ -232,3 +232,29 @@ describe('fillsStyle with a legacy CSS gradient background', () => {
     expect(String(style.backgroundImage).endsWith('linear-gradient(red, blue)')).toBe(true)
   })
 })
+
+describe('gradient border, fade and shadow fallback', () => {
+  const grad = 'linear-gradient(90deg, #2563eb 0%, #0ea5e9 100%)'
+
+  it('fades every stop in a gradient paint', () => {
+    expect(fadeColor(grad, 0.5)).toBe(
+      'linear-gradient(90deg, color-mix(in srgb, #2563eb 50%, transparent) 0%, color-mix(in srgb, #0ea5e9 50%, transparent) 100%)',
+    )
+  })
+
+  it('falls back to the first stop colour for box-shadow effects', () => {
+    const { boxShadow } = effectsStyle([{ type: 'drop-shadow', x: 0, y: 2, blur: 4, spread: 0, color: grad }], undefined)
+    expect(boxShadow).toBe('0px 2px 4px 0px #2563eb')
+  })
+
+  it('renders gradient border with borderImage when sharp and padding-box/border-box when rounded', () => {
+    const sharp = widgetFrameStyle({ borderColor: grad, borderWidth: 2 })
+    expect(sharp.borderColor).toBe('transparent')
+    expect(sharp.borderImage).toBe(`${grad} 1`)
+
+    const rounded = widgetFrameStyle({ borderColor: grad, borderWidth: 2, radius: 12, background: '#ffffff' })
+    expect(rounded.borderColor).toBe('transparent')
+    expect(rounded.borderImage).toBeUndefined()
+    expect(rounded.background).toBe(`linear-gradient(#ffffff, #ffffff) padding-box, ${grad} border-box`)
+  })
+})

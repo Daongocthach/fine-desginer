@@ -51,5 +51,18 @@ describe('svg icon color and size', () => {
     expect(svgIconColor('red"/><script>')).toBe(DEFAULT_SVG_ICON_COLOR)
     expect(svgIconColor(undefined)).toBe(DEFAULT_SVG_ICON_COLOR)
     expect(svgIconColor('rgba(1, 2, 3, 0.5)')).toBe('rgba(1, 2, 3, 0.5)')
+    expect(svgIconColor('linear-gradient(90deg, #2563eb 0%, #0ea5e9 100%)')).toBe(
+      'linear-gradient(90deg, #2563eb 0%, #0ea5e9 100%)',
+    )
+  })
+
+  it('injects SVG gradient defs when painting an icon with a gradient', () => {
+    const grad = 'linear-gradient(90deg, #2563eb 0%, #0ea5e9 100%)'
+    const url = svgIconDataUrl('<svg xmlns="http://www.w3.org/2000/svg"><path stroke="currentColor" fill="none"/></svg>', grad)
+    const decoded = decodeURIComponent(url)
+    expect(decoded).toContain('id="svg-icon-paint"')
+    expect(decoded).toContain('stroke="url(#svg-icon-paint)"')
+    expect(decoded).toContain('stop-color="#2563eb"')
+    expect(decoded).toContain('stop-color="#0ea5e9"')
   })
 })

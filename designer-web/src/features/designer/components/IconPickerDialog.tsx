@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import { Search, Settings2, X } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { useSvgPaint } from '@/common/utils/color-paint.utils'
 import { DialogBar, Dialog, DialogContent } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
@@ -172,6 +173,7 @@ function IconPickerBody({
   const displayCount = paging.filterKey === filterKey ? paging.count : PAGE_SIZE
 
   const [color, setColor] = useState(initialConfig?.color ?? themeColor)
+  const iconPaint = useSvgPaint(color, 'icon-picker')
   const [strokeWidth, setStrokeWidth] = useState(initialConfig?.strokeWidth ?? DEFAULT_STROKE)
   const [size, setSize] = useState(initialConfig?.size ?? DEFAULT_SIZE)
   const [absoluteStrokeWidth, setAbsoluteStrokeWidth] = useState(initialConfig?.absoluteStrokeWidth ?? false)
@@ -370,6 +372,11 @@ function IconPickerBody({
           </p>
 
           <div className="min-h-0 flex-1 overflow-y-auto pr-1" onScroll={handleScroll}>
+            {iconPaint.defs && (
+              <svg aria-hidden="true" width={0} height={0} className="pointer-events-none absolute">
+                <defs>{iconPaint.defs}</defs>
+              </svg>
+            )}
             {visible.length === 0 ? (
               <div className="flex flex-col items-center justify-center p-12 text-center text-xs text-muted-foreground">
                 <p>{t('designer.palette.iconDialog.noResults')}</p>
@@ -452,9 +459,13 @@ function IconPickerBody({
                             </span>
                           </>
                         ) : (
-                          <span className="flex items-center justify-center" style={{ color }}>
+                          <span
+                            className="flex items-center justify-center"
+                            style={iconPaint.defs ? undefined : { color }}
+                          >
                             <DynamicIcon
                               name={item.id as IconName}
+                              color={iconPaint.defs ? iconPaint.paint : undefined}
                               size={Math.min(32, Math.max(18, size))}
                               strokeWidth={effectiveStrokeWidth}
                             />

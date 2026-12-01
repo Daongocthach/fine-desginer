@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { useTranslation } from 'react-i18next'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import { Button } from '@/common/components/ui/button'
+import { isGradientPaint, paintFallbackColor, paintToCss } from '@/common/utils/color-paint.utils'
 import { cn } from '@/utils/cn'
 import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../constants/runtime-controls.constants'
 import { clickNavigateTarget, useNavigationActive, useWidgetBadgeText } from '../hooks/useNavigationHighlight'
@@ -97,28 +98,35 @@ export function ButtonWidget({ widget, onValueChange, writePending, values, runt
     }
   }
 
+  const textColor = highlighted
+    ? typeof config.activeTextColor === 'string'
+      ? config.activeTextColor
+      : ON_ACCENT_TEXT
+    : typeof config.textColor === 'string'
+      ? config.textColor
+      : variant === 'primary'
+        ? ON_ACCENT_TEXT
+        : 'var(--hmi-text)'
+  const isGradientText = isGradientPaint(textColor)
+  const rawBorderColor =
+    typeof config.borderColor === 'string'
+      ? config.borderColor
+      : variant === 'secondary'
+        ? 'var(--hmi-border)'
+        : 'transparent'
+  const borderPaint = isGradientPaint(rawBorderColor)
+    ? paintToCss(rawBorderColor, 'border', { radius: 6, innerBackground: background })
+    : { borderColor: rawBorderColor }
+
   // Hover / pressed fills go through CSS variables so they work without extra stylesheets.
   const style: CSSProperties & Record<'--btn-hover' | '--btn-pressed', string | undefined> = {
     cursor: disabled ? 'not-allowed' : 'pointer',
     background,
-    color: highlighted
-      ? typeof config.activeTextColor === 'string'
-        ? config.activeTextColor
-        : ON_ACCENT_TEXT
-      : typeof config.textColor === 'string'
-        ? config.textColor
-        : variant === 'primary'
-          ? ON_ACCENT_TEXT
-          : 'var(--hmi-text)',
+    color: isGradientText ? paintFallbackColor(textColor) : textColor,
     fontSize,
     ...widgetFontStyle(config),
     justifyContent: justify,
-    borderColor:
-      typeof config.borderColor === 'string'
-        ? config.borderColor
-        : variant === 'secondary'
-          ? 'var(--hmi-border)'
-          : 'transparent',
+    ...borderPaint,
     borderWidth: 1,
     '--btn-hover': !disabled && typeof config.hoverBackground === 'string' ? config.hoverBackground : undefined,
     '--btn-pressed': !disabled && typeof config.pressedBackground === 'string' ? config.pressedBackground : undefined,
@@ -140,8 +148,9 @@ export function ButtonWidget({ widget, onValueChange, writePending, values, runt
         onValueChange && RUNTIME_HIT_TARGET_CLASS,
         onValueChange && RUNTIME_FOCUS_CLASS,
         writePending && 'opacity-70',
-        style['--btn-hover'] && 'hover:bg-(--btn-hover)!',
-        (pressed || style['--btn-pressed']) && (pressed ? 'bg-(--btn-pressed)!' : 'active:bg-(--btn-pressed)!'),
+        style['--btn-hover'] && 'hover:[background:var(--btn-hover)]!',
+        (pressed || style['--btn-pressed']) &&
+          (pressed ? '[background:var(--btn-pressed)]!' : 'active:[background:var(--btn-pressed)]!'),
       )}
       style={style}
       aria-label={label}
@@ -158,7 +167,7 @@ export function ButtonWidget({ widget, onValueChange, writePending, values, runt
       onKeyUp={handleKeyUp}
     >
       {config.iconPosition !== 'right' && iconElement}
-      {label}
+      {isGradientText ? <span style={paintToCss(textColor, 'text')}>{label}</span> : label}
       {config.iconPosition === 'right' && iconElement}
       {badgeText && (
         <span

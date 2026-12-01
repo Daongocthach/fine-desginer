@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { useSvgPaint } from '@/common/utils/color-paint.utils'
 import { DIAL_DEFAULTS, type DialStyle } from '../constants/scada-dial.constants'
 import type { WidgetConfig } from '../types'
 import { dialAngle, dialTickLabels, dialValueText, readDialSettings } from '../utils/scada-dial.utils'
@@ -170,7 +171,8 @@ export function ScadaDialView({ config, alt, locale }: ScadaDialViewProps) {
   // The unit is the big caption under the hub; long units shrink to stay inside the face.
   const unitSize = Math.min(semi ? 18 : 22, (semi ? 120 : 100) / Math.max(1, settings.unit.length * 0.6))
   const needleLength = semi ? 72 : 68
-  const needleColor = settings.needleColor ?? theme.needle
+  const needlePaint = useSvgPaint(settings.needleColor ?? theme.needle, `${prefix}-needle`)
+  const unitPaint = useSvgPaint(settings.unitColor ?? theme.unit, `${prefix}-unit`)
 
   return (
     <svg
@@ -192,6 +194,8 @@ export function ScadaDialView({ config, alt, locale }: ScadaDialViewProps) {
           <stop offset="0.75" stopColor={theme.face[0]} />
           <stop offset="1" stopColor={theme.face[1]} />
         </radialGradient>
+        {needlePaint.defs}
+        {unitPaint.defs}
       </defs>
 
       {/* Bezel and face */}
@@ -306,7 +310,7 @@ export function ScadaDialView({ config, alt, locale }: ScadaDialViewProps) {
           fontSize={round(unitSize)}
           fontWeight={800}
           fontFamily="ui-sans-serif, system-ui, sans-serif"
-          fill={settings.unitColor ?? theme.unit}
+          fill={unitPaint.paint}
         >
           {settings.unit}
         </text>
@@ -329,7 +333,7 @@ export function ScadaDialView({ config, alt, locale }: ScadaDialViewProps) {
         />
         <path
           d={`M ${cx - 3.5} ${cy + 12} L ${cx} ${cy - needleLength} L ${cx + 3.5} ${cy + 12} Z`}
-          fill={needleColor}
+          fill={needlePaint.paint}
         />
       </g>
       <circle cx={cx} cy={cy} r={8} fill={theme.hub} />

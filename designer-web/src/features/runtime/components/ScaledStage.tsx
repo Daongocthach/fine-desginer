@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { paintToCss } from '@/common/utils/color-paint.utils'
 import type { ScreenTheme } from '@/features/screens/utils/screen-theme.utils'
 import { useProjectThemeVars } from '@/features/widgets/hooks/useProjectDesign'
 import { cn } from '@/utils/cn'
@@ -59,7 +60,7 @@ export function ScaledStage({ width, height, background, theme = 'light', mode, 
             ...themeVars,
             width,
             height,
-            backgroundColor: background || '#ffffff',
+            ...paintToCss(background || '#ffffff', 'background'),
             transform: scaled ? `scale(${scale.x}, ${scale.y})` : undefined,
           }}
         >

@@ -1,4 +1,5 @@
 import { useId, useMemo, type ReactNode } from 'react'
+import { useSvgPaint } from '@/common/utils/color-paint.utils'
 import type { WidgetConfig } from '../types'
 import {
   buildPipeGeometry,
@@ -30,6 +31,22 @@ export function FlexPipeView({ config, width, height, alt, stopped = false }: Fl
   const settings = readPipeSettings(config)
   const w = Math.max(1, Math.round(width))
   const h = Math.max(1, Math.round(height))
+  // userSpaceOnUse keeps gradients visible on straight horizontal/vertical paths (zero-height/width bbox).
+  const pipePaint = useSvgPaint(settings.color, `${prefix}-pipe`, {
+    gradientUnits: 'userSpaceOnUse',
+    width: w,
+    height: h,
+  })
+  const flowPaint = useSvgPaint(settings.flowColor, `${prefix}-flow`, {
+    gradientUnits: 'userSpaceOnUse',
+    width: w,
+    height: h,
+  })
+  const paintedSettings: PipeSettings = {
+    ...settings,
+    color: pipePaint.paint,
+    flowColor: flowPaint.paint,
+  }
   const { shape, inlet, bendRadius, diameter, render } = settings
   const geometry = useMemo(
     () => buildPipeGeometry({ shape, inlet, bendRadius, diameter, render }, w, h),
@@ -49,18 +66,24 @@ export function FlexPipeView({ config, width, height, alt, stopped = false }: Fl
       data-pipe-shape={shape.id}
       data-flowing={flowing ? 'true' : 'false'}
     >
-      <PipeBody geometry={geometry} settings={settings} />
+      {(pipePaint.defs || flowPaint.defs) && (
+        <defs>
+          {pipePaint.defs}
+          {flowPaint.defs}
+        </defs>
+      )}
+      <PipeBody geometry={geometry} settings={paintedSettings} />
       {flowing && settings.fluidFill && (
         <path
           d={geometry.body}
           fill="none"
-          stroke={settings.flowColor}
+          stroke={paintedSettings.flowColor}
           strokeOpacity={render === 'flat' ? 0.45 : 0.4}
           strokeWidth={geometry.bore}
           strokeLinejoin="round"
         />
       )}
-      {animated && <PipeFlow geometry={geometry} settings={settings} prefix={prefix} width={w} height={h} />}
+      {animated && <PipeFlow geometry={geometry} settings={paintedSettings} prefix={prefix} width={w} height={h} />}
       {render === '3d' && (
         // Glassy highlight on top of the liquid.
         <path
@@ -72,7 +95,7 @@ export function FlexPipeView({ config, width, height, alt, stopped = false }: Fl
           strokeLinejoin="round"
         />
       )}
-      {settings.flanges && <PipeFlanges geometry={geometry} settings={settings} />}
+      {settings.flanges && <PipeFlanges geometry={geometry} settings={paintedSettings} />}
     </svg>
   )
 }

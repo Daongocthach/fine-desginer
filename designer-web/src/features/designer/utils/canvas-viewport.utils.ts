@@ -65,8 +65,10 @@ export function centerInScrollport(scrollport: HTMLElement, canvas: HTMLElement)
   scrollport.scrollTop += canvasRect.top - viewportRect.top + canvasRect.height / 2 - scrollport.clientHeight / 2
 }
 
+import { paintFallbackColor } from '@/common/utils/color-paint.utils'
+
 /** Grid lines are drawn translucent: a 6-digit hex colour gets an alpha suffix. */
 export function gridLineColor(gridColor: string | undefined) {
-  const c = (gridColor || '#94a3b8').trim()
+  const c = paintFallbackColor(gridColor, '#94a3b8')
   return /^#[0-9a-fA-F]{6}$/.test(c) ? `${c}26` : c
 }

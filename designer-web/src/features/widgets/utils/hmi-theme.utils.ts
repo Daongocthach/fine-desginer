@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { isGradientPaint, paintFallbackColor } from '@/common/utils/color-paint.utils'
 import type { HmiThemeColorToken, ProjectHmiTheme } from '../types'
 
 /**
@@ -17,13 +18,23 @@ export const HMI_THEME_TOKENS = {
   accent: '--hmi-accent',
 } as const
 
+const GRADIENT_SURFACE_TOKENS = new Set<string>(['surface', 'surfaceMuted', 'accent'])
+
 /** CSS variables of `theme`; unknown tokens and non-string values are ignored. */
 export function hmiThemeVars(theme: unknown): Record<string, string> {
   if (!theme || typeof theme !== 'object' || Array.isArray(theme)) return {}
   const vars: Record<string, string> = {}
   for (const [token, variable] of Object.entries(HMI_THEME_TOKENS)) {
     const color = (theme as Record<string, unknown>)[token]
-    if (typeof color === 'string' && color.trim()) vars[variable] = color.trim()
+    if (typeof color === 'string' && color.trim()) {
+      const trimmed = color.trim()
+      if (isGradientPaint(trimmed)) {
+        vars[variable] = paintFallbackColor(trimmed)
+        if (GRADIENT_SURFACE_TOKENS.has(token)) vars[`${variable}-paint`] = trimmed
+      } else {
+        vars[variable] = trimmed
+      }
+    }
   }
   return vars
 }
@@ -49,7 +60,15 @@ export function projectThemeVars(theme: ProjectHmiTheme | null | undefined, mode
   const colors = theme[mode] ?? {}
   for (const [token, variable] of Object.entries(SCREEN_THEME_VARS)) {
     const color = colors[token as HmiThemeColorToken]
-    if (typeof color === 'string' && color.trim()) vars[variable] = color.trim()
+    if (typeof color === 'string' && color.trim()) {
+      const trimmed = color.trim()
+      if (isGradientPaint(trimmed)) {
+        vars[variable] = paintFallbackColor(trimmed)
+        if (GRADIENT_SURFACE_TOKENS.has(token)) vars[`${variable}-paint`] = trimmed
+      } else {
+        vars[variable] = trimmed
+      }
+    }
   }
   if (typeof theme.fontFamily === 'string' && theme.fontFamily.trim())
     vars['--screen-hmi-font'] = theme.fontFamily.trim()

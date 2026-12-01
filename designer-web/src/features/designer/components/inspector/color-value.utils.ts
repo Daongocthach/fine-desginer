@@ -1,10 +1,12 @@
+import { isGradientPaint, paintFallbackColor } from '@/common/utils/color-paint.utils'
+
 /**
  * A colour with opacity is stored as `#RRGGBBAA` (valid CSS); `transparent` is a fully
  * transparent colour. These helpers split and join that value for the colour control.
  */
 
 export function splitColor(value: string): { hex: string; alpha: number } {
-  const raw = value.trim()
+  const raw = isGradientPaint(value) ? paintFallbackColor(value, '#000000') : value.trim()
   if (raw === 'transparent') return { hex: '#FFFFFF', alpha: 0 }
   const short = /^#([0-9a-f]{3})$/i.exec(raw)
   if (short) return { hex: `#${short[1].replace(/./g, (c) => c + c)}`.toUpperCase(), alpha: 1 }

@@ -1,4 +1,5 @@
 import { ServerAlarmList } from '@/features/monitoring/components/ServerAlarmList'
+import { isGradientPaint, paintFallbackColor, paintToCss } from '@/common/utils/color-paint.utils'
 import { useState } from 'react'
 import { Button } from '@/common/components/ui/button'
 import { useTranslation } from 'react-i18next'
@@ -573,18 +574,22 @@ function TableFrameBody({
   // Remote rows are the page itself, so `dimmed` uses indexes within the page.
   const startIndex = !remote && pagingMode === 'pagination' ? (currentPage - 1) * pageSize : 0
 
+  const rawTextColor = hasCustomTextColor ? text(config.textColor) : undefined
+  const rawTitleColor = hasCustomTitleColor ? text(config.titleColor) : undefined
+  const rawDividerColor = hasCustomDivider ? text(config.dividerColor) : undefined
+  const dividerBorderStyle = rawDividerColor ? paintToCss(rawDividerColor, 'border') : undefined
+
   return (
     <div
       className={`flex h-full w-full flex-col overflow-hidden text-hmi-text-secondary ${showTitle ? 'p-3 sm:p-4' : ''}`}
-      style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
+      style={{ color: rawTextColor ? paintFallbackColor(rawTextColor) : undefined }}
     >
       {showTitle && (
-        <div
-          className="mb-2.5 flex shrink-0 items-center gap-2 text-sm font-semibold text-hmi-text "
-          style={{ color: hasCustomTitleColor ? text(config.titleColor) : undefined }}
-        >
-          {alarm && <TriangleAlert size={16} color={text(config.iconColor, 'var(--hmi-warn)')} />}
-          <span className="truncate">{title}</span>
+        <div className="mb-2.5 flex shrink-0 items-center gap-2 text-sm font-semibold text-hmi-text ">
+          {alarm && <TriangleAlert size={16} color={paintFallbackColor(text(config.iconColor, 'var(--hmi-warn)'))} />}
+          <span className="truncate" style={paintToCss(rawTitleColor, 'text')}>
+            {title}
+          </span>
         </div>
       )}
 
@@ -594,7 +599,7 @@ function TableFrameBody({
         className={`table-scroll min-h-0 overflow-x-auto overflow-y-auto ${
           showBorder ? `rounded-lg border ${hasCustomDivider ? '' : 'border-hmi-border-subtle '}` : ''
         }`}
-        style={{ borderColor: showBorder && hasCustomDivider ? text(config.dividerColor) : undefined }}
+        style={showBorder ? dividerBorderStyle : undefined}
       >
         <table className="w-full table-fixed border-collapse text-left">
           <colgroup>
@@ -637,7 +642,7 @@ function TableFrameBody({
                       : `border-t ${hasCustomDivider ? '' : 'border-hmi-border-subtle '}`
                   }
                   style={{
-                    borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
+                    ...(dividerBorderStyle ?? {}),
                     // Striped rows: a light tint on every other row.
                     background:
                       config.striped === true && index % 2 === 1
@@ -691,8 +696,8 @@ function TableFrameBody({
           } ${hasCustomTextColor ? '' : 'text-hmi-text-muted '} ${hasCustomDivider ? '' : 'border-hmi-border-subtle/80 '}`}
           // A custom text color (e.g. light text on a dark screen) applies to the pager too.
           style={{
-            color: hasCustomTextColor ? text(config.textColor) : undefined,
-            borderColor: hasCustomDivider ? text(config.dividerColor) : undefined,
+            color: rawTextColor ? paintFallbackColor(rawTextColor) : undefined,
+            ...(dividerBorderStyle ?? {}),
           }}
         >
           <span className="truncate">
@@ -789,7 +794,7 @@ function TableCell({
         background: style.background,
         borderLeft:
           layout.gridLines === 'all' && !first
-            ? `1px solid ${typeof config.dividerColor === 'string' ? config.dividerColor : 'color-mix(in srgb, var(--hmi-neutral) 35%, transparent)'}`
+            ? `1px solid ${typeof config.dividerColor === 'string' ? (isGradientPaint(config.dividerColor) ? paintFallbackColor(config.dividerColor) : config.dividerColor) : 'color-mix(in srgb, var(--hmi-neutral) 35%, transparent)'}`
             : undefined,
       }}
     >

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { isGradientPaint, paintFallbackColor, paintToCss } from '@/common/utils/color-paint.utils'
 import { SWITCH_SIZES } from '../../constants/control-widgets.constants'
 import type { WidgetComponentProps } from '../../types'
 import { disabledClass, pressHandlers, withRuntimeControl } from '../../utils/control-widgets.utils'
@@ -24,6 +25,8 @@ export function SwitchWidget({ widget, value, onValueChange, writePending }: Wid
       }
     : {}
 
+  const customTextColor = hasCustomTextColor ? text(config.textColor) : undefined
+  const isGradText = isGradientPaint(customTextColor)
   return (
     <div
       className={withRuntimeControl(
@@ -31,10 +34,12 @@ export function SwitchWidget({ widget, value, onValueChange, writePending }: Wid
         Boolean(onValueChange),
         writePending,
       )}
-      style={{ color: hasCustomTextColor ? text(config.textColor) : undefined }}
+      style={{ color: isGradText ? paintFallbackColor(customTextColor) : customTextColor }}
       {...interactive}
     >
-      <span>{text(config.label, t('designer.palette.items.SWITCH'))}</span>
+      <span style={isGradText ? paintToCss(customTextColor, 'text') : undefined}>
+        {text(config.label, t('designer.palette.items.SWITCH'))}
+      </span>
       <span
         className="relative shrink-0 rounded-full transition-colors"
         style={{
@@ -56,7 +61,11 @@ export function SwitchWidget({ widget, value, onValueChange, writePending }: Wid
           }}
         />
       </span>
-      {stateLabel ? <span className="text-xs font-medium">{stateLabel}</span> : null}
+      {stateLabel ? (
+        <span className="text-xs font-medium" style={isGradText ? paintToCss(customTextColor, 'text') : undefined}>
+          {stateLabel}
+        </span>
+      ) : null}
     </div>
   )
 }

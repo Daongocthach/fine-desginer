@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { useSvgPaint } from '@/common/utils/color-paint.utils'
 import type { MotorPumpProps } from '../../types/scada-components.types'
 import { cn } from '@/utils/cn'
 
@@ -26,6 +27,7 @@ export function MotorPump({
   const resolvedBodyColor =
     bodyColor ||
     (status === 'running' ? '#16a34a' : status === 'stopped' ? '#64748b' : status === 'fault' ? '#ef4444' : '#94a3b8')
+  const bodyPaint = useSvgPaint(resolvedBodyColor, `${uid}-body`)
 
   const isRunning = status === 'running'
   const isFault = status === 'fault'
@@ -134,6 +136,7 @@ export function MotorPump({
           <clipPath id={`${uid}-fanClip`}>
             <circle cx="316" cy="106" r="24" />
           </clipPath>
+          {bodyPaint.defs}
         </defs>
 
         <style>
@@ -328,7 +331,7 @@ export function MotorPump({
             width="114"
             height="82"
             rx="5"
-            fill={resolvedBodyColor}
+            fill={bodyPaint.paint}
             stroke="#1e293b"
             strokeWidth="1.5"
           />
@@ -343,7 +346,7 @@ export function MotorPump({
                 {/* Fin shadow underneath */}
                 <rect x="187" y={finY + 2} width="112" height="2.5" fill="#000000" fillOpacity="0.4" />
                 {/* Fin body */}
-                <rect x="187" y={finY} width="112" height="3" rx="0.5" fill={resolvedBodyColor} />
+                <rect x="187" y={finY} width="112" height="3" rx="0.5" fill={bodyPaint.paint} />
                 {/* Fin top ridge highlight */}
                 <rect x="187" y={finY} width="112" height="1" fill="#ffffff" fillOpacity="0.45" />
               </g>
@@ -356,7 +359,7 @@ export function MotorPump({
           {/* Motor Terminal Box (Hộp đấu dây điện phía trên) */}
           <g id="terminal-box">
             {/* Box base */}
-            <path d="M214 42 L266 42 L270 66 L210 66 Z" fill={resolvedBodyColor} stroke="#1e293b" strokeWidth="1.5" />
+            <path d="M214 42 L266 42 L270 66 L210 66 Z" fill={bodyPaint.paint} stroke="#1e293b" strokeWidth="1.5" />
             {/* Box shading overlay */}
             <path d="M214 42 L266 42 L270 66 L210 66 Z" fill={`url(#${uid}-terminalGrad)`} />
             {/* Terminal box cover lid */}

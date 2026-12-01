@@ -1,6 +1,7 @@
 import { HMI_COLORS } from '../constants/hmi-colors.constants'
-import { useState, useMemo } from 'react'
+import { useId, useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { paintFallbackColor, resolveSvgPaint, useSvgPaint } from '@/common/utils/color-paint.utils'
 import type { WidgetComponentProps } from '../types'
 import { widgetText as text, formatDisplayValue } from '../utils/widget-values.utils'
 import { ChartNoData } from './SampleData'
@@ -154,7 +155,30 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
   const zeroX = getX(0)
 
   // Legacy single series line fallback
+  const svgUid = `bar${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const singleSeriesColor = seriesConfig[0]?.color || text(config.color, HMI_COLORS.accent)
+  const singleSeriesPaint = useSvgPaint(singleSeriesColor, `${svgUid}-line`, {
+    gradientUnits: 'userSpaceOnUse',
+    width: 100,
+    height: 40,
+  })
+  const gridPaint = useSvgPaint(gridColor, `${svgUid}-grid`, {
+    gradientUnits: 'userSpaceOnUse',
+    width: 100,
+    height: 40,
+  })
+  const seriesPaints = useMemo(
+    () =>
+      Object.fromEntries(
+        allSeries.map((s, idx) => [s.id, resolveSvgPaint(s.color, `${svgUid}-s${idx}`)]),
+      ),
+    [allSeries, svgUid],
+  )
+  const svgDefs = [
+    singleSeriesPaint.defs,
+    gridPaint.defs,
+    ...Object.values(seriesPaints).map((entry) => entry.defs),
+  ].filter(Boolean)
   const legacyPolylinePoints = useMemo(() => {
     if (!isLegacyLine) return ''
     const sId = seriesConfig[0]?.id || 'series_1'
@@ -176,7 +200,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
     <div
       className="relative flex h-full w-full flex-col text-hmi-text select-none"
       style={{
-        color: hasCustomTextColor ? text(config.textColor) : undefined,
+        color: hasCustomTextColor ? paintFallbackColor(text(config.textColor)) : undefined,
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
       }}
     >
@@ -206,6 +230,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
             role="img"
             aria-label={sample ? t('widgets.sampleChart') : t('designer.palette.items.CHART')}
           >
+            {svgDefs.length > 0 && <defs>{svgDefs}</defs>}
             {showGrid &&
               [10, 20, 30].map((y) => (
                 <line
@@ -214,7 +239,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
                   x2="100"
                   y1={y}
                   y2={y}
-                  stroke={gridColor}
+                  stroke={gridPaint.paint}
                   strokeWidth="1"
                   vectorEffect="non-scaling-stroke"
                   className={gridColor === 'currentColor' ? 'text-hmi-border-subtle' : ''}
@@ -252,7 +277,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
               <polyline
                 points={legacyPolylinePoints}
                 fill="none"
-                stroke={singleSeriesColor}
+                stroke={singleSeriesPaint.paint}
                 strokeWidth="2"
                 vectorEffect="non-scaling-stroke"
               />
@@ -301,7 +326,7 @@ export function BarChartWidget({ widget, value, values, runtime }: WidgetCompone
                         y={y}
                         width={Math.max(0.5, valWidth)}
                         height={Math.max(1, barThickness - 0.5)}
-                        fill={s.color}
+                        fill={seriesPaints[s.id]?.paint ?? s.color}
                         rx="0.5"
                       >
                         <title>{`${labels[s.id]}: ${formatDisplayValue(val)} ${unit}`}</title>

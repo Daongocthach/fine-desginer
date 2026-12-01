@@ -1,20 +1,21 @@
 import * as React from 'react'
-import { Palette, Pipette } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { cn } from '@/utils/cn'
-import { Button } from './button'
 import {
-  CHECKERBOARD_STYLE,
-  DEFAULT_COLOR_PRESETS,
-  OPACITY_PRESETS,
-  formatColor,
-  parseColor,
-} from './color-input.utils'
+  defaultGradientPaint,
+  formatGradientPaint,
+  gradientSummaryLabel,
+  parseGradientPaint,
+  paintFallbackColor,
+  type GradientPaint,
+} from '@/common/utils/color-paint.utils'
+import { cn } from '@/utils/cn'
+import { CHECKERBOARD_STYLE, formatColor, parseColor } from './color-input.utils'
 import { FormField } from './form-field'
 import { hasFieldChrome, joinIds, useFieldIds } from './form-field.utils'
+import { GradientPaintPanel, PaintModeTabs, type PaintMode } from './gradient-paint-panel'
 import { Input, type InputProps } from './input'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
+import { SolidColorPanel } from './solid-color-panel'
 
 export interface ColorInputProps extends Omit<InputProps, 'type' | 'value' | 'onChange' | 'startIcon'> {
   value: string
@@ -27,9 +28,11 @@ export interface ColorInputProps extends Omit<InputProps, 'type' | 'value' | 'on
   swatchClassName?: string
   /** Hiển thị ô nhập phần trăm độ mờ (opacity) trực tiếp trên hàng. Mặc định là true. */
   showOpacity?: boolean
+  /** Cho phép chọn màu gradient (Linear / Radial). Mặc định là true. */
+  allowGradient?: boolean
 }
 
-/** Ô chọn màu & độ mờ: swatch với checkerboard + popover chỉnh độ mờ & màu + ô nhập mã màu & % độ mờ. */
+/** Ô chọn màu & độ mờ (hỗ trợ màu đặc và gradient Linear/Radial). */
 const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
   (
     {
@@ -39,6 +42,7 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
       pickerAriaLabel,
       swatchClassName,
       showOpacity = true,
+      allowGradient = true,
       id,
       required,
       disabled,
@@ -60,11 +64,19 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
     const { controlId, hintId, errorId } = useFieldIds(id, { hint, error })
     const [popoverOpen, setPopoverOpen] = React.useState(false)
 
+    const parsedGradient = React.useMemo(() => parseGradientPaint(value), [value])
+    const isGradient = parsedGradient !== null
+    const mode: PaintMode = parsedGradient ? parsedGradient.type : 'solid'
+
     const parsed = React.useMemo(() => parseColor(value, fallbackColor), [value, fallbackColor])
     const currentColorDisplay = React.useMemo(() => formatColor(parsed.hex, parsed.alpha), [parsed.hex, parsed.alpha])
 
-    const [alphaInputText, setAlphaInputText] = React.useState<string>(() => String(parsed.alpha))
+    // Remember recent values per mode while the user toggles tabs inside the popover.
+    const lastSolidRef = React.useRef<string>(isGradient ? paintFallbackColor(value, fallbackColor) : value || fallbackColor)
+    const lastLinearRef = React.useRef<GradientPaint | null>(parsedGradient?.type === 'linear' ? parsedGradient : null)
+    const lastRadialRef = React.useRef<GradientPaint | null>(parsedGradient?.type === 'radial' ? parsedGradient : null)
 
+    const [alphaInputText, setAlphaInputText] = React.useState<string>(() => String(parsed.alpha))
     React.useEffect(() => {
       setAlphaInputText(String(parsed.alpha))
     }, [parsed.alpha])
@@ -72,48 +84,77 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
     const handleAlphaChange = React.useCallback(
       (nextAlpha: number) => {
         const clamped = Math.max(0, Math.min(100, Math.round(nextAlpha)))
-        onValueChange(formatColor(parsed.hex, clamped))
+        const next = formatColor(parsed.hex, clamped)
+        lastSolidRef.current = next
+        onValueChange(next)
       },
       [parsed.hex, onValueChange],
     )
 
     const handleColorChange = React.useCallback(
       (newHex: string) => {
-        if (newHex === 'transparent') {
-          onValueChange('#00000000')
-          return
-        }
-        const targetAlpha = parsed.alpha === 0 ? 100 : parsed.alpha
-        onValueChange(formatColor(newHex, targetAlpha))
+        const next =
+          newHex === 'transparent'
+            ? '#00000000'
+            : formatColor(newHex, parsed.alpha === 0 ? 100 : parsed.alpha)
+        lastSolidRef.current = next
+        onValueChange(next)
       },
       [parsed.alpha, onValueChange],
     )
 
-    const handleNativePickerChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-      handleColorChange(event.target.value)
-    }
+    const handleGradientChange = React.useCallback(
+      (next: GradientPaint) => {
+        if (next.type === 'linear') lastLinearRef.current = next
+        else lastRadialRef.current = next
+        onValueChange(formatGradientPaint(next))
+      },
+      [onValueChange],
+    )
 
-    const hasEyeDropper = typeof window !== 'undefined' && 'EyeDropper' in window
-
-    const handleEyeDropper = async () => {
-      if (!hasEyeDropper) return
-      try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const eyeDropper = new (window as any).EyeDropper()
-        const result = await eyeDropper.open()
-        if (result?.sRGBHex) {
-          handleColorChange(result.sRGBHex)
+    const handleModeChange = React.useCallback(
+      (nextMode: PaintMode) => {
+        if (nextMode === mode) return
+        if (parsedGradient) {
+          if (parsedGradient.type === 'linear') lastLinearRef.current = parsedGradient
+          else lastRadialRef.current = parsedGradient
+        } else if (value) {
+          lastSolidRef.current = value
         }
-      } catch {
-        // Người dùng hủy hút màu màn hình
-      }
-    }
+
+        if (nextMode === 'solid') {
+          const solid = parsedGradient
+            ? paintFallbackColor(value, lastSolidRef.current || fallbackColor)
+            : lastSolidRef.current || fallbackColor
+          onValueChange(solid)
+          return
+        }
+
+        const cached = nextMode === 'linear' ? lastLinearRef.current : lastRadialRef.current
+        const seeded =
+          cached ??
+          (parsedGradient
+            ? nextMode === 'linear'
+              ? { type: 'linear', angle: 180, stops: parsedGradient.stops }
+              : { type: 'radial', shape: 'circle', centerX: 50, centerY: 50, stops: parsedGradient.stops }
+            : defaultGradientPaint(nextMode, currentColorDisplay))
+        handleGradientChange(seeded)
+      },
+      [mode, parsedGradient, value, fallbackColor, currentColorDisplay, onValueChange, handleGradientChange],
+    )
 
     const triggerLabel =
       pickerAriaLabel ??
       (typeof label === 'string'
         ? `${label} - ${t('common.colorPicker.triggerAria', { defaultValue: 'Bảng màu' })}`
         : t('common.colorPicker.triggerAria', { defaultValue: 'Bảng màu' }))
+
+    const displayText = isGradient
+      ? gradientSummaryLabel(value, {
+          linear: t('common.colorPicker.linear', { defaultValue: 'Linear' }),
+          radial: t('common.colorPicker.radial', { defaultValue: 'Radial' }),
+        })
+      : value
 
     const row = (
       <div className={cn('flex min-w-0 items-center gap-1.5', !withChrome && containerClassName)}>
@@ -129,167 +170,57 @@ const ColorInput = React.forwardRef<HTMLInputElement, ColorInputProps>(
               )}
               style={CHECKERBOARD_STYLE}
             >
-              <span className="absolute inset-0 block" style={{ backgroundColor: currentColorDisplay }} />
-              {parsed.alpha === 0 && (
+              <span
+                className="absolute inset-0 block"
+                style={isGradient ? { background: value } : { backgroundColor: currentColorDisplay }}
+              />
+              {!isGradient && parsed.alpha === 0 && (
                 <span className="absolute inset-0 flex items-center justify-center text-2xs font-bold leading-none text-destructive">
                   /
                 </span>
               )}
             </button>
           </PopoverTrigger>
-          <PopoverContent className="w-64 space-y-3 p-3 text-xs" align="start">
-            {/* Header: xem trước màu hiện tại và mã hex */}
-            <div className="flex items-center gap-2">
-              <div
-                className="relative h-8 w-9 shrink-0 overflow-hidden rounded-lg border border-input shadow-xs"
-                style={CHECKERBOARD_STYLE}
-              >
-                <span className="absolute inset-0 block" style={{ backgroundColor: currentColorDisplay }} />
-                {parsed.alpha === 0 && (
-                  <span className="absolute inset-0 flex items-center justify-center text-3xs font-bold leading-none text-destructive">
-                    /
-                  </span>
-                )}
-              </div>
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-mono text-xs font-semibold text-foreground">
-                  {currentColorDisplay.toUpperCase()}
-                </span>
-                <span className="text-3xs text-muted-foreground">
-                  {parsed.alpha}% {t('common.colorPicker.opacity', { defaultValue: 'Độ mờ' }).toLowerCase()}
-                </span>
-              </div>
-            </div>
-
-            {/* Điều khiển độ mờ (Opacity Slider & Presets) */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-medium text-foreground">
-                <span>{t('common.colorPicker.opacity', { defaultValue: 'Độ mờ' })}</span>
-                <span className="font-mono text-xs text-muted-foreground">{parsed.alpha}%</span>
-              </div>
-              <div
-                className="relative h-5 w-full overflow-hidden rounded-md border border-input shadow-xs"
-                style={CHECKERBOARD_STYLE}
-              >
-                <div
-                  className="absolute inset-0"
-                  style={{
-                    background: `linear-gradient(to right, transparent, ${parsed.hex})`,
-                  }}
-                />
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={1}
-                  value={parsed.alpha}
-                  onChange={(e) => handleAlphaChange(Number(e.target.value))}
-                  aria-label={t('common.colorPicker.opacity', { defaultValue: 'Độ mờ' })}
-                  className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
-                />
-                <div
-                  className="pointer-events-none absolute top-1/2 h-5 w-2 -translate-x-1/2 -translate-y-1/2 rounded-xs border border-background/80 bg-foreground/90 shadow-xs"
-                  style={{ left: `${parsed.alpha}%` }}
-                />
-              </div>
-              <div className="grid grid-cols-5 gap-1 pt-1">
-                {OPACITY_PRESETS.map((presetAlpha) => (
-                  <button
-                    key={presetAlpha}
-                    type="button"
-                    onClick={() => handleAlphaChange(presetAlpha)}
-                    className={cn(
-                      'h-6 rounded-md border text-3xs font-medium transition-colors',
-                      parsed.alpha === presetAlpha
-                        ? 'border-primary bg-primary text-primary-foreground font-semibold'
-                        : 'border-input bg-field text-muted-foreground hover:bg-field-hover hover:text-foreground',
-                    )}
-                  >
-                    {presetAlpha}%
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Màu mẫu (Presets) */}
-            <div className="space-y-1.5 border-t border-border/60 pt-2">
-              <div className="text-2xs font-medium text-muted-foreground">
-                {t('common.colorPicker.presets', { defaultValue: 'Màu mẫu' })}
-              </div>
-              <div className="grid grid-cols-7 gap-1">
-                {DEFAULT_COLOR_PRESETS.map((preset) => (
-                  <SimpleTooltip key={preset.value} content={preset.label}>
-                    <button
-                      type="button"
-                      aria-label={preset.label}
-                      onClick={() => handleColorChange(preset.value)}
-                      className={cn(
-                        'relative h-6 w-6 cursor-pointer rounded-md border border-input shadow-xs transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                        preset.value === 'transparent' && 'overflow-hidden',
-                      )}
-                      style={preset.value === 'transparent' ? CHECKERBOARD_STYLE : { backgroundColor: preset.value }}
-                    >
-                      {preset.value === 'transparent' && (
-                        <span className="absolute inset-0 flex items-center justify-center text-3xs font-bold leading-none text-destructive">
-                          /
-                        </span>
-                      )}
-                    </button>
-                  </SimpleTooltip>
-                ))}
-              </div>
-            </div>
-
-            {/* Bộ chọn màu hệ thống & Hút màu */}
-            <div className="flex items-center gap-1.5 border-t border-border/60 pt-2">
-              <SimpleTooltip content={t('common.colorPicker.systemPicker', { defaultValue: 'Chọn từ hệ thống' })}>
-                <label className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-input bg-field px-2 py-1.5 text-xs font-medium text-foreground shadow-xs transition-colors hover:bg-field-hover">
-                  <Palette size={13} className="text-muted-foreground" />
-                  <span className="truncate text-2xs">
-                    {t('common.colorPicker.systemPicker', { defaultValue: 'Màu hệ thống' })}
-                  </span>
-                  <input
-                    type="color"
-                    value={parsed.hex}
-                    onChange={handleNativePickerChange}
-                    className="sr-only"
-                    tabIndex={-1}
-                  />
-                </label>
-              </SimpleTooltip>
-              {hasEyeDropper && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="h-7 w-7 shrink-0 border-input bg-field hover:bg-field-hover"
-                  title={t('common.colorPicker.eyedropper', { defaultValue: 'Hút màu màn hình' })}
-                  onClick={handleEyeDropper}
-                >
-                  <Pipette size={13} />
-                </Button>
-              )}
-            </div>
+          <PopoverContent className="w-68 space-y-3 p-3 text-xs" align="start">
+            {allowGradient && <PaintModeTabs mode={mode} onModeChange={handleModeChange} disabled={disabled} />}
+            {parsedGradient ? (
+              <GradientPaintPanel gradient={parsedGradient} onChange={handleGradientChange} disabled={disabled} />
+            ) : (
+              <SolidColorPanel
+                value={value}
+                fallbackColor={fallbackColor}
+                onAlphaChange={handleAlphaChange}
+                onColorChange={handleColorChange}
+                disabled={disabled}
+              />
+            )}
           </PopoverContent>
         </Popover>
 
-        {/* Ô nhập mã màu */}
+        {/* Ô nhập mã màu (hoặc nhãn gọn read-only khi là gradient) */}
         <Input
           ref={ref}
           id={withChrome ? controlId : id}
-          value={value}
-          onChange={(event) => onValueChange(event.target.value)}
+          value={displayText}
+          readOnly={isGradient}
+          onClick={isGradient && !disabled ? () => setPopoverOpen(true) : undefined}
+          onChange={(event) => {
+            if (!isGradient) {
+              lastSolidRef.current = event.target.value
+              onValueChange(event.target.value)
+            }
+          }}
           disabled={disabled}
           required={required}
           aria-invalid={errorId ? true : ariaInvalid}
           aria-describedby={joinIds(ariaDescribedBy, hintId, errorId)}
           placeholder="#000000"
-          className={cn('h-8 flex-1 min-w-0 font-mono text-xs', className)}
+          className={cn('h-8 flex-1 min-w-0 font-mono text-xs', isGradient && 'cursor-pointer', className)}
           {...props}
         />
 
-        {/* Ô chỉnh nhanh độ mờ (%) trên hàng */}
-        {showOpacity && (
+        {/* Ô chỉnh nhanh độ mờ (%) trên hàng — chỉ hiển thị với màu đặc */}
+        {showOpacity && !isGradient && (
           <div className="relative flex h-8 w-14 shrink-0 items-center">
             <input
               type="number"

@@ -126,6 +126,7 @@ export function PropertyPanel({
                 <FigmaColorPill
                   ariaLabel={t('designer.properties.gridColor')}
                   color={gridColor}
+                  allowGradient={false}
                   onChangeColor={(value) => handleField('gridColor', value)}
                   className="min-w-0 flex-1"
                 />

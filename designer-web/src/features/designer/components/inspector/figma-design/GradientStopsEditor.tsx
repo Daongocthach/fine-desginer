@@ -45,6 +45,7 @@ export function GradientStopsEditor({
           <FigmaColorPill
             ariaLabel={t('designer.inspector.frameStyle.color')}
             color={stop.color}
+            allowGradient={false}
             className="min-w-0 flex-1"
             onChangeColor={(color) => onChange(replaceAt(stops, index, { ...stop, color }))}
           />

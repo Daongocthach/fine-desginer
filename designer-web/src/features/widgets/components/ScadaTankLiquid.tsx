@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react'
+import { paintFallbackColor, useSvgPaint } from '@/common/utils/color-paint.utils'
 import type { ScadaTankBody } from '../constants/scada-tank-body.constants'
 import { SCADA_TREND_HOLD_MS } from '../constants/scada-tank-body.constants'
 import {
@@ -50,6 +51,15 @@ function useTrend(value: number | undefined, enabled: boolean): Trend {
 export function ScadaTankLiquid({ body, config, viewWidth, viewHeight, fill, locale }: ScadaTankLiquidProps) {
   const prefix = `tl${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const settings = readTankLiquid(config)
+  const liquidPaint = useSvgPaint(settings.color, `${prefix}-liq`)
+  const highPaint = useSvgPaint(settings.highColor, `${prefix}-hi`)
+  const lowPaint = useSvgPaint(settings.lowColor, `${prefix}-lo`)
+  const paintedSettings: TankLiquidSettings = {
+    ...settings,
+    color: liquidPaint.paint,
+    highColor: highPaint.paint,
+    lowColor: lowPaint.paint,
+  }
   const geometry = useMemo(() => tankBodyGeometry(body, viewWidth, viewHeight), [body, viewWidth, viewHeight])
   const trend = useTrend(settings.value, settings.trend)
   const { top, bottom, left, right } = geometry
@@ -85,6 +95,9 @@ export function ScadaTankLiquid({ body, config, viewWidth, viewHeight, fill, loc
           <stop offset="0.25" stopColor="#ffffff" stopOpacity={0} />
           <stop offset="1" stopColor="#000000" stopOpacity={0.38} />
         </linearGradient>
+        {liquidPaint.defs}
+        {highPaint.defs}
+        {lowPaint.defs}
       </defs>
       {body.cover && <path d={geometry.path} fill={body.cover} />}
       <g clipPath={`url(#${prefix}-body)`}>
@@ -96,7 +109,7 @@ export function ScadaTankLiquid({ body, config, viewWidth, viewHeight, fill, loc
           }}
         >
           <Liquid
-            settings={settings}
+            settings={paintedSettings}
             left={left}
             width={bodyWidth}
             depth={bodyHeight + amplitude * 2}
@@ -114,7 +127,7 @@ export function ScadaTankLiquid({ body, config, viewWidth, viewHeight, fill, loc
             fillOpacity={0.14}
           />
         )}
-        <Thresholds settings={settings} left={left} right={right} levelY={levelY} unit={unit} />
+        <Thresholds settings={paintedSettings} left={left} right={right} levelY={levelY} unit={unit} />
         {settings.scale && (
           <Scale
             settings={settings}
@@ -143,7 +156,14 @@ export function ScadaTankLiquid({ body, config, viewWidth, viewHeight, fill, loc
           x={(left + right) / 2}
           y={(body.readout.y / 100) * viewHeight}
           width={(body.readout.width / 100) * viewWidth}
-          settings={settings}
+          settings={paintedSettings}
+          glowColor={paintFallbackColor(
+            settings.status === 'high'
+              ? settings.highColor
+              : settings.status === 'low'
+                ? settings.lowColor
+                : '#38bdf8',
+          )}
         />
       ) : (
         <LevelBadge
@@ -153,7 +173,7 @@ export function ScadaTankLiquid({ body, config, viewWidth, viewHeight, fill, loc
           y={top + bodyHeight * 0.14}
           unit={unit}
           status={settings.status}
-          settings={settings}
+          settings={paintedSettings}
         />
       )}
     </svg>
@@ -399,6 +419,7 @@ function DigitalReadout({
   y,
   width,
   settings,
+  glowColor,
 }: {
   text: string
   title: string
@@ -407,6 +428,7 @@ function DigitalReadout({
   y: number
   width: number
   settings: TankLiquidSettings
+  glowColor: string
 }) {
   if (!text && !trend && !title) return null
   const height = width * 0.36
@@ -459,7 +481,7 @@ function DigitalReadout({
             fillOpacity={0.92}
             stroke={accent}
             strokeWidth={Math.max(0.8, height * 0.05)}
-            style={{ filter: `drop-shadow(0 0 ${Math.max(1, height * 0.12)}px ${accent})` }}
+            style={{ filter: `drop-shadow(0 0 ${Math.max(1, height * 0.12)}px ${glowColor})` }}
           />
           <text
             x={x}
@@ -485,7 +507,8 @@ function DigitalReadout({
 
 /** True for a dark hex color (by perceived luminance). */
 function isDark(color: string | undefined): boolean {
-  const match = color?.match(/^#([0-9a-f]{6})$/i)
+  const solid = color ? paintFallbackColor(color, '') : ''
+  const match = solid.match(/^#([0-9a-f]{6})$/i)
   if (!match) return false
   const value = parseInt(match[1], 16)
   const luminance = 0.299 * ((value >> 16) & 255) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255)

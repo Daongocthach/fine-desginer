@@ -11,7 +11,14 @@ export function FillLayerFields({ layer, onChange }: { layer: FillLayer; onChang
   const f = (key: string) => t(`designer.inspector.frameStyle.${key}`)
   switch (layer.type) {
     case 'solid':
-      return <ColorControl label={f('color')} value={layer.color} onChange={(color) => onChange({ ...layer, color })} />
+      return (
+        <ColorControl
+          label={f('color')}
+          value={layer.color}
+          allowGradient={false}
+          onChange={(color) => onChange({ ...layer, color })}
+        />
+      )
     case 'linear':
       return (
         <>
@@ -90,7 +97,12 @@ export function FillLayerFields({ layer, onChange }: { layer: FillLayer; onChang
             }))}
             onChange={(pattern) => onChange({ ...layer, pattern })}
           />
-          <ColorControl label={f('color')} value={layer.color} onChange={(color) => onChange({ ...layer, color })} />
+          <ColorControl
+            label={f('color')}
+            value={layer.color}
+            allowGradient={false}
+            onChange={(color) => onChange({ ...layer, color })}
+          />
           <NumberControl
             label={f('spacing')}
             value={layer.spacing ?? 8}

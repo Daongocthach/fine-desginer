@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronDown } from 'lucide-react'
 import { DynamicIcon, iconNames, type IconName } from 'lucide-react/dynamic'
 import { Button } from '@/common/components/ui/button'
+import { isGradientPaint, paintFallbackColor, paintToCss, useSvgPaint } from '@/common/utils/color-paint.utils'
 import { cn } from '@/utils/cn'
 import { useNavigationSelection } from '../hooks/useNavigationSelection'
 import {
@@ -28,6 +29,8 @@ interface MenuContext {
 }
 
 function Marker({ text, lit, config }: { text: string; lit: boolean; config: NavMenuConfig }) {
+  const markerColor = lit ? config.activeMarkerColor : config.markerColor
+  const isGradText = isGradientPaint(markerColor)
   return (
     <span
       aria-hidden="true"
@@ -39,10 +42,10 @@ function Marker({ text, lit, config }: { text: string; lit: boolean; config: Nav
         fontSize: config.markerFontSize,
         fontWeight: 800,
         background: lit ? (config.activeMarkerBackground ?? config.activeIndicatorColor) : config.markerBackground,
-        color: lit ? config.activeMarkerColor : config.markerColor,
+        color: isGradText ? undefined : markerColor,
       }}
     >
-      {text}
+      {isGradText ? <span style={paintToCss(markerColor, 'text')}>{text}</span> : text}
     </span>
   )
 }
@@ -53,14 +56,16 @@ function ItemRow({ item, open, ctx }: { item: NavMenuItem; open: boolean; ctx: M
   const lit = state === 'current' || (state === 'parent' && config.highlightParents)
   const clickable = ctx.interactive && !item.disabled
   const color = lit ? config.activeTextColor : config.textColor
+  const isGradText = isGradientPaint(color)
   const iconColor = lit ? (config.activeIconColor ?? config.activeTextColor) : (config.iconColor ?? config.textColor)
+  const iconPaint = useSvgPaint(iconColor, `nav-icon-${item.id}`)
   const style: CSSProperties = {
     height: config.itemHeight,
     borderRadius: config.radius,
     paddingLeft: config.paddingX,
     paddingRight: config.paddingX,
     gap: config.iconGap,
-    color,
+    color: isGradText ? paintFallbackColor(color) : color,
     fontSize: config.fontSize,
     fontWeight: config.fontWeight,
     fontFamily: config.fontFamily,
@@ -86,7 +91,7 @@ function ItemRow({ item, open, ctx }: { item: NavMenuItem; open: boolean; ctx: M
         'relative flex h-auto w-full shrink-0 items-center justify-start p-0 text-left leading-tight shadow-none transition-colors active:scale-100',
         clickable ? 'cursor-pointer' : 'cursor-default',
         !lit && clickable
-          ? 'hover:bg-(--nav-menu-hover) active:bg-(--nav-menu-hover)'
+          ? 'hover:[background:var(--nav-menu-hover)] active:[background:var(--nav-menu-hover)]'
           : 'hover:bg-transparent active:bg-transparent',
       )}
       style={style}
@@ -102,10 +107,25 @@ function ItemRow({ item, open, ctx }: { item: NavMenuItem; open: boolean; ctx: M
         <Marker text={item.marker} lit={lit} config={config} />
       ) : (
         icon && (
-          <DynamicIcon name={icon} size={config.iconSize} color={iconColor} aria-hidden="true" className="shrink-0" />
+          <>
+            {iconPaint.defs && (
+              <svg aria-hidden="true" width={0} height={0} className="pointer-events-none absolute">
+                <defs>{iconPaint.defs}</defs>
+              </svg>
+            )}
+            <DynamicIcon
+              name={icon}
+              size={config.iconSize}
+              color={iconPaint.paint}
+              aria-hidden="true"
+              className="shrink-0"
+            />
+          </>
         )
       )}
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      <span className="min-w-0 flex-1 truncate" style={isGradText ? paintToCss(color, 'text') : undefined}>
+        {item.label}
+      </span>
       {item.tag && (
         <span className="shrink-0 tracking-wide" style={{ fontSize: config.tagFontSize }}>
           {item.tag}

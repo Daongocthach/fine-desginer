@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
+import { isGradientPaint, paintToCss } from '@/common/utils/color-paint.utils'
 import type { WidgetComponentProps } from '../../types'
 import { disabledClass, withRuntimeControl } from '../../utils/control-widgets.utils'
 import { isActiveState, widgetText as text } from '../../utils/widget-values.utils'
@@ -22,6 +23,19 @@ export function ToggleButtonWidget({ widget, value, onValueChange, writePending 
       }
     : {}
 
+  const customBg = hasCustomBg ? text(active ? config.activeBackground : config.background) : undefined
+  const customTextColor = hasCustomTextColor ? text(active ? config.activeTextColor : config.textColor) : undefined
+  const isGradText = isGradientPaint(customTextColor)
+  const customBorder = hasCustomBorder ? text(config.borderColor) : undefined
+  const borderStyle =
+    customBorder && isGradientPaint(customBorder)
+      ? paintToCss(customBorder, 'border', {
+          radius: 8,
+          innerBackground: customBg ?? (active ? 'var(--hmi-ok)' : 'var(--hmi-surface)'),
+        })
+      : { borderColor: customBorder }
+  const buttonText = active ? text(config.textOn, t('widgets.states.on')) : text(config.textOff, t('widgets.states.off'))
+
   return (
     <Button
       type="button"
@@ -37,12 +51,12 @@ export function ToggleButtonWidget({ widget, value, onValueChange, writePending 
         writePending,
       )}
       style={{
-        background: hasCustomBg ? text(active ? config.activeBackground : config.background) : undefined,
-        color: hasCustomTextColor ? text(active ? config.activeTextColor : config.textColor) : undefined,
-        borderColor: hasCustomBorder ? text(config.borderColor) : undefined,
+        background: customBg,
+        color: isGradText ? undefined : customTextColor,
+        ...borderStyle,
       }}
     >
-      {active ? text(config.textOn, t('widgets.states.on')) : text(config.textOff, t('widgets.states.off'))}
+      {isGradText ? <span style={paintToCss(customTextColor, 'text')}>{buttonText}</span> : buttonText}
     </Button>
   )
 }

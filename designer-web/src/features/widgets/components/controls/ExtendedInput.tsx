@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Search, X } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { paintFallbackColor } from '@/common/utils/color-paint.utils'
 import { useWidgetLocalValue } from '@/features/project-code/script-host/screen-local-values'
 import { cn } from '@/utils/cn'
 import { RUNTIME_FOCUS_CLASS, RUNTIME_HIT_TARGET_CLASS } from '../../constants/runtime-controls.constants'
@@ -166,7 +167,7 @@ export function ExtendedInput({
         <Search
           aria-hidden
           className="pointer-events-none absolute left-2.5 size-4 text-hmi-text-muted"
-          style={{ color: typeof config.textColor === 'string' ? config.textColor : undefined }}
+          style={{ color: typeof config.textColor === 'string' ? paintFallbackColor(config.textColor) : undefined }}
         />
         <input
           {...common}

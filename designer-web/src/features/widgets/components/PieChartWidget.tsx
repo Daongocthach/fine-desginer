@@ -1,5 +1,6 @@
-import { useState, useMemo } from 'react'
+import { useId, useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { resolveSvgPaint } from '@/common/utils/color-paint.utils'
 import type { WidgetComponentProps } from '../types'
 import { ChartNoData } from './SampleData'
 import { useWidgetSampleMode } from '../hooks/useWidgetSampleMode'
@@ -122,7 +123,15 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
     return { slices: calculatedSlices, total: sum, hasNegative: neg, isAllZero: allZero }
   }, [sample, sampleAllowed, seriesConfig, currentReadings, labels])
 
+  const svgUid = `pie${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const hoveredSlice = slices.find((slice) => slice.id === hoveredSliceId)
+  const slicePaints = useMemo(
+    () => Object.fromEntries(slices.map((slice, idx) => [slice.id, resolveSvgPaint(slice.color, `${svgUid}-s${idx}`)])),
+    [slices, svgUid],
+  )
+  const sliceDefs = Object.values(slicePaints)
+    .map((entry) => entry.defs)
+    .filter(Boolean)
 
   if (noData) return <ChartNoData message={t('widgets.noData', 'Chưa có dữ liệu')} />
 
@@ -163,6 +172,7 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
         ) : (
           <div className="relative flex h-full min-h-0 min-w-0 flex-1 items-center justify-center">
             <svg viewBox={`0 0 ${size} ${size}`} className="h-full w-full overflow-visible">
+              {sliceDefs.length > 0 && <defs>{sliceDefs}</defs>}
               {slices.map((slice) => {
                 const isSingleSlice = slices.length === 1
                 const isHovered = hoveredSlice?.id === slice.id
@@ -195,7 +205,7 @@ export function PieChartWidget({ widget, value, values, runtime }: WidgetCompone
                   <path
                     key={slice.id}
                     d={pathData}
-                    fill={slice.color}
+                    fill={slicePaints[slice.id]?.paint ?? slice.color}
                     stroke="#ffffff"
                     strokeWidth="1.5"
                     className={cn(

@@ -132,6 +132,7 @@ export function EffectLayersEditor({ widget, onConfigChange }: EffectsSectionPro
                 </div>
                 <ColorControl
                   alpha
+                  allowGradient={false}
                   label={t('designer.inspector.frameStyle.color')}
                   value={effect.color}
                   fallback={DEFAULT_SHADOW.color}

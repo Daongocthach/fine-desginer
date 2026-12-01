@@ -14,4 +14,15 @@ describe('hmiThemeVars', () => {
     expect(hmiThemeVars('dark')).toEqual({})
     expect(hmiThemeVars(['#fff'])).toEqual({})
   })
+
+  it('sets solid fallback and companion -paint variables for gradient theme tokens', () => {
+    const grad = 'linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%)'
+    expect(hmiThemeVars({ surface: grad, accent: grad, border: grad })).toEqual({
+      '--hmi-surface': '#2563eb',
+      '--hmi-surface-paint': grad,
+      '--hmi-accent': '#2563eb',
+      '--hmi-accent-paint': grad,
+      '--hmi-border': '#2563eb',
+    })
+  })
 })

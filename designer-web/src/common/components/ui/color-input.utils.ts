@@ -1,4 +1,5 @@
 import type * as React from 'react'
+import { isGradientPaint, paintFallbackColor } from '@/common/utils/color-paint.utils'
 
 export interface ParsedColor {
   /** 6-digit lowercase hex string with #, e.g. '#ffffff' */
@@ -40,6 +41,9 @@ export const OPACITY_PRESETS = [0, 25, 50, 75, 100] as const
 export function parseColor(value: string | undefined | null, fallback = '#ffffff'): ParsedColor {
   if (!value) {
     return { hex: cleanHex(fallback), alpha: 100, hasAlpha: false }
+  }
+  if (isGradientPaint(value)) {
+    return parseColor(paintFallbackColor(value, fallback), fallback)
   }
   const trimmed = value.trim().toLowerCase()
 

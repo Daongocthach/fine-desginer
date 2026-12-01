@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { isGradientPaint, paintFallbackColor, useSvgPaint } from '@/common/utils/color-paint.utils'
 import type { RawWaterBasinProps } from '../../types/scada-components.types'
 import { cn } from '@/utils/cn'
 
@@ -17,6 +18,10 @@ export function RawWaterBasin({
 }: RawWaterBasinProps) {
   const reactId = useId()
   const uid = (customId || reactId).replace(/[:]/g, '_')
+  const waterPaint = useSvgPaint(waterColor, `${uid}-water`)
+  const waterSolid = paintFallbackColor(waterColor, '#0284c7')
+  const isGradientWater = isGradientPaint(waterColor)
+  const labelPaint = useSvgPaint(labelColor, `${uid}-label`)
 
   const clampedLevel = Math.max(0, Math.min(100, Number.isFinite(level) ? level : 0))
 
@@ -53,9 +58,11 @@ export function RawWaterBasin({
 
           <linearGradient id={`${uid}-basinWaterDepth`} x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#7dd3fc" />
-            <stop offset="25%" stopColor={waterColor} />
+            <stop offset="25%" stopColor={waterSolid} />
             <stop offset="100%" stopColor="#0369a1" />
           </linearGradient>
+          {waterPaint.defs}
+          {labelPaint.defs}
 
           <clipPath id={`${uid}-basinClip`}>
             <rect x={basinX} y={basinY} width={basinWidth} height={basinHeight} rx="4" />
@@ -110,7 +117,7 @@ export function RawWaterBasin({
                 y={liquidY}
                 width={basinWidth}
                 height={fillHeight}
-                fill={`url(#${uid}-basinWaterDepth)`}
+                fill={isGradientWater ? waterPaint.paint : `url(#${uid}-basinWaterDepth)`}
               />
               {/* Animated surface wave */}
               {waveEnabled && (
@@ -180,7 +187,7 @@ export function RawWaterBasin({
         <text
           x="120"
           y="32"
-          fill={labelColor}
+          fill={labelPaint.paint}
           fontSize="13"
           fontWeight="800"
           textAnchor="middle"

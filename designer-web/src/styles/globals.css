@@ -244,13 +244,16 @@ html.ui-comfortable {
 :root,
 .hmi-theme {
   --hmi-surface: var(--screen-hmi-surface, #ffffff);
+  --hmi-surface-paint: var(--screen-hmi-surface-paint, none);
   --hmi-surface-muted: var(--screen-hmi-surface-muted, #f1f5f9);
+  --hmi-surface-muted-paint: var(--screen-hmi-surface-muted-paint, none);
   --hmi-border: var(--screen-hmi-border, #cbd5e1);
   --hmi-border-subtle: var(--screen-hmi-border-subtle, #e2e8f0);
   --hmi-text: var(--screen-hmi-text, #0f172a);
   --hmi-text-secondary: var(--screen-hmi-text-secondary, #334155);
   --hmi-text-muted: var(--screen-hmi-text-muted, #64748b);
   --hmi-accent: var(--screen-hmi-accent, #2563eb);
+  --hmi-accent-paint: var(--screen-hmi-accent-paint, none);
   --hmi-ok: #22c55e;
   --hmi-warn: #f59e0b;
   --hmi-bad: #ef4444;
@@ -294,6 +297,18 @@ html.ui-comfortable {
   --ui-radius-lg: initial;
   --ui-radius-xl: initial;
   --ui-radius-2xl: initial;
+}
+
+.hmi-theme .bg-hmi-surface {
+  background-image: var(--hmi-surface-paint, none);
+}
+
+.hmi-theme .bg-hmi-surface-muted {
+  background-image: var(--hmi-surface-muted-paint, none);
+}
+
+.hmi-theme .bg-hmi-accent {
+  background-image: var(--hmi-accent-paint, none);
 }
 
 /* ==========================================================================

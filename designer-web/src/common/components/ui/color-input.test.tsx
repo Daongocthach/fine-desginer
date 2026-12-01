@@ -101,4 +101,46 @@ describe('ColorInput', () => {
     expect(screen.getByLabelText(/Disabled Color.*opacity|độ mờ/i)).toBeDisabled()
     expect(screen.getByRole('button', { name: /Disabled Color/i })).toBeDisabled()
   })
+
+  it('switches from solid to linear and radial gradient via popover tabs', async () => {
+    const onValueChange = vi.fn()
+    renderWithProviders(<ColorInput label="Fill" value="#2563eb" onValueChange={onValueChange} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Fill/i }))
+
+    const linearTab = await screen.findByRole('tab', { name: /linear|tuyến tính/i })
+    fireEvent.mouseDown(linearTab)
+    fireEvent.click(linearTab)
+    expect(onValueChange).toHaveBeenCalledWith('linear-gradient(180deg, #2563eb 0%, #0ea5e9 100%)')
+
+    const radialTab = screen.getByRole('tab', { name: /radial|tỏa tròn/i })
+    fireEvent.mouseDown(radialTab)
+    fireEvent.click(radialTab)
+    expect(onValueChange).toHaveBeenCalledWith('radial-gradient(circle at 50% 50%, #2563eb 0%, #0ea5e9 100%)')
+  })
+
+  it('renders compact read-only label and hides inline opacity for gradient values', () => {
+    renderWithProviders(
+      <ColorInput
+        label="Surface"
+        value="linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%)"
+        onValueChange={vi.fn()}
+      />,
+    )
+
+    const input = screen.getByLabelText('Surface')
+    expect(input).toHaveAttribute('readonly')
+    expect((input as HTMLInputElement).value).toMatch(/135°/)
+    expect(screen.queryByLabelText(/Surface.*opacity|độ mờ/i)).not.toBeInTheDocument()
+  })
+
+  it('hides gradient mode tabs when allowGradient is false', async () => {
+    renderWithProviders(
+      <ColorInput label="Grid" value="#e2e8f0" allowGradient={false} onValueChange={vi.fn()} />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Grid/i }))
+    await screen.findByRole('button', { name: '50%' })
+    expect(screen.queryByRole('tab', { name: /linear|tuyến tính/i })).not.toBeInTheDocument()
+  })
 })

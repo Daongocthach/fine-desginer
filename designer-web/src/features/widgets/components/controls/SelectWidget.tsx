@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
+import { paintFallbackColor, paintToCss } from '@/common/utils/color-paint.utils'
 import { useScreenLocalValues, useWidgetLocalValue } from '@/features/project-code/script-host/screen-local-values'
 import { cn } from '@/utils/cn'
 import type { WidgetComponentProps } from '../../types'
@@ -17,8 +18,10 @@ import { widgetText as text } from '../../utils/widget-values.utils'
 /** Colours of the open menu; unset colours keep the theme's popover colours. */
 function menuStyle(config: { menuBackground?: unknown; menuTextColor?: unknown }): CSSProperties {
   const style: CSSProperties = {}
-  if (typeof config.menuBackground === 'string' && config.menuBackground) style.backgroundColor = config.menuBackground
-  if (typeof config.menuTextColor === 'string' && config.menuTextColor) style.color = config.menuTextColor
+  if (typeof config.menuBackground === 'string' && config.menuBackground)
+    Object.assign(style, paintToCss(config.menuBackground, 'background'))
+  if (typeof config.menuTextColor === 'string' && config.menuTextColor)
+    style.color = paintFallbackColor(config.menuTextColor)
   return style
 }
 

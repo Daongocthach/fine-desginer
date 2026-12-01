@@ -1,6 +1,7 @@
 import { RotateCcw } from 'lucide-react'
 import { useContext, useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isGradientPaint } from '@/common/utils/color-paint.utils'
 import { joinColor, splitColor } from './color-value.utils'
 import { INSPECTOR_FIELD_CLASS, INSPECTOR_ROW_LABEL_CLASS } from './inspector-styles'
 import { InspectorStackedLabels } from './inspector-label-layout'
@@ -253,6 +254,7 @@ export function ColorControl({
   alpha = false,
   opacity,
   onOpacityChange,
+  allowGradient = true,
 }: {
   label: string
   /** `undefined` means "not set": the control shows `fallback` and offers no reset. */
@@ -267,22 +269,36 @@ export function ColorControl({
   /** Separate opacity channel (legacy rows whose opacity is its own config key). */
   opacity?: number
   onOpacityChange?: (opacity: number) => void
+  /** Allow switching to Linear / Radial gradients in the picker popover. Defaults to true. */
+  allowGradient?: boolean
 }) {
   const { t } = useTranslation()
   const shown = value ?? fallback ?? '#000000'
+  const isGradient = isGradientPaint(shown)
   const split = splitColor(shown)
   const separateOpacity = onOpacityChange !== undefined
   return (
     <PropRow label={label}>
       <FigmaColorPill
         ariaLabel={label}
-        color={alpha ? split.hex : shown}
-        opacity={separateOpacity ? opacity : alpha ? split.alpha : undefined}
-        onChangeColor={
-          alpha ? (next) => onChange(joinColor(next.toUpperCase(), split.alpha === 0 ? 1 : split.alpha)) : onChange
+        allowGradient={allowGradient}
+        color={isGradient ? shown : alpha ? split.hex : shown}
+        opacity={isGradient ? undefined : separateOpacity ? opacity : alpha ? split.alpha : undefined}
+        onChangeColor={(next) =>
+          onChange(
+            isGradientPaint(next) || !alpha
+              ? next
+              : joinColor(next.toUpperCase(), split.alpha === 0 ? 1 : split.alpha),
+          )
         }
         onChangeOpacity={
-          separateOpacity ? onOpacityChange : alpha ? (next) => onChange(joinColor(split.hex, next)) : undefined
+          isGradient
+            ? undefined
+            : separateOpacity
+              ? onOpacityChange
+              : alpha
+                ? (next) => onChange(joinColor(split.hex, next))
+                : undefined
         }
         className="min-w-0 flex-1"
         trailing={

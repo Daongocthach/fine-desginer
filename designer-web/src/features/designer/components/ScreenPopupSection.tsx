@@ -4,6 +4,7 @@ import { Input } from '@/common/components/ui/input'
 import { FigmaColorPill } from './FigmaField'
 import { InspectorFlatSection, InspectorToggle } from './InspectorSection'
 import { NumberControl, PropRow, SelectControl } from './inspector/InspectorControls'
+import { isGradientPaint } from '@/common/utils/color-paint.utils'
 import { formatAlphaColor, parseAlphaColor } from '../utils/css-alpha-color.utils'
 
 /** Runtime backdrop when the popup sets none (RuntimePopupDialog). */
@@ -16,6 +17,7 @@ export function ScreenPopupSection({ config = {}, onChange }: {
   const { t } = useTranslation()
   const position = config.position ?? 'center'
   const set = (patch: Partial<PopupScreenConfig>) => onChange({ ...config, ...patch })
+  const isGradientBackdrop = isGradientPaint(config.backdropColor)
   const backdrop = parseAlphaColor(config.backdropColor) ?? DEFAULT_BACKDROP
   return (
     <InspectorFlatSection title={t('designer.properties.popupSection')} id="screen.popup">
@@ -28,10 +30,14 @@ export function ScreenPopupSection({ config = {}, onChange }: {
       <PropRow label={t('designer.properties.popupBackdropColor')}>
         <FigmaColorPill
           ariaLabel={t('designer.properties.popupBackdropColor')}
-          color={backdrop.hex}
-          opacity={backdrop.alpha}
-          onChangeColor={(hex) => set({ backdropColor: formatAlphaColor({ ...backdrop, hex }) })}
-          onChangeOpacity={(alpha) => set({ backdropColor: formatAlphaColor({ ...backdrop, alpha }) })}
+          color={isGradientBackdrop ? config.backdropColor! : backdrop.hex}
+          opacity={isGradientBackdrop ? undefined : backdrop.alpha}
+          onChangeColor={(next) =>
+            set({ backdropColor: isGradientPaint(next) ? next : formatAlphaColor({ ...backdrop, hex: next }) })
+          }
+          onChangeOpacity={
+            isGradientBackdrop ? undefined : (alpha) => set({ backdropColor: formatAlphaColor({ ...backdrop, alpha }) })
+          }
         />
       </PropRow>
       <InspectorToggle

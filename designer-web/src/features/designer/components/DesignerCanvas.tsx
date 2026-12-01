@@ -1,3 +1,4 @@
+import { isGradientPaint } from '@/common/utils/color-paint.utils'
 import { screenBackground, screenThemeOf } from '@/features/screens/utils/screen-theme.utils'
 import { useProjectThemeVars } from '@/features/widgets/hooks/useProjectDesign'
 import { useProject } from '@/features/projects/hooks'
@@ -391,20 +392,34 @@ export function DesignerCanvas({
                     event.dataTransfer.dropEffect = 'copy'
                   }}
                   onDrop={handleDrop}
-                  style={{
-                    ...themeVars,
-                    width: screen.width,
-                    height: screen.height,
-                    transform: `scale(${zoom})`,
-                    transformOrigin: 'top left',
-                    backgroundColor: screenBackground(screen, screenDefaults),
-                    // A fine grid (e.g. 0.5 px) still snaps but is not drawn: its lines would fill the screen.
-                    backgroundImage:
-                      showGrid && gridSize * zoom >= 4
-                        ? `linear-gradient(to right, ${effectiveGridColor} 1px, transparent 1px), linear-gradient(to bottom, ${effectiveGridColor} 1px, transparent 1px)`
-                        : 'none',
-                    backgroundSize: `${gridSize}px ${gridSize}px`,
-                  }}
+                  style={(() => {
+                    const screenBg = screenBackground(screen, screenDefaults)
+                    const hasGrid = showGrid && gridSize * zoom >= 4
+                    const gridImage = `linear-gradient(to right, ${effectiveGridColor} 1px, transparent 1px), linear-gradient(to bottom, ${effectiveGridColor} 1px, transparent 1px)`
+                    const bgStyles = isGradientPaint(screenBg)
+                      ? hasGrid
+                        ? {
+                            backgroundImage: `${gridImage}, ${screenBg}`,
+                            backgroundSize: `${gridSize}px ${gridSize}px, ${gridSize}px ${gridSize}px, 100% 100%`,
+                            backgroundRepeat: 'repeat, repeat, no-repeat',
+                          }
+                        : {
+                            background: screenBg,
+                          }
+                      : {
+                          backgroundColor: screenBg,
+                          backgroundImage: hasGrid ? gridImage : 'none',
+                          backgroundSize: `${gridSize}px ${gridSize}px`,
+                        }
+                    return {
+                      ...themeVars,
+                      width: screen.width,
+                      height: screen.height,
+                      transform: `scale(${zoom})`,
+                      transformOrigin: 'top left',
+                      ...bgStyles,
+                    }
+                  })()}
                   className="absolute left-0 top-0 overflow-hidden border border-border shadow-md"
                 >
                   {!runtime && (

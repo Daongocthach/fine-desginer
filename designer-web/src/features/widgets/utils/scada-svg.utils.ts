@@ -15,6 +15,7 @@
  *               (opacity < 0.3, used as soft borders) are left alone.
  * Everything else (gradients, highlights, opacities, masks, clip paths) is kept.
  */
+import { appendSvgDomGradient, isGradientPaint, parseGradientPaint } from '@/common/utils/color-paint.utils'
 import { cleanSvgElement } from './svg-icon.utils'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -226,7 +227,9 @@ const NON_COLOR_KEYWORDS = new Set(['none', 'inherit', 'initial', 'unset', 'curr
 export function scadaZoneColorValue(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const text = value.trim()
-  if (!text || NON_COLOR_KEYWORDS.has(text.toLowerCase()) || !SAFE_ZONE_COLOR.test(text)) return undefined
+  if (!text || NON_COLOR_KEYWORDS.has(text.toLowerCase())) return undefined
+  if (isGradientPaint(text)) return text
+  if (!SAFE_ZONE_COLOR.test(text)) return undefined
   return text
 }
 
@@ -333,13 +336,33 @@ export function analyzeScadaSvg(root: Element): ScadaZoneInfo[] {
   return zones
 }
 
-/** Rewrites the paints of the zones that have a color. Other paints, gradients and opacities stay as drawn. */
+/** Rewrites the paints of the zones that have a color (or CSS gradient). Other paints, gradients and opacities stay as drawn. */
 export function applyScadaZoneColors(root: Element, zones: readonly ScadaZoneInfo[], colors: ScadaZoneColors) {
   const target = new Map<string, string>()
+  let defs: Element | null = null
+  const ensureDefs = () => {
+    if (defs) return defs
+    defs = root.getElementsByTagName('defs')[0] ?? null
+    if (!defs && root.ownerDocument) {
+      defs = root.ownerDocument.createElementNS(SVG_NS, 'defs')
+      root.insertBefore(defs, root.firstChild)
+    }
+    return defs
+  }
   for (const info of zones) {
     const color = scadaZoneColorValue(colors[info.zone])
     if (!color) continue
-    for (const paint of info.paints) target.set(`${paint.attribute}|${paint.color}`, color)
+    let resolvedPaint = color
+    const gradient = parseGradientPaint(color)
+    if (gradient && root.ownerDocument) {
+      const container = ensureDefs()
+      if (container) {
+        const gradId = `scada-zone-${info.zone}`
+        appendSvgDomGradient(root.ownerDocument, container, gradient, gradId)
+        resolvedPaint = `url(#${gradId})`
+      }
+    }
+    for (const paint of info.paints) target.set(`${paint.attribute}|${paint.color}`, resolvedPaint)
   }
   if (target.size === 0) return
   for (const element of paintedElements(root)) {

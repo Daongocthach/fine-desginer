@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Input } from '@/common/components/ui/input'
 import type { WidgetConfig } from '@/features/widgets/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
+import { isGradientPaint, paintToCss } from '@/common/utils/color-paint.utils'
 import { applyFormula, applyTransform, formulaTagsOf } from '@/features/widgets/utils/binding-values.utils'
 import { parseBindingSample } from '../../utils/binding-transform.utils'
 
@@ -21,7 +22,10 @@ export function BindingTransformPreview({ transform, colorMode }: { transform: W
   const isColor =
     colorMode &&
     typeof result === 'string' &&
-    (typeof CSS === 'undefined' || typeof CSS.supports !== 'function' || CSS.supports('color', result))
+    (isGradientPaint(result) ||
+      typeof CSS === 'undefined' ||
+      typeof CSS.supports !== 'function' ||
+      CSS.supports('color', result))
   return (
     <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
       <Input
@@ -44,7 +48,7 @@ export function BindingTransformPreview({ transform, colorMode }: { transform: W
           <span
             aria-hidden="true"
             className="size-7 shrink-0 rounded-lg border border-border"
-            style={{ backgroundColor: String(result) }}
+            style={paintToCss(String(result), 'background')}
           />
         )}
         <span className="break-all font-mono">

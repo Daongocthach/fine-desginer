@@ -1,5 +1,6 @@
-import { useState, useMemo } from 'react'
+import { useId, useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { paintFallbackColor, paintToCss, resolveSvgPaint, useSvgPaint } from '@/common/utils/color-paint.utils'
 import type { WidgetComponentProps } from '../types'
 import { widgetText as text, formatWidgetNumber } from '../utils/widget-values.utils'
 import { ChartNoData } from './SampleData'
@@ -158,20 +159,35 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
   const getSvgX = (x: number) => 8 + ((x - minX) / rangeX) * 84
   const getSvgY = (y: number) => 34 - ((Math.min(maxY, Math.max(minY, y)) - minY) / rangeY) * 28
 
+  const svgUid = `scat${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+  const gridPaint = useSvgPaint(gridColor, `${svgUid}-grid`, {
+    gradientUnits: 'userSpaceOnUse',
+    width: 100,
+    height: 40,
+  })
+  const seriesPaints = useMemo(
+    () =>
+      Object.fromEntries(
+        allSeries.map((s, idx) => [s.id, resolveSvgPaint(s.color, `${svgUid}-s${idx}`)]),
+      ),
+    [allSeries, svgUid],
+  )
+  const svgDefs = [gridPaint.defs, ...Object.values(seriesPaints).map((entry) => entry.defs)].filter(Boolean)
+
   if (noData) return <ChartNoData message={t('widgets.noData', 'Chưa có dữ liệu')} />
 
   return (
     <div
       className="relative flex h-full w-full flex-col text-hmi-text select-none"
       style={{
-        color: hasCustomTextColor ? text(config.textColor) : undefined,
+        color: hasCustomTextColor ? paintFallbackColor(text(config.textColor)) : undefined,
         fontSize: typeof config.fontSize === 'number' ? config.fontSize : undefined,
       }}
     >
       {config.showTooltip !== false && hoveredPoint && (
         <div className="absolute top-1 left-2 z-20 rounded bg-hmi-text/90 px-2 py-1 text-3xs text-hmi-surface shadow pointer-events-none">
           <div className="flex items-center gap-1.5 font-medium">
-            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: hoveredPoint.color }} />
+            <span className="h-1.5 w-1.5 rounded-full" style={paintToCss(hoveredPoint.color, 'background')} />
             <span>{hoveredPoint.seriesName}</span>
           </div>
           <div className="font-mono text-hmi-border">
@@ -205,6 +221,7 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
       >
         <div className="relative min-h-0 flex-1 w-full">
           <svg viewBox="0 0 100 40" className="h-full w-full overflow-visible" role="img">
+            {svgDefs.length > 0 && <defs>{svgDefs}</defs>}
             {showGrid &&
               [10, 20, 30].map((y) => (
                 <line
@@ -213,7 +230,7 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
                   x2="100"
                   y1={y}
                   y2={y}
-                  stroke={gridColor}
+                  stroke={gridPaint.paint}
                   strokeWidth="0.5"
                   className={gridColor === 'currentColor' ? 'text-hmi-border-subtle' : ''}
                 />
@@ -251,7 +268,7 @@ export function ScatterChartWidget({ widget, value, values, runtime }: WidgetCom
                     cx={cx}
                     cy={cy}
                     r="1.8"
-                    fill={series.color}
+                    fill={seriesPaints[series.id]?.paint ?? series.color}
                     stroke="#ffffff"
                     strokeWidth="0.5"
                     className="cursor-pointer transition-transform hover:scale-150"

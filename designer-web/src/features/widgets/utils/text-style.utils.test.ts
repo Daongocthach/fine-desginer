@@ -64,4 +64,12 @@ describe('text-style.utils', () => {
       fontWeight: 700,
     })
   })
+
+  it('applies background-clip text styling for gradient text colours', () => {
+    const grad = 'linear-gradient(90deg, #2563eb 0%, #0ea5e9 100%)'
+    const style = textBoxStyle(resolveTextStyle({ color: grad }))
+    expect(style.backgroundImage).toBe(grad)
+    expect(style.backgroundClip).toBe('text')
+    expect(style.color).toBe('transparent')
+  })
 })

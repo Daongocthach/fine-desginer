@@ -8,6 +8,8 @@
  * `currentColor` in the code is replaced by the widget color.
  */
 
+import { appendSvgDomGradient, isGradientPaint, parseGradientPaint } from '@/common/utils/color-paint.utils'
+
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
 /** Maximum length of the SVG code of one icon (characters). */
@@ -101,17 +103,36 @@ export function sanitizeSvgIcon(code: unknown): SvgIconResult {
 
 const SAFE_COLOR = /^(?:#[0-9a-f]{3,8}|(?:rgb|hsl)a?\(\s*[-\d.%\s,/deg]+\)|[a-z]{3,20}|var\(--[a-z0-9-]+\))$/i
 
-/** Widget color used in place of `currentColor` (default when unset or not a plain CSS color). */
+/** Widget color used in place of `currentColor` (default when unset or not a plain CSS color / gradient). */
 export function svgIconColor(color: unknown): string {
-  return typeof color === 'string' && SAFE_COLOR.test(color.trim()) ? color.trim() : DEFAULT_SVG_ICON_COLOR
+  if (typeof color !== 'string') return DEFAULT_SVG_ICON_COLOR
+  const trimmed = color.trim()
+  if (isGradientPaint(trimmed) || SAFE_COLOR.test(trimmed)) return trimmed
+  return DEFAULT_SVG_ICON_COLOR
 }
 
 /**
- * `<img>` URL of cleaned SVG code with `currentColor` set to `color`.
+ * `<img>` URL of cleaned SVG code with `currentColor` set to `color` (solid or SVG gradient `<defs>`).
  * CSS variables cannot be resolved inside an image, so they fall back to the default color.
  */
 export function svgIconDataUrl(svg: string, color: unknown): string {
   const resolved = svgIconColor(color)
+  const gradient = parseGradientPaint(resolved)
+  if (gradient) {
+    const doc = parseSvg(svg)
+    if (doc) {
+      const root = doc.documentElement
+      let defs = root.getElementsByTagName('defs')[0]
+      if (!defs) {
+        defs = doc.createElementNS(SVG_NS, 'defs')
+        root.insertBefore(defs, root.firstChild)
+      }
+      const gradId = 'svg-icon-paint'
+      appendSvgDomGradient(doc, defs, gradient, gradId)
+      const serialized = new XMLSerializer().serializeToString(root).replace(/currentcolor/gi, `url(#${gradId})`)
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(serialized)}`
+    }
+  }
   const fill = resolved.startsWith('var(') ? DEFAULT_SVG_ICON_COLOR : resolved
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace(/currentcolor/gi, fill))}`
 }

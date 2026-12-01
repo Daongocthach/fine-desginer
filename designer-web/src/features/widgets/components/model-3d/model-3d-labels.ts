@@ -1,5 +1,6 @@
 import { Box3, Vector3, type Camera, type Object3D, type Scene } from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
+import { isGradientPaint, paintToCss } from '@/common/utils/color-paint.utils'
 import type { Model3DLabel, Model3DLabelValues } from '../../types'
 import { DEFAULT_LABEL_FONT_SIZE, labelText } from '../../utils/model-3d-labels.utils'
 
@@ -9,6 +10,7 @@ const DEFAULT_BACKGROUND = 'rgba(15, 23, 42, 0.82)'
 interface ShownLabel {
   label: Model3DLabel
   object: CSS2DObject
+  textEl: HTMLSpanElement
   partName: string
 }
 
@@ -56,12 +58,14 @@ export class ModelLabels {
         background: label.background === 'transparent' ? 'transparent' : (label.background ?? DEFAULT_BACKGROUND),
         fontSize: `${label.fontSize ?? DEFAULT_LABEL_FONT_SIZE}px`,
       })
+      const textEl = document.createElement('span')
+      element.appendChild(textEl)
       const pinned = new CSS2DObject(element)
       // Bottom centre of the label on the anchor.
       pinned.center.set(0.5, 1)
       pinned.position.copy(object.worldToLocal(anchor))
       object.add(pinned)
-      this.shown.set(label.id, { label, object: pinned, partName: object.name })
+      this.shown.set(label.id, { label, object: pinned, textEl, partName: object.name })
     }
     this.paint()
   }
@@ -93,10 +97,19 @@ export class ModelLabels {
   }
 
   private paint() {
-    for (const { label, object, partName } of this.shown.values()) {
+    for (const { label, textEl, partName } of this.shown.values()) {
       const bound = this.values[label.id] ?? {}
-      object.element.textContent = labelText(label, bound.value, partName)
-      object.element.style.color = bound.color ?? label.color ?? DEFAULT_TEXT_COLOR
+      textEl.textContent = labelText(label, bound.value, partName)
+      const textColor = bound.color ?? label.color ?? DEFAULT_TEXT_COLOR
+      if (isGradientPaint(textColor)) {
+        Object.assign(textEl.style, paintToCss(textColor, 'text'))
+      } else {
+        textEl.style.backgroundImage = ''
+        textEl.style.webkitBackgroundClip = ''
+        textEl.style.backgroundClip = ''
+        textEl.style.webkitTextFillColor = ''
+        textEl.style.color = textColor
+      }
     }
   }
 }

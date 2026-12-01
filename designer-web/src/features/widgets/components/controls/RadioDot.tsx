@@ -1,3 +1,5 @@
+import { useSvgPaint } from '@/common/utils/color-paint.utils'
+
 export function RadioDot({
   checked,
   size,
@@ -11,6 +13,18 @@ export function RadioDot({
   inactive: string
   dotColor?: string
 }) {
+  const activePaint = useSvgPaint(active, 'radio-on')
+  const inactivePaint = useSvgPaint(inactive, 'radio-off')
+  const dotPaint = useSvgPaint(dotColor || active, 'radio-dot')
+  const defs =
+    activePaint.defs || inactivePaint.defs || dotPaint.defs ? (
+      <defs>
+        {activePaint.defs}
+        {inactivePaint.defs}
+        {dotPaint.defs}
+      </defs>
+    ) : null
+
   if (size !== undefined) {
     const numSize = typeof size === 'number' ? size : 20
     return (
@@ -20,15 +34,16 @@ export function RadioDot({
         style={{ width: numSize, height: numSize }}
         aria-hidden="true"
       >
+        {defs}
         <circle
           cx="50"
           cy="50"
           r="44"
           className="fill-hmi-surface "
-          stroke={checked ? active : inactive}
+          stroke={checked ? activePaint.paint : inactivePaint.paint}
           strokeWidth="8"
         />
-        {checked ? <circle cx="50" cy="50" r="24" fill={dotColor || active} /> : null}
+        {checked ? <circle cx="50" cy="50" r="24" fill={dotPaint.paint} /> : null}
       </svg>
     )
   }
@@ -40,15 +55,16 @@ export function RadioDot({
       style={{ width: '100%', height: 'auto', maxWidth: '100%', maxHeight: '100%' }}
       aria-hidden="true"
     >
+      {defs}
       <circle
         cx="50"
         cy="50"
         r="44"
         className="fill-hmi-surface "
-        stroke={checked ? active : inactive}
+        stroke={checked ? activePaint.paint : inactivePaint.paint}
         strokeWidth="8"
       />
-      {checked ? <circle cx="50" cy="50" r="24" fill={dotColor || active} /> : null}
+      {checked ? <circle cx="50" cy="50" r="24" fill={dotPaint.paint} /> : null}
     </svg>
   )
 }
