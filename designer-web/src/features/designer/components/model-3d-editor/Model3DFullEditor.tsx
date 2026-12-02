@@ -1,13 +1,16 @@
 import { ArrowLeft, Check, Maximize } from 'lucide-react'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { Model3DScene } from '@/features/widgets/components/Model3DWidget'
 import { useModel3DEditorStore } from '@/features/widgets/stores/model-3d-editor.store'
+import { resolveWidgetBindingValues } from '@/features/widgets/utils/binding-values.utils'
 import type { DesignerWidget, Model3DView, WidgetAction, WidgetBinding, WidgetConfig } from '@/features/widgets/types'
 import { useModel3DEditing } from '../../hooks/useModel3DEditing'
+import { useSimulatorStatus, useSimulatorTagValues } from '../../hooks/useSimulatorValues'
 import { selectWidgets } from '../../stores/designer.selectors'
 import { useDesignerActions, useDesignerStore } from '../../stores/designer.store'
+import { SimulatorToggle } from '../DesignerHeaderActions'
 import { HeaderHistoryButtons } from '../header/HeaderHistoryButtons'
 import { Model3DEditorOutline } from './Model3DEditorOutline'
 import { Model3DEditorProperties } from './Model3DEditorProperties'
@@ -24,6 +27,9 @@ interface Model3DFullEditorProps {
   projectId?: string
   onClose: () => void
   onOpenCode?: (assetId?: string) => void
+  /** Designer simulator: while on, the model shows the live values of its tags (parts move, labels update). */
+  simulatorEnabled?: boolean
+  onToggleSimulator?: () => void
 }
 
 /**
@@ -33,7 +39,14 @@ interface Model3DFullEditorProps {
  * right. It edits the widget in the designer store, so undo, autosave and
  * collaboration work as on the canvas.
  */
-export function Model3DFullEditor({ widgetId, projectId, onClose, onOpenCode }: Model3DFullEditorProps) {
+export function Model3DFullEditor({
+  widgetId,
+  projectId,
+  onClose,
+  onOpenCode,
+  simulatorEnabled = false,
+  onToggleSimulator,
+}: Model3DFullEditorProps) {
   const widgets = useDesignerStore(selectWidgets)
   const widget = widgets.find((item) => item.id === widgetId && item.type.toUpperCase() === 'MODEL_3D')
 
@@ -50,6 +63,8 @@ export function Model3DFullEditor({ widgetId, projectId, onClose, onOpenCode }: 
       projectId={projectId}
       onClose={onClose}
       onOpenCode={onOpenCode}
+      simulatorEnabled={simulatorEnabled}
+      onToggleSimulator={onToggleSimulator}
     />
   )
 }
@@ -60,8 +75,17 @@ function Model3DEditorShell({
   projectId,
   onClose,
   onOpenCode,
+  simulatorEnabled = false,
+  onToggleSimulator,
 }: Omit<Model3DFullEditorProps, 'widgetId'> & { widget: DesignerWidget; widgets: DesignerWidget[] }) {
   const { t } = useTranslation()
+  const tagValues = useSimulatorTagValues()
+  const simulatorStatus = useSimulatorStatus()
+  // Bound part angles, colours and label values, as on the canvas while simulating.
+  const values = useMemo(
+    () => (simulatorEnabled ? resolveWidgetBindingValues(widget, tagValues) : undefined),
+    [simulatorEnabled, tagValues, widget],
+  )
   const actions = useDesignerActions()
   const widgetId = widget.id
 
@@ -154,6 +178,9 @@ function Model3DEditorShell({
           </div>
         )}
         <HeaderHistoryButtons />
+        {onToggleSimulator && (
+          <SimulatorToggle enabled={simulatorEnabled} status={simulatorStatus} onToggle={onToggleSimulator} />
+        )}
         <Button type="button" size="sm" className="gap-1.5" onClick={onClose}>
           <Check size={14} aria-hidden="true" />
           {t('designer.model3d.editor.done')}
@@ -164,7 +191,7 @@ function Model3DEditorShell({
           <Model3DEditorOutline widgetId={widgetId} editing={editing} onConfigChange={onConfigChange} />
         </aside>
         <main className="relative min-h-0 min-w-0 flex-1 bg-muted/30 max-md:min-h-[45%]">
-          <Model3DScene widget={widget} projectId={projectId} editing />
+          <Model3DScene widget={widget} projectId={projectId} values={values} editing />
         </main>
         <aside className="w-80 shrink-0 overflow-y-auto border-l border-border bg-card max-md:w-full max-md:flex-1 max-md:border-l-0 max-md:border-t">
           <Model3DEditorProperties

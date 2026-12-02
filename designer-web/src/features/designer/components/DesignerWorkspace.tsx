@@ -436,6 +436,8 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             projectId={projectId}
             onClose={model3DEditor.close}
             onOpenCode={openCodeAsset}
+            simulatorEnabled={simulator.active}
+            onToggleSimulator={simulator.toggle}
           />
         )}
         <McpDraftNotice screenId={screenId} onApplied={handleAgentApplied} />
