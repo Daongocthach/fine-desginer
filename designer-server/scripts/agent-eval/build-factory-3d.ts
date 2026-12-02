@@ -12,8 +12,8 @@ import './env';
 import 'reflect-metadata';
 import { ModelAssetsService } from '../../src/modules/hmi/model-assets.service';
 import {
-  ALL, C, LINES, LIST_SCREEN, OEE_RULES, OP1, PLANT_SCREEN, STATES, ScreenBuilder,
-  fillRules, kpiTiles, linkScreen, openScreen, robotChip, runMain, stateTagName, type Line,
+  ALL, C, LINES, LIST_SCREEN, OEE_RULES, OP1, PLANT_SCREEN, ROBOTS, STATES, ScreenBuilder,
+  fillRules, kpiTiles, linkScreen, openScreen, robotChip, robotJointTag, runMain, stateTagName, type Line,
 } from './factory-plant';
 
 const MODEL_NAME = 'VCAST_Plant_A2410028.glb';
@@ -51,6 +51,23 @@ function sceneLabels(keys: Map<string, string>) {
     colorBinds.push({ id, tag });
   });
   return { labels, colorBinds };
+}
+
+/**
+ * Robot joints: pivot and axis of each moving joint (the model is exported at
+ * the CAD pose, all joints 0°) and its angle bound to the joint's keyframes tag.
+ */
+function robotJoints(keys: Map<string, string>) {
+  const parts: Record<string, unknown> = {};
+  const binds: { property: string; tag: string }[] = [];
+  for (const robot of ROBOTS)
+    for (const joint of robot.joints) {
+      const key = keys.get(joint.node);
+      if (!key) throw new Error(`model has no part ${joint.node}`);
+      parts[key] = { pivot: joint.pivot, axis: joint.axis, motionTime: 0.25 };
+      binds.push({ property: `part_${key.replaceAll('/', '_')}_angle`, tag: robotJointTag(joint) });
+    }
+  return { parts, binds };
 }
 
 /** Compact line card of the left panel (like the reference's "Production lines"). */
@@ -120,14 +137,17 @@ async function main() {
   const asset = await prisma.projectAsset.findFirst({ where: { projectId: project.id, name: MODEL_NAME, kind: 'MODEL3D' } });
   if (!asset) throw new Error(`Chưa có model ${MODEL_NAME}: chạy store-model.ts trước`);
   const tree = await app.get(ModelAssetsService, { strict: false }).parts(project.id, asset.url);
-  const { labels, colorBinds } = sceneLabels(partKeys((tree?.parts ?? []) as Part[]));
+  const keys = partKeys((tree?.parts ?? []) as Part[]);
+  const { labels, colorBinds } = sceneLabels(keys);
+  const joints = robotJoints(keys);
 
   // Camera as factory.html's default view (world [15,30,36] → [-3,0,0]); the viewer
   // centres the model on the grid, so shift by the plant's centre x (-3.5).
   const scene = b.add('MODEL_3D', 'Nhà máy 3D', 0, 0, 1920, 1080, {
     modelUrl: asset.url, modelFormat: 'glb', modelName: MODEL_NAME, showGrid: false, allowOrbit: true,
-    background: '#9ba7b0', camera: { position: [18.5, 30, 36], target: [0.5, 0, 0] }, labels,
+    background: '#9ba7b0', camera: { position: [18.5, 30, 36], target: [0.5, 0, 0] }, labels, parts: joints.parts,
   });
+  for (const { property, tag } of joints.binds) b.bind(scene, property, tag);
   headerBar();
   linesPanel();
   alarmPanel();
@@ -136,7 +156,7 @@ async function main() {
 
   const ids = await b.apply(draft, tools, tagIds);
   await linkScreen(prisma, project.id, tools, ids[button], LIST_SCREEN);
-  console.log(`${b.widgets.length} widgets, ${b.binds.length} bindings, ${labels.length} labels`);
+  console.log(`${b.widgets.length} widgets, ${b.binds.length} bindings (${joints.binds.length} robot joints), ${labels.length} labels`);
   await save();
 }
 

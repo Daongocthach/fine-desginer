@@ -4,6 +4,8 @@
  * SIMULATOR tags in `agent-eval-sim`, and a small widget builder that adds
  * widgets through the designer agent's own tools.
  */
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import type { Prisma } from '@prisma/client';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../../src/app.module';
@@ -53,6 +55,17 @@ const count = (state: number) => ALL.filter((x) => x.state === state).length;
 const running = (list: Machine[]) => list.filter((x) => x.state === 1).length;
 export const stateTagName = (prefix: string, x: Machine) => `${prefix}_${x.name}_State`;
 
+/**
+ * Robot joint motion exported with the plant model (export-factory-glb.cjs):
+ * per robot, the moving joints (node name, pivot and axis in model coordinates)
+ * and the angle keyframes of one pick/place cycle.
+ */
+export type RobotJoint = { node: string; pivot: [number, number, number]; axis: [number, number, number]; points: [number, number][] };
+export type RobotMotion = { name: string; line: string; brand: string; periodMs: number; offsetMs: number; joints: RobotJoint[] };
+export const ROBOTS: RobotMotion[] = (JSON.parse(readFileSync(join(__dirname, 'factory-robots.json'), 'utf8')) as { robots: RobotMotion[] }).robots;
+/** One tag per joint, named after its node (ROBOT_L1_1_J2). */
+export const robotJointTag = (joint: RobotJoint) => joint.node;
+
 type TagSpec = { name: string; dataType: string; unit?: string; simulation: Record<string, unknown> };
 const stateTag = (prefix: string, x: Machine): TagSpec => ({ name: stateTagName(prefix, x), dataType: 'INT', simulation: { mode: 'constant', value: x.state } });
 
@@ -70,6 +83,9 @@ function tagSpecs(): TagSpec[] {
     tags.push({ name: `Plant_${label}`, dataType: 'INT', simulation: { mode: 'constant', value: count(state) } });
   const plan = LINES.reduce((sum, line) => sum + line.target, 0);
   tags.push({ name: 'Plant_Output', dataType: 'FLOAT', unit: 'pcs', simulation: { mode: 'sawtooth', min: 0, max: plan, periodMs: SHIFT_MS } });
+  for (const robot of ROBOTS)
+    for (const joint of robot.joints)
+      tags.push({ name: robotJointTag(joint), dataType: 'FLOAT', unit: '°', simulation: { mode: 'keyframes', periodMs: robot.periodMs, offsetMs: robot.offsetMs, points: joint.points } });
   tags.push({ name: 'Plant_OEE', dataType: 'FLOAT', unit: '%', simulation: { mode: 'sine', min: 69, max: 75, periodMs: 300000 } });
   return tags;
 }
