@@ -110,11 +110,14 @@ export class TagValuesService {
 
     await Promise.all(
       Array.from(groups, ([datasourceId, group]) => {
-        if (mode === 'simulator') {
-          if (group.type === 'SIMULATOR')
-            this.readSimulated(datasourceId, group.tags, response);
+        // SIMULATOR tags are generated here in every mode (no connection is
+        // opened, so the project state does not matter); live datasources
+        // are read only in live mode.
+        if (group.type === 'SIMULATOR') {
+          this.readSimulated(datasourceId, group.tags, response);
           return undefined;
         }
+        if (mode === 'simulator') return undefined;
         return isLiveDatasourceType(group.type)
           ? this.readLive(
               datasourceId,

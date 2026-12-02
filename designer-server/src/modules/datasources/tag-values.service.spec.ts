@@ -267,7 +267,7 @@ describe('TagValuesService', () => {
     expect(opcUaClient.read).toHaveBeenCalledTimes(1);
   });
 
-  it('returns typed simulated values only in simulator mode', async () => {
+  it('returns typed simulated values in simulator and live mode', async () => {
     const simulator = { type: 'SIMULATOR', config: {} };
     const runningId = '40000000-0000-4000-8000-000000000003';
     const speedId = '40000000-0000-4000-8000-000000000004';
@@ -299,7 +299,11 @@ describe('TagValuesService', () => {
     const speed = simulated.values[speedId].value as number;
     expect(speed).toBeGreaterThanOrEqual(10);
     expect(speed).toBeLessThanOrEqual(20);
-    expect(live.values).toEqual({});
+    // Live mode generates SIMULATOR tags too (Designer simulation, preview, runtime).
+    expect(live.values[runningId]).toEqual(
+      expect.objectContaining({ value: true, quality: 'GOOD' }),
+    );
+    expect(live.errors).toEqual([]);
     expect(opcUaClient.read).not.toHaveBeenCalled();
   });
 });
@@ -599,6 +603,43 @@ describe('TagValuesHub', () => {
     await hub.flush();
 
     expect(client.messages).toHaveLength(1);
+  });
+
+  it('pushes simulated values to live subscriptions at every flush', async () => {
+    const simId = '40000000-0000-4000-8000-000000000005';
+    const { hub, client } = setupHub({
+      // Designer simulation runs while the project is running too: no connection is opened.
+      status: 'RUNNING',
+      tags: [
+        tag(simId, 'sim.angle', {
+          datasource: { type: 'SIMULATOR', config: {} },
+          dataType: 'FLOAT',
+          config: { simulation: { mode: 'sawtooth', min: 0, max: 90 } },
+        }),
+      ],
+    });
+    await hub.subscribe(client, { id: 1, projectId, tagIds: [simId] });
+    expect(client.messages[0]).toEqual(
+      expect.objectContaining({
+        type: 'snapshot',
+        values: { [simId]: expect.objectContaining({ quality: 'GOOD' }) },
+        errors: [],
+      }),
+    );
+
+    await hub.flush();
+    await hub.flush();
+
+    expect(client.messages.slice(1)).toEqual([
+      expect.objectContaining({
+        type: 'delta',
+        values: { [simId]: expect.objectContaining({ quality: 'GOOD' }) },
+      }),
+      expect.objectContaining({
+        type: 'delta',
+        values: { [simId]: expect.objectContaining({ quality: 'GOOD' }) },
+      }),
+    ]);
   });
 
   it('reports a project that does not exist', async () => {
