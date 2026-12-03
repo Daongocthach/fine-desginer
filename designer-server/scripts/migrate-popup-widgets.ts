@@ -29,7 +29,7 @@ async function main() {
   const projectIndex = args.indexOf('--project');
   const projectId = projectIndex >= 0 ? args[projectIndex + 1] : undefined;
   if (projectIndex >= 0 && !projectId) throw new Error('--project requires a UUID');
-  const known = args.filter((arg, index) => index !== projectIndex + 1 || projectIndex < 0);
+  const known = args.filter((_arg, index) => index !== projectIndex + 1 || projectIndex < 0);
   if (known.some((arg) => !['--apply', '--dry-run', '--project'].includes(arg)))
     throw new Error('Unknown argument');
   // Never print the connection string or Prisma errors containing credentials.

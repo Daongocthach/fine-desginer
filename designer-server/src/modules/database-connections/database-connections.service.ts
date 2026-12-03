@@ -92,7 +92,7 @@ export class DatabaseConnectionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly credentials: DatabaseCredentialsService,
-    private readonly tester: DatabaseConnectionTestService,
+    tester: DatabaseConnectionTestService,
   ) {
     this.probe = new DatabaseConnectionProbe(
       prisma,

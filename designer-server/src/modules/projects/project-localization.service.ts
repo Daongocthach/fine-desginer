@@ -38,7 +38,7 @@ export class ProjectLocalizationService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly gateway: AgentGatewayService,
+    gateway: AgentGatewayService,
     @Optional() private readonly documents?: DocumentsService,
   ) {
     this.translator = new ProjectTranslator(prisma, gateway, this.logger);

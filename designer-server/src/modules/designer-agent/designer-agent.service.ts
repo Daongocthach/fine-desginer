@@ -161,12 +161,12 @@ export class DesignerAgentService {
   private readonly discussion: AgentDiscussion;
 
   constructor(
-    private readonly prisma: PrismaService,
+    prisma: PrismaService,
     private readonly gateway: AgentGatewayService,
     private readonly conversations: AgentConversationsService,
-    private readonly screens?: ScreensService,
-    @Optional() private readonly tags?: TagsService,
-    @Optional() private readonly moduleRef?: ModuleRef,
+    screens?: ScreensService,
+    @Optional() tags?: TagsService,
+    @Optional() moduleRef?: ModuleRef,
   ) {
     // Routed through this.validate so the service stays the single entry point.
     const validate: DesignerAgentService['validate'] = (...args) =>
