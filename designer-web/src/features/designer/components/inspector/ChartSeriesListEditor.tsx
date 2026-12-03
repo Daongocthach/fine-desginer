@@ -17,7 +17,6 @@ import { Button } from '@/common/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { Input } from '@/common/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,13 +35,10 @@ import {
   type FocusChartSeriesDetail,
 } from '@/features/widgets/utils/chart-series.utils'
 import { useInspectorSection } from '../../hooks/useInspectorSections'
-import { TagManagerDialog } from '../TagManagerDialog'
-import { TagSearchCommand } from '../text-template/TagSearchCommand'
-import { TagTokenDetails } from './TagTokenDetails'
-import { TAG_TOKEN_CLASS_NAME } from '../../constants/inspector.constants'
+import { SeriesColorButton } from './SeriesColorButton'
+import { SeriesTagPicker } from './SeriesTagPicker'
 import { INSPECTOR_FIELD_CLASS } from './inspector-styles'
-import { paintToCss } from '@/common/utils/color-paint.utils'
-import { ColorControl, NumberControl, SegmentedControl } from './InspectorControls'
+import { NumberControl, SegmentedControl } from './InspectorControls'
 import { cn } from '@/utils/cn'
 
 interface ChartSeriesListEditorProps {
@@ -82,6 +78,11 @@ export function ChartSeriesListEditor({
   const pendingFocusRef = useRef<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const [, setContentOpen] = useInspectorSection('design.content', true)
+  // `setContentOpen` is recreated on each render; the focus listener reads the latest one from a ref.
+  const setContentOpenRef = useRef(setContentOpen)
+  useEffect(() => {
+    setContentOpenRef.current = setContentOpen
+  })
   const query = useProjectTags(projectId)
   const tags = useMemo(
     () => (query.data ?? []).filter((tag) => tagBelongsToProject(tag, projectId)),
@@ -101,7 +102,7 @@ export function ChartSeriesListEditor({
     const handleFocus = (event: Event) => {
       const detail = (event as CustomEvent<FocusChartSeriesDetail>).detail
       if (!detail || detail.widgetId !== widgetId) return
-      setContentOpen(true)
+      setContentOpenRef.current(true)
       setHighlightedId(detail.seriesId)
       window.clearTimeout(timer)
       timer = window.setTimeout(() => setHighlightedId(null), 1600)
@@ -116,8 +117,6 @@ export function ChartSeriesListEditor({
       window.removeEventListener(FOCUS_CHART_SERIES_EVENT, handleFocus)
       window.clearTimeout(timer)
     }
-    // `setContentOpen` is recreated on each render; the listener only needs the latest widget.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [widgetId])
 
   // Focus the name of a series just added with Enter / the add button.
@@ -446,171 +445,5 @@ export function ChartSeriesListEditor({
         <Plus size={13} /> {isPie ? t('designer.inspector.series.addSlice') : t('designer.inspector.series.add')}
       </Button>
     </div>
-  )
-}
-
-/** Colour swatch of a series: opens the usual colours and a hex field. */
-function SeriesColorButton({
-  label,
-  color,
-  onChange,
-}: {
-  label: string
-  color: string
-  onChange: (color: string) => void
-}) {
-  return (
-    <Popover>
-      <SimpleTooltip content={label}>
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={label}
-            className="h-8.5 w-7 shrink-0 p-0 hover:bg-accent/60"
-          >
-            <span
-              className="size-4.5 rounded-md border border-foreground/20 shadow-2xs"
-              style={paintToCss(color, 'background')}
-            />
-          </Button>
-        </PopoverTrigger>
-      </SimpleTooltip>
-      <PopoverContent className="w-60 p-3" side="left" align="start">
-        <div className="mb-3 grid grid-cols-8 gap-1.5">
-          {DEFAULT_SERIES_COLORS.map((swatch) => (
-            <SimpleTooltip key={swatch} content={swatch}>
-              <Button
-                type="button"
-                variant={null}
-                size={null}
-                aria-label={swatch}
-                onClick={() => onChange(swatch)}
-                className={cn(
-                  'size-5 rounded-md border border-border p-0 transition-transform hover:scale-110',
-                  swatch.toLowerCase() === color.toLowerCase() &&
-                    'ring-2 ring-primary ring-offset-1 ring-offset-background',
-                )}
-                style={{ backgroundColor: swatch }}
-              />
-            </SimpleTooltip>
-          ))}
-        </div>
-        <ColorControl label={label} value={color} onChange={onChange} />
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-interface SeriesTagPickerProps {
-  label: string
-  tagId?: string
-  tag?: { id: string; name: string; dataType?: string | null; address?: string | null }
-  tags: Array<{ id: string; name: string; dataType?: string | null; address?: string | null }>
-  /** Picks tags in the project's tag manager popup instead of the search popover. */
-  projectId?: string
-  isLoading: boolean
-  error: string | null
-  onRetry: () => void
-  onSelect: (tag: { id: string; name: string }) => void
-  onUnbind: () => void
-}
-
-function SeriesTagPicker({
-  label,
-  tagId,
-  tag,
-  tags,
-  projectId,
-  isLoading,
-  error,
-  onRetry,
-  onSelect,
-  onUnbind,
-}: SeriesTagPickerProps) {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const [searching, setSearching] = useState(false)
-  const [managerOpen, setManagerOpen] = useState(false)
-
-  const tokenText = tagId ? `{${tag?.name ?? tagId}}` : '{ + }'
-
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        if (next && !tagId && projectId) {
-          setManagerOpen(true)
-          return
-        }
-        setOpen(next)
-        if (!next) setSearching(false)
-      }}
-    >
-      <div className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-muted/40 px-2 text-xs">
-        <span className="shrink-0 text-3xs font-medium text-muted-foreground">{label}</span>
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label={`${label}: ${tokenText}`}
-            className={cn(
-              TAG_TOKEN_CLASS_NAME,
-              'h-auto min-w-0 flex-1 justify-start truncate p-0 hover:bg-transparent active:scale-100',
-            )}
-          >
-            <span className="truncate">{tokenText}</span>
-          </Button>
-        </PopoverTrigger>
-      </div>
-
-      <PopoverContent className="w-72" side="left" align="start">
-        {tagId && !searching ? (
-          <TagTokenDetails
-            tagId={tagId}
-            tag={tag}
-            onChangeTag={() => {
-              if (projectId) {
-                setOpen(false)
-                setManagerOpen(true)
-              } else setSearching(true)
-            }}
-            onUnbind={() => {
-              onUnbind()
-              setOpen(false)
-            }}
-          />
-        ) : (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm font-semibold">{t('designer.textTemplate.chooseTag')}</p>
-            <TagSearchCommand
-              tags={tags}
-              loading={isLoading}
-              error={error}
-              onRetry={onRetry}
-              selectedTagId={tagId}
-              onSelect={(picked) => {
-                onSelect(picked)
-                setOpen(false)
-                setSearching(false)
-              }}
-            />
-          </div>
-        )}
-      </PopoverContent>
-      {projectId && (
-        <TagManagerDialog
-          projectId={projectId}
-          open={managerOpen}
-          onOpenChange={setManagerOpen}
-          attachedTagIds={tagId ? [tagId] : []}
-          onPickTag={(picked) => {
-            onSelect(picked)
-            setManagerOpen(false)
-          }}
-        />
-      )}
-    </Popover>
   )
 }
