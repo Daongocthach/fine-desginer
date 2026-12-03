@@ -6451,7 +6451,6 @@ export const en: TranslationResource = {
       usageCount_other: 'Used in {{count}} places',
       syntaxError: 'Error on line {{line}}',
       whereUsed: 'Where used',
-      importedBy: 'Imported by {{name}}',
       legacyHtml_one: 'HTML (legacy) · {{count}} file',
       legacyHtml_other: 'HTML (legacy) · {{count}} files',
       legacyHtmlHint:
@@ -6462,7 +6461,6 @@ export const en: TranslationResource = {
     usage: {
       startup: 'Runs when the project starts',
       screen: 'screen',
-      screenEvent: 'Screen event',
     },
     save: {
       functionInUseTitle: 'Functions in use',

@@ -6433,7 +6433,6 @@ export const vi = {
       usageCount_other: 'Đang dùng ở {{count}} chỗ',
       syntaxError: 'Lỗi dòng {{line}}',
       whereUsed: 'Nơi sử dụng',
-      importedBy: 'Được import bởi {{name}}',
       legacyHtml_one: 'HTML (cũ) · {{count}} file',
       legacyHtml_other: 'HTML (cũ) · {{count}} file',
       legacyHtmlHint: 'HTML nay được viết ngay trong widget. Mở widget đang dùng file để chép HTML vào widget.',
@@ -6443,7 +6442,6 @@ export const vi = {
     usage: {
       startup: 'Chạy khi dự án khởi động',
       screen: 'màn hình',
-      screenEvent: 'Sự kiện màn hình',
     },
     save: {
       functionInUseTitle: 'Hàm đang được sử dụng',

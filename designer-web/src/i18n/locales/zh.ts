@@ -6359,7 +6359,6 @@ export const zh: TranslationResource = {
       usageCount_other: '在 {{count}} 处使用',
       syntaxError: '第 {{line}} 行错误',
       whereUsed: '使用位置',
-      importedBy: '被 {{name}} 导入',
       legacyHtml_one: 'HTML（旧）· {{count}} 个文件',
       legacyHtml_other: 'HTML（旧）· {{count}} 个文件',
       legacyHtmlHint: 'HTML 现在直接写在组件中。打开使用该文件的组件，将 HTML 复制到组件中。',
@@ -6369,7 +6368,6 @@ export const zh: TranslationResource = {
     usage: {
       startup: '项目启动时运行',
       screen: '画面',
-      screenEvent: '画面事件',
     },
     save: {
       functionInUseTitle: '函数正在使用',
