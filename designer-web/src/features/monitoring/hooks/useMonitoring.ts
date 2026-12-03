@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   acknowledgeAlarms,
@@ -91,7 +91,13 @@ export function useTagHistory(projectId: string | undefined, query: TagHistoryQu
   const source = useMonitoringSource()
   const key = query && projectId && source.history ? JSON.stringify([source.key, projectId, query]) : ''
   const [state, setState] = useState<{ key: string; data?: TagHistoryResponse; error?: unknown }>({ key: '' })
+  // Latest inputs for the fetch effect, which re-runs only when `key` changes.
+  const latestRef = useRef({ source, projectId, query })
   useEffect(() => {
+    latestRef.current = { source, projectId, query }
+  })
+  useEffect(() => {
+    const { source, projectId, query } = latestRef.current
     if (!key || !source.history || !projectId || !query) return
     const controller = new AbortController()
     source
@@ -102,7 +108,6 @@ export function useTagHistory(projectId: string | undefined, query: TagHistoryQu
       })
     return () => controller.abort()
     // `key` covers the source, project and query.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   return state.key === key && key ? { data: state.data, error: state.error } : { data: undefined, error: undefined }
 }

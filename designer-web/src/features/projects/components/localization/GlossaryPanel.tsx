@@ -233,10 +233,12 @@ function GlossaryEditor({
   }, [closeGuardRef, dirty])
 
   // A `{t.key}` clicked in a widget text: scroll to its row (built above) and focus it.
+  // Props of the first render: this effect only reacts to the request present on mount.
+  const mountRef = useRef({ focusRequest, onFocusHandled, focus: initial.focus, languages, defaultLocale, t })
   useEffect(() => {
+    const { focusRequest, onFocusHandled, focus, languages, defaultLocale, t } = mountRef.current
     if (!focusRequest) return
     onFocusHandled?.(focusRequest.id)
-    const focus = initial.focus
     if (!focus) {
       toast.info(t('localization.glossary.keyNotFound', { key: focusRequest.key }))
       return
@@ -260,8 +262,6 @@ function GlossaryEditor({
       window.cancelAnimationFrame(frame)
       window.clearTimeout(timer)
     }
-    // Once, on mount: the request was applied when the rows were built.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const changeRow = (id: number, change: (row: GlossaryRow) => GlossaryRow) => {
