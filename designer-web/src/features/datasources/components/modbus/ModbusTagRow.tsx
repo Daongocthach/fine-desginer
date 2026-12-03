@@ -1,10 +1,8 @@
-import { Fragment, useCallback, useEffect, useMemo, type KeyboardEvent } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { Check, Trash2, Undo2, X } from 'lucide-react'
 import { useFieldError } from '@/common/components/form'
-import { Button } from '@/common/components/ui/button'
 import { Checkbox } from '@/common/components/ui/checkbox'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
@@ -13,7 +11,6 @@ import { toast } from '@/common/components/ui/sonner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useCreateTag, useUpdateTag } from '@/features/tags/hooks/useTags'
 import type { Tag, TagValueState } from '@/features/tags/types'
-import { LIVE_VALUE_MAX_DECIMALS } from '@/features/tags/utils/tag-values.utils'
 import { cn } from '@/utils/cn'
 import {
   MODBUS_AREAS,
@@ -28,12 +25,7 @@ import {
   type ModbusTagFormValues,
 } from '../../schemas/modbus.schema'
 import type { Datasource } from '../../types'
-import {
-  formatModbusValue,
-  modbusApiErrorMessage,
-  modbusQualityLabel,
-  modbusQualityTone,
-} from '../../utils/modbus-messages.utils'
+import { modbusApiErrorMessage } from '../../utils/modbus-messages.utils'
 import {
   emptyModbusTagValues,
   toModbusTagFormValues,
@@ -41,23 +33,11 @@ import {
   toModbusTagUpdatePayload,
 } from '../../utils/modbus.mapper'
 import { byteOrdersFor, dataTypesForArea, isWritableArea, modbusWidth } from '../../utils/modbus.utils'
+import { LiveCells } from './ModbusLiveCells'
+import { ModbusTagRowActions } from './ModbusTagRowActions'
 
 /** Columns of the editable tag table (name … actions). */
 export const MODBUS_TAG_TABLE_COLUMNS = 10
-
-const QUALITY_DOT = {
-  good: 'bg-success',
-  uncertain: 'bg-warning',
-  bad: 'bg-destructive',
-  none: 'bg-muted-foreground/40',
-} as const
-
-const QUALITY_TEXT = {
-  good: 'text-success',
-  uncertain: 'text-warning',
-  bad: 'text-destructive',
-  none: 'text-muted-foreground',
-} as const
 
 const FIELD_ORDER = [
   'name',
@@ -126,12 +106,8 @@ export function ModbusTagRow({
       ),
     [allTags, tagId],
   )
-  const defaultValues = useMemo(
-    () => (tag ? toModbusTagFormValues(tag) : (draftValues ?? emptyModbusTagValues())),
-    // Only the first values count; a saved tag resets the form itself.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  )
+  // Only the first values count; a saved tag resets the form itself.
+  const [defaultValues] = useState(() => (tag ? toModbusTagFormValues(tag) : (draftValues ?? emptyModbusTagValues())))
   const {
     control,
     register,
@@ -448,65 +424,19 @@ export function ModbusTagRow({
         <LiveCells reading={reading} unit={isDraft ? undefined : (tag?.unit ?? undefined)} draft={isDraft} />
 
         <TableCell className={cn(CELL, 'pr-2')}>
-          <div className="flex items-center justify-end gap-0.5 pt-0.5">
-            {unsaved && (
-              <SimpleTooltip content={t('common.save')}>
-                <Button
-                  type="button"
-                  size="icon-xs"
-                  onClick={() => void submit()}
-                  disabled={pending}
-                  aria-label={isDraft ? t('modbus.manager.saveNewRow') : t('modbus.manager.saveRow', { name })}
-                >
-                  <Check className="size-3.5" aria-hidden="true" />
-                </Button>
-              </SimpleTooltip>
-            )}
-            {isDraft ? (
-              <SimpleTooltip content={t('common.cancel')}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => onRemoveDraft(rowKey)}
-                  disabled={pending}
-                  aria-label={t('modbus.manager.removeNewRow')}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <X className="size-3.5" aria-hidden="true" />
-                </Button>
-              </SimpleTooltip>
-            ) : isDirty ? (
-              <SimpleTooltip content={t('modbus.manager.revert')}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => reset()}
-                  disabled={pending}
-                  aria-label={t('modbus.manager.revertRow', { name })}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <Undo2 className="size-3.5" aria-hidden="true" />
-                </Button>
-              </SimpleTooltip>
-            ) : (
-              tag && (
-                <SimpleTooltip content={t('common.delete')}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={t('modbus.manager.deleteTag', { name: tag.name })}
-                    onClick={() => onDelete(tag)}
-                    className="text-muted-foreground transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:bg-destructive/10 hover:text-destructive [@media(hover:hover)]:opacity-0"
-                  >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
-                  </Button>
-                </SimpleTooltip>
-              )
-            )}
-          </div>
+          <ModbusTagRowActions
+            rowKey={rowKey}
+            tag={tag}
+            name={name}
+            isDraft={isDraft}
+            isDirty={isDirty}
+            unsaved={unsaved}
+            pending={pending}
+            onSubmit={() => void submit()}
+            onRevert={() => reset()}
+            onRemoveDraft={onRemoveDraft}
+            onDelete={onDelete}
+          />
         </TableCell>
       </TableRow>
 
@@ -527,36 +457,4 @@ function Placeholder() {
   return <span className="block pt-2 pl-2 font-mono text-xs text-muted-foreground opacity-60">—</span>
 }
 
-/** Live value (at most 2 decimals) and quality of a tag; a new row has no reading yet. */
-export function LiveCells({ reading, unit, draft }: { reading?: TagValueState; unit?: string; draft?: boolean }) {
-  const { t, i18n } = useTranslation()
-  const tone = modbusQualityTone(reading?.quality)
-  const hasValue = reading?.value !== undefined && reading?.value !== null
-  return (
-    <>
-      <TableCell className="px-3 py-2.5 text-right align-top whitespace-nowrap">
-        <span
-          className={cn(
-            'font-mono text-xs tabular-nums',
-            hasValue ? 'font-medium text-foreground' : 'text-muted-foreground',
-          )}
-        >
-          {formatModbusValue(reading?.value, i18n.language, LIVE_VALUE_MAX_DECIMALS)}
-        </span>
-        {unit && hasValue && <span className="ml-1 text-xs text-muted-foreground">{unit}</span>}
-      </TableCell>
-      <TableCell className="px-3 py-2.5 align-top">
-        {draft ? (
-          <span className="text-xs text-muted-foreground">{t('modbus.manager.unsavedRow')}</span>
-        ) : (
-          <span
-            className={cn('inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap', QUALITY_TEXT[tone])}
-          >
-            <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', QUALITY_DOT[tone])} />
-            {modbusQualityLabel(t, reading?.quality)}
-          </span>
-        )}
-      </TableCell>
-    </>
-  )
-}
+export { LiveCells } from './ModbusLiveCells'

@@ -1,20 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  Activity,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  Pencil,
-  Plus,
-  Save,
-  ScanSearch,
-  Search,
-  Settings2,
-  Trash2,
-  Undo2,
-  X,
-} from 'lucide-react'
+import { Pencil, Trash2, Undo2 } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,104 +12,26 @@ import {
   AlertDialogTitle,
 } from '@/common/components/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
-import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogBar, DialogContent } from '@/common/components/ui/dialog'
-import { Input } from '@/common/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
 import { toast } from '@/common/components/ui/sonner'
-import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useDeleteTag, useProjectTags, useTagValues } from '@/features/tags/hooks'
 import type { Tag } from '@/features/tags/types'
 import { getErrorMessage } from '@/services/api'
-import { cn } from '@/utils/cn'
 import { MODBUS_AREAS, type ModbusArea } from '../../constants/modbus.constants'
 import { useModbusTest, useModbusTestResult } from '../../hooks/useModbus'
 import { useModbusStatusView } from '../../hooks/useModbusStatus'
-import type { ModbusTagFormValues } from '../../schemas/modbus.schema'
 import type { Datasource } from '../../types'
-import { formatModbusTime, modbusApiErrorMessage } from '../../utils/modbus-messages.utils'
-import {
-  isModbusDataType,
-  modbusConfigOf,
-  modbusEndpointLabel,
-  modbusRangeLabel,
-  modbusTagDecoding,
-  parseModbusAddress,
-  type ModbusStatusKind,
-} from '../../utils/modbus.utils'
+import { formatModbusTime } from '../../utils/modbus-messages.utils'
+import { modbusConfigOf } from '../../utils/modbus.utils'
 import { ModbusRegisterReader } from './ModbusRegisterReader'
 import { emptyModbusTagValues } from '../../utils/modbus.mapper'
-import { LiveCells, ModbusTagRow } from './ModbusTagRow'
-import { ModbusTestResultView } from './ModbusTestResultView'
+import { ModbusConnectionBar } from './ModbusConnectionBar'
+import { toTagRow, type AreaFilter, type DraftRow, type SortField } from './ModbusManagerDialog.utils'
+import { ModbusTagsList, type ModbusSort } from './ModbusTagsList'
+import { ModbusTagsToolbar } from './ModbusTagsToolbar'
 
 export type ModbusManagerTab = 'tags' | 'reader'
-
-type SortField = 'name' | 'address' | 'value'
-type AreaFilter = 'ALL' | ModbusArea
-/** A new row typed by hand, not saved yet. */
-interface DraftRow {
-  key: string
-  values: ModbusTagFormValues
-}
-
-const AREA_CHIP: Record<ModbusArea, string> = {
-  HR: 'bg-primary/10 text-primary ring-primary/20',
-  IR: 'bg-primary/10 text-primary ring-primary/20',
-  CO: 'bg-warning/10 text-warning ring-warning/20',
-  DI: 'bg-success/10 text-success ring-success/20',
-}
-
-/** Dot on the connection icon; nothing while untested so the header stays quiet. */
-const STATUS_DOT: Partial<Record<ModbusStatusKind, string>> = {
-  testing: 'bg-info animate-pulse',
-  readOk: 'bg-success',
-  tcpOnly: 'bg-warning',
-  exception: 'bg-warning',
-  timeout: 'bg-destructive',
-  refused: 'bg-destructive',
-  config: 'bg-destructive',
-  error: 'bg-destructive',
-}
-
-interface TagRow {
-  tag: Tag
-  area: ModbusArea | null
-  offset: number
-  addressLabel: string
-  dataType: string
-  scale: number
-  valueOffset: number
-}
-
-function toTagRow(tag: Tag): TagRow {
-  const address = parseModbusAddress(tag.address)
-  const dataType = tag.dataType.toUpperCase()
-  const decoding = modbusTagDecoding(tag.config)
-  return {
-    tag,
-    area: address?.area ?? null,
-    offset: address?.offset ?? 0,
-    addressLabel: address
-      ? modbusRangeLabel(address.area, address.offset, isModbusDataType(dataType) ? dataType : 'INT16')
-      : tag.address,
-    dataType,
-    scale: decoding.scale,
-    valueOffset: decoding.valueOffset,
-  }
-}
-
-/** "× 0,1 − 2"; empty when the raw value is used as is. */
-function conversionLabel(row: TagRow, locale: string): string {
-  if (row.dataType === 'BOOL' || (row.scale === 1 && row.valueOffset === 0)) return ''
-  const format = (value: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(value)
-  const parts: string[] = []
-  if (row.scale !== 1) parts.push(`× ${format(row.scale)}`)
-  if (row.valueOffset !== 0) parts.push(`${row.valueOffset < 0 ? '−' : '+'} ${format(Math.abs(row.valueOffset))}`)
-  return parts.join(' ')
-}
 
 interface ModbusManagerDialogProps {
   datasource: Datasource | null
@@ -190,7 +98,7 @@ function ManagerBody({
   const [view, setView] = useState<ModbusManagerTab>(initialTab)
   const [search, setSearch] = useState('')
   const [areaFilter, setAreaFilter] = useState<AreaFilter>('ALL')
-  const [sort, setSort] = useState<{ field: SortField; dir: 'asc' | 'desc' }>({ field: 'name', dir: 'asc' })
+  const [sort, setSort] = useState<ModbusSort>({ field: 'name', dir: 'asc' })
   const [drafts, setDrafts] = useState<DraftRow[]>([])
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const [dirtyKeys, setDirtyKeys] = useState<ReadonlySet<string>>(() => new Set())
@@ -218,7 +126,6 @@ function ManagerBody({
   const stored = useModbusTestResult(projectId, datasource.id)
   const status = useModbusStatusView(datasource, stored.data, test.isPending)
   const [testOpen, setTestOpen] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const runTest = () => {
     setTestOpen(true)
     test.mutate({ datasourceId: datasource.id })
@@ -335,136 +242,24 @@ function ManagerBody({
     }
   }
 
-  const sortHeader = (field: SortField, label: string, className?: string) => {
-    const active = sort.field === field
-    const Icon = active ? (sort.dir === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown
-    return (
-      <TableHead
-        className={cn('h-10 px-3', className)}
-        aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
-      >
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => toggleSort(field)}
-          className={cn(
-            'h-auto gap-1 rounded-md p-0 text-[length:inherit] font-semibold text-muted-foreground hover:bg-transparent hover:text-foreground active:scale-100',
-            active && 'text-foreground',
-          )}
-        >
-          {label}
-          <Icon aria-hidden="true" className={cn('size-3', !active && 'opacity-50')} />
-        </Button>
-      </TableHead>
-    )
-  }
-
   const lastUpdate = snapshot?.timestamp ? formatModbusTime(snapshot.timestamp, i18n.language) : null
-  const showTable = drafts.length > 0 || visible.length > 0
 
   return (
     <>
       <DialogBar title={datasource.name} onClose={requestClose} />
 
-      {/* Toolbar: endpoint on the left, connection status and settings on the right */}
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
-        <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
-          {modbusEndpointLabel(datasource)}
-        </span>
-        <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
-          <SimpleTooltip content={status.label}>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                className="relative"
-                aria-label={`${t('modbus.manager.connectionMenu')} · ${status.label}`}
-              >
-                <Settings2 className="size-4" aria-hidden="true" />
-                {STATUS_DOT[status.kind] && (
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-background',
-                      STATUS_DOT[status.kind],
-                    )}
-                  />
-                )}
-              </Button>
-            </PopoverTrigger>
-          </SimpleTooltip>
-          <PopoverContent align="end" className="w-72 space-y-3 p-3">
-            <div className="space-y-1.5 text-xs">
-              <p className="font-mono text-foreground break-all">{modbusEndpointLabel(datasource)}</p>
-              <p className="text-muted-foreground">
-                {t('modbus.form.unitShort', { unitId: config.unitId })}
-                <span aria-hidden="true"> · </span>
-                {t('modbus.manager.pollEvery', { ms: config.pollIntervalMs })}
-              </p>
-              <p className="flex items-center gap-1.5 text-muted-foreground">
-                <span
-                  aria-hidden="true"
-                  className={cn('size-1.5 shrink-0 rounded-full', STATUS_DOT[status.kind] ?? 'bg-muted-foreground/40')}
-                />
-                <span className="truncate">{status.label}</span>
-              </p>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="justify-start"
-                disabled={test.isPending}
-                onClick={() => {
-                  setSettingsOpen(false)
-                  runTest()
-                }}
-              >
-                <Activity className="size-4" aria-hidden="true" />
-                {t('modbus.manager.testConnection')}
-              </Button>
-              {canEdit && onConfigure && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="justify-start"
-                  onClick={() => {
-                    setSettingsOpen(false)
-                    onConfigure(datasource)
-                  }}
-                >
-                  <Settings2 className="size-4" aria-hidden="true" />
-                  {t('modbus.manager.configure')}
-                </Button>
-              )}
-            </div>
-          </PopoverContent>
-        </Popover>
-      </div>
-
-      {testOpen && (
-        <div className="relative shrink-0 border-b border-border px-6 py-3">
-          <ModbusTestResultView status={status} config={config} className="pr-10" />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => setTestOpen(false)}
-            aria-label={t('modbus.manager.hideTest')}
-            className="absolute top-1.5 right-7 text-muted-foreground"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </Button>
-          {test.error && (
-            <p role="alert" className="mt-1.5 text-xs text-destructive">
-              {modbusApiErrorMessage(t, test.error, t('modbus.test.failed'))}
-            </p>
-          )}
-        </div>
-      )}
+      <ModbusConnectionBar
+        datasource={datasource}
+        config={config}
+        status={status}
+        canEdit={canEdit}
+        testing={test.isPending}
+        testOpen={testOpen}
+        testError={test.error}
+        onRunTest={runTest}
+        onHideTest={() => setTestOpen(false)}
+        onConfigure={onConfigure}
+      />
 
       <Tabs
         value={view}
@@ -489,56 +284,19 @@ function ManagerBody({
         {/* Kept mounted so rows being typed survive a look at the reader. */}
         <TabsContent value="tags" forceMount className="flex min-h-0 flex-1 data-[state=inactive]:hidden">
           <div className="flex min-w-0 flex-1 flex-col">
-            {/* Toolbar */}
-            <div className="flex shrink-0 flex-wrap items-center gap-2 px-6 py-3">
-              {rows.length > 0 && (
-                <>
-                  <Input
-                    aria-label={t('modbus.manager.search')}
-                    placeholder={t('modbus.manager.search')}
-                    startIcon={<Search className="size-4 text-muted-foreground" aria-hidden="true" />}
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    containerClassName="w-64"
-                  />
-                  <ToggleGroup
-                    type="single"
-                    value={areaFilter}
-                    onValueChange={(next) => next && setAreaFilter(next as AreaFilter)}
-                    aria-label={t('modbus.manager.filterArea')}
-                    className="h-9 gap-0.5 rounded-xl bg-muted/60 p-1"
-                  >
-                    {(['ALL', ...MODBUS_AREAS] as const).map((item) => {
-                      if (item !== 'ALL' && areaCounts[item] === 0) return null
-                      return (
-                        <SimpleTooltip key={item} content={item === 'ALL' ? undefined : t(`modbus.areas.${item}`)}>
-                          <ToggleGroupItem
-                            value={item}
-                            className="h-7 min-w-0 px-2.5 text-xs font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-                          >
-                            {item === 'ALL' ? t('modbus.manager.filterAll') : <span className="font-mono">{item}</span>}
-                          </ToggleGroupItem>
-                        </SimpleTooltip>
-                      )
-                    })}
-                  </ToggleGroup>
-                </>
-              )}
-              {canEdit && (
-                <div className="ml-auto flex items-center gap-2">
-                  {unsavedCount > 0 && (
-                    <Button type="button" variant="outline" onClick={() => void saveAll()} disabled={savingAll}>
-                      <Save className="size-4" aria-hidden="true" />
-                      {savingAll ? t('common.saving') : t('modbus.manager.saveAll', { count: unsavedCount })}
-                    </Button>
-                  )}
-                  <Button type="button" onClick={addRow}>
-                    <Plus className="size-4" aria-hidden="true" />
-                    {t('modbus.manager.addTag')}
-                  </Button>
-                </div>
-              )}
-            </div>
+            <ModbusTagsToolbar
+              hasRows={rows.length > 0}
+              search={search}
+              onSearchChange={setSearch}
+              areaFilter={areaFilter}
+              onAreaFilterChange={setAreaFilter}
+              areaCounts={areaCounts}
+              canEdit={canEdit}
+              unsavedCount={unsavedCount}
+              savingAll={savingAll}
+              onSaveAll={() => void saveAll()}
+              onAddRow={addRow}
+            />
 
             {connectionError && (
               <Alert variant="destructive" className="mx-6 mb-2 w-auto py-2">
@@ -546,135 +304,27 @@ function ManagerBody({
               </Alert>
             )}
 
-            {/* List */}
-            <div className="flex min-h-0 flex-1 flex-col px-6 pb-2">
-              {tagsQuery.isLoading ? (
-                <p role="status" className="p-10 text-center text-sm text-muted-foreground">
-                  {t('modbus.manager.loading')}
-                </p>
-              ) : tagsQuery.isError ? (
-                <div role="alert" className="p-10 text-center text-sm text-destructive">
-                  {getErrorMessage(tagsQuery.error, t('modbus.manager.loadError'))}
-                  <div className="mt-3">
-                    <Button type="button" variant="outline" size="sm" onClick={() => void tagsQuery.refetch()}>
-                      {t('common.retry')}
-                    </Button>
-                  </div>
-                </div>
-              ) : tags.length === 0 && drafts.length === 0 ? (
-                <EmptyTags canEdit={canEdit} onRead={() => setView('reader')} />
-              ) : !showTable ? (
-                <p className="p-10 text-center text-sm text-muted-foreground">
-                  {query ? t('modbus.manager.noMatch', { search }) : t('modbus.manager.noMatchFilter')}
-                </p>
-              ) : (
-                <Table className={canEdit ? 'min-w-[1080px]' : undefined}>
-                  <TableHeader className="sticky top-0 z-10 bg-card [&_tr]:bg-primary/10 [&_th]:text-xs [&_th]:font-medium [&_th]:tracking-normal [&_th]:normal-case">
-                    {canEdit ? (
-                      <TableRow className="hover:bg-transparent">
-                        {sortHeader('name', t('modbus.columns.name'), 'min-w-40')}
-                        {sortHeader('address', t('modbus.columns.address'), 'w-44 px-1.5')}
-                        <TableHead className="h-10 w-28 px-1.5">{t('modbus.columns.type')}</TableHead>
-                        <TableHead className="h-10 w-24 px-1.5">{t('modbus.columns.byteOrder')}</TableHead>
-                        <TableHead className="h-10 w-48 px-1.5">{t('modbus.columns.conversion')}</TableHead>
-                        <TableHead className="h-10 w-20 px-1.5">{t('modbus.columns.unit')}</TableHead>
-                        <SimpleTooltip content={t('modbus.tag.allowWrite')}>
-                          <TableHead className="h-10 w-12 px-1.5 text-center">{t('modbus.columns.write')}</TableHead>
-                        </SimpleTooltip>
-                        {sortHeader('value', t('modbus.columns.value'), 'w-32 text-right [&>button]:flex-row-reverse')}
-                        <TableHead className="h-10 w-32 px-3">{t('modbus.columns.quality')}</TableHead>
-                        <TableHead className="h-10 w-16 px-2">
-                          <span className="sr-only">{t('modbus.columns.actions')}</span>
-                        </TableHead>
-                      </TableRow>
-                    ) : (
-                      <TableRow className="hover:bg-transparent">
-                        {sortHeader('name', t('modbus.columns.name'))}
-                        {sortHeader('address', t('modbus.columns.address'), 'w-36')}
-                        <TableHead className="h-10 w-28 px-3">{t('modbus.columns.type')}</TableHead>
-                        <TableHead className="h-10 w-32 px-3">{t('modbus.columns.conversion')}</TableHead>
-                        {sortHeader('value', t('modbus.columns.value'), 'w-36 text-right [&>button]:flex-row-reverse')}
-                        <TableHead className="h-10 w-36 px-3">{t('modbus.columns.quality')}</TableHead>
-                      </TableRow>
-                    )}
-                  </TableHeader>
-                  <TableBody>
-                    {canEdit &&
-                      drafts.map((draft) => (
-                        <ModbusTagRow
-                          key={draft.key}
-                          rowKey={draft.key}
-                          projectId={projectId}
-                          datasource={datasource}
-                          tag={null}
-                          draftValues={draft.values}
-                          allTags={tags}
-                          autoFocus={focusKey === draft.key}
-                          onSaved={onRowSaved}
-                          onRemoveDraft={removeDraft}
-                          onDelete={setDeleting}
-                          onDirtyChange={onDirtyChange}
-                          registerSave={registerSave}
-                        />
-                      ))}
-                    {visible.map((row) =>
-                      canEdit ? (
-                        <ModbusTagRow
-                          key={row.tag.id}
-                          rowKey={row.tag.id}
-                          projectId={projectId}
-                          datasource={datasource}
-                          tag={row.tag}
-                          allTags={tags}
-                          reading={snapshot?.values[row.tag.id]}
-                          onSaved={onRowSaved}
-                          onRemoveDraft={removeDraft}
-                          onDelete={setDeleting}
-                          onDirtyChange={onDirtyChange}
-                          registerSave={registerSave}
-                        />
-                      ) : (
-                        <TableRow key={row.tag.id} className="border-border/70">
-                          <TableCell className="max-w-0 px-3 py-2.5">
-                            <SimpleTooltip content={row.tag.name}>
-                              <span className="block truncate font-medium text-foreground">{row.tag.name}</span>
-                            </SimpleTooltip>
-                          </TableCell>
-                          <TableCell className="px-3 py-2.5 whitespace-nowrap">
-                            {row.area ? (
-                              <span className="inline-flex items-center gap-1.5">
-                                <SimpleTooltip content={t(`modbus.areas.${row.area}`)}>
-                                  <span
-                                    className={cn(
-                                      'inline-flex h-5 items-center rounded-md px-1.5 font-mono text-2xs font-semibold ring-1 ring-inset',
-                                      AREA_CHIP[row.area],
-                                    )}
-                                  >
-                                    {row.area}
-                                  </span>
-                                </SimpleTooltip>
-                                <span className="font-mono text-xs text-foreground tabular-nums">
-                                  {row.addressLabel.slice(row.area.length + 1)}
-                                </span>
-                              </span>
-                            ) : (
-                              <span className="font-mono text-xs">{row.tag.address}</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="px-3 py-2.5 font-mono text-xs text-muted-foreground">
-                            {row.dataType}
-                          </TableCell>
-                          <TableCell className="px-3 py-2.5 font-mono text-xs whitespace-nowrap text-muted-foreground">
-                            {conversionLabel(row, i18n.language) || <span className="opacity-60">—</span>}
-                          </TableCell>
-                          <LiveCells reading={snapshot?.values[row.tag.id]} unit={row.tag.unit ?? undefined} />
-                        </TableRow>
-                      ),
-                    )}
-                  </TableBody>
-                </Table>
-              )}
-            </div>
+            <ModbusTagsList
+              query={tagsQuery}
+              projectId={projectId}
+              datasource={datasource}
+              canEdit={canEdit}
+              tags={tags}
+              drafts={drafts}
+              visible={visible}
+              values={snapshot?.values}
+              focusKey={focusKey}
+              sort={sort}
+              search={search}
+              searchQuery={query}
+              onSort={toggleSort}
+              onRead={() => setView('reader')}
+              onDelete={setDeleting}
+              onRowSaved={onRowSaved}
+              onRemoveDraft={removeDraft}
+              onDirtyChange={onDirtyChange}
+              registerSave={registerSave}
+            />
 
             {/* Status bar */}
             <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border/70 px-6 py-2.5 text-2xs text-muted-foreground">
@@ -752,61 +402,5 @@ function ManagerBody({
         </AlertDialogContent>
       </AlertDialog>
     </>
-  )
-}
-
-/** First run: PLC read option when no tags yet (add button is already in the top toolbar). */
-function EmptyTags({ canEdit, onRead }: { canEdit: boolean; onRead: () => void }) {
-  const { t } = useTranslation()
-  return (
-    <div className="flex min-h-full flex-col items-center justify-center py-10 text-center">
-      <h3 className="text-base font-semibold text-foreground">{t('modbus.manager.emptyTitle')}</h3>
-      <p className="mt-1 max-w-md text-sm text-muted-foreground">{t('modbus.manager.emptyDescription')}</p>
-      {canEdit && (
-        <div className="mt-6 flex w-full max-w-sm justify-center">
-          <EmptyChoice
-            icon={<ScanSearch className="size-5" aria-hidden="true" />}
-            title={t('modbus.manager.readRange')}
-            description={t('modbus.manager.readRangeHint')}
-            onClick={onRead}
-            primary
-          />
-        </div>
-      )}
-    </div>
-  )
-}
-
-function EmptyChoice({
-  icon,
-  title,
-  description,
-  onClick,
-  primary,
-}: {
-  icon: ReactNode
-  title: string
-  description: string
-  onClick: () => void
-  primary?: boolean
-}) {
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      onClick={onClick}
-      className="h-auto flex-col items-start gap-2 p-4 text-left whitespace-normal hover:border-primary/50 hover:bg-primary/5"
-    >
-      <span
-        className={cn(
-          'flex size-9 items-center justify-center rounded-xl',
-          primary ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground',
-        )}
-      >
-        {icon}
-      </span>
-      <span className="text-sm font-semibold text-foreground">{title}</span>
-      <span className="text-xs leading-relaxed font-normal text-muted-foreground">{description}</span>
-    </Button>
   )
 }
