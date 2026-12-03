@@ -35,7 +35,7 @@ import {
 } from '../../utils/screen-layout.utils'
 import { useScreenDragDrop } from '../../hooks/useScreenDragDrop'
 import { ScreenItem } from './ScreenItem'
-import { ScreenListSection } from './ScreenListSection'
+import { ScreenListSection, TreeElbow } from './ScreenListSection'
 import { ScreenGroupTree, type ScreenTreeContext } from './ScreenGroupTree'
 import { ScreenGroupNameDialog } from './ScreenGroupNameDialog'
 import { ScreenGroupHeaderActions } from './ScreenGroupHeaderActions'
@@ -402,21 +402,40 @@ export function ProjectScreensTab({
               <div className="space-y-0.5">{matches.map((screen) => renderScreen(screen, null))}</div>
             )}
           </ScreenListSection>
+        ) : hasGroups ? (
+          <>
+            <div className="space-y-1">
+              {tree.roots.map((node) => (
+                <ScreenGroupTree key={node.group.id} node={node} depth={0} ctx={treeContext} />
+              ))}
+            </div>
+            <ScreenListSection
+              title={t('designer.screensTab.ungrouped')}
+              count={tree.ungrouped.length}
+              dropHandlers={dnd.dropProps(rootDropKey, rootTarget)}
+              dropActive={dnd.overKey === rootDropKey}
+              railed
+              empty={tree.ungrouped.length === 0}
+              emptyText={t('designer.screensTab.groupEmpty')}
+            >
+              {tree.ungrouped.map((screen) => (
+                <div key={screen.id} className="relative">
+                  <TreeElbow />
+                  {renderScreen(screen, null)}
+                </div>
+              ))}
+            </ScreenListSection>
+          </>
         ) : (
           <ScreenListSection
-            title={hasGroups ? t('designer.screensTab.ungrouped') : t('designer.screensTab.pages')}
+            title={t('designer.screensTab.pages')}
             count={tree.ungrouped.length}
             dropHandlers={dnd.dropProps(rootDropKey, rootTarget)}
             dropActive={dnd.overKey === rootDropKey}
-            empty={tree.roots.length === 0 && tree.ungrouped.length === 0}
+            empty={tree.ungrouped.length === 0}
             emptyText={emptyText}
           >
-            {tree.roots.map((node) => (
-              <ScreenGroupTree key={node.group.id} node={node} depth={0} ctx={treeContext} />
-            ))}
-            {tree.ungrouped.length > 0 && (
-              <div className="space-y-0.5">{tree.ungrouped.map((screen) => renderScreen(screen, null))}</div>
-            )}
+            <div className="space-y-0.5">{tree.ungrouped.map((screen) => renderScreen(screen, null))}</div>
           </ScreenListSection>
         )}
       </div>

@@ -24,7 +24,6 @@ import {
 } from '@/common/components/ui/dropdown-menu'
 import { Spinner } from '@/common/components/ui/spinner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
-import { ProjectStatusBadge } from '@/features/projects/components/list/ProjectStatusBadge'
 import { formatRuntimeHostPort, runtimePublicUrl } from '@/features/projects/utils'
 import { SUPPORTED_LANGUAGES } from '@/i18n/config'
 import { selectResolvedTheme, useThemeStore } from '@/providers/theme'
@@ -105,7 +104,6 @@ export function HeaderUserMenu({
                 )}
                 {running ? t('designerHeader.stopProjectAction') : t('designerHeader.startProjectAction')}
               </span>
-              <ProjectStatusBadge status={projectStatus} />
             </DropdownMenuItem>
           )}
           {onPublish && canPublish && (

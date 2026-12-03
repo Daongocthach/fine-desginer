@@ -27,6 +27,8 @@ export interface ScreenListSectionProps {
   /** Nothing inside yet: shows `emptyText` as a drop zone. */
   empty?: boolean
   emptyText: string
+  /** Draws the tree rail under the header even when the section cannot be folded. */
+  railed?: boolean
   children?: ReactNode
 }
 
@@ -52,6 +54,7 @@ export function ScreenListSection({
   beforeDropActive = false,
   empty = false,
   emptyText,
+  railed = false,
   children,
 }: ScreenListSectionProps) {
   const collapsible = Boolean(onToggleCollapsed)
@@ -110,7 +113,7 @@ export function ScreenListSection({
           >
             {emptyText}
           </div>
-        ) : collapsible ? (
+        ) : collapsible || railed ? (
           // Groups draw a rail down their children; each child hangs from it with a TreeElbow.
           <div className="ml-4 space-y-0.5 border-l border-border pt-0.5 pl-3">{children}</div>
         ) : (

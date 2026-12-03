@@ -59,7 +59,7 @@ export function ProjectNavBar({ isItemActive, onSelect, sidebarOpen, onToggleSid
           <Link
             to={ROUTES.projects}
             aria-label={t('designerHeader.backToProjects')}
-            className="flex size-10 items-center justify-center rounded-full bg-white shadow-sm ring-2 ring-primary-foreground/30 outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-primary-foreground"
+            className="flex size-10 items-center justify-center rounded-full bg-primary-foreground shadow-sm ring-2 ring-primary-foreground/30 outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-primary-foreground"
           >
             <FineLogo size={26} />
           </Link>
