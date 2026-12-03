@@ -69,28 +69,6 @@ const HMI_MARKUP_FILES = [
 
 // File size guard (AGENTS.md): source files stay under 500 lines; split logic into hooks/utils.
 const MAX_LINES_RULE = ['warn', { max: 500, skipBlankLines: true, skipComments: true }]
-// Pre-existing oversized files, exempted so `lint --max-warnings=0` stays green.
-// Remove an entry once the file is split; never add new ones.
-const LEGACY_LONG_FILES = [
-  'src/features/database-connections/components/DatabaseConnectionFormDialog.tsx',
-  'src/features/datasources/components/modbus/ModbusManagerDialog.tsx',
-  'src/features/datasources/components/modbus/ModbusTagRow.tsx',
-  'src/features/designer/components/DesignerAgentPanel.tsx',
-  'src/features/designer/components/DesignerHeader.tsx',
-  'src/features/designer/components/DesignerLayersPanel.tsx',
-  'src/features/designer/components/DesignerSidebar.tsx',
-  'src/features/designer/components/DesignerWorkspace.tsx',
-  'src/features/designer/components/IconPickerDialog.tsx',
-  'src/features/designer/components/inspector/ChartSeriesListEditor.tsx',
-  'src/features/designer/components/text-template/TextTemplateField.tsx',
-  'src/features/designer/utils/auto-layout.utils.ts',
-  'src/features/designer/utils/smart-guides.utils.ts',
-  'src/features/project-code/components/CodeEditorDialog.tsx',
-  'src/features/widgets/components/DashboardWidgets.tsx',
-  'src/features/widgets/components/DataWidgets.tsx',
-  'src/features/widgets/components/LineChartWidget.tsx',
-  'src/features/widgets/utils/tag-table.utils.ts',
-]
 
 export default tseslint.config(
   { ignores: ['dist', 'dist-runtime', 'node_modules'] },
@@ -145,7 +123,6 @@ export default tseslint.config(
       'src/test/**',
       'src/i18n/locales/**',
       'src/features/*/content/**',
-      ...LEGACY_LONG_FILES,
     ],
     rules: { 'max-lines': MAX_LINES_RULE },
   },
