@@ -172,7 +172,6 @@ export function WriteTagActionForm({
       {writableTags.length === 0 && (
         <p className="text-2xs text-muted-foreground">{t('designer.actionsPanel.noWritableTags')}</p>
       )}
-      <p className="text-2xs text-muted-foreground">{t('designer.actionsPanel.writeHint')}</p>
     </div>
   )
 }
@@ -410,14 +409,12 @@ export function RunScriptActionForm({
       </fieldset>
       <TagListField
         label={t('scripts.actions.readTags')}
-        hint={t('scripts.actions.readTagsHint')}
         tags={tags}
         value={config.readTagIds ?? []}
         onChange={(ids) => update({ readTagIds: ids.length ? ids : undefined })}
       />
       <TagListField
         label={t('scripts.actions.writeTags')}
-        hint={t('scripts.actions.writeTagsHint')}
         tags={writableTags}
         value={config.writeTagIds ?? []}
         onChange={(ids) => update({ writeTagIds: ids.length ? ids : undefined })}

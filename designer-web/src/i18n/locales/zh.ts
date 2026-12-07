@@ -6290,6 +6290,17 @@ export const zh: TranslationResource = {
       moveUp: '上移',
       moveDown: '下移',
       remove: '删除动作',
+      moreActions: '更多操作',
+      drag: '拖动排序',
+      options: '选项',
+      optionsSummary: {
+        allTags: '全部标签',
+        tagCount: '{{count}} 个标签',
+        debounce: '等待 {{ms}}ms',
+        interval: '每 {{ms}}ms',
+        confirm: '需确认',
+      },
+      actionGroups: { navigation: '导航', data: '数据', system: '系统' },
       watchTags: '只监视这些标签',
       watchTagsHint: '留空：任一绑定值变化时运行。',
       confirm: {

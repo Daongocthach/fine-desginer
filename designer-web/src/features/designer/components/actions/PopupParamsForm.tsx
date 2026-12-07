@@ -71,7 +71,6 @@ export function PopupParamsForm({ action, tags, onChange }: PopupParamsFormProps
           {t('designer.actionsPanel.popupParamsMapped', { count: mapped, total: slots.length })}
         </Badge>
       </div>
-      <p className="text-2xs text-muted-foreground">{t('designer.actionsPanel.popupParamsHint')}</p>
       <div className="flex items-end gap-1.5">
         <Input
           label={t('designer.actionsPanel.popupParamsPrefix')}

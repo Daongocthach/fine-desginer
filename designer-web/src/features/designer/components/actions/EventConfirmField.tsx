@@ -77,7 +77,6 @@ export function EventConfirmField({
               className="h-8 text-xs"
             />
           </div>
-          <p className="text-2xs text-muted-foreground">{t('scripts.actions.confirm.hint')}</p>
         </div>
       )}
     </div>

@@ -111,8 +111,9 @@ export function DesignerRightSidebar({
               <div className="min-h-0 flex-1 overflow-hidden">{renderInspector('design')}</div>
             </TabsContent>
             {tabOrder.includes('operation') && (
-              <TabsContent value="operation" className="min-h-0 flex-1 overflow-hidden mt-0">
-                {renderInspector('operation')}
+              <TabsContent value="operation" className="min-h-0 flex-1 overflow-hidden mt-0 flex flex-col">
+                <InspectorSelectionHeader onSwitchTab={(targetTab) => setTab(targetTab)} />
+                <div className="min-h-0 flex-1 overflow-hidden">{renderInspector('operation')}</div>
               </TabsContent>
             )}
             <TabsContent value="layers" className="min-h-0 flex-1 overflow-hidden mt-0">

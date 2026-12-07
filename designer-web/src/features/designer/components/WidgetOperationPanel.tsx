@@ -1,5 +1,3 @@
-import { INSPECTOR_SECTION_TITLE_CLASS } from './inspector/inspector-styles'
-import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WidgetCodePanel } from '@/features/project-code/components/WidgetCodePanel'
 import { inlineHtmlOf } from '@/features/project-code/utils/inline-html.utils'
@@ -7,6 +5,7 @@ import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widge
 import { DataBindingPanel } from './DataBindingPanel'
 import { OpenModel3DEditorButton } from './inspector/OpenModel3DEditorButton'
 import { InspectorCardList, InspectorDot, InspectorSection, InspectorToggle } from './InspectorSection'
+import { CountBadge } from '@/common/components/ui/count-badge'
 import { Input } from '@/common/components/ui/input'
 import { STRICT_DATA_TYPES } from '../constants/inspector.constants'
 import { TextTemplateField } from './text-template/TextTemplateField'
@@ -44,17 +43,19 @@ export function WidgetOperationPanel({
   const showBindings = !htmlWidget || webView || (widget.bindings ?? []).length > 0
   const showEvents = !designOwnsClick && (!htmlWidget || (widget.actions ?? []).length > 0)
 
-  // Events label: CLICK is the only supported event.
+  const bindingCount = (widget.bindings ?? []).length
+  const actionCount = (widget.actions ?? []).filter((a) => a.event !== 'PART_CLICK').length
+  // Events label: CLICK is the only supported event summary dot.
   const clickAction = (widget.actions ?? []).find((a) => a.event === 'CLICK' || !a.event)
   const currentEventLabel = clickAction?.action
     ? t(`designer.actions.${clickAction.action}`, clickAction.action)
     : t('designer.operation.noEvent')
 
   return (
-    <InspectorCardList>
+    <InspectorCardList flat>
       {/* 1. Data binding */}
       {htmlWidget && (
-        <OperationSection title={t('designer.operation.dataBinding')}>
+        <InspectorSection id="operation.htmlData" title={t('designer.operation.dataBinding')}>
           {type === 'HTML' && <HtmlSourceFields config={config} onConfigChange={onConfigChange} />}
           {!webView && (
             <WidgetCodePanel
@@ -65,16 +66,20 @@ export function WidgetOperationPanel({
               onOpenCode={onOpenCode}
             />
           )}
-        </OperationSection>
+        </InspectorSection>
       )}
       {type === 'MODEL_3D' && (
-        <OperationSection title={t('designer.model3d.canvas.section')}>
+        <InspectorSection id="operation.model3d" title={t('designer.model3d.canvas.section')}>
           <OpenModel3DEditorButton widgetId={widget.id} hint />
-        </OperationSection>
+        </InspectorSection>
       )}
       {/* Tables read their rows themselves (tag list, database query). */}
       {type !== 'TAG_TABLE' && type !== 'DATA_TABLE' && showBindings && (
-        <OperationSection title={t('designer.operation.dataBinding')}>
+        <InspectorSection
+          id="operation.data"
+          title={t('designer.operation.dataBinding')}
+          meta={bindingCount > 0 ? <CountBadge value={bindingCount} /> : undefined}
+        >
           {/* Same text template input as on the Design tab */}
           {!htmlWidget && <TextTemplateField widget={widget} projectId={projectId} />}
 
@@ -106,14 +111,22 @@ export function WidgetOperationPanel({
               )}
             </div>
           )}
-        </OperationSection>
+        </InspectorSection>
       )}
 
       {/* 2. Events: shown directly, the click action is the main setting of most controls. */}
       {showEvents && (
-        <OperationSection
+        <InspectorSection
+          id="operation.events"
           title={t('designer.operation.events')}
-          meta={clickAction?.action ? <InspectorDot label={currentEventLabel} /> : undefined}
+          meta={
+            actionCount > 0 ? (
+              <span className="inline-flex items-center gap-1.5">
+                <CountBadge value={actionCount} />
+                {clickAction?.action && <InspectorDot label={currentEventLabel} />}
+              </span>
+            ) : undefined
+          }
         >
           <WidgetActionsPanel
             projectId={projectId}
@@ -123,7 +136,7 @@ export function WidgetOperationPanel({
             onChange={(actions) => onChange({ actions })}
             onOpenCode={onOpenCode}
           />
-        </OperationSection>
+        </InspectorSection>
       )}
 
       {/* 3. Custom code (an HTML widget shows its code at the top) */}
@@ -131,7 +144,6 @@ export function WidgetOperationPanel({
         <InspectorSection
           id="operation.code"
           title={t('designer.inspector.groups.code')}
-
           defaultOpen={false}
           meta={hasCode ? <InspectorDot label={t('designer.inspector.codeLinked')} /> : null}
         >
@@ -145,35 +157,5 @@ export function WidgetOperationPanel({
         </InspectorSection>
       )}
     </InspectorCardList>
-  )
-}
-
-/** Card group of the Operation tab, matching the Design tab typography and spacing. */
-function OperationSection({
-  title,
-  meta,
-  action,
-  children,
-}: {
-  title: string
-  meta?: ReactNode
-  action?: ReactNode
-  children: ReactNode
-}) {
-  const headingId = useId()
-  return (
-    <section
-      aria-labelledby={headingId}
-      className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground"
-    >
-      <div className="flex h-11 items-center justify-between gap-2 border-b border-border/60 pr-2 pl-3.5">
-        <h3 id={headingId} className={`m-0 flex min-w-0 items-center gap-2 ${INSPECTOR_SECTION_TITLE_CLASS}`}>
-          <span className="truncate">{title}</span>
-          {meta}
-        </h3>
-        {action}
-      </div>
-      <div className="space-y-3 px-3.5 pt-3 pb-4">{children}</div>
-    </section>
   )
 }

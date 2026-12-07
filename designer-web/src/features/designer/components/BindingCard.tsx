@@ -12,6 +12,7 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import {
   DropdownMenu,
@@ -109,7 +110,7 @@ export const BindingCard = memo(function BindingCard({
   ]
 
   return (
-    <li className="group space-y-1.5 rounded-lg border border-border/80 bg-card p-2 transition-colors hover:border-border">
+    <li className="group space-y-1.5 border-b border-border/50 py-2.5 first:pt-0 last:border-b-0 last:pb-0">
       <ForceValueDialog
         open={forceDialogOpen}
         tagName={tagName}
@@ -129,33 +130,7 @@ export const BindingCard = memo(function BindingCard({
         }}
       />
 
-      {/* Row 1: the tag (searchable picker) and delete */}
-      <div className="flex items-center gap-1">
-        <TagPicker
-          projectId={projectId}
-          tags={tags}
-          value={binding.tagId}
-          disabled={disabled}
-          ariaLabel={t('designer.binding.tagOf', { index: number })}
-          onChange={(tagId) => onUpdate(index, { tagId })}
-          className="min-w-0 flex-1"
-        />
-        <SimpleTooltip content={t('designer.properties.deleteBinding')}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t('designer.properties.deleteBindingIndex', { index: number })}
-            onClick={() => onRemove(index)}
-            disabled={disabled}
-            className="h-8 w-7 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2 size={13} />
-          </Button>
-        </SimpleTooltip>
-      </div>
-
-      {/* Row 2: property → direction, then the extra options */}
+      {/* Row 1: property → direction → options & delete */}
       <div className="flex items-center gap-1">
         <DropdownMenu modal={false}>
           <SimpleTooltip content={duplicate ? t('designer.binding.duplicateProperty') : binding.property}>
@@ -166,8 +141,8 @@ export const BindingCard = memo(function BindingCard({
                 size="xs"
                 aria-label={t('designer.binding.propertyOf', { index: number })}
                 className={cn(
-                  'h-7 min-w-0 flex-1 justify-between gap-1 bg-muted/60 px-2 text-2xs font-medium text-foreground hover:bg-accent active:scale-100',
-                  duplicate && 'bg-warning/10 text-warning ring-1 ring-warning/40',
+                  'h-7 min-w-0 flex-1 justify-between gap-1 px-1.5 text-xs font-medium text-foreground hover:bg-accent active:scale-100',
+                  duplicate && 'bg-warning/10 text-warning',
                 )}
               >
                 <span className="truncate">{propertyLabel}</span>
@@ -178,7 +153,7 @@ export const BindingCard = memo(function BindingCard({
           <DropdownMenuContent align="start" className="max-h-64 w-48 overflow-y-auto text-xs">
             {properties.map((prop) => (
               <DropdownMenuItem key={prop} onSelect={() => onUpdate(index, { property: prop })}>
-                <Check className={cn('mr-1.5 h-3.5 w-3.5 text-primary', prop !== binding.property && 'invisible')} />
+                <Check className={cn('mr-1.5 h-3.5 w-3.5 text-foreground', prop !== binding.property && 'invisible')} />
                 <span className="flex-1 truncate">{bindingPropertyLabel(t, prop)}</span>
                 <span className="ml-2 font-mono text-3xs text-muted-foreground">{prop}</span>
               </DropdownMenuItem>
@@ -191,7 +166,7 @@ export const BindingCard = memo(function BindingCard({
           value={mode}
           onValueChange={(value) => value && onUpdate(index, { bindingType: value as BindingMode })}
           aria-label={t('designer.binding.modeOf', { index: number })}
-          className="h-7 shrink-0 gap-0.5 rounded-md bg-muted/60 p-0.5"
+          className="h-7 shrink-0 gap-0.5 rounded-md border border-input bg-transparent p-0.5"
         >
           {modes.map(({ value, label, icon: Icon, enabled }) => {
             const active = mode === value
@@ -204,8 +179,8 @@ export const BindingCard = memo(function BindingCard({
                     aria-label={label}
                     disabled={disabled || (!enabled && !active)}
                     className={cn(
-                      'h-6 w-7 min-w-0 px-0 text-muted-foreground hover:bg-transparent hover:text-foreground',
-                      'data-[state=on]:bg-background data-[state=on]:text-primary data-[state=on]:shadow-xs data-[state=on]:hover:bg-background data-[state=on]:hover:text-primary',
+                      'h-5 w-6 min-w-0 px-0 text-muted-foreground hover:bg-transparent hover:text-foreground',
+                      'data-[state=on]:bg-accent data-[state=on]:text-foreground data-[state=on]:hover:bg-accent data-[state=on]:hover:text-foreground',
                     )}
                   >
                     <Icon size={12} aria-hidden="true" />
@@ -226,7 +201,7 @@ export const BindingCard = memo(function BindingCard({
                 aria-label={t('designer.binding.moreOf', { index: number })}
                 className={cn(
                   'relative h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground',
-                  transformed && 'text-primary',
+                  transformed && 'text-foreground',
                 )}
               >
                 {transformed ? <SlidersHorizontal size={13} /> : <MoreHorizontal size={14} />}
@@ -240,7 +215,7 @@ export const BindingCard = memo(function BindingCard({
             <DropdownMenuItem onSelect={() => onOpenTransform(index)}>
               <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
               <span className="flex-1">{t('designer.binding.guide.title')}</span>
-              {transformed && <Check className="h-3.5 w-3.5 text-primary" />}
+              {transformed && <Check className="h-3.5 w-3.5 text-foreground" />}
             </DropdownMenuItem>
             {canForce && (
               <DropdownMenuItem onSelect={() => setForceDialogOpen(true)}>
@@ -249,19 +224,62 @@ export const BindingCard = memo(function BindingCard({
                 {forced !== undefined && <span className="font-mono text-3xs">{String(forced)}</span>}
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onRemove(index)}>
-              <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-              {t('designer.properties.deleteBinding')}
-            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        <SimpleTooltip content={t('designer.properties.deleteBinding')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t('designer.properties.deleteBindingIndex', { index: number })}
+            onClick={() => onRemove(index)}
+            disabled={disabled}
+            className="h-7 w-6 shrink-0 text-muted-foreground opacity-50 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
+          >
+            <Trash2 size={13} />
+          </Button>
+        </SimpleTooltip>
       </div>
 
-      {isColorBindingProperty(binding.property) && (
-        <Button type="button" variant="outline" size="xs" disabled={disabled} onClick={() => onOpenTransform(index)}>
-          <Palette size={12} aria-hidden="true" />
-          {t('designer.binding.colorRules')}
-        </Button>
+      {/* Row 2: full-width searchable tag picker */}
+      <TagPicker
+        projectId={projectId}
+        tags={tags}
+        value={binding.tagId}
+        disabled={disabled}
+        ariaLabel={t('designer.binding.tagOf', { index: number })}
+        onChange={(tagId) => onUpdate(index, { tagId })}
+        className="w-full"
+      />
+
+      {(transformed || forced !== undefined || isColorBindingProperty(binding.property)) && (
+        <div className="flex flex-wrap items-center gap-1 pt-0.5">
+          {isColorBindingProperty(binding.property) && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={disabled}
+              onClick={() => onOpenTransform(index)}
+            >
+              <Palette size={12} aria-hidden="true" />
+              {t('designer.binding.colorRules')}
+            </Button>
+          )}
+          {transformed && !isColorBindingProperty(binding.property) && (
+            <Badge variant="outline" className="h-5 gap-1 px-1.5 text-3xs font-normal text-muted-foreground">
+              <SlidersHorizontal size={10} aria-hidden="true" />
+              {t('designer.binding.guide.title')}
+            </Badge>
+          )}
+          {forced !== undefined && (
+            <Badge variant="warning" className="h-5 gap-1 px-1.5 font-mono text-3xs">
+              <Zap size={10} aria-hidden="true" />
+              {String(forced)}
+            </Badge>
+          )}
+        </div>
       )}
       {writesWithRules && (
         <p className="px-0.5 text-3xs leading-snug text-warning">{t('designer.binding.writeWithRules')}</p>

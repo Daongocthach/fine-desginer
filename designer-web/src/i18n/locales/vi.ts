@@ -6364,6 +6364,17 @@ export const vi = {
       moveUp: 'Chuyển lên',
       moveDown: 'Chuyển xuống',
       remove: 'Xoá hành động',
+      moreActions: 'Thao tác khác',
+      drag: 'Kéo để sắp xếp',
+      options: 'Tùy chọn',
+      optionsSummary: {
+        allTags: 'mọi tag',
+        tagCount: '{{count}} tag',
+        debounce: 'chờ {{ms}}ms',
+        interval: 'mỗi {{ms}}ms',
+        confirm: 'có xác nhận',
+      },
+      actionGroups: { navigation: 'Điều hướng', data: 'Dữ liệu', system: 'Hệ thống' },
       watchTags: 'Chỉ theo dõi các tag',
       watchTagsHint: 'Để trống: chạy khi bất kỳ giá trị binding nào thay đổi.',
       confirm: {

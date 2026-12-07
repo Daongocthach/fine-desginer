@@ -6382,6 +6382,17 @@ export const en: TranslationResource = {
       moveUp: 'Move up',
       moveDown: 'Move down',
       remove: 'Remove action',
+      moreActions: 'More actions',
+      drag: 'Drag to reorder',
+      options: 'Options',
+      optionsSummary: {
+        allTags: 'all tags',
+        tagCount: '{{count}} tags',
+        debounce: 'wait {{ms}}ms',
+        interval: 'every {{ms}}ms',
+        confirm: 'confirm first',
+      },
+      actionGroups: { navigation: 'Navigation', data: 'Data', system: 'System' },
       watchTags: 'Only watch these tags',
       watchTagsHint: 'Empty: runs when any bound value changes.',
       confirm: {

@@ -139,7 +139,8 @@ describe('WidgetActionsPanel chains', () => {
     expect(saved[1].config).toMatchObject({ assetId: 'script-1', function: 'start' })
 
     const steps = within(click).getAllByRole('listitem')
-    await user.click(within(steps[1]).getByRole('button', { name: 'Chuyển lên' }))
+    await user.click(within(steps[1]).getByRole('button', { name: 'Thao tác khác' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Chuyển lên' }))
     saved = onSave.mock.lastCall![0]
     expect(saved.map((action) => [action.action, action.sortOrder])).toEqual([
       ['RUN_SCRIPT', 0],

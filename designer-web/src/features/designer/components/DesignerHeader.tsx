@@ -89,7 +89,7 @@ export function DesignerHeader({
     // The bar sits beside the activity bar and side panels, so it sizes itself by its own width
     // (container queries), not the viewport: labels drop to icons before anything overlaps.
     <header className="@container/header z-30 h-14 shrink-0 select-none border-b border-border bg-card pt-[env(safe-area-inset-top,0px)] text-foreground">
-      <div className="grid h-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 px-4 @max-4xl/header:grid-cols-[minmax(0,1fr)_auto] @max-3xl/header:gap-x-1.5 @max-3xl/header:px-2">
+      <div className="grid h-full grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-x-3 px-4 @max-4xl/header:grid-cols-[minmax(0,1fr)_auto] @max-3xl/header:gap-x-1.5 @max-3xl/header:px-2">
         <HeaderBreadcrumb
           hideBrand={hideBrand}
           projectName={projectName}
