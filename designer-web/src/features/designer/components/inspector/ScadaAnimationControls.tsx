@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import {
   SCADA_ANIMATION_EFFECTS,
   SCADA_ANIMATION_MODES,
@@ -17,6 +16,7 @@ import {
 } from '@/features/widgets/utils/scada-animation.utils'
 import { AnimationConditionEditor } from './AnimationConditionEditor'
 import { ColorControl, NumberControl, SegmentedControl, SelectControl } from './InspectorControls'
+import { InspectorButton } from './InspectorButtons'
 
 interface ScadaAnimationControlsProps {
   widget: DesignerWidget
@@ -131,15 +131,13 @@ export function ScadaAnimationControls({ widget, projectId, onChange, onConfigCh
                 )}
               </div>
               {custom && (
-                <Button
+                <InspectorButton
                   type="button"
-                  variant="ghost"
-                  size="xs"
                   className="w-full"
                   onClick={() => onConfigChange(Object.fromEntries(AREA_KEYS.map((name) => [name, undefined])))}
                 >
                   {t(key('resetArea'))}
-                </Button>
+                </InspectorButton>
               )}
             </>
           )}

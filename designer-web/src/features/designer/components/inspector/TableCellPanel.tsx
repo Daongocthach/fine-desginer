@@ -29,6 +29,7 @@ import { DesignGroup } from './DesignGroup'
 import { TypographySection } from './FigmaDesignSections'
 import { ColorControl, InspectorHint, TextControl } from './InspectorControls'
 import { ColumnAlignStrip, TableColumnSections } from './TableColumnSections'
+import { InspectorButton } from './InspectorButtons'
 
 interface TableCellPanelProps {
   widget: DesignerWidget
@@ -131,17 +132,17 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
         <InspectorCardList>
           {ref && (ref.kind === 'body' || ref.kind === 'header') && (
             <Card className="border-border/70 p-2">
-              <Button type="button" className="w-full" size="sm" onClick={() => setGridOpen(true)}>
+              <InspectorButton tone="primary" type="button" className="w-full" onClick={() => setGridOpen(true)}>
                 {t('designer.tableGrid.open')}
-              </Button>
+              </InspectorButton>
             </Card>
           )}
           {!valid || !ref || !columnRef ? (
             <Card className="space-y-2 border-border/70 p-4">
               <InspectorHint>{t('designer.tableCell.missing')}</InspectorHint>
-              <Button type="button" variant="outline" size="sm" onClick={onBack}>
+              <InspectorButton type="button" onClick={onBack}>
                 {t('designer.tableCell.backToTable')}
-              </Button>
+              </InspectorButton>
             </Card>
           ) : (
             <>
@@ -226,16 +227,14 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
                       }
                     />
                     {onSelectCell && (
-                      <Button
+                      <InspectorButton
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 w-full justify-start gap-1.5 text-2xs"
+                        className="w-full justify-start"
                         onClick={() => onSelectCell(columnHeaderKey(columnRef))}
                       >
                         <Columns3 size={12} aria-hidden="true" />
                         {t('designer.tableCell.editColumn', { column: columnName })}
-                      </Button>
+                      </InspectorButton>
                     )}
                   </InspectorSection>
                 )}
@@ -261,17 +260,10 @@ export function TableCellPanel({ widget, cellKey, projectId, onChange, onBack, o
                         onChange={(background) => setStyle({ background })}
                         onClear={() => setStyle({ background: undefined })}
                       />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 w-full gap-1.5 text-2xs"
-                        disabled={!hasOverrides}
-                        onClick={resetStyle}
-                      >
+                      <InspectorButton type="button" className="w-full" disabled={!hasOverrides} onClick={resetStyle}>
                         <RotateCcw size={12} aria-hidden="true" />
                         {t('designer.tableCell.reset')}
-                      </Button>
+                      </InspectorButton>
                     </InspectorSection>
                   </>
                 )}

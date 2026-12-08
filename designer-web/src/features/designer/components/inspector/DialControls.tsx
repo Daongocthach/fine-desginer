@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { DIAL_KEYS, DIAL_STYLES, type DialStyle } from '@/features/widgets/constants/scada-dial.constants'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import { readDialSettings } from '@/features/widgets/utils/scada-dial.utils'
 import { ColorControl, NumberControl, SelectControl, TextControl, ToggleControl } from './InspectorControls'
+import { InspectorButton } from './InspectorButtons'
 
 interface DialControlsProps {
   widget: DesignerWidget
@@ -119,16 +119,14 @@ export function DialControls({ widget, onChange, onConfigChange }: DialControlsP
         onChange={(color) => onConfigChange({ [DIAL_KEYS.needleColor]: color })}
         onClear={() => onConfigChange({ [DIAL_KEYS.needleColor]: undefined })}
       />
-      <Button
+      <InspectorButton
         type="button"
-        variant="ghost"
-        size="xs"
         className="w-full"
         disabled={widget.locked === true}
         onClick={() => onChange({ height: Math.round((widget.width * settings.style.height) / settings.style.width) })}
       >
         {t('designer.properties.restoreAspectRatio')}
-      </Button>
+      </InspectorButton>
     </>
   )
 }

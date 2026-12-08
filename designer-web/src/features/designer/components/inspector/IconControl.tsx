@@ -8,6 +8,7 @@ import { cn } from '@/utils/cn'
 import { IconPickerDialog } from '../IconPickerDialog'
 import { PropRow } from './InspectorControls'
 import { INSPECTOR_FIELD_CLASS } from './inspector-styles'
+import { InspectorIconButton } from './InspectorButtons'
 
 const ICON_NAMES = new Set<string>(iconNames)
 
@@ -52,16 +53,13 @@ export function IconControl({
       </SimpleTooltip>
       {value && (
         <SimpleTooltip content={t('designer.inspector.resetValue', { name: label })}>
-          <Button
+          <InspectorIconButton
             type="button"
-            variant="ghost"
-            size="icon-xs"
             onClick={() => onChange(undefined)}
             aria-label={t('designer.inspector.resetValue', { name: label })}
-            className="h-8.5 w-8 shrink-0 text-muted-foreground"
           >
             <X size={13} />
-          </Button>
+          </InspectorIconButton>
         </SimpleTooltip>
       )}
       <IconPickerDialog

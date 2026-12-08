@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
 import { RESIZE_MODE_KEY, scadaResizeModeOf, type ScadaResizeMode } from '@/features/widgets/utils/scada-resize.utils'
 import { SCADA_ZONE_CONFIG_KEYS, type ScadaColorZone } from '@/features/widgets/utils/scada-svg.utils'
@@ -21,6 +20,7 @@ import { ColorControl, NumberControl, SegmentedControl, TextControl, ToggleContr
 import { tankTitle } from '@/features/widgets/utils/scada-tank-body.utils'
 import { TankLiquidControls } from './TankLiquidControls'
 import { SCADA_TANK_KEYS } from '@/features/widgets/constants/scada-tank-body.constants'
+import { InspectorButton } from './InspectorButtons'
 
 interface ScadaControlsProps {
   widget: DesignerWidget
@@ -60,10 +60,8 @@ export function ScadaColorControls({ widget, onConfigChange }: Pick<ScadaControl
           />
         )
       })}
-      <Button
+      <InspectorButton
         type="button"
-        variant="ghost"
-        size="xs"
         className="w-full"
         disabled={!changed || widget.locked === true}
         onClick={() =>
@@ -71,7 +69,7 @@ export function ScadaColorControls({ widget, onConfigChange }: Pick<ScadaControl
         }
       >
         {t('designer.properties.scadaRestoreColors')}
-      </Button>
+      </InspectorButton>
     </>
   )
 }

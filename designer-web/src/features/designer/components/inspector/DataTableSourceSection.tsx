@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Play } from 'lucide-react'
 import { FormErrorAlert } from '@/common/components/form/FormErrorAlert'
-import { Button } from '@/common/components/ui/button'
 import { Spinner } from '@/common/components/ui/spinner'
 import { Textarea } from '@/common/components/ui/textarea'
 import { DATABASE_TYPE_LABELS } from '@/features/database-connections/constants'
@@ -21,6 +20,7 @@ import {
 import { getErrorMessage } from '@/services/api'
 import { InspectorHint, NumberControl, SelectControl } from './InspectorControls'
 import { Section } from './widget-design/DesignFields'
+import { InspectorButton } from './InspectorButtons'
 
 /** Connections listed in the select (the server's maximum page size). */
 const CONNECTION_LIST_LIMIT = 100
@@ -138,17 +138,15 @@ export function DataTableSourceSection({
         onChange={(dataMaxRows) => onConfigChange({ dataMaxRows })}
       />
       {canRun && (
-        <Button
+        <InspectorButton
           type="button"
-          size="sm"
-          variant="outline"
-          className="w-full gap-1.5"
+          className="w-full"
           onClick={handleRun}
           disabled={runQuery.isPending || !settings.connectionId || !(sqlDraft ?? settings.query).trim()}
         >
           {runQuery.isPending ? <Spinner className="size-3.5" /> : <Play className="size-3.5" />}
           <span>{t('designer.dataTable.run')}</span>
-        </Button>
+        </InspectorButton>
       )}
       {lastRun?.error && <FormErrorAlert message={lastRun.error} className="p-2 text-xs" />}
       {lastRun?.result && (

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
@@ -28,6 +28,7 @@ import { TAG_TOKEN_CLASS_NAME } from '../../constants/inspector.constants'
 import { TagPicker as ProjectTagPicker } from '../TagPicker'
 import { TagSearchCommand } from '../text-template/TagSearchCommand'
 import { CompactSelect, SegmentedControl, ToggleControl } from './InspectorControls'
+import { InspectorIconButton, InspectorAddButton } from './InspectorButtons'
 
 interface AnimationConditionEditorProps {
   widget: DesignerWidget
@@ -125,30 +126,23 @@ export function AnimationConditionEditor({
               />
             </>
           )}
-          <Button
+          <InspectorIconButton
             type="button"
-            variant="ghost"
-            size="icon-xs"
             aria-label={t('designer.properties.condition.remove')}
             disabled={draft.rows.length === 1}
             onClick={() => commit({ ...draft, rows: draft.rows.filter((_, i) => i !== index) })}
-            className="shrink-0 text-muted-foreground"
           >
             <X size={13} />
-          </Button>
+          </InspectorIconButton>
         </div>
       ))}
-      <Button
+      <InspectorAddButton
         type="button"
-        variant="ghost"
-        size="xs"
-        className="w-full"
         disabled={draft.rows.length >= MAX_CONDITION_ROWS}
         onClick={() => setDraft({ ...draft, rows: [...draft.rows, { ...EMPTY_ROW }] })}
       >
-        <Plus size={13} />
         {t('designer.properties.condition.add')}
-      </Button>
+      </InspectorAddButton>
       <ToggleControl
         label={t('designer.properties.condition.customFormula')}
         value={customFormula}

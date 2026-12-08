@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { AlignCenter, AlignLeft, AlignRight, Plus, Trash2 } from 'lucide-react'
-import { Button } from '@/common/components/ui/button'
+import { AlignCenter, AlignLeft, AlignRight, Trash2 } from 'lucide-react'
 import { Input } from '@/common/components/ui/input'
 import { NumberInput } from '@/common/components/ui/number-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
@@ -32,6 +31,7 @@ import {
 import { InspectorSection } from '../InspectorSection'
 import { TypographySection } from './FigmaDesignSections'
 import { ColorControl, SegmentedControl, ToggleControl } from './InspectorControls'
+import { InspectorIconButton, InspectorAddButton } from './InspectorButtons'
 
 const ALIGN_ICONS = { left: AlignLeft, center: AlignCenter, right: AlignRight } as const
 
@@ -215,11 +215,10 @@ export function TableColumnSections({ widget, column, name, part, onChange }: Ta
                 className="h-8 text-xs"
               />
               <SimpleTooltip content={t('designer.tableCell.removeRule', { index: index + 1 })}>
-                <Button
+                <InspectorIconButton
+                  tone="danger"
                   type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="mb-1 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  className="mb-1"
                   onClick={() =>
                     setRules(
                       rules.filter((_, current) => current !== index),
@@ -229,7 +228,7 @@ export function TableColumnSections({ widget, column, name, part, onChange }: Ta
                   aria-label={t('designer.tableCell.removeRule', { index: index + 1 })}
                 >
                   <Trash2 size={12} />
-                </Button>
+                </InspectorIconButton>
               </SimpleTooltip>
             </div>
             <ColorControl
@@ -255,16 +254,14 @@ export function TableColumnSections({ widget, column, name, part, onChange }: Ta
             />
           </div>
         ))}
-        <Button
+        <InspectorAddButton
           type="button"
-          variant="outline"
-          size="sm"
-          className="h-8 w-full gap-1 text-2xs"
           disabled={rules.length >= TABLE_MAX_RULES}
           onClick={() => setRules([...rules, { op: 'eq', value: '', color: '#DC2626' }], `${rules.length}:add`)}
         >
-          <Plus size={12} aria-hidden="true" /> {t('designer.tableCell.addRule')}
-        </Button>
+          {' '}
+          {t('designer.tableCell.addRule')}
+        </InspectorAddButton>
       </InspectorSection>
     </>
   )

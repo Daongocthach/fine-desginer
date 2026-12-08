@@ -14,6 +14,7 @@ import { TagManagerDialog } from '../TagManagerDialog'
 import { TagSearchCommand } from '../text-template/TagSearchCommand'
 import { PropRow, SegmentedControl } from './InspectorControls'
 import { TagTokenDetails } from './TagTokenDetails'
+import { InspectorButton } from './InspectorButtons'
 
 interface InlineTagBindingProps {
   widget: DesignerWidget
@@ -194,9 +195,9 @@ export function InlineTagBinding({
         </PopoverContent>
       </Popover>
       {projectId && binding && (
-        <Button type="button" variant="ghost" size="xs" onClick={() => setManagerOpen(true)}>
+        <InspectorButton type="button" onClick={() => setManagerOpen(true)}>
           {t('tagManager.change')}
-        </Button>
+        </InspectorButton>
       )}
       {projectId && (
         <TagManagerDialog

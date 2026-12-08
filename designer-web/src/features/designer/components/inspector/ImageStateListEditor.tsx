@@ -1,8 +1,8 @@
-import { Plus, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import type { ImageStateItem } from '../../utils/inspector.utils'
+import { InspectorIconButton, InspectorAddButton } from './InspectorButtons'
 
 /** IMAGE states: the image (and alt text) shown while the bound value equals the state's value. */
 export function ImageStateListEditor({
@@ -29,16 +29,14 @@ export function ImageStateListEditor({
                 onChange={(event) => update(index, { value: event.target.value })}
                 className="h-7 px-2 font-mono text-xs"
               />
-              <Button
+              <InspectorIconButton
+                tone="danger"
                 type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="h-6 w-6 hover:text-destructive"
                 aria-label={t('designer.inspector.imageStates.remove', { name })}
                 onClick={() => onChange(states.filter((_, position) => position !== index))}
               >
                 <X size={12} />
-              </Button>
+              </InspectorIconButton>
             </div>
             <Input
               aria-label={t('designer.inspector.imageStates.srcOf', { index: index + 1 })}
@@ -58,15 +56,13 @@ export function ImageStateListEditor({
           </div>
         )
       })}
-      <Button
+      <InspectorAddButton
         type="button"
-        variant="ghost"
-        size="xs"
-        className="h-7 gap-1 px-1.5 text-2xs text-primary hover:text-primary"
         onClick={() => onChange([...states, { value: String(states.length), src: '', alt: '' }])}
       >
-        <Plus size={12} /> {t('designer.inspector.imageStates.add')}
-      </Button>
+        {' '}
+        {t('designer.inspector.imageStates.add')}
+      </InspectorAddButton>
     </div>
   )
 }

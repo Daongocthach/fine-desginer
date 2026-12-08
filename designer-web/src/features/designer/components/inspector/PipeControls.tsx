@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import {
   PIPE_DEFAULTS,
   PIPE_FLOW_ANIMATIONS,
@@ -16,6 +15,7 @@ import { pipeFlowModeOf, readPipeSettings } from '@/features/widgets/utils/flex-
 import { AnimationConditionEditor } from './AnimationConditionEditor'
 import { InlineTagBinding } from './InlineTagBinding'
 import { ColorControl, NumberControl, SegmentedControl, SelectControl, ToggleControl } from './InspectorControls'
+import { InspectorButton } from './InspectorButtons'
 
 interface PipeControlsProps {
   widget: DesignerWidget
@@ -76,16 +76,14 @@ export function PipeControls({ widget, projectId, onChange, onConfigChange }: Pi
         onChange={(flanges) => onConfigChange({ [PIPE_KEYS.flanges]: flanges })}
       />
       {straight && (
-        <Button
+        <InspectorButton
           type="button"
-          variant="ghost"
-          size="xs"
           className="w-full"
           disabled={widget.locked === true}
           onClick={() => onChange(horizontal ? { height: crossSize } : { width: crossSize })}
         >
           {t('designer.properties.pipeFlex.fitFrame')}
-        </Button>
+        </InspectorButton>
       )}
 
       <div className="pt-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">

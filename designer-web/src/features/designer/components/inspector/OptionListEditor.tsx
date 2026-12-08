@@ -1,8 +1,8 @@
-import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import type { OptionItem } from '../../utils/inspector.utils'
+import { InspectorIconButton, InspectorAddButton } from './InspectorButtons'
 
 /** Compact list of label / value pairs with add, reorder and remove. */
 export function OptionListEditor({
@@ -49,47 +49,36 @@ export function OptionListEditor({
               className="h-7 px-2 font-mono text-xs"
             />
             <div className="flex w-[72px] items-center justify-end opacity-60 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-              <Button
+              <InspectorIconButton
                 type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="h-6 w-6"
                 disabled={index === 0}
                 aria-label={t('designer.inspector.options.moveUp', { name })}
                 onClick={() => move(index, -1)}
               >
                 <ArrowUp size={12} />
-              </Button>
-              <Button
+              </InspectorIconButton>
+              <InspectorIconButton
                 type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="h-6 w-6"
                 disabled={index === options.length - 1}
                 aria-label={t('designer.inspector.options.moveDown', { name })}
                 onClick={() => move(index, 1)}
               >
                 <ArrowDown size={12} />
-              </Button>
-              <Button
+              </InspectorIconButton>
+              <InspectorIconButton
+                tone="danger"
                 type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="h-6 w-6 hover:text-destructive"
                 aria-label={t('designer.inspector.options.remove', { name })}
                 onClick={() => onChange(options.filter((_, position) => position !== index))}
               >
                 <X size={12} />
-              </Button>
+              </InspectorIconButton>
             </div>
           </div>
         )
       })}
-      <Button
+      <InspectorAddButton
         type="button"
-        variant="ghost"
-        size="xs"
-        className="h-7 gap-1 px-1.5 text-2xs text-primary hover:text-primary"
         onClick={() => {
           const index = options.length + 1
           onChange([
@@ -98,8 +87,9 @@ export function OptionListEditor({
           ])
         }}
       >
-        <Plus size={12} /> {t('designer.inspector.options.add')}
-      </Button>
+        {' '}
+        {t('designer.inspector.options.add')}
+      </InspectorAddButton>
     </div>
   )
 }

@@ -10,10 +10,8 @@ import {
   Eye,
   EyeOff,
   GripVertical,
-  Plus,
   Trash2,
 } from 'lucide-react'
-import { Button } from '@/common/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { Input } from '@/common/components/ui/input'
@@ -40,6 +38,7 @@ import { SeriesTagPicker } from './SeriesTagPicker'
 import { INSPECTOR_FIELD_CLASS } from './inspector-styles'
 import { NumberControl, SegmentedControl } from './InspectorControls'
 import { cn } from '@/utils/cn'
+import { InspectorIconButton, InspectorAddButton } from './InspectorButtons'
 
 interface ChartSeriesListEditorProps {
   series: ChartSeriesConfig[]
@@ -286,31 +285,27 @@ export function ChartSeriesListEditor({
 
                   {hidden && (
                     <SimpleTooltip content={t('designer.inspector.series.show')}>
-                      <Button
+                      <InspectorIconButton
+                        field
                         type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        className="h-8.5 w-7 shrink-0 text-muted-foreground"
                         onClick={() => updateItem(idx, { visible: true })}
                         aria-label={t('designer.inspector.series.show')}
                       >
                         <EyeOff size={13} />
-                      </Button>
+                      </InspectorIconButton>
                     </SimpleTooltip>
                   )}
 
                   <DropdownMenu>
                     <SimpleTooltip content={t('designer.inspector.series.more', { name: label })}>
                       <DropdownMenuTrigger asChild>
-                        <Button
+                        <InspectorIconButton
+                          field
                           type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          className="h-8.5 w-7 shrink-0 text-muted-foreground"
                           aria-label={t('designer.inspector.series.more', { name: label })}
                         >
                           <Ellipsis size={14} />
-                        </Button>
+                        </InspectorIconButton>
                       </DropdownMenuTrigger>
                     </SimpleTooltip>
                     <DropdownMenuContent align="end" className="min-w-40 text-xs">
@@ -365,15 +360,12 @@ export function ChartSeriesListEditor({
                   {hasDetails && (
                     <SimpleTooltip content={t('designer.inspector.series.details', { name: label })}>
                       <CollapsibleTrigger asChild>
-                        <Button
+                        <InspectorIconButton
                           type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          className="h-7 w-7 shrink-0 text-muted-foreground"
                           aria-label={t('designer.inspector.series.details', { name: label })}
                         >
                           <ChevronDown size={13} className={cn('transition-transform', !isExpanded && '-rotate-90')} />
-                        </Button>
+                        </InspectorIconButton>
                       </CollapsibleTrigger>
                     </SimpleTooltip>
                   )}
@@ -435,15 +427,10 @@ export function ChartSeriesListEditor({
         })}
       </div>
 
-      <Button
-        type="button"
-        variant="outline"
-        size="xs"
-        className="h-8 w-full justify-center gap-1.5 border-dashed text-2xs font-medium text-primary hover:text-primary"
-        onClick={addSeries}
-      >
-        <Plus size={13} /> {isPie ? t('designer.inspector.series.addSlice') : t('designer.inspector.series.add')}
-      </Button>
+      <InspectorAddButton type="button" onClick={addSeries}>
+        {' '}
+        {isPie ? t('designer.inspector.series.addSlice') : t('designer.inspector.series.add')}
+      </InspectorAddButton>
     </div>
   )
 }

@@ -17,6 +17,7 @@ import {
 import { useWidgetStyleEditor } from '../../hooks/useWidgetStyleEditor'
 import { InspectorSection } from '../InspectorSection'
 import { InspectorHint, SelectControl } from './InspectorControls'
+import { InspectorButton } from './InspectorButtons'
 
 const NO_STYLE = '__none'
 
@@ -75,10 +76,8 @@ export function WidgetStyleSection({ widget, projectId, onConfigChange }: Widget
           {style ? (
             <>
               <SimpleTooltip content={t('designer.widgetStyles.updateHint')}>
-                <Button
+                <InspectorButton
                   type="button"
-                  variant="outline"
-                  size="xs"
                   disabled={!overrides.length || editor.saving}
                   onClick={async () => {
                     if (await editor.updateFrom(style, config)) onConfigChange(resetOverridesPatch(config, style))
@@ -86,27 +85,20 @@ export function WidgetStyleSection({ widget, projectId, onConfigChange }: Widget
                 >
                   <Upload aria-hidden />
                   {t('designer.widgetStyles.update')}
-                </Button>
+                </InspectorButton>
               </SimpleTooltip>
-              <Button
+              <InspectorButton
                 type="button"
-                variant="outline"
-                size="xs"
                 disabled={!overrides.length}
                 onClick={() => onConfigChange(resetOverridesPatch(config, style))}
               >
                 <RotateCcw aria-hidden />
                 {t('designer.widgetStyles.reset')}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => onConfigChange(detachStylePatch(config, style))}
-              >
+              </InspectorButton>
+              <InspectorButton type="button" onClick={() => onConfigChange(detachStylePatch(config, style))}>
                 <Unlink aria-hidden />
                 {t('designer.widgetStyles.detach')}
-              </Button>
+              </InspectorButton>
             </>
           ) : (
             <CreateStyleButton
@@ -144,10 +136,10 @@ function CreateStyleButton({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="xs" disabled={disabled}>
+        <InspectorButton type="button" disabled={disabled}>
           <Plus aria-hidden />
           {t('designer.widgetStyles.create')}
-        </Button>
+        </InspectorButton>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 space-y-2 p-3">
         <form

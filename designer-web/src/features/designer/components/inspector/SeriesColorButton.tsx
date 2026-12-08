@@ -5,6 +5,7 @@ import { paintToCss } from '@/common/utils/color-paint.utils'
 import { DEFAULT_SERIES_COLORS } from '@/features/widgets/utils/chart-series.utils'
 import { cn } from '@/utils/cn'
 import { ColorControl } from './InspectorControls'
+import { InspectorIconButton } from './InspectorButtons'
 
 /** Colour swatch of a series: opens the usual colours and a hex field. */
 export function SeriesColorButton({
@@ -20,18 +21,12 @@ export function SeriesColorButton({
     <Popover>
       <SimpleTooltip content={label}>
         <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={label}
-            className="h-8.5 w-7 shrink-0 p-0 hover:bg-accent/60"
-          >
+          <InspectorIconButton field type="button" aria-label={label} className="p-0 hover:bg-accent/60">
             <span
               className="size-4.5 rounded-md border border-foreground/20 shadow-2xs"
               style={paintToCss(color, 'background')}
             />
-          </Button>
+          </InspectorIconButton>
         </PopoverTrigger>
       </SimpleTooltip>
       <PopoverContent className="w-60 p-3" side="left" align="start">

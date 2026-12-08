@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, Trash2 } from 'lucide-react'
-import { Button } from '@/common/components/ui/button'
+import { Trash2 } from 'lucide-react'
 import { Input } from '@/common/components/ui/input'
 import { useProjectDatasources } from '@/features/datasources/hooks'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
@@ -17,6 +16,7 @@ import { InspectorHint, NumberControl, SelectControl, ToggleControl, TextControl
 import { AdvancedStyleSection } from './widget-design/AdvancedStyleSection'
 import { AdvancedGeometryFields, Section } from './widget-design/DesignFields'
 import { GeometrySection } from './widget-design/GeometrySection'
+import { InspectorIconButton, InspectorAddButton } from './InspectorButtons'
 
 const NO_DATASOURCE = '__none__'
 
@@ -87,9 +87,10 @@ export function HttpTableDesign({ widget, projectId, onConfigChange, widgets, on
             ))}
           </ul>
         )}
-        <Button type="button" variant="outline" size="sm" className="w-full" onClick={addColumn}>
-          <Plus size={13} /> {t('designer.httpTable.addColumn')}
-        </Button>
+        <InspectorAddButton type="button" onClick={addColumn}>
+          {' '}
+          {t('designer.httpTable.addColumn')}
+        </InspectorAddButton>
       </Section>
 
       <Section flat id="httpTableDisplay" title={t('designer.httpTable.sections.display')}>
@@ -226,15 +227,9 @@ function ColumnRow({
           aria-label={t('designer.httpTable.columnTitle')}
           className="h-7 min-w-0 flex-1 px-2 text-xs"
         />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          onClick={onRemove}
-          aria-label={t('designer.httpTable.removeColumn')}
-        >
+        <InspectorIconButton type="button" onClick={onRemove} aria-label={t('designer.httpTable.removeColumn')}>
           <Trash2 size={13} />
-        </Button>
+        </InspectorIconButton>
       </div>
       <Input
         value={pathDraft ?? column.path}

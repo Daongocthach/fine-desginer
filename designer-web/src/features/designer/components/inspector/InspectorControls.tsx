@@ -5,7 +5,6 @@ import { isGradientPaint } from '@/common/utils/color-paint.utils'
 import { joinColor, splitColor } from './color-value.utils'
 import { INSPECTOR_FIELD_CLASS, INSPECTOR_ROW_LABEL_CLASS } from './inspector-styles'
 import { InspectorStackedLabels } from './inspector-label-layout'
-import { Button } from '@/common/components/ui/button'
 import { INSPECTOR_FONT_SIZES } from '../../constants/inspector.constants'
 import { Input } from '@/common/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
@@ -15,6 +14,7 @@ import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { FigmaColorPill, FigmaNumberField } from '../FigmaField'
 import { GlossaryTokenChips } from './GlossaryTokenChips'
+import { InspectorIconButton } from './InspectorButtons'
 
 /*
  * Compact, Figma-like controls of the inspector: a short label above a
@@ -286,9 +286,7 @@ export function ColorControl({
         opacity={isGradient ? undefined : separateOpacity ? opacity : alpha ? split.alpha : undefined}
         onChangeColor={(next) =>
           onChange(
-            isGradientPaint(next) || !alpha
-              ? next
-              : joinColor(next.toUpperCase(), split.alpha === 0 ? 1 : split.alpha),
+            isGradientPaint(next) || !alpha ? next : joinColor(next.toUpperCase(), split.alpha === 0 ? 1 : split.alpha),
           )
         }
         onChangeOpacity={
@@ -304,16 +302,14 @@ export function ColorControl({
         trailing={
           onClear && value !== undefined ? (
             <SimpleTooltip content={t('designer.inspector.resetValue', { name: label })}>
-              <Button
+              <InspectorIconButton
                 type="button"
-                variant="ghost"
-                size="icon-xs"
                 onClick={onClear}
                 aria-label={t('designer.inspector.resetValue', { name: label })}
-                className="-mr-1 ml-1 h-6 w-5 shrink-0 text-muted-foreground hover:text-foreground"
+                className="-mr-1 ml-1"
               >
                 <RotateCcw size={11} />
-              </Button>
+              </InspectorIconButton>
             </SimpleTooltip>
           ) : undefined
         }
