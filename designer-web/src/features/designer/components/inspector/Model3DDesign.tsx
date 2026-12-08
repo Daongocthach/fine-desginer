@@ -3,7 +3,6 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FormErrorAlert } from '@/common/components/form/FormErrorAlert'
 import { Badge } from '@/common/components/ui/badge'
-import { Button } from '@/common/components/ui/button'
 import { Spinner } from '@/common/components/ui/spinner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useModelUploadStore } from '@/features/widgets/stores/model-upload.store'
@@ -23,6 +22,7 @@ import { Model3DPreviewDialog } from './Model3DPreviewDialog'
 import { AdvancedStyleSection } from './widget-design/AdvancedStyleSection'
 import { AdvancedGeometryFields, Section } from './widget-design/DesignFields'
 import { GeometrySection } from './widget-design/GeometrySection'
+import { InspectorButton } from './InspectorButtons'
 
 export interface Model3DDesignProps {
   widget: DesignerWidget
@@ -113,11 +113,9 @@ export function Model3DDesign({ widget, projectId, onChange, onConfigChange, wid
           options={qualityOptions}
           onChange={setQuality}
         />
-        <Button
+        <InspectorButton
           type="button"
-          variant="outline"
-          size="xs"
-          className="w-full gap-1.5"
+          className="w-full"
           disabled={uploading || !projectId}
           onClick={() => inputRef.current?.click()}
         >
@@ -127,18 +125,16 @@ export function Model3DDesign({ widget, projectId, onChange, onConfigChange, wid
               ? t('designer.model3d.uploadingProgress', { percent: Math.round(upload.progress * 100) })
               : t(upload.cad ? 'designer.model3d.converting' : 'designer.model3d.uploading')
             : t(settings.modelUrl ? 'designer.model3d.replace' : 'designer.model3d.upload')}
-        </Button>
+        </InspectorButton>
         {uploading && upload?.cancel && (
-          <Button type="button" variant="outline" size="xs" className="w-full" onClick={upload.cancel}>
+          <InspectorButton type="button" className="w-full" onClick={upload.cancel}>
             {t('common.cancel')}
-          </Button>
+          </InspectorButton>
         )}
         {settings.modelUrl && (
-          <Button
+          <InspectorButton
             type="button"
-            variant="ghost"
-            size="xs"
-            className="w-full gap-1.5 text-muted-foreground"
+            className="w-full text-muted-foreground"
             onClick={() => {
               onConfigChange({
                 modelUrl: '',
@@ -152,7 +148,7 @@ export function Model3DDesign({ widget, projectId, onChange, onConfigChange, wid
           >
             <Trash2 size={13} />
             {t('designer.model3d.remove')}
-          </Button>
+          </InspectorButton>
         )}
         <FormErrorAlert message={error} />
         <OpenModel3DEditorButton widgetId={widget.id} />
@@ -173,9 +169,9 @@ export function Model3DDesign({ widget, projectId, onChange, onConfigChange, wid
         {settings.camera && (
           <div className="flex items-center justify-between gap-2">
             <InspectorHint>{t('designer.model3d.cameraSaved')}</InspectorHint>
-            <Button type="button" variant="ghost" size="xs" onClick={() => onConfigChange({ camera: undefined })}>
+            <InspectorButton type="button" onClick={() => onConfigChange({ camera: undefined })}>
               {t('designer.model3d.resetCamera')}
-            </Button>
+            </InspectorButton>
           </div>
         )}
       </Section>

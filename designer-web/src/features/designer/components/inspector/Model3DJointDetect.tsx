@@ -1,10 +1,10 @@
 import { Workflow } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { Spinner } from '@/common/components/ui/spinner'
 import type { Model3DPart, Model3DSettings, WidgetConfig } from '@/features/widgets/types'
 import { siblingPartKeys } from '@/features/widgets/utils/model-3d.utils'
 import { useModel3DJointDetection } from '../../hooks/useModel3DJointDetection'
+import { InspectorButton } from './InspectorButtons'
 
 interface Model3DJointDetectProps {
   projectId?: string
@@ -29,28 +29,16 @@ export function Model3DJointDetect({ projectId, part, tree, settings, onConfigCh
       <p className="text-xs text-muted-foreground">{t('designer.model3d.joint.detect')}</p>
       <div className="flex flex-wrap gap-1">
         {siblings.length > 1 && (
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            disabled={detecting}
-            onClick={() => void detect(siblings, part.key)}
-          >
+          <InspectorButton type="button" disabled={detecting} onClick={() => void detect(siblings, part.key)}>
             {detecting ? <Spinner className="size-3" /> : <Workflow size={12} aria-hidden="true" />}
             {t('designer.model3d.joint.detectFromBase')}
-          </Button>
+          </InspectorButton>
         )}
         {part.children.length > 1 && (
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            disabled={detecting}
-            onClick={() => void detect([part.key])}
-          >
+          <InspectorButton type="button" disabled={detecting} onClick={() => void detect([part.key])}>
             {detecting ? <Spinner className="size-3" /> : <Workflow size={12} aria-hidden="true" />}
             {t('designer.model3d.joint.detectChildren')}
-          </Button>
+          </InspectorButton>
         )}
       </div>
     </div>

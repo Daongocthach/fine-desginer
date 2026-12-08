@@ -1,8 +1,8 @@
 import { RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import type { Model3DSettings, Model3DUpAxis, WidgetConfig } from '@/features/widgets/types'
 import { NumberControl, SegmentedControl } from './InspectorControls'
+import { InspectorButton } from './InspectorButtons'
 
 interface Props {
   settings: Model3DSettings
@@ -36,14 +36,10 @@ export function Model3DPlacementControls({ settings, onConfigChange }: Props) {
             onChange={(value) => changeVector('modelRotation', index, value)}
           />
         ))}
-        <Button
-          variant="ghost"
-          size="xs"
-          onClick={() => onConfigChange({ modelRotation: [0, 0, 0], camera: undefined })}
-        >
+        <InspectorButton onClick={() => onConfigChange({ modelRotation: [0, 0, 0], camera: undefined })}>
           <RotateCcw size={12} aria-hidden="true" />
           {t('designer.model3d.resetOrientation')}
-        </Button>
+        </InspectorButton>
       </div>
       <div className="space-y-2 border-t border-border pt-3">
         <p className="text-xs font-semibold">{t('designer.model3d.groundPosition')}</p>
@@ -57,10 +53,10 @@ export function Model3DPlacementControls({ settings, onConfigChange }: Props) {
             onChange={(value) => changeVector('gridOffset', index, value)}
           />
         ))}
-        <Button variant="ghost" size="xs" onClick={() => onConfigChange({ gridOffset: [0, 0, 0] })}>
+        <InspectorButton onClick={() => onConfigChange({ gridOffset: [0, 0, 0] })}>
           <RotateCcw size={12} aria-hidden="true" />
           {t('designer.model3d.resetGround')}
-        </Button>
+        </InspectorButton>
       </div>
     </div>
   )

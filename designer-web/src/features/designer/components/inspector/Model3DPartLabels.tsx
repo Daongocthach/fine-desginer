@@ -1,6 +1,5 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type {
   DesignerWidget,
@@ -24,6 +23,7 @@ import {
 } from '@/features/widgets/utils/model-3d-labels.utils'
 import { InlineTagBinding } from './InlineTagBinding'
 import { ColorControl, NumberControl, TextControl } from './InspectorControls'
+import { InspectorIconButton, InspectorAddButton } from './InspectorButtons'
 
 interface Model3DPartLabelsProps {
   widget: DesignerWidget
@@ -76,16 +76,13 @@ export function Model3DPartLabels({
           onBindingsChange={onBindingsChange}
         />
       ))}
-      <Button
+      <InspectorAddButton
         type="button"
-        size="xs"
-        variant="outline"
         disabled={settings.labels.length >= MAX_LABELS}
         onClick={() => setLabel(nextLabelId(settings.labels), { part: part.key })}
       >
-        <Plus size={12} aria-hidden="true" />
         {t('designer.model3d.label.add')}
-      </Button>
+      </InspectorAddButton>
     </div>
   )
 }
@@ -118,16 +115,9 @@ function LabelEditor({
     <div className="space-y-1.5 rounded-md bg-muted/40 p-2">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">{t('designer.model3d.label.item', { index: index + 1 })}</p>
-        <Button
-          type="button"
-          size="icon-xs"
-          variant="ghost"
-          className="h-6 w-6"
-          aria-label={t('designer.model3d.label.remove')}
-          onClick={onRemove}
-        >
+        <InspectorIconButton type="button" aria-label={t('designer.model3d.label.remove')} onClick={onRemove}>
           <Trash2 size={12} aria-hidden="true" />
-        </Button>
+        </InspectorIconButton>
       </div>
       <TextControl
         label={t('designer.model3d.label.text')}

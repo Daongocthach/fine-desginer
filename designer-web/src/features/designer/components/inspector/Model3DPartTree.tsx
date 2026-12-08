@@ -7,6 +7,7 @@ import type { Model3DPart, Model3DSettings, WidgetConfig } from '@/features/widg
 import { withPartStyle } from '@/features/widgets/utils/model-3d.utils'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import { cn } from '@/utils/cn'
+import { InspectorIconButton } from './InspectorButtons'
 
 interface PartListProps {
   parts: Model3DPart[]
@@ -95,16 +96,13 @@ const PartRow = memo(function PartRow({
         style={{ paddingLeft: depth * 12 }}
       >
         {part.children.length ? (
-          <Button
+          <InspectorIconButton
             type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="h-6 w-6"
             aria-label={t(expanded ? 'designer.model3d.viewer.collapse' : 'designer.model3d.viewer.expand', { name })}
             onClick={() => setExpanded((value) => !value)}
           >
             {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-          </Button>
+          </InspectorIconButton>
         ) : (
           <span className="w-6 shrink-0" />
         )}
@@ -135,27 +133,21 @@ const PartRow = memo(function PartRow({
           )}
         />
         {style.color && (
-          <Button
+          <InspectorIconButton
             type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="h-6 w-6"
             aria-label={t('designer.model3d.viewer.resetPart', { name })}
             onClick={() => setStyle({ color: undefined })}
           >
             <RotateCcw size={11} />
-          </Button>
+          </InspectorIconButton>
         )}
-        <Button
+        <InspectorIconButton
           type="button"
-          variant="ghost"
-          size="icon-xs"
-          className="h-6 w-6"
           aria-label={t(hidden ? 'designer.model3d.viewer.showPart' : 'designer.model3d.viewer.hidePart', { name })}
           onClick={() => setStyle({ visible: hidden })}
         >
           {hidden ? <EyeOff size={12} /> : <Eye size={12} />}
-        </Button>
+        </InspectorIconButton>
       </div>
       {expanded && part.children.length > 0 && (
         <Rows

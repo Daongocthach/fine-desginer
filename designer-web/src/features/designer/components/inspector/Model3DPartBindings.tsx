@@ -1,7 +1,6 @@
 import { SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type {
@@ -21,6 +20,7 @@ import {
 import { BindingTransformEditor } from '../BindingTransformEditor'
 import { InlineTagBinding } from './InlineTagBinding'
 import { InspectorHint, NumberControl } from './InspectorControls'
+import { InspectorIconButton } from './InspectorButtons'
 
 interface Model3DPartBindingsProps {
   widget: DesignerWidget
@@ -118,15 +118,9 @@ function PartBindingRow({
         </div>
         {binding && (
           <CollapsibleTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="h-6 w-6"
-              aria-label={t('designer.model3d.binding.rules', { property: label })}
-            >
+            <InspectorIconButton type="button" aria-label={t('designer.model3d.binding.rules', { property: label })}>
               <SlidersHorizontal size={12} />
-            </Button>
+            </InspectorIconButton>
           </CollapsibleTrigger>
         )}
       </div>

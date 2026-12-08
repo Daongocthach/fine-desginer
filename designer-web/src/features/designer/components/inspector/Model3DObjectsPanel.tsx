@@ -1,4 +1,4 @@
-import { Box, Circle, Cylinder, Package, Plus, Waypoints } from 'lucide-react'
+import { Box, Circle, Cylinder, Package, Waypoints } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
@@ -13,6 +13,7 @@ import type { Model3DObject, Model3DObjectKind } from '@/features/widgets/types'
 import { objectSelectionKey } from '@/features/widgets/utils/model-3d-objects.utils'
 import { MODEL_FILE_ACCEPT } from '@/features/widgets/utils/model-3d.utils'
 import { cn } from '@/utils/cn'
+import { InspectorAddButton } from './InspectorButtons'
 
 const KIND_ICONS: Record<Model3DObjectKind, ReactNode> = {
   box: <Box size={12} aria-hidden="true" />,
@@ -49,10 +50,9 @@ export function Model3DObjectsPanel({
         <p className="text-xs font-semibold text-foreground">{t('designer.model3d.objects.title')}</p>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" size="xs" variant="outline" disabled={full}>
-              <Plus size={12} aria-hidden="true" />
+            <InspectorAddButton type="button" disabled={full}>
               {t('designer.model3d.objects.add')}
-            </Button>
+            </InspectorAddButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {kinds.map((kind) => (

@@ -1,6 +1,5 @@
 import { ArrowLeftRight, Crosshair, Cylinder, RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type {
@@ -15,6 +14,7 @@ import type {
 import { partAxisOf, unitVector, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
 import { InspectorHint, NumberControl, SegmentedControl } from './InspectorControls'
 import { Model3DParentPicker } from './Model3DParentPicker'
+import { InspectorButton } from './InspectorButtons'
 
 interface Model3DJointControlsProps {
   part: Model3DPart
@@ -117,15 +117,13 @@ export function Model3DJointControls({
               onChange={(value) => changeAxis(index, value)}
             />
           ))}
-          <Button
+          <InspectorButton
             type="button"
-            size="xs"
-            variant="ghost"
             onClick={() => setStyle({ axis: vectorAxis.map((value) => -value) as Model3DVector })}
           >
             <ArrowLeftRight size={12} aria-hidden="true" />
             {t('designer.model3d.joint.flipAxis')}
-          </Button>
+          </InspectorButton>
         </div>
       )}
       <div className="space-y-1.5">
@@ -165,10 +163,10 @@ export function Model3DJointControls({
             </ToggleGroupItem>
           </ToggleGroup>
           {pivot && (
-            <Button type="button" size="xs" variant="ghost" onClick={() => setStyle({ pivot: undefined })}>
+            <InspectorButton type="button" onClick={() => setStyle({ pivot: undefined })}>
               <RotateCcw size={12} aria-hidden="true" />
               {t('designer.model3d.joint.resetPivot')}
-            </Button>
+            </InspectorButton>
           )}
         </div>
       </div>
@@ -194,15 +192,15 @@ export function Model3DJointControls({
               unit="°"
               onChange={(value) => changeLimit(1, value)}
             />
-            <Button type="button" size="xs" variant="ghost" onClick={() => setStyle({ limits: undefined })}>
+            <InspectorButton type="button" onClick={() => setStyle({ limits: undefined })}>
               <RotateCcw size={12} aria-hidden="true" />
               {t('designer.model3d.joint.clearLimits')}
-            </Button>
+            </InspectorButton>
           </>
         ) : (
-          <Button type="button" size="xs" variant="outline" onClick={() => setStyle({ limits: DEFAULT_LIMITS })}>
+          <InspectorButton type="button" onClick={() => setStyle({ limits: DEFAULT_LIMITS })}>
             {t('designer.model3d.joint.addLimits')}
-          </Button>
+          </InspectorButton>
         )}
       </div>
       <div className="space-y-1.5 rounded-md bg-muted/40 p-2">
@@ -226,10 +224,10 @@ export function Model3DJointControls({
           onChange={(move) => onTestChange({ ...test, move })}
         />
         {(test.angle !== 0 || test.move !== 0) && (
-          <Button type="button" size="xs" variant="ghost" onClick={() => onTestChange({ angle: 0, move: 0 })}>
+          <InspectorButton type="button" onClick={() => onTestChange({ angle: 0, move: 0 })}>
             <RotateCcw size={12} aria-hidden="true" />
             {t('designer.model3d.joint.resetTest')}
-          </Button>
+          </InspectorButton>
         )}
       </div>
     </div>

@@ -1,6 +1,5 @@
 import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import type { GizmoMode } from '@/features/widgets/components/model-3d/model-3d-gizmo'
 import { useModel3DEditorStore } from '@/features/widgets/stores/model-3d-editor.store'
 import type {
@@ -13,6 +12,7 @@ import type {
 import { MODEL_3D_OBJECT_PROPERTIES, objectBindingProperty } from '@/features/widgets/utils/model-3d-objects.utils'
 import { InlineTagBinding } from './InlineTagBinding'
 import { ColorControl, NumberControl, SegmentedControl, TextControl } from './InspectorControls'
+import { InspectorIconButton } from './InspectorButtons'
 
 interface Model3DObjectEditorProps {
   widget: DesignerWidget
@@ -81,16 +81,9 @@ export function Model3DObjectEditor({
         <p className="truncate text-xs font-semibold text-foreground">
           {t(`designer.model3d.objects.kinds.${object.kind}`)} · {object.id}
         </p>
-        <Button
-          type="button"
-          size="icon-xs"
-          variant="ghost"
-          className="h-6 w-6"
-          aria-label={t('designer.model3d.objects.remove')}
-          onClick={onRemove}
-        >
+        <InspectorIconButton type="button" aria-label={t('designer.model3d.objects.remove')} onClick={onRemove}>
           <Trash2 size={12} aria-hidden="true" />
-        </Button>
+        </InspectorIconButton>
       </div>
       <TextControl
         label={t('designer.model3d.objects.name')}
