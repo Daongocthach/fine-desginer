@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
-import { ArrowDown, ArrowUp, CornerDownRight, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, CornerDownRight, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { MAX_NAV_MENU_ITEMS } from '@/features/widgets/utils/nav-menu.utils'
@@ -19,6 +18,7 @@ import {
 import { IconControl } from '../IconControl'
 import { PropRow, SelectControl, ToggleControl } from '../InspectorControls'
 import { ScreenTargetSelect } from '../ScreenTargetSelect'
+import { InspectorIconButton, InspectorAddButton, InspectorButton } from '../InspectorButtons'
 
 interface NavMenuItemsEditorProps {
   items: NavMenuDraftItem[]
@@ -49,17 +49,16 @@ function IconButton({
 }) {
   return (
     <SimpleTooltip content={label}>
-      <Button
+      <InspectorIconButton
+        tone="danger"
         type="button"
-        variant="ghost"
-        size="icon-xs"
-        className={danger ? 'h-6 w-6 hover:text-destructive' : 'h-6 w-6'}
+        className={danger ? '' : 'h-6 w-6'}
         aria-label={label}
         disabled={disabled}
         onClick={onClick}
       >
         {children}
-      </Button>
+      </InspectorIconButton>
     </SimpleTooltip>
   )
 }
@@ -184,15 +183,13 @@ function ItemRow({ item, path, siblings, items, projectId, onChange }: RowProps)
         </div>
       )}
       {canAddDraftChild(items, path) && (
-        <Button
+        <InspectorButton
           type="button"
-          variant="ghost"
-          size="xs"
-          className="h-6 gap-1 px-1.5 text-2xs text-muted-foreground"
+          className="text-muted-foreground"
           onClick={() => onChange(addDraftItem(items, path))}
         >
           <CornerDownRight size={12} /> {t('designer.navMenu.addChild')}
-        </Button>
+        </InspectorButton>
       )}
     </div>
   )
@@ -216,16 +213,10 @@ export function NavMenuItemsEditor({ items, projectId, onChange }: NavMenuItemsE
           onChange={onChange}
         />
       ))}
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        className="h-7 gap-1 px-1.5 text-2xs text-primary hover:text-primary"
-        disabled={!canAdd}
-        onClick={() => onChange(addDraftItem(items, []))}
-      >
-        <Plus size={12} /> {t('designer.navMenu.add')}
-      </Button>
+      <InspectorAddButton type="button" disabled={!canAdd} onClick={() => onChange(addDraftItem(items, []))}>
+        {' '}
+        {t('designer.navMenu.add')}
+      </InspectorAddButton>
       {!canAdd && (
         <p className="text-2xs text-muted-foreground">
           {t('designer.navMenu.maxItems', { count: MAX_NAV_MENU_ITEMS })}

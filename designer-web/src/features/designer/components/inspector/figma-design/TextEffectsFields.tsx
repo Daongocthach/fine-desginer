@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { TEXT_TRANSFORMS, type TextShadow, type TextTransform } from '@/features/widgets/types/frame-style.types'
 import { FigmaNumberField } from '../../FigmaField'
 import { configString } from '../../../utils/inspector.utils'
 import { ColorControl, SelectControl, ToggleControl } from '../InspectorControls'
 import { INSPECTOR_LABEL_CLASS, INSPECTOR_PAIR_CLASS } from '../inspector-styles'
 import type { EffectsSectionProps } from './figma-design.types'
+import { InspectorButton } from '../InspectorButtons'
 
 /** Shadow of a new text glow: a cyan halo around the glyphs. */
 const DEFAULT_TEXT_SHADOW: TextShadow = { x: 0, y: 0, blur: 6, color: '#22d3ee' }
@@ -79,15 +79,9 @@ export function TextEffectsFields({ widget, onConfigChange }: EffectsSectionProp
             fallback={DEFAULT_TEXT_SHADOW.color}
             onChange={(color) => updateShadow({ color })}
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            className="w-full"
-            onClick={() => updateShadow({ x: 0, y: 0 })}
-          >
+          <InspectorButton type="button" className="w-full" onClick={() => updateShadow({ x: 0, y: 0 })}>
             {t('designer.inspector.frameStyle.textGlow')}
-          </Button>
+          </InspectorButton>
         </>
       )}
       <SelectControl

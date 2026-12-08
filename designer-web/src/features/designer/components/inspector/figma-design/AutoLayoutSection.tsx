@@ -1,6 +1,5 @@
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useAutoLayoutSection } from '../../../hooks/useAutoLayoutSection'
 import { useRatioLockedSize } from '../../../hooks/useRatioLockedSize'
@@ -13,6 +12,7 @@ import { AutoLayoutPaddingRow } from './AutoLayoutPaddingRow'
 import { AutoLayoutResizingRow } from './AutoLayoutResizingRow'
 import { AUTO_LAYOUT_ENABLE_DEFAULT } from './figma-design.constants'
 import type { AutoLayoutSectionProps } from './figma-design.types'
+import { InspectorIconButton, InspectorButton } from '../InspectorButtons'
 
 export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayoutSectionProps) {
   const { t } = useTranslation()
@@ -24,16 +24,14 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
   if (!readAutoLayout(widget.config)) {
     return (
       <InspectorSection id="design.autoLayout" title={t('designer.inspector.groups.autoLayout')}>
-        <Button
+        <InspectorButton
           type="button"
-          variant="outline"
-          size="sm"
-          className="w-full gap-1.5"
+          className="w-full"
           onClick={() => onConfigChange({ autoLayout: { ...AUTO_LAYOUT_ENABLE_DEFAULT } })}
         >
           <AutoLayoutFlowIcon />
           {t('designer.autoLayout.enable')}
-        </Button>
+        </InspectorButton>
       </InspectorSection>
     )
   }
@@ -44,16 +42,13 @@ export function AutoLayoutSection({ widget, onChange, onConfigChange }: AutoLayo
       title={t('designer.inspector.groups.autoLayout')}
       action={
         <SimpleTooltip content={t('designer.autoLayout.disable')}>
-          <Button
+          <InspectorIconButton
             type="button"
-            variant="ghost"
-            size="icon-xs"
             onClick={() => onConfigChange({ autoLayout: undefined })}
             aria-label={t('designer.autoLayout.disable')}
-            className="h-6 w-6 text-muted-foreground"
           >
             <X size={13} />
-          </Button>
+          </InspectorIconButton>
         </SimpleTooltip>
       }
     >

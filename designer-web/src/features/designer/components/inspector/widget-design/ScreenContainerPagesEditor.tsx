@@ -1,10 +1,10 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { MAX_SCREEN_CONTAINER_PAGES } from '@/features/widgets/utils/screen-container.utils'
 import { PropRow } from '../InspectorControls'
 import { ScreenTargetSelect } from '../ScreenTargetSelect'
+import { InspectorIconButton, InspectorAddButton } from '../InspectorButtons'
 
 /** A page as stored in `config.pages`; kept as is, so tag maps survive edits. */
 export type ScreenContainerPageDraft = Record<string, unknown>
@@ -61,16 +61,15 @@ export function ScreenContainerPagesEditor({ pages, screenId, projectId, onChang
                   />
                 </PropRow>
               </div>
-              <Button
+              <InspectorIconButton
+                tone="danger"
                 type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="mb-0.5 h-6 w-6 hover:text-destructive"
+                className="mb-0.5"
                 aria-label={t('designer.screenContainer.removeOf', { name })}
                 onClick={() => onChange(pages.filter((_, position) => position !== index))}
               >
                 <Trash2 size={12} />
-              </Button>
+              </InspectorIconButton>
             </div>
             {duplicate && (
               <p role="alert" className="text-2xs text-destructive">
@@ -95,16 +94,14 @@ export function ScreenContainerPagesEditor({ pages, screenId, projectId, onChang
           </div>
         )
       })}
-      <Button
+      <InspectorAddButton
         type="button"
-        variant="ghost"
-        size="xs"
-        className="h-7 gap-1 px-1.5 text-2xs text-primary hover:text-primary"
         disabled={pages.length >= MAX_SCREEN_CONTAINER_PAGES}
         onClick={() => onChange([...pages, { value: String(pages.length + 1), screenId: undefined }])}
       >
-        <Plus size={12} /> {t('designer.screenContainer.add')}
-      </Button>
+        {' '}
+        {t('designer.screenContainer.add')}
+      </InspectorAddButton>
     </div>
   )
 }

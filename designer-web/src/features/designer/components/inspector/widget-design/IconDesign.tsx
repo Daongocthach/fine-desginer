@@ -27,6 +27,7 @@ import { AdvancedStyleSection } from './AdvancedStyleSection'
 import { AdvancedGeometryFields, Section } from './DesignFields'
 import { GeometrySection } from './GeometrySection'
 import type { TypeDesignProps } from './widget-design.types'
+import { InspectorButton } from '../InspectorButtons'
 
 /** Symbol (ICON widget): a tintable Lucide glyph or a fixed-color SCADA symbol. */
 export function IconDesign({ widget, widgets, onChange, onConfigChange, projectId }: TypeDesignProps) {
@@ -131,16 +132,14 @@ export function IconDesign({ widget, widgets, onChange, onConfigChange, projectI
               onConfigChange={onConfigChange}
             />
             <ScadaSizeControls widget={widget} onChange={onChange} onConfigChange={onConfigChange} />
-            <Button
+            <InspectorButton
               type="button"
-              variant="ghost"
-              size="xs"
               className="w-full"
               disabled={widget.locked === true}
               onClick={() => onChange({ height: scadaSymbolHeight(config.symbol, widget.width) })}
             >
               {t('designer.properties.restoreAspectRatio')}
-            </Button>
+            </InspectorButton>
           </>
         ) : (
           <>

@@ -1,6 +1,5 @@
 import { ImagePlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { Label } from '@/common/components/ui/label'
 import { Spinner } from '@/common/components/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '@/common/components/ui/toggle-group'
@@ -26,6 +25,7 @@ import { AdvancedStyleSection } from './AdvancedStyleSection'
 import { AdvancedGeometryFields, Section } from './DesignFields'
 import { GeometrySection } from './GeometrySection'
 import type { TypeDesignProps } from './widget-design.types'
+import { InspectorButton } from '../InspectorButtons'
 
 export function ImageDesign({ widget, widgets, onConfigChange, onChange, onImageUpload, projectId }: TypeDesignProps) {
   const { t } = useTranslation()
@@ -51,17 +51,15 @@ export function ImageDesign({ widget, widgets, onConfigChange, onChange, onImage
           onChange={(event) => void upload(event.target.files?.[0])}
         />
         {onImageUpload && (
-          <Button
+          <InspectorButton
             type="button"
-            variant="outline"
-            size="xs"
-            className="w-full gap-1.5"
+            className="w-full"
             disabled={uploading}
             onClick={() => inputRef.current?.click()}
           >
             {uploading ? <Spinner className="size-3.25" /> : <ImagePlus size={13} />}
             {uploading ? t('designer.properties.uploadingImage') : t('designer.properties.uploadImageFromDevice')}
-          </Button>
+          </InspectorButton>
         )}
         {error && (
           <p role="alert" className="text-2xs text-destructive">

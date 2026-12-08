@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Clapperboard } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { Spinner } from '@/common/components/ui/spinner'
 import {
   MAX_VIDEO_UPLOAD_SIZE,
@@ -18,6 +17,7 @@ import { AdvancedStyleSection } from './AdvancedStyleSection'
 import { AdvancedGeometryFields, Section } from './DesignFields'
 import { GeometrySection } from './GeometrySection'
 import type { TypeDesignProps } from './widget-design.types'
+import { InspectorButton } from '../InspectorButtons'
 
 /** Inspector of VIDEO: source (upload, URL or bound), playback options and fit. */
 export function VideoDesign({ widget, widgets, onChange, onConfigChange, onVideoUpload, projectId }: TypeDesignProps) {
@@ -45,17 +45,15 @@ export function VideoDesign({ widget, widgets, onChange, onConfigChange, onVideo
           onChange={(event) => pick(event.target.files?.[0])}
         />
         {onVideoUpload && (
-          <Button
+          <InspectorButton
             type="button"
-            variant="outline"
-            size="xs"
-            className="w-full gap-1.5"
+            className="w-full"
             disabled={uploading}
             onClick={() => inputRef.current?.click()}
           >
             {uploading ? <Spinner className="size-3.25" /> : <Clapperboard size={13} />}
             {uploading ? t('designer.video.uploading') : t('designer.video.upload')}
-          </Button>
+          </InspectorButton>
         )}
         {(error || tooLarge) && (
           <p role="alert" className="text-2xs text-destructive">

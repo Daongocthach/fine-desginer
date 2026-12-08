@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import type { WidgetConfig } from '@/features/widgets/types'
 import {
   BLEND_MODES,
@@ -14,6 +13,7 @@ import { InspectorSection } from '../../InspectorSection'
 import { SelectControl } from '../InspectorControls'
 import { INSPECTOR_LABEL_CLASS, INSPECTOR_PAIR_CLASS } from '../inspector-styles'
 import type { EffectsSectionProps } from './figma-design.types'
+import { InspectorButton } from '../InspectorButtons'
 
 type FilterKey = keyof ColorFilter
 
@@ -86,15 +86,9 @@ export function FilterSection({ widget, onConfigChange }: EffectsSectionProps) {
           })}
         </div>
         <div className="flex justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!hasFilter}
-            onClick={() => onConfigChange({ filter: undefined })}
-          >
+          <InspectorButton type="button" disabled={!hasFilter} onClick={() => onConfigChange({ filter: undefined })}>
             {t('designer.inspector.frameStyle.resetFilters')}
-          </Button>
+          </InspectorButton>
         </div>
         <SelectControl<BlendMode>
           label={t('designer.inspector.frameStyle.layerBlend')}

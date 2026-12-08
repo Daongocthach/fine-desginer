@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { ChevronDown, ChevronUp, Eye, EyeOff, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/common/components/ui/button'
 import { BLEND_MODES, FILL_TYPES, type FillLayer } from '@/features/widgets/types/frame-style.types'
 import { cn } from '@/utils/cn'
 import { configList, listOrUnset, moveBy, removeAt, replaceAt } from './layer-list.utils'
@@ -10,6 +9,7 @@ import { FillLayerFields } from './FillLayerFields'
 import { CompactSelect, NumberControl, SelectControl } from '../InspectorControls'
 import { INSPECTOR_LABEL_CLASS } from '../inspector-styles'
 import type { FillSectionProps } from './figma-design.types'
+import { InspectorIconButton } from '../InspectorButtons'
 
 /** Paint layers (`config.fills`), drawn over the solid `config.background`. */
 export function FillLayersEditor({ widget, onConfigChange }: FillSectionProps) {
@@ -20,16 +20,13 @@ export function FillLayersEditor({ widget, onConfigChange }: FillSectionProps) {
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className={INSPECTOR_LABEL_CLASS}>{t('designer.inspector.frameStyle.fills')}</span>
-        <Button
+        <InspectorIconButton
           type="button"
-          variant="ghost"
-          size="icon-xs"
           aria-label={t('designer.inspector.frameStyle.addFill')}
-          className="text-muted-foreground hover:text-foreground"
           onClick={() => write([...layers, createFillLayer('linear')])}
         >
           <Plus size={13} />
-        </Button>
+        </InspectorIconButton>
       </div>
       {layers.map((layer, index) => (
         <FillLayerCard
@@ -132,16 +129,8 @@ function LayerIconButton({
   children: ReactNode
 }) {
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-xs"
-      aria-label={label}
-      disabled={disabled}
-      className="shrink-0 text-muted-foreground hover:text-foreground"
-      onClick={onClick}
-    >
+    <InspectorIconButton type="button" aria-label={label} disabled={disabled} onClick={onClick}>
       {children}
-    </Button>
+    </InspectorIconButton>
   )
 }

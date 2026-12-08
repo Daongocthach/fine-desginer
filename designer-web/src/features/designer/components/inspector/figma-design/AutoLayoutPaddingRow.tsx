@@ -6,6 +6,7 @@ import { FigmaNumberField } from '../../FigmaField'
 import type { AutoLayoutConfig, AutoLayoutPadding } from '../../../types/auto-layout.types'
 import { IndividualSidesIcon, PaddingHorizontalIcon, PaddingVerticalIcon } from '../FigmaInspectorIcons'
 import { INSPECTOR_LABEL_CLASS } from '../inspector-styles'
+import { InspectorIconButton } from '../InspectorButtons'
 
 interface AutoLayoutPaddingRowProps {
   padding: AutoLayoutPadding
@@ -54,16 +55,15 @@ export function AutoLayoutPaddingRow({
             />
           </div>
           <SimpleTooltip content={t('designer.inspector.fields.individualPadding')}>
-            <Button
+            <InspectorIconButton
+              field
               type="button"
-              variant="ghost"
-              size="icon-sm"
               onClick={() => setIndividualPadding(true)}
               aria-label={t('designer.inspector.fields.individualPadding')}
-              className="h-8.5 w-8.5 shrink-0 border border-input/70 bg-field/50 text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors active:scale-100"
+              className="border border-input/70 bg-field/50 hover:bg-accent/60 active:scale-100"
             >
               <IndividualSidesIcon />
-            </Button>
+            </InspectorIconButton>
           </SimpleTooltip>
         </div>
       ) : (
