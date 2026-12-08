@@ -15,7 +15,6 @@ import {
 } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { Badge } from '@/common/components/ui/badge'
-import { Button } from '@/common/components/ui/button'
 import { ColorInput } from '@/common/components/ui/color-input'
 import { Input } from '@/common/components/ui/input'
 import { Separator } from '@/common/components/ui/separator'
@@ -28,6 +27,7 @@ import { FigmaIconButton } from './FigmaField'
 import { InspectorCardList, InspectorSection } from './InspectorSection'
 import { INSPECTOR_FIELD_CLASS, INSPECTOR_PAIR_CLASS } from './inspector/inspector-styles'
 import { ToggleControl } from './inspector/InspectorControls'
+import { InspectorButton } from './inspector/InspectorButtons'
 
 const INSPECTOR_FIELD_LABEL_CLASS = 'text-2xs font-medium text-muted-foreground'
 
@@ -234,37 +234,19 @@ export const MultiWidgetPropertyPanel = memo(function MultiWidgetPropertyPanel({
 
           <InspectorSection id="multi.dataTools" title={t('designer.multiEdit.dataTools')}>
             {onBulkBinding && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full justify-start gap-2"
-                onClick={onBulkBinding}
-              >
+              <InspectorButton type="button" className="w-full justify-start" onClick={onBulkBinding}>
                 <Link2 size={13} /> {t('designer.bulkBinding.open')}
-              </Button>
+              </InspectorButton>
             )}
             {onRepeatForTags && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full justify-start gap-2"
-                onClick={onRepeatForTags}
-              >
+              <InspectorButton type="button" className="w-full justify-start" onClick={onRepeatForTags}>
                 <LayoutGrid size={13} /> {t('designer.tagArray.open')}
-              </Button>
+              </InspectorButton>
             )}
             {onSaveComponent && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full justify-start gap-2"
-                onClick={onSaveComponent}
-              >
+              <InspectorButton type="button" className="w-full justify-start" onClick={onSaveComponent}>
                 <Boxes size={13} /> {t('designer.symbols.save')}
-              </Button>
+              </InspectorButton>
             )}
           </InspectorSection>
         </InspectorCardList>

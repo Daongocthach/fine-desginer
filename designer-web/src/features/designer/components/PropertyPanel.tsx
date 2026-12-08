@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Image as ImageIcon } from 'lucide-react'
-import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { INSPECTOR_SCROLL_CLASS_NAME } from '../constants/designer.constants'
@@ -10,6 +9,7 @@ import { WidgetInspectorStyle } from './inspector/WidgetInspectorStyle'
 import { NumberControl, PropRow, TextControl } from './inspector/InspectorControls'
 import { INSPECTOR_PAIR_CLASS } from './inspector/inspector-styles'
 import { InspectorCardList, InspectorFlatSection, InspectorSection, InspectorToggle } from './InspectorSection'
+import { InspectorIconButton } from './inspector/InspectorButtons'
 
 interface PropertyPanelProps {
   screenName?: string
@@ -92,15 +92,15 @@ export function PropertyPanel({
                   className="min-w-0 flex-1"
                 />
                 <SimpleTooltip content={t('designer.properties.backgroundImage')}>
-                  <Button
-                    type="button"
+                  <InspectorIconButton
+                    field
                     variant="outline"
-                    size="icon-sm"
+                    type="button"
                     onClick={() => toast.info(t('designer.properties.chooseImageHint'))}
                     aria-label={t('designer.properties.backgroundImage')}
                   >
                     <ImageIcon size={14} aria-hidden="true" />
-                  </Button>
+                  </InspectorIconButton>
                 </SimpleTooltip>
               </PropRow>
             </InspectorFlatSection>

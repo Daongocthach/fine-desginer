@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, Link2, Plus, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Link2, Search } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { CountBadge } from '@/common/components/ui/count-badge'
-import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
@@ -17,6 +16,7 @@ import { bindablePropertiesOf, bindingPropertyLabel, defaultBindingPropertyOf } 
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
 import { getTextTemplate } from '@/features/widgets/utils/text-template'
 import type { DesignerTag, DesignerWidget, WidgetBinding } from '@/features/widgets/types'
+import { InspectorIconButton, InspectorAddButton } from './inspector/InspectorButtons'
 
 export interface DataBindingPanelProps {
   projectId?: string
@@ -197,17 +197,9 @@ export function DataBindingPanel({
       onChange={addBindingForTag}
       trigger={
         <SimpleTooltip content={t('designer.binding.addHint')}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={!canAdd}
-            aria-label={t('designer.properties.addBinding')}
-            className="h-7 gap-1 px-2 text-xs text-primary hover:text-primary"
-          >
-            <Plus size={13} aria-hidden="true" />
+          <InspectorAddButton type="button" disabled={!canAdd} aria-label={t('designer.properties.addBinding')}>
             {t('designer.binding.add')}
-          </Button>
+          </InspectorAddButton>
         </SimpleTooltip>
       }
     />
@@ -293,16 +285,15 @@ export function DataBindingPanel({
       {pageCount > 1 && (
         <div className="flex items-center justify-between gap-2 pt-0.5 text-2xs text-muted-foreground">
           <SimpleTooltip content={t('pagination.previous')}>
-            <Button
-              type="button"
+            <InspectorIconButton
               variant="outline"
-              size="icon-xs"
+              type="button"
               aria-label={t('pagination.previous')}
               disabled={safePage === 0}
               onClick={() => setPage(safePage - 1)}
             >
               <ChevronLeft size={13} />
-            </Button>
+            </InspectorIconButton>
           </SimpleTooltip>
           <span className="font-mono">
             {t('pagination.showingSimple', {
@@ -312,16 +303,15 @@ export function DataBindingPanel({
             })}
           </span>
           <SimpleTooltip content={t('pagination.next')}>
-            <Button
-              type="button"
+            <InspectorIconButton
               variant="outline"
-              size="icon-xs"
+              type="button"
               aria-label={t('pagination.next')}
               disabled={safePage >= pageCount - 1}
               onClick={() => setPage(safePage + 1)}
             >
               <ChevronRight size={13} />
-            </Button>
+            </InspectorIconButton>
           </SimpleTooltip>
         </div>
       )}

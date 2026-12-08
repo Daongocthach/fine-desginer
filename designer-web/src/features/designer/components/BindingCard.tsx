@@ -31,6 +31,7 @@ import { isColorBindingProperty } from '../utils/color-binding.utils'
 import type { TagOption } from '../utils/tag-picker.utils'
 import { ForceValueDialog } from './ForceValueDialog'
 import { TagPicker } from './TagPicker'
+import { InspectorIconButton, InspectorButton } from './inspector/InspectorButtons'
 
 type BindingMode = 'READ' | 'WRITE' | 'TWO_WAY'
 
@@ -194,21 +195,16 @@ export const BindingCard = memo(function BindingCard({
         <DropdownMenu modal={false}>
           <SimpleTooltip content={t('designer.binding.moreOf', { index: number })}>
             <DropdownMenuTrigger asChild disabled={disabled}>
-              <Button
+              <InspectorIconButton
                 type="button"
-                variant="ghost"
-                size="icon-xs"
                 aria-label={t('designer.binding.moreOf', { index: number })}
-                className={cn(
-                  'relative h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground',
-                  transformed && 'text-foreground',
-                )}
+                className={cn('relative', transformed && 'text-foreground')}
               >
                 {transformed ? <SlidersHorizontal size={13} /> : <MoreHorizontal size={14} />}
                 {forced !== undefined && (
                   <span aria-hidden="true" className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-warning" />
                 )}
-              </Button>
+              </InspectorIconButton>
             </DropdownMenuTrigger>
           </SimpleTooltip>
           <DropdownMenuContent align="end" className="w-52 text-xs">
@@ -228,17 +224,16 @@ export const BindingCard = memo(function BindingCard({
         </DropdownMenu>
 
         <SimpleTooltip content={t('designer.properties.deleteBinding')}>
-          <Button
+          <InspectorIconButton
+            tone="danger"
             type="button"
-            variant="ghost"
-            size="icon-xs"
             aria-label={t('designer.properties.deleteBindingIndex', { index: number })}
             onClick={() => onRemove(index)}
             disabled={disabled}
-            className="h-7 w-6 shrink-0 text-muted-foreground opacity-50 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
+            className="opacity-50 group-hover:opacity-100 focus-visible:opacity-100"
           >
             <Trash2 size={13} />
-          </Button>
+          </InspectorIconButton>
         </SimpleTooltip>
       </div>
 
@@ -256,16 +251,10 @@ export const BindingCard = memo(function BindingCard({
       {(transformed || forced !== undefined || isColorBindingProperty(binding.property)) && (
         <div className="flex flex-wrap items-center gap-1 pt-0.5">
           {isColorBindingProperty(binding.property) && (
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              disabled={disabled}
-              onClick={() => onOpenTransform(index)}
-            >
+            <InspectorButton type="button" disabled={disabled} onClick={() => onOpenTransform(index)}>
               <Palette size={12} aria-hidden="true" />
               {t('designer.binding.colorRules')}
-            </Button>
+            </InspectorButton>
           )}
           {transformed && !isColorBindingProperty(binding.property) && (
             <Badge variant="outline" className="h-5 gap-1 px-1.5 text-3xs font-normal text-muted-foreground">
