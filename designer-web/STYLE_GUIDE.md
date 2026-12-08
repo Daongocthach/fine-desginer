@@ -149,10 +149,11 @@ Status bar 56px (h-14)
 
 ### Inspector phải
 
-- Tab Thiết kế/Dữ liệu/Lớp: cao 48px (`h-12`), chữ `text-sm`, chia đều, chữ giữa; active `text-primary` + gạch dưới 2px; còn lại `text-muted-foreground`.
-- Header đối tượng chọn `h-14 pl-4 border-b bg-card`: icon loại widget trong ô `size-8 bg-primary/10`, tên `text-sm font-semibold` (sửa tại chỗ), hiện/ẩn, khoá, menu thêm.
-- Group là card trên nền `bg-muted` (`InspectorCardList`): `rounded-lg border border-border bg-card`, không bóng, header 44px `text-sm font-semibold`, nội dung `px-3.5 pt-3 pb-4`, khoảng cách group 8px (`space-y-2`).
-- Control: field 34px (`INSPECTOR_FIELD_CLASS`), select cùng chiều cao/viền, `Switch size="sm"` (tắt: xám, bật: primary), `SegmentedControl` cho lựa chọn loại trừ (X/Y/Z), nhóm nút căn chỉnh gọn có tooltip. Cặp thuộc tính (X/Y, W/H) dùng `INSPECTOR_PAIR_CLASS`; đơn vị là hậu tố trong field.
+- Tab Thiết kế/Dữ liệu/Lớp: cao 40px (`h-10`), chữ `text-xs`, chia đều, chữ giữa; active `text-primary` + gạch dưới 2px; còn lại `text-muted-foreground`.
+- Header đối tượng chọn `min-h-10 px-2.5 border-b bg-card`, một hàng: icon loại widget trong ô `size-6 bg-primary/10` (tooltip là loại), tên `text-sm font-semibold` (sửa tại chỗ; loại widget chỉ hiện kèm khi widget có tên riêng), hiện/ẩn, khoá, menu thêm (nút 28px).
+- Group là card trên nền `bg-muted` (`InspectorCardList`): `rounded-lg border border-border bg-card`, không bóng, header 36px `text-xs font-semibold`, nội dung `px-3 pt-1 pb-3`, khoảng cách group 8px (`space-y-2`).
+- Section phẳng (`InspectorFlatSection`): padding 12px, tiêu đề 12px đậm cách field 10px.
+- Control: field 30px (`INSPECTOR_FIELD_CLASS`), select cùng chiều cao/viền, `Switch size="sm"` (tắt: xám, bật: primary), `SegmentedControl` cho lựa chọn loại trừ (X/Y/Z), nhóm nút căn chỉnh gọn có tooltip. Cặp thuộc tính (X/Y, W/H) dùng `INSPECTOR_PAIR_CLASS`; đơn vị là hậu tố trong field.
 - Tab Lớp: ô tìm kiếm, mở/thu gọn, icon + tên + hiện/ẩn + khoá; dòng chọn nền `bg-primary/12`, tên `font-semibold`; không kẻ viền giữa các dòng.
 - Tab Dữ liệu: nguồn dữ liệu, gắn tag, định dạng giá trị, ngôn ngữ, sự kiện, quyền truy cập; cùng kiểu section và control với tab Thiết kế; lỗi hiện ngay cạnh field.
 
@@ -180,6 +181,7 @@ Status bar 56px (h-14)
 | Màu | Ô màu có hex, độ trong suốt và nút reset khi giá trị là tuỳ chọn. Mặc định hiển thị phải khớp màu widget thật khi chưa đặt. |
 | Lựa chọn | Dưới 4 lựa chọn ngắn hoặc có icon thì dùng `SegmentedControl`. Còn lại dùng `Select`. Không dùng `<select>` gốc của trình duyệt. |
 | Cỡ chữ | Ô số kèm menu preset. |
+| Nút | Chỉ dùng 4 kiểu trong `inspector/InspectorButtons.tsx`, không dùng `Button` tự chỉnh `h-*`/`text-*`: (1) `InspectorIconButton` – icon ghost 24px, icon 14px; `field` khi đứng cạnh field (cao 30px); `tone="danger"` cho xoá. (2) `InspectorAddButton` – "+ Thêm…" cuối danh sách, outline, full width, 28px. (3) `InspectorButton` – nút phụ outline 28px, chữ 12px. (4) `InspectorButton tone="primary"` – nút chính, tối đa một nút mỗi vùng. Ngoại lệ: control dạng field/hàng danh sách/chip (picker, dòng cây, token tag) không phải nút. |
 | Hint và trạng thái trống | Field phức tạp có `InspectorHint`. Tab không được trống: nếu type không có field nội dung thì vẫn hiện nhóm Bố cục và Kiểu. |
 
 Thứ tự group của mọi widget: Nội dung → Bố cục → Kiểu → Hiệu ứng & nâng cao. Nhóm Hiệu ứng & nâng cao mặc định đóng.
