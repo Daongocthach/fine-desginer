@@ -1,7 +1,5 @@
 import { useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus } from 'lucide-react'
-import { Button } from '@/common/components/ui/button'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import {
   DropdownMenu,
@@ -25,6 +23,7 @@ import type { TagOption } from '../../utils/tag-picker.utils'
 import { EventActionStep } from './EventActionStep'
 import { ActionTypeMenuContent, EventOptionsSection } from './EventChainParts'
 import type { LanguageOption } from './ScadaActionForms'
+import { InspectorAddButton } from '../inspector/InspectorButtons'
 
 export interface EventActionsEditorProps {
   actions: readonly WidgetAction[] | undefined
@@ -96,16 +95,9 @@ export function EventActionsEditor({
       {hidden.length > 0 && (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild disabled={disabled}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              aria-label={t('scripts.actions.addEvent')}
-              className="h-7 w-full justify-start gap-1.5 px-1.5 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <Plus size={13} aria-hidden="true" />
+            <InspectorAddButton type="button" aria-label={t('scripts.actions.addEvent')}>
               {t('scripts.actions.addEvent')}
-            </Button>
+            </InspectorAddButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56 text-xs">
             {hidden.map((event) => (
@@ -212,15 +204,9 @@ function EventChain({
         {chain.length > 0 && (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild disabled={disabled}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="gap-1 text-muted-foreground hover:text-foreground"
-              >
-                <Plus size={13} />
+              <InspectorAddButton type="button" className="w-auto">
                 {t('scripts.actions.addAction')}
-              </Button>
+              </InspectorAddButton>
             </DropdownMenuTrigger>
             {addActionMenuContent}
           </DropdownMenu>
@@ -240,15 +226,7 @@ function EventChain({
       {chain.length === 0 ? (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild disabled={disabled}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="h-7 w-full justify-start gap-1.5 px-1.5 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <Plus size={13} aria-hidden="true" />
-              {t('scripts.actions.addAction')}
-            </Button>
+            <InspectorAddButton type="button">{t('scripts.actions.addAction')}</InspectorAddButton>
           </DropdownMenuTrigger>
           {addActionMenuContent}
         </DropdownMenu>

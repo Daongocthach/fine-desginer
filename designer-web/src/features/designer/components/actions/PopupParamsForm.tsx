@@ -11,6 +11,7 @@ import { popupContentTagIds, popupTagMapOf, type PopupTagMap } from '@/features/
 import { commonNamePrefix, matchSlotTags, suggestSlotPrefixes, type TemplateSlot } from '../../utils/symbol.utils'
 import type { TagOption } from '../../utils/tag-picker.utils'
 import { TagPicker } from '../TagPicker'
+import { InspectorIconButton, InspectorButton } from '../inspector/InspectorButtons'
 
 interface PopupParamsFormProps {
   action: WidgetAction
@@ -85,16 +86,10 @@ export function PopupParamsForm({ action, tags, onChange }: PopupParamsFormProps
           }}
           className="h-8 text-xs"
         />
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="h-8 gap-1 text-xs"
-          onClick={() => applyPrefix(prefix.trim())}
-        >
+        <InspectorButton type="button" onClick={() => applyPrefix(prefix.trim())}>
           <Wand2 size={13} aria-hidden="true" />
           {t('designer.actionsPanel.popupParamsApply')}
-        </Button>
+        </InspectorButton>
       </div>
       {suggestions.length > 0 && (
         <div className="flex flex-wrap gap-1" aria-label={t('designer.actionsPanel.popupParamsSuggestions')}>
@@ -124,10 +119,8 @@ export function PopupParamsForm({ action, tags, onChange }: PopupParamsFormProps
               onChange={(tagId) => save({ ...tagMap, [slot.key]: tagId })}
               ariaLabel={t('designer.actionsPanel.popupParamsTarget', { name: slot.label })}
             />
-            <Button
+            <InspectorIconButton
               type="button"
-              size="icon-xs"
-              variant="ghost"
               disabled={!tagMap[slot.key]}
               aria-label={t('designer.actionsPanel.popupParamsReset', { name: slot.label })}
               onClick={() => {
@@ -137,7 +130,7 @@ export function PopupParamsForm({ action, tags, onChange }: PopupParamsFormProps
               }}
             >
               <X size={12} />
-            </Button>
+            </InspectorIconButton>
           </li>
         ))}
       </ul>

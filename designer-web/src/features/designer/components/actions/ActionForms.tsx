@@ -25,6 +25,7 @@ import type { TagOption } from '../../utils/tag-picker.utils'
 import { InspectorToggle } from '../InspectorSection'
 import { TagPicker } from '../TagPicker'
 import { copyText } from '@/features/settings/utils/clipboard'
+import { InspectorIconButton, InspectorButton } from '../inspector/InspectorButtons'
 
 /** A number, or undefined (no limit) for empty or invalid text. */
 function parseOptionalNumber(text: string): number | undefined {
@@ -207,9 +208,9 @@ export function TagListField({
           onChange={(tagId) => onChange([...value, tagId])}
           ariaLabel={t('scripts.actions.addTag', { label })}
           trigger={
-            <Button type="button" variant="ghost" size="icon-xs" aria-label={t('scripts.actions.addTag', { label })}>
+            <InspectorIconButton type="button" aria-label={t('scripts.actions.addTag', { label })}>
               <Plus size={13} />
-            </Button>
+            </InspectorIconButton>
           }
         />
       </div>
@@ -312,16 +313,16 @@ export function RunScriptActionForm({
         </div>
         <SimpleTooltip content={t('scripts.actions.openCode')}>
           <span className="inline-flex">
-            <Button
-              type="button"
+            <InspectorIconButton
+              field
               variant="outline"
-              size="icon-sm"
+              type="button"
               disabled={!onOpenCode}
               aria-label={t('scripts.actions.openCode')}
               onClick={() => onOpenCode?.(script?.id)}
             >
               <Code2 size={14} />
-            </Button>
+            </InspectorIconButton>
           </span>
         </SimpleTooltip>
       </div>
@@ -369,10 +370,9 @@ export function RunScriptActionForm({
               onBlur={(event) => update({ args: { ...config.args, [key]: parseLiteral(event.target.value) } })}
               className="h-8 font-mono text-xs"
             />
-            <Button
+            <InspectorIconButton
+              field
               type="button"
-              variant="ghost"
-              size="icon-sm"
               aria-label={t('scripts.actions.removeArg', { key })}
               onClick={() => {
                 const next = { ...config.args }
@@ -381,7 +381,7 @@ export function RunScriptActionForm({
               }}
             >
               <Trash2 size={13} />
-            </Button>
+            </InspectorIconButton>
           </div>
         ))}
         <div className="flex items-end gap-1.5">
@@ -392,10 +392,8 @@ export function RunScriptActionForm({
             onChange={(event) => setDraftKey(event.target.value)}
             className="h-8 font-mono text-xs"
           />
-          <Button
+          <InspectorButton
             type="button"
-            variant="outline"
-            size="sm"
             disabled={!/^[A-Za-z_$][\w$]{0,59}$/.test(draftKey.trim()) || draftKey.trim() in (config.args ?? {})}
             onClick={() => {
               update({ args: { ...config.args, [draftKey.trim()]: '' } })
@@ -404,7 +402,7 @@ export function RunScriptActionForm({
           >
             <Plus size={13} />
             {t('scripts.actions.addArg')}
-          </Button>
+          </InspectorButton>
         </div>
       </fieldset>
       <TagListField

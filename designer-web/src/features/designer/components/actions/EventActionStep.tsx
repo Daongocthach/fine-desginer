@@ -21,6 +21,7 @@ import { ActionTypeIcon } from './EventChainParts'
 import { KeyNameField } from './KeyNameField'
 import { PopupParamsForm } from './PopupParamsForm'
 import { NotifyActionForm, SetLanguageActionForm, type LanguageOption } from './ScadaActionForms'
+import { InspectorIconButton } from '../inspector/InspectorButtons'
 
 interface EventActionStepProps {
   event: string
@@ -87,8 +88,10 @@ export function EventActionStep({
       aria-label={t('scripts.actions.step', { index: index + 1, type: typeLabel })}
       className={cn(
         'group relative border-b border-border/40 py-1 first:pt-0 last:border-b-0 last:pb-0',
-        dropIndicator === 'before' && 'before:absolute before:inset-x-0 before:-top-px before:h-0.5 before:rounded-full before:bg-primary',
-        dropIndicator === 'after' && 'after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-primary',
+        dropIndicator === 'before' &&
+          'before:absolute before:inset-x-0 before:-top-px before:h-0.5 before:rounded-full before:bg-primary',
+        dropIndicator === 'after' &&
+          'after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-primary',
       )}
     >
       <div className="flex items-center gap-1 rounded-md px-0.5 py-0.5 transition-colors hover:bg-accent/50">
@@ -136,15 +139,13 @@ export function EventActionStep({
 
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild disabled={disabled}>
-            <Button
+            <InspectorIconButton
               type="button"
-              variant="ghost"
-              size="icon-xs"
               aria-label={t('scripts.actions.moreActions')}
-              className="h-6 w-6 shrink-0 text-muted-foreground opacity-60 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+              className="opacity-60 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
             >
               <MoreHorizontal size={13} />
-            </Button>
+            </InspectorIconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40 text-xs">
             <DropdownMenuItem disabled={index === 0} onSelect={() => onMove(index - 1)} className="gap-2">

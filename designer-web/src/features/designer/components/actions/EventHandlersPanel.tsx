@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Save } from 'lucide-react'
-import { Button } from '@/common/components/ui/button'
 import { toast } from '@/common/components/ui/sonner'
 import { useEventHandlers, useReplaceEventHandlers } from '@/features/event-handlers/hooks'
 import type { EventHandler, EventHandlerInput } from '@/features/event-handlers/types'
@@ -14,6 +13,7 @@ import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.uti
 import { SCREEN_EVENTS } from '@/features/widgets/utils/event-actions.utils'
 import { getErrorMessage } from '@/services/api'
 import { EventActionsEditor } from './EventActionsEditor'
+import { InspectorButton } from '../inspector/InspectorButtons'
 
 const WRITABLE_ACCESS = new Set(['WRITE', 'READ_WRITE'])
 
@@ -169,10 +169,15 @@ function HandlersDraft({
       )}
       <div className="flex items-center justify-end gap-2">
         {dirty && <span className="text-2xs text-muted-foreground">{t('scripts.handlers.unsaved')}</span>}
-        <Button type="button" size="sm" disabled={!canEdit || !dirty || save.isPending} onClick={() => void submit()}>
+        <InspectorButton
+          tone="primary"
+          type="button"
+          disabled={!canEdit || !dirty || save.isPending}
+          onClick={() => void submit()}
+        >
           <Save size={14} />
           {save.isPending ? t('common.saving') : t('scripts.handlers.save')}
-        </Button>
+        </InspectorButton>
       </div>
     </div>
   )
