@@ -98,10 +98,12 @@ export function InspectorSelectionHeader({
   return (
     <>
       <HeaderFrame>
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          {createElement(widgetTypeIcon(type), { size: 18, 'aria-hidden': true })}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col justify-center leading-none">
+        <SimpleTooltip content={typeLabel}>
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+            {createElement(widgetTypeIcon(type), { size: 14, 'aria-hidden': true })}
+          </span>
+        </SimpleTooltip>
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 leading-none">
           <NameField
             // A new widget starts a fresh draft.
             key={widget.id}
@@ -110,7 +112,8 @@ export function InspectorSelectionHeader({
             label={t('designer.inspector.header.widgetName')}
             onCommit={(name) => actions.updateWidget(widget.id, { name: name.trim() || undefined })}
           />
-          <span className="truncate px-1 -ml-1 text-3xs font-medium text-muted-foreground">{typeLabel}</span>
+          {/* The type is only repeated when the widget has a name of its own. */}
+          {ownName && <span className="shrink-0 truncate text-3xs text-muted-foreground">{typeLabel}</span>}
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {/* Shortcuts to the Data tab (kept for keyboard and assistive technology users). */}
@@ -252,7 +255,7 @@ function HeaderFrame({ children }: { children: ReactNode }) {
     <div
       className={cn(
         WIDGET_INSPECTOR_HEADER_CLASS,
-        'flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3',
+        'flex min-h-10 shrink-0 items-center justify-between gap-1.5 border-b border-border bg-card px-2.5',
       )}
     >
       {children}
@@ -305,7 +308,7 @@ function NameField({
           requestAnimationFrame(() => (event.target as HTMLInputElement).blur())
         }
       }}
-      className="h-7 min-w-0 truncate rounded-md border border-transparent bg-transparent px-1 -ml-1 text-sm! font-semibold! text-foreground outline-none transition-colors placeholder:text-foreground placeholder:font-semibold! hover:border-border focus:border-primary focus:bg-field"
+      className="h-7 min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 -ml-1 text-sm! font-semibold! text-foreground outline-none transition-colors placeholder:text-foreground placeholder:font-semibold! hover:border-border focus:border-primary focus:bg-field"
     />
   )
 }

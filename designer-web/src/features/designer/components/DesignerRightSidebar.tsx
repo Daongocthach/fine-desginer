@@ -74,7 +74,7 @@ export function DesignerRightSidebar({
           variant="ghost"
           size="icon"
           onClick={onClose}
-          className="absolute right-full top-1 z-30 h-9 w-7 max-md:hidden rounded-none rounded-l-md border border-r-0 border-border bg-background/95 text-muted-foreground transition-all hover:w-8 hover:bg-accent hover:text-foreground"
+          className="absolute right-full top-1 z-30 h-8 w-6 max-md:hidden rounded-none rounded-l-md border border-r-0 border-border bg-background/95 text-muted-foreground transition-all hover:w-8 hover:bg-accent hover:text-foreground"
           aria-label={t('designer.rightSidebar.close')}
         >
           <PanelRightClose size={15} />
@@ -87,7 +87,7 @@ export function DesignerRightSidebar({
             onValueChange={(value) => setTab(value as RightSidebarTab)}
             className="min-h-0 flex-1 overflow-hidden flex flex-col"
           >
-            <div className="flex h-12 shrink-0 items-center border-b border-border bg-card px-2">
+            <div className="flex h-10 shrink-0 items-center border-b border-border bg-card px-1">
               <TabsList
                 aria-label={t('designer.rightSidebar.tabsLabel')}
                 className={cn(
@@ -99,7 +99,7 @@ export function DesignerRightSidebar({
                   <TabsTrigger
                     key={id}
                     value={id}
-                    className="relative h-full w-full rounded-none border-b-2 border-transparent px-2 py-0 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-none bg-transparent"
+                    className="relative h-full w-full rounded-none border-b-2 border-transparent px-2 py-0 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:font-semibold data-[state=active]:shadow-none bg-transparent"
                   >
                     {labels[id]}
                   </TabsTrigger>

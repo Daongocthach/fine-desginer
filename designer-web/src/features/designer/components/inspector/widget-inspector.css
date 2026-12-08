@@ -20,45 +20,45 @@
   container-type: inline-size;
 }
 .widget-inspector .widget-inspector-section {
-  padding: 20px;
+  padding: 12px 12px 14px;
   border-bottom: 1px solid var(--border);
 }
 .widget-inspector .widget-inspector-section:first-child {
-  padding-top: 16px;
+  padding-top: 12px;
 }
 .widget-inspector .widget-inspector-section > h3 {
-  margin: 0 0 16px;
-  font-size: 14px;
+  margin: 0 0 10px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 16px;
 }
 .widget-inspector span.text-2xs,
 .widget-inspector span.text-3xs {
-  font-size: 12px;
+  font-size: 11px;
 }
 .widget-inspector .text-template-toolbar {
-  height: 32px;
+  height: 28px;
 }
 .widget-inspector .text-template-toolbar > span {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--foreground);
 }
 .widget-inspector input,
 .widget-inspector [role='combobox'] {
-  font-size: 13px;
+  font-size: 12px;
 }
 .widget-inspector .h-8\.5 {
-  height: 36px;
+  height: 30px;
   background: var(--field);
 }
 .widget-inspector [role='group'],
 .widget-inspector [data-slot='toggle-group'] {
-  min-height: 36px;
+  min-height: 30px;
 }
 .widget-inspector [data-slot='toggle'] {
-  height: 32px;
-  min-width: 32px;
+  height: 26px;
+  min-width: 26px;
   box-shadow: none;
 }
 .widget-inspector [data-state='on'] {
@@ -70,8 +70,8 @@
   border-radius: 8px;
 }
 .widget-inspector .cm-content {
-  min-height: 44px;
-  font-size: 13px;
+  min-height: 36px;
+  font-size: 12px;
 }
 .widget-inspector > section[data-inspector-section]:not(.widget-inspector-section) h3 {
   margin: 0;
@@ -83,18 +83,21 @@
 }
 
 .widget-inspector .widget-inspector-section .flex-col.gap-1 {
-  gap: 6px;
+  gap: 4px;
 }
 .widget-inspector .mb-1 {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
+}
+.widget-inspector .space-y-3 > :not(:last-child) {
+  margin-bottom: 10px;
 }
 .widget-inspector [role='radio'] {
-  height: 32px;
+  height: 26px;
 }
 
 .widget-inspector button[aria-pressed] {
-  height: 32px;
-  min-width: 32px;
+  height: 26px;
+  min-width: 26px;
   box-shadow: none;
 }
 .widget-inspector button[aria-pressed='true'],
@@ -103,8 +106,8 @@
   color: var(--foreground);
 }
 .widget-inspector-header button {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 .widget-inspector-header input {
   color: var(--foreground);

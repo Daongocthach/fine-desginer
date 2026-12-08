@@ -16,4 +16,4 @@ export const INSPECTOR_FIELD_CLASS = 'h-8.5 rounded-lg border-input/80 bg-field/
 export const INSPECTOR_PAIR_CLASS = 'grid grid-cols-2 gap-2'
 
 /** Shared title typography for groups in both inspector tabs. */
-export const INSPECTOR_SECTION_TITLE_CLASS = 'text-sm leading-5 font-semibold text-foreground'
+export const INSPECTOR_SECTION_TITLE_CLASS = 'text-xs leading-5 font-semibold text-foreground'

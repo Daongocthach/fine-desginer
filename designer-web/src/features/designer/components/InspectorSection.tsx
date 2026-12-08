@@ -110,8 +110,8 @@ export function InspectorSection({
             nested
               ? 'h-7 rounded-lg px-2'
               : card
-                ? cn('h-11 pr-2 hover:bg-accent/60 dark:hover:bg-accent/50', open && 'border-b border-border/60')
-                : 'h-11 pr-2 hover:bg-accent/60',
+                ? cn('h-9 pr-1.5 hover:bg-accent/60 dark:hover:bg-accent/50', open && 'border-b border-border/60')
+                : 'h-9 pr-1.5 hover:bg-accent/60',
           )}
         >
           <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">
@@ -125,7 +125,7 @@ export function InspectorSection({
                   nested ? 'font-semibold' : INSPECTOR_SECTION_TITLE_CLASS,
                   'hover:bg-transparent hover:text-foreground active:scale-100',
                   'focus-visible:ring-inset focus-visible:ring-offset-0',
-                  nested ? 'px-0 text-xs' : 'rounded-none py-0 pl-3.5 pr-1.5 text-sm tracking-normal',
+                  nested ? 'px-0 text-xs' : 'rounded-none py-0 pl-3 pr-1.5 tracking-normal',
                 )}
               >
                 <span className="flex min-w-0 items-center gap-1.5">
@@ -157,7 +157,7 @@ export function InspectorSection({
             </div>
           )}
         </div>
-        <CollapsibleContent className={cn(nested ? 'space-y-2.5 px-2 pb-2' : 'space-y-3 px-3.5 pb-4 pt-3')}>
+        <CollapsibleContent className={cn(nested ? 'space-y-2 px-2 pb-2' : 'space-y-2.5 px-3 pb-3 pt-1')}>
           {nested ? (
             children
           ) : (
@@ -308,7 +308,7 @@ export function InspectorHeader({
   actions?: ReactNode
 }) {
   return (
-    <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3">
+    <div className="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-2.5">
       <div className="min-w-0">
         <SimpleTooltip content={title}>
           <p className={cn('truncate', INSPECTOR_SECTION_TITLE_CLASS)}>{title}</p>
