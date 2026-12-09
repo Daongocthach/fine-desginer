@@ -6109,8 +6109,6 @@ export const en: TranslationResource = {
       project: 'Project (shared)',
       session: 'Session (each running tab)',
       badge: 'Session',
-      typeAndScope: '{{type}} · {{scope}}',
-      projectShort: 'Project',
       description: {
         PROJECT: 'The server keeps the value; every screen and device sees the same value.',
         SESSION:

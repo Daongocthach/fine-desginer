@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Folder, FolderOpen } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { ScreenDragHandlers } from '../../hooks/useScreenDragDrop'
@@ -85,6 +86,11 @@ export function ScreenListSection({
               onClick={onToggleCollapsed}
               aria-expanded={!collapsed}
             >
+              {collapsed ? (
+                <Folder size={14} aria-hidden="true" className="shrink-0" />
+              ) : (
+                <FolderOpen size={14} aria-hidden="true" className="shrink-0" />
+              )}
               <GroupName>{title}</GroupName>
               <GroupChevron collapsed={collapsed} />
             </Button>

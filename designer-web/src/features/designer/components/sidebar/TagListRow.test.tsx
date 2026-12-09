@@ -8,10 +8,8 @@ import { TagListRow, type TagReading } from './TagListRow'
 
 const tag = { id: 't1', name: 'Pump.Running', type: 'boolean', source: 'OPC UA Simulator' } as TableTagItem
 
-function renderRow(reading?: TagReading, isLast = false) {
-  renderWithProviders(
-    <TagListRow tag={tag} reading={reading} isLast={isLast} picking={false} onDragStart={() => {}} actions={null} />,
-  )
+function renderRow(reading?: TagReading) {
+  renderWithProviders(<TagListRow tag={tag} reading={reading} picking={false} onDragStart={() => {}} actions={null} />)
   return document.querySelector<HTMLElement>('[data-tag-value="t1"]')!
 }
 
@@ -26,11 +24,11 @@ describe('TagListRow', () => {
 
   it('marks used tags with a dot on the rail and leaves unused tags unmarked', () => {
     const { rerender } = renderWithProviders(
-      <TagListRow tag={tag} used isLast={false} picking={false} onDragStart={() => {}} actions={null} />,
+      <TagListRow tag={tag} used picking={false} onDragStart={() => {}} actions={null} />,
     )
     expect(document.querySelector('[data-tag-used="t1"]')).toBeInTheDocument()
     expect(screen.getByText('Đã gắn')).toHaveClass('sr-only')
-    rerender(<TagListRow tag={tag} isLast={false} picking={false} onDragStart={() => {}} actions={null} />)
+    rerender(<TagListRow tag={tag} picking={false} onDragStart={() => {}} actions={null} />)
     expect(document.querySelector('[data-tag-used="t1"]')).not.toBeInTheDocument()
     expect(screen.queryByText('Đã gắn')).not.toBeInTheDocument()
   })
@@ -41,13 +39,12 @@ describe('TagListRow', () => {
     renderWithProviders(
       <TagListRow
         tag={tag}
-        isLast={false}
+
         picking={false}
         onDragStart={() => {}}
         actions={null}
         tooltipActions={
           <TagRowMenu
-            name={tag.name}
             isVariable
             canEdit
             showUsages
@@ -77,13 +74,12 @@ describe('TagListRow', () => {
     renderWithProviders(
       <TagListRow
         tag={tag}
-        isLast={false}
+
         picking={false}
         onDragStart={() => {}}
         actions={null}
         tooltipActions={
           <TagRowMenu
-            name={tag.name}
             isVariable={false}
             canEdit={false}
             showUsages
@@ -105,21 +101,26 @@ describe('TagListRow', () => {
     expect(onWhereUsed).toHaveBeenCalledOnce()
   })
 
-  it('colours true green, numbers in the foreground and null muted', () => {
-    expect(renderRow({ value: true, quality: 'Good' })).toHaveClass('text-success')
+  it('shows good values in a green badge and null in a neutral one', () => {
+    expect(renderRow({ value: true, quality: 'Good' })).toHaveClass('text-badge-ok')
     document.body.innerHTML = ''
     const number = renderRow({ value: 42.5, quality: 'Good' })
     expect(number).toHaveTextContent('42.5')
-    expect(number).toHaveClass('text-foreground')
+    expect(number).toHaveClass('text-badge-ok')
     document.body.innerHTML = ''
     const nil = renderRow({ value: null, quality: 'Good' })
     expect(nil).toHaveTextContent('null')
-    expect(nil).toHaveClass('text-muted-foreground')
+    expect(nil).toHaveClass('text-badge-neutral')
+  })
+
+  it('shows the data type badge for internal variables', () => {
+    renderWithProviders(<TagListRow tag={tag} isVariable picking={false} onDragStart={() => {}} actions={null} />)
+    expect(screen.getByText('Bool')).toBeInTheDocument()
   })
 
   it('marks a bad reading as unavailable', () => {
     const value = renderRow({ value: 1, quality: 'Bad' })
     expect(value).toHaveTextContent('—')
-    expect(value).toHaveClass('text-muted-foreground/50')
+    expect(value).toHaveClass('text-badge-neutral')
   })
 })

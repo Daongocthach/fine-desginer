@@ -6097,8 +6097,6 @@ export const vi = {
       project: 'Dự án (dùng chung)',
       session: 'Phiên (riêng từng tab đang chạy)',
       badge: 'Phiên',
-      typeAndScope: '{{type}} · {{scope}}',
-      projectShort: 'Dự án',
       description: {
         PROJECT: 'Máy chủ giữ giá trị; mọi màn hình và thiết bị thấy cùng một giá trị.',
         SESSION:

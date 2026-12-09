@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AppWindow, House, LayoutTemplate } from 'lucide-react'
+import { AppWindow, House, LayoutDashboard } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/common/components/ui/context-menu'
 import type { Screen } from '@/features/screens/types'
@@ -68,12 +68,12 @@ export function ScreenItem({
               size={15}
               role="img"
               aria-label={t('designer.screensTab.popup')}
-              className={cn('shrink-0', active ? 'text-primary' : 'text-muted-foreground')}
+              className="shrink-0"
             >
               <title>{t('designer.screensTab.popup')}</title>
             </AppWindow>
           ) : (
-            <LayoutTemplate size={15} className={cn('shrink-0', active ? 'text-primary' : 'text-muted-foreground')} />
+            <LayoutDashboard size={15} className="shrink-0" />
           )}
           <span className="truncate">{screen.name}</span>
           {screen.isStartup && <RootScreenIcon label={t('designer.screensTab.root')} />}

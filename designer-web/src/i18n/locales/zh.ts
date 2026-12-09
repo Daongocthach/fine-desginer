@@ -6024,8 +6024,6 @@ export const zh: TranslationResource = {
       project: '项目（共享）',
       session: '会话（每个运行中的标签页各自独立）',
       badge: '会话',
-      typeAndScope: '{{type}} · {{scope}}',
-      projectShort: '项目',
       description: {
         PROJECT: '由服务器保存值；所有画面和设备看到的是同一个值。',
         SESSION: '值仅保存在当前运行的画面或预览标签页中。写入不会发送到服务器，其他画面也看不到。',

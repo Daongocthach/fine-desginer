@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, PlusCircle, RefreshCw, Search, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
-import { CountBadge } from '@/common/components/ui/count-badge'
+import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Skeleton } from '@/common/components/ui/skeleton'
@@ -28,14 +28,14 @@ import { cn } from '@/utils/cn'
 import { DESIGNER_TAG_MIME } from '../../constants/palette.constants'
 import type { TagDragPayload } from '../../utils/binding.utils'
 import { buildTagListLayout, resolveTagListRow } from '../../utils/tag-list-layout.utils'
-import { formatTypeBadge, toTableItem, type TableTagItem } from '../../utils/tag-table-item.utils'
+import { toTableItem, type TableTagItem } from '../../utils/tag-table-item.utils'
 import { RenameTagDialog } from './RenameTagDialog'
 import { TagMonitoringDialog } from '@/features/monitoring/components/TagMonitoringDialog'
 import { TagUsagesDialog } from '../TagUsagesDialog'
 import { TagDeleteDialog } from './TagDeleteDialog'
 import { TagListRow } from './TagListRow'
 import { TagRowMenu } from './TagRowMenu'
-import { GroupChevron, GroupCount, GroupName } from './SidebarGroupLabel'
+import { TagGroupHeader } from './TagGroupHeader'
 import { useUsedTagIds } from '../../hooks/useUsedTagIds'
 import { DatabaseQueryTagList } from '@/features/datasources/components/DatabaseQueryTagList'
 import { useShowTagUsagesOnCanvas } from '../../hooks/useShowTagUsagesOnCanvas'
@@ -51,7 +51,7 @@ export interface ProjectDataTabProps {
 }
 
 /** Row heights in px; must match the layout classes below and virtual scroll maths. */
-const GROUP_ROW_HEIGHT = 32
+const GROUP_ROW_HEIGHT = 44
 const TAG_ROW_HEIGHT = 32
 /** The search is sent once typing pauses. */
 const SEARCH_DEBOUNCE_MS = 300
@@ -221,13 +221,11 @@ export function ProjectDataTab({
       <header className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <SidebarPanelTitle>{t('designer.dataTab.title')}</SidebarPanelTitle>
-          <CountBadge
-            value={
-              q && summary
-                ? `${summary.matched.toLocaleString()} / ${summary.total.toLocaleString()}`
-                : (summary?.total ?? 0).toLocaleString()
-            }
-          />
+          <Badge shape="soft" variant="active" className="px-1.5 py-0 text-2xs leading-[18px] tabular-nums">
+            {q && summary
+              ? `${summary.matched.toLocaleString()} / ${t('designer.dataTab.tagCount', { count: summary.total })}`
+              : t('designer.dataTab.tagCount', { count: summary?.total ?? 0 })}
+          </Badge>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -244,9 +242,6 @@ export function ProjectDataTab({
               <RefreshCw size={14} className={cn(loading && 'animate-spin')} />
             </Button>
           </SimpleTooltip>
-          {canEdit && (
-            <SidebarAddButton label={t('variables.add')} onClick={() => setVariableForm({ variable: null })} />
-          )}
           {onClose && (
             <Button
               type="button"
@@ -262,30 +257,35 @@ export function ProjectDataTab({
         </div>
       </header>
 
-      <div className="shrink-0 px-3 pt-2.5 pb-2">
-        <div className="relative">
-          <Input
-            id="tag-search-input"
-            type="text"
-            label={t('designer.dataTab.searchLabel')}
-            labelClassName="sr-only"
-            startIcon={<Search size={14} className="text-muted-foreground" />}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('designer.dataTab.searchPlaceholder')}
-            className="pr-8"
-          />
-          {search && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => setSearch('')}
-              aria-label={t('common.clearSearch')}
-              className="absolute top-1/2 right-1.5 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            >
-              <X size={12} />
-            </Button>
+      <div className="shrink-0 border-b border-border px-3 pt-2.5 pb-2.5">
+        <div className="flex items-center gap-1">
+          <div className="relative min-w-0 flex-1">
+            <Input
+              id="tag-search-input"
+              type="text"
+              label={t('designer.dataTab.searchLabel')}
+              labelClassName="sr-only"
+              startIcon={<Search size={14} className="text-muted-foreground" />}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t('designer.dataTab.searchPlaceholder')}
+              className="pr-8"
+            />
+            {search && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => setSearch('')}
+                aria-label={t('common.clearSearch')}
+                className="absolute top-1/2 right-1.5 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X size={12} />
+              </Button>
+            )}
+          </div>
+          {canEdit && (
+            <SidebarAddButton label={t('variables.add')} onClick={() => setVariableForm({ variable: null })} />
           )}
         </div>
       </div>
@@ -295,7 +295,7 @@ export function ProjectDataTab({
       <div
         ref={setScrollContainer}
         onScroll={onVirtualScroll}
-        className="min-h-0 flex-1 overflow-y-auto px-3"
+        className="min-h-0 flex-1 overflow-y-auto px-3 pb-2"
         aria-busy={loading}
       >
         {!summary && summaryQuery.isError ? (
@@ -334,32 +334,22 @@ export function ProjectDataTab({
                 const dragIds = groupTagIds(group)
 
                 return (
-                  <Button
+                  <TagGroupHeader
                     key={`group:${group.datasourceId}`}
                     style={style}
-                    type="button"
-                    variant="ghost"
-                    onClick={() => toggleGroup(group.datasourceId)}
-                    draggable={Boolean(dragIds)}
+                    name={name}
+                    count={group.count}
+                    collapsed={collapsed}
+                    internal={group.datasourceId === internalDatasourceId}
+                    first={row.groupIndex === 0}
+                    tooltip={
+                      group.count > TAG_LIST_PAGE_SIZE
+                        ? `${name} — ${t('designer.dataTab.groupDragLimit', { limit: TAG_LIST_PAGE_SIZE })}`
+                        : name
+                    }
+                    onToggle={() => toggleGroup(group.datasourceId)}
                     onDragStart={dragIds ? (event) => startTagDrag(event, dragIds) : undefined}
-                    aria-expanded={!collapsed}
-                    aria-label={t('designer.dataTab.connectionGroup', { name })}
-                    className="group/header flex h-full w-full items-center justify-start gap-1 rounded-lg px-2 text-left hover:bg-transparent"
-                  >
-                    <SimpleTooltip
-                      content={
-                        group.count > TAG_LIST_PAGE_SIZE
-                          ? `${name} — ${t('designer.dataTab.groupDragLimit', { limit: TAG_LIST_PAGE_SIZE })}`
-                          : name
-                      }
-                    >
-                      <span className="flex min-w-0 flex-1 items-center">
-                        <GroupName>{name}</GroupName>
-                      </span>
-                    </SimpleTooltip>
-                    <GroupChevron collapsed={collapsed} />
-                    <GroupCount value={group.count.toLocaleString()} />
-                  </Button>
+                  />
                 )
               }
 
@@ -370,7 +360,7 @@ export function ProjectDataTab({
                     key={`pending:${group.datasourceId}:${row.position}`}
                     style={style}
                     aria-hidden="true"
-                    className="flex items-center justify-between gap-3 pr-2 pl-[41px]"
+                    className="flex items-center justify-between gap-3 pr-2 pl-8"
                   >
                     <Skeleton className="h-3 w-2/5 rounded" />
                     <Skeleton className="h-3 w-14 rounded" />
@@ -382,12 +372,12 @@ export function ProjectDataTab({
               const isVariable = Boolean(variable || tag.datasourceId === internalDatasourceId)
 
               return (
-                <div key={tag.id} style={style} className="pl-[15px]">
+                <div key={tag.id} style={style}>
                   <TagListRow
                     tag={tag}
                     used={usedTagIds.has(tag.id.toLowerCase())}
                     reading={tagValues.data?.values[tag.id]}
-                    isLast={row.position === group.count - 1}
+                    isVariable={isVariable}
                     picking={Boolean(onPickTag)}
                     onDragStart={(event) => startTagDrag(event, [tag.id])}
                     actions={
@@ -419,17 +409,6 @@ export function ProjectDataTab({
                     }
                     tooltipActions={
                       <TagRowMenu
-                        name={tag.name}
-                        detail={
-                          variable
-                            ? t('variables.scope.typeAndScope', {
-                                type: formatTypeBadge(tag.type),
-                                scope: t(
-                                  variable.scope === 'SESSION' ? 'variables.scope.badge' : 'variables.scope.projectShort',
-                                ),
-                              })
-                            : formatTypeBadge(tag.type)
-                        }
                         isVariable={isVariable}
                         canEdit={canEdit}
                         showUsages={!onPickTag}

@@ -97,7 +97,7 @@ describe('ProjectDataTab with many tags', { timeout: 20_000 }, () => {
     })
 
     // Scrolling far down requests the page under the new rows, not everything before it.
-    const list = header.parentElement!.parentElement!
+    const list = header.closest<HTMLElement>('[aria-busy]')!
     fireEvent.scroll(list, { target: { scrollTop: 32 * 30_000 } })
     await waitFor(() => expect(screen.getByText('Load.Tag30000')).toBeInTheDocument(), SLOW)
     expect(rows().length).toBeLessThan(40)
