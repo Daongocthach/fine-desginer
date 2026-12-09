@@ -1,7 +1,8 @@
 import type { CSSProperties, DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronRight, Database, FolderClosed, FolderOpen } from 'lucide-react'
+import { Database, Variable } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { SidebarCaret } from '@/common/components/ui/sidebar-panel'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 
@@ -19,7 +20,7 @@ interface TagGroupHeaderProps {
   onDragStart?: (event: DragEvent<HTMLElement>) => void
 }
 
-/** Header of one source in the variable list: icon, uppercase name, `(count)` and a chevron on the right. */
+/** Header of one source in the variable list (Zalo group style): icon, bold name, count and a solid caret on the right. */
 export function TagGroupHeader({
   name,
   count,
@@ -32,11 +33,10 @@ export function TagGroupHeader({
   onDragStart,
 }: TagGroupHeaderProps) {
   const { t } = useTranslation()
-  const Icon = internal ? (collapsed ? FolderClosed : FolderOpen) : Database
-  const Chevron = collapsed ? ChevronRight : ChevronDown
+  const Icon = internal ? Variable : Database
 
   return (
-    <div style={style} className={cn('flex items-end pb-1', !first && 'border-t border-border/70')}>
+    <div style={style} className={cn('flex items-end pb-1', !first && 'pt-2')}>
       <Button
         type="button"
         variant="ghost"
@@ -45,16 +45,14 @@ export function TagGroupHeader({
         onDragStart={onDragStart}
         aria-expanded={!collapsed}
         aria-label={t('designer.dataTab.connectionGroup', { name })}
-        className="group/header flex h-8 w-full items-center justify-start gap-2 rounded-md px-1.5 text-left hover:bg-accent/50"
+        className="group/header flex h-8 w-full items-center justify-start gap-2 rounded-lg px-2 text-left hover:bg-accent/60"
       >
         <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <SimpleTooltip content={tooltip}>
-          <span className="min-w-0 truncate text-xs font-bold uppercase tracking-wide text-foreground">{name}</span>
+          <span className="min-w-0 truncate text-sm font-semibold text-foreground">{name}</span>
         </SimpleTooltip>
-        <span className="shrink-0 text-2xs font-normal text-muted-foreground tabular-nums">
-          ({count.toLocaleString()})
-        </span>
-        <Chevron className="ml-auto size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">{count.toLocaleString()}</span>
+        <SidebarCaret open={!collapsed} className="ml-auto" />
       </Button>
     </div>
   )

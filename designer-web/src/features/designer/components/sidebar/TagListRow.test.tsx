@@ -14,10 +14,10 @@ function renderRow(reading?: TagReading) {
 }
 
 describe('TagListRow', () => {
-  it('shows only the name and value, without a type badge, and has tabIndex 0', () => {
+  it('shows the name with the value, the data type on the second line, and has tabIndex 0', () => {
     renderRow()
     expect(screen.getByText('Pump.Running')).toBeInTheDocument()
-    expect(screen.queryByText('Bool')).not.toBeInTheDocument()
+    expect(screen.getByText('Bool')).toBeInTheDocument()
     const row = document.querySelector<HTMLElement>('[data-tag-row="t1"]')!
     expect(row).toHaveAttribute('tabindex', '0')
   })

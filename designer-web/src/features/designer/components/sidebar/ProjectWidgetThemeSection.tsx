@@ -80,7 +80,7 @@ export function ProjectWidgetThemeSection({ control }: { control: Control<Projec
           mode: t(mode === 'dark' ? 'designerHeader.themeDark' : 'designerHeader.themeLight'),
         })}
       </p>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="space-y-3">
         {EDITABLE_HMI_THEME_TOKENS.map((token) => (
           <Controller
             key={`${mode}.${token}`}

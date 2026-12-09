@@ -1,11 +1,9 @@
-import { SidebarPanelTitle, SidebarAddButton } from '@/common/components/ui/sidebar-panel'
+import { SidebarAddButton, SidebarFilterTabs, SidebarSearchHeader } from '@/common/components/ui/sidebar-panel'
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, PlusCircle, RefreshCw, Search, X } from 'lucide-react'
+import { CheckCircle2, PlusCircle, RefreshCw, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
-import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
-import { Input } from '@/common/components/ui/input'
 import { Skeleton } from '@/common/components/ui/skeleton'
 import { toast } from '@/common/components/ui/sonner'
 import { Spinner } from '@/common/components/ui/spinner'
@@ -52,13 +50,17 @@ export interface ProjectDataTabProps {
 
 /** Row heights in px; must match the layout classes below and virtual scroll maths. */
 const GROUP_ROW_HEIGHT = 44
-const TAG_ROW_HEIGHT = 32
+const TAG_ROW_HEIGHT = 56
 /** The search is sent once typing pauses. */
 const SEARCH_DEBOUNCE_MS = 300
 /** Pages not cached yet are fetched once scrolling pauses, not for every row passed. */
 const SCROLL_SETTLE_MS = 120
 
 const EMPTY_GROUPS: TagListGroup[] = []
+
+/** Tabs under the search box: every source, internal variables only, or connection tags only. */
+type TagKindFilter = 'all' | 'internal' | 'connections'
+const countOf = (groups: readonly TagListGroup[]) => groups.reduce((total, group) => total + group.count, 0)
 
 const pageKey = (datasourceId: string, offset: number) => `${datasourceId}:${offset}`
 const pageOffset = (position: number) => Math.floor(position / TAG_LIST_PAGE_SIZE) * TAG_LIST_PAGE_SIZE
@@ -110,12 +112,18 @@ export function ProjectDataTab({
   )
   const internalDatasourceId = variablesQuery.data?.[0]?.datasourceId
   // Internal variables come first, then the connections in the server's (name) order.
-  const groups = useMemo(() => {
-    const internal = summaryGroups.filter((group) => group.datasourceId === internalDatasourceId)
-    return internal.length
-      ? [...internal, ...summaryGroups.filter((group) => !internal.includes(group))]
-      : summaryGroups
-  }, [internalDatasourceId, summaryGroups])
+  const internalGroups = useMemo(
+    () => summaryGroups.filter((group) => group.datasourceId === internalDatasourceId),
+    [internalDatasourceId, summaryGroups],
+  )
+  const connectionGroups = useMemo(
+    () => summaryGroups.filter((group) => group.datasourceId !== internalDatasourceId),
+    [internalDatasourceId, summaryGroups],
+  )
+  const allGroups = useMemo(() => [...internalGroups, ...connectionGroups], [connectionGroups, internalGroups])
+  const [kindFilter, setKindFilter] = useState<TagKindFilter>('all')
+  const groups =
+    kindFilter === 'internal' ? internalGroups : kindFilter === 'connections' ? connectionGroups : allGroups
 
   const layout = useMemo(() => buildTagListLayout(groups, collapsedGroups), [collapsedGroups, groups])
   const rowHeight = useCallback(
@@ -217,78 +225,57 @@ export function ProjectDataTab({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background text-foreground select-none">
-      {/* Header */}
-      <header className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <SidebarPanelTitle>{t('designer.dataTab.title')}</SidebarPanelTitle>
-          <Badge shape="soft" variant="active" className="px-1.5 py-0 text-2xs leading-[18px] tabular-nums">
-            {q && summary
-              ? `${summary.matched.toLocaleString()} / ${t('designer.dataTab.tagCount', { count: summary.total })}`
-              : t('designer.dataTab.tagCount', { count: summary?.total ?? 0 })}
-          </Badge>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          <SimpleTooltip content={t('designer.dataTab.refresh')}>
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              onClick={refreshData}
-              disabled={loading}
-              className="text-muted-foreground hover:text-foreground"
-              aria-label={t('designer.dataTab.refresh')}
-            >
-              <RefreshCw size={14} className={cn(loading && 'animate-spin')} />
-            </Button>
-          </SimpleTooltip>
-          {onClose && (
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              onClick={onClose}
-              className="text-muted-foreground hover:text-foreground"
-              aria-label={t('common.close')}
-            >
-              <X className="size-4" aria-hidden="true" />
-            </Button>
-          )}
-        </div>
-      </header>
-
-      <div className="shrink-0 border-b border-border px-3 pt-2.5 pb-2.5">
-        <div className="flex items-center gap-1">
-          <div className="relative min-w-0 flex-1">
-            <Input
-              id="tag-search-input"
-              type="text"
-              label={t('designer.dataTab.searchLabel')}
-              labelClassName="sr-only"
-              startIcon={<Search size={14} className="text-muted-foreground" />}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('designer.dataTab.searchPlaceholder')}
-              className="pr-8"
-            />
-            {search && (
+      <SidebarSearchHeader
+        title={t('designer.dataTab.title')}
+        inputId="tag-search-input"
+        value={search}
+        onChange={setSearch}
+        placeholder={t('designer.dataTab.searchPlaceholder')}
+        label={t('designer.dataTab.searchLabel')}
+        clearLabel={t('common.clearSearch')}
+        actions={
+          <>
+            {canEdit && (
+              <SidebarAddButton label={t('variables.add')} onClick={() => setVariableForm({ variable: null })} />
+            )}
+            <SimpleTooltip content={t('designer.dataTab.refresh')}>
               <Button
                 type="button"
+                size="icon-sm"
                 variant="ghost"
-                size="icon-xs"
-                onClick={() => setSearch('')}
-                aria-label={t('common.clearSearch')}
-                className="absolute top-1/2 right-1.5 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                onClick={refreshData}
+                disabled={loading}
+                className="text-muted-foreground hover:text-foreground"
+                aria-label={t('designer.dataTab.refresh')}
               >
-                <X size={12} />
+                <RefreshCw size={14} className={cn(loading && 'animate-spin')} />
+              </Button>
+            </SimpleTooltip>
+            {onClose && (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                onClick={onClose}
+                className="text-muted-foreground hover:text-foreground"
+                aria-label={t('common.close')}
+              >
+                <X className="size-4" aria-hidden="true" />
               </Button>
             )}
-          </div>
-          {canEdit && (
-            <SidebarAddButton label={t('variables.add')} onClick={() => setVariableForm({ variable: null })} />
-          )}
-        </div>
-      </div>
+          </>
+        }
+      />
+      <SidebarFilterTabs
+        label={t('designer.dataTab.filterLabel')}
+        value={kindFilter}
+        onChange={setKindFilter}
+        tabs={[
+          { id: 'all', label: t('common.all'), count: countOf(allGroups) },
+          { id: 'internal', label: t('designer.dataTab.filterInternal'), count: countOf(internalGroups) },
+          { id: 'connections', label: t('designer.dataTab.filterConnections'), count: countOf(connectionGroups) },
+        ]}
+      />
 
       {onPickTag && <DatabaseQueryTagList projectId={projectId} canEdit={canEdit} onPickTag={onPickTag} />}
       {/* Virtual group and tag rows */}

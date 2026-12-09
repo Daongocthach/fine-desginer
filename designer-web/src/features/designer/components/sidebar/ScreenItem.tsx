@@ -5,6 +5,8 @@ import { Button } from '@/common/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/common/components/ui/context-menu'
 import type { Screen } from '@/features/screens/types'
 import type { ScreenDragHandlers } from '../../hooks/useScreenDragDrop'
+import { SidebarRowAvatar } from '@/common/components/ui/sidebar-panel'
+import { sidebarRowClass } from '@/common/components/ui/sidebar-panel.styles'
 import { cn } from '@/utils/cn'
 import { ScreenPreviewPopover } from './ScreenPreviewPopover'
 
@@ -24,7 +26,11 @@ export interface ScreenItemProps {
   activeRef?: (element: HTMLElement | null) => void
 }
 
-/** One screen in the designer's list: a row, with a thumbnail preview while it is hovered or focused. */
+/**
+ * One screen in the designer's list, laid out like a Zalo conversation: a round
+ * Page/Popup avatar, the name in bold and its kind and size below. A thumbnail
+ * preview shows while it is hovered or focused.
+ */
 export function ScreenItem({
   screen,
   active,
@@ -40,6 +46,7 @@ export function ScreenItem({
 }: ScreenItemProps) {
   const { t } = useTranslation()
   const ref = active ? activeRef : undefined
+  const popup = screen.type === 'POPUP'
 
   const row = (
     <div
@@ -47,8 +54,8 @@ export function ScreenItem({
       {...dragHandlers}
       {...dropHandlers}
       className={cn(
-        'group flex items-center gap-1 rounded-md border border-transparent pr-1 transition-colors',
-        active ? 'border-primary/30 bg-primary/10 text-primary' : 'text-foreground/80 hover:bg-accent/70',
+        'group flex items-center gap-1 border border-transparent pr-1',
+        sidebarRowClass(active),
         dropActive && 'border-primary/60',
         dragHandlers?.draggable && 'cursor-grab active:cursor-grabbing',
       )}
@@ -57,26 +64,33 @@ export function ScreenItem({
         <Button
           type="button"
           variant="ghost"
-          className="h-9 min-w-0 flex-1 justify-start gap-2 px-2 text-xs font-medium"
+          className="h-auto min-w-0 flex-1 justify-start gap-2.5 px-2 py-2 text-left hover:bg-transparent active:scale-100"
           onClick={() => onSelect(screen.id)}
           onMouseEnter={() => onPrefetch(screen.id)}
           onFocus={() => onPrefetch(screen.id)}
           aria-current={active ? 'page' : undefined}
         >
-          {screen.type === 'POPUP' ? (
-            <AppWindow
-              size={15}
-              role="img"
-              aria-label={t('designer.screensTab.popup')}
-              className="shrink-0"
-            >
-              <title>{t('designer.screensTab.popup')}</title>
-            </AppWindow>
-          ) : (
-            <LayoutDashboard size={15} className="shrink-0" />
-          )}
-          <span className="truncate">{screen.name}</span>
-          {screen.isStartup && <RootScreenIcon label={t('designer.screensTab.root')} />}
+          <SidebarRowAvatar className={popup ? 'bg-muted text-muted-foreground' : undefined}>
+            {popup ? (
+              <AppWindow role="img" aria-label={t('designer.screensTab.popup')}>
+                <title>{t('designer.screensTab.popup')}</title>
+              </AppWindow>
+            ) : (
+              <LayoutDashboard aria-hidden="true" />
+            )}
+          </SidebarRowAvatar>
+          <span className="min-w-0 flex-1">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className={cn('truncate text-sm', active ? 'font-semibold text-primary' : 'font-medium')}>
+                {screen.name}
+              </span>
+              {screen.isStartup && <RootScreenIcon label={t('designer.screensTab.root')} />}
+            </span>
+            <span className="mt-0.5 block truncate text-2xs font-normal text-muted-foreground">
+              {popup ? t('designer.screensTab.filterPopup') : t('designer.screensTab.filterPage')} · {screen.width}×
+              {screen.height}
+            </span>
+          </span>
         </Button>
         {canEdit && renderActions(screen, 'shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
       </ScreenPreviewPopover>

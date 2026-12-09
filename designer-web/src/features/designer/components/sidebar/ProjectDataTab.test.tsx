@@ -98,7 +98,7 @@ describe('ProjectDataTab with many tags', { timeout: 20_000 }, () => {
 
     // Scrolling far down requests the page under the new rows, not everything before it.
     const list = header.closest<HTMLElement>('[aria-busy]')!
-    fireEvent.scroll(list, { target: { scrollTop: 32 * 30_000 } })
+    fireEvent.scroll(list, { target: { scrollTop: 56 * 30_000 } })
     await waitFor(() => expect(screen.getByText('Load.Tag30000')).toBeInTheDocument(), SLOW)
     expect(rows().length).toBeLessThan(40)
     const offsets = vi.mocked(listProjectTagPage).mock.calls.map(([, params]) => params.offset)
@@ -131,7 +131,7 @@ describe('ProjectDataTab with many tags', { timeout: 20_000 }, () => {
     fireEvent.change(screen.getByLabelText('Tìm kiếm biến'), { target: { value: 'tag4999' } })
     // Tag49990..Tag49999 (names are zero-padded, so Tag04999 does not match).
     await waitFor(
-      () => expect(screen.getByRole('button', { name: 'Kết nối Simulator' })).toHaveTextContent(/\(10\)$/),
+      () => expect(screen.getByRole('button', { name: 'Kết nối Simulator' })).toHaveTextContent(/10$/),
       SLOW,
     )
     expect(getProjectTagSummary).toHaveBeenLastCalledWith('p1', 'tag4999', expect.anything())

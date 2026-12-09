@@ -1,10 +1,8 @@
-import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
+import { SidebarSearchHeader } from '@/common/components/ui/sidebar-panel'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, RefreshCw, Search, X } from 'lucide-react'
-import { CountBadge } from '@/common/components/ui/count-badge'
+import { Plus, RefreshCw } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
-import { Input } from '@/common/components/ui/input'
 import { toast } from '@/common/components/ui/sonner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
@@ -188,9 +186,6 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
   // Only protocols with connections are listed; new ones are added from the header "+".
   const visibleGroups = useMemo(() => filteredGroups.filter((group) => group.items.length > 0), [filteredGroups])
 
-  const totalClients = useMemo(() => {
-    return protocolGroups.reduce((acc, g) => acc + g.items.length, 0)
-  }, [protocolGroups])
   const activeDatasource = projectDatasources.find((datasource) => datasource.id === activeItem?.datasourceId) ?? null
   // POST /tags requires project EDIT permission (EDIT or ADMIN).
   const projectPermission = projectQuery.data?.accessPermission
@@ -198,30 +193,6 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
 
   return (
     <div className="flex h-full flex-col bg-background">
-      {/* Header */}
-      <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <SidebarPanelTitle>{t('designer.sidebar.communication')}</SidebarPanelTitle>
-          <CountBadge value={totalClients} />
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {canManageConnections && <AddConnectionMenu onSelect={openCreateConnection} />}
-          <SimpleTooltip content={t('designer.communicationTab.refresh')}>
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              onClick={() => void Promise.all([datasourcesQuery.refetch(), connectionStatusesQuery.refetch()])}
-              disabled={loading}
-              className="text-muted-foreground hover:text-foreground"
-              aria-label={t('designer.communicationTab.refresh')}
-            >
-              <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
-            </Button>
-          </SimpleTooltip>
-        </div>
-      </div>
-
       <ModbusConnectionDialog
         open={
           Boolean(formState) &&
@@ -285,31 +256,32 @@ export function ProjectCommunicationTab({ projectId }: ProjectCommunicationTabPr
         }}
       />
 
-      {/* Search */}
-      <div className="shrink-0 px-3 pt-2.5 pb-2">
-        <div className="relative">
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('designer.communicationTab.searchPlaceholder')}
-            aria-label={t('designer.communicationTab.searchLabel')}
-            startIcon={<Search size={14} className="text-muted-foreground" />}
-            className="pr-8"
-          />
-          {search && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => setSearch('')}
-              aria-label={t('common.clearSearch')}
-              className="absolute top-1/2 right-1 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            >
-              <X size={12} />
-            </Button>
-          )}
-        </div>
-      </div>
+      <SidebarSearchHeader
+        title={t('designer.sidebar.communication')}
+        value={search}
+        onChange={setSearch}
+        placeholder={t('designer.communicationTab.searchPlaceholder')}
+        label={t('designer.communicationTab.searchLabel')}
+        clearLabel={t('common.clearSearch')}
+        actions={
+          <>
+            {canManageConnections && <AddConnectionMenu onSelect={openCreateConnection} />}
+            <SimpleTooltip content={t('designer.communicationTab.refresh')}>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                onClick={() => void Promise.all([datasourcesQuery.refetch(), connectionStatusesQuery.refetch()])}
+                disabled={loading}
+                className="text-muted-foreground hover:text-foreground"
+                aria-label={t('designer.communicationTab.refresh')}
+              >
+                <RefreshCw size={14} className={cn(loading && 'animate-spin')} />
+              </Button>
+            </SimpleTooltip>
+          </>
+        }
+      />
 
       {/* Connections grouped by protocol */}
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 [padding-bottom:max(2rem,env(safe-area-inset-bottom,0px)+1rem)]">

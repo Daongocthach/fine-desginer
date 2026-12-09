@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Activity, ListChecks, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { Activity, Cable, ListChecks, MoreHorizontal, Network, Pencil, Radio, Router, Trash2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
+import { SidebarRowAvatar } from '@/common/components/ui/sidebar-panel'
+import { sidebarRowClass } from '@/common/components/ui/sidebar-panel.styles'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,7 +46,14 @@ export interface CommunicationClientItemProps {
   onDelete: () => void
 }
 
-/** One client of a protocol group as a small card: status dot, name, endpoint and tag count. */
+/** Avatar icon of each protocol. */
+const PROTOCOL_ICON = { OPC_UA: Network, MODBUS_TCP: Cable, TCP_IP: Router, MQTT: Radio } as const
+
+/**
+ * One client of a protocol group, laid out like a Zalo conversation: a round
+ * protocol avatar with the status dot on its edge, the name in bold with the
+ * tag count on the right, and the endpoint below.
+ */
 export function CommunicationClientItem({
   item,
   protocol,
@@ -60,6 +69,7 @@ export function CommunicationClientItem({
 }: CommunicationClientItemProps) {
   const { t } = useTranslation()
   const statusLabel = connectionStatusLabel(t, item.status)
+  const ProtocolIcon = PROTOCOL_ICON[protocol] ?? Network
   const tagCountLabel = t('designer.communicationTab.tagCount', { count: item.tagCount ?? 0 })
   const optionsLabel = t('designer.communicationTab.itemOptions', { name: item.name, status: statusLabel })
   const hasTagManager = Boolean(item.isModbus) || protocol === 'MQTT'
@@ -67,10 +77,7 @@ export function CommunicationClientItem({
   return (
     <li className="group/row relative">
       <div
-        className={cn(
-          'relative flex min-w-0 items-center rounded-lg border border-border/60 bg-card/50 transition-all duration-200',
-          'hover:-translate-y-px hover:border-primary/40 hover:bg-accent/40 hover:shadow-sm',
-        )}
+        className={cn('relative flex min-w-0 items-center', sidebarRowClass(false))}
       >
         <Button
           type="button"
@@ -78,14 +85,20 @@ export function CommunicationClientItem({
           onClick={onOpen}
           className="h-auto min-w-0 flex-1 items-center justify-start gap-2.5 py-2 pr-2 pl-2.5 text-left font-normal whitespace-normal hover:bg-transparent"
         >
-          {item.isModbus && datasource ? (
-            <ModbusStatusDot projectId={projectId} datasource={datasource} testing={modbusTesting} />
-          ) : (
-            <StatusDot tone={CONNECTION_TONE[item.status]} label={statusLabel} />
-          )}
+          <SidebarRowAvatar
+            badge={
+              item.isModbus && datasource ? (
+                <ModbusStatusDot projectId={projectId} datasource={datasource} testing={modbusTesting} />
+              ) : (
+                <StatusDot tone={CONNECTION_TONE[item.status]} label={statusLabel} />
+              )
+            }
+          >
+            <ProtocolIcon aria-hidden="true" />
+          </SidebarRowAvatar>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <SimpleTooltip content={`${item.name} · ${tagCountLabel}`}>
-              <span className="min-w-0 truncate text-xs font-medium text-foreground">{item.name}</span>
+              <span className="min-w-0 truncate text-sm font-medium text-foreground">{item.name}</span>
             </SimpleTooltip>
             {item.endpoint && (
               <SimpleTooltip content={item.endpoint}>

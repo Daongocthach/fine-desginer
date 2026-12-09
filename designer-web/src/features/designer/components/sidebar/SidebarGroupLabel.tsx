@@ -1,36 +1,22 @@
-import { ChevronDown, ChevronRight } from 'lucide-react'
 import { CountBadge } from '@/common/components/ui/count-badge'
+import { SidebarCaret } from '@/common/components/ui/sidebar-panel'
 import { cn } from '@/utils/cn'
 
-/**
- * Chevron of a collapsible sidebar group, placed after the name like the widget palette:
- * shown on hover of the `group/header` row, and always while collapsed.
- */
+/** Solid caret of a collapsible sidebar group (Zalo style), after the name: down when open, right when folded. */
 export function GroupChevron({ collapsed }: { collapsed: boolean }) {
-  const Icon = collapsed ? ChevronRight : ChevronDown
   return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'flex size-4 shrink-0 items-center justify-center text-foreground opacity-0 transition-opacity group-hover/header:opacity-100 group-focus-visible/header:opacity-100',
-        collapsed && 'opacity-100',
-      )}
-    >
-      <Icon size={12} />
+    <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">
+      <SidebarCaret open={!collapsed} />
     </span>
   )
 }
 
-/** Group name of a sidebar list, styled like the widget palette's category headers: bold uppercase in the foreground colour. */
+/** Group name of a sidebar list: bold, sentence case, like a Zalo panel section. */
 export function GroupName({ children }: { children: string }) {
-  return (
-    <span className="min-w-0 flex-1 truncate text-left text-2xs font-bold uppercase tracking-wide text-foreground">
-      {children}
-    </span>
-  )
+  return <span className="min-w-0 flex-1 truncate text-left text-sm font-semibold text-foreground">{children}</span>
 }
 
-/** Count of a sidebar group, `(n)` bold in the foreground colour like the widget palette. */
+/** Count of a sidebar group, a muted number next to the name. */
 export function GroupCount({ value, className }: { value: string | number; className?: string }) {
-  return <CountBadge className={cn('font-bold normal-case text-foreground', className)} value={value} />
+  return <CountBadge className={cn('font-normal normal-case text-muted-foreground', className)} value={value} />
 }

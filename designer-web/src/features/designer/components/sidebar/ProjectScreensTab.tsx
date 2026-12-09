@@ -1,9 +1,9 @@
-import { SidebarPanelTitle, SidebarAddButton } from '@/common/components/ui/sidebar-panel'
+import { SidebarAddButton, SidebarFilterTabs, SidebarSearchHeader } from '@/common/components/ui/sidebar-panel'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { FolderPlus, RefreshCw, Search, X } from 'lucide-react'
+import { FolderPlus, RefreshCw } from 'lucide-react'
 import { toast } from '@/common/components/ui/sonner'
 import {
   useCreateScreenGroup,
@@ -19,9 +19,7 @@ import { getScreen } from '@/features/screens/services'
 import { widgetKeys } from '@/features/widgets/widgets.keys'
 import { listScreenWidgets } from '@/features/widgets/services'
 import { getErrorMessage } from '@/services/api'
-import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
-import { Input } from '@/common/components/ui/input'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { paths } from '@/constants/routes'
 import type { Screen, ScreenGroup } from '@/features/screens/types'
@@ -90,10 +88,18 @@ export function ProjectScreensTab({
   const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data])
   const tree = useMemo(() => buildScreenTree(screens, groups), [screens, groups])
   const query = search.trim().toLowerCase()
-  const searching = query !== ''
+  const [kindFilter, setKindFilter] = useState<'all' | 'page' | 'popup'>('all')
+  const pageCount = useMemo(() => screens.filter((screen) => screen.type !== 'POPUP').length, [screens])
+  // A search or a Page/Popup tab shows a flat list of the matching screens (no groups, no drag and drop).
+  const searching = query !== '' || kindFilter !== 'all'
   const matches = useMemo(
-    () => screens.filter((screen) => !query || screen.name.toLowerCase().includes(query)),
-    [screens, query],
+    () =>
+      screens.filter(
+        (screen) =>
+          (!query || screen.name.toLowerCase().includes(query)) &&
+          (kindFilter === 'all' || (kindFilter === 'popup') === (screen.type === 'POPUP')),
+      ),
+    [screens, query, kindFilter],
   )
 
   const dnd = useScreenDragDrop(canEdit && !searching, (dragId, target) => {
@@ -331,64 +337,55 @@ export function ProjectScreensTab({
 
   return (
     <div className="flex h-full flex-col bg-card">
-      <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <SidebarPanelTitle>{t('designer.screensTab.title')}</SidebarPanelTitle>
-          <CountBadge value={matches.length} />
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {canEdit && (
-            <SimpleTooltip content={t('designer.screensTab.createGroup')}>
+      <SidebarSearchHeader
+        title={t('designer.screensTab.title')}
+        value={search}
+        onChange={setSearch}
+        placeholder={t('designer.screensTab.searchPlaceholder')}
+        label={t('designer.screensTab.searchLabel')}
+        clearLabel={t('common.clearSearch')}
+        actions={
+          <>
+            {canEdit && <SidebarAddButton label={t('screens.form.submitCreate')} onClick={onOpenCreateModal} />}
+            {canEdit && (
+              <SimpleTooltip content={t('designer.screensTab.createGroup')}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => setGroupDialog({ mode: 'create', parentId: null })}
+                  aria-label={t('designer.screensTab.createGroup')}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <FolderPlus size={14} />
+                </Button>
+              </SimpleTooltip>
+            )}
+            <SimpleTooltip content={t('designer.screensTab.refresh')}>
               <Button
-                type="button"
+                size="icon-sm"
                 variant="ghost"
-                size="icon-xs"
-                onClick={() => setGroupDialog({ mode: 'create', parentId: null })}
-                aria-label={t('designer.screensTab.createGroup')}
+                onClick={() => void handleRefresh()}
+                disabled={refreshing}
+                aria-label={t('designer.screensTab.refresh')}
+                className="text-muted-foreground hover:text-foreground"
               >
-                <FolderPlus size={13} />
+                <RefreshCw size={14} className={cn(refreshing && 'animate-spin')} />
               </Button>
             </SimpleTooltip>
-          )}
-          {canEdit && <SidebarAddButton label={t('screens.form.submitCreate')} onClick={onOpenCreateModal} />}
-          <SimpleTooltip content={t('designer.screensTab.refresh')}>
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => void handleRefresh()}
-              disabled={refreshing}
-              aria-label={t('designer.screensTab.refresh')}
-            >
-              <RefreshCw size={13} className={cn(refreshing && 'animate-spin')} />
-            </Button>
-          </SimpleTooltip>
-        </div>
-      </div>
-
-      <div className="shrink-0 space-y-2 px-3 pt-2.5 pb-2">
-        <div className="relative">
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('designer.screensTab.searchPlaceholder')}
-            aria-label={t('designer.screensTab.searchLabel')}
-            startIcon={<Search size={13} />}
-            className="pr-8"
-          />
-          {search && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => setSearch('')}
-              aria-label={t('common.clearSearch')}
-              className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            >
-              <X size={12} />
-            </Button>
-          )}
-        </div>
-      </div>
+          </>
+        }
+      />
+      <SidebarFilterTabs
+        label={t('designer.screensTab.filterLabel')}
+        value={kindFilter}
+        onChange={setKindFilter}
+        tabs={[
+          { id: 'all', label: t('common.all'), count: screens.length },
+          { id: 'page', label: t('designer.screensTab.filterPage'), count: pageCount },
+          { id: 'popup', label: t('designer.screensTab.filterPopup'), count: screens.length - pageCount },
+        ]}
+      />
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-2 pb-8">
         {searching ? (
