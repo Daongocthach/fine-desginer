@@ -99,7 +99,7 @@ export function InspectorSelectionHeader({
     <>
       <HeaderFrame>
         <SimpleTooltip content={typeLabel}>
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
             {createElement(widgetTypeIcon(type), { size: 14, 'aria-hidden': true })}
           </span>
         </SimpleTooltip>
@@ -115,7 +115,7 @@ export function InspectorSelectionHeader({
           {/* The type is only repeated when the widget has a name of its own. */}
           {ownName && <span className="shrink-0 truncate text-3xs text-muted-foreground">{typeLabel}</span>}
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           {/* Shortcuts to the Data tab (kept for keyboard and assistive technology users). */}
           {type !== 'TAG_TABLE' && type !== 'DATA_TABLE' && (
             <>
@@ -197,7 +197,7 @@ function HeaderIconButton({
           size="icon-xs"
           aria-label={label}
           onClick={onClick}
-          className="h-7 w-7 text-muted-foreground transition-colors hover:text-foreground"
+          className="h-7 w-7 rounded-full bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
           {children}
         </Button>
@@ -207,7 +207,7 @@ function HeaderIconButton({
           aria-label={label}
           pressed={active}
           onPressedChange={onClick}
-          className="h-7 w-7 min-w-7 p-0 text-muted-foreground hover:text-foreground data-[state=on]:bg-primary/10 data-[state=on]:text-primary data-[state=on]:hover:bg-primary/15"
+          className="h-7 w-7 min-w-7 rounded-full bg-muted p-0 text-muted-foreground hover:bg-accent hover:text-foreground data-[state=on]:bg-primary/10 data-[state=on]:text-primary data-[state=on]:hover:bg-primary/15"
         >
           {children}
         </Toggle>
@@ -255,7 +255,7 @@ function HeaderFrame({ children }: { children: ReactNode }) {
     <div
       className={cn(
         WIDGET_INSPECTOR_HEADER_CLASS,
-        'flex min-h-10 shrink-0 items-center justify-between gap-1.5 border-b border-border bg-card px-2.5',
+        'flex min-h-12 shrink-0 items-center justify-between gap-1.5 border-b border-border bg-card px-3',
       )}
     >
       {children}
@@ -326,7 +326,7 @@ function SelectionMenu({ onSaveSymbol, extraItems }: { onSaveSymbol?: () => void
             variant="ghost"
             size="icon-xs"
             aria-label={t('designer.inspector.header.more')}
-            className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors"
+            className="h-7 w-7 rounded-full bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <MoreHorizontal size={15} />
           </Button>

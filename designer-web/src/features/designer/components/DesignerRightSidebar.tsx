@@ -87,7 +87,7 @@ export function DesignerRightSidebar({
             onValueChange={(value) => setTab(value as RightSidebarTab)}
             className="min-h-0 flex-1 overflow-hidden flex flex-col"
           >
-            <div className="flex h-10 shrink-0 items-center border-b border-border bg-card px-1">
+            <div className="flex h-11 shrink-0 items-center border-b border-border bg-card px-1">
               <TabsList
                 aria-label={t('designer.rightSidebar.tabsLabel')}
                 className={cn(

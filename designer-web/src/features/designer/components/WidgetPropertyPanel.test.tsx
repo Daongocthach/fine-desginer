@@ -207,8 +207,10 @@ describe('WidgetPropertyPanel — Design', () => {
     const disclosureButtons = screen
       .getAllByRole('button')
       .filter((button) => button.hasAttribute('aria-expanded') && button.closest('h3'))
-    expect(disclosureButtons.map((button) => button.textContent)).toEqual(['Nâng cao'])
-    expect(screen.getByRole('button', { name: 'Nâng cao' })).toHaveAttribute('aria-expanded', 'false')
+    // Main sections fold too (caret on the right) but start open; only Advanced starts closed.
+    const closed = disclosureButtons.filter((button) => button.getAttribute('aria-expanded') === 'false')
+    expect(closed.map((button) => button.textContent)).toEqual(['Nâng cao'])
+    expect(disclosureButtons.length).toBeGreaterThan(1)
   })
 
   it('shows only the sections a widget uses', () => {

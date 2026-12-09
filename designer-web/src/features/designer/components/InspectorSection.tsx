@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, type ReactNode } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { Triangle } from 'lucide-react'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
@@ -30,16 +30,18 @@ const InspectorGroupContext = createContext<string | null>(null)
 /** Whether top-level groups render as separate cards (see `InspectorCardList`). */
 const InspectorCardsContext = createContext(false)
 
+/** Grey band between the full-width sections of a sidebar tab (page ground under white blocks). */
+export const INSPECTOR_SURFACE_CLASS = 'flex min-h-full flex-col gap-2 bg-page'
+
 /**
- * Grey surface of a sidebar tab on which each top-level group is a separate
- * white card (`bg-card`). In dark theme the surface is the darker page
- * background so the cards still stand out. Set `flat` for a continuous surface
- * with dividers between groups instead of cards.
+ * Surface of a sidebar tab. Set `flat` for full-width white sections separated
+ * by a grey band (`INSPECTOR_SURFACE_CLASS`); without it each top-level group is
+ * a rounded card on a grey surface.
  */
 export function InspectorCardList({ children, flat = false }: { children: ReactNode; flat?: boolean }) {
   return (
     <InspectorCardsContext.Provider value={!flat}>
-      <div className={flat ? 'min-h-full bg-background' : 'min-h-full space-y-2 bg-muted p-2 dark:bg-background'}>
+      <div className={flat ? INSPECTOR_SURFACE_CLASS : 'min-h-full space-y-2 bg-muted p-2 dark:bg-background'}>
         {children}
       </div>
     </InspectorCardsContext.Provider>
@@ -101,7 +103,7 @@ export function InspectorSection({
               : 'border-t border-border/60 pt-2'
             : card
               ? 'overflow-hidden rounded-lg border border-border bg-card text-card-foreground'
-              : 'border-b border-border last:border-b-0',
+              : 'bg-card text-card-foreground dark:bg-muted',
         )}
       >
         <div
@@ -111,7 +113,7 @@ export function InspectorSection({
               ? 'h-7 rounded-lg px-2'
               : card
                 ? cn('h-9 pr-1.5 hover:bg-accent/60 dark:hover:bg-accent/50', open && 'border-b border-border/60')
-                : 'h-9 pr-1.5 hover:bg-accent/60',
+                : 'h-11 pr-1.5',
           )}
         >
           <h3 id={headingId} className="m-0 h-full min-w-0 flex-1">
@@ -133,14 +135,7 @@ export function InspectorSection({
                 </span>
                 <span className="flex min-w-0 shrink items-center gap-1.5 font-normal">
                   {meta}
-                  <ChevronRight
-                    size={14}
-                    aria-hidden="true"
-                    className={cn(
-                      'shrink-0 text-muted-foreground transition-transform duration-150',
-                      open && 'rotate-90',
-                    )}
-                  />
+                  <SectionCaret open={open} />
                 </span>
               </Button>
             </CollapsibleTrigger>
@@ -170,9 +165,11 @@ export function InspectorSection({
 }
 
 /**
- * Always-open main section of the widget inspector (`WidgetInspectorStyle`):
- * a padded block with its title above the fields. Shared sections passed as
- * children render as its titled blocks, as inside a collapsible group.
+ * Main section of the widget inspector (`WidgetInspectorStyle`) and the screen
+ * panel: a full-width white block with a bold title and a caret that folds it,
+ * open by default. Shared sections passed as children render as its titled
+ * blocks, as inside a collapsible group. With `hideTitle` it has no header and
+ * stays open.
  */
 export function InspectorFlatSection({
   id,
@@ -187,20 +184,68 @@ export function InspectorFlatSection({
   children: ReactNode
 }) {
   const headingId = useId()
+  const [open, setOpen] = useInspectorSection(id ?? `flat.${title}`, true)
+  const body = (
+    <div className="space-y-3">
+      <InspectorGroupContext.Provider value={title}>{children}</InspectorGroupContext.Provider>
+    </div>
+  )
+  if (hideTitle) {
+    return (
+      <section
+        id={id ? `inspector-section-${id}` : undefined}
+        data-inspector-section={id}
+        aria-labelledby={headingId}
+        className="widget-inspector-section"
+      >
+        <h3 id={headingId} className="sr-only">
+          {title}
+        </h3>
+        {body}
+      </section>
+    )
+  }
   return (
-    <section
-      id={id ? `inspector-section-${id}` : undefined}
-      data-inspector-section={id}
-      aria-labelledby={headingId}
-      className="widget-inspector-section"
-    >
-      <h3 id={headingId} className={hideTitle ? 'sr-only' : undefined}>
-        {title}
-      </h3>
-      <div className="space-y-3">
-        <InspectorGroupContext.Provider value={title}>{children}</InspectorGroupContext.Provider>
-      </div>
-    </section>
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+      <section
+        id={id ? `inspector-section-${id}` : undefined}
+        data-inspector-section={id}
+        aria-labelledby={headingId}
+        className="widget-inspector-section"
+      >
+        <h3 id={headingId} className="widget-inspector-section-title">
+          <CollapsibleTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              className={cn(
+                'flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-md px-0 text-left',
+                INSPECTOR_SECTION_TITLE_CLASS,
+                'hover:bg-transparent hover:text-foreground active:scale-100',
+                'focus-visible:ring-inset focus-visible:ring-offset-0',
+              )}
+            >
+              <span className="truncate">{title}</span>
+              <SectionCaret open={open} />
+            </Button>
+          </CollapsibleTrigger>
+        </h3>
+        <CollapsibleContent>{body}</CollapsibleContent>
+      </section>
+    </Collapsible>
+  )
+}
+
+/** Solid triangle on the right of a section title: down when open, right when folded. */
+function SectionCaret({ open }: { open: boolean }) {
+  return (
+    <Triangle
+      aria-hidden="true"
+      className={cn(
+        'size-2.5 shrink-0 fill-current text-muted-foreground transition-transform duration-150',
+        open ? 'rotate-180' : 'rotate-90',
+      )}
+    />
   )
 }
 

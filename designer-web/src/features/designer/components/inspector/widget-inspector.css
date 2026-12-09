@@ -19,18 +19,30 @@
   color: var(--foreground);
   container-type: inline-size;
 }
-.widget-inspector .widget-inspector-section {
-  padding: 12px 12px 14px;
-  border-bottom: 1px solid var(--border);
+/* Full-width white sections on the grey page ground, separated by an 8px band (Zalo info panel). */
+.widget-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--page);
 }
-.widget-inspector .widget-inspector-section:first-child {
+.widget-inspector-section {
+  padding: 0 12px 14px;
+  background: var(--card);
+}
+/* Dark: card and page are both near black, so the blocks take the muted surface to stand off the band. */
+.dark .widget-inspector-section,
+.dark .widget-inspector > section[data-inspector-section] {
+  background: var(--muted);
+}
+.widget-inspector-section:has(> h3.sr-only) {
   padding-top: 12px;
 }
-.widget-inspector .widget-inspector-section > h3 {
-  margin: 0 0 10px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
+.widget-inspector-section-title {
+  margin: 0;
+}
+.widget-inspector-section[data-state='closed'] {
+  padding-bottom: 0;
 }
 .widget-inspector span.text-2xs,
 .widget-inspector span.text-3xs {

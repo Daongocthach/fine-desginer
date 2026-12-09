@@ -150,9 +150,9 @@ Status bar 56px (h-14)
 ### Inspector phải
 
 - Tab Thiết kế/Dữ liệu/Lớp: cao 40px (`h-10`), chữ `text-xs`, chia đều, chữ giữa; active `text-primary` + gạch dưới 2px; còn lại `text-muted-foreground`.
-- Header đối tượng chọn `min-h-10 px-2.5 border-b bg-card`, một hàng: icon loại widget trong ô `size-6 bg-primary/10` (tooltip là loại), tên `text-sm font-semibold` (sửa tại chỗ; loại widget chỉ hiện kèm khi widget có tên riêng), hiện/ẩn, khoá, menu thêm (nút 28px).
-- Group là card trên nền `bg-muted` (`InspectorCardList`): `rounded-lg border border-border bg-card`, không bóng, header 36px `text-xs font-semibold`, nội dung `px-3 pt-1 pb-3`, khoảng cách group 8px (`space-y-2`).
-- Section phẳng (`InspectorFlatSection`): padding 12px, tiêu đề 12px đậm cách field 10px.
+- Header đối tượng chọn `min-h-12 px-3 border-b bg-card`, một hàng: icon loại widget trong ô tròn `size-8 bg-primary/10` (tooltip là loại), tên `text-sm font-semibold` (sửa tại chỗ; loại widget chỉ hiện kèm khi widget có tên riêng), hiện/ẩn, khoá, menu thêm là nút tròn nền xám 28px (`rounded-full bg-muted`, cách nhau 6px).
+- Kiểu panel thông tin Zalo: các section là khối trắng full chiều ngang trên nền `bg-page`, cách nhau dải xám 8px (`InspectorCardList flat` / `INSPECTOR_SURFACE_CLASS`), không viền, không bo góc. Dark: khối dùng `bg-muted` để tách khỏi dải nền.
+- Header section cao 44px, tiêu đề `text-sm font-semibold` (`INSPECTOR_SECTION_TITLE_CLASS`), tam giác đặc bên phải: ▼ khi mở, ▶ khi gập. Mọi section có tiêu đề đều gập được; section chính mở sẵn, nhóm ít dùng (Khung, Hiệu ứng, Nâng cao) gập sẵn. Nội dung `px-3 pb-3.5`.
 - Control: field 30px (`INSPECTOR_FIELD_CLASS`), select cùng chiều cao/viền, `Switch size="sm"` (tắt: xám, bật: primary), `SegmentedControl` cho lựa chọn loại trừ (X/Y/Z), nhóm nút căn chỉnh gọn có tooltip. Cặp thuộc tính (X/Y, W/H) dùng `INSPECTOR_PAIR_CLASS`; đơn vị là hậu tố trong field.
 - Tab Lớp: ô tìm kiếm, mở/thu gọn, icon + tên + hiện/ẩn + khoá; dòng chọn nền `bg-primary/12`, tên `font-semibold`; không kẻ viền giữa các dòng.
 - Tab Dữ liệu: nguồn dữ liệu, gắn tag, định dạng giá trị, ngôn ngữ, sự kiện, quyền truy cập; cùng kiểu section và control với tab Thiết kế; lỗi hiện ngay cạnh field.
