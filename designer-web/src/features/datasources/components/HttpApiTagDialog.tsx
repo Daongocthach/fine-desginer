@@ -14,6 +14,8 @@ import { useHttpApiTags } from '../hooks/useHttpApiTags'
 import { POLL_INTERVAL_MS } from '../constants/table-tags.constants'
 import { CellTagTable } from './CellTagTable'
 import { DeleteDatabaseQueryDialog } from './DeleteDatabaseQueryDialog'
+import { WORKSPACE_DIALOG_SIZE } from '@/common/components/ui/dialog-sizes'
+import { cn } from '@/utils/cn'
 
 export function HttpApiTagDialog({
   projectId,
@@ -45,7 +47,7 @@ export function HttpApiTagDialog({
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 border-0 p-0"
+        className={cn(WORKSPACE_DIALOG_SIZE, 'flex flex-col gap-0 border-0 p-0')}
       >
         <DialogBar
           title={datasource?.name || t('httpApiTags.title')}

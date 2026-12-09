@@ -30,6 +30,8 @@ import { ModbusConnectionBar } from './ModbusConnectionBar'
 import { toTagRow, type AreaFilter, type DraftRow, type SortField } from './ModbusManagerDialog.utils'
 import { ModbusTagsList, type ModbusSort } from './ModbusTagsList'
 import { ModbusTagsToolbar } from './ModbusTagsToolbar'
+import { WORKSPACE_DIALOG_SIZE } from '@/common/components/ui/dialog-sizes'
+import { cn } from '@/utils/cn'
 
 export type ModbusManagerTab = 'tags' | 'reader'
 
@@ -64,7 +66,7 @@ export function ModbusManagerDialog({ datasource, onClose, ...props }: ModbusMan
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 overflow-hidden p-0"
+        className={cn(WORKSPACE_DIALOG_SIZE, 'flex flex-col gap-0 overflow-hidden p-0')}
       >
         {datasource && (
           <ManagerBody

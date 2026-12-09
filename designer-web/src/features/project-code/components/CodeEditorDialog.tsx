@@ -16,6 +16,7 @@ import {
   type InlineCodeValue,
 } from '../utils/code-editor.utils'
 import { loadMonacoEditor } from '../utils/code-editor-loader.utils'
+import { WORKSPACE_DIALOG_SIZE } from '@/common/components/ui/dialog-sizes'
 export type { InlineCodeValue } from '../utils/code-editor.utils'
 
 // Monaco loads on its own (preloaded once the browser is idle); until then the code is
@@ -89,7 +90,7 @@ export function CodeEditorDialog({
         className={
           isFullscreen
             ? 'fixed left-0 top-0 translate-x-0 translate-y-0 w-screen h-screen max-w-none max-h-none rounded-none border-0 p-0 flex flex-col gap-0 shadow-none bg-background text-foreground z-50 duration-150'
-            : 'fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-32px)] max-w-none h-[calc(100dvh-32px)] max-h-none rounded-xl border border-border p-0 flex flex-col gap-0 shadow-2xl bg-background text-foreground z-50 duration-150 overflow-hidden'
+            : `${WORKSPACE_DIALOG_SIZE} fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border p-0 flex flex-col gap-0 shadow-2xl bg-background text-foreground z-50 duration-150 overflow-hidden`
         }
       >
         <DialogBar

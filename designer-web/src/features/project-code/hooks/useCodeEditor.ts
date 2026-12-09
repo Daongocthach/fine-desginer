@@ -42,7 +42,7 @@ export function useCodeEditor({
 }) {
   const { t } = useTranslation()
   const resolvedTheme = useThemeStore(selectResolvedTheme)
-  const [isFullscreen, setIsFullscreen] = useState(true)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const [editorTheme, setEditorTheme] = useState<'vs-dark' | 'light'>(resolvedTheme === 'dark' ? 'vs-dark' : 'light')
   const [wordWrap, setWordWrap] = useState(true)
   const [showMinimap, setShowMinimap] = useState(false)

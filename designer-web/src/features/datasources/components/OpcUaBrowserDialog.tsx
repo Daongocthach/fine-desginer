@@ -15,6 +15,7 @@ import { isImportableVariable, isVariableNode, ROOT_NODE_KEY, ROOT_OBJECTS_NODE 
 import { CreateTagFromNodeButton } from './opc-ua/CreateTagFromNodeButton'
 import { OpcUaNodeDetails } from './opc-ua/OpcUaNodeDetails'
 import { OpcUaTree } from './opc-ua/OpcUaTree'
+import { WORKSPACE_DIALOG_SIZE } from '@/common/components/ui/dialog-sizes'
 
 interface OpcUaBrowserDialogProps {
   datasource: Datasource | null
@@ -33,7 +34,7 @@ export function OpcUaBrowserDialog({ datasource, projectId, canCreateTag, onClos
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 overflow-hidden p-0"
+        className={cn(WORKSPACE_DIALOG_SIZE, 'flex flex-col gap-0 overflow-hidden p-0')}
       >
         {datasource && (
           <OpcUaBrowser

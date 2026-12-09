@@ -14,6 +14,8 @@ import type { Datasource } from '../types'
 import { POLL_INTERVAL_MS, useDatabaseQueryTags } from '../hooks/useDatabaseQueryTags'
 import { CellTagTable } from './CellTagTable'
 import { DeleteDatabaseQueryDialog } from './DeleteDatabaseQueryDialog'
+import { WORKSPACE_DIALOG_SIZE } from '@/common/components/ui/dialog-sizes'
+import { cn } from '@/utils/cn'
 
 export function DatabaseQueryTagDialog({
   projectId,
@@ -49,7 +51,7 @@ export function DatabaseQueryTagDialog({
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 border-0 p-0"
+        className={cn(WORKSPACE_DIALOG_SIZE, 'flex flex-col gap-0 border-0 p-0')}
       >
         <DialogBar
           title={datasource?.name || t('queryTags.title')}

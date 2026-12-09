@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { Dialog, DialogBar, DialogContent } from '@/common/components/ui/dialog'
 import { RestApiWorkspace } from './RestApiWorkspace'
+import { WORKSPACE_DIALOG_SIZE } from '@/common/components/ui/dialog-sizes'
+import { cn } from '@/utils/cn'
 
 export interface RestApiClientDialogProps {
   projectId: string
@@ -18,7 +20,10 @@ export function RestApiClientDialog({ projectId, canEdit, initialFunctionId, onC
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="fixed left-0 top-0 z-50 flex h-screen w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-background p-0 text-foreground shadow-none duration-150 max-h-none"
+        className={cn(
+          WORKSPACE_DIALOG_SIZE,
+          'flex flex-col gap-0 overflow-hidden rounded-xl border border-border bg-background p-0 text-foreground shadow-2xl duration-150',
+        )}
       >
         <DialogBar title={t('restApi.dialogTitle')} onClose={onClose} />
         <div className="flex min-h-0 flex-1 flex-col p-3">

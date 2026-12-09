@@ -17,6 +17,8 @@ import { replaceTagInProject, type TagUsage } from '../services/tag-usages.servi
 import { useOptionalDesignerStore } from '../stores/designer.store'
 import { replaceTagInWidgets } from '../utils/tag-replace.utils'
 import { TagPicker } from './TagPicker'
+import { WORKSPACE_DIALOG_SIZE } from '@/common/components/ui/dialog-sizes'
+import { cn } from '@/utils/cn'
 
 interface TagUsagesDialogProps {
   open: boolean
@@ -148,7 +150,7 @@ export function TagUsagesDialog({ open, onOpenChange, projectId, screenId, initi
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 overflow-hidden p-0"
+        className={cn(WORKSPACE_DIALOG_SIZE, 'flex flex-col gap-0 overflow-hidden p-0')}
       >
         <DialogBar title={t('designer.tagUsages.title')} />
         <Tabs

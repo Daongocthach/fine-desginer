@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { Dialog, DialogBar, DialogContent, DialogDescription } from '@/common/components/ui/dialog'
 import { DesignerProvider } from '../stores/designer.store'
 import { ProjectDataTab } from './sidebar/ProjectDataTab'
+import { WORKSPACE_DIALOG_SIZE } from '@/common/components/ui/dialog-sizes'
+import { cn } from '@/utils/cn'
 
 interface TagManagerDialogProps {
   projectId: string
@@ -26,7 +28,7 @@ export function TagManagerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 overflow-hidden p-0"
+        className={cn(WORKSPACE_DIALOG_SIZE, 'flex flex-col gap-0 overflow-hidden p-0')}
       >
         <DialogBar title={t('designer.sidebar.tagManagerDialogTitle')} onClose={() => onOpenChange(false)} />
         <DialogDescription className="sr-only">

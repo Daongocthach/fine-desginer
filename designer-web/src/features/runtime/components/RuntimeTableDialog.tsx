@@ -21,6 +21,8 @@ import { getErrorMessage } from '@/services/api'
 import { useDeleteRuntimeRow, useRuntimeTableData } from '../hooks/useRuntimeAdmin'
 import { AddRuntimeColumnDialog } from './AddRuntimeColumnDialog'
 import { RuntimeRowEditorDialog } from './RuntimeRowEditorDialog'
+import { WORKSPACE_DIALOG_SIZE } from '@/common/components/ui/dialog-sizes'
+import { cn } from '@/utils/cn'
 
 const PAGE_SIZE = 50
 
@@ -90,7 +92,7 @@ export function RuntimeTableDialog({ projectId, tableName, canManage = false, on
         <DialogContent
           showCloseButton={false}
           aria-describedby={undefined}
-          className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 p-0"
+          className={cn(WORKSPACE_DIALOG_SIZE, 'flex flex-col gap-0 p-0')}
         >
           <DialogBar
             title={t('runtime.database.tableDialogTitle', { name: tableName ?? '' })}

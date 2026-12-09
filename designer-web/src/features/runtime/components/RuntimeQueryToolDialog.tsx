@@ -25,6 +25,7 @@ import { addSqlHistory, clearSqlHistory, getSqlHistory, isDangerousSql } from '.
 import { Textarea } from '@/common/components/ui/textarea'
 import { RuntimeQueryToolbar } from './RuntimeQueryToolbar'
 import { RuntimeQueryResults } from './RuntimeQueryResults'
+import { WORKSPACE_DIALOG_SIZE } from '@/common/components/ui/dialog-sizes'
 
 const Editor = lazy(loadMonacoEditor)
 
@@ -257,7 +258,7 @@ export function RuntimeQueryToolDialog({
             'flex flex-col gap-0 p-0 transition-all duration-200 border-border bg-background shadow-2xl',
             isFullscreen
               ? 'inset-0 left-0 top-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 rounded-none'
-              : 'h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none',
+              : WORKSPACE_DIALOG_SIZE,
             isMinimized && 'h-auto',
           )}
         >
