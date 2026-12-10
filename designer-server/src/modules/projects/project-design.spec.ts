@@ -1,4 +1,4 @@
-import { normalizeHmiTheme, normalizeWidgetStyles } from './project-design';
+import { normalizeHmiTheme } from './project-design';
 
 describe('project widget design', () => {
   it('keeps known theme keys and drops the rest', () => {
@@ -20,30 +20,5 @@ describe('project widget design', () => {
   it('returns null for an empty or invalid theme', () => {
     expect(normalizeHmiTheme({ radius: 500, light: {} })).toBeNull();
     expect(normalizeHmiTheme('x')).toBeNull();
-  });
-
-  it('keeps well-formed styles with unique ids and an upper-case type', () => {
-    expect(
-      normalizeWidgetStyles([
-        {
-          id: 's1',
-          name: 'Primary',
-          type: 'button',
-          config: { background: '#000' },
-        },
-        { id: 's1', name: 'Dup', type: 'BUTTON', config: {} },
-        { id: 's2', name: '', type: 'TEXT', config: {} },
-        { id: 's3', name: 'No config', type: 'TEXT' },
-        'junk',
-      ]),
-    ).toEqual([
-      {
-        id: 's1',
-        name: 'Primary',
-        type: 'BUTTON',
-        config: { background: '#000' },
-      },
-    ]);
-    expect(normalizeWidgetStyles(null)).toEqual([]);
   });
 });

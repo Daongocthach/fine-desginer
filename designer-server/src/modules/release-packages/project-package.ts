@@ -1,8 +1,5 @@
 import { withoutRuntimeAuth } from '../../hmi-core/runtime-retired';
-import {
-  normalizeHmiTheme,
-  normalizeWidgetStyles,
-} from '../projects/project-design';
+import { normalizeHmiTheme } from '../projects/project-design';
 import { extname } from 'node:path';
 import { isUuid, type ScreenDocument } from '../../hmi-core';
 import {
@@ -35,7 +32,6 @@ interface SnapshotShape {
     screenBackground?: string | null;
     runtimeFaviconUrl?: string | null;
     hmiTheme?: unknown;
-    widgetStyles?: unknown[];
     defaultScreenId?: string;
   };
   screens?: Array<{
@@ -174,7 +170,6 @@ export function buildProjectPackage(
     screenTheme: snapshot.project?.screenTheme === 'dark' ? 'dark' : 'light',
     screenBackground: snapshot.project?.screenBackground ?? null,
     hmiTheme: normalizeHmiTheme(snapshot.project?.hmiTheme),
-    widgetStyles: normalizeWidgetStyles(snapshot.project?.widgetStyles),
     defaultScreenId: snapshot.project?.defaultScreenId ?? startup?.id ?? '',
   };
 

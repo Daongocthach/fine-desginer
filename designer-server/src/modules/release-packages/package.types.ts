@@ -80,9 +80,8 @@ export interface PackageProject {
   /** Absent in packages built before the project screen theme: light, no background. */
   screenTheme?: 'light' | 'dark';
   screenBackground?: string | null;
-  /** Widget theme and named widget styles; absent in packages built before them. */
+  /** Widget theme; absent in packages built before it. */
   hmiTheme?: unknown;
-  widgetStyles?: unknown[];
   defaultScreenId: string;
 }
 

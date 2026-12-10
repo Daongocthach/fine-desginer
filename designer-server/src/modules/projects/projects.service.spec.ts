@@ -117,8 +117,8 @@ describe('ProjectsService tag list', () => {
     ]);
     const count = jest.fn();
     const findMany = jest.fn().mockResolvedValue([
-      { id: dsA, name: 'Zeta PLC' },
-      { id: dsB, name: 'Alpha PLC' },
+      { id: dsA, name: 'Zeta PLC', type: 'MODBUS_TCP' },
+      { id: dsB, name: 'Alpha PLC', type: 'MQTT' },
     ]);
     const service = new ProjectsService(
       {
@@ -132,8 +132,8 @@ describe('ProjectsService tag list', () => {
       total: 5,
       matched: 5,
       groups: [
-        { datasourceId: dsB, name: 'Alpha PLC', count: 2 },
-        { datasourceId: dsA, name: 'Zeta PLC', count: 3 },
+        { datasourceId: dsB, name: 'Alpha PLC', type: 'MQTT', count: 2 },
+        { datasourceId: dsA, name: 'Zeta PLC', type: 'MODBUS_TCP', count: 3 },
       ],
     });
     expect(groupBy.mock.calls[0][0].where).toEqual({ projectId });

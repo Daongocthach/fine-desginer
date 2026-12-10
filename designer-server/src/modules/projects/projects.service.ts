@@ -25,7 +25,7 @@ import {
   isProjectFaviconUrl,
   ProjectImagesService,
 } from './project-images.service';
-import { normalizeHmiTheme, normalizeWidgetStyles } from './project-design';
+import { normalizeHmiTheme } from './project-design';
 import { STARTER_GLOSSARY } from './project-starter-glossary';
 import { TAG_LIST_ORDER, tagListWhere } from './tag-list-query';
 
@@ -273,19 +273,6 @@ export class ProjectsService {
    * its runtime SQLite directory is removed after commit; OPC UA sessions and
    * cached values are released afterwards.
    */
-  /** Replaces the project's named widget styles (designers with EDIT access). */
-  async updateWidgetStyles(id: string, styles: unknown[], user: AuthUser) {
-    await this.prisma.project.update({
-      where: { id },
-      data: {
-        widgetStyles: normalizeWidgetStyles(
-          styles,
-        ) as unknown as Prisma.InputJsonValue,
-      },
-    });
-    return this.findOne(id, user);
-  }
-
   async remove(id: string) {
     const connections = await this.prisma.datasource.findMany({
       where: { projectId: id },
@@ -328,14 +315,15 @@ export class ProjectsService {
             projectId: id,
             id: { in: counts.map((count) => count.datasourceId) },
           },
-          select: { id: true, name: true },
+          select: { id: true, name: true, type: true },
         })
       : [];
-    const names = new Map(datasources.map((item) => [item.id, item.name]));
+    const byId = new Map(datasources.map((item) => [item.id, item]));
     const groups = counts
       .map((count) => ({
         datasourceId: count.datasourceId,
-        name: names.get(count.datasourceId) ?? '',
+        name: byId.get(count.datasourceId)?.name ?? '',
+        type: byId.get(count.datasourceId)?.type ?? '',
         count: count._count._all,
       }))
       .sort(

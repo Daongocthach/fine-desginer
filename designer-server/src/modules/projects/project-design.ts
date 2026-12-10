@@ -1,7 +1,7 @@
 /**
- * Project widget design: the widget theme (`hmiTheme`) and named widget styles
- * (`widgetStyles`). Both are free-form JSON from the client, kept to known keys
- * and bounded sizes here so a bad payload never reaches renderers or releases.
+ * Project widget design: the widget theme (`hmiTheme`). Free-form JSON from the
+ * client, kept to known keys and bounded sizes here so a bad payload never
+ * reaches renderers or releases.
  */
 
 export const HMI_THEME_COLOR_TOKENS = [
@@ -26,17 +26,6 @@ export interface ProjectHmiTheme {
   light?: HmiThemeColors;
   dark?: HmiThemeColors;
 }
-
-export interface ProjectWidgetStyle {
-  id: string;
-  name: string;
-  /** Widget type the style is made for (upper case, e.g. BUTTON). */
-  type: string;
-  config: Record<string, unknown>;
-}
-
-const MAX_STYLES = 200;
-const MAX_STYLE_CONFIG_CHARS = 20_000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -74,23 +63,4 @@ export function normalizeHmiTheme(value: unknown): ProjectHmiTheme | null {
   if (light) theme.light = light;
   if (dark) theme.dark = dark;
   return Object.keys(theme).length ? theme : null;
-}
-
-/** Well-formed styles only (unique ids, bounded size); anything else is dropped. */
-export function normalizeWidgetStyles(value: unknown): ProjectWidgetStyle[] {
-  if (!Array.isArray(value)) return [];
-  const seen = new Set<string>();
-  const styles: ProjectWidgetStyle[] = [];
-  for (const raw of value) {
-    if (styles.length >= MAX_STYLES) break;
-    if (!isRecord(raw) || !isRecord(raw.config)) continue;
-    const id = shortString(raw.id, 64);
-    const name = shortString(raw.name, 100);
-    const type = shortString(raw.type, 64)?.toUpperCase();
-    if (!id || !name || !type || seen.has(id)) continue;
-    if (JSON.stringify(raw.config).length > MAX_STYLE_CONFIG_CHARS) continue;
-    seen.add(id);
-    styles.push({ id, name, type, config: raw.config });
-  }
-  return styles;
 }
