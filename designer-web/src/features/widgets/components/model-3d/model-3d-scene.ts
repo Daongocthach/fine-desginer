@@ -1,6 +1,5 @@
 import {
   Box3,
-  BoxHelper,
   Group,
   Mesh,
   PerspectiveCamera,
@@ -42,11 +41,11 @@ import { objectSelectionKey, objectsExtent, selectedObjectId } from '../../utils
 import { hasActivePartBelow } from '../../utils/model-3d.utils'
 import { applyLook, partLook, updateBlinking, type BlinkingMaterial } from './model-3d-looks'
 import { PartMotion } from './model-3d-motion'
-import { createOrbitControls, KeyboardWalk } from './model-3d-navigation'
+import { createOrbitControls, KeyboardWalk, setLeftDrag } from './model-3d-navigation'
+import { boundsOf, SceneHighlights } from './model-3d-highlight'
 import { fitDistance, groundPosition, modelOrientation, VIEW_DIRECTIONS } from './model-3d-placement'
 import { gridObjects, niceSize } from './model-3d-grid'
 
-const HIGHLIGHT_COLOR = 0xf59e0b
 /** Grid and empty-scene size in model units (metres for converted CAD files). */
 const EMPTY_SIZE = 2
 
@@ -127,7 +126,8 @@ export class Model3DScene {
   /** A part spins or eases towards a new bound value. */
   private moving = false
   private lastFrameTime = 0
-  private highlight?: BoxHelper
+  /** Outlines of the selected parts/objects and the hovered part. */
+  private readonly highlights = new SceneHighlights(this.scene, (key) => this.objectOf(key))
   private radius = EMPTY_SIZE / 2
   private modelSize = EMPTY_SIZE
   private gridOffset: Model3DSettings['gridOffset'] = [0, 0, 0]
@@ -224,7 +224,7 @@ export class Model3DScene {
   }
 
   clearModel() {
-    this.setHighlight(null)
+    this.highlights.clear()
     if (this.model) {
       this.restoreMaterials()
       this.pivot.remove(this.model)
@@ -368,20 +368,34 @@ export class Model3DScene {
     this.applyParts()
   }
 
-  /** Outlines one part (designer part list); `null` clears it. */
-  setHighlight(key: string | null) {
-    if (this.highlight) {
-      this.scene.remove(this.highlight)
-      this.highlight.dispose()
-      this.highlight = undefined
-    }
-    const objectId = selectedObjectId(key)
-    const object = objectId ? this.objects.object(objectId) : key ? this.rig.object(key) : undefined
-    if (object) {
-      this.highlight = new BoxHelper(object, HIGHLIGHT_COLOR)
-      this.scene.add(this.highlight)
-    }
+  /** Outlines the selected parts/objects and the part hovered in the part list. */
+  setHighlight(keys: readonly string[], hover: string | null = null) {
+    this.highlights.set(keys, hover)
     this.requestRender()
+  }
+
+  /** Part (key path) or scene object (`object:<id>`). */
+  private objectOf(key: string): Object3D | undefined {
+    const objectId = selectedObjectId(key)
+    return objectId ? this.objects.object(objectId) : this.rig.object(key)
+  }
+
+  /** Turns the camera on a part or object, close enough that it fills the view. */
+  focus(key: string) {
+    const object = this.objectOf(key)
+    const sphere = object && boundsOf(object)
+    if (!sphere) return
+    const direction = this.camera.position.clone().sub(this.target)
+    this.target.copy(sphere.center)
+    const radius = Math.max(sphere.radius, this.radius / 500)
+    this.camera.position.copy(this.target).addScaledVector(direction.normalize(), fitDistance(this.camera, radius))
+    this.camera.lookAt(this.target)
+    this.syncControls()
+  }
+
+  /** What a left drag does (designer toolbar). */
+  setNavigation(mode: 'orbit' | 'pan') {
+    if (this.controls) setLeftDrag(this.controls, mode)
   }
 
   setView(view: Model3DView) {
@@ -440,7 +454,7 @@ export class Model3DScene {
   }
 
   /** Part or object under a client position, whichever is nearer the camera. */
-  private pickAt(clientX: number, clientY: number, fitCylinder: boolean): Model3DPick | null {
+  pickAt(clientX: number, clientY: number, fitCylinder = false): Model3DPick | null {
     this.scene.updateMatrixWorld(true)
     const canvas = this.renderer.domElement
     const part = this.rig.pick(clientX, clientY, canvas, this.camera, fitCylinder)
@@ -473,6 +487,7 @@ export class Model3DScene {
   setObjects(objects: Model3DObject[]) {
     this.objectConfigs = objects
     this.objects.set(objects)
+    this.highlights.rebuild()
     this.setGizmo(this.gizmoTarget.id, this.gizmoTarget.mode)
     this.setLabels(this.labelConfig)
     const frame = this.model ? '' : JSON.stringify(objectsExtent(objects) ?? null)
@@ -597,7 +612,7 @@ export class Model3DScene {
     this.lastFrameTime = animating ? now : 0
     if (this.blinking.length) updateBlinking(this.blinking, now)
     const objectsMoving = this.objects.update(now)
-    this.highlight?.update()
+    this.highlights.update()
     this.rig.updateMarker(this.modelSize, (key) => this.motion.jointOf(key))
     this.resolution.frame(now)
     this.renderer.render(this.scene, this.camera)

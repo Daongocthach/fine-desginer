@@ -214,6 +214,8 @@ export interface Model3DSettings {
   background: string
   camera?: Model3DCamera
   parts: Record<string, Model3DPartStyle>
+  /** Display names of parts set in the 3D editor (the file's names are often codes), by part key. */
+  partNames: Record<string, string>
   labels: Model3DLabel[]
   objects: Model3DObject[]
 }

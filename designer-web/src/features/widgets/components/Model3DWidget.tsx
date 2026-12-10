@@ -1,5 +1,5 @@
 import { Box, Crosshair, Loader2, Rotate3D } from 'lucide-react'
-import { lazy, Suspense, useCallback, useEffect, type SyntheticEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
 import { resolveApiAssetUrl } from '@/services/api'
@@ -9,6 +9,7 @@ import type { Model3DCamera, Model3DPart, Model3DPick, WidgetComponentProps } fr
 import type { Model3DViewportHandle } from './model-3d/Model3DViewport'
 import { labelBoundValues } from '../utils/model-3d-labels.utils'
 import { objectBoundValues, selectedObjectId } from '../utils/model-3d-objects.utils'
+import { isolationValues } from '../utils/model-3d-editor.utils'
 import { activePartKeys, model3DSettings, partBoundValues, pickedPartKey } from '../utils/model-3d.utils'
 
 // three.js is large: only screens with a 3D widget download it.
@@ -60,6 +61,14 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
   })
   const selectedKey = selection?.key ?? null
   const gizmoMode = useModel3DEditorStore((state) => state.gizmoMode)
+  const navigation = useModel3DEditorStore((state) => state.navigation)
+  const hoverKey = useModel3DEditorStore((state) => (editorOpen && state.hover?.widgetId === widgetId ? state.hover.key : null))
+  const isolatedKey = useModel3DEditorStore((state) =>
+    editorOpen && state.isolated?.widgetId === widgetId ? state.isolated.key : null,
+  )
+  const tree = useModel3DEditorStore((state) => (isolatedKey ? state.trees[widgetId] : undefined))
+  // Ctrl/Cmd/Shift on the press adds the clicked part to the selection.
+  const addToSelection = useRef(false)
   // Runtime: parts addressed one by one; the viewport merges the meshes of the others once loaded.
   const activeKeys = runtime ? activePartKeys(settings, widget.bindings, widget.actions) : undefined
   // Added objects load their own files (other uploaded models).
@@ -68,7 +77,8 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
   )
   const test = selection?.test
   // The viewport compares part values by content, so a new object per render is fine.
-  const partValues = selectedKey && test && (test.angle || test.move) ? { ...bound, [selectedKey]: test } : bound
+  const tested = selectedKey && test && (test.angle || test.move) ? { ...bound, [selectedKey]: test } : bound
+  const partValues = isolatedKey && tree ? isolationValues(tree, isolatedKey, tested) : tested
 
   const onPartsChange = useCallback(
     (tree: Model3DPart[]) => {
@@ -100,7 +110,8 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
         if (pick) store.pickPivot(widgetId, pick.point)
         return
       }
-      store.select(widgetId, pick ? pickedPartKey(pick.key, current?.key ?? null) : null)
+      if (addToSelection.current && pick) store.toggleSelect(widgetId, pickedPartKey(pick.key, null))
+      else store.select(widgetId, pick ? pickedPartKey(pick.key, current?.key ?? null) : null)
     },
     [t, widgetId],
   )
@@ -128,12 +139,17 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
         cursor: selection?.picking
           ? 'crosshair'
           : editing
-            ? 'grab'
+            ? navigation === 'pan'
+              ? 'move'
+              : 'grab'
             : interaction.hover?.clickable
               ? 'pointer'
               : undefined,
       }}
       onPointerDown={stop}
+      onPointerDownCapture={(event) => {
+        addToSelection.current = event.shiftKey || event.ctrlKey || event.metaKey
+      }}
       onDoubleClick={stop}
     >
       <Suspense
@@ -149,7 +165,9 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
           partValues={partValues}
           labelValues={labelBoundValues(values)}
           interactive={runtime ? settings.allowOrbit : editing}
-          highlightPart={selectedKey}
+          highlightParts={selection?.keys}
+          hoverPart={hoverKey}
+          navigation={editing ? navigation : 'orbit'}
           fitCylinder={selection?.picking === 'cylinder'}
           onPick={editing ? onPick : interaction.onPick}
           onHover={interaction.onHover}

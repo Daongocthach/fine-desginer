@@ -20,7 +20,11 @@ import { Model3DScene, supportsWebGL } from './model-3d-scene'
 export interface Model3DViewportHandle {
   setView: (view: Model3DView) => void
   fit: () => void
+  /** Turns the camera on a part or scene object and zooms to it. */
+  focus: (key: string) => void
   getCamera: () => Model3DCamera
+  /** Part or object under a client position (context menu of the 3D editor). */
+  pickAt: (clientX: number, clientY: number) => Model3DPick | null
 }
 
 export interface Model3DViewportProps {
@@ -33,8 +37,12 @@ export interface Model3DViewportProps {
   partValues?: Record<string, Model3DPartValues>
   /** Tag-driven label values (value, colour) by label id. */
   labelValues?: Record<string, Model3DLabelValues>
-  /** Part outlined in the scene (key path). */
-  highlightPart?: string | null
+  /** Parts and objects outlined in the scene (key paths, `object:<id>`). */
+  highlightParts?: readonly string[]
+  /** Part outlined as hovered (3D editor part list). */
+  hoverPart?: string | null
+  /** What a left drag does (interactive viewports). */
+  navigation?: 'orbit' | 'pan'
   /** Part whose joint (origin and axis) is marked in the scene. */
   jointPart?: string | null
   /** Clicks also fit the round face under them (`Model3DPick.cylinder`). */
@@ -75,7 +83,9 @@ export function Model3DViewport({
   interactive,
   partValues,
   labelValues,
-  highlightPart = null,
+  highlightParts,
+  hoverPart = null,
+  navigation = 'orbit',
   jointPart = null,
   fitCylinder = false,
   onPick,
@@ -121,7 +131,9 @@ export function Model3DViewport({
       ready({
         setView: (view) => created.setView(view),
         fit: () => created.fit(),
+        focus: (key) => created.focus(key),
         getCamera: () => created.getCamera(),
+        pickAt: (x, y) => created.pickAt(x, y),
       })
       return () => {
         ready(null)
@@ -215,9 +227,13 @@ export function Model3DViewport({
   useEffect(() => {
     scene?.setAutoRotate(autoRotate)
   }, [scene, autoRotate])
+  const highlightKey = (highlightParts ?? []).join('|')
   useEffect(() => {
-    scene?.setHighlight(highlightPart)
-  }, [scene, highlightPart, loadedUrl])
+    scene?.setHighlight(highlightKey ? highlightKey.split('|') : [], hoverPart)
+  }, [scene, highlightKey, hoverPart, loadedUrl])
+  useEffect(() => {
+    scene?.setNavigation(navigation)
+  }, [scene, navigation])
   useEffect(() => {
     scene?.setJoint(jointPart)
   }, [scene, jointPart, loadedUrl])

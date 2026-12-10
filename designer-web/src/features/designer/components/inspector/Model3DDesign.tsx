@@ -142,6 +142,7 @@ export function Model3DDesign({ widget, projectId, onChange, onConfigChange, wid
                 modelFormat: undefined,
                 camera: undefined,
                 parts: undefined,
+                partNames: undefined,
               })
               dropPartBindings()
             }}

@@ -160,6 +160,26 @@ function readParts(value: unknown): Record<string, Model3DPartStyle> {
   return parts
 }
 
+/** Longest display name of a part. */
+export const MAX_PART_NAME_LENGTH = 80
+
+function readPartNames(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const names: Record<string, string> = {}
+  for (const [key, name] of Object.entries(value as Record<string, unknown>))
+    if (isPartKey(key) && typeof name === 'string' && name.trim()) names[key] = name.trim().slice(0, MAX_PART_NAME_LENGTH)
+  return names
+}
+
+/** Part names with one part's display name set; an empty name restores the file's name. */
+export function withPartName(names: Record<string, string>, key: string, name: string): Record<string, string> {
+  const next = { ...names }
+  const trimmed = name.trim().slice(0, MAX_PART_NAME_LENGTH)
+  if (trimmed) next[key] = trimmed
+  else delete next[key]
+  return next
+}
+
 /** MODEL_3D config with defaults (new widgets: grid on, orbit on, transparent background). */
 export function model3DSettings(config: WidgetConfig): Model3DSettings {
   const modelUrl = typeof config.modelUrl === 'string' ? config.modelUrl : ''
@@ -184,6 +204,7 @@ export function model3DSettings(config: WidgetConfig): Model3DSettings {
     background: typeof config.background === 'string' && config.background ? config.background : 'transparent',
     camera: readCamera(config.camera),
     parts: readParts(config.parts),
+    partNames: readPartNames(config.partNames),
     labels: readLabels(config.labels),
     objects: readObjects(config.objects),
   }
@@ -201,6 +222,7 @@ export function modelConfigPatch(asset: { url: string; name: string }): WidgetCo
     gridOffset: [0, 0, 0],
     camera: undefined,
     parts: undefined,
+    partNames: undefined,
     labels: undefined,
   }
 }

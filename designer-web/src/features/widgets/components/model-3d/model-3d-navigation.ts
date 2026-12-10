@@ -1,4 +1,4 @@
-import { Vector3, type PerspectiveCamera } from 'three'
+import { MOUSE, Vector3, type PerspectiveCamera } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
 /** Walking speed in scene radii per second; Shift runs this many times faster. */
@@ -26,6 +26,12 @@ export function createOrbitControls(camera: PerspectiveCamera, element: HTMLElem
   controls.dampingFactor = 0.12
   controls.screenSpacePanning = true
   return controls
+}
+
+/** What a left drag does: orbit (right drag pans) or pan (right drag orbits). */
+export function setLeftDrag(controls: OrbitControls, mode: 'orbit' | 'pan') {
+  controls.mouseButtons.LEFT = mode === 'pan' ? MOUSE.PAN : MOUSE.ROTATE
+  controls.mouseButtons.RIGHT = mode === 'pan' ? MOUSE.ROTATE : MOUSE.PAN
 }
 
 export interface KeyboardWalkHandlers {
