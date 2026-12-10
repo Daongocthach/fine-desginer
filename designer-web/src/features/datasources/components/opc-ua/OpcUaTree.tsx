@@ -1,6 +1,6 @@
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useVirtualRows } from '@/hooks'
 import { cn } from '@/utils/cn'
 import type { OpcUaBrowseNode } from '../../types'
@@ -9,6 +9,13 @@ import { nodeDisplayName, ROOT_NODE_KEY, ROOT_OBJECTS_NODE } from '../../utils/o
 import { Button } from '@/common/components/ui/button'
 import { Spinner } from '@/common/components/ui/spinner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
+import {
+  formatShortDataType,
+  OPC_UA_LEVEL_INDENT,
+  OpcUaLinkedBadge,
+  OpcUaNodeIcon,
+  OpcUaTreeGuides,
+} from './OpcUaNodeIcon'
 
 export interface OpcUaTreeState extends OpcUaTreeData {
   loadingMoreIds: ReadonlySet<string>

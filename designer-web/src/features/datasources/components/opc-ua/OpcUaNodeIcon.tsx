@@ -81,12 +81,12 @@ export function OpcUaTreeGuides({
       )}
       <span
         aria-hidden="true"
-        className={cn(line, 'top-0', isLast ? 'h-[17px]' : 'bottom-0')}
+        className={cn(line, 'top-0', isLast ? 'h-1/2' : 'bottom-0')}
         style={{ left: opcUaGuideX(depth) }}
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-[17px] h-px w-1.5 bg-border/80"
+        className="pointer-events-none absolute top-1/2 h-px w-1.5 bg-border/80"
         style={{ left: opcUaGuideX(depth) }}
       />
     </>

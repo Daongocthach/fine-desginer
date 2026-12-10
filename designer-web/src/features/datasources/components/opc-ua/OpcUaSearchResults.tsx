@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Folder } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Spinner } from '@/common/components/ui/spinner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import type { OpcUaBrowseNode } from '../../types'
 import { canBrowseNode, nodeDisplayName } from '../../utils/opc-ua.utils'
+import { formatShortDataType, OpcUaLinkedBadge, OpcUaNodeIcon } from './OpcUaNodeIcon'
 
 interface OpcUaSearchResultsProps {
   nodes: readonly OpcUaBrowseNode[]
