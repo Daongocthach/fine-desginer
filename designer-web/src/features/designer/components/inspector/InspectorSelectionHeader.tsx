@@ -41,6 +41,7 @@ import { isPlaceholderWidgetName, widgetTypeIcon, widgetTypeLabel } from '../../
 import type { WidgetConfig } from '@/features/widgets/types'
 import { cn } from '@/utils/cn'
 import { WIDGET_INSPECTOR_HEADER_CLASS } from './WidgetInspectorStyle'
+import { WidgetBoundTagsBar } from './WidgetBoundTagsBar'
 
 /**
  * Identity row on top of the right sidebar: what is selected, with its quick
@@ -168,6 +169,7 @@ export function InspectorSelectionHeader({
           />
         </div>
       </HeaderFrame>
+      <WidgetBoundTagsBar widget={widget} projectId={projectId} onShowAll={() => onSwitchTab?.('operation')} />
       <SaveSymbolDialog open={saveSymbolOpen} onOpenChange={setSaveSymbolOpen} projectId={projectId} />
     </>
   )

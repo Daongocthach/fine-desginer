@@ -1,11 +1,10 @@
 import { SidebarAddButton, SidebarFilterTabs, SidebarSearchHeader } from '@/common/components/ui/sidebar-panel'
-import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, PlusCircle, RefreshCw, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
 import { Skeleton } from '@/common/components/ui/skeleton'
-import { toast } from '@/common/components/ui/sonner'
 import { Spinner } from '@/common/components/ui/spinner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { TagListGroup, TagListPage } from '@/features/tags/types'
@@ -22,6 +21,7 @@ import type { ProjectVariable } from '@/features/variables/types'
 import { useDesignerStore } from '@/features/designer/stores/designer.store'
 import { useDebouncedValue, useStableCallback, useVirtualRows } from '@/hooks'
 import { getErrorMessage } from '@/services/api'
+import { protocolLabel } from '@/features/datasources/utils'
 import { cn } from '@/utils/cn'
 import { DESIGNER_TAG_MIME } from '../../constants/palette.constants'
 import type { TagDragPayload } from '../../utils/binding.utils'
@@ -32,18 +32,22 @@ import { TagMonitoringDialog } from '@/features/monitoring/components/TagMonitor
 import { TagUsagesDialog } from '../TagUsagesDialog'
 import { TagDeleteDialog } from './TagDeleteDialog'
 import { TagListRow } from './TagListRow'
-import { TagRowMenu } from './TagRowMenu'
 import { TagGroupHeader } from './TagGroupHeader'
 import { useUsedTagIds } from '../../hooks/useUsedTagIds'
 import { DatabaseQueryTagList } from '@/features/datasources/components/DatabaseQueryTagList'
 import { useShowTagUsagesOnCanvas } from '../../hooks/useShowTagUsagesOnCanvas'
-import { copyText } from '@/features/settings/utils/clipboard'
+import {
+  useRevealTagInDataTab,
+  useSelectedWidgetTagIds,
+  type RevealTagInDataTabRequest,
+} from '../../hooks/useRevealTagInDataTab'
 
 export interface ProjectDataTabProps {
   projectId: string
   canEdit?: boolean
   onPickTag?: (tag: { id: string; name: string; unit?: string | null }) => void
   attachedTagIds?: readonly string[]
+  revealTagRequest?: RevealTagInDataTabRequest | null
   /** Shows a close button in the header when the tab is hosted in a dialog. */
   onClose?: () => void
 }
@@ -83,6 +87,7 @@ export function ProjectDataTab({
   canEdit = false,
   onPickTag,
   attachedTagIds = [],
+  revealTagRequest,
   onClose,
 }: ProjectDataTabProps) {
   const { t } = useTranslation()
@@ -136,6 +141,7 @@ export function ProjectDataTab({
     totalHeight: virtualTotalHeight,
     rows: virtualRows,
     scrollToIndex,
+    offset: scrollOffset,
   } = useVirtualRows({ count: layout.count, rowHeight })
 
   // A new search starts at the top of its results.
@@ -188,6 +194,46 @@ export function ProjectDataTab({
     return pageByKey.get(pageKey(group.datasourceId, 0))?.items.map((item) => item.id)
   }
 
+  /** The group header row, also pinned to the top of the list while its tags scroll under it. */
+  const renderGroupHeader = (group: TagListGroup, groupIndex: number, style: CSSProperties, pinned = false) => {
+    const internal = group.datasourceId === internalDatasourceId
+    const name = groupName(group)
+    const dragIds = groupTagIds(group)
+    return (
+      <TagGroupHeader
+        key={`${pinned ? 'pinned' : 'group'}:${group.datasourceId}`}
+        style={style}
+        name={name}
+        protocol={internal || !group.type ? undefined : protocolLabel(group.type)}
+        count={group.count}
+        collapsed={collapsedGroups[group.datasourceId] ?? false}
+        internal={internal}
+        first={pinned || groupIndex === 0}
+        pinned={pinned}
+        tooltip={
+          group.count > TAG_LIST_PAGE_SIZE
+            ? `${name} — ${t('designer.dataTab.groupDragLimit', { limit: TAG_LIST_PAGE_SIZE })}`
+            : name
+        }
+        onToggle={() => toggleGroup(group.datasourceId)}
+        onDragStart={dragIds ? (event) => startTagDrag(event, dragIds) : undefined}
+      />
+    )
+  }
+
+  // Header of the group under the top edge, once its own header has scrolled out of view;
+  // the next header pushes it up as it arrives.
+  const pinnedHeader = (() => {
+    const firstRow = virtualRows.find((row) => row.top + row.height > scrollOffset)
+    if (!firstRow) return null
+    const ref = resolveTagListRow(layout, firstRow.index)
+    if (ref.kind === 'group' && firstRow.top >= scrollOffset) return null
+    const nextStart = layout.starts[ref.groupIndex + 1]
+    const nextTop = virtualRows.find((row) => row.index === nextStart)?.top
+    const push = nextTop === undefined ? 0 : Math.min(0, nextTop - scrollOffset - GROUP_ROW_HEIGHT)
+    return { groupIndex: ref.groupIndex, push }
+  })()
+
   const toggleGroup = (groupId: string) => {
     setCollapsedGroups((current) => ({ ...current, [groupId]: !current[groupId] }))
   }
@@ -195,6 +241,18 @@ export function ProjectDataTab({
   const refreshData = () => {
     void refreshTagList()
   }
+
+  const selectedWidgetTagIds = useSelectedWidgetTagIds()
+  const resetKindFilter = useCallback(() => setKindFilter('all'), [])
+  const flashedTagId = useRevealTagInDataTab({
+    request: revealTagRequest,
+    layout,
+    pageByKey,
+    scrollToIndex,
+    setSearch,
+    resetKindFilter,
+    setCollapsedGroups,
+  })
 
   const loading = summaryQuery.isFetching || pagesResult.isFetching
   const visibleTagIds = useMemo(() => {
@@ -214,14 +272,6 @@ export function ProjectDataTab({
     consumer: 'designer',
     tagIds: visibleTagIds,
   })
-
-  const copySetVar = async (name: string) => {
-    if (await copyText(`await ctx.setVar(${JSON.stringify(name)}, value)`)) {
-      toast.success(t('variables.snippetCopied'))
-    } else {
-      toast.error(t('variables.copyFailed'))
-    }
-  }
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background text-foreground select-none">
@@ -309,109 +359,111 @@ export function ProjectDataTab({
             </p>
           </div>
         ) : (
-          <div className="relative w-full" style={{ height: virtualTotalHeight }}>
-            {virtualRows.map(({ index, top, height }) => {
-              const row = resolveTagListRow(layout, index)
-              const group = layout.groups[row.groupIndex]
-              const style = { position: 'absolute' as const, top, left: 0, right: 0, height }
+          <>
+            {pinnedHeader && (
+              <div className="sticky top-0 z-10 h-0">
+                {renderGroupHeader(
+                  layout.groups[pinnedHeader.groupIndex],
+                  pinnedHeader.groupIndex,
+                  {
+                    position: 'absolute',
+                    top: pinnedHeader.push,
+                    left: 0,
+                    right: 0,
+                    height: GROUP_ROW_HEIGHT,
+                  },
+                  true,
+                )}
+              </div>
+            )}
+            <div className="relative w-full" style={{ height: virtualTotalHeight }}>
+              {virtualRows.map(({ index, top, height }) => {
+                const row = resolveTagListRow(layout, index)
+                const group = layout.groups[row.groupIndex]
+                const style = { position: 'absolute' as const, top, left: 0, right: 0, height }
 
-              if (row.kind === 'group') {
-                const collapsed = collapsedGroups[group.datasourceId] ?? false
-                const name = groupName(group)
-                const dragIds = groupTagIds(group)
+                if (row.kind === 'group') {
+                  // The pinned copy stands in for a header scrolled (partly) out of view.
+                  if (pinnedHeader?.groupIndex === row.groupIndex) return null
+                  return renderGroupHeader(group, row.groupIndex, style)
+                }
+
+                const tag = tagAt(group, row.position)
+                if (!tag) {
+                  return (
+                    <div
+                      key={`pending:${group.datasourceId}:${row.position}`}
+                      style={style}
+                      aria-hidden="true"
+                      className="flex items-center justify-between gap-3 pr-2 pl-8"
+                    >
+                      <Skeleton className="h-3 w-2/5 rounded" />
+                      <Skeleton className="h-3 w-14 rounded" />
+                    </div>
+                  )
+                }
+
+                const variable = variableById.get(tag.id)
+                const isVariable = Boolean(variable || tag.datasourceId === internalDatasourceId)
+
+                const tagLower = tag.id.toLowerCase()
 
                 return (
-                  <TagGroupHeader
-                    key={`group:${group.datasourceId}`}
-                    style={style}
-                    name={name}
-                    count={group.count}
-                    collapsed={collapsed}
-                    internal={group.datasourceId === internalDatasourceId}
-                    first={row.groupIndex === 0}
-                    tooltip={
-                      group.count > TAG_LIST_PAGE_SIZE
-                        ? `${name} — ${t('designer.dataTab.groupDragLimit', { limit: TAG_LIST_PAGE_SIZE })}`
-                        : name
-                    }
-                    onToggle={() => toggleGroup(group.datasourceId)}
-                    onDragStart={dragIds ? (event) => startTagDrag(event, dragIds) : undefined}
-                  />
-                )
-              }
-
-              const tag = tagAt(group, row.position)
-              if (!tag) {
-                return (
-                  <div
-                    key={`pending:${group.datasourceId}:${row.position}`}
-                    style={style}
-                    aria-hidden="true"
-                    className="flex items-center justify-between gap-3 pr-2 pl-8"
-                  >
-                    <Skeleton className="h-3 w-2/5 rounded" />
-                    <Skeleton className="h-3 w-14 rounded" />
+                  <div key={tag.id} style={style}>
+                    <TagListRow
+                      tag={tag}
+                      used={usedTagIds.has(tagLower)}
+                      highlighted={selectedWidgetTagIds.has(tagLower)}
+                      flashed={flashedTagId === tagLower}
+                      reading={tagValues.data?.values[tag.id]}
+                      isVariable={isVariable}
+                      showSource={Boolean(q)}
+                      picking={Boolean(onPickTag)}
+                      onDragStart={(event) => startTagDrag(event, [tag.id])}
+                      actions={
+                        onPickTag && (
+                          <SimpleTooltip
+                            content={t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
+                          >
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              className={cn(
+                                'size-7 rounded-full transition-colors',
+                                attachedTagIds.includes(tag.id)
+                                  ? 'text-primary hover:bg-primary/10'
+                                  : 'text-muted-foreground hover:bg-primary/10 hover:text-primary',
+                              )}
+                              aria-label={t(
+                                attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach',
+                              )}
+                              onClick={() => onPickTag(tag)}
+                            >
+                              {attachedTagIds.includes(tag.id) ? (
+                                <CheckCircle2 className="size-4" aria-hidden="true" />
+                              ) : (
+                                <PlusCircle className="size-4" aria-hidden="true" />
+                              )}
+                            </Button>
+                          </SimpleTooltip>
+                        )
+                      }
+                      menu={{
+                        canEdit,
+                        showUsages: !onPickTag,
+                        onMonitor: () => setMonitoringTag(tag),
+                        onWhereUsed: () => void showUsagesOnCanvas(tag.id),
+                        onReplaceTag: () => setUsagesTagId(tag.id),
+                        onEdit: () => (variable ? setVariableForm({ variable }) : setRenamingTag(tag)),
+                        onDelete: () => setDeletingTag(tag),
+                      }}
+                    />
                   </div>
                 )
-              }
-
-              const variable = variableById.get(tag.id)
-              const isVariable = Boolean(variable || tag.datasourceId === internalDatasourceId)
-
-              return (
-                <div key={tag.id} style={style}>
-                  <TagListRow
-                    tag={tag}
-                    used={usedTagIds.has(tag.id.toLowerCase())}
-                    reading={tagValues.data?.values[tag.id]}
-                    isVariable={isVariable}
-                    picking={Boolean(onPickTag)}
-                    onDragStart={(event) => startTagDrag(event, [tag.id])}
-                    actions={
-                      onPickTag && (
-                        <SimpleTooltip
-                          content={t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
-                        >
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            className={cn(
-                              'size-7 rounded-full transition-colors',
-                              attachedTagIds.includes(tag.id)
-                                ? 'text-primary hover:bg-primary/10'
-                                : 'text-muted-foreground hover:bg-primary/10 hover:text-primary',
-                            )}
-                            aria-label={t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
-                            onClick={() => onPickTag(tag)}
-                          >
-                            {attachedTagIds.includes(tag.id) ? (
-                              <CheckCircle2 className="size-4" aria-hidden="true" />
-                            ) : (
-                              <PlusCircle className="size-4" aria-hidden="true" />
-                            )}
-                          </Button>
-                        </SimpleTooltip>
-                      )
-                    }
-                    tooltipActions={
-                      <TagRowMenu
-                        isVariable={isVariable}
-                        canEdit={canEdit}
-                        showUsages={!onPickTag}
-                        onMonitor={() => setMonitoringTag(tag)}
-                        onWhereUsed={() => void showUsagesOnCanvas(tag.id)}
-                        onReplaceTag={() => setUsagesTagId(tag.id)}
-                        onCopySnippet={() => void copySetVar(tag.name)}
-                        onEdit={() => (variable ? setVariableForm({ variable }) : setRenamingTag(tag))}
-                        onDelete={() => setDeletingTag(tag)}
-                      />
-                    }
-                  />
-                </div>
-              )
-            })}
-          </div>
+              })}
+            </div>
+          </>
         )}
       </div>
 
@@ -420,6 +472,13 @@ export function ProjectDataTab({
           <AlertDescription className="text-2xs">{t('designer.dataTab.pageLoadError')}</AlertDescription>
         </Alert>
       )}
+
+      <div className="flex shrink-0 items-center gap-3 border-t border-border bg-muted/20 px-3 py-1.5 text-2xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />
+          <span>{t('designer.dataTab.legendUsed')}</span>
+        </span>
+      </div>
 
       <RenameTagDialog projectId={projectId} tag={renamingTag} onClose={() => setRenamingTag(null)} />
       {usagesTagId && (

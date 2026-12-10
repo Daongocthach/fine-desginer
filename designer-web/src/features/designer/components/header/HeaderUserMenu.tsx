@@ -47,9 +47,12 @@ export interface HeaderUserMenuProps {
   onPublish?: () => void
   onShowReleases?: () => void
   onBeforePreview?: () => Promise<unknown> | void
+  simulatorEnabled?: boolean
+  simulatorStatus?: 'idle' | 'loading' | 'connected' | 'error'
+  onToggleSimulator?: () => void
 }
 
-/** Project menu: start/stop, publish a new version, open the runtime, list releases (plus preview, language and theme on phones). */
+/** Project menu: simulator, preview, start/stop, publish, runtime and releases (plus language and theme on phones). A dot on the button shows the simulator is on. */
 export function HeaderUserMenu({
   screenId,
   projectId,
@@ -65,6 +68,9 @@ export function HeaderUserMenu({
   onPublish,
   onShowReleases,
   onBeforePreview,
+  simulatorEnabled = false,
+  simulatorStatus = 'idle',
+  onToggleSimulator,
 }: HeaderUserMenuProps) {
   const { i18n, t } = useTranslation()
   const isDarkMode = useThemeStore(selectResolvedTheme) === 'dark'
@@ -82,14 +88,56 @@ export function HeaderUserMenu({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-9 shrink-0 text-foreground/80"
+              className="relative size-9 shrink-0 text-foreground/80"
               aria-label={t('designerHeader.projectMenu')}
             >
               <Menu size={18} aria-hidden="true" />
+              {simulatorEnabled && (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute right-1.5 top-1.5 size-2 rounded-full ring-2 ring-card',
+                    simulatorStatus === 'error' ? 'bg-destructive' : 'bg-success',
+                    simulatorStatus === 'loading' && 'animate-pulse',
+                  )}
+                />
+              )}
             </Button>
           </DropdownMenuTrigger>
         </SimpleTooltip>
         <DropdownMenuContent align="end" className="w-60 p-1.5">
+          {onToggleSimulator && (
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault()
+                onToggleSimulator()
+              }}
+              className={cn(ITEM_CLASS, 'justify-between')}
+            >
+              <span className="flex items-center gap-2">
+                <Play size={14} className={cn(simulatorEnabled && 'text-success')} />
+                {simulatorEnabled ? t('designerHeader.simulatorOff') : t('designerHeader.simulatorOn')}
+              </span>
+              {simulatorEnabled && (
+                <span
+                  className={cn(
+                    'size-2 rounded-full',
+                    simulatorStatus === 'error' ? 'bg-destructive' : 'bg-success',
+                    simulatorStatus === 'loading' && 'animate-pulse',
+                  )}
+                />
+              )}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            disabled={!screenId}
+            onClick={() => screenId && openScreenPreview(screenId, onBeforePreview)}
+            className={ITEM_CLASS}
+          >
+            <Eye size={14} />
+            {t('designerHeader.preview')}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           {canControlProject && onToggleProject && (
             <DropdownMenuItem
               onClick={() => setStatusDialogOpen(true)}
@@ -149,16 +197,7 @@ export function HeaderUserMenu({
               {t('designerHeader.viewReleases')}
             </DropdownMenuItem>
           )}
-          {/* Preview, language and theme live in the header from md; phones reach them here. */}
           <DropdownMenuSeparator className="md:hidden" />
-          <DropdownMenuItem
-            disabled={!screenId}
-            onClick={() => screenId && openScreenPreview(screenId, onBeforePreview)}
-            className={cn(ITEM_CLASS, 'md:hidden')}
-          >
-            <Eye size={14} />
-            {t('designerHeader.preview')}
-          </DropdownMenuItem>
           {/* Language and theme sit in the header pill from md; phones reach them here. */}
           <DropdownMenuSub>
             <DropdownMenuSubTrigger className={cn(ITEM_CLASS, 'md:hidden')}>

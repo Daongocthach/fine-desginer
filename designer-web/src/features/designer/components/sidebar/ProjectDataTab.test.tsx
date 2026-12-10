@@ -49,7 +49,7 @@ beforeEach(() => {
     return Promise.resolve({
       total: TAG_COUNT,
       matched,
-      groups: matched ? [{ datasourceId: 'ds-1', name: 'Simulator', count: matched }] : [],
+      groups: matched ? [{ datasourceId: 'ds-1', name: 'Simulator', type: 'MODBUS_TCP', count: matched }] : [],
     })
   })
   vi.mocked(listProjectTagPage).mockImplementation((_projectId: string, params: TagListPageParams) => {
@@ -82,7 +82,9 @@ describe('ProjectDataTab with many tags', { timeout: 20_000 }, () => {
     renderTab()
     const header = await screen.findByRole('button', { name: 'Kết nối Simulator' }, SLOW)
     expect(header).toHaveTextContent((50_000).toLocaleString())
+    expect(header.querySelector('[data-group-protocol]')).toHaveTextContent('Modbus TCP')
     await waitFor(() => expect(rows()[0]).toHaveTextContent('Load.Tag00001'), SLOW)
+    expect(document.querySelector('[data-tag-source]')).toBeNull()
     expect(rows().length).toBeLessThan(40)
     await waitFor(() => expect(document.querySelector('[data-tag-value="tag-0"]')).toHaveTextContent('0'), SLOW)
     const requestedIds = vi.mocked(readTagValues).mock.calls.at(-1)![1]
@@ -100,6 +102,9 @@ describe('ProjectDataTab with many tags', { timeout: 20_000 }, () => {
     const list = header.closest<HTMLElement>('[aria-busy]')!
     fireEvent.scroll(list, { target: { scrollTop: 56 * 30_000 } })
     await waitFor(() => expect(screen.getByText('Load.Tag30000')).toBeInTheDocument(), SLOW)
+    // The connection stays named at the top while its tags scroll, with one header per group.
+    expect(document.querySelector('[data-pinned-group]')).toHaveTextContent('Simulator')
+    expect(screen.getAllByRole('button', { name: 'Kết nối Simulator' })).toHaveLength(1)
     expect(rows().length).toBeLessThan(40)
     const offsets = vi.mocked(listProjectTagPage).mock.calls.map(([, params]) => params.offset)
     expect(offsets).toContain(29_800)
@@ -136,6 +141,8 @@ describe('ProjectDataTab with many tags', { timeout: 20_000 }, () => {
     )
     expect(getProjectTagSummary).toHaveBeenLastCalledWith('p1', 'tag4999', expect.anything())
     await waitFor(() => expect(screen.getByText('Load.Tag49999')).toBeInTheDocument(), SLOW)
+    // Search results name their connection on the second line.
+    expect(document.querySelector('[data-tag-row="tag-49998"] [data-tag-source]')).toHaveTextContent('Simulator')
   })
 
   it('shows the empty search result', async () => {

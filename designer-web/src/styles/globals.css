@@ -565,6 +565,17 @@ input[type='number'] {
   animation: hmi-blink var(--hmi-blink-period, 1s) steps(1, end) infinite;
 }
 
+/* Continuous spin of a widget bound to a running tag (WidgetRenderer). */
+@keyframes hmi-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.hmi-spin {
+  animation: hmi-spin var(--hmi-spin-period, 2s) linear infinite;
+}
+
 /* Animated SCADA symbols (ScadaAnimationLayer): glow and shake of the whole symbol. */
 @keyframes hmi-anim-pulse {
   0%,

@@ -51,6 +51,12 @@ describe('buildScreenTree', () => {
 })
 
 describe('planScreenMove', () => {
+  it('moves a screen into an empty group', () => {
+    const tree = buildScreenTree(screens, groups)
+    const plan = planScreenMove(tree, 'a', { groupId: 'g3', beforeScreenId: null, parentGroupId: 'g3' })
+    expect(plan?.screens).toContainEqual({ id: 'a', groupId: 'g3', sortOrder: 1 })
+  })
+
   it('moves a screen into a nested group before another screen', () => {
     const tree = buildScreenTree(screens, groups)
     const plan = planScreenMove(tree, 'a', { groupId: 'g2', beforeScreenId: 'd' })

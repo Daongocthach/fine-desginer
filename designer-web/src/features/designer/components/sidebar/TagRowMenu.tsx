@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { ArrowRightLeft, BellRing, Copy, Workflow, Pencil, Trash2 } from 'lucide-react'
-import { Button } from '@/common/components/ui/button'
-import { Separator } from '@/common/components/ui/separator'
+import { ArrowRightLeft, BellRing, Pencil, SquareArrowOutUpRight, Trash2 } from 'lucide-react'
+import { ContextMenuItem, ContextMenuSeparator } from '@/common/components/ui/context-menu'
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/common/components/ui/dropdown-menu'
+
 export interface TagRowMenuProps {
-  isVariable: boolean
+  variant?: 'dropdown' | 'context'
   canEdit: boolean
   /** Hidden while picking: the usages dialog picks tags through the tag manager itself. */
   showUsages: boolean
@@ -12,87 +13,57 @@ export interface TagRowMenuProps {
   onWhereUsed: () => void
   /** Opens the tag cross-reference dialog (replace tag). */
   onReplaceTag: () => void
-  onCopySnippet: () => void
   onEdit: () => void
   onDelete: () => void
 }
 
-/** Actions of one tag row (the tag manager has no details panel); only the option buttons, the row already shows name and type. */
+/** Actions of one tag row, rendered inside either the three-dot dropdown or the right-click context menu. */
 export function TagRowMenu({
-  isVariable,
+  variant = 'dropdown',
   canEdit,
   showUsages,
   onMonitor,
   onWhereUsed,
   onReplaceTag,
-  onCopySnippet,
   onEdit,
   onDelete,
 }: TagRowMenuProps) {
   const { t } = useTranslation()
+  const Item = variant === 'context' ? ContextMenuItem : DropdownMenuItem
+  const MenuSeparator = variant === 'context' ? ContextMenuSeparator : DropdownMenuSeparator
+
   return (
-    <div className="flex flex-col">
-      <Button
-        variant="ghost"
-        size="xs"
-        className="w-full justify-start [&_svg]:size-3.5 [&_svg]:text-muted-foreground"
-        onClick={onMonitor}
-      >
+    <>
+      <Item onSelect={onMonitor}>
         <BellRing aria-hidden="true" />
-        {t('monitoring.tagDialog.open')}
-      </Button>
+        {t('designer.dataTab.menu.alarmSettings')}
+      </Item>
       {showUsages && (
-        <Button
-          variant="ghost"
-          size="xs"
-          className="w-full justify-start [&_svg]:size-3.5 [&_svg]:text-muted-foreground"
-          onClick={onWhereUsed}
-        >
-          <Workflow aria-hidden="true" />
-          {t('designer.tagUsages.whereUsed')}
-        </Button>
+        <Item onSelect={onWhereUsed}>
+          <SquareArrowOutUpRight aria-hidden="true" />
+          {t('designer.dataTab.menu.whereUsed')}
+        </Item>
       )}
       {showUsages && (
-        <Button
-          variant="ghost"
-          size="xs"
-          className="w-full justify-start [&_svg]:size-3.5 [&_svg]:text-muted-foreground"
-          onClick={onReplaceTag}
-        >
+        <Item onSelect={onReplaceTag}>
           <ArrowRightLeft aria-hidden="true" />
-          {t('designer.tagUsages.replaceMenu')}
-        </Button>
-      )}
-      {(isVariable || canEdit) && <Separator className="my-1" />}
-      {isVariable && (
-        <Button
-          variant="ghost"
-          size="xs"
-          className="w-full justify-start [&_svg]:size-3.5 [&_svg]:text-muted-foreground"
-          onClick={onCopySnippet}
-        >
-          <Copy aria-hidden="true" />
-          {t('variables.copySnippet')}
-        </Button>
+          {t('designer.dataTab.menu.replaceTag')}
+        </Item>
       )}
       {canEdit && (
         <>
-          <Button
-            variant="ghost"
-            size="xs"
-            className="w-full justify-start [&_svg]:size-3.5 [&_svg]:text-muted-foreground"
-            onClick={onEdit}
-          >
+          <MenuSeparator />
+          <Item onSelect={onEdit}>
             <Pencil aria-hidden="true" />
-            {isVariable ? t('variables.edit') : t('designer.dataTab.renameTag')}
-          </Button>
-          <Separator className="my-1" />
-          <Button variant="ghost" size="xs" className="w-full justify-start [&_svg]:size-3.5" onClick={onDelete}>
-            <Trash2 className="text-destructive" aria-hidden="true" />
-            <span className="text-destructive">{t('designer.dataTab.deleteTag')}</span>
-          </Button>
+            {t('designer.dataTab.menu.editInfo')}
+          </Item>
+          <MenuSeparator />
+          <Item onSelect={onDelete} className="text-destructive focus:text-destructive">
+            <Trash2 aria-hidden="true" />
+            {t('designer.dataTab.menu.deleteTag')}
+          </Item>
         </>
       )}
-    </div>
+    </>
   )
 }

@@ -20,8 +20,6 @@ import { DesignGroup } from './inspector/DesignGroup'
 import { IconControl } from './inspector/IconControl'
 import { WidgetDesignPanel } from './inspector/WidgetDesignPanel'
 import { WidgetInspectorStyle } from './inspector/WidgetInspectorStyle'
-import { WidgetStyleSection } from './inspector/WidgetStyleSection'
-import { useStyledWidget } from '@/features/widgets/hooks/useProjectDesign'
 import { CONTEXTUAL_DESIGN_TYPES } from '../utils/inspector.utils'
 import { WidgetOperationPanel } from './WidgetOperationPanel'
 import type { DesignerWidget, WidgetConfig, WidgetPatch } from '@/features/widgets/types'
@@ -59,23 +57,13 @@ export function WidgetPropertyPanel({ tab, onOpenCode, ...props }: WidgetPropert
   const { widget, onChange } = props
   const type = widget.type.toUpperCase()
   const scrollRef = useInspectorScroll(widget.id, tab)
-  // Design fields show what the widget draws: its named style under its own config.
-  const styledWidget = useStyledWidget(widget)
-  const designProps = { ...props, widget: styledWidget }
   return (
     <div className="flex h-full min-h-0 w-full select-none flex-col bg-background text-xs text-foreground">
       <div ref={scrollRef} className={INSPECTOR_SCROLL_CLASS_NAME}>
         {tab === 'design' ? (
           <InspectorCardList flat>
             <WidgetInspectorStyle>
-              {props.projectId && (
-                <WidgetStyleSection widget={widget} projectId={props.projectId} onConfigChange={props.onConfigChange} />
-              )}
-              {CONTEXTUAL_DESIGN_TYPES.has(type) ? (
-                <WidgetDesignPanel {...designProps} />
-              ) : (
-                <LegacyDesignPanel {...designProps} />
-              )}
+              {CONTEXTUAL_DESIGN_TYPES.has(type) ? <WidgetDesignPanel {...props} /> : <LegacyDesignPanel {...props} />}
             </WidgetInspectorStyle>
           </InspectorCardList>
         ) : (

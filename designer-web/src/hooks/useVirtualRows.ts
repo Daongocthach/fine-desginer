@@ -27,6 +27,8 @@ export interface VirtualRowsState {
   rows: VirtualRow[]
   /** Scrolls so that row `index` is visible. */
   scrollToIndex: (index: number) => void
+  /** Current scroll offset of the list, in px (clamped to the list height). */
+  offset: number
 }
 
 /** Index of the last row whose top offset is <= `offset` (binary search over prefix offsets). */
@@ -120,5 +122,5 @@ export function useVirtualRows({
     [count, offsets],
   )
 
-  return { scrollRef, onScroll, totalHeight, rows, scrollToIndex }
+  return { scrollRef, onScroll, totalHeight, rows, scrollToIndex, offset: top }
 }

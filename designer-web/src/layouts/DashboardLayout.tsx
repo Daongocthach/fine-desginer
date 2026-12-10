@@ -29,7 +29,7 @@ interface DashboardLayoutProps {
 
 function BrandName({ className }: { className?: string }) {
   return (
-    <span className={cn('truncate text-base font-semibold leading-none tracking-tight text-foreground', className)}>
+    <span className={cn('truncate text-base font-semibold leading-tight tracking-tight text-foreground', className)}>
       FineDesign
     </span>
   )

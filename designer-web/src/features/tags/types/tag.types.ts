@@ -53,6 +53,8 @@ export type TagListItem = Pick<
 export interface TagListGroup {
   datasourceId: string
   name: string
+  /** Connection type, e.g. MODBUS_TCP, MQTT or INTERNAL. */
+  type?: string
   count: number
 }
 

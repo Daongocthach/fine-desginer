@@ -123,6 +123,8 @@ export function planScreenMove(tree: ScreenTree, screenId: string, target: Scree
   if (target.beforeScreenId === screenId) return null
   const lists = new Map<string | null, string[]>()
   lists.set(null, tree.ungrouped.map((screen) => screen.id))
+  // Every group is a valid target, including an empty one (it has no entry in screensByGroup).
+  tree.parentOf.forEach((_, groupId) => lists.set(groupId, []))
   tree.screensByGroup.forEach((list, groupId) => lists.set(groupId, list.map((screen) => screen.id)))
 
   const source = [...lists.entries()].find(([, ids]) => ids.includes(screenId))

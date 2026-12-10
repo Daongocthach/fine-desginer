@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Plus, Search, Triangle, X } from 'lucide-react'
+import { Plus, Search, X } from 'lucide-react'
 import { cn } from '@/utils/cn'
 import { Button } from './button'
 import { Input } from './input'
@@ -36,9 +36,8 @@ export function SidebarAddButton({
 }
 
 /**
- * Top of a list panel in the Zalo style: a grey filled search box with the
- * panel's icon buttons right of it. The panel title stays for screen readers
- * (the activity bar already names the open panel).
+ * Top of a searchable list panel: a standard sidebar title bar with the
+ * panel's icon actions on the right, followed by a grey filled search box.
  */
 export function SidebarSearchHeader({
   title,
@@ -60,33 +59,37 @@ export function SidebarSearchHeader({
   actions?: ReactNode
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-1 px-3 pt-3 pb-1">
-      <h2 className="sr-only">{title}</h2>
-      <div className="relative min-w-0 flex-1">
-        <Input
-          id={inputId}
-          type="text"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={placeholder}
-          aria-label={label}
-          startIcon={<Search size={14} className="text-muted-foreground" />}
-          className="h-8 rounded-lg border-transparent bg-muted pr-8 shadow-none focus-visible:bg-background"
-        />
-        {value && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => onChange('')}
-            aria-label={clearLabel}
-            className="absolute top-1/2 right-1 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-          >
-            <X size={12} />
-          </Button>
-        )}
+    <div className="shrink-0">
+      <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+        <SidebarPanelTitle>{title}</SidebarPanelTitle>
+        {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
       </div>
-      {actions && <div className="flex shrink-0 items-center">{actions}</div>}
+      <div className="px-3 pt-2.5 pb-1">
+        <div className="relative min-w-0">
+          <Input
+            id={inputId}
+            type="text"
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder={placeholder}
+            aria-label={label}
+            startIcon={<Search size={14} className="text-muted-foreground" />}
+            className="h-8 rounded-lg border-transparent bg-muted pr-8 shadow-none focus-visible:bg-background"
+          />
+          {value && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => onChange('')}
+              aria-label={clearLabel}
+              className="absolute top-1/2 right-1 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X size={12} />
+            </Button>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -132,7 +135,9 @@ export function SidebarFilterTabs<T extends string>({
               )}
             >
               {tab.label}
-              {tab.count !== undefined && <span className="font-normal tabular-nums">{tab.count.toLocaleString()}</span>}
+              {tab.count !== undefined && (
+                <span className="font-normal tabular-nums">{tab.count.toLocaleString()}</span>
+              )}
             </Button>
           )
         })}
@@ -161,7 +166,7 @@ export function SidebarRowAvatar({
       )}
     >
       {children}
-      {badge && <span className="absolute -right-0.5 -bottom-0.5 flex">{badge}</span>}
+      {badge && <span className="absolute right-0 bottom-0 flex">{badge}</span>}
     </span>
   )
 }
@@ -169,13 +174,16 @@ export function SidebarRowAvatar({
 /** Solid triangle of a foldable list group: down when open, right when folded. */
 export function SidebarCaret({ open, className }: { open: boolean; className?: string }) {
   return (
-    <Triangle
+    <svg
+      viewBox="0 0 10 10"
       aria-hidden="true"
       className={cn(
-        'size-2.5 shrink-0 fill-current text-muted-foreground transition-transform duration-150',
-        open ? 'rotate-180' : 'rotate-90',
+        'size-3.5 shrink-0 fill-current text-muted-foreground transition-transform duration-150',
+        open && 'rotate-90',
         className,
       )}
-    />
+    >
+      <polygon points="3,1 7.5,5 3,9" />
+    </svg>
   )
 }

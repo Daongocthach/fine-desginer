@@ -1,9 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PanelRightClose } from 'lucide-react'
-import { Button } from '@/common/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/common/components/ui/tabs'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import { FOCUS_TEXT_TEMPLATE_EVENT } from '../constants/text-template.constants'
 import { FOCUS_CHART_SERIES_EVENT } from '@/features/widgets/utils/chart-series.utils'
@@ -27,14 +24,12 @@ const TAB_ORDER: RightSidebarTab[] = ['design', 'operation', 'layers']
  */
 export function DesignerRightSidebar({
   renderInspector,
-  onClose,
   onZoomToWidget,
   tab: tabProp,
   onTabChange,
 }: {
   /** Content of the Design and Operation tabs for the current selection. */
   renderInspector: (tab: InspectorTab) => ReactNode
-  onClose: () => void
   onZoomToWidget?: (widgetId: string) => void
   tab?: RightSidebarTab
   onTabChange?: (tab: RightSidebarTab) => void
@@ -68,18 +63,6 @@ export function DesignerRightSidebar({
   }
   return (
     <aside className="relative flex h-full w-full flex-col border-l border-border bg-background">
-      <SimpleTooltip content={t('designer.rightSidebar.close')}>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onClose}
-          className="absolute right-full top-1 z-30 h-8 w-6 max-md:hidden rounded-none rounded-l-md border border-r-0 border-border bg-background/95 text-muted-foreground transition-all hover:w-8 hover:bg-accent hover:text-foreground"
-          aria-label={t('designer.rightSidebar.close')}
-        >
-          <PanelRightClose size={15} />
-        </Button>
-      </SimpleTooltip>
       <InspectorScrollContext.Provider value={scrollPositions}>
         <InspectorSectionsContext.Provider value={sections}>
           <Tabs
@@ -87,7 +70,7 @@ export function DesignerRightSidebar({
             onValueChange={(value) => setTab(value as RightSidebarTab)}
             className="min-h-0 flex-1 overflow-hidden flex flex-col"
           >
-            <div className="flex h-11 shrink-0 items-center border-b border-border bg-card px-1">
+            <div className="flex h-14 shrink-0 items-center border-b border-border bg-card px-1">
               <TabsList
                 aria-label={t('designer.rightSidebar.tabsLabel')}
                 className={cn(

@@ -1,6 +1,5 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { TagRowMenu } from './TagRowMenu'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import type { TableTagItem } from '../../utils/tag-table-item.utils'
@@ -33,71 +32,62 @@ describe('TagListRow', () => {
     expect(screen.queryByText('Đã gắn')).not.toBeInTheDocument()
   })
 
-  it('shows actions in the tooltip and runs them without a three-dot menu', async () => {
+  it('opens actions from the three-dot button without opening a hover tooltip', async () => {
     const user = userEvent.setup()
     const onMonitor = vi.fn()
     renderWithProviders(
       <TagListRow
         tag={tag}
-
         picking={false}
         onDragStart={() => {}}
         actions={null}
-        tooltipActions={
-          <TagRowMenu
-            isVariable
-            canEdit
-            showUsages
-            onMonitor={onMonitor}
-            onWhereUsed={() => {}}
-            onReplaceTag={() => {}}
-            onCopySnippet={() => {}}
-            onEdit={() => {}}
-            onDelete={() => {}}
-          />
-        }
+        menu={{
+          canEdit: true,
+          showUsages: true,
+          onMonitor,
+          onWhereUsed: () => {},
+          onReplaceTag: () => {},
+          onEdit: () => {},
+          onDelete: () => {},
+        }}
       />,
     )
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
     await user.hover(document.querySelector<HTMLElement>('[data-tag-row="t1"]')!)
-    const action = await screen.findByRole('button', { name: 'Báo động & lịch sử' })
+    expect(screen.queryByRole('menuitem', { name: 'Cài đặt cảnh báo' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Thao tác với Pump.Running' }))
+    const action = await screen.findByRole('menuitem', { name: 'Cài đặt cảnh báo' })
     expect(screen.queryByText('OPC UA Simulator')).not.toBeInTheDocument()
-    expect(action).toHaveClass('w-full', 'justify-start')
     await user.click(action)
     expect(onMonitor).toHaveBeenCalledOnce()
   })
 
-  it('opens the replace-tag dialog from its own menu item', async () => {
+  it('opens the replace-tag dialog from the right-click context menu', async () => {
     const user = userEvent.setup()
     const onWhereUsed = vi.fn()
     const onReplaceTag = vi.fn()
     renderWithProviders(
       <TagListRow
         tag={tag}
-
         picking={false}
         onDragStart={() => {}}
         actions={null}
-        tooltipActions={
-          <TagRowMenu
-            isVariable={false}
-            canEdit={false}
-            showUsages
-            onMonitor={() => {}}
-            onWhereUsed={onWhereUsed}
-            onReplaceTag={onReplaceTag}
-            onCopySnippet={() => {}}
-            onEdit={() => {}}
-            onDelete={() => {}}
-          />
-        }
+        menu={{
+          canEdit: false,
+          showUsages: true,
+          onMonitor: () => {},
+          onWhereUsed,
+          onReplaceTag,
+          onEdit: () => {},
+          onDelete: () => {},
+        }}
       />,
     )
-    await user.hover(document.querySelector<HTMLElement>('[data-tag-row="t1"]')!)
-    await user.click(await screen.findByRole('button', { name: 'Đổi biến…' }))
+    fireEvent.contextMenu(document.querySelector<HTMLElement>('[data-tag-row="t1"]')!)
+    await user.click(await screen.findByRole('menuitem', { name: 'Đổi biến' }))
     expect(onReplaceTag).toHaveBeenCalledOnce()
     expect(onWhereUsed).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Nơi dùng' }))
+    fireEvent.contextMenu(document.querySelector<HTMLElement>('[data-tag-row="t1"]')!)
+    await user.click(await screen.findByRole('menuitem', { name: 'Xem nơi sử dụng' }))
     expect(onWhereUsed).toHaveBeenCalledOnce()
   })
 
@@ -122,5 +112,15 @@ describe('TagListRow', () => {
     const value = renderRow({ value: 1, quality: 'Bad' })
     expect(value).toHaveTextContent('—')
     expect(value).toHaveClass('text-badge-neutral')
+  })
+
+  it('opens full value details on click with a copy button', async () => {
+    const user = userEvent.setup()
+    const longToken = 'tok_'.repeat(60)
+    renderRow({ value: longToken, quality: 'Good' })
+    expect(screen.queryByTestId('tag-tooltip-value')).not.toBeInTheDocument()
+    await user.click(document.querySelector<HTMLElement>('[data-tag-row="t1"]')!)
+    expect(await screen.findByTestId('tag-tooltip-value')).toHaveTextContent(longToken)
+    expect(screen.getByRole('button', { name: 'Sao chép giá trị' })).toBeInTheDocument()
   })
 })

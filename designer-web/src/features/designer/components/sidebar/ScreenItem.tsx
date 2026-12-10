@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AppWindow, House, LayoutDashboard } from 'lucide-react'
+import { AppWindow, House, Monitor } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/common/components/ui/context-menu'
 import type { Screen } from '@/features/screens/types'
@@ -76,7 +76,7 @@ export function ScreenItem({
                 <title>{t('designer.screensTab.popup')}</title>
               </AppWindow>
             ) : (
-              <LayoutDashboard aria-hidden="true" />
+              <Monitor aria-hidden="true" />
             )}
           </SidebarRowAvatar>
           <span className="min-w-0 flex-1">

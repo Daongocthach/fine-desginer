@@ -19,6 +19,8 @@ import {
   OPEN_GLOSSARY_TERM_EVENT,
   type GlossaryTokenRequest,
 } from '../constants/text-template.constants'
+import { REVEAL_TAG_IN_SIDEBAR_EVENT, type RevealTagRequest } from '../utils/widget-tag-refs.utils'
+import type { RevealTagInDataTabRequest } from '../hooks/useRevealTagInDataTab'
 import { selectSelectedIds } from '../stores/designer.selectors'
 import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../stores/designer.store'
 import { glossaryAttachPatch } from '../utils/glossary-token.utils'
@@ -101,6 +103,7 @@ export function DesignerProjectSidebar({
   const [localizationOpen, setLocalizationOpen] = useState(false)
   const localizationCloseGuardRef = useRef(true)
   const [glossaryFocus, setGlossaryFocus] = useState<GlossaryFocusRequest | null>(null)
+  const [revealTagRequest, setRevealTagRequest] = useState<RevealTagInDataTabRequest | null>(null)
   const designerStore = useDesignerStoreApi()
   const designerActions = useDesignerActions()
   const selectedIds = useDesignerStore(selectSelectedIds)
@@ -139,6 +142,20 @@ export function DesignerProjectSidebar({
     setLocalizationOpen(open)
     if (!open) setGlossaryFocus(null)
   }
+
+  // Clicking a widget tag pill/chip opens the Data tab and locates that tag.
+  useEffect(() => {
+    let lastId = 0
+    const revealTag = (event: Event) => {
+      const detail = (event as CustomEvent<RevealTagRequest>).detail
+      if (!detail?.tagId) return
+      lastId += 1
+      setRevealTagRequest({ id: lastId, tagId: detail.tagId, tagName: detail.tagName })
+      onShowTab?.('data')
+    }
+    window.addEventListener(REVEAL_TAG_IN_SIDEBAR_EVENT, revealTag)
+    return () => window.removeEventListener(REVEAL_TAG_IN_SIDEBAR_EVENT, revealTag)
+  }, [onShowTab])
 
   // A `{t.key}` clicked in a widget text opens the glossary at that term.
   useEffect(() => {
@@ -224,7 +241,6 @@ export function DesignerProjectSidebar({
         'relative flex h-full w-full shrink-0 border-r border-border bg-background text-xs text-foreground',
       )}
     >
-
       {/* Tab Content Panel */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <div className="min-h-0 flex-1 overflow-hidden">
@@ -249,7 +265,11 @@ export function DesignerProjectSidebar({
                 canEdit={Boolean(project && project.accessPermission !== 'VIEW')}
               />
             ) : tab === 'tags' || tab === 'data' ? (
-              <ProjectDataTab projectId={projectId} canEdit={Boolean(project && project.accessPermission !== 'VIEW')} />
+              <ProjectDataTab
+                projectId={projectId}
+                canEdit={Boolean(project && project.accessPermission !== 'VIEW')}
+                revealTagRequest={revealTagRequest}
+              />
             ) : tab === 'code' ? (
               <ProjectCodeTab projectId={projectId} openAssetId={openCodeAssetId} onCloseAsset={onCloseCodeAsset} />
             ) : tab === 'alarms' ? (

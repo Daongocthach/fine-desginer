@@ -368,16 +368,15 @@ export function DesignerAgentPanel({ screenId, screenName, onApplied }: Designer
       }}
       onDrop={handleDrop}
     >
-      {canEdit && (
-        <AgentPanelHeader
-          view={view}
-          hasUnread={unreadIds.size > 0}
-          title={conversationTitle}
-          otherBusyCount={otherBusyCount}
-          onViewChange={setView}
-          onNewChat={() => selectConversation(null)}
-        />
-      )}
+      <AgentPanelHeader
+        canEdit={canEdit}
+        view={view}
+        hasUnread={unreadIds.size > 0}
+        title={conversationTitle}
+        otherBusyCount={otherBusyCount}
+        onViewChange={setView}
+        onNewChat={() => selectConversation(null)}
+      />
 
       {view === 'list' ? (
         <AgentConversationList

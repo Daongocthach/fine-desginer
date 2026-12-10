@@ -85,12 +85,12 @@ describe('ProjectDataTab internal variables', () => {
     expect(await screen.findByRole('dialog', { name: 'Tạo biến nội bộ' })).toBeInTheDocument()
   })
 
-  it('shows the variable value in its row and edits it from the tooltip', async () => {
+  it('shows the variable value in its row and edits it from the three-dot menu', async () => {
     renderTab()
     await waitFor(() => expect(document.querySelector('[data-tag-value="v1"]')).toHaveTextContent('{"temp":31}'))
     const user = userEvent.setup()
-    await user.hover(document.querySelector<HTMLElement>('[data-tag-row="v1"]')!)
-    await user.click(await screen.findByRole('button', { name: 'Sửa tên / kiểu' }))
+    await user.click(screen.getByRole('button', { name: 'Thao tác với weather' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Sửa thông tin' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 

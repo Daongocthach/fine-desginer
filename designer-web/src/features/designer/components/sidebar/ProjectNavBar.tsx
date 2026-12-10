@@ -22,11 +22,11 @@ export interface ProjectNavBarProps {
 }
 
 const ITEM_CLASS =
-  'relative size-11 shrink-0 rounded-lg p-0 text-primary-foreground transition-colors duration-150 hover:bg-primary-foreground/15 hover:text-primary-foreground'
+  'relative size-11 shrink-0 rounded-lg p-0 text-primary-foreground transition-colors duration-150 hover:bg-primary-foreground/15 hover:text-primary-foreground dark:text-muted-foreground dark:hover:bg-accent dark:hover:text-foreground'
 
 /**
- * Brand-coloured activity bar (Zalo-style) running the full height, logo on top: a vertical icon strip on the left edge, with the sidebar
- * collapse/expand toggle at the bottom. Picking the open item again also collapses the sidebar.
+ * Brand-coloured activity bar (Zalo-style) in light mode and elevated dark rail in dark mode, running the full height
+ * with the logo on top and the sidebar collapse/expand toggle at the bottom. Picking the open item again collapses the sidebar.
  */
 export function ProjectNavBar({ isItemActive, onSelect, sidebarOpen, onToggleSidebar }: ProjectNavBarProps) {
   const { t } = useTranslation()
@@ -41,8 +41,8 @@ export function ProjectNavBar({ isItemActive, onSelect, sidebarOpen, onToggleSid
           aria-label={t(item.menuLabelKey)}
           className={cn(
             ITEM_CLASS,
-            // Like Zalo: the open item is a darker tile on the brand-coloured bar.
-            'aria-pressed:bg-black/20 aria-pressed:text-primary-foreground aria-pressed:hover:bg-black/20 aria-pressed:hover:text-primary-foreground',
+            // Like Zalo in light mode (darker tile on brand bar); in dark mode only the active tile uses primary.
+            'aria-pressed:bg-black/20 aria-pressed:text-primary-foreground aria-pressed:hover:bg-black/20 aria-pressed:hover:text-primary-foreground dark:aria-pressed:bg-primary dark:aria-pressed:text-primary-foreground dark:aria-pressed:hover:bg-primary-hover dark:aria-pressed:hover:text-primary-foreground',
           )}
         >
           <Icon size={24} strokeWidth={1.75} aria-hidden="true" />
@@ -53,13 +53,13 @@ export function ProjectNavBar({ isItemActive, onSelect, sidebarOpen, onToggleSid
   const toggleLabel = sidebarOpen ? t('designer.sidebar.collapseSidebar') : t('designer.sidebar.expandSidebar')
 
   return (
-    <div className="relative z-40 flex w-14 shrink-0 flex-col items-center bg-primary pb-2 pt-[env(safe-area-inset-top,0px)] text-primary-foreground">
+    <div className="relative z-40 flex w-14 shrink-0 flex-col items-center bg-primary pb-2 pt-[env(safe-area-inset-top,0px)] text-primary-foreground dark:border-r dark:border-border dark:bg-muted dark:text-muted-foreground">
       <div className="flex h-14 w-full shrink-0 items-center justify-center">
         <SimpleTooltip content={t('designerHeader.backToProjects')} side="right">
           <Link
             to={ROUTES.projects}
             aria-label={t('designerHeader.backToProjects')}
-            className="flex size-10 items-center justify-center rounded-full bg-primary-foreground shadow-sm ring-2 ring-primary-foreground/30 outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-primary-foreground"
+            className="flex size-10 items-center justify-center rounded-full bg-primary-foreground shadow-sm ring-2 ring-primary-foreground/30 outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-primary-foreground dark:bg-accent dark:shadow-none dark:ring-1 dark:ring-border dark:focus-visible:ring-ring"
           >
             <FineLogo size={26} />
           </Link>

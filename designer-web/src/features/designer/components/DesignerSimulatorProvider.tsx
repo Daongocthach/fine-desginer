@@ -2,8 +2,8 @@ import { useCallback, useMemo, useState, type PropsWithChildren } from 'react'
 import { useTagValues } from '@/features/tags/hooks'
 import { DESIGNER_TAG_LIST_DATA, TagListTableContext } from '@/features/widgets/hooks/useTagListTable'
 import type { TagListTableData } from '@/features/widgets/types'
-import { HtmlApiContext } from '@/features/project-code/script-host/html-api.context'
-import { callProjectHttpApi } from '@/features/project-code/services/script-http-api.service'
+import { HtmlApiContext, HtmlFetchContext } from '@/features/project-code/script-host/html-api.context'
+import { callProjectHttpApi, fetchProjectHttp } from '@/features/project-code/services/script-http-api.service'
 import {
   applyForcedValues,
   NO_SIMULATOR_VALUES,
@@ -90,13 +90,22 @@ export function DesignerSimulatorProvider({
         : undefined,
     [active, projectId],
   )
+  const htmlFetch = useMemo(
+    () =>
+      active && projectId
+        ? (url: string, options?: Parameters<typeof fetchProjectHttp>[2]) => fetchProjectHttp(projectId, url, options)
+        : undefined,
+    [active, projectId],
+  )
 
   return (
     <SimulatorStatusContext.Provider value={status}>
       <SimulatorOverridesContext.Provider value={overrides}>
         <TagListTableContext.Provider value={tagListData}>
           <SimulatorValuesContext.Provider value={tagValues}>
-            <HtmlApiContext.Provider value={htmlApi}>{children}</HtmlApiContext.Provider>
+            <HtmlApiContext.Provider value={htmlApi}>
+              <HtmlFetchContext.Provider value={htmlFetch}>{children}</HtmlFetchContext.Provider>
+            </HtmlApiContext.Provider>
           </SimulatorValuesContext.Provider>
         </TagListTableContext.Provider>
       </SimulatorOverridesContext.Provider>

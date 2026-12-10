@@ -83,7 +83,13 @@ export function WidgetOperationPanel({
           {/* Same text template input as on the Design tab */}
           {!htmlWidget && <TextTemplateField widget={widget} projectId={projectId} />}
 
-          <DataBindingPanel projectId={projectId} widget={widget} onChange={(bindings) => onChange({ bindings })} />
+          <DataBindingPanel
+            projectId={projectId}
+            widget={widget}
+            showTitle={false}
+            onChange={(bindings) => onChange({ bindings })}
+            onConfigChange={onConfigChange}
+          />
 
           {/* Strict Data & Sample Value */}
           {(STRICT_DATA_TYPES as readonly string[]).includes(type) && (

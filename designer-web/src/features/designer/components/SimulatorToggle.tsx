@@ -1,51 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Eye, Play } from 'lucide-react'
-import { Button } from '@/common/components/ui/button'
+import { Play } from 'lucide-react'
 import { Toggle } from '@/common/components/ui/toggle'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
-import { openScreenPreview } from '../utils/screen-preview.utils'
-
-export interface DesignerHeaderActionsProps {
-  screenId?: string
-  /** Saves pending edits before the preview opens. */
-  onBeforePreview?: () => Promise<unknown> | void
-  simulatorEnabled?: boolean
-  simulatorStatus?: 'idle' | 'loading' | 'connected' | 'error'
-  onToggleSimulator?: () => void
-}
-
-/** Session actions on the header's right: simulator and preview. Hidden on phones. */
-export function DesignerHeaderActions({
-  screenId,
-  onBeforePreview,
-  simulatorEnabled = false,
-  simulatorStatus = 'idle',
-  onToggleSimulator,
-}: DesignerHeaderActionsProps) {
-  const { t } = useTranslation()
-
-  return (
-    <div className="flex items-center gap-2 max-md:hidden">
-      {onToggleSimulator && (
-        <SimulatorToggle enabled={simulatorEnabled} status={simulatorStatus} onToggle={onToggleSimulator} />
-      )}
-      <SimpleTooltip content={t('designerHeader.preview')}>
-        <Button
-          type="button"
-          variant="default"
-          aria-label={t('designerHeader.preview')}
-          className="h-9 gap-2 px-3.5 shadow-none @max-7xl/header:w-9 @max-7xl/header:px-0"
-          disabled={!screenId}
-          onClick={() => screenId && openScreenPreview(screenId, onBeforePreview)}
-        >
-          <Eye size={16} aria-hidden="true" />
-          <span className="@max-7xl/header:hidden">{t('designerHeader.preview')}</span>
-        </Button>
-      </SimpleTooltip>
-    </div>
-  )
-}
 
 export interface SimulatorToggleProps {
   enabled: boolean

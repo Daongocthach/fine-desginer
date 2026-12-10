@@ -76,9 +76,7 @@ export function CommunicationClientItem({
 
   return (
     <li className="group/row relative">
-      <div
-        className={cn('relative flex min-w-0 items-center', sidebarRowClass(false))}
-      >
+      <div className={cn('relative flex min-w-0 items-center', sidebarRowClass(false))}>
         <Button
           type="button"
           variant="ghost"
@@ -197,29 +195,28 @@ function connectionStatusLabel(t: TFunction, status: CommChildItem['status']) {
 }
 
 const DOT_COLOR: Record<StatusBadgeTone, string> = {
-  ok: 'bg-success ring-success/20',
-  warn: 'bg-warning ring-warning/20',
-  bad: 'bg-destructive ring-destructive/20',
-  info: 'bg-info ring-info/25 motion-safe:animate-pulse',
-  paused: 'bg-info ring-info/20',
-  muted: 'bg-muted-foreground/50 ring-muted-foreground/15',
+  ok: 'bg-success',
+  warn: 'bg-warning',
+  bad: 'bg-destructive',
+  info: 'bg-info motion-safe:animate-pulse',
+  paused: 'bg-info',
+  muted: 'bg-muted-foreground',
 }
 
-/** Status as a glowing dot; the label is in the tooltip and for screen readers. No status shows a hollow dot. */
+/** Status dot on the avatar corner (same crisp style as HeaderBreadcrumb); label is in tooltip and sr-only. */
 function StatusDot({ tone, label }: { tone: StatusTone; label: string }) {
   if (!tone) {
-    return <span aria-hidden="true" className="size-2 shrink-0 rounded-full border border-muted-foreground/40" />
+    return (
+      <span
+        aria-hidden="true"
+        className="size-2.5 shrink-0 rounded-full bg-muted-foreground/40 ring-2 ring-background"
+      />
+    )
   }
   return (
     <SimpleTooltip content={label}>
-      <span className="relative flex size-2 shrink-0">
-        {tone === 'ok' && (
-          <span
-            aria-hidden="true"
-            className="absolute inset-0 rounded-full bg-success/60 motion-safe:animate-ping motion-safe:[animation-duration:2.4s]"
-          />
-        )}
-        <span aria-hidden="true" className={cn('relative size-2 rounded-full ring-3', DOT_COLOR[tone])} />
+      <span className="relative flex size-2.5 shrink-0">
+        <span aria-hidden="true" className={cn('size-2.5 rounded-full ring-2 ring-background', DOT_COLOR[tone])} />
         <span className="sr-only">{label}</span>
       </span>
     </SimpleTooltip>

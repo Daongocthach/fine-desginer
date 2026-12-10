@@ -59,8 +59,6 @@ interface DesignerCanvasProps {
   onWidgetSelect?: (widgetId: string) => void
   palettePointerDrop?: PalettePointerDrop | null
   zoomTarget?: { id: number; widgetIds: readonly string[] } | null
-  /** Bumped by controls outside the canvas (the header zoom menu) to fit the screen to the window. */
-  fitRequest?: number
   /** Live values; defaults to the simulator values of `DesignerSimulatorProvider`. */
   tagValues?: TagValueSnapshot
   /** Editing commands; enables the selection toolbar and the context menu. */
@@ -89,7 +87,6 @@ export function DesignerCanvas({
   onWidgetSelect,
   palettePointerDrop,
   zoomTarget,
-  fitRequest = 0,
   tagValues: tagValuesProp,
   commands,
   tags,
@@ -146,13 +143,6 @@ export function DesignerCanvas({
   const viewport = useCanvasViewport({ screen, zoom, widgets, actions, zoomTarget, scrollportRef, canvasRef, stageRef })
   const { handleFitToWindow } = viewport
   const { tool, setTool, handActive } = useCanvasKeyboard(handleFitToWindow)
-  const fitToWindowRef = useRef(handleFitToWindow)
-  useEffect(() => {
-    fitToWindowRef.current = handleFitToWindow
-  })
-  useEffect(() => {
-    if (fitRequest > 0) fitToWindowRef.current()
-  }, [fitRequest])
 
   const gesture = useWidgetGesture({
     widgets,
@@ -327,8 +317,6 @@ export function DesignerCanvas({
         onToolChange={setTool}
         onFitToWindow={handleFitToWindow}
         hasScreen={Boolean(screen)}
-        commands={commands}
-        selectionCount={selectedIds.length}
         onShowShortcuts={onShowShortcuts}
         locale={locale}
         projectLanguages={projectLanguages}
@@ -461,6 +449,7 @@ export function DesignerCanvas({
         onGridChange={(shown) => setPreference('showGrid', shown)}
         showRulers={showRulers}
         onRulersChange={(shown) => setPreference('showRulers', shown)}
+        onFitToWindow={handleFitToWindow}
         forcedCount={runtime ? forcedCount : 0}
         onReleaseForced={simulatorOverrides.clear}
       />

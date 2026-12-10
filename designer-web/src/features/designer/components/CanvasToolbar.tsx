@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { Check, CopyPlus, Hand, Keyboard, Languages, MousePointer2, Scan, Trash2 } from 'lucide-react'
+import { Check, Hand, Keyboard, Languages, MousePointer2, Redo2, Scan, Undo2 } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@/common/components/ui/button'
 import {
   DropdownMenu,
@@ -13,7 +14,7 @@ import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import type { ProjectLanguage } from '@/features/projects/types'
 import type { CanvasTool } from '../hooks/useCanvasKeyboard'
-import type { DesignerCommands } from '../hooks/useDesignerCommands'
+import { useDesignerActions, useDesignerStore } from '../stores/designer.store'
 import { formatShortcut } from '../utils/shortcut.utils'
 
 interface CanvasToolbarProps {
@@ -21,8 +22,6 @@ interface CanvasToolbarProps {
   onToolChange: (tool: CanvasTool) => void
   onFitToWindow: () => void
   hasScreen: boolean
-  commands?: DesignerCommands
-  selectionCount: number
   onShowShortcuts?: () => void
   locale?: string
   projectLanguages?: ProjectLanguage[]
@@ -30,14 +29,12 @@ interface CanvasToolbarProps {
   onLocaleChange?: (locale: string) => void
 }
 
-/** Floating tool bar over the canvas: pointer/hand tool, edit actions, shortcuts and the design language. Undo/redo live in the header. */
+/** Floating tool bar over the canvas: pointer/hand tool, zoom, shortcuts, undo/redo and the design language. */
 export function CanvasToolbar({
   tool,
   onToolChange,
   onFitToWindow,
   hasScreen,
-  commands,
-  selectionCount,
   onShowShortcuts,
   locale,
   projectLanguages,
@@ -45,6 +42,10 @@ export function CanvasToolbar({
   onLocaleChange,
 }: CanvasToolbarProps) {
   const { t } = useTranslation()
+  const { canUndo, canRedo } = useDesignerStore(
+    useShallow((s) => ({ canUndo: s.past.length > 0, canRedo: s.future.length > 0 })),
+  )
+  const actions = useDesignerActions()
   return (
     <div
       className="absolute bottom-19 left-1/2 z-40 flex h-14 -translate-x-1/2 items-center gap-1.5 rounded-xl border border-border bg-card px-2 shadow-md"
@@ -86,39 +87,6 @@ export function CanvasToolbar({
           </Button>
         </span>
       </SimpleTooltip>
-      {commands && (
-        <>
-          <Separator orientation="vertical" className="mx-1 h-6" />
-          <SimpleTooltip content={`${t('designer.canvas.duplicate')} (${formatShortcut(['mod', 'D'])})`}>
-            <span className="inline-flex">
-              <Button
-                type="button"
-                size="icon-lg"
-                variant="ghost"
-                onClick={commands.duplicate}
-                disabled={selectionCount === 0}
-                aria-label={t('designer.canvas.duplicate')}
-              >
-                <CopyPlus size={18} />
-              </Button>
-            </span>
-          </SimpleTooltip>
-          <SimpleTooltip content={`${t('designer.canvas.delete')} (⌫)`}>
-            <span className="inline-flex">
-              <Button
-                type="button"
-                size="icon-lg"
-                variant="ghost"
-                onClick={commands.deleteSelection}
-                disabled={selectionCount === 0}
-                aria-label={t('designer.canvas.delete')}
-              >
-                <Trash2 size={18} />
-              </Button>
-            </span>
-          </SimpleTooltip>
-        </>
-      )}
       {onShowShortcuts && (
         <SimpleTooltip content={`${t('designer.shortcuts.title')} (?)`}>
           <Button
@@ -132,6 +100,36 @@ export function CanvasToolbar({
           </Button>
         </SimpleTooltip>
       )}
+
+      <Separator orientation="vertical" className="mx-1 h-6" />
+      <SimpleTooltip content={`${t('designerHeader.undo')} (${formatShortcut(['mod', 'Z'])})`}>
+        <span className="inline-flex">
+          <Button
+            type="button"
+            size="icon-lg"
+            variant="ghost"
+            onClick={actions.undo}
+            disabled={!canUndo}
+            aria-label={t('designerHeader.undo')}
+          >
+            <Undo2 size={18} />
+          </Button>
+        </span>
+      </SimpleTooltip>
+      <SimpleTooltip content={`${t('designerHeader.redo')} (${formatShortcut(['mod', 'shift', 'Z'])})`}>
+        <span className="inline-flex">
+          <Button
+            type="button"
+            size="icon-lg"
+            variant="ghost"
+            onClick={actions.redo}
+            disabled={!canRedo}
+            aria-label={t('designerHeader.redo')}
+          >
+            <Redo2 size={18} />
+          </Button>
+        </span>
+      </SimpleTooltip>
 
       {locale && projectLanguages && projectLanguages.length > 0 && (
         <>

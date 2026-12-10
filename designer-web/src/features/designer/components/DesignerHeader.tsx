@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HeaderControls } from '@/common/components/HeaderControls'
 import { selectCurrentUser, useAuthStore } from '@/providers/auth/authStore'
@@ -6,9 +6,9 @@ import type { ProjectPresenceUser } from '@/features/designer/types'
 import { getAvatarStyle, getInitials } from '@/utils/avatar.utils'
 import { onlineUsersWithSelf } from '../utils/presence-client.utils'
 import { useSimulatorStatus } from '../hooks/useSimulatorValues'
-import { DesignerHeaderActions } from './DesignerHeaderActions'
 import { HeaderBreadcrumb, type HeaderSaveTone } from './header/HeaderBreadcrumb'
 import { HeaderCollaborators, type HeaderCollaborator } from './header/HeaderCollaborators'
+import { HeaderPanelToggle } from './header/HeaderPanelToggle'
 import { HeaderUserMenu } from './header/HeaderUserMenu'
 
 interface DesignerHeaderProps {
@@ -37,11 +37,9 @@ interface DesignerHeaderProps {
   onlineUsers?: ProjectPresenceUser[]
   /** Saves pending edits before the preview opens. */
   onBeforePreview?: () => Promise<unknown> | void
-  /** Opens the AI design assistant. */
-  /** Centre of the bar: screen size and zoom. */
-  canvasControls?: ReactNode
-  /** Undo / redo, before the collaborators. */
-  history?: ReactNode
+  /** Properties panel state; the toggle sits at the end of the bar when given. */
+  rightSidebarOpen?: boolean
+  onToggleRightSidebar?: () => void
   /** Hide the logo when the activity bar already shows it. */
   hideBrand?: boolean
 }
@@ -59,15 +57,13 @@ function useSaveStatus(saveState: string) {
 
 const FIRST_AVATAR_STYLE: CSSProperties = { backgroundColor: 'var(--primary)', color: 'var(--primary-foreground)' }
 
-/** Designer app bar: brand and breadcrumb, canvas size/zoom in the centre, session actions on the right. */
+/** Designer app bar: screen/project title on the left, session actions and the panel toggle on the right. */
 export function DesignerHeader({
   projectName,
   screenName,
   saveState = 'idle',
   simulatorStatus: simulatorStatusProp,
   onlineUsers = [],
-  canvasControls,
-  history,
   hideBrand,
   ...props
 }: DesignerHeaderProps) {
@@ -89,7 +85,7 @@ export function DesignerHeader({
     // The bar sits beside the activity bar and side panels, so it sizes itself by its own width
     // (container queries), not the viewport: labels drop to icons before anything overlaps.
     <header className="@container/header z-30 h-14 shrink-0 select-none border-b border-border bg-card pt-[env(safe-area-inset-top,0px)] text-foreground">
-      <div className="grid h-full grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-x-3 px-4 @max-4xl/header:grid-cols-[minmax(0,1fr)_auto] @max-3xl/header:gap-x-1.5 @max-3xl/header:px-2">
+      <div className="grid h-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 @max-3xl/header:gap-x-1.5 @max-3xl/header:px-2">
         <HeaderBreadcrumb
           hideBrand={hideBrand}
           projectName={projectName}
@@ -98,18 +94,8 @@ export function DesignerHeader({
           saveLabel={save.label}
         />
 
-        <div className="flex justify-center @max-4xl/header:hidden">{canvasControls}</div>
-
         <div className="flex min-w-0 items-center justify-end gap-2">
-          {history}
           <HeaderCollaborators collaborators={collaborators} />
-          <DesignerHeaderActions
-            screenId={props.screenId}
-            onBeforePreview={props.onBeforePreview}
-            simulatorEnabled={props.simulatorEnabled}
-            simulatorStatus={simulatorStatus}
-            onToggleSimulator={props.onToggleSimulator}
-          />
           <div className="max-md:hidden">
             <HeaderControls />
           </div>
@@ -128,7 +114,13 @@ export function DesignerHeader({
             onPublish={props.onPublish}
             onShowReleases={props.onShowReleases}
             onBeforePreview={props.onBeforePreview}
+            simulatorEnabled={props.simulatorEnabled}
+            simulatorStatus={simulatorStatus}
+            onToggleSimulator={props.onToggleSimulator}
           />
+          {props.onToggleRightSidebar && (
+            <HeaderPanelToggle open={Boolean(props.rightSidebarOpen)} onToggle={props.onToggleRightSidebar} />
+          )}
         </div>
       </div>
     </header>

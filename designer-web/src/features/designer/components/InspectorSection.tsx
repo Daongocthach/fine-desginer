@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, type ReactNode } from 'react'
-import { Triangle } from 'lucide-react'
+import { SidebarCaret } from '@/common/components/ui/sidebar-panel'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
@@ -135,7 +135,7 @@ export function InspectorSection({
                 </span>
                 <span className="flex min-w-0 shrink items-center gap-1.5 font-normal">
                   {meta}
-                  <SectionCaret open={open} />
+                  <SidebarCaret open={open} />
                 </span>
               </Button>
             </CollapsibleTrigger>
@@ -226,26 +226,13 @@ export function InspectorFlatSection({
               )}
             >
               <span className="truncate">{title}</span>
-              <SectionCaret open={open} />
+              <SidebarCaret open={open} />
             </Button>
           </CollapsibleTrigger>
         </h3>
         <CollapsibleContent>{body}</CollapsibleContent>
       </section>
     </Collapsible>
-  )
-}
-
-/** Solid triangle on the right of a section title: down when open, right when folded. */
-function SectionCaret({ open }: { open: boolean }) {
-  return (
-    <Triangle
-      aria-hidden="true"
-      className={cn(
-        'size-2.5 shrink-0 fill-current text-muted-foreground transition-transform duration-150',
-        open ? 'rotate-180' : 'rotate-90',
-      )}
-    />
   )
 }
 

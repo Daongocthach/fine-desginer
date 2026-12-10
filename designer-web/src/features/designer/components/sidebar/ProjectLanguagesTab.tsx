@@ -1,17 +1,21 @@
-import { TableProperties } from 'lucide-react'
+import { Star, TableProperties } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Label } from '@/common/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/common/components/ui/radio-group'
 import { cn } from '@/utils/cn'
-import { Badge } from '@/common/components/ui/badge'
-import { CountBadge } from '@/common/components/ui/count-badge'
 import { Button } from '@/common/components/ui/button'
-import { SidebarPanelTitle } from '@/common/components/ui/sidebar-panel'
+import { SidebarPanelTitle, SidebarRowAvatar } from '@/common/components/ui/sidebar-panel'
+import { sidebarRowClass } from '@/common/components/ui/sidebar-panel.styles'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { Spinner } from '@/common/components/ui/spinner'
 import { AddLanguageMenu } from '@/features/projects/components/localization/AddLanguageMenu'
 import { useProjectGlossary, useProjectLanguages } from '@/features/projects/hooks/useProjectLocalization'
 import { useProjectLanguageActions } from '@/features/projects/hooks/useProjectLanguageActions'
 import { getErrorMessage } from '@/services/api'
+
+/** Short code on the row avatar: the region for regional variants (zh-TW → TW), else the language (vi → VI). */
+function localeBadge(locale: string): string {
+  const parts = locale.split(/[-_]/)
+  return (parts[parts.length - 1] || locale).slice(0, 3).toUpperCase()
+}
 
 interface ProjectLanguagesTabProps {
   projectId: string
@@ -31,15 +35,29 @@ export function ProjectLanguagesTab({ projectId, canEdit, onEditTranslations }: 
       <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <SidebarPanelTitle>{t('localization.title')}</SidebarPanelTitle>
-          <CountBadge value={languages.length} />
+          <span className="text-xs text-muted-foreground tabular-nums">{languages.length}</span>
         </div>
-        <AddLanguageMenu
-          iconOnly
-          existingLocales={new Set(languages.map((language) => language.locale.toLowerCase()))}
-          disabled={!canEdit || actions.languagesPending || query.isLoading || Boolean(query.error)}
-          pending={actions.languagesPending}
-          onAdd={actions.addLanguage}
-        />
+        <div className="flex shrink-0 items-center">
+          <SimpleTooltip content={t('localization.editTranslations')}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('localization.editTranslations')}
+              onClick={onEditTranslations}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <TableProperties className="size-4" aria-hidden="true" />
+            </Button>
+          </SimpleTooltip>
+          <AddLanguageMenu
+            iconOnly
+            existingLocales={new Set(languages.map((language) => language.locale.toLowerCase()))}
+            disabled={!canEdit || actions.languagesPending || query.isLoading || Boolean(query.error)}
+            pending={actions.languagesPending}
+            onAdd={actions.addLanguage}
+          />
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 pb-8">
         {glossaryQuery.error && (
@@ -65,49 +83,69 @@ export function ProjectLanguagesTab({ projectId, canEdit, onEditTranslations }: 
             </Button>
           </div>
         ) : (
-          <RadioGroup
-            aria-label={t('localization.defaultBadge')}
-            value={languages.find((language) => language.isDefault)?.locale ?? ''}
-            disabled={!canEdit || actions.languagesPending}
-            onValueChange={(locale) => {
-              const language = languages.find((item) => item.locale === locale)
-              if (language && !language.isDefault)
-                void actions.setDefaultLanguage(language.locale, language.displayName)
-            }}
-            className="gap-1"
-          >
-            {languages.map((language) => (
-              <Label
-                key={language.locale}
-                className={cn(
-                  'flex min-h-11 items-center gap-2 rounded-lg border px-2 py-2 transition-colors cursor-pointer',
-                  language.isDefault ? 'border-primary/30 bg-primary/10' : 'border-transparent hover:bg-accent/70',
-                )}
-              >
-                <RadioGroupItem value={language.locale} aria-label={language.displayName} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-medium">{language.displayName}</span>
-                  <span className="block text-2xs font-normal text-muted-foreground tabular-nums">
-                    {glossaryQuery.data
-                      ? t('localization.glossary.termCount', {
-                          count: glossaryQuery.data.filter((term) => Boolean(term.texts[language.locale]?.trim()))
-                            .length,
-                        })
-                      : '—'}
-                  </span>
-                </span>
-                <span className="text-2xs font-normal text-muted-foreground">{language.locale}</span>
-                {language.isDefault && <Badge variant="offline">{t('localization.defaultBadge')}</Badge>}
-              </Label>
-            ))}
-          </RadioGroup>
+          <ul aria-label={t('localization.title')} className="space-y-0.5">
+            {languages.map((language) => {
+              const words = glossaryQuery.data
+                ? t('localization.glossary.termCount', {
+                    count: glossaryQuery.data.filter((term) => Boolean(term.texts[language.locale]?.trim())).length,
+                  })
+                : '—'
+              return (
+                <li
+                  key={language.locale}
+                  aria-current={language.isDefault ? 'true' : undefined}
+                  className={cn('group flex items-center gap-1 pr-2', sidebarRowClass(false))}
+                >
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={onEditTranslations}
+                    aria-label={t('localization.editTranslationsOf', { name: language.displayName })}
+                    className="h-auto min-w-0 flex-1 justify-start gap-2.5 px-2 py-2 text-left font-normal hover:bg-transparent active:scale-100"
+                  >
+                    <SidebarRowAvatar
+                      className={cn('text-2xs font-semibold', !language.isDefault && 'bg-muted text-muted-foreground')}
+                    >
+                      {localeBadge(language.locale)}
+                    </SidebarRowAvatar>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-foreground">
+                        {language.displayName}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground tabular-nums">
+                        {language.isDefault && (
+                          <span className="font-medium text-primary">{t('localization.defaultBadge')} · </span>
+                        )}
+                        {words} · {language.locale}
+                      </span>
+                    </span>
+                  </Button>
+                  {language.isDefault ? (
+                    <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center">
+                      <Star className="size-3.5 fill-primary text-primary" />
+                    </span>
+                  ) : (
+                    canEdit && (
+                      <SimpleTooltip content={t('localization.setDefault')}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          disabled={actions.languagesPending}
+                          aria-label={t('localization.setDefaultTitle', { name: language.displayName })}
+                          onClick={() => void actions.setDefaultLanguage(language.locale, language.displayName)}
+                          className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-primary [@media(hover:none)]:opacity-100"
+                        >
+                          <Star className="size-3.5" />
+                        </Button>
+                      </SimpleTooltip>
+                    )
+                  )}
+                </li>
+              )
+            })}
+          </ul>
         )}
-      </div>
-      <div className="shrink-0 border-t border-border p-3">
-        <Button variant="outline" className="w-full gap-2" onClick={onEditTranslations}>
-          <TableProperties className="size-4" aria-hidden="true" />
-          {t('localization.editTranslations')}
-        </Button>
       </div>
     </section>
   )

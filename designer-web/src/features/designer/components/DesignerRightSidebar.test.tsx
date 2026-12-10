@@ -55,10 +55,7 @@ function widget(id: string, overrides: Partial<DesignerWidget> = {}): DesignerWi
   }
 }
 
-function renderSidebar(
-  widgets = [widget('A', { zIndex: 1 }), widget('B', { zIndex: 2 })],
-  onClose: () => void = () => {},
-) {
+function renderSidebar(widgets = [widget('A', { zIndex: 1 }), widget('B', { zIndex: 2 })]) {
   let store!: DesignerStoreApi
   function Grab() {
     store = useDesignerStoreApi()
@@ -68,7 +65,6 @@ function renderSidebar(
     <DesignerProvider initial={{ screen: { id: 's1', name: 'Main', width: 800, height: 600 }, widgets }}>
       <Grab />
       <DesignerRightSidebar
-        onClose={onClose}
         renderInspector={(tab) => (
           <DesignerInspector
             tab={tab}
@@ -92,17 +88,12 @@ function renderSidebar(
 const tab = (name: string) => screen.getByRole('tab', { name })
 
 describe('DesignerRightSidebar', () => {
-  it('has exactly the Design, Operation and Layers tabs and one close button', () => {
-    const onClose = vi.fn()
-    renderSidebar(undefined, onClose)
+  it('has exactly the Design, Operation and Layers tabs', () => {
+    renderSidebar()
     expect(screen.getAllByRole('tablist')).toHaveLength(1)
     expect(screen.getAllByRole('tab').map((item) => item.textContent)).toEqual(['Thiết kế', 'Dữ liệu', 'Lớp'])
     expect(tab('Thiết kế')).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Thiết kế')
-    const closeBtn = screen.getByRole('button', { name: 'Đóng thanh thuộc tính' })
-    expect(closeBtn).toBeInTheDocument()
-    fireEvent.click(closeBtn)
-    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('hides the Operation (Dữ liệu) tab when a TAG_TABLE widget is selected', () => {

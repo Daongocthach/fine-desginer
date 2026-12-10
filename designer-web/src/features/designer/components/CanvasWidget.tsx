@@ -12,6 +12,7 @@ import { calculateRotationSnap, type RotationGuide } from '../utils/smart-guides
 
 import { RESIZE_HANDLES } from '../constants/resize-handles.constants'
 import { widgetResizeRules, type ResizeHandle } from '../utils/widget-resize.utils'
+import { WidgetBindingPill } from './WidgetBindingPill'
 
 export type { ResizeHandle }
 
@@ -486,6 +487,9 @@ function CanvasWidgetComponent({
         >
           <RotateCw style={{ width: 11 / zoom, height: 11 / zoom }} aria-hidden="true" />
         </Button>
+      )}
+      {selected && showResizeHandles && !handActive && !editing && (
+        <WidgetBindingPill widget={widget} projectId={projectId} zoom={zoom} />
       )}
     </div>
   )

@@ -1,9 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { PanelRightOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { Button } from '@/common/components/ui/button'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { PublishProjectDialog } from '@/features/projects/components/PublishProjectDialog'
 import { ProjectReleasesDialog } from '@/features/projects/components/releases/ProjectReleasesDialog'
 import type { Project } from '@/features/projects/types'
@@ -33,7 +30,6 @@ import { useDesignerActions, useDesignerStore, useDesignerStoreApi } from '../st
 import type { DesignerPaletteItem } from '../constants/palette.constants'
 import { toDesignerScreen, toSavedDesignWidgets } from '../utils/design-payload.utils'
 import { iconSelectionToPaletteItem } from '../utils/icon-insert.utils'
-import { formatShortcut } from '../utils/shortcut.utils'
 import { BulkBindingDialog } from './BulkBindingDialog'
 import { DesignerAgentPanel } from './DesignerAgentPanel'
 import { DesignerCanvas } from './DesignerCanvas'
@@ -44,8 +40,6 @@ import { DesignerProjectSidebar } from './DesignerProjectSidebar'
 import { DesignerRightSidebar } from './DesignerRightSidebar'
 import { DesignerSidebar, type PalettePointerDrop } from './DesignerSidebar'
 import { DesignerSimulatorProvider } from './DesignerSimulatorProvider'
-import { HeaderHistoryButtons } from './header/HeaderHistoryButtons'
-import { HeaderZoomControl } from './header/HeaderZoomControl'
 import { IconPickerDialog } from './IconPickerDialog'
 import { McpDraftNotice } from './McpDraftNotice'
 import { Model3DFullEditor } from './model-3d-editor/Model3DFullEditor'
@@ -56,10 +50,6 @@ import { ProjectNavBar } from './sidebar/ProjectNavBar'
 import { SidebarCollapseChip } from './sidebar/SidebarCollapseChip'
 import { SidebarFrame } from './workspace/SidebarFrame'
 import { WorkspaceSymbolDialogs } from './workspace/WorkspaceSymbolDialogs'
-
-/** Tab on the screen edge that reopens the collapsed property panel. */
-const EDGE_TOGGLE_CLASS_NAME =
-  'absolute top-1 right-0 z-40 h-9 w-7 rounded-none rounded-l-md border border-r-0 border-border bg-background/95 text-muted-foreground shadow-md transition-all hover:w-8 hover:bg-accent hover:text-foreground'
 
 /**
  * The editor of one screen: header, project sidebar, canvas and property
@@ -84,14 +74,12 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
   const [openCodeAssetId, setOpenCodeAssetId] = useState<string>()
   const [zoomTarget, setZoomTarget] = useState<{ id: number; widgetIds: readonly string[] } | null>(null)
   const zoomTargetIdRef = useRef(0)
-  const [fitRequest, setFitRequest] = useState(0)
 
   /** Zooms the canvas so that the widget(s) fit in view, centred. */
   const handleZoomToWidget = useCallback((widgetIds: string | readonly string[]) => {
     zoomTargetIdRef.current += 1
     setZoomTarget({ id: zoomTargetIdRef.current, widgetIds: typeof widgetIds === 'string' ? [widgetIds] : widgetIds })
   }, [])
-  const requestFitToWindow = useCallback(() => setFitRequest((count) => count + 1), [])
 
   // `?select=<widgetId>[,<widgetId>...]` (e.g. a code usage or "where used" of a tag) selects those widgets once loaded.
   // While the next screen loads this editor stays on screen; its request is left for that screen.
@@ -244,33 +232,6 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
               />
             )
           }
-          header={
-            <DesignerHeader
-              onlineUsers={activeOnlineUsers}
-              projectName={project?.name ?? projectName}
-              projectId={project?.id}
-              publishedAt={project?.publishedAt}
-              runtimePort={project?.runtimePort}
-              projectStatus={project?.status}
-              projectStatusPending={statusPending}
-              canControlProject={project?.accessPermission === 'ADMIN'}
-              onToggleProject={() => void toggleStatus(simulator.disable)}
-              canPublish={project?.accessPermission === 'ADMIN'}
-              publishPending={publishPending}
-              publishDisabled={hasUnsavedChanges}
-              onPublish={publish}
-              onShowReleases={() => setReleasesOpen(true)}
-              screenName={screen?.name}
-              screenId={screenId}
-              saveState={project?.accessPermission === 'VIEW' ? 'readOnly' : saveConflict ? 'conflict' : saveState}
-              simulatorEnabled={simulator.active}
-              onToggleSimulator={simulator.toggle}
-              onBeforePreview={flush}
-              history={<HeaderHistoryButtons />}
-              hideBrand={Boolean(projectId) && !phoneLayout}
-              canvasControls={<HeaderZoomControl onFitToWindow={requestFitToWindow} />}
-            />
-          }
           footer={
             phoneLayout &&
             projectId && (
@@ -352,40 +313,54 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             <SidebarCollapseChip collapsed onClick={() => setLeftSidebarOpen(true)} className="left-1 top-[22px]" />
           )}
 
-          <DesignerCanvas
-            showGrid={showGrid}
-            gridColor={gridColor}
-            runtime={simulator.active}
-            locale={editingLocale}
-            projectLanguages={languages}
-            localeSwitchPending={switchDisabled}
-            onLocaleChange={changeLocale}
-            palettePointerDrop={palettePointerDrop}
-            zoomTarget={zoomTarget}
-            fitRequest={fitRequest}
-            commands={commands}
-            tags={tagsQuery.data}
-            onBulkBinding={openBulkBinding}
-            onRepeatForTags={symbols.openTagArray}
-            onSaveComponent={projectId ? openSaveSymbol : undefined}
-            onShowShortcuts={openShortcuts}
-            onSymbolInsert={symbols.insertSymbol}
-          />
-
-          {!rightSidebarOpen && !phoneLayout && (
-            <SimpleTooltip content={`${t('designerHeader.toggleRightOpen')} (${formatShortcut(['mod', '\\'])})`}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => setRightSidebarOpen(true)}
-                aria-label={t('designerHeader.toggleRightOpen')}
-                className={EDGE_TOGGLE_CLASS_NAME}
-              >
-                <PanelRightOpen size={16} />
-              </Button>
-            </SimpleTooltip>
-          )}
+          {/* Zalo-style: the side panels run the full height; the header only tops the canvas column. */}
+          <div className="relative flex min-w-0 flex-1 flex-col">
+            <DesignerHeader
+              onlineUsers={activeOnlineUsers}
+              projectName={project?.name ?? projectName}
+              projectId={project?.id}
+              publishedAt={project?.publishedAt}
+              runtimePort={project?.runtimePort}
+              projectStatus={project?.status}
+              projectStatusPending={statusPending}
+              canControlProject={project?.accessPermission === 'ADMIN'}
+              onToggleProject={() => void toggleStatus(simulator.disable)}
+              canPublish={project?.accessPermission === 'ADMIN'}
+              publishPending={publishPending}
+              publishDisabled={hasUnsavedChanges}
+              onPublish={publish}
+              onShowReleases={() => setReleasesOpen(true)}
+              screenName={screen?.name}
+              screenId={screenId}
+              saveState={project?.accessPermission === 'VIEW' ? 'readOnly' : saveConflict ? 'conflict' : saveState}
+              simulatorEnabled={simulator.active}
+              onToggleSimulator={simulator.toggle}
+              onBeforePreview={flush}
+              hideBrand={Boolean(projectId) && !phoneLayout}
+              rightSidebarOpen={rightSidebarOpen}
+              onToggleRightSidebar={phoneLayout ? undefined : () => setRightSidebarOpen((open) => !open)}
+            />
+            <div className="relative flex min-h-0 flex-1">
+              <DesignerCanvas
+                showGrid={showGrid}
+                gridColor={gridColor}
+                runtime={simulator.active}
+                locale={editingLocale}
+                projectLanguages={languages}
+                localeSwitchPending={switchDisabled}
+                onLocaleChange={changeLocale}
+                palettePointerDrop={palettePointerDrop}
+                zoomTarget={zoomTarget}
+                commands={commands}
+                tags={tagsQuery.data}
+                onBulkBinding={openBulkBinding}
+                onRepeatForTags={symbols.openTagArray}
+                onSaveComponent={projectId ? openSaveSymbol : undefined}
+                onShowShortcuts={openShortcuts}
+                onSymbolInsert={symbols.insertSymbol}
+              />
+            </div>
+          </div>
 
           {rightSidebarOpen && !phoneLayout && (
             <SidebarResizer
@@ -410,7 +385,6 @@ export const DesignerWorkspace = memo(function DesignerWorkspace({ screenId }: {
             <DesignerRightSidebar
               tab={sidebars.rightSidebarTab}
               onTabChange={sidebars.setRightSidebarTab}
-              onClose={() => setRightSidebarOpen(false)}
               onZoomToWidget={handleZoomToWidget}
               renderInspector={(tab) => (
                 <DesignerInspector

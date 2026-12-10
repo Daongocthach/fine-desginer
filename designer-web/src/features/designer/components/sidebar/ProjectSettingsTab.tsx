@@ -20,7 +20,6 @@ import { getErrorMessage } from '@/services/api'
 import { ProjectResolutionTable } from './ProjectResolutionTable'
 import { ProjectRuntimeFaviconSection } from './ProjectRuntimeFaviconSection'
 import { ProjectScreenAppearanceSection } from './ProjectScreenAppearanceSection'
-import { ProjectWidgetStylesSection } from './ProjectWidgetStylesSection'
 import { ProjectWidgetThemeSection } from './ProjectWidgetThemeSection'
 
 export interface ProjectSettingsTabProps {
@@ -150,8 +149,6 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
           <ProjectWidgetThemeSection control={control} />
           <ProjectRuntimeFaviconSection projectId={project.id} control={control} />
         </fieldset>
-        {/* Outside the admin-only fieldset: editors manage widget styles too. */}
-        <ProjectWidgetStylesSection projectId={project.id} disabled={project.accessPermission === 'VIEW'} />
 
         {canSave && (
           <Button type="submit" size="sm" disabled={saveDisabled} className="w-full text-xs">
