@@ -373,6 +373,15 @@ export class OpcUaClientService implements OnModuleDestroy {
     return this.browser.browsePage(config, parentNodeId, arg2);
   }
 
+  searchNodes(
+    config: OpcUaConnectionConfig,
+    parentNodeId: string,
+    query: string,
+    arg3?: Parameters<OpcUaBrowser['searchNodes']>[3],
+  ) {
+    return this.browser.searchNodes(config, parentNodeId, query, arg3);
+  }
+
   /** Closes every pooled session (e.g. on shutdown). */
   async onModuleDestroy(): Promise<void> {
     clearInterval(this.idleTimer);

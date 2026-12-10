@@ -1,6 +1,7 @@
 import { ModbusWriteDto } from './dto/modbus-write.dto';
 import { HttpApiPreviewDto } from './dto/http-api-preview.dto';
 import { CallHttpApiDto } from './dto/call-http-api.dto';
+import { FetchHttpApiDto } from './dto/fetch-http-api.dto';
 import { SendHttpApiDto } from './dto/send-http-api.dto';
 import { HttpApiClient } from './http-api/http-api.client';
 import { callSavedHttpApi } from './http-api/http-api-call';
@@ -79,6 +80,19 @@ export class DatasourcesController {
     return callSavedHttpApi(() =>
       this.auth.callFunction(projectId, dto.name, dto.vars ?? {}, 'designer'),
     );
+  }
+
+  @Post('http-api/fetch')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Proxy an ad-hoc HTTP request from a script' })
+  @ProjectAccess(ProjectPermission.VIEW, 'project')
+  fetch(
+    @Param('projectId', ParseUUIDPipe) _projectId: string,
+    @Body() dto: FetchHttpApiDto,
+  ) {
+    return this.http.sendDirect(dto);
   }
 
   @Post('http-api/send')
@@ -213,6 +227,7 @@ export class DatasourcesController {
       offset: query.cursor,
       limit: query.limit,
       fresherThan: query.fresherThan,
+      search: query.search,
     });
   }
 

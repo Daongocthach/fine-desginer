@@ -108,4 +108,29 @@ describe('OpcUaClientService.browsePage (real OPC UA server)', () => {
       'Invalid OPC UA NodeId',
     );
   });
+
+  it('searches across nested folders reusing the browse cache and enforces limits', async () => {
+    const exact = await client.searchNodes(config, 'ns=0;i=85', 'tag4999');
+    expect(exact.nodes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          nodeId: 'ns=1;s=Flat.4999',
+          displayName: 'Tag4999',
+          dataType: 'DOUBLE',
+          readable: true,
+          path: ['Flat', 'Tag4999'],
+        }),
+      ]),
+    );
+
+    const limited = await client.searchNodes(config, folder, 'Tag', {
+      limit: 5,
+    });
+    expect(limited.nodes).toHaveLength(5);
+    expect(limited.truncated).toBe(true);
+
+    await expect(
+      client.searchNodes(config, 'not a node id', 'Tag'),
+    ).rejects.toThrow('Invalid OPC UA NodeId');
+  });
 });

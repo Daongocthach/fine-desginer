@@ -31,10 +31,19 @@ export const BROWSE_PAGE_MAX = 1_000;
 const BROWSE_CACHE_TTL_MS = 60_000;
 
 /** Child lists kept at once (least recently used dropped first). */
-const BROWSE_CACHE_MAX_FOLDERS = 50;
+const BROWSE_CACHE_MAX_FOLDERS = 500;
 
 /** Children listed per parent node, at most. */
 const BROWSE_MAX_CHILDREN = 200_000;
+
+/** OPC UA standard Server diagnostics folder (deferred during full-tree search). */
+const SERVER_DIAGNOSTICS_NODE_ID = 'ns=0;i=2253';
+
+/** Safety bounds for recursive tree search so huge servers never hang. */
+const SEARCH_MAX_DEPTH = 10;
+const SEARCH_MAX_FOLDERS = 250;
+const SEARCH_MAX_SCANNED = 50_000;
+const SEARCH_TIME_BUDGET_MS = 5_000;
 
 export class OpcUaBrowser {
   constructor(
@@ -166,6 +175,123 @@ export class OpcUaBrowser {
         truncated: children.truncated,
         loadedAt: children.loadedAt,
       };
+    });
+  }
+
+  /**
+   * Searches descendants of `parentNodeId` (BFS) for nodes whose displayName,
+   * browseName, or nodeId contains `query` (case-insensitive). Reuses
+   * `browseCache` for visited folders and reads Variable attributes only for
+   * matched nodes, bounded by depth, folder count, scanned count, and time.
+   */
+  async searchNodes(
+    config: OpcUaConnectionConfig,
+    parentNodeId: string,
+    query: string,
+    {
+      limit = BROWSE_PAGE_DEFAULT,
+      fresherThan = 0,
+      maxFolders = SEARCH_MAX_FOLDERS,
+      maxScanned = SEARCH_MAX_SCANNED,
+      timeBudgetMs = SEARCH_TIME_BUDGET_MS,
+    } = {},
+  ): Promise<OpcUaBrowseResult> {
+    try {
+      resolveNodeId(parentNodeId);
+    } catch {
+      throw new BadRequestException(`Invalid OPC UA NodeId: ${parentNodeId}`);
+    }
+    const needle = query.trim().toLowerCase();
+    const maxResults = Math.min(BROWSE_PAGE_MAX, Math.max(1, limit));
+    if (!needle) return { truncated: false, nodes: [] };
+
+    return this.withSession(config, async (session) => {
+      const matched: Array<{ reference: ReferenceDescription; path: string[] }> =
+        [];
+      const seenNodes = new Set<string>();
+      const seenParents = new Set<string>([parentNodeId]);
+      const queue: Array<{ nodeId: string; path: string[]; depth: number }> = [
+        { nodeId: parentNodeId, path: [], depth: 0 },
+      ];
+      const deferred: Array<{ nodeId: string; path: string[]; depth: number }> =
+        [];
+      const deadline = Date.now() + timeBudgetMs;
+      const prefix = poolKey(config);
+      let foldersVisited = 0;
+      let scanned = 0;
+      let truncated = false;
+
+      while (
+        (queue.length > 0 || deferred.length > 0) &&
+        matched.length < maxResults
+      ) {
+        if (
+          foldersVisited >= maxFolders ||
+          scanned >= maxScanned ||
+          Date.now() >= deadline
+        ) {
+          truncated = true;
+          break;
+        }
+        const current = queue.length > 0 ? queue.shift()! : deferred.shift()!;
+        foldersVisited += 1;
+
+        const children = await this.cachedChildren(
+          session,
+          `${prefix}|${current.nodeId}`,
+          current.nodeId,
+          fresherThan,
+        );
+        if (children.truncated) truncated = true;
+
+        for (const reference of children.references) {
+          if (scanned >= maxScanned) {
+            truncated = true;
+            break;
+          }
+          const nodeId = reference.nodeId.toString();
+          if (seenNodes.has(nodeId)) continue;
+          seenNodes.add(nodeId);
+          scanned += 1;
+
+          const label = this.referenceLabel(reference);
+          const browseName = reference.browseName.toString();
+          const path = [...current.path, label];
+          if (
+            label.toLowerCase().includes(needle) ||
+            browseName.toLowerCase().includes(needle) ||
+            nodeId.toLowerCase().includes(needle)
+          ) {
+            if (matched.length < maxResults) {
+              matched.push({ reference, path });
+            } else {
+              truncated = true;
+              break;
+            }
+          }
+
+          const browseable =
+            reference.nodeClass === NodeClass.Object ||
+            reference.nodeClass === NodeClass.View;
+          if (browseable && !seenParents.has(nodeId)) {
+            if (current.depth + 1 < SEARCH_MAX_DEPTH) {
+              seenParents.add(nodeId);
+              const next = { nodeId, path, depth: current.depth + 1 };
+              if (nodeId === SERVER_DIAGNOSTICS_NODE_ID) {
+                deferred.push(next);
+              } else {
+                queue.push(next);
+              }
+            } else {
+              truncated = true;
+            }
+          }
+        }
+      }
+
+      if (queue.length > 0 || deferred.length > 0) truncated = true;
+
+      return { truncated, nodes: await this.describeNodes(session, matched) };
     });
   }
 

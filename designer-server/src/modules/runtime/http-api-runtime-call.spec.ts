@@ -3,6 +3,7 @@ import { NotFoundException } from '@nestjs/common';
 import { RuntimePublicationService } from './runtime-publication.service';
 import { RuntimeHttpApiController } from '../datasources/runtime-http-api.controller';
 import type { HttpApiAuthService } from '../datasources/http-api/http-api-auth.service';
+import type { HttpApiClient } from '../datasources/http-api/http-api.client';
 
 jest.mock('../datasources/opc-ua-client.service', () => ({
   OpcUaClientService: class {},
@@ -12,6 +13,7 @@ describe('POST HTTP API call (runtime)', () => {
   const projectId = '10000000-0000-4000-8000-000000000001';
   let access: { assertPublished: jest.Mock };
   let auth: { callFunction: jest.Mock };
+  let http: { sendDirect: jest.Mock };
   let controller: RuntimeHttpApiController;
 
   const answer = (status: number, body: string, extra = {}) => ({
@@ -36,9 +38,11 @@ describe('POST HTTP API call (runtime)', () => {
   beforeEach(() => {
     access = { assertPublished: jest.fn().mockResolvedValue(undefined) };
     auth = { callFunction: jest.fn() };
+    http = { sendDirect: jest.fn() };
     controller = new RuntimeHttpApiController(
       access as unknown as RuntimePublicationService,
       auth as unknown as HttpApiAuthService,
+      http as unknown as HttpApiClient,
     );
   });
 
@@ -150,5 +154,20 @@ describe('POST HTTP API call (runtime)', () => {
       status: 200,
       savedVariables: [{ variable: 'api_token', ok: true }],
     });
+  });
+
+  it('proxies ad-hoc fetchHttpApi for a published project', async () => {
+    const res = answer(200, '{"hello":"world"}');
+    http.sendDirect.mockResolvedValue(res);
+    const result = await controller.fetchHttpApi(projectId, {
+      url: 'https://example.com/api',
+      method: 'GET',
+    });
+    expect(access.assertPublished).toHaveBeenCalledWith(projectId);
+    expect(http.sendDirect).toHaveBeenCalledWith({
+      url: 'https://example.com/api',
+      method: 'GET',
+    });
+    expect(result).toEqual(res);
   });
 });

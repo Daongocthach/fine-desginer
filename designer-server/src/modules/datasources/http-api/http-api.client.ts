@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { applyHttpApiVars, type HttpApiVars } from './http-api-vars';
-import { httpApiConfig } from './http-api.config';
+import { httpApiConfig, type HttpApiConfig } from './http-api.config';
 import { httpJsonToTable, type CellTable } from './http-json-to-table';
 import { readHttpApiBody, requestHttpApi } from './http-api-transport';
 import { withExtraHeaders } from './http-api-bearer';
+import { withJsonContentType } from './http-api-body';
 
 export { withJsonContentType } from './http-api-body';
 
@@ -61,11 +62,33 @@ export class HttpApiClient {
     headers: Record<string, string> = {},
   ): Promise<HttpApiSendResult> {
     const started = Date.now();
-    const elapsed = () => Date.now() - started;
     const config = withExtraHeaders(
       httpApiConfig(applyHttpApiVars(httpApiConfig(raw), vars)),
       headers,
     );
+    return this.executeSend(config, started);
+  }
+
+  /**
+   * Sends an ad-hoc request from a script (`ctx.fetch` / `fine.fetch`) without
+   * `{{var}}` substitution or saved datasource lookup.
+   */
+  async sendDirect(raw: {
+    url: string;
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string | null;
+  }): Promise<HttpApiSendResult> {
+    const started = Date.now();
+    const config = directFetchConfig(raw);
+    return this.executeSend(config, started);
+  }
+
+  private async executeSend(
+    config: HttpApiConfig,
+    started: number,
+  ): Promise<HttpApiSendResult> {
+    const elapsed = () => Date.now() - started;
     const sent = await requestHttpApi(config);
     if (!sent.success)
       return { success: false, message: sent.message, durationMs: elapsed() };
@@ -121,4 +144,29 @@ export class HttpApiClient {
       };
     }
   }
+}
+
+const DIRECT_FETCH_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']);
+
+/** Validates ad-hoc fetch options via `httpApiConfig`, also allowing PATCH/HEAD. */
+function directFetchConfig(raw: {
+  url: string;
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string | null;
+}): HttpApiConfig {
+  const method = (raw.method ?? 'GET').trim().toUpperCase();
+  if (!DIRECT_FETCH_METHODS.has(method))
+    throw new BadRequestException('Invalid method');
+  const base = httpApiConfig({
+    url: raw.url,
+    method: method === 'PATCH' || method === 'HEAD' ? 'POST' : method,
+    headers: raw.headers,
+    bodyType: 'raw',
+    body: method === 'HEAD' ? null : (raw.body ?? null),
+  });
+  return withJsonContentType({
+    ...base,
+    method: method as HttpApiConfig['method'],
+  });
 }

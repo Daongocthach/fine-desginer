@@ -305,7 +305,12 @@ export class DatasourcesService {
     id: string,
     parentNodeId?: string,
     recursive = false,
-    page: { offset?: number; limit?: number; fresherThan?: number } = {},
+    page: {
+      offset?: number;
+      limit?: number;
+      fresherThan?: number;
+      search?: string;
+    } = {},
   ) {
     const datasource = await this.findOwned(projectId, id, {
       id: true,
@@ -320,6 +325,26 @@ export class DatasourcesService {
 
     const config = this.opcUaClient.parseConfig(datasource.config);
     const nodeId = parentNodeId ?? 'ns=0;i=85';
+    const search = page.search?.trim();
+    if (search) {
+      const result = await this.opcUaClient.searchNodes(
+        config,
+        nodeId,
+        search,
+        { limit: page.limit, fresherThan: page.fresherThan },
+      );
+      return {
+        datasourceId: datasource.id,
+        nodeId,
+        parentNodeId: nodeId,
+        recursive: true,
+        truncated: result.truncated,
+        nodes: result.nodes,
+        total: result.nodes.length,
+        offset: 0,
+        nextCursor: null,
+      };
+    }
     if (recursive) {
       const result = await this.opcUaClient.browse(config, nodeId, true);
       return {

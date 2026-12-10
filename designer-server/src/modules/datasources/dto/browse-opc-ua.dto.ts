@@ -70,4 +70,15 @@ export class BrowseOpcUaDto {
   @IsInt()
   @Min(0)
   fresherThan?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Case-insensitive substring search across displayName, browseName, and nodeId under `nodeId` (reuses browse cache).',
+    example: 'Temperature',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  search?: string;
 }

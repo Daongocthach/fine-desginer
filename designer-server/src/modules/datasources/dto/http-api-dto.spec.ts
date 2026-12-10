@@ -1,5 +1,6 @@
 import { ValidationPipe } from '@nestjs/common';
 import { CallHttpApiDto } from './call-http-api.dto';
+import { FetchHttpApiDto } from './fetch-http-api.dto';
 import { SendHttpApiDto } from './send-http-api.dto';
 
 const pipe = new ValidationPipe({
@@ -98,6 +99,26 @@ describe('HTTP API send body DTO', () => {
           enabled: true,
         })),
       }),
+    ).rejects.toThrow();
+  });
+});
+
+describe('FetchHttpApiDto', () => {
+  it('normalizes method case and accepts PATCH/HEAD', async () => {
+    await expect(
+      check(FetchHttpApiDto, { url: 'https://x/a', method: 'patch' }),
+    ).resolves.toMatchObject({ url: 'https://x/a', method: 'PATCH' });
+    await expect(
+      check(FetchHttpApiDto, { url: 'https://x/a', method: 'head' }),
+    ).resolves.toMatchObject({ url: 'https://x/a', method: 'HEAD' });
+  });
+
+  it('rejects invalid methods and unknown fields', async () => {
+    await expect(
+      check(FetchHttpApiDto, { url: 'https://x/a', method: 'TRACE' }),
+    ).rejects.toThrow();
+    await expect(
+      check(FetchHttpApiDto, { url: 'https://x/a', extra: 1 }),
     ).rejects.toThrow();
   });
 });
