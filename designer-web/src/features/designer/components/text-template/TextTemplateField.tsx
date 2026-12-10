@@ -1,6 +1,6 @@
 import { SymbolPicker } from '@/common/components/ui/symbol-picker'
 import { MoreHorizontal, TriangleAlert } from 'lucide-react'
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/utils/cn'
 import { Button } from '@/common/components/ui/button'
@@ -46,14 +46,21 @@ export function TextTemplateField({ widget, projectId }: TextTemplateFieldProps)
   if (template?.variables.length === 1 && parseValueMapSource(template.source))
     return <ValueTableMode widget={widget} projectId={projectId} template={template} />
   return (
-    <>
-      {template?.variables.length === 1 && <ValueTableSwitch widget={widget} template={template} />}
-      <TemplateContent widget={widget} projectId={projectId} />
-    </>
+    <TemplateContent
+      widget={widget}
+      projectId={projectId}
+      headerAction={
+        template?.variables.length === 1 ? <ValueTableSwitch widget={widget} template={template} /> : undefined
+      }
+    />
   )
 }
 
-function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
+function TemplateContent({
+  widget,
+  projectId,
+  headerAction,
+}: TextTemplateFieldProps & { headerAction?: ReactNode }) {
   const { t } = useTranslation()
   const actions = useDesignerActions()
   const documentLocked = useDesignerStore((state) => state.documentLocked)
@@ -259,6 +266,7 @@ function TemplateContent({ widget, projectId }: TextTemplateFieldProps) {
           {t('designer.textTemplate.content')}
         </span>
         <div ref={buttonsRef} className="ml-auto flex items-center gap-0.5">
+          {headerAction}
           <SymbolPicker
             inline
             disabled={documentLocked}

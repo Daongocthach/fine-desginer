@@ -229,6 +229,7 @@ const SAMPLES: Record<string, [unknown, unknown]> = {
   fillLevel: [20, 80],
   fillLevelColor: ['#ff0000', '#00ff00'],
   blink: [0, 1],
+  spin: [0, 1],
   moveX: [0, 40],
   moveY: [0, 40],
   rotate: [0, 90],

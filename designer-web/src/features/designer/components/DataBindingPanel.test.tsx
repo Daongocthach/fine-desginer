@@ -43,60 +43,65 @@ const widget = {
   })),
 } as unknown as DesignerWidget
 
-describe('DataBindingPanel with 1000 bindings', () => {
-  it('mounts one page of rows and no tag options while closed', () => {
+describe('DataBindingPanel', () => {
+  it('lists the widget properties as slots and mounts only a page of extra bindings', () => {
     renderWithProviders(<DataBindingPanel projectId="p" widget={widget} tags={tags} onChange={() => {}} />)
-    expect(screen.getAllByRole('button', { name: /Xóa liên kết/ })).toHaveLength(10)
+    // The last binding of `value` drives it; the 999 others are listed as unused, one page at a time.
+    expect(screen.getAllByRole('button', { name: 'Đổi biến của Giá trị' })[0]).toHaveTextContent('Tag_999')
+    expect(screen.getAllByText(/Không dùng/)).toHaveLength(10)
+    expect(screen.getByRole('button', { name: 'Xem thêm (989)' })).toBeInTheDocument()
     expect(screen.queryAllByRole('option')).toHaveLength(0)
-    expect(screen.queryAllByRole('menuitem')).toHaveLength(0)
   })
 
-  it('adds a binding from the header button even when bindings exist', () => {
-    renderWithProviders(<DataBindingPanel projectId="p" widget={widget} tags={tags} onChange={() => {}} />)
-    expect(screen.getByRole('button', { name: 'Thêm liên kết biến' })).toBeEnabled()
-  })
-
-  it('pages and filters bindings', () => {
-    renderWithProviders(<DataBindingPanel projectId="p" widget={widget} tags={tags} onChange={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Tiếp' }))
-    expect(screen.getByRole('button', { name: 'Xóa liên kết 11' })).toBeInTheDocument()
-
-    fireEvent.change(screen.getByRole('textbox', { name: /Lọc liên kết/ }), { target: { value: 'Tag_999' } })
-    expect(screen.getAllByRole('button', { name: /Xóa liên kết/ })).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Xóa liên kết 1000' })).toBeInTheDocument()
-  })
-
-  it('removes the right binding from a later page', () => {
+  it('removes the right unused binding', () => {
     const onChange = vi.fn()
     renderWithProviders(<DataBindingPanel projectId="p" widget={widget} tags={tags} onChange={onChange} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Tiếp' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa liên kết 11' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Bỏ gắn biến của Giá trị' })[1])
     const next = onChange.mock.calls[0][0] as { id: string }[]
     expect(next).toHaveLength(999)
-    expect(next.some((binding) => binding.id === 'b10')).toBe(false)
+    expect(next.some((binding) => binding.id === 'b0')).toBe(false)
   })
 
-  it('disables WRITE and TWO_WAY for non-writable property/widget and enables for SWITCH with READ_WRITE tag', async () => {
+  it('shows empty slots for unbound properties and motion effects as cards', () => {
+    const plain = { ...widget, type: 'TEXT', bindings: [] } as unknown as DesignerWidget
+    const { unmount } = renderWithProviders(
+      <DataBindingPanel projectId="p" widget={plain} tags={tags} onChange={() => {}} />,
+    )
+    expect(screen.getByRole('button', { name: 'Chọn biến cho Hiển thị' })).toBeInTheDocument()
+    // Effects are no longer one tag slot per property.
+    expect(screen.queryByRole('button', { name: 'Chọn biến cho Nhấp nháy' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Thêm hiệu ứng' })).toBeInTheDocument()
+    unmount()
+
+    const rotating = {
+      ...widget,
+      type: 'TEXT',
+      bindings: [{ id: 'r', widgetId: 'w', tagId: 't1', property: 'rotate', bindingType: 'READ' }],
+    } as unknown as DesignerWidget
+    const onChange = vi.fn()
+    renderWithProviders(<DataBindingPanel projectId="p" widget={rotating} tags={tags} onChange={onChange} />)
+    const card = screen.getByRole('group', { name: 'Xoay theo giá trị' })
+    expect(card).toHaveTextContent('Tag_1')
+    // A binding saved without settings uses the tag value as is.
+    expect(card).toHaveTextContent('Tag = 45 thì xoay 45°.')
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá hiệu ứng Xoay theo giá trị' }))
+    expect(onChange).toHaveBeenCalledWith([])
+  })
+
+  it('offers write-back only for writable controls', () => {
     const textWidget = {
       id: 'w1',
       type: 'TEXT',
-      bindings: [{ id: 'b1', widgetId: 'w1', tagId: 't1', property: 'text', bindingType: 'READ' }],
+      bindings: [{ id: 'b1', widgetId: 'w1', tagId: 't1', property: 'color', bindingType: 'READ' }],
       config: {},
     } as unknown as DesignerWidget
-
     const textTags = [
       { id: 't1', projectId: 'p', name: 'TextTag', dataType: 'STRING', access: 'READ_WRITE' },
     ] as unknown as DesignerTag[]
-
     const { unmount } = renderWithProviders(
       <DataBindingPanel projectId="p" widget={textWidget} tags={textTags} onChange={() => {}} />,
     )
-
-    // The direction is a radio strip on the binding card: writing is disabled for a text.
-    expect(screen.getByRole('radio', { name: '↓ Đọc' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('radio', { name: '↑ Ghi' })).toBeDisabled()
-    expect(screen.getByRole('radio', { name: '⇄ 2 chiều' })).toBeDisabled()
-
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
     unmount()
 
     const switchWidget = {
@@ -105,19 +110,27 @@ describe('DataBindingPanel with 1000 bindings', () => {
       bindings: [{ id: 'b2', widgetId: 'w2', tagId: 't2', property: 'value', bindingType: 'READ' }],
       config: {},
     } as unknown as DesignerWidget
-
     const switchTags = [
       { id: 't2', projectId: 'p', name: 'SwitchTag', dataType: 'BOOL', access: 'READ_WRITE' },
     ] as unknown as DesignerTag[]
-
     const onSwitchChange = vi.fn()
     renderWithProviders(
       <DataBindingPanel projectId="p" widget={switchWidget} tags={switchTags} onChange={onSwitchChange} />,
     )
-
-    expect(screen.getByRole('radio', { name: '↑ Ghi' })).toBeEnabled()
-    expect(screen.getByRole('radio', { name: '⇄ 2 chiều' })).toBeEnabled()
-    fireEvent.click(screen.getByRole('radio', { name: '⇄ 2 chiều' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Cho Giá trị ghi về biến' }))
     expect(onSwitchChange).toHaveBeenCalledWith([expect.objectContaining({ bindingType: 'TWO_WAY' })])
+  })
+
+  it('summarises how the value is shown', () => {
+    const numeric = {
+      id: 'w3',
+      type: 'NUMERIC_VALUE',
+      bindings: [
+        { id: 'b3', widgetId: 'w3', tagId: 't1', property: 'value', transform: { decimals: 1, format: '{value} °C' } },
+      ],
+      config: {},
+    } as unknown as DesignerWidget
+    renderWithProviders(<DataBindingPanel projectId="p" widget={numeric} tags={tags} onChange={() => {}} />)
+    expect(screen.getByText('1 số lẻ · … °C')).toBeInTheDocument()
   })
 })

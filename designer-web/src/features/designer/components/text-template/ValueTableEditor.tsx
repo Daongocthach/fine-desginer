@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
@@ -10,11 +10,14 @@ import { useDesignerActions, useDesignerStore } from '../../stores/designer.stor
 interface ValueTableProps {
   widget: DesignerWidget
   template: TextTemplateConfig
-  tagName: string
+  /** The table's tag is not in the project (deleted or not linked yet). */
+  tagMissing?: boolean
+  /** Action shown at the right of the title, e.g. back to free text. */
+  action?: ReactNode
 }
 
 /** Value table of a TEXT widget: one line per tag value, shown text and a fallback. Users never write the syntax. */
-export function ValueTableEditor({ widget, template, tagName }: ValueTableProps) {
+export function ValueTableEditor({ widget, template, tagMissing = false, action }: ValueTableProps) {
   const { t } = useTranslation()
   const actions = useDesignerActions()
   const documentLocked = useDesignerStore((state) => state.documentLocked)
@@ -36,57 +39,82 @@ export function ValueTableEditor({ widget, template, tagName }: ValueTableProps)
     save(nextRows, fallback)
   }
 
+  const changeRow = (index: number, patch: Partial<ValueMapRow>) =>
+    update(rows.map((item, i) => (i === index ? { ...item, ...patch } : item)))
+
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <p className="text-xs font-medium text-foreground">{t('designer.textTemplate.valueTable.title')}</p>
-      <p className="text-2xs text-muted-foreground">{t('designer.textTemplate.valueTable.hint')}</p>
-      <p className="truncate text-2xs text-muted-foreground">{tagName}</p>
-      <div className="flex flex-col gap-1.5">
-        {rows.map((row, index) => (
-          <div key={index} className="flex items-center gap-1.5">
-            <Input
-              aria-label={t('designer.textTemplate.valueTable.value')}
-              placeholder={t('designer.textTemplate.valueTable.value')}
-              value={row.value}
-              disabled={documentLocked}
-              className="h-7 w-20 text-xs"
-              onChange={(event) => update(rows.map((item, i) => (i === index ? { ...item, value: event.target.value } : item)))}
-            />
-            <Input
-              aria-label={t('designer.textTemplate.valueTable.text')}
-              placeholder={t('designer.textTemplate.valueTable.text')}
-              value={row.text}
-              disabled={documentLocked}
-              className="h-7 min-w-0 flex-1 text-xs"
-              onChange={(event) => update(rows.map((item, i) => (i === index ? { ...item, text: event.target.value } : item)))}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="shrink-0"
-              aria-label={t('designer.textTemplate.valueTable.removeRow')}
-              disabled={documentLocked}
-              onClick={() => update(rows.filter((_, i) => i !== index))}
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
-          </div>
-        ))}
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex h-6 items-center justify-between gap-2">
+        <span className="text-2xs text-muted-foreground select-none">{t('designer.textTemplate.valueTable.title')}</span>
+        {action}
       </div>
-      <Button type="button" variant="outline" size="sm" className="h-7 self-start text-xs" disabled={documentLocked}
-        onClick={() => update([...rows, { value: '', text: '' }])}>
-        <Plus className="size-3.5" />
+      {tagMissing && <p className="text-2xs text-warning">{t('designer.textTemplate.valueTable.noTag')}</p>}
+
+      {rows.length === 0 ? (
+        <p className="text-2xs text-muted-foreground">{t('designer.textTemplate.valueTable.hint')}</p>
+      ) : (
+        <>
+          <div className="flex items-center gap-1.5 px-0.5 text-3xs text-muted-foreground">
+            <span className="w-20 shrink-0">{t('designer.textTemplate.valueTable.value')}</span>
+            <span className="flex-1">{t('designer.textTemplate.valueTable.text')}</span>
+            <span className="w-7 shrink-0" aria-hidden="true" />
+          </div>
+          {rows.map((row, index) => (
+            <div key={index} className="group/row flex items-center gap-1.5">
+              <Input
+                aria-label={t('designer.textTemplate.valueTable.value')}
+                value={row.value}
+                disabled={documentLocked}
+                className="h-7 w-20 shrink-0 text-xs"
+                onChange={(event) => changeRow(index, { value: event.target.value })}
+              />
+              <Input
+                aria-label={t('designer.textTemplate.valueTable.text')}
+                value={row.text}
+                disabled={documentLocked}
+                className="h-7 min-w-0 flex-1 text-xs"
+                onChange={(event) => changeRow(index, { text: event.target.value })}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="shrink-0 text-muted-foreground opacity-50 hover:text-destructive group-hover/row:opacity-100"
+                aria-label={t('designer.textTemplate.valueTable.removeRow')}
+                disabled={documentLocked}
+                onClick={() => update(rows.filter((_, i) => i !== index))}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </div>
+          ))}
+        </>
+      )}
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className="h-6 self-start gap-1 px-1.5 text-2xs font-normal text-primary hover:bg-primary/5 hover:text-primary"
+        disabled={documentLocked}
+        onClick={() => update([...rows, { value: '', text: '' }])}
+      >
+        <Plus className="size-3" />
         {t('designer.textTemplate.valueTable.addRow')}
       </Button>
-      <div className="flex items-center gap-2">
-        <span className="text-2xs text-muted-foreground">{t('designer.textTemplate.valueTable.fallback')}</span>
+
+      <div className="flex items-center gap-1.5 border-t border-border/50 pt-1.5">
+        <span className="w-20 shrink-0 px-0.5 text-2xs text-muted-foreground">
+          {t('designer.textTemplate.valueTable.fallback')}
+        </span>
         <Input
+          aria-label={t('designer.textTemplate.valueTable.fallback')}
           value={fallback}
           disabled={documentLocked}
-          className="h-7 w-24 text-xs"
+          className="h-7 min-w-0 flex-1 text-xs"
           onChange={(event) => save(rows, event.target.value)}
         />
+        <span className="w-7 shrink-0" aria-hidden="true" />
       </div>
     </div>
   )

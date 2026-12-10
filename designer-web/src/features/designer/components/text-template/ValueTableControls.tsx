@@ -11,29 +11,33 @@ import { ValueTableEditor } from './ValueTableEditor'
 export function ValueTableMode({ widget, projectId, template }: { widget: DesignerWidget; projectId?: string; template: TextTemplateConfig }) {
   const { t } = useTranslation()
   const actions = useDesignerActions()
-  const { tags } = useTemplateTags(projectId)
+  const { tags, loading } = useTemplateTags(projectId)
   const parsed = parseValueMapSource(template.source)!
   const tagId = template.variables.find((variable) => variable.alias === parsed.alias)?.tagId
-  const tagName = tags.find((tag) => tag.id === tagId)?.name ?? t('designer.textTemplate.valueTable.noTag')
+  const tagMissing = !loading && !tags.some((tag) => tag.id === tagId)
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <ValueTableEditor widget={widget} template={template} tagName={tagName} />
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        className="self-start"
-        onClick={() =>
-          actions.updateWidgetConfig(
-            widget.id!,
-            { textTemplate: { ...template, source: buildFallbackSource(parsed.alias, parsed.fallback) } },
-            { historyGroup: `config:${widget.id}:valueTable` },
-          )
-        }
-      >
-        {t('designer.textTemplate.valueTable.toText')}
-      </Button>
-    </div>
+    <ValueTableEditor
+      widget={widget}
+      template={template}
+      tagMissing={tagMissing}
+      action={
+        <Button
+          type="button"
+          variant="link"
+          size="xs"
+          className="h-6 px-0 text-2xs"
+          onClick={() =>
+            actions.updateWidgetConfig(
+              widget.id!,
+              { textTemplate: { ...template, source: buildFallbackSource(parsed.alias, parsed.fallback) } },
+              { historyGroup: `config:${widget.id}:valueTable` },
+            )
+          }
+        >
+          {t('designer.textTemplate.valueTable.toText')}
+        </Button>
+      }
+    />
   )
 }
 
@@ -45,9 +49,9 @@ export function ValueTableSwitch({ widget, template }: { widget: DesignerWidget;
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="link"
       size="xs"
-      className="self-start"
+      className="mr-1 h-6 px-0 text-2xs"
       onClick={() =>
         actions.updateWidgetConfig(
           widget.id!,

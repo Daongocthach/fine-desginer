@@ -59,6 +59,7 @@ const NUMERIC_PROPERTIES = new Set([
 const BOOLEAN_PROPERTIES = new Set([
   'visible',
   'blink',
+  'spin',
   'disabled',
   'flowing',
   'flowReverse',

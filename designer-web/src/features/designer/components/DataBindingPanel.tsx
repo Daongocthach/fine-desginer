@@ -1,22 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, Link2, Search } from 'lucide-react'
+import { Link2 } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
+import { Button } from '@/common/components/ui/button'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
-import { Input } from '@/common/components/ui/input'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import { useProjectTags } from '@/features/tags/hooks'
-import { BindingCard } from './BindingCard'
+import { BindingPropertyRow } from './BindingPropertyRow'
 import { BindingTransformEditor } from './BindingTransformEditor'
-import { TagManagerDialog } from './TagManagerDialog'
-import { TagPicker } from './TagPicker'
-import { bindablePropertiesOf, bindingPropertyLabel, defaultBindingPropertyOf } from '../utils/binding.utils'
+import { MotionEffectsPanel } from './motion-effects/MotionEffectsPanel'
+import { MOTION_EFFECT_KINDS } from '../utils/motion-effects.utils'
+import { colorBindingTransform } from '../utils/color-rules.utils'
+import { isColorBindingProperty } from '../utils/color-binding.utils'
+import { bindablePropertiesOf, defaultBindingPropertyOf, DYNAMIC_PROPERTIES } from '../utils/binding.utils'
 import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.utils'
 import { getTextTemplate } from '@/features/widgets/utils/text-template'
-import type { DesignerTag, DesignerWidget, WidgetBinding } from '@/features/widgets/types'
-import { InspectorIconButton, InspectorAddButton } from './inspector/InspectorButtons'
+import type { DesignerTag, DesignerWidget, WidgetBinding, WidgetConfig } from '@/features/widgets/types'
 
 export interface DataBindingPanelProps {
   projectId?: string
@@ -24,40 +24,39 @@ export interface DataBindingPanelProps {
   /** Pass already-loaded project tags to avoid a duplicate request. */
   tags?: DesignerTag[]
   onChange?: (bindings: WidgetBinding[]) => void
+  /** Widget config changes of the motion effect cards (blink / spin speed). */
+  onConfigChange?: (patch: WidgetConfig) => void
   disabled?: boolean
   className?: string
   /** Show the panel title (off when a surrounding group already shows it). */
   showTitle?: boolean
-  onRegisterAdd?: (addFn: () => void) => void
 }
 
 const emptyTags: DesignerTag[] = []
 const emptyBindings: WidgetBinding[] = []
-/** Binding rows mounted at once; widgets bound to 1000 tags would otherwise mount 3000 controls. */
-const BINDINGS_PAGE_SIZE = 10
-/** The filter box appears once a widget has more bindings than this. */
-const FILTER_THRESHOLD = 4
+const dynamicProperties = new Set<string>(DYNAMIC_PROPERTIES)
+/** Rows of the "other bindings" list mounted at once; more come with "show more". */
+const OTHER_PAGE_SIZE = 10
 
 /**
- * Tag bindings of one widget. Each binding is a small card: which tag, which
- * property of the widget it drives, and the direction (read / write / both).
- * Everything is editable in place; the less frequent options (value
- * transform, simulator force) sit behind a button on the card.
+ * Tag bindings of one widget, one row per property the widget can bind: an
+ * empty slot to click, or the tag that drives it. Each property takes one tag.
+ * Motion effects are cards of their own (MotionEffectsPanel); bindings on properties the widget does
+ * not list (older ones) and superseded duplicates are listed last.
  */
 export function DataBindingPanel({
   projectId,
   widget,
   tags: providedTags,
   onChange,
+  onConfigChange,
   disabled = false,
   className,
   showTitle = true,
-  onRegisterAdd,
 }: DataBindingPanelProps) {
   const { t } = useTranslation()
   const tagsQuery = useProjectTags(projectId, !providedTags)
   const fetchedTags = tagsQuery.data ?? emptyTags
-  const loading = tagsQuery.isLoading
   const error =
     tagsQuery.error instanceof Error
       ? tagsQuery.error.message
@@ -69,19 +68,14 @@ export function DataBindingPanel({
     () => (providedTags ?? fetchedTags).filter((tag) => tagBelongsToProject(tag, projectId)),
     [fetchedTags, projectId, providedTags],
   )
+  const tagById = useMemo(() => new Map(tags.map((tag) => [tag.id, tag])), [tags])
 
   const widgetId = widget?.id
   const bindings = widget?.bindings ?? emptyBindings
-  const [view, setView] = useState<{ widgetId?: string; page: number; filter: string }>({ page: 0, filter: '' })
-  const currentView = view.widgetId === widgetId ? view : { widgetId, page: 0, filter: '' }
-  const filter = currentView.filter
-  const setFilter = (next: string) => setView({ widgetId, page: 0, filter: next })
-  const setPage = (next: number) => setView({ ...currentView, widgetId, page: next })
-
-  const [pickNewOpen, setPickNewOpen] = useState(false)
+  const [otherLimit, setOtherLimit] = useState<{ widgetId?: string; limit: number }>({ limit: OTHER_PAGE_SIZE })
   const [transformIndex, setTransformIndex] = useState<number | null>(null)
 
-  const availableProperties = useMemo(() => {
+  const properties = useMemo(() => {
     if (!widget) return []
     const props = bindablePropertiesOf(widget)
     if (widget.type.toUpperCase() === 'TEXT' || Boolean(getTextTemplate(widget))) {
@@ -90,94 +84,48 @@ export function DataBindingPanel({
     return props
   }, [widget])
 
-  const tagById = useMemo(() => new Map(tags.map((tag) => [tag.id, tag])), [tags])
-
-  const filteredEntries = useMemo(() => {
-    const entries = bindings.map((binding, index) => ({ binding, index }))
-    const needle = filter.trim().toLowerCase()
-    if (!needle) return entries
-    return entries.filter(({ binding }) => {
-      const tag = binding.tagId ? tagById.get(binding.tagId) : undefined
-      return [
-        binding.property,
-        binding.property ? bindingPropertyLabel(t, binding.property) : undefined,
-        binding.bindingType,
-        tag?.name,
-        tag?.dataType,
-        tag?.address,
-      ].some((text) => text?.toLowerCase().includes(needle))
+  const layout = useMemo(() => {
+    // At runtime the last binding of a property wins.
+    const active = new Map<string, number>()
+    bindings.forEach((binding, index) => active.set(binding.property ?? '', index))
+    const listed = new Set(properties)
+    const main = properties.filter((p) => !dynamicProperties.has(p))
+    const effects = properties.filter((p) => dynamicProperties.has(p))
+    const others: Array<{ property: string; index: number; unused: boolean }> = []
+    bindings.forEach((binding, index) => {
+      const property = binding.property ?? ''
+      const unused = active.get(property) !== index
+      if (unused || !listed.has(property)) others.push({ property, index, unused })
     })
-  }, [bindings, filter, t, tagById])
+    return { active, main, effects, others }
+  }, [bindings, properties])
 
-  /** Properties bound by more than one row: only the last one wins at runtime. */
-  const duplicateProperties = useMemo(() => {
-    const seen = new Set<string>()
-    const duplicates = new Set<string>()
-    for (const binding of bindings) {
-      if (!binding.property) continue
-      if (seen.has(binding.property)) duplicates.add(binding.property)
-      seen.add(binding.property)
-    }
-    return duplicates
-  }, [bindings])
-
-  const pageCount = Math.max(1, Math.ceil(filteredEntries.length / BINDINGS_PAGE_SIZE))
-  const safePage = Math.min(currentView.page, pageCount - 1)
-  const pageEntries = filteredEntries.slice(safePage * BINDINGS_PAGE_SIZE, (safePage + 1) * BINDINGS_PAGE_SIZE)
+  const primaryProperty = widget ? defaultBindingPropertyOf(widget) : undefined
+  const effectKinds = MOTION_EFFECT_KINDS.filter((kind) => layout.effects.includes(kind))
+  const limit = otherLimit.widgetId === widgetId ? otherLimit.limit : OTHER_PAGE_SIZE
+  const boundCount = layout.active.size
 
   const updateBindings = (next: WidgetBinding[]) =>
     onChange?.(next.map((binding) => ({ ...binding, widgetId: widgetId ?? binding.widgetId })))
 
   const updateBinding = useStableCallback((index: number, patch: Partial<WidgetBinding>) => {
-    updateBindings(
-      bindings.map((binding, bindingIndex) => (bindingIndex === index ? { ...binding, ...patch } : binding)),
-    )
+    updateBindings(bindings.map((binding, i) => (i === index ? { ...binding, ...patch } : binding)))
   })
 
   const removeBinding = useStableCallback((index: number) => {
-    updateBindings(bindings.filter((_, bindingIndex) => bindingIndex !== index))
+    updateBindings(bindings.filter((_, i) => i !== index))
   })
 
-  const addBindingForTag = useStableCallback((tagId: string) => {
+  const bindTag = useStableCallback((property: string, tagId: string, index?: number) => {
     if (!widget) return
-    // The first property that is not bound yet, so a new row rarely needs editing.
-    const usedProperties = new Set(bindings.map((b) => b.property))
-    const nextProp = availableProperties.find((p) => !usedProperties.has(p)) ?? defaultBindingPropertyOf(widget)
+    if (index !== undefined) return updateBinding(index, { tagId })
+    // A colour property starts with colours that fit the tag (on/off, thresholds or states).
+    const transform = isColorBindingProperty(property) ? colorBindingTransform(tagById.get(tagId)?.dataType) : {}
     updateBindings([
       ...bindings,
-      {
-        widgetId: widget.id,
-        tagId,
-        property: nextProp,
-        bindingType: 'READ',
-        transform: {},
-      },
+      { widgetId: widget.id, tagId, property, bindingType: 'READ', transform, config: transform },
     ])
-    setView({ widgetId, page: Math.floor(bindings.length / BINDINGS_PAGE_SIZE), filter: '' })
   })
-
-  const addBinding = useStableCallback(() => {
-    if (!widget) return
-    if (projectId) {
-      setPickNewOpen(true)
-      return
-    }
-    const firstTag = tags[0]
-    if (!firstTag) return
-    addBindingForTag(firstTag.id)
-  })
-
-  const prevCountRef = useRef(bindings.length)
-  useEffect(() => {
-    if (bindings.length > prevCountRef.current) {
-      setView({ widgetId, page: Math.floor((bindings.length - 1) / BINDINGS_PAGE_SIZE), filter: '' })
-    }
-    prevCountRef.current = bindings.length
-  }, [bindings.length, widgetId])
-
-  useEffect(() => {
-    onRegisterAdd?.(addBinding)
-  }, [addBinding, onRegisterAdd])
 
   if (!widget) {
     return (
@@ -188,131 +136,86 @@ export function DataBindingPanel({
     )
   }
 
-  const canAdd = !disabled && tags.length > 0
-  const addPicker = (
-    <TagPicker
+  const renderRow = (property: string, index: number | undefined, unused = false) => (
+    <BindingPropertyRow
+      key={index === undefined ? `slot-${property}` : `b-${bindings[index].id ?? index}`}
       projectId={projectId}
+      widget={widget}
+      property={property}
+      binding={index === undefined ? undefined : bindings[index]}
+      index={index}
       tags={tags}
-      disabled={!canAdd}
-      onChange={addBindingForTag}
-      trigger={
-        <SimpleTooltip content={t('designer.binding.addHint')}>
-          <InspectorAddButton type="button" disabled={!canAdd} aria-label={t('designer.properties.addBinding')}>
-            {t('designer.binding.add')}
-          </InspectorAddButton>
-        </SimpleTooltip>
-      }
+      tagById={tagById}
+      primary={property === primaryProperty && !unused}
+      unused={unused}
+      disabled={disabled}
+      onBind={bindTag}
+      onUpdate={updateBinding}
+      onRemove={removeBinding}
+      onOpenTransform={setTransformIndex}
     />
   )
 
   return (
-    <div className={className || 'space-y-2'} aria-label={t('designer.properties.binding')}>
-      {projectId && (
-        <TagManagerDialog
-          projectId={projectId}
-          open={pickNewOpen}
-          onOpenChange={setPickNewOpen}
-          onPickTag={(tag) => {
-            addBindingForTag(tag.id)
-            setPickNewOpen(false)
-          }}
-        />
+    <div className={className || 'space-y-1'} aria-label={t('designer.properties.binding')}>
+      {!showTitle && (
+        <p className="flex h-6 items-center border-t border-border/50 pt-2 text-2xs text-muted-foreground select-none">
+          {t('designer.binding.drivenTitle')}
+        </p>
       )}
-      <div className="flex min-h-7 items-center justify-between gap-2">
-        {showTitle ? (
-          <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Link2 size={13} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-            <span className="truncate">{t('designer.binding.listTitle')}</span>
-            {bindings.length > 0 && <CountBadge value={bindings.length} tone="primary" className="font-mono" />}
-          </span>
-        ) : (
-          <span />
-        )}
-        {addPicker}
-      </div>
+      {showTitle && (
+        <span className="flex min-h-7 items-center gap-1.5 text-xs font-semibold text-foreground">
+          <Link2 size={13} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+          <span className="truncate">{t('designer.binding.listTitle')}</span>
+          {boundCount > 0 && <CountBadge value={boundCount} tone="primary" className="font-mono" />}
+        </span>
+      )}
 
-      {loading && (
-        <p className="animate-pulse text-2xs text-muted-foreground">{t('designer.properties.loadingTags')}</p>
-      )}
       {error && (
         <Alert variant="destructive" className="rounded-md p-2">
           <AlertDescription className="text-2xs">{error}</AlertDescription>
         </Alert>
       )}
+      {!tagsQuery.isLoading && tags.length === 0 && (
+        <p className="text-2xs text-muted-foreground">{t('designer.binding.noTags')}</p>
+      )}
 
-      {bindings.length > FILTER_THRESHOLD && (
-        <Input
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder={t('designer.binding.filterBindings')}
-          aria-label={t('designer.properties.searchBindingPlaceholder')}
-          startIcon={<Search size={13} />}
-          className="h-8 text-xs"
+      <ul aria-label={t('designer.binding.listTitle')}>
+        {layout.main.map((property) => renderRow(property, layout.active.get(property)))}
+      </ul>
+
+      {effectKinds.length > 0 && (
+        <MotionEffectsPanel
+          projectId={projectId}
+          widget={widget}
+          kinds={effectKinds}
+          active={layout.active}
+          tags={tags}
+          tagById={tagById}
+          disabled={disabled}
+          onBindingsChange={updateBindings}
+          onConfigChange={onConfigChange}
         />
       )}
 
-      {bindings.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border bg-muted/20 px-4 py-5 text-center">
-          <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Link2 size={15} aria-hidden="true" />
-          </span>
-          <p className="text-xs font-semibold text-foreground">{t('designer.binding.emptyTitle')}</p>
-        </div>
-      ) : pageEntries.length === 0 ? (
-        <p className="py-4 text-center text-xs text-muted-foreground">{t('designer.properties.noMatchingTags')}</p>
-      ) : (
-        <ul className="space-y-1.5">
-          {pageEntries.map(({ binding, index }) => (
-            <BindingCard
-              projectId={projectId}
-              key={binding.id ?? `${binding.tagId}-${binding.property}-${index}`}
-              widget={widget}
-              binding={binding}
-              index={index}
-              tags={tags}
-              tagById={tagById}
-              availableProperties={availableProperties}
-              duplicate={Boolean(binding.property && duplicateProperties.has(binding.property))}
-              disabled={disabled}
-              onUpdate={updateBinding}
-              onRemove={removeBinding}
-              onOpenTransform={setTransformIndex}
-            />
-          ))}
-        </ul>
-      )}
-
-      {pageCount > 1 && (
-        <div className="flex items-center justify-between gap-2 pt-0.5 text-2xs text-muted-foreground">
-          <SimpleTooltip content={t('pagination.previous')}>
-            <InspectorIconButton
-              variant="outline"
+      {layout.others.length > 0 && (
+        <div className="border-t border-border/50 pt-1">
+          <p className="flex h-7 items-center gap-1.5 text-xs text-muted-foreground">
+            {t('designer.binding.otherBindings')}
+            <CountBadge value={layout.others.length} />
+          </p>
+          <ul>{layout.others.slice(0, limit).map((item) => renderRow(item.property, item.index, item.unused))}</ul>
+          {layout.others.length > limit && (
+            <Button
               type="button"
-              aria-label={t('pagination.previous')}
-              disabled={safePage === 0}
-              onClick={() => setPage(safePage - 1)}
+              variant="link"
+              size="xs"
+              onClick={() => setOtherLimit({ widgetId, limit: limit + OTHER_PAGE_SIZE * 5 })}
+              className="h-7 px-0 text-2xs"
             >
-              <ChevronLeft size={13} />
-            </InspectorIconButton>
-          </SimpleTooltip>
-          <span className="font-mono">
-            {t('pagination.showingSimple', {
-              from: safePage * BINDINGS_PAGE_SIZE + 1,
-              to: Math.min((safePage + 1) * BINDINGS_PAGE_SIZE, filteredEntries.length),
-              total: filteredEntries.length,
-            })}
-          </span>
-          <SimpleTooltip content={t('pagination.next')}>
-            <InspectorIconButton
-              variant="outline"
-              type="button"
-              aria-label={t('pagination.next')}
-              disabled={safePage >= pageCount - 1}
-              onClick={() => setPage(safePage + 1)}
-            >
-              <ChevronRight size={13} />
-            </InspectorIconButton>
-          </SimpleTooltip>
+              {t('designer.binding.showMore', { count: layout.others.length - limit })}
+            </Button>
+          )}
         </div>
       )}
 

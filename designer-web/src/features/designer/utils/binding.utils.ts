@@ -141,7 +141,7 @@ export const BINDABLE_PROPERTIES: Readonly<Record<string, readonly string[]>> = 
  * Dynamic properties every widget has (read by the widget frame, see
  * `WidgetRenderer`): blinking, opacity, movement, rotation and size by tag value.
  */
-export const DYNAMIC_PROPERTIES = ['blink', 'opacity', 'moveX', 'moveY', 'rotate', 'scale'] as const
+export const DYNAMIC_PROPERTIES = ['blink', 'spin', 'opacity', 'moveX', 'moveY', 'rotate', 'scale'] as const
 
 /** `properties` plus the dynamic ones, `visible` kept last. */
 export function withDynamicProperties(properties: readonly string[]): string[] {

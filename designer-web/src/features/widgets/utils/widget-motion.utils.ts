@@ -35,3 +35,14 @@ export function widgetBlinkPeriod(config: WidgetConfig): number | undefined {
   const period = numberOf(config.blinkPeriodMs)
   return period === undefined ? 1000 : Math.min(5000, Math.max(300, period))
 }
+
+/**
+ * Period of one turn in ms (`spinPeriodMs`, 200–20000, default 2000) when `spin` is active, else
+ * undefined. Negative when `spinReverse` is set (counter-clockwise).
+ */
+export function widgetSpinPeriod(config: WidgetConfig): number | undefined {
+  if (!isActiveState(config.spin)) return undefined
+  const period = numberOf(config.spinPeriodMs)
+  const ms = period === undefined ? 2000 : Math.min(20000, Math.max(200, period))
+  return config.spinReverse === true ? -ms : ms
+}
