@@ -16,9 +16,7 @@ export function ScreenEventsSection({
   const { t } = useTranslation()
   const project = useProject(projectId)
   const screens = useProjectScreens(projectId)
-  const popups = (screens.data ?? [])
-    .filter((screen) => screen.type === 'POPUP')
-    .map(({ id, name }) => ({ id, name }))
+  const popups = (screens.data ?? []).filter((screen) => screen.type === 'POPUP').map(({ id, name }) => ({ id, name }))
   return (
     <section aria-labelledby="screen-events-title" className="space-y-3 p-3 text-xs">
       <div className="space-y-1">

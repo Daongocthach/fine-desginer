@@ -54,6 +54,21 @@ export function htmlFrameDocument(html: string) {
   let writeId = 0;
   const apiCalls = new Map();
   let apiId = 0;
+  const fetchCalls = new Map();
+  let fetchId = 0;
+  const wrapFetch = raw => Object.freeze({
+    ok: Boolean(raw && raw.ok),
+    status: Number(raw && raw.status) || 0,
+    statusText: String((raw && raw.statusText) || ''),
+    headers: new Headers((raw && raw.headers) || {}),
+    text: () => Promise.resolve(String((raw && raw.body) || '')),
+    json: () => Promise.resolve().then(() => JSON.parse(String((raw && raw.body) || ''))),
+  });
+  const fetchOpts = options => {
+    if (!options || typeof options !== 'object') return undefined;
+    const headers = options.headers instanceof Headers ? Object.fromEntries(options.headers.entries()) : options.headers;
+    return JSON.parse(JSON.stringify({ method: options.method, headers, body: options.body }));
+  };
   let locale = '';
   const localeListeners = new Set();
   const pick = names => Object.fromEntries(names.map(name => [name, tags[name]]));
@@ -81,6 +96,11 @@ export function htmlFrameDocument(html: string) {
       const id = ++apiId;
       apiCalls.set(id, { resolve, reject });
       send('api', { id, name: String(name), vars: vars && typeof vars === 'object' ? JSON.parse(JSON.stringify(vars)) : undefined });
+    }),
+    fetch: (url, options) => new Promise((resolve, reject) => {
+      const id = ++fetchId;
+      fetchCalls.set(id, { resolve: raw => resolve(wrapFetch(raw)), reject });
+      send('fetch', { id, url: String(url ?? ''), options: fetchOpts(options) });
     }),
   });
   scripts.forEach(oldScript => {
@@ -121,6 +141,12 @@ export function htmlFrameDocument(html: string) {
       const pending = apiCalls.get(result.id);
       apiCalls.delete(result.id);
       if (pending) result.ok === true ? pending.resolve(result.value) : pending.reject(new Error(String(result.error || 'API call failed')));
+    }
+    if (event.data.type === 'fetchResult') {
+      const result = event.data.value || {};
+      const pending = fetchCalls.get(result.id);
+      fetchCalls.delete(result.id);
+      if (pending) result.ok === true ? pending.resolve(result.value) : pending.reject(new Error(String(result.error || 'Fetch failed')));
     }
     if (event.data.type === 'text' && typeof event.data.value === 'string') root.textContent = event.data.value;
     if (event.data.type === 'locale' && typeof event.data.value === 'string' && event.data.value !== locale) {

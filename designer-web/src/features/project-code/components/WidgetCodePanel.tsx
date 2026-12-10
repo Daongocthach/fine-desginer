@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Code2, Trash2 } from 'lucide-react'
-import { Badge } from '@/common/components/ui/badge'
+import { Code2, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Label } from '@/common/components/ui/label'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
@@ -46,7 +45,7 @@ export function WidgetCodePanel({
 
   return (
     <section
-      className={embedded ? 'space-y-3' : 'space-y-3 rounded-lg border border-border p-3'}
+      className={embedded ? 'space-y-2' : 'space-y-2 rounded-lg border border-border p-3'}
       aria-label={embedded ? t('designer.properties.htmlAndScript') : undefined}
     >
       {!embedded && <h3 className="font-semibold">{t('designer.properties.htmlAndScript')}</h3>}
@@ -56,57 +55,68 @@ export function WidgetCodePanel({
         </p>
       )}
 
-      <div className="space-y-1.5">
-        <Label htmlFor="widget-html-file">{t('designer.properties.htmlCode')}</Label>
-        <div className="flex items-center gap-1.5">
-          <SimpleTooltip content={t('designer.properties.editHtmlCode')}>
+      <div className="flex items-center gap-1.5">
+        <Label htmlFor="widget-html-file" className="w-20 shrink-0 px-0.5 text-xs font-normal text-muted-foreground">
+          {t('designer.properties.htmlCode')}
+        </Label>
+        <SimpleTooltip content={t('designer.properties.editHtmlCode')}>
+          <Button
+            id="widget-html-file"
+            type="button"
+            variant="ghost"
+            size="xs"
+            className={
+              hasHtml
+                ? 'h-7 min-w-0 flex-1 justify-start gap-1.5 rounded-md border border-primary/30 bg-primary/5 px-2 font-mono text-xs font-normal hover:border-primary/60 active:scale-100'
+                : 'h-7 min-w-0 flex-1 justify-start gap-1 rounded-md border border-dashed border-border/70 px-2 text-xs font-normal text-muted-foreground hover:border-primary/60 hover:bg-primary/5 hover:text-primary active:scale-100'
+            }
+            disabled={!projectId}
+            onClick={() => setHtmlEditorOpen(true)}
+          >
+            {hasHtml ? (
+              <>
+                <Code2 size={13} className="shrink-0 text-warning" aria-hidden="true" />
+                <span className="truncate">{linkedHtml ? linkedHtml.name : htmlName}</span>
+              </>
+            ) : (
+              <>
+                <Plus size={12} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{t('designer.properties.writeHtmlCode')}</span>
+              </>
+            )}
+          </Button>
+        </SimpleTooltip>
+        {inlineHtml && (
+          <SimpleTooltip content={t('designer.properties.removeHtmlCode')}>
             <Button
-              id="widget-html-file"
               type="button"
-              variant="outline"
-              className="min-w-0 flex-1 justify-start gap-2 font-mono text-xs"
-              disabled={!projectId}
-              onClick={() => setHtmlEditorOpen(true)}
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t('designer.properties.removeHtmlCode')}
+              className="shrink-0 text-muted-foreground hover:text-destructive"
+              onClick={() => onChange({ htmlSource: null, htmlFileName: null, htmlTagRefs: null })}
             >
-              <Code2 size={14} className="shrink-0 text-warning" aria-hidden="true" />
-              <span className="truncate">{linkedHtml ? linkedHtml.name : htmlName}</span>
-              {!hasHtml && (
-                <Badge variant="outline" className="ml-auto font-sans">
-                  {t('designer.properties.htmlEmpty')}
-                </Badge>
-              )}
+              <Trash2 size={13} />
             </Button>
           </SimpleTooltip>
-          {inlineHtml && (
-            <SimpleTooltip content={t('designer.properties.removeHtmlCode')}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t('designer.properties.removeHtmlCode')}
-                onClick={() => onChange({ htmlSource: null, htmlFileName: null, htmlTagRefs: null })}
-              >
-                <Trash2 size={14} />
-              </Button>
-            </SimpleTooltip>
-          )}
-        </div>
+        )}
       </div>
 
       {inlineHtml && <HtmlTagRefsList html={inlineHtml} config={config} tags={tagsQuery.data} onChange={onChange} />}
 
-      <p className="text-xs text-muted-foreground">
-        {t('scripts.codePanel.scriptsMoved')}{' '}
+      <div className="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
+        <span className="min-w-0 truncate">{t('scripts.codePanel.scriptsMoved')}</span>
         <Button
           type="button"
           variant="link"
-          className="h-auto p-0 text-xs"
+          size="xs"
+          className="h-auto shrink-0 p-0 text-2xs"
           disabled={!onOpenCode}
           onClick={() => onOpenCode?.()}
         >
           {t('designer.properties.openCodeManager')}
         </Button>
-      </p>
+      </div>
       {htmlEditorOpen && projectId && (
         <CodeEditorDialog
           key={widget.id}

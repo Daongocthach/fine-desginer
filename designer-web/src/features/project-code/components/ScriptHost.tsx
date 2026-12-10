@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
 import { useProjectCode } from '../hooks/useProjectCode'
 import { ScriptHostController, type ScriptAsset, type ScriptHostBridge } from '../script-host/script-host'
+import type { ScriptFetcher } from '../services/script-http-api.service'
 import { ScriptHostContext } from '../script-host/script-host.context'
-import { HtmlApiContext } from '../script-host/html-api.context'
+import { HtmlApiContext, HtmlFetchContext } from '../script-host/html-api.context'
 
 /** Grace period for runs started while the screen closes (SCREEN_CLOSE handlers). */
 const CLOSE_GRACE_MS = 3000
@@ -19,6 +20,7 @@ export function ScriptHost({
   screen,
   bridge,
   callApi,
+  fetchHttp,
   assets,
   mode = 'live',
   showErrors = true,
@@ -30,6 +32,8 @@ export function ScriptHost({
   bridge: ScriptHostBridge | null
   /** `ctx.api(name, vars?)`: the HTTP API call of the page (designer or runtime endpoint); absent = unavailable. */
   callApi?: (name: string, vars?: Record<string, unknown>) => Promise<unknown>
+  /** `ctx.fetch(url, options?)`: proxies an ad-hoc HTTP request through the server; absent = unavailable. */
+  fetchHttp?: ScriptFetcher
   /** Code assets to run; defaults to the project's (the published ones inside runtime). */
   assets?: readonly ScriptAsset[]
   mode?: 'live' | 'mock'
@@ -43,6 +47,7 @@ export function ScriptHost({
   const assetsRef = useRef<readonly ScriptAsset[]>([])
   const bridgeRef = useRef(bridge)
   const callApiRef = useRef(callApi)
+  const fetchHttpRef = useRef(fetchHttp)
   const showErrorsRef = useRef(showErrors)
   // Children wait for the code list, so SCREEN_OPEN never runs before its scripts are known.
   const ready = assets !== undefined || query.data !== undefined || query.isError || !projectId
@@ -53,6 +58,7 @@ export function ScriptHost({
   useEffect(() => {
     bridgeRef.current = bridge
     callApiRef.current = callApi
+    fetchHttpRef.current = fetchHttp
     showErrorsRef.current = showErrors
   })
   const [host] = useState(
@@ -66,6 +72,12 @@ export function ScriptHost({
           ? (name, vars) =>
               callApiRef.current
                 ? callApiRef.current(name, vars)
+                : Promise.reject(new Error(t('scripts.host.unavailable')))
+          : undefined,
+        fetchHttp: fetchHttp
+          ? (url, options) =>
+              fetchHttpRef.current
+                ? fetchHttpRef.current(url, options)
                 : Promise.reject(new Error(t('scripts.host.unavailable')))
           : undefined,
         messages: {
@@ -90,6 +102,12 @@ export function ScriptHost({
       callApiRef.current ? callApiRef.current(name, vars) : Promise.reject(new Error(t('scripts.host.unavailable'))),
     [t],
   )
+  // `fine.fetch` of HTML widgets: the same proxy as `ctx.fetch`, stable across renders.
+  const htmlFetch = useCallback<ScriptFetcher>(
+    (url, options) =>
+      fetchHttpRef.current ? fetchHttpRef.current(url, options) : Promise.reject(new Error(t('scripts.host.unavailable'))),
+    [t],
+  )
   useEffect(() => {
     onReady?.(host)
   }, [host, onReady])
@@ -100,7 +118,9 @@ export function ScriptHost({
   if (!ready) return null
   return (
     <ScriptHostContext.Provider value={host}>
-      <HtmlApiContext.Provider value={callApi ? htmlApi : undefined}>{children}</HtmlApiContext.Provider>
+      <HtmlApiContext.Provider value={callApi ? htmlApi : undefined}>
+        <HtmlFetchContext.Provider value={fetchHttp ? htmlFetch : undefined}>{children}</HtmlFetchContext.Provider>
+      </HtmlApiContext.Provider>
     </ScriptHostContext.Provider>
   )
 }

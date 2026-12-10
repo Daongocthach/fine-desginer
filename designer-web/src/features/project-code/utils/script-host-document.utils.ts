@@ -121,6 +121,19 @@ export function scriptHostDocument(): string {
       Object.defineProperty(widget, 'id', { value: data.widget.id });
       Object.defineProperty(widget, 'name', { value: data.widget.name });
     }
+    const wrapFetch = (raw) => Object.freeze({
+      ok: Boolean(raw && raw.ok),
+      status: Number(raw && raw.status) || 0,
+      statusText: String((raw && raw.statusText) || ''),
+      headers: new Headers((raw && raw.headers) || {}),
+      text: () => Promise.resolve(String((raw && raw.body) || '')),
+      json: () => Promise.resolve().then(() => JSON.parse(String((raw && raw.body) || ''))),
+    });
+    const fetchOpts = (options) => {
+      if (!options || typeof options !== 'object') return undefined;
+      const headers = options.headers instanceof Headers ? Object.fromEntries(options.headers.entries()) : options.headers;
+      return clone({ method: options.method, headers, body: options.body });
+    };
     return Object.freeze({
       event: data.event || { type: '' },
       args: data.args || {},
@@ -133,6 +146,7 @@ export function scriptHostDocument(): string {
       setVar: (name, value) => call(callId, 'setVar', [String(name), clone(value)]),
       login: (username, password) => call(callId, 'login', [String(username ?? ''), String(password ?? '')]),
       api: (name, vars) => call(callId, 'api', [String(name), clone(vars ?? {})]),
+      fetch: (url, options) => call(callId, 'fetch', [String(url ?? ''), fetchOpts(options)]).then(wrapFetch),
       navigate: (screenId) => notify('navigate', [String(screenId)]),
       openPopup: (popupId) => notify('openPopup', [String(popupId)]),
       closePopup: () => notify('closePopup', []),

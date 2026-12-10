@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useProjectCode } from '../hooks/useProjectCode'
 import { inlineHtmlOf, sourceHash } from '../utils/inline-html.utils'
 import { HTML_FRAME_CHANNEL, htmlFrameDocument } from '../utils/sandbox-document.utils'
-import { useHtmlApi, type ProjectApiCaller } from '../script-host/html-api.context'
+import { useHtmlApi, useHtmlFetch, type ProjectApiCaller } from '../script-host/html-api.context'
+import type { ScriptFetcher, ScriptFetchOptions } from '../services/script-http-api.service'
 import type { DesignerWidget } from '@/features/widgets/types'
 
 /** Writes a tag named in the HTML (`fine.writeTag`); resolves whether it was written. */
@@ -45,6 +46,7 @@ export function LinkedCodeWidget({
 }) {
   const { t } = useTranslation()
   const callApi = useHtmlApi()
+  const fetchHttp = useHtmlFetch()
   const inlineHtml = inlineHtmlOf(widget.config)
   // Only legacy widgets linking an HTML asset need the project's code.
   const query = useProjectCode(inlineHtml ? undefined : projectId)
@@ -77,7 +79,7 @@ export function LinkedCodeWidget({
   return (
     <HtmlFrame
       // A new frame when API calls become available, so its code loads its data again.
-      key={callApi ? `${html.key}:api` : html.key}
+      key={callApi || fetchHttp ? `${html.key}:api` : html.key}
       html={html.source}
       values={values}
       tags={tags}
@@ -87,6 +89,7 @@ export function LinkedCodeWidget({
       onEvent={onEvent}
       onWriteTag={onWriteTag}
       onCallApi={callApi}
+      onFetchHttp={fetchHttp}
       title={widget.name || t('codeWidget.frameTitle')}
     />
   )
@@ -102,6 +105,7 @@ function HtmlFrame({
   onEvent,
   onWriteTag,
   onCallApi,
+  onFetchHttp,
   title,
 }: {
   html: string
@@ -114,6 +118,8 @@ function HtmlFrame({
   onWriteTag?: HtmlTagWriter
   /** `fine.api(name, vars)` (runtime, preview, designer simulator); absent = calls are refused. */
   onCallApi?: ProjectApiCaller
+  /** `fine.fetch(url, options)` (runtime, preview, designer simulator); absent = calls are refused. */
+  onFetchHttp?: ScriptFetcher
   title: string
 }) {
   const ref = useRef<HTMLIFrameElement>(null)
@@ -122,10 +128,12 @@ function HtmlFrame({
   const onEventRef = useRef(onEvent)
   const onWriteTagRef = useRef(onWriteTag)
   const onCallApiRef = useRef(onCallApi)
+  const onFetchHttpRef = useRef(onFetchHttp)
   useEffect(() => {
     onEventRef.current = onEvent
     onWriteTagRef.current = onWriteTag
     onCallApiRef.current = onCallApi
+    onFetchHttpRef.current = onFetchHttp
   })
   useEffect(() => {
     function receive(event: MessageEvent) {
@@ -154,6 +162,7 @@ function HtmlFrame({
           )
       }
       if (type === 'api') answerApiCall(ref.current?.contentWindow, onCallApiRef.current, value)
+      if (type === 'fetch') answerFetchCall(ref.current?.contentWindow, onFetchHttpRef.current, value)
       if (!runtime) return
       const targetId = typeof value?.targetId === 'string' ? value.targetId.slice(0, 200) : ''
       if (type === 'click') onEventRef.current?.({ type: 'CLICK', targetId })
@@ -214,6 +223,31 @@ function answerApiCall(
   const plainVars =
     vars && typeof vars === 'object' && !Array.isArray(vars) ? (vars as Record<string, unknown>) : undefined
   void callApi(name, plainVars).then(
+    (value) => reply({ ok: true, value }),
+    (error: unknown) =>
+      reply({ ok: false, error: (error instanceof Error ? error.message : String(error)).slice(0, 500) }),
+  )
+}
+
+/** Answers a `fine.fetch` call of an HTML frame with `fetchResult {id, ok, value, error}`. */
+function answerFetchCall(
+  frame: Window | null | undefined,
+  fetchHttp: ScriptFetcher | undefined,
+  request: Record<string, unknown> | undefined,
+) {
+  const id = request?.id
+  const reply = (result: { ok: boolean; value?: unknown; error?: string }) =>
+    frame?.postMessage({ channel: HTML_FRAME_CHANNEL, type: 'fetchResult', value: { id, ...result } }, '*')
+  const url = typeof request?.url === 'string' ? request.url : ''
+  const options =
+    request?.options && typeof request.options === 'object' && !Array.isArray(request.options)
+      ? (request.options as ScriptFetchOptions)
+      : undefined
+  if (!fetchHttp || !url) {
+    reply({ ok: false, error: 'Fetch is unavailable here' })
+    return
+  }
+  void fetchHttp(url, options).then(
     (value) => reply({ ok: true, value }),
     (error: unknown) =>
       reply({ ok: false, error: (error instanceof Error ? error.message : String(error)).slice(0, 500) }),

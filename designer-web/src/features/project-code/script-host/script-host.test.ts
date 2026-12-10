@@ -7,6 +7,7 @@ import {
   ScriptHostController,
   type ScriptAsset,
   type ScriptHostBridge,
+  type ScriptHostOptions,
 } from './script-host'
 
 const MAIN: ScriptAsset = {
@@ -30,6 +31,7 @@ function createHost(
     mode?: 'live' | 'mock'
     bridge?: Partial<ScriptHostBridge>
     callApi?: (name: string, vars?: Record<string, unknown>) => Promise<unknown>
+    fetchHttp?: ScriptHostOptions['fetchHttp']
   } = {},
 ) {
   const posted: Posted[] = []
@@ -49,6 +51,7 @@ function createHost(
     getAssets: () => [MAIN, LIB],
     getBridge: () => bridge,
     callApi: options.callApi,
+    fetchHttp: options.fetchHttp,
   })
   const frame = () => document.querySelector<HTMLIFrameElement>('iframe[data-script-host]')
   const fromFrame = (data: Record<string, unknown>) =>
@@ -398,18 +401,19 @@ describe('ScriptHostController', () => {
   })
 })
 
-describe('ctx.api', () => {
-  /** Starts a run, makes the frame ready and returns the call id of the run. */
-  async function startRun(options: Parameters<typeof createHost>[0]) {
-    const harness = createHost(options)
-    const run = harness.host.run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' } })
-    harness.ready()
-    const { callId } = harness.posted.find((message) => message.type === 'run')!
-    return { ...harness, callId: callId as string, run }
-  }
-  const replyTo = (posted: Posted[], replyId: number) =>
-    posted.find((message) => message.type === 'reply' && message.replyId === replyId)
+/** Starts a run, makes the frame ready and returns the call id of the run. */
+async function startRun(options: Parameters<typeof createHost>[0]) {
+  const harness = createHost(options)
+  const run = harness.host.run({ assetId: 'main', fn: 'start', event: { type: 'CLICK' } })
+  harness.ready()
+  const { callId } = harness.posted.find((message) => message.type === 'run')!
+  return { ...harness, callId: callId as string, run }
+}
 
+const replyTo = (posted: Posted[], replyId: number) =>
+  posted.find((message) => message.type === 'reply' && message.replyId === replyId)
+
+describe('ctx.api', () => {
   it('test run (mock): records the command, calls the HTTP API and hands its value to the script', async () => {
     const callApi = vi.fn(() => Promise.resolve([{ product: 'A' }]))
     const { host, posted, fromFrame, callId, run } = await startRun({ mode: 'mock', callApi })
@@ -473,6 +477,39 @@ describe('ctx.api', () => {
     fromFrame({ type: 'call', callId, replyId: 3, op: 'api', args: ['running_products'] })
     await vi.waitFor(() => expect(replyTo(posted, 3)).toBeDefined())
     expect(replyTo(posted, 3)).toMatchObject({ error: DEFAULT_SCRIPT_HOST_MESSAGES.unavailable })
+    fromFrame({ type: 'result', callId })
+    await run
+    host.dispose()
+  })
+})
+
+describe('ctx.fetch', () => {
+  it('proxies ad-hoc HTTP requests via fetchHttp and records mock commands', async () => {
+    const fetchHttp = vi.fn(() =>
+      Promise.resolve({ ok: true, status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, body: '{"ok":true}' }),
+    )
+    const { host, posted, fromFrame, callId, run } = await startRun({ mode: 'mock', fetchHttp })
+    fromFrame({
+      type: 'call',
+      callId,
+      replyId: 10,
+      op: 'fetch',
+      args: ['https://example.com/items', { method: 'POST', body: '{"a":1}' }],
+    })
+    await vi.waitFor(() => expect(replyTo(posted, 10)).toBeDefined())
+    expect(fetchHttp).toHaveBeenCalledWith('https://example.com/items', { method: 'POST', body: '{"a":1}' })
+    expect(replyTo(posted, 10)).toMatchObject({ value: { ok: true, status: 200, body: '{"ok":true}' } })
+    expect(host.console.get().some((entry) => entry.text === 'fetch("POST", "https://example.com/items")')).toBe(true)
+    fromFrame({ type: 'result', callId })
+    await run
+    host.dispose()
+  })
+
+  it('without fetchHttp the call is refused as unavailable', async () => {
+    const { host, posted, fromFrame, callId, run } = await startRun({ mode: 'mock' })
+    fromFrame({ type: 'call', callId, replyId: 11, op: 'fetch', args: ['https://example.com'] })
+    await vi.waitFor(() => expect(replyTo(posted, 11)).toBeDefined())
+    expect(replyTo(posted, 11)).toMatchObject({ error: DEFAULT_SCRIPT_HOST_MESSAGES.unavailable })
     fromFrame({ type: 'result', callId })
     await run
     host.dispose()

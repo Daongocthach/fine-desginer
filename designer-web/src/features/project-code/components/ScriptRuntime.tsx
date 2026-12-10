@@ -4,6 +4,7 @@ import type { EventHandler } from '@/features/event-handlers/types'
 import type { TagValueSnapshot } from '@/features/tags/types'
 import type { TagWriter } from '@/features/widgets/types'
 import type { ScriptHostBridge, ScriptHostController } from '../script-host/script-host'
+import type { ScriptFetcher } from '../services/script-http-api.service'
 import { ScreenLocalValuesContext, ScreenLocalValuesStore } from '../script-host/screen-local-values'
 import { ScriptTextResolverContext, type ScriptTextResolver } from '../script-host/script-texts'
 import { ScreenEventRunner } from './HandlerEventRunner'
@@ -38,6 +39,7 @@ export function ScriptRuntime({
   onClosePopup,
   onWriteTag,
   callApi,
+  fetchHttp,
   showErrors = true,
   onScreenHost,
   resolveText,
@@ -55,6 +57,8 @@ export function ScriptRuntime({
   onWriteTag?: TagWriter
   /** `ctx.api(name, vars?)` of the page: the designer or the runtime HTTP API endpoint. */
   callApi?: (name: string, vars?: Record<string, unknown>) => Promise<unknown>
+  /** `ctx.fetch(url, options?)` of the page: the designer or the runtime HTTP fetch proxy. */
+  fetchHttp?: ScriptFetcher
   showErrors?: boolean
   onScreenHost?: (host: ScriptHostController) => void
   /** Resolves Language table tokens (`{t.key}`) in texts set by scripts (`scriptTextResolver`). */
@@ -106,6 +110,7 @@ export function ScriptRuntime({
       screen={screen}
       bridge={bridge}
       callApi={callApi}
+      fetchHttp={fetchHttp}
       showErrors={showErrors}
       onReady={onScreenHost}
     >

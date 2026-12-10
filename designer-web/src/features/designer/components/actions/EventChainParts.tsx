@@ -22,7 +22,12 @@ import { cn } from '@/utils/cn'
 import type { TagOption } from '../../utils/tag-picker.utils'
 import { TagListField } from './ActionForms'
 import { EventConfirmField } from './EventConfirmField'
-import { ACTION_TYPE_GROUPS, ACTION_TYPE_ICONS, eventHasOptions, summarizeEventOptions } from './event-action-meta.utils'
+import {
+  ACTION_TYPE_GROUPS,
+  ACTION_TYPE_ICONS,
+  eventHasOptions,
+  summarizeEventOptions,
+} from './event-action-meta.utils'
 import { RepeatIntervalField } from './ScadaActionForms'
 
 /** Icon of an action type; unknown (legacy) types get a generic one. */
@@ -81,7 +86,11 @@ export function EventOptionsSection({
   const summary = summarizeEventOptions(
     event,
     options,
-    { debounceMs: DEFAULT_VALUE_CHANGE_DEBOUNCE_MS, timerMs: MIN_TIMER_INTERVAL_MS, repeatMs: DEFAULT_REPEAT_INTERVAL_MS },
+    {
+      debounceMs: DEFAULT_VALUE_CHANGE_DEBOUNCE_MS,
+      timerMs: MIN_TIMER_INTERVAL_MS,
+      repeatMs: DEFAULT_REPEAT_INTERVAL_MS,
+    },
     t,
   )
 

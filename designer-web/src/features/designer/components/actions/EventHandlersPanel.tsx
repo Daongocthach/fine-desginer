@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Save } from 'lucide-react'
 import { toast } from '@/common/components/ui/sonner'
 import { useEventHandlers, useReplaceEventHandlers } from '@/features/event-handlers/hooks'
 import type { EventHandler, EventHandlerInput } from '@/features/event-handlers/types'
@@ -13,14 +12,13 @@ import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.uti
 import { SCREEN_EVENTS } from '@/features/widgets/utils/event-actions.utils'
 import { getErrorMessage } from '@/services/api'
 import { EventActionsEditor } from './EventActionsEditor'
-import { InspectorButton } from '../inspector/InspectorButtons'
 
 const WRITABLE_ACCESS = new Set(['WRITE', 'READ_WRITE'])
 
 /**
  * Events of a screen (SCREEN_OPEN, SCREEN_CLOSE, TIMER). Edits are a draft
- * saved together, so a chain is never stored half reordered. Leaving the panel
- * with unsaved edits saves them, like the rest of the designer autosaves.
+ * saved as a whole shortly after the last change (and when the panel goes
+ * away), so a chain is never stored half reordered.
  */
 export function EventHandlersPanel({
   projectId,
@@ -56,11 +54,11 @@ export function EventHandlersPanel({
     )
   return (
     <HandlersDraft
-      // A new server state (save, another editor) restarts the draft.
-      key={`${screenId}:${query.dataUpdatedAt}`}
+      key={screenId}
       projectId={projectId}
       screenId={screenId}
       initial={handlers}
+      version={query.dataUpdatedAt}
       canEdit={canEdit}
       popups={popups}
       onOpenCode={onOpenCode}
@@ -68,10 +66,14 @@ export function EventHandlersPanel({
   )
 }
 
+/** Quiet time after the last edit before the screen events are saved. */
+const AUTOSAVE_DELAY_MS = 800
+
 function HandlersDraft({
   projectId,
   screenId,
   initial,
+  version,
   canEdit,
   popups,
   onOpenCode,
@@ -79,6 +81,8 @@ function HandlersDraft({
   projectId: string
   screenId: string
   initial: EventHandler[]
+  /** When the server copy last changed (a save, another editor). */
+  version: number
   canEdit: boolean
   popups: ReadonlyArray<{ id: string; name: string }>
   onOpenCode?: (assetId?: string) => void
@@ -86,6 +90,12 @@ function HandlersDraft({
   const { t } = useTranslation()
   const [draft, setDraft] = useState<WidgetAction[]>(initial)
   const [dirty, setDirty] = useState(false)
+  // A newer server copy replaces the draft unless there are edits still to save.
+  const [seenVersion, setSeenVersion] = useState(version)
+  if (version !== seenVersion) {
+    setSeenVersion(version)
+    if (!dirty) setDraft(initial)
+  }
   const save = useReplaceEventHandlers(projectId)
   const screensQuery = useProjectScreens(projectId)
   const tagsQuery = useProjectTags(projectId)
@@ -110,38 +120,38 @@ function HandlersDraft({
         sortOrder: action.sortOrder,
       }))
 
-  // Unsaved edits when the panel goes away (a widget gets selected, another screen opens).
+  // Edits are saved a moment after the last change, like the rest of the designer.
   const pendingRef = useRef<WidgetAction[] | null>(null)
-  const saveOnLeave = useRef<(actions: WidgetAction[]) => void>(() => undefined)
+  const saveRef = useRef<(actions: WidgetAction[], quiet: boolean) => void>(() => undefined)
   useEffect(() => {
-    saveOnLeave.current = (actions) => {
+    saveRef.current = (actions, quiet) => {
       save.mutate(
         { screenId, handlers: toInputs(actions) },
         {
-          onSuccess: () => toast.success(t('scripts.handlers.savedOnLeave')),
+          onSuccess: () => {
+            if (pendingRef.current !== actions) return
+            pendingRef.current = null
+            if (!quiet) setDirty(false)
+          },
           onError: (error) => toast.error(getErrorMessage(error, t('scripts.handlers.saveError'))),
         },
       )
     }
   })
+  useEffect(() => {
+    if (!dirty || !canEdit) return
+    const timer = setTimeout(() => {
+      if (pendingRef.current) saveRef.current(pendingRef.current, false)
+    }, AUTOSAVE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [draft, dirty, canEdit])
+  // Edits not saved yet when the panel goes away (a widget gets selected, another screen opens).
   useEffect(
     () => () => {
-      if (pendingRef.current && canEdit) saveOnLeave.current(pendingRef.current)
+      if (pendingRef.current && canEdit) saveRef.current(pendingRef.current, true)
     },
     [canEdit],
   )
-
-  async function submit() {
-    const pending = pendingRef.current
-    pendingRef.current = null
-    try {
-      await save.mutateAsync({ screenId, handlers: toInputs(draft) })
-      toast.success(t('scripts.handlers.saved'))
-    } catch {
-      /* Shown below */
-      pendingRef.current = pendingRef.current ?? pending
-    }
-  }
 
   return (
     <div className="space-y-3">
@@ -153,7 +163,7 @@ function HandlersDraft({
           setDirty(true)
           pendingRef.current = next
         }}
-        disabled={!canEdit || save.isPending}
+        disabled={!canEdit}
         pages={pages}
         popups={popups}
         scripts={scripts}
@@ -167,18 +177,11 @@ function HandlersDraft({
           {getErrorMessage(save.error, t('scripts.handlers.saveError'))}
         </p>
       )}
-      <div className="flex items-center justify-end gap-2">
-        {dirty && <span className="text-2xs text-muted-foreground">{t('scripts.handlers.unsaved')}</span>}
-        <InspectorButton
-          tone="primary"
-          type="button"
-          disabled={!canEdit || !dirty || save.isPending}
-          onClick={() => void submit()}
-        >
-          <Save size={14} />
-          {save.isPending ? t('common.saving') : t('scripts.handlers.save')}
-        </InspectorButton>
-      </div>
+      {(dirty || save.isPending) && (
+        <p role="status" className="text-right text-2xs text-muted-foreground">
+          {t('common.saving')}
+        </p>
+      )}
     </div>
   )
 }

@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spinner } from '@/common/components/ui/spinner'
 import { Textarea } from '@/common/components/ui/textarea'
 import { SCREEN_EVENTS, WIDGET_EVENTS } from '@/features/widgets/utils/event-actions.utils'
-import { callProjectHttpApi } from '../services'
+import { callProjectHttpApi, fetchProjectHttp } from '../services'
 import { ScriptHostController, type ScriptAsset } from '../script-host/script-host'
 import { parseScriptExports } from '../utils/script-exports'
 import { ScriptConsolePanel } from './ScriptConsolePanel'
@@ -63,6 +63,7 @@ export function ScriptTestRunPanel({
         getAssets: () => assetsRef.current,
         getBridge: () => null,
         callApi: (name, vars) => callProjectHttpApi(projectIdRef.current, name, vars),
+        fetchHttp: (url, options) => fetchProjectHttp(projectIdRef.current, url, options),
         messages: {
           timeout: (seconds) => t('scripts.host.timeout', { seconds }),
           reset: t('scripts.host.reset'),

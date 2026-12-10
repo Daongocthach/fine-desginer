@@ -11,6 +11,17 @@ interface FineApi {
   subscribe: (names: string | string[], callback: (tags: Record<string, unknown>) => void) => () => void
   writeTag: (name: string, value: unknown) => Promise<boolean>
   api: (name: string, vars?: Record<string, unknown>) => Promise<unknown>
+  fetch: (
+    url: string,
+    options?: { method?: string; headers?: Record<string, string>; body?: unknown },
+  ) => Promise<{
+    ok: boolean
+    status: number
+    statusText: string
+    headers: Headers
+    text: () => Promise<string>
+    json: () => Promise<unknown>
+  }>
   locale: string
   onLocale: (callback: (locale: string) => void) => () => void
 }
@@ -97,6 +108,28 @@ describe('htmlFrameDocument fine.api', () => {
     post('apiResult', { id: 1, ok: true, value: [{ name: 'X1' }] })
     await expect(listed).resolves.toEqual([{ name: 'X1' }])
     await expect(created).rejects.toThrow('This name already exists')
+  })
+})
+
+describe('htmlFrameDocument fine.fetch', () => {
+  it('sends fetch requests to the page and returns a Response-like object', async () => {
+    const { sent, post, fine } = runFrame('<div id="app"></div>')
+    const req = fine.fetch('https://example.com/data', { method: 'POST', body: '{"x":1}' })
+    const calls = sent.filter((message) => message.type === 'fetch')
+    expect(calls.map((message) => message.value)).toEqual([
+      { id: 1, url: 'https://example.com/data', options: { method: 'POST', body: '{"x":1}' } },
+    ])
+    post('fetchResult', {
+      id: 1,
+      ok: true,
+      value: { ok: true, status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, body: '{"items":[1,2]}' },
+    })
+    const res = await req
+    expect(res.ok).toBe(true)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('application/json')
+    await expect(res.json()).resolves.toEqual({ items: [1, 2] })
+    await expect(res.text()).resolves.toBe('{"items":[1,2]}')
   })
 })
 

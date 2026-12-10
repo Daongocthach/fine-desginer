@@ -11,11 +11,7 @@ import {
 } from 'lucide-react'
 import type { CodeAsset } from '@/features/project-code/types'
 import type { WidgetAction } from '@/features/widgets/types'
-import {
-  actionTypeOf,
-  type EventActionType,
-  type EventOptions,
-} from '@/features/widgets/utils/event-actions.utils'
+import { actionTypeOf, type EventActionType, type EventOptions } from '@/features/widgets/utils/event-actions.utils'
 import type { TagOption } from '../../utils/tag-picker.utils'
 
 /** Short one-line target summary shown on a collapsed action step. */

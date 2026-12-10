@@ -1,5 +1,6 @@
 import { bundleScript } from '../utils/script-bundle.utils'
 import { SCRIPT_HOST_CHANNEL, scriptHostDocument } from '../utils/script-host-document.utils'
+import type { ScriptFetcher } from '../services/script-http-api.service'
 import { answerScriptCall } from './script-host-call'
 import { allowedWidgetProps, withWidgetProps, type ScriptWidgetProps } from './script-widgets'
 
@@ -93,6 +94,8 @@ export interface ScriptHostOptions {
   getBridge: () => ScriptHostBridge | null
   /** `ctx.api(name, vars?)`: calls a project HTTP API; without it the call is refused as unavailable. */
   callApi?: (name: string, vars?: Record<string, unknown>) => Promise<unknown>
+  /** `ctx.fetch(url, options?)`: proxies an ad-hoc HTTP request; without it the call is refused as unavailable. */
+  fetchHttp?: ScriptFetcher
   messages?: ScriptHostMessages
   /** Errors of runs (the runtime shows them as toasts). */
   onError?: (message: string, request: ScriptRunRequest) => void
@@ -497,6 +500,7 @@ export class ScriptHostController {
         mode: this.options.mode,
         bridge: this.options.getBridge(),
         callApi: this.options.callApi,
+        fetchHttp: this.options.fetchHttp,
         messages: this.messages,
         loginOnlyInRuntime: this.messages.loginOnlyInRuntime ?? DEFAULT_SCRIPT_HOST_MESSAGES.loginOnlyInRuntime!,
         reply: (value, error) => this.post({ channel: SCRIPT_HOST_CHANNEL, type: 'reply', replyId, value, error }),

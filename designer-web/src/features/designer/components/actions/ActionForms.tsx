@@ -1,17 +1,12 @@
-import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Code2, Copy, Plus, Trash2, X } from 'lucide-react'
-import { Badge } from '@/common/components/ui/badge'
+import { Plus, X } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import { Label } from '@/common/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { toast } from '@/common/components/ui/sonner'
-import type { CodeAsset } from '@/features/project-code/types'
-import { parseScriptExports } from '@/features/project-code/utils/script-exports'
 import type { WidgetAction } from '@/features/widgets/types'
-import type { RunScriptConfig } from '@/features/widgets/utils/event-actions.utils'
 import {
   BIT_WRITE_MODES,
   isBitWriteMode,
@@ -25,7 +20,8 @@ import type { TagOption } from '../../utils/tag-picker.utils'
 import { InspectorToggle } from '../InspectorSection'
 import { TagPicker } from '../TagPicker'
 import { copyText } from '@/features/settings/utils/clipboard'
-import { InspectorIconButton, InspectorButton } from '../inspector/InspectorButtons'
+import { cn } from '@/utils/cn'
+import { InspectorIconButton } from '../inspector/InspectorButtons'
 
 /** A number, or undefined (no limit) for empty or invalid text. */
 function parseOptionalNumber(text: string): number | undefined {
@@ -177,246 +173,123 @@ export function WriteTagActionForm({
   )
 }
 
-/** Tags chosen with a picker, shown as removable chips. */
+/**
+ * Tags chosen with a picker, shown as removable chips; clicking a chip copies
+ * the tag id (scripts name tags by id). `compact`: the label sits on the left
+ * of the row (with `hint` as its tooltip) and "+ Add" on the right.
+ */
 export function TagListField({
   label,
   hint,
   tags,
   value,
   onChange,
+  compact = false,
 }: {
   label: string
   hint?: string
   tags: readonly TagOption[]
   value: readonly string[]
   onChange: (ids: string[]) => void
+  compact?: boolean
 }) {
   const { t } = useTranslation()
   const names = new Map(tags.map((tag) => [tag.id, tag.name]))
-  // Scripts name tags by id: copy it for `ctx.readTag` / `ctx.writeTag`.
   const copyId = async (id: string) => {
     const name = names.get(id) ?? id
     if (await copyText(id)) toast.success(t('scripts.actions.tagIdCopied', { name }))
     else toast.error(t('variables.copyFailed'))
   }
+  const picker = (
+    <TagPicker
+      tags={tags.filter((tag) => !value.includes(tag.id))}
+      onChange={(tagId) => onChange([...value, tagId])}
+      ariaLabel={t('scripts.actions.addTag', { label })}
+      className={compact ? 'ml-auto' : undefined}
+      trigger={
+        compact ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            aria-label={t('scripts.actions.addTag', { label })}
+            className="h-6 gap-1 px-1.5 text-2xs font-normal text-primary hover:bg-primary/10 hover:text-primary"
+          >
+            <Plus size={11} aria-hidden="true" />
+            {t('scripts.actions.addArg')}
+          </Button>
+        ) : (
+          <InspectorIconButton type="button" aria-label={t('scripts.actions.addTag', { label })}>
+            <Plus size={13} />
+          </InspectorIconButton>
+        )
+      }
+    />
+  )
+  const labelText = compact ? (
+    hint ? (
+      <SimpleTooltip content={hint}>
+        <span className="w-14 shrink-0 cursor-help text-2xs text-muted-foreground">{label}</span>
+      </SimpleTooltip>
+    ) : (
+      <span className="w-14 shrink-0 text-2xs text-muted-foreground">{label}</span>
+    )
+  ) : (
+    <Label className="text-xs">{label}</Label>
+  )
+  const chips = value.length > 0 && (
+    <ul className={cn('flex flex-wrap gap-1', compact && 'pl-[3.875rem]')} aria-label={label}>
+      {value.map((id) => {
+        const name = names.get(id) ?? id
+        return (
+          <li
+            key={id}
+            className="flex h-6 items-center gap-0.5 rounded-md bg-muted pr-0.5 pl-2 font-mono text-2xs text-foreground"
+          >
+            <SimpleTooltip content={t('scripts.actions.copyTagId', { name })}>
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label={t('scripts.actions.copyTagId', { name })}
+                onClick={() => void copyId(id)}
+                className="h-auto max-w-36 cursor-copy justify-start truncate rounded-none p-0 font-mono text-2xs font-normal hover:bg-transparent hover:text-primary active:scale-100"
+              >
+                {name}
+              </Button>
+            </SimpleTooltip>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="size-5 text-muted-foreground hover:text-destructive"
+              aria-label={t('scripts.actions.removeTag', { name })}
+              onClick={() => onChange(value.filter((item) => item !== id))}
+            >
+              <X size={10} />
+            </Button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+  if (compact)
+    return (
+      <div className="space-y-1">
+        <div className="flex min-w-0 items-center gap-1.5">
+          {labelText}
+          {value.length === 0 && <span className="text-2xs text-muted-foreground/70">{t('scripts.actions.none')}</span>}
+          {picker}
+        </div>
+        {chips}
+      </div>
+    )
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-2">
-        <Label className="text-xs">{label}</Label>
-        <TagPicker
-          tags={tags.filter((tag) => !value.includes(tag.id))}
-          onChange={(tagId) => onChange([...value, tagId])}
-          ariaLabel={t('scripts.actions.addTag', { label })}
-          trigger={
-            <InspectorIconButton type="button" aria-label={t('scripts.actions.addTag', { label })}>
-              <Plus size={13} />
-            </InspectorIconButton>
-          }
-        />
+        {labelText}
+        {picker}
       </div>
-      {value.length > 0 ? (
-        <ul className="flex flex-wrap gap-1" aria-label={label}>
-          {value.map((id) => (
-            <li key={id}>
-              <Badge variant="offline" className="gap-1 font-mono">
-                {names.get(id) ?? id}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="h-4 w-4"
-                  aria-label={t('scripts.actions.copyTagId', { name: names.get(id) ?? id })}
-                  onClick={() => void copyId(id)}
-                >
-                  <Copy size={10} />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="h-4 w-4"
-                  aria-label={t('scripts.actions.removeTag', { name: names.get(id) ?? id })}
-                  onClick={() => onChange(value.filter((item) => item !== id))}
-                >
-                  <X size={10} />
-                </Button>
-              </Badge>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        hint && <p className="text-2xs text-muted-foreground">{hint}</p>
-      )}
-    </div>
-  )
-}
-
-/** RUN_SCRIPT: script file, exported function, arguments and the tags it reads/writes. */
-export function RunScriptActionForm({
-  action,
-  scripts,
-  tags,
-  writableTags,
-  onChange,
-  onOpenCode,
-}: {
-  action: WidgetAction
-  scripts: readonly CodeAsset[]
-  tags: readonly TagOption[]
-  writableTags: readonly TagOption[]
-  onChange: (action: WidgetAction) => void
-  onOpenCode?: (assetId?: string) => void
-}) {
-  const { t } = useTranslation()
-  const config = (action.config ?? {}) as Partial<RunScriptConfig> & Record<string, unknown>
-  const script = scripts.find((item) => item.id === config.assetId)
-  const analysis = useMemo(() => (script ? parseScriptExports(script.source) : undefined), [script])
-  const functions = analysis?.functions ?? []
-  const functionMissing = Boolean(script && config.function && !functions.some((fn) => fn.name === config.function))
-  const update = (patch: Record<string, unknown>) => {
-    const next = { ...config, ...patch }
-    for (const [key, value] of Object.entries(patch)) if (value === undefined) delete next[key]
-    onChange({ ...action, target: null, config: next })
-  }
-  const args = Object.entries(config.args ?? {})
-  const [draftKey, setDraftKey] = useState('')
-  return (
-    <div className="space-y-2">
-      <div className="flex items-end gap-1.5">
-        <div className="min-w-0 flex-1">
-          <Select
-            value={config.assetId || undefined}
-            onValueChange={(assetId) => {
-              const source = scripts.find((item) => item.id === assetId)?.source ?? ''
-              const first = parseScriptExports(source).functions[0]?.name ?? ''
-              update({ assetId, function: first })
-            }}
-          >
-            <SelectTrigger
-              label={t('scripts.actions.scriptFile')}
-              error={config.assetId && !script ? t('scripts.actions.scriptMissing') : undefined}
-              className="h-8 text-xs"
-            >
-              <SelectValue placeholder={t('scripts.actions.selectScript')} />
-            </SelectTrigger>
-            <SelectContent className="text-xs">
-              {config.assetId && !script && (
-                <SelectItem value={config.assetId}>{t('scripts.actions.scriptMissingOption')}</SelectItem>
-              )}
-              {scripts.map((item) => (
-                <SelectItem key={item.id} value={item.id}>
-                  <span className="font-mono">{item.name}</span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <SimpleTooltip content={t('scripts.actions.openCode')}>
-          <span className="inline-flex">
-            <InspectorIconButton
-              field
-              variant="outline"
-              type="button"
-              disabled={!onOpenCode}
-              aria-label={t('scripts.actions.openCode')}
-              onClick={() => onOpenCode?.(script?.id)}
-            >
-              <Code2 size={14} />
-            </InspectorIconButton>
-          </span>
-        </SimpleTooltip>
-      </div>
-      {scripts.length === 0 && <p className="text-2xs text-muted-foreground">{t('scripts.actions.noScripts')}</p>}
-      {analysis?.syntaxError && (
-        <p role="alert" className="text-2xs text-destructive">
-          {t('scripts.actions.syntaxError', { line: analysis.syntaxError.line, message: analysis.syntaxError.message })}
-        </p>
-      )}
-      {script && (
-        <Select value={config.function || undefined} onValueChange={(fn) => update({ function: fn })}>
-          <SelectTrigger
-            label={t('scripts.actions.function')}
-            error={functionMissing ? t('scripts.actions.functionMissing', { name: config.function }) : undefined}
-            className="h-8 font-mono text-xs"
-          >
-            <SelectValue placeholder={t('scripts.actions.selectFunction')} />
-          </SelectTrigger>
-          <SelectContent className="text-xs">
-            {functionMissing && config.function && (
-              <SelectItem value={config.function}>
-                {t('scripts.actions.functionMissingOption', { name: config.function })}
-              </SelectItem>
-            )}
-            {functions.map((fn) => (
-              <SelectItem key={fn.name} value={fn.name}>
-                <span className="font-mono">
-                  {fn.async ? 'async ' : ''}
-                  {fn.name}({fn.params.join(', ')})
-                </span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
-      <fieldset className="space-y-1.5">
-        <legend className="text-xs font-medium">{t('scripts.actions.args')}</legend>
-        {args.map(([key, value]) => (
-          <div key={key} className="flex items-end gap-1.5">
-            <Input label={t('scripts.actions.argKey')} value={key} readOnly className="h-8 font-mono text-xs" />
-            <Input
-              key={`${key}:${JSON.stringify(value)}`}
-              label={t('scripts.actions.argValue')}
-              defaultValue={typeof value === 'string' ? value : JSON.stringify(value)}
-              onBlur={(event) => update({ args: { ...config.args, [key]: parseLiteral(event.target.value) } })}
-              className="h-8 font-mono text-xs"
-            />
-            <InspectorIconButton
-              field
-              type="button"
-              aria-label={t('scripts.actions.removeArg', { key })}
-              onClick={() => {
-                const next = { ...config.args }
-                delete next[key]
-                update({ args: Object.keys(next).length ? next : undefined })
-              }}
-            >
-              <Trash2 size={13} />
-            </InspectorIconButton>
-          </div>
-        ))}
-        <div className="flex items-end gap-1.5">
-          <Input
-            label={t('scripts.actions.newArg')}
-            value={draftKey}
-            placeholder="setpoint"
-            onChange={(event) => setDraftKey(event.target.value)}
-            className="h-8 font-mono text-xs"
-          />
-          <InspectorButton
-            type="button"
-            disabled={!/^[A-Za-z_$][\w$]{0,59}$/.test(draftKey.trim()) || draftKey.trim() in (config.args ?? {})}
-            onClick={() => {
-              update({ args: { ...config.args, [draftKey.trim()]: '' } })
-              setDraftKey('')
-            }}
-          >
-            <Plus size={13} />
-            {t('scripts.actions.addArg')}
-          </InspectorButton>
-        </div>
-      </fieldset>
-      <TagListField
-        label={t('scripts.actions.readTags')}
-        tags={tags}
-        value={config.readTagIds ?? []}
-        onChange={(ids) => update({ readTagIds: ids.length ? ids : undefined })}
-      />
-      <TagListField
-        label={t('scripts.actions.writeTags')}
-        tags={writableTags}
-        value={config.writeTagIds ?? []}
-        onChange={(ids) => update({ writeTagIds: ids.length ? ids : undefined })}
-      />
+      {chips || (hint && <p className="text-2xs text-muted-foreground">{hint}</p>)}
     </div>
   )
 }

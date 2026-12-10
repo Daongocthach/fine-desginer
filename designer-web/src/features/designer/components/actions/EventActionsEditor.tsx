@@ -1,5 +1,7 @@
 import { useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Plus } from 'lucide-react'
+import { Button } from '@/common/components/ui/button'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import {
   DropdownMenu,
@@ -23,7 +25,6 @@ import type { TagOption } from '../../utils/tag-picker.utils'
 import { EventActionStep } from './EventActionStep'
 import { ActionTypeMenuContent, EventOptionsSection } from './EventChainParts'
 import type { LanguageOption } from './ScadaActionForms'
-import { InspectorAddButton } from '../inspector/InspectorButtons'
 
 export interface EventActionsEditorProps {
   actions: readonly WidgetAction[] | undefined
@@ -74,7 +75,7 @@ export function EventActionsEditor({
   const setChain = (event: string, chain: WidgetAction[]) => onChange(replaceEventChain(actions, event, chain))
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-1">
       {chains.map(({ event, chain }) => (
         <EventChain
           key={event}
@@ -95,9 +96,16 @@ export function EventActionsEditor({
       {hidden.length > 0 && (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild disabled={disabled}>
-            <InspectorAddButton type="button" aria-label={t('scripts.actions.addEvent')}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              aria-label={t('scripts.actions.addEvent')}
+              className="h-7 gap-1 px-1.5 text-xs font-normal text-primary hover:bg-primary/5 hover:text-primary"
+            >
+              <Plus size={13} aria-hidden="true" />
               {t('scripts.actions.addEvent')}
-            </InspectorAddButton>
+            </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56 text-xs">
             {hidden.map((event) => (
@@ -193,24 +201,28 @@ function EventChain({
   const addActionMenuContent = <ActionTypeMenuContent onSelect={add} />
 
   return (
-    <section aria-labelledby={headingId} className="space-y-2 border-b border-border/50 pb-3 last:border-b-0 last:pb-0">
+    <section aria-labelledby={headingId} className="space-y-1.5 py-1.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <h4 id={headingId} className="truncate text-xs font-semibold text-foreground">
+          <h4 id={headingId} className="truncate text-xs font-medium text-foreground">
             {label}
           </h4>
           {chain.length > 0 && <CountBadge value={chain.length} />}
         </div>
-        {chain.length > 0 && (
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild disabled={disabled}>
-              <InspectorAddButton type="button" className="w-auto">
-                {t('scripts.actions.addAction')}
-              </InspectorAddButton>
-            </DropdownMenuTrigger>
-            {addActionMenuContent}
-          </DropdownMenu>
-        )}
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild disabled={disabled}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="h-6 shrink-0 gap-1 px-1.5 text-2xs font-normal text-primary hover:bg-primary/5 hover:text-primary"
+            >
+              <Plus size={12} aria-hidden="true" />
+              {t('scripts.actions.addAction')}
+            </Button>
+          </DropdownMenuTrigger>
+          {addActionMenuContent}
+        </DropdownMenu>
       </div>
 
       {chain.length > 0 && (
@@ -224,12 +236,7 @@ function EventChain({
       )}
 
       {chain.length === 0 ? (
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild disabled={disabled}>
-            <InspectorAddButton type="button">{t('scripts.actions.addAction')}</InspectorAddButton>
-          </DropdownMenuTrigger>
-          {addActionMenuContent}
-        </DropdownMenu>
+        <p className="text-2xs text-muted-foreground">{t('scripts.actions.noActions')}</p>
       ) : (
         <ol className="space-y-0.5" aria-label={t('scripts.actions.chainLabel', { event: label })}>
           {chain.map((action, index) => {

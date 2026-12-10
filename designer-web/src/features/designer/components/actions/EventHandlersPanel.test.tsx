@@ -43,12 +43,20 @@ describe('EventHandlersPanel', () => {
     expect(mutate).not.toHaveBeenCalled()
   })
 
-  it('does not save again on leave after an explicit save', async () => {
-    const view = render(<EventHandlersPanel projectId="p1" screenId="s1" />)
-    fireEvent.click(screen.getByText('edit'))
-    fireEvent.click(screen.getByRole('button', { name: /lưu|save/i }))
-    await vi.waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
-    view.unmount()
-    expect(mutate).not.toHaveBeenCalled()
+  it('saves shortly after the last edit, then not again on leave', async () => {
+    vi.useFakeTimers()
+    try {
+      mutate.mockImplementation((_input, options?: { onSuccess?: () => void }) => options?.onSuccess?.())
+      const view = render(<EventHandlersPanel projectId="p1" screenId="s1" />)
+      fireEvent.click(screen.getByText('edit'))
+      expect(mutate).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(mutate).toHaveBeenCalledTimes(1)
+      view.unmount()
+      expect(mutate).toHaveBeenCalledTimes(1)
+    } finally {
+      mutate.mockReset()
+      vi.useRealTimers()
+    }
   })
 })

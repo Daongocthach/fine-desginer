@@ -1,3 +1,4 @@
+import type { ScriptFetcher, ScriptFetchOptions } from '../services/script-http-api.service'
 import type { ScriptConsoleLevel, ScriptHostBridge, ScriptHostMessages, ScriptRunRequest } from './script-host'
 
 /** What the answer to a call of a script frame needs from its host. */
@@ -7,6 +8,8 @@ export interface ScriptCallDeps {
   bridge: ScriptHostBridge | null
   /** Calls a project HTTP API by its datasource name with optional `{{name}}` values (`ctx.api`); absent where it is not available. */
   callApi?: (name: string, vars?: Record<string, unknown>) => Promise<unknown>
+  /** Proxies an ad-hoc HTTP request (`ctx.fetch`); absent where it is not available. */
+  fetchHttp?: ScriptFetcher
   messages: ScriptHostMessages
   loginOnlyInRuntime: string
   reply: (value?: unknown, error?: string) => void
@@ -28,9 +31,15 @@ export async function answerScriptCall(
         ? `widget(${JSON.stringify(args[0] || request.widget?.id || '')}).value()`
         : op === 'api'
           ? apiCommand(args)
-          : `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`
+          : op === 'fetch'
+            ? fetchCommand(args)
+            : `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`
   if (op === 'api') {
     await answerApiCall(deps, command, String(args[0]), plainVars(args[1]))
+    return
+  }
+  if (op === 'fetch') {
+    await answerFetchCall(deps, command, String(args[0] ?? ''), plainVars(args[1]) as ScriptFetchOptions | undefined)
     return
   }
   // Live runs only write the tags the action declares.
@@ -106,4 +115,32 @@ async function answerApiCall(
     return
   }
   deps.reply(value)
+}
+
+/** `fetch("https://...")`, or `fetch("POST", "https://...")` when a method is passed. */
+function fetchCommand(args: unknown[]): string {
+  const url = String(args[0] ?? '')
+  const opts = plainVars(args[1])
+  const method = typeof opts?.method === 'string' && opts.method.trim() ? opts.method.trim().toUpperCase() : ''
+  return method ? `fetch(${JSON.stringify(method)}, ${JSON.stringify(url)})` : `fetch(${JSON.stringify(url)})`
+}
+
+/** `ctx.fetch(url, options?)`: proxies the HTTP request through the backend; a transport failure rejects. */
+async function answerFetchCall(
+  deps: ScriptCallDeps,
+  command: string,
+  url: string,
+  options: ScriptFetchOptions | undefined,
+) {
+  if (!deps.fetchHttp) {
+    deps.reply(undefined, deps.messages.unavailable)
+    return
+  }
+  if (deps.mode === 'mock') deps.log('command', command)
+  try {
+    const result = options === undefined ? await deps.fetchHttp(url) : await deps.fetchHttp(url, options)
+    deps.reply(result)
+  } catch (error) {
+    deps.reply(undefined, (error instanceof Error ? error.message : String(error)).slice(0, 500))
+  }
 }
