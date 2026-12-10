@@ -1,5 +1,4 @@
 import { api } from '@/services/api'
-import type { ProjectWidgetStyle } from '@/features/widgets/types'
 import type {
   Project,
   ProjectPayload,
@@ -22,11 +21,6 @@ export function createProject(payload: ProjectPayload) {
 
 export function updateProject(id: string, payload: Partial<ProjectPayload>) {
   return api.patch<Project>(`/projects/${id}`, payload)
-}
-
-/** Replaces the named widget styles (EDIT access; project settings need ADMIN). */
-export function updateProjectWidgetStyles(id: string, styles: ProjectWidgetStyle[]) {
-  return api.put<Project>(`/projects/${id}/widget-styles`, { styles })
 }
 
 /**

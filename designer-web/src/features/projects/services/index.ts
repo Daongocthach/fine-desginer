@@ -27,7 +27,6 @@ export {
   setProjectArchived,
   setRuntimePort,
   updateProject,
-  updateProjectWidgetStyles,
   uploadProjectFavicon,
   uploadProjectThumbnail,
 } from './project.service'

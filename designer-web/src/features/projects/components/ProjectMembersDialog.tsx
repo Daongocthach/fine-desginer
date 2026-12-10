@@ -58,38 +58,34 @@ export function ProjectMembersDialog({ project, onClose }: ProjectMembersDialogP
         <FormDialogContent
           title={t('projectMembers.title')}
           description={project.code ? `${project.name} · ${project.code}` : project.name}
-          className="max-w-3xl"
+          size="lg"
+          bodyClassName="space-y-5"
         >
           {membersQuery.isError && (
             <ErrorBanner message={getErrorMessage(membersQuery.error, t('projectMembers.loadError'))} />
           )}
 
-          <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground">{t('projectMembers.addTitle')}</h3>
-            <AddMemberForm
-              projectId={project.id}
-              maxPermission={isProjectAdmin ? 'ADMIN' : project.accessPermission}
-              canGrantMemberManagement={isProjectAdmin}
-            />
-          </section>
+          <AddMemberForm
+            projectId={project.id}
+            maxPermission={isProjectAdmin ? 'ADMIN' : project.accessPermission}
+            canGrantMemberManagement={isProjectAdmin}
+          />
 
-          <section className="space-y-3">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              {t('projectMembers.listTitle')}
-              {members.length > 0 && (
-                <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
-                  {members.length}
-                </span>
-              )}
-            </h3>
+          <section className="space-y-2 border-t border-border pt-4">
+            <div className="flex items-center justify-between">
+              <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <span>{t('projectMembers.listTitle')}</span>
+                {members.length > 0 && <span className="tabular-nums">({members.length})</span>}
+              </h3>
+            </div>
             {membersQuery.isLoading ? (
-              <LoadingState message={t('projectMembers.loading')} className="min-h-[160px] p-6" />
+              <LoadingState message={t('projectMembers.loading')} className="min-h-[120px] p-4" />
             ) : members.length === 0 ? (
-              <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+              <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
                 {t('projectMembers.empty')}
               </div>
             ) : (
-              <div className="overflow-hidden rounded-xl border border-border">
+              <div className="max-h-80 overflow-y-auto -mx-2 px-2">
                 <MemberList
                   project={project}
                   members={members}

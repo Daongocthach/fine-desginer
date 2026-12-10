@@ -10,7 +10,7 @@ import { MonitoringSourceContext, PREVIEW_MONITORING_SOURCE } from '@/features/m
 import { ScriptConsolePanel } from '@/features/project-code/components/ScriptConsolePanel'
 import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
 import { scriptTextResolver } from '@/features/project-code/script-host/script-texts'
-import { callProjectHttpApi } from '@/features/project-code/services'
+import { callProjectHttpApi, fetchProjectHttp, type ScriptFetchOptions } from '@/features/project-code/services'
 import type { ScriptHostController } from '@/features/project-code/script-host/script-host'
 import { useProject, useProjectGlossary, useProjectLanguages, useProjectTranslations } from '@/features/projects/hooks'
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
@@ -181,6 +181,10 @@ export default function PreviewPage() {
     (name: string, vars?: Record<string, unknown>) => callProjectHttpApi(previewProjectId ?? '', name, vars),
     [previewProjectId],
   )
+  const fetchHttp = useCallback(
+    (url: string, options?: ScriptFetchOptions) => fetchProjectHttp(previewProjectId ?? '', url, options),
+    [previewProjectId],
+  )
   // Scripts write with the designer connection; failures reject with the server error.
   const scriptWriters = useMemo<ScriptWriters | null>(
     () =>
@@ -289,6 +293,7 @@ export default function PreviewPage() {
                           onClosePopup={popups.close}
                           onWriteTag={writeTag}
                           callApi={callApi}
+                          fetchHttp={fetchHttp}
                           showErrors={!consoleOpen}
                           onScreenHost={setScreenHost}
                         >

@@ -34,10 +34,8 @@ import { findWriteBinding, isBindingWritable, isWritableControl, toTagWriteValue
 import { isActiveState } from '../utils/widget-values.utils'
 import { widgetFrameStyle } from '../utils/frame-style.utils'
 import { withoutInvalidScadaBindings } from '../utils/scada-symbol-render.utils'
-import { widgetBlinkPeriod, widgetMotionTransform } from '../utils/widget-motion.utils'
+import { widgetBlinkPeriod, widgetMotionTransform, widgetSpinPeriod } from '../utils/widget-motion.utils'
 import { hmiThemeVars } from '../utils/hmi-theme.utils'
-import { applyWidgetStyles } from '../utils/widget-style.utils'
-import { useWidgetStyles } from '../hooks/useProjectDesign'
 import { getWidgetComponent } from './widget-registry'
 import type { DesignerWidget, TagWriter, TagWriteValue, WidgetComponentProps, WidgetConfig } from '../types'
 import type { TagValueSnapshot } from '@/features/tags/types'
@@ -74,13 +72,8 @@ function WidgetRendererComponent({
   onLocaleChange,
 }: WidgetRendererProps) {
   const { t } = useTranslation()
-  const widgetStyles = useWidgetStyles()
   // Legacy script keys (old releases) run as RUN_SCRIPT actions; same object when there are none.
-  // A named style (`config.styleId`) is drawn under the widget's own config.
-  const widget = useMemo(
-    () => applyWidgetStyles(withMigratedScript(migrateRetiredEquipment(sourceWidget)), widgetStyles),
-    [sourceWidget, widgetStyles],
-  )
+  const widget = useMemo(() => withMigratedScript(migrateRetiredEquipment(sourceWidget)), [sourceWidget])
   // Hooks stay above every early return below.
   const sampleAllowed = useWidgetSampleMode(runtime)
   const isGlobalStale = useLiveDataStale()
@@ -300,6 +293,7 @@ function WidgetRendererComponent({
   // designer's selection box always matches the design geometry.
   const motion = runtime ? widgetMotionTransform(config) : undefined
   const blinkPeriod = runtime ? widgetBlinkPeriod(config) : undefined
+  const spinPeriod = runtime ? widgetSpinPeriod(config) : undefined
   const frameClass = cn(
     'hmi-theme h-full w-full',
     (actionEnabled || press) &&
@@ -343,9 +337,25 @@ function WidgetRendererComponent({
     },
     createElement(WidgetLocaleContext.Provider, { value: locale }, content),
   )
+  // Continuous spin (fans, motors): an outer layer turns, so it adds to the frame's own transform.
+  const spun =
+    spinPeriod === undefined
+      ? frame
+      : createElement(
+          'div',
+          {
+            className: 'hmi-spin h-full w-full',
+            'data-spin': 'true',
+            style: {
+              ['--hmi-spin-period' as string]: `${Math.abs(spinPeriod)}ms`,
+              animationDirection: spinPeriod < 0 ? 'reverse' : undefined,
+            },
+          },
+          frame,
+        )
   const baseElement = boundHidden
-    ? createElement('div', { className: 'h-full w-full opacity-40', 'data-bound-hidden': 'true' }, frame)
-    : frame
+    ? createElement('div', { className: 'h-full w-full opacity-40', 'data-bound-hidden': 'true' }, spun)
+    : spun
 
   if (!runtime) return baseElement
 

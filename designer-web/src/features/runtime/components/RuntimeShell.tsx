@@ -15,7 +15,7 @@ import {
 import { MonitoringSourceContext, runtimeMonitoringSource } from '@/features/monitoring/hooks/useMonitoring'
 import { ScriptRuntime, type ScriptWriters } from '@/features/project-code/components/ScriptRuntime'
 import { scriptTextResolver } from '@/features/project-code/script-host/script-texts'
-import { callRuntimeHttpApi } from '@/features/project-code/services'
+import { callRuntimeHttpApi, fetchRuntimeHttp, type ScriptFetchOptions } from '@/features/project-code/services'
 import { RuntimeCodeContext } from '@/features/project-code/hooks/useRuntimeCodeAssets'
 import type { ProjectGlossaryTerm, ProjectLanguage, WidgetTranslation } from '@/features/projects/types'
 import { applyGlossaryToWidgets, localizeWidgets, resolveConfiguredLocale } from '@/features/projects/utils'
@@ -299,6 +299,10 @@ export function RuntimeShell({
     (name: string, vars?: Record<string, unknown>) => callRuntimeHttpApi(projectId ?? '', name, vars),
     [projectId],
   )
+  const fetchHttp = useCallback(
+    (url: string, options?: ScriptFetchOptions) => fetchRuntimeHttp(projectId ?? '', url, options),
+    [projectId],
+  )
 
   const scriptWriters = useMemo<ScriptWriters>(
     () => ({
@@ -431,6 +435,7 @@ export function RuntimeShell({
                           onClosePopup={popups.close}
                           onWriteTag={writeTag}
                           callApi={callApi}
+                          fetchHttp={fetchHttp}
                         >
                           <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
                             {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (
