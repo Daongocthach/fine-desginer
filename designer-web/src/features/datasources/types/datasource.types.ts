@@ -105,6 +105,8 @@ export interface BrowseOpcUaOptions {
   limit?: number
   /** Re-browse the server when its cached child list is older (epoch ms). */
   fresherThan?: number
+  /** Case-insensitive substring search across displayName, browseName, and nodeId. */
+  search?: string
 }
 
 /** Current value of one OPC UA node, as returned by the connection. */

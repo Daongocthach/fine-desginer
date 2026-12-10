@@ -72,6 +72,28 @@ beforeEach(() => {
   vi.mocked(readOpcUaNodes).mockClear()
   vi.mocked(browseOpcUa).mockReset()
   vi.mocked(browseOpcUa).mockImplementation((_projectId, _id, options = {}) => {
+    if (options.search) {
+      const needle = options.search.toLowerCase()
+      const candidates = [
+        variable('Temperature', { path: ['Temperature'] }),
+        variable('Running', { dataType: 'Boolean', path: ['Running'] }),
+        variable('Load.Tag42', { path: ['Load', 'Load.Tag42'] }),
+      ]
+      const matched = candidates.filter(
+        (node) => node.displayName.toLowerCase().includes(needle) || node.nodeId.toLowerCase().includes(needle),
+      )
+      return Promise.resolve({
+        datasourceId: 'ds-1',
+        nodeId: 'ns=0;i=85',
+        parentNodeId: 'ns=0;i=85',
+        recursive: true,
+        truncated: false,
+        nodes: matched,
+        total: matched.length,
+        offset: 0,
+        nextCursor: null,
+      })
+    }
     const parent = options.nodeId ?? 'ns=0;i=85'
     // Root: two variables and a flat folder with 50k children, served by page.
     const all =
@@ -211,5 +233,29 @@ describe('OpcUaBrowserDialog (read-only)', () => {
     // Row 213 exists only once the second page has arrived.
     await within(tree).findByText('Load.Tag210')
     expect(within(tree).getAllByRole('treeitem').length).toBeLessThan(60)
+  })
+
+  it('searches across OPC UA nodes and lets the user inspect or clear back to the tree', async () => {
+    renderWithProviders(<OpcUaBrowserDialog datasource={datasource} projectId="p1" canCreateTag onClose={() => {}} />)
+    await screen.findByRole('tree')
+
+    const input = screen.getByPlaceholderText('Tìm biến theo tên hoặc NodeId...')
+    fireEvent.change(input, { target: { value: 'Tag42' } })
+
+    const results = await screen.findByRole('listbox', { name: 'Kết quả tìm kiếm OPC UA' })
+    expect(await within(results).findByText('Load.Tag42')).toBeInTheDocument()
+    expect(within(results).getByText(/Load · ns=2;s=Load\.Tag42/)).toBeInTheDocument()
+    expect(browseOpcUa).toHaveBeenCalledWith(
+      'p1',
+      'ds-1',
+      expect.objectContaining({ search: 'Tag42', limit: 200 }),
+      expect.anything(),
+    )
+
+    fireEvent.click(within(results).getByText('Load.Tag42'))
+    expect(await screen.findByText('Giá trị hiện tại')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa tìm kiếm' }))
+    expect(await screen.findByRole('tree')).toBeInTheDocument()
   })
 })

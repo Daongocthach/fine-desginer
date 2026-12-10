@@ -114,5 +114,5 @@ export function useOpcUaBrowser(projectId: string, datasourceId: string) {
   )
   const hasMore = useCallback((nodeId: string) => Boolean(moreByParent[nodeId]), [moreByParent])
 
-  return { ...tree, expandedNodeIds, isExpanded, hasLoaded, hasMore, toggleNode, loadMore, refresh }
+  return { ...tree, expandedNodeIds, fresherThan, isExpanded, hasLoaded, hasMore, toggleNode, loadMore, refresh }
 }

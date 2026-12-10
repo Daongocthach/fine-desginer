@@ -20,6 +20,10 @@ export type OpcUaTreeRow =
       node: OpcUaBrowseNode
       depth: number
       folder: boolean
+      /** Ancestor levels (depth 1..depth-1) that still have siblings below this row. */
+      guides: readonly boolean[]
+      /** True when this row is the last sibling under its parent. */
+      isLast: boolean
       /** 1-based position among the parent's children, and their total (aria-posinset/setsize). */
       position: number
       setSize: number
@@ -29,6 +33,8 @@ export type OpcUaTreeRow =
       key: string
       parentKey: string
       depth: number
+      guides: readonly boolean[]
+      isLast: boolean
       /** loading: first page; empty: no children; more: next page (loads when shown). */
       status: 'loading' | 'empty' | 'more'
     }
@@ -38,32 +44,61 @@ export function buildTreeRows(tree: OpcUaTreeData, objectsExpanded: boolean): Op
   const rows: OpcUaTreeRow[] = [{ kind: 'objects', key: 'objects' }]
   if (!objectsExpanded) return rows
 
-  const visit = (parentKey: string, depth: number) => {
+  const visit = (parentKey: string, depth: number, ancestorGuides: readonly boolean[]) => {
     const children = tree.childrenByParent[parentKey] ?? []
     if (children.length === 0) {
       if (parentKey === ROOT_NODE_KEY && tree.loadingNodeIds.has(parentKey))
-        rows.push({ kind: 'status', key: `loading:${parentKey}`, parentKey, depth, status: 'loading' })
+        rows.push({
+          kind: 'status',
+          key: `loading:${parentKey}`,
+          parentKey,
+          depth,
+          guides: ancestorGuides,
+          isLast: true,
+          status: 'loading',
+        })
       else if (parentKey === ROOT_NODE_KEY || tree.hasLoaded(parentKey))
-        rows.push({ kind: 'status', key: `empty:${parentKey}`, parentKey, depth, status: 'empty' })
+        rows.push({
+          kind: 'status',
+          key: `empty:${parentKey}`,
+          parentKey,
+          depth,
+          guides: ancestorGuides,
+          isLast: true,
+          status: 'empty',
+        })
       return
     }
     const setSize = tree.totalByParent[parentKey] ?? children.length
+    const hasMore = tree.hasMore(parentKey)
     children.forEach((node, index) => {
       const folder = canBrowseNode(node)
+      const isLast = !hasMore && index === children.length - 1
       rows.push({
         kind: 'node',
         key: `${parentKey}>${node.nodeId}`,
         node,
         depth,
         folder,
+        guides: ancestorGuides,
+        isLast,
         position: index + 1,
         setSize,
       })
-      if (folder && tree.isExpanded(node.nodeId) && !tree.loadingNodeIds.has(node.nodeId)) visit(node.nodeId, depth + 1)
+      if (folder && tree.isExpanded(node.nodeId) && !tree.loadingNodeIds.has(node.nodeId))
+        visit(node.nodeId, depth + 1, [...ancestorGuides, !isLast])
     })
-    if (tree.hasMore(parentKey))
-      rows.push({ kind: 'status', key: `more:${parentKey}`, parentKey, depth, status: 'more' })
+    if (hasMore)
+      rows.push({
+        kind: 'status',
+        key: `more:${parentKey}`,
+        parentKey,
+        depth,
+        guides: ancestorGuides,
+        isLast: true,
+        status: 'more',
+      })
   }
-  visit(ROOT_NODE_KEY, 1)
+  visit(ROOT_NODE_KEY, 1, [])
   return rows
 }

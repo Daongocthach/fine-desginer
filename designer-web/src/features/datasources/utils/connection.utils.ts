@@ -11,9 +11,23 @@ export function connectionProtocol(datasource: Pick<Datasource, 'type'>): Connec
   return isConnectionProtocol(type) ? type : undefined
 }
 
+/** Labels of connection types that have no entry in CONNECTION_PROTOCOLS. */
+const OTHER_TYPE_LABELS: Record<string, string> = {
+  MODBUS_TCP: 'Modbus TCP',
+  MODBUS_RTU: 'Modbus RTU',
+  HTTP_API: 'HTTP API',
+  MYSQL: 'MySQL',
+  POSTGRES: 'PostgreSQL',
+  POSTGRESQL: 'PostgreSQL',
+  MSSQL: 'SQL Server',
+  SIMULATOR: 'Simulator',
+}
+
+/** Short protocol name of a connection type, e.g. `MODBUS_RTU` → `Modbus RTU`. */
 export function protocolLabel(type: string): string {
   const protocol = type.toUpperCase()
-  return isConnectionProtocol(protocol) ? CONNECTION_PROTOCOLS[protocol].label : type
+  if (OTHER_TYPE_LABELS[protocol]) return OTHER_TYPE_LABELS[protocol]
+  return isConnectionProtocol(protocol) ? CONNECTION_PROTOCOLS[protocol].label : type.replace(/_/g, ' ')
 }
 
 export function connectionEndpoint(datasource: Pick<Datasource, 'config'>): string | undefined {

@@ -1,19 +1,23 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, Search, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
 import { Dialog, DialogBar, DialogContent } from '@/common/components/ui/dialog'
+import { Input } from '@/common/components/ui/input'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { useProjectTags } from '@/features/tags/hooks'
+import { useDebouncedValue } from '@/hooks'
 import { getErrorMessage } from '@/services/api'
 import { cn } from '@/utils/cn'
 import { useOpcUaBrowser } from '../hooks/useOpcUaBrowser'
 import { useOpcUaNodeValues } from '../hooks/useOpcUaNodeValues'
+import { useOpcUaSearch } from '../hooks/useOpcUaSearch'
 import type { Datasource, OpcUaBrowseNode } from '../types'
 import { isImportableVariable, isVariableNode, ROOT_NODE_KEY, ROOT_OBJECTS_NODE } from '../utils/opc-ua.utils'
 import { CreateTagFromNodeButton } from './opc-ua/CreateTagFromNodeButton'
 import { OpcUaNodeDetails } from './opc-ua/OpcUaNodeDetails'
+import { OpcUaSearchResults } from './opc-ua/OpcUaSearchResults'
 import { OpcUaTree } from './opc-ua/OpcUaTree'
 import { WORKSPACE_DIALOG_SIZE } from '@/common/components/ui/dialog-sizes'
 
@@ -58,6 +62,10 @@ function OpcUaBrowser({
 }: OpcUaBrowserDialogProps & { datasource: Datasource }) {
   const { t } = useTranslation()
   const browser = useOpcUaBrowser(projectId, datasource.id)
+  const [searchText, setSearchText] = useState('')
+  const debouncedSearch = useDebouncedValue(searchText.trim(), 300)
+  const search = useOpcUaSearch(projectId, datasource.id, debouncedSearch, browser.fresherThan)
+  const isSearching = debouncedSearch.length > 0
   const [selectedNode, setSelectedNode] = useState<OpcUaBrowseNode>(ROOT_OBJECTS_NODE)
   const [objectsExpanded, setObjectsExpanded] = useState(true)
   const tagsQuery = useProjectTags(projectId)
@@ -84,6 +92,15 @@ function OpcUaBrowser({
   }
 
   const endpoint = typeof datasource.config?.endpoint === 'string' ? datasource.config.endpoint : ''
+
+  const renderNodeAction = (node: OpcUaBrowseNode) =>
+    canCreateTag &&
+    !tagsQuery.isPending &&
+    !tagsQuery.isError &&
+    isImportableVariable(node) &&
+    !linkedNodeIds.has(node.nodeId) ? (
+      <CreateTagFromNodeButton key={node.nodeId} node={node} projectId={projectId} datasourceId={datasource.id} />
+    ) : null
 
   return (
     <>
@@ -112,39 +129,66 @@ function OpcUaBrowser({
 
       <div className="flex min-h-0 flex-1 divide-x divide-border">
         <div className="flex min-h-0 w-[54%] flex-col">
-          {browser.truncated && (
-            <Alert variant="warning" className="mx-3 mt-3 w-auto py-2">
-              <AlertDescription>{t('ioBrowser.truncatedWarning')}</AlertDescription>
-            </Alert>
+          <div className="border-b border-border px-3 py-2">
+            <div className="relative">
+              <Input
+                value={searchText}
+                onChange={(event) => setSearchText(event.target.value)}
+                placeholder={t('ioBrowser.searchPlaceholder')}
+                aria-label={t('ioBrowser.searchPlaceholder')}
+                startIcon={<Search className="size-3.5" />}
+                className={cn('h-8 text-xs', searchText && 'pr-8')}
+              />
+              {searchText && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => setSearchText('')}
+                  aria-label={t('ioBrowser.clearSearch')}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {isSearching ? (
+            <OpcUaSearchResults
+              nodes={search.nodes}
+              isLoading={search.isLoading}
+              truncated={search.truncated}
+              error={search.error}
+              selectedNodeId={selectedNode.nodeId}
+              linkedNodeIds={linkedNodeIds}
+              renderNodeAction={renderNodeAction}
+              onSelect={setSelectedNode}
+            />
+          ) : (
+            <>
+              {browser.truncated && (
+                <Alert variant="warning" className="mx-3 mt-3 w-auto py-2">
+                  <AlertDescription>{t('ioBrowser.truncatedWarning')}</AlertDescription>
+                </Alert>
+              )}
+              {browser.error && (
+                <Alert variant="destructive" className="mx-3 mt-3 w-auto py-2">
+                  <AlertDescription>{browser.error}</AlertDescription>
+                </Alert>
+              )}
+              <OpcUaTree
+                className="flex-1 px-3 py-2"
+                tree={browser}
+                objectsExpanded={objectsExpanded}
+                onToggleObjects={() => setObjectsExpanded((expanded) => !expanded)}
+                selectedNodeId={selectedNode.nodeId}
+                linkedNodeIds={linkedNodeIds}
+                renderNodeAction={renderNodeAction}
+                onSelect={setSelectedNode}
+              />
+            </>
           )}
-          {browser.error && (
-            <Alert variant="destructive" className="mx-3 mt-3 w-auto py-2">
-              <AlertDescription>{browser.error}</AlertDescription>
-            </Alert>
-          )}
-          <OpcUaTree
-            className="flex-1 px-3 py-2"
-            tree={browser}
-            objectsExpanded={objectsExpanded}
-            onToggleObjects={() => setObjectsExpanded((expanded) => !expanded)}
-            selectedNodeId={selectedNode.nodeId}
-            linkedNodeIds={linkedNodeIds}
-            renderNodeAction={(node) =>
-              canCreateTag &&
-              !tagsQuery.isPending &&
-              !tagsQuery.isError &&
-              isImportableVariable(node) &&
-              !linkedNodeIds.has(node.nodeId) ? (
-                <CreateTagFromNodeButton
-                  key={node.nodeId}
-                  node={node}
-                  projectId={projectId}
-                  datasourceId={datasource.id}
-                />
-              ) : null
-            }
-            onSelect={setSelectedNode}
-          />
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-6">

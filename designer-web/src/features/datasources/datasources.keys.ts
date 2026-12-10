@@ -11,6 +11,8 @@ export const datasourceKeys = {
   browseAll: (projectId: string, id: string) => [...datasourceKeys.project(projectId), 'browse', id] as const,
   browse: (projectId: string, id: string, nodeId: string) =>
     [...datasourceKeys.browseAll(projectId, id), nodeId] as const,
+  browseSearch: (projectId: string, id: string, query: string, fresherThan: number) =>
+    [...datasourceKeys.browseAll(projectId, id), 'search', query, fresherThan] as const,
   /** Last explicit Modbus test of a connection (set by the test mutation, never fetched). */
   modbusTest: (projectId: string, id: string) => [...datasourceKeys.project(projectId), 'modbus-test', id] as const,
   /** Live values of browsed OPC UA nodes; `nodeKey` identifies the node set. */

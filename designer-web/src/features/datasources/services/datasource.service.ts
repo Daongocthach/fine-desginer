@@ -65,11 +65,11 @@ export function readModbus(projectId: string, id: string, request: ModbusReadReq
 export function browseOpcUa(
   projectId: string,
   id: string,
-  { nodeId, recursive, cursor, limit, fresherThan }: BrowseOpcUaOptions = {},
+  { nodeId, recursive, cursor, limit, fresherThan, search }: BrowseOpcUaOptions = {},
   signal?: AbortSignal,
 ) {
   return api.get<OpcUaBrowseResult>(
-    withQuery(`${base(projectId)}/${id}/browse`, { nodeId, recursive, cursor, limit, fresherThan }),
+    withQuery(`${base(projectId)}/${id}/browse`, { nodeId, recursive, cursor, limit, fresherThan, search }),
     { signal },
   )
 }
