@@ -8,20 +8,12 @@ import type {
   WidgetBinding,
   WidgetConfig,
 } from '@/features/widgets/types'
+import { findPart } from '@/features/widgets/utils/model-3d-editor.utils'
 import { selectedObjectId } from '@/features/widgets/utils/model-3d-objects.utils'
 import { boundPartKeys, model3DSettings, withPartStyle } from '@/features/widgets/utils/model-3d.utils'
 import { useModel3DObjects } from './useModel3DObjects'
 
 const NO_PARTS: Model3DPart[] = []
-
-function findPart(parts: readonly Model3DPart[], key: string): Model3DPart | undefined {
-  for (const part of parts) {
-    if (part.key === key) return part
-    const found = findPart(part.children, key)
-    if (found) return found
-  }
-  return undefined
-}
 
 /**
  * State of the 3D editor of one MODEL_3D widget: its part tree, the selected
@@ -43,6 +35,7 @@ export function useModel3DEditing(
   const pendingObjectChange = useModel3DEditorStore((state) => state.pendingObjectChange)
   const boundKeys = useMemo(() => boundPartKeys(widget.bindings), [widget.bindings])
   const highlight = selection?.key ?? null
+  const selectedKeys = selection?.keys ?? []
   const selectedPart = highlight ? findPart(tree, highlight) : undefined
   const sceneObjects = useModel3DObjects(widget, projectId, onConfigChange, onBindingsChange)
   const selectedObject = settings.objects.find((object) => object.id === selectedObjectId(highlight))
@@ -79,6 +72,7 @@ export function useModel3DEditing(
     handle,
     selection,
     highlight,
+    selectedKeys,
     boundKeys,
     selectedPart,
     selectedObject,

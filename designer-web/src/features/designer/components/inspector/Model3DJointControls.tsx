@@ -15,6 +15,7 @@ import { partAxisOf, unitVector, withPartStyle } from '@/features/widgets/utils/
 import { InspectorHint, NumberControl, SegmentedControl } from './InspectorControls'
 import { Model3DParentPicker } from './Model3DParentPicker'
 import { InspectorButton } from './InspectorButtons'
+import { InspectorSection } from '../InspectorSection'
 
 interface Model3DJointControlsProps {
   part: Model3DPart
@@ -81,12 +82,7 @@ export function Model3DJointControls({
     setStyle({ limits: next })
   }
   return (
-    <div className="space-y-2 border-t border-border p-3">
-      <SimpleTooltip content={part.name}>
-        <p className="truncate text-xs font-semibold text-foreground">
-          {t('designer.model3d.joint.title', { name: part.name })}
-        </p>
-      </SimpleTooltip>
+    <InspectorSection id="model3d.joint" title={t('designer.model3d.editor.sections.joint')}>
       <Model3DParentPicker
         label={t('designer.model3d.joint.parent')}
         partKey={part.key}
@@ -230,6 +226,6 @@ export function Model3DJointControls({
           </InspectorButton>
         )}
       </div>
-    </div>
+    </InspectorSection>
   )
 }

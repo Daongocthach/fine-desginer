@@ -26,4 +26,15 @@ describe('useModel3DEditorStore', () => {
     expect(state.selection?.picking).toBe(false)
     expect(state.pendingPivot).toEqual({ widgetId: 'w1', key: '0', point: [1, 2, 3] })
   })
+
+  it('adds and removes parts with Ctrl/Shift-click, the last one stays primary', () => {
+    const store = useModel3DEditorStore.getState()
+    store.select('w1', '0/1')
+    store.toggleSelect('w1', '0/2')
+    expect(selectionOf(useModel3DEditorStore.getState(), 'w1')).toMatchObject({ key: '0/2', keys: ['0/1', '0/2'] })
+    store.toggleSelect('w1', '0/2')
+    expect(selectionOf(useModel3DEditorStore.getState(), 'w1')).toMatchObject({ key: '0/1', keys: ['0/1'] })
+    store.select('w1', null)
+    expect(selectionOf(useModel3DEditorStore.getState(), 'w1')?.keys).toEqual([])
+  })
 })

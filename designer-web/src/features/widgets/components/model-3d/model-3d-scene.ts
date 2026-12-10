@@ -43,8 +43,8 @@ import { applyLook, partLook, updateBlinking, type BlinkingMaterial } from './mo
 import { PartMotion } from './model-3d-motion'
 import { createOrbitControls, KeyboardWalk, setLeftDrag } from './model-3d-navigation'
 import { boundsOf, SceneHighlights } from './model-3d-highlight'
-import { fitDistance, groundPosition, modelOrientation, VIEW_DIRECTIONS } from './model-3d-placement'
-import { gridObjects, niceSize } from './model-3d-grid'
+import { cameraOf, groundPosition, lookAtFrom, modelOrientation, VIEW_DIRECTIONS } from './model-3d-placement'
+import { niceSize, rebuildGrid } from './model-3d-grid'
 
 /** Grid and empty-scene size in model units (metres for converted CAD files). */
 const EMPTY_SIZE = 2
@@ -164,7 +164,7 @@ export class Model3DScene {
 
     this.modelRoot.add(this.pivot)
     this.scene.add(this.modelRoot, this.grid, this.rig.marker, this.objects.root)
-    this.buildGrid(EMPTY_SIZE)
+    rebuildGrid(this.grid, EMPTY_SIZE)
 
     if (options.interactive) {
       const controls = createOrbitControls(this.camera, canvas)
@@ -386,10 +386,7 @@ export class Model3DScene {
     const sphere = object && boundsOf(object)
     if (!sphere) return
     const direction = this.camera.position.clone().sub(this.target)
-    this.target.copy(sphere.center)
-    const radius = Math.max(sphere.radius, this.radius / 500)
-    this.camera.position.copy(this.target).addScaledVector(direction.normalize(), fitDistance(this.camera, radius))
-    this.camera.lookAt(this.target)
+    lookAtFrom(this.camera, this.target.copy(sphere.center), direction, Math.max(sphere.radius, this.radius / 500))
     this.syncControls()
   }
 
@@ -410,15 +407,12 @@ export class Model3DScene {
 
   /** Looks at the target from a direction, far enough away to see the whole model. */
   private lookFrom(direction: Vector3) {
-    this.camera.position.copy(this.target).addScaledVector(direction.normalize(), fitDistance(this.camera, this.radius))
-    this.camera.lookAt(this.target)
+    lookAtFrom(this.camera, this.target, direction, this.radius)
     this.syncControls()
   }
 
   getCamera(): Model3DCamera {
-    const round = (value: number) => Math.round(value * 10000) / 10000
-    const vector = (value: Vector3) => value.toArray().map(round) as [number, number, number]
-    return { position: vector(this.camera.position), target: vector(this.target) }
+    return cameraOf(this.camera, this.target)
   }
 
   /** Applies a saved camera, or the iso view when none is saved. */
@@ -551,7 +545,7 @@ export class Model3DScene {
       this.target.set(...(extent?.center ?? [0, 0, 0]))
     }
     this.modelSize = size
-    this.buildGrid(niceSize(size * 1.5))
+    rebuildGrid(this.grid, niceSize(size * 1.5))
     this.setGroundOffset(this.gridOffset)
     this.camera.near = this.radius / 100
     this.camera.far = this.radius * 200
@@ -561,12 +555,6 @@ export class Model3DScene {
       this.controls.maxDistance = this.radius * 50
     }
     this.requestRender()
-  }
-
-  private buildGrid(size: number) {
-    this.grid.children.forEach((child) => disposeObject(child))
-    this.grid.clear()
-    this.grid.add(...gridObjects(size))
   }
 
   private syncControls() {

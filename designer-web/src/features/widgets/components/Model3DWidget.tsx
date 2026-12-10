@@ -199,7 +199,7 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
         </div>
       )}
       {editing && url && (
-        <div className="pointer-events-none absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-md bg-background/85 px-2 py-1 text-3xs text-muted-foreground shadow-sm">
+        <div className="pointer-events-none absolute top-2 left-2 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-md bg-background/85 px-2 py-1 text-3xs text-muted-foreground shadow-sm">
           {selection?.picking ? (
             <Crosshair size={12} className="shrink-0 text-primary" aria-hidden="true" />
           ) : (

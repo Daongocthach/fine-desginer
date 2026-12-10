@@ -5,6 +5,7 @@ import type { Model3DPart, Model3DSettings, WidgetConfig } from '@/features/widg
 import { siblingPartKeys } from '@/features/widgets/utils/model-3d.utils'
 import { useModel3DJointDetection } from '../../hooks/useModel3DJointDetection'
 import { InspectorButton } from './InspectorButtons'
+import { InspectorSection } from '../InspectorSection'
 
 interface Model3DJointDetectProps {
   projectId?: string
@@ -25,8 +26,7 @@ export function Model3DJointDetect({ projectId, part, tree, settings, onConfigCh
   const siblings = siblingPartKeys(tree, part.key)
   if (!projectId || settings.modelFormat !== 'glb') return null
   return (
-    <div className="space-y-1.5 border-t border-border p-3">
-      <p className="text-xs text-muted-foreground">{t('designer.model3d.joint.detect')}</p>
+    <InspectorSection id="model3d.detect" title={t('designer.model3d.editor.sections.detect')}>
       <div className="flex flex-wrap gap-1">
         {siblings.length > 1 && (
           <InspectorButton type="button" disabled={detecting} onClick={() => void detect(siblings, part.key)}>
@@ -41,6 +41,6 @@ export function Model3DJointDetect({ projectId, part, tree, settings, onConfigCh
           </InspectorButton>
         )}
       </div>
-    </div>
+    </InspectorSection>
   )
 }

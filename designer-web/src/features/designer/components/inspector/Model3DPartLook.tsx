@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { Model3DPart, Model3DPartStyle, Model3DSettings, WidgetConfig } from '@/features/widgets/types'
 import {
   DEFAULT_BLINK_COLOR,
@@ -9,6 +8,7 @@ import {
   withPartStyle,
 } from '@/features/widgets/utils/model-3d.utils'
 import { ColorControl, NumberControl } from './InspectorControls'
+import { InspectorSection } from '../InspectorSection'
 
 interface Model3DPartLookProps {
   part: Model3DPart
@@ -26,12 +26,7 @@ export function Model3DPartLook({ part, settings, onConfigChange }: Model3DPartL
   const setStyle = (patch: Model3DPartStyle) =>
     onConfigChange({ parts: withPartStyle(settings.parts, part.key, patch) })
   return (
-    <div className="space-y-2 border-t border-border p-3">
-      <SimpleTooltip content={part.name}>
-        <p className="truncate text-xs font-semibold text-foreground">
-          {t('designer.model3d.look.title', { name: part.name })}
-        </p>
-      </SimpleTooltip>
+    <InspectorSection id="model3d.look" title={t('designer.model3d.editor.sections.look')}>
       <ColorControl
         label={t('designer.model3d.look.color')}
         value={style?.color}
@@ -64,6 +59,6 @@ export function Model3DPartLook({ part, settings, onConfigChange }: Model3DPartL
         unit="ms"
         onChange={(blinkPeriodMs) => setStyle({ blinkPeriodMs })}
       />
-    </div>
+    </InspectorSection>
   )
 }

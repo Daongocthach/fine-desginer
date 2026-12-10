@@ -77,6 +77,7 @@ describe('model3DSettings', () => {
       background: 'transparent',
       camera: undefined,
       parts: {},
+      partNames: {},
       labels: [],
       objects: [],
     })

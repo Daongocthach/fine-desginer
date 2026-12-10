@@ -13,6 +13,7 @@ import { MODEL_3D_OBJECT_PROPERTIES, objectBindingProperty } from '@/features/wi
 import { InlineTagBinding } from './InlineTagBinding'
 import { ColorControl, NumberControl, SegmentedControl, TextControl } from './InspectorControls'
 import { InspectorIconButton } from './InspectorButtons'
+import { InspectorSection } from '../InspectorSection'
 
 interface Model3DObjectEditorProps {
   widget: DesignerWidget
@@ -62,29 +63,27 @@ function VectorControls({
  * One object of the 3D scene: its place (also set with the gizmo on the
  * canvas), size, colours, conveyor items and the tags that drive it.
  */
-export function Model3DObjectEditor({
-  widget,
-  object,
-  projectId,
-  onUpdate,
-  onRemove,
-  onBindingsChange,
-}: Model3DObjectEditorProps) {
+export function Model3DObjectEditor({ object, onUpdate, onRemove }: Omit<Model3DObjectEditorProps, 'widget' | 'projectId' | 'onBindingsChange'>) {
   const { t } = useTranslation()
   const gizmoMode = useModel3DEditorStore((state) => state.gizmoMode)
   const conveyor = object.conveyor
   const setConveyor = (patch: Partial<Model3DConveyor>) => conveyor && onUpdate({ conveyor: { ...conveyor, ...patch } })
   const sizeLabel = (axis: string) => t(`designer.model3d.objects.size.${object.kind}`, { axis })
   return (
-    <div className="space-y-2 border-t border-border p-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-xs font-semibold text-foreground">
-          {t(`designer.model3d.objects.kinds.${object.kind}`)} · {object.id}
-        </p>
-        <InspectorIconButton type="button" aria-label={t('designer.model3d.objects.remove')} onClick={onRemove}>
+    <InspectorSection
+      id="model3d.object"
+      title={t(`designer.model3d.objects.kinds.${object.kind}`)}
+      action={
+        <InspectorIconButton
+          type="button"
+          tone="danger"
+          aria-label={t('designer.model3d.objects.remove')}
+          onClick={onRemove}
+        >
           <Trash2 size={12} aria-hidden="true" />
         </InspectorIconButton>
-      </div>
+      }
+    >
       <TextControl
         label={t('designer.model3d.objects.name')}
         value={object.name ?? ''}
@@ -181,7 +180,21 @@ export function Model3DObjectEditor({
           />
         </div>
       )}
-      {MODEL_3D_OBJECT_PROPERTIES.filter((property) => property !== 'speed' || conveyor).map((property) => (
+    </InspectorSection>
+  )
+}
+
+/** Tags that drive one scene object (colour, visibility, motion, conveyor speed). */
+export function Model3DObjectBindings({
+  widget,
+  object,
+  projectId,
+  onBindingsChange,
+}: Pick<Model3DObjectEditorProps, 'widget' | 'object' | 'projectId' | 'onBindingsChange'>) {
+  const { t } = useTranslation()
+  return (
+    <InspectorSection id="model3d.objectBindings" title={t('designer.model3d.editor.sections.objectBindings')}>
+      {MODEL_3D_OBJECT_PROPERTIES.filter((property) => property !== 'speed' || object.conveyor).map((property) => (
         <InlineTagBinding
           key={property}
           widget={widget}
@@ -191,6 +204,6 @@ export function Model3DObjectEditor({
           onBindingsChange={onBindingsChange}
         />
       ))}
-    </div>
+    </InspectorSection>
   )
 }

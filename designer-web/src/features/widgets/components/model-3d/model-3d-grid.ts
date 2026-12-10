@@ -1,4 +1,5 @@
-import { AxesHelper, GridHelper, type Material } from 'three'
+import { AxesHelper, GridHelper, type Group, type Material } from 'three'
+import { disposeObject } from './model-3d-loaders'
 
 /** Rounds up to 1, 2 or 5 × 10^n, so the grid has whole-number cells. */
 export function niceSize(value: number) {
@@ -16,4 +17,11 @@ export function gridObjects(size: number) {
   const axes = new AxesHelper(size / 10)
   axes.position.y = size / 2000
   return [grid, axes]
+}
+
+/** Replaces the grid and axes in `group` with ones `size` model units across. */
+export function rebuildGrid(group: Group, size: number) {
+  group.children.forEach((child) => disposeObject(child))
+  group.clear()
+  group.add(...gridObjects(size))
 }

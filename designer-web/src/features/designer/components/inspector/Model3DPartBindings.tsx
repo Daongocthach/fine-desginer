@@ -2,7 +2,6 @@ import { SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible'
-import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type {
   DesignerWidget,
   Model3DPart,
@@ -21,6 +20,7 @@ import { BindingTransformEditor } from '../BindingTransformEditor'
 import { InlineTagBinding } from './InlineTagBinding'
 import { InspectorHint, NumberControl } from './InspectorControls'
 import { InspectorIconButton } from './InspectorButtons'
+import { InspectorSection } from '../InspectorSection'
 
 interface Model3DPartBindingsProps {
   widget: DesignerWidget
@@ -47,12 +47,7 @@ export function Model3DPartBindings({
   const { t } = useTranslation()
   const supported = Boolean(partBindingProperty(part.key, 'color'))
   return (
-    <div className="space-y-2 border-t border-border p-3">
-      <SimpleTooltip content={part.name}>
-        <p className="truncate text-xs font-semibold text-foreground">
-          {t('designer.model3d.binding.title', { name: part.name })}
-        </p>
-      </SimpleTooltip>
+    <InspectorSection id="model3d.bindings" title={t('designer.model3d.editor.sections.bindings')}>
       {supported ? (
         <>
           {MODEL_3D_PART_PROPERTIES.map((property) => (
@@ -80,7 +75,7 @@ export function Model3DPartBindings({
       ) : (
         <InspectorHint>{t('designer.model3d.binding.tooDeep')}</InspectorHint>
       )}
-    </div>
+    </InspectorSection>
   )
 }
 
