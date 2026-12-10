@@ -8,13 +8,7 @@ import { Badge } from '@/common/components/ui/badge'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Label } from '@/common/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/common/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { toast } from '@/common/components/ui/sonner'
 import { getErrorMessage } from '@/services/api'
@@ -62,12 +56,7 @@ function createNewColumn(index: number): ColumnDraft {
   }
 }
 
-export function CreateRuntimeTableDialog({
-  projectId,
-  open,
-  onClose,
-  onCreated,
-}: CreateRuntimeTableDialogProps) {
+export function CreateRuntimeTableDialog({ projectId, open, onClose, onCreated }: CreateRuntimeTableDialogProps) {
   const { t } = useTranslation()
   const createTable = useCreateRuntimeTable(projectId)
 
@@ -99,9 +88,7 @@ export function CreateRuntimeTableDialog({
   }
 
   const handleColumnChange = <K extends keyof ColumnDraft>(id: string, key: K, value: ColumnDraft[K]) => {
-    setColumns((prev) =>
-      prev.map((col) => (col.id === id ? { ...col, [key]: value } : col)),
-    )
+    setColumns((prev) => prev.map((col) => (col.id === id ? { ...col, [key]: value } : col)))
   }
 
   const validate = (): string | null => {

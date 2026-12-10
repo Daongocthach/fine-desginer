@@ -13,8 +13,8 @@ import {
 } from '@/common/components/ui/context-menu'
 import { toast } from '@/common/components/ui/sonner'
 import { cn } from '@/utils/cn'
-import { GroupChevron, GroupCount, GroupName } from '@/features/designer/components/sidebar/SidebarGroupLabel'
-import { TreeGuide } from '@/features/designer/components/sidebar/TreeGuide'
+import { SidebarCaret } from '@/common/components/ui/sidebar-panel'
+import { sidebarRowClass } from '@/common/components/ui/sidebar-panel.styles'
 import type { RuntimeSchemaTable } from '../types/runtime.types'
 import { generateSqlScript } from '../utils/runtime-sql.utils'
 import { ColumnGrid, ColumnNode } from './RuntimeDatabaseColumnNode'
@@ -102,14 +102,12 @@ export function RuntimeDatabaseTree({
               setSelectedNode('tables-group')
               setTablesGroupExpanded((prev) => !prev)
             }}
-            className={cn(
-              'group/header flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 transition-colors hover:bg-accent/40',
-              selectedNode === 'tables-group' && 'bg-accent/40',
-            )}
+            aria-expanded={tablesGroupExpanded}
+            className="group/header mt-1 flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 transition-colors hover:bg-accent/60"
           >
-            <GroupName>{t('runtime.database.tree.tables')}</GroupName>
-            <GroupChevron collapsed={!tablesGroupExpanded} />
-            <GroupCount value={schemaTables.length} />
+            <span className="text-sm font-semibold text-foreground">{t('runtime.database.tree.tables')}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{schemaTables.length}</span>
+            <SidebarCaret open={tablesGroupExpanded} className="ml-auto" />
           </div>
         </ContextMenuTrigger>
         {canManage && (
@@ -138,22 +136,19 @@ export function RuntimeDatabaseTree({
 
       {/* Table List under Tables Group */}
       {tablesGroupExpanded && (
-        <div className="pl-[15px]">
+        <div>
           {schemaTables.length === 0 ? (
-            <div className="group/row relative flex h-8 items-center pl-5">
-              <TreeGuide isLast />
-              <span className="pl-1.5 text-2xs italic text-muted-foreground">{t('runtime.database.noTablesYet')}</span>
-            </div>
+            <p className="flex h-8 items-center px-2 text-2xs italic text-muted-foreground">
+              {t('runtime.database.noTablesYet')}
+            </p>
           ) : (
-            schemaTables.map((table, index) => {
+            schemaTables.map((table) => {
               const isTableOpen = Boolean(expandedTables[table.name])
               const cols = table.columns ?? []
-              const isLast = index === schemaTables.length - 1
 
               return (
                 <div key={table.name}>
-                  <div className="group/row relative h-8 pl-5">
-                    <TreeGuide isLast={isLast} />
+                  <div className="h-8">
                     <ContextMenu modal={false}>
                       <ContextMenuTrigger asChild>
                         <div
@@ -163,14 +158,17 @@ export function RuntimeDatabaseTree({
                           }}
                           onDoubleClick={() => handleTableDoubleClick(table)}
                           aria-expanded={cols.length > 0 ? isTableOpen : undefined}
-                          className="flex h-full min-w-0 cursor-pointer items-center gap-1.5 pr-2 pl-1 text-xs"
+                          className={cn(
+                            'flex h-full min-w-0 cursor-pointer items-center gap-2 px-2 text-xs',
+                            sidebarRowClass(selectedNode === `table:${table.name}`),
+                          )}
                         >
                           <Table2
                             aria-hidden="true"
                             className={cn('size-3.5 shrink-0 text-muted-foreground', isTableOpen && 'text-primary')}
                           />
                           <span className="min-w-0 flex-1 truncate font-medium text-foreground">{table.name}</span>
-                          <span className="shrink-0 font-mono text-2xs tabular-nums text-muted-foreground">
+                          <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
                             {t('runtime.database.rowCount', { count: table.rowCount })}
                           </span>
                         </div>
@@ -303,10 +301,9 @@ export function RuntimeDatabaseTree({
                     </ContextMenu>
                   </div>
 
-                  {/* Columns under table, as a grid */}
+                  {/* Columns under table, as a compact tree list */}
                   {isTableOpen && cols.length > 0 && (
-                    <div className="relative py-1.5 pr-1 pl-5">
-                      {!isLast && <span aria-hidden="true" className="absolute top-0 left-0 h-full w-px bg-border" />}
+                    <div className="mb-1 ml-3.5 border-l border-border pl-2">
                       <ColumnGrid>
                         {cols.map((col) => (
                           <ColumnNode

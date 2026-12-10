@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Database, Download, Play, Plus, RotateCw, Trash2 } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Database, Download, RotateCw, SquareTerminal, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -11,7 +11,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/common/components/ui/alert-dialog'
-import { SidebarAddButton } from '@/common/components/ui/sidebar-panel'
+import { SidebarAddButton, SidebarPanelTitle, SidebarRowAvatar } from '@/common/components/ui/sidebar-panel'
+import { sidebarRowClass } from '@/common/components/ui/sidebar-panel.styles'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { toast } from '@/common/components/ui/sonner'
@@ -19,6 +20,7 @@ import { saveBlob } from '@/features/projects/utils/release.utils'
 import { formatBytes } from '@/features/system/utils'
 import { getErrorMessage } from '@/services/api'
 import { formatDateParts } from '@/utils/date.utils'
+import { cn } from '@/utils/cn'
 import {
   useCreateRuntimeBackup,
   useDeleteRuntimeDatabase,
@@ -28,23 +30,26 @@ import {
   useRuntimeSchema,
 } from '../hooks/useRuntimeAdmin'
 import { downloadRuntimeBackup } from '../services/runtime.service'
-import { quoteSqlIdentifier } from '../utils/runtime-sql.utils'
+import { generateSqlScript, quoteSqlIdentifier } from '../utils/runtime-sql.utils'
 import { CreateRuntimeTableDialog } from './CreateRuntimeTableDialog'
 import { RuntimeDatabaseTree } from './RuntimeDatabaseTree'
 import { RuntimeQueryToolDialog } from './RuntimeQueryToolDialog'
-import { RuntimeSectionHeader } from './RuntimeSectionHeader'
 import { RuntimeTableDialog } from './RuntimeTableDialog'
 
 export interface RuntimeDatabaseSectionProps {
   projectId: string
   canManage: boolean
+  /** Panel title shown in the header with the database actions. */
+  title: string
+  /** Shown above the database (e.g. the read-only note). */
+  notice?: ReactNode
 }
 
 /**
  * Project SQLite runtime database: status, database tree with pgAdmin-style
  * context menus, Query Tool, table creation/editing, and backup download/delete actions.
  */
-export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabaseSectionProps) {
+export function RuntimeDatabaseSection({ projectId, canManage, title, notice }: RuntimeDatabaseSectionProps) {
   const { t, i18n } = useTranslation()
   const dbQuery = useRuntimeDatabase(projectId)
   const schemaQuery = useRuntimeSchema(projectId)
@@ -113,25 +118,72 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
     }
   }
 
+  const refresh = () => {
+    void schemaQuery.refetch()
+    void dbQuery.refetch()
+  }
+  const openQueryTool = () => setQueryToolState({ open: true, sql: '' })
+
+  const header = (
+    <header className="flex min-h-13 shrink-0 items-center gap-1 border-b border-border px-3 py-2.5">
+      <div className="min-w-0 flex-1">
+        <SidebarPanelTitle>{title}</SidebarPanelTitle>
+      </div>
+      {canManage && db && (
+        <>
+          <SimpleTooltip content={t('runtime.database.menu.openQueryTool')}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground hover:text-foreground"
+              aria-label={t('runtime.database.menu.openQueryTool')}
+              onClick={openQueryTool}
+            >
+              <SquareTerminal className="size-4" aria-hidden="true" />
+            </Button>
+          </SimpleTooltip>
+          <SidebarAddButton label={t('runtime.database.createTable')} onClick={() => setShowCreateTable(true)} />
+        </>
+      )}
+      <SimpleTooltip content={t('runtime.database.menu.refresh')}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="text-muted-foreground hover:text-foreground"
+          aria-label={t('runtime.database.menu.refresh')}
+          onClick={refresh}
+        >
+          <RotateCw className="size-3.5" aria-hidden="true" />
+        </Button>
+      </SimpleTooltip>
+    </header>
+  )
+
+  const shell = (body: ReactNode) => (
+    <section className="flex h-full min-h-0 flex-col" aria-label={title}>
+      {header}
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
+        {notice}
+        {body}
+      </div>
+    </section>
+  )
+
   if (dbQuery.isError) {
-    return (
-      <section className="space-y-2">
-        <RuntimeSectionHeader title={t('runtime.database.sectionTitle')} />
-        <p role="alert" className="text-sm text-destructive">
-          {getErrorMessage(dbQuery.error, t('runtime.database.loadError'))}
-        </p>
-      </section>
+    return shell(
+      <p role="alert" className="px-2 text-sm text-destructive">
+        {getErrorMessage(dbQuery.error, t('runtime.database.loadError'))}
+      </p>,
     )
   }
 
   if (!db) {
-    return (
-      <section className="space-y-2">
-        <RuntimeSectionHeader title={t('runtime.database.sectionTitle')} />
-        <p role="status" className="text-sm text-muted-foreground">
-          {t('runtime.database.loading')}
-        </p>
-      </section>
+    return shell(
+      <p role="status" className="px-2 text-sm text-muted-foreground">
+        {t('runtime.database.loading')}
+      </p>,
     )
   }
 
@@ -142,140 +194,121 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
       rowCount: t.rowCount,
       columns: [],
     }))
+  const created = db.createdAt ? formatDateParts(db.createdAt, i18n.language) : undefined
 
-  return (
-    <section className="space-y-3">
+  return shell(
+    <>
       {!db.exists ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/20 p-6 text-center text-muted-foreground">
           <Database className="mb-2 h-7 w-7 text-muted-foreground/60" />
           <p className="text-xs font-medium text-foreground">{t('runtime.database.noTablesYet')}</p>
           <p className="mt-1 text-2xs text-muted-foreground">{t('runtime.database.noData')}</p>
-          {canManage && (
-            <div className="mt-3 flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 gap-1 px-2.5 text-xs"
-                onClick={() => setQueryToolState({ open: true, sql: '' })}
-              >
-                <Play className="h-3.5 w-3.5 text-primary" />
-                <span>{t('runtime.database.menu.openQueryTool')}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 gap-1 px-2.5 text-xs"
-                onClick={() => setShowCreateTable(true)}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                {t('runtime.database.createTable')}
-              </Button>
-            </div>
-          )}
         </div>
       ) : (
-        <div className="space-y-4">
-          {/* Database file info */}
-          <div className="border-b border-border pb-3">
-            <div className="flex items-start justify-between gap-2 px-1 py-1 text-xs">
-              <div className="flex min-w-0 items-center gap-2">
-                <div className="min-w-0">
-                  <span className="block whitespace-normal [overflow-wrap:anywhere] text-sm font-semibold">
-                    {db.fileName}
-                  </span>
-                  {db.createdAt && (
-                    <time dateTime={db.createdAt} className="mt-1 block text-2xs text-muted-foreground tabular-nums">
-                      {formatDateParts(db.createdAt, i18n.language).date}{' '}
-                      {formatDateParts(db.createdAt, i18n.language).time}
-                    </time>
-                  )}
-                  <span className="mt-0.5 block text-2xs tabular-nums text-muted-foreground">
-                    {formatBytes(db.sizeBytes)}
-                  </span>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-0.5">
-                <SimpleTooltip content={t('runtime.database.download')}>
+        <>
+          {/* Database file: one two-line row, click to open SQL editor, actions on hover */}
+          <div
+            onClick={
+              canManage
+                ? () => {
+                    const firstTable = schemaTables[0]
+                    setQueryToolState({
+                      open: true,
+                      sql: firstTable ? generateSqlScript('SELECT_100', { table: firstTable }) : '',
+                      autoRun: Boolean(firstTable),
+                    })
+                  }
+                : undefined
+            }
+            onKeyDown={
+              canManage
+                ? (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      const firstTable = schemaTables[0]
+                      setQueryToolState({
+                        open: true,
+                        sql: firstTable ? generateSqlScript('SELECT_100', { table: firstTable }) : '',
+                        autoRun: Boolean(firstTable),
+                      })
+                    }
+                  }
+                : undefined
+            }
+            role={canManage ? 'button' : undefined}
+            tabIndex={canManage ? 0 : undefined}
+            className={cn(
+              'group flex items-center gap-2.5 px-2 py-2',
+              canManage && 'cursor-pointer',
+              sidebarRowClass(false),
+            )}
+          >
+            <SidebarRowAvatar>
+              <Database aria-hidden="true" />
+            </SidebarRowAvatar>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-foreground">{db.fileName}</p>
+              <p className="truncate text-xs text-muted-foreground tabular-nums">
+                {formatBytes(db.sizeBytes)}
+                {created && (
+                  <>
+                    {' · '}
+                    <SimpleTooltip content={`${created.date} ${created.time}`}>
+                      <time dateTime={db.createdAt ?? undefined}>{created.date}</time>
+                    </SimpleTooltip>
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+              <SimpleTooltip content={t('runtime.database.download')}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="text-muted-foreground hover:text-foreground"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    void handleDownload()
+                  }}
+                  disabled={isDownloading}
+                  aria-label={t('runtime.database.download')}
+                >
+                  <Download className="size-3.5" />
+                </Button>
+              </SimpleTooltip>
+              {canManage && (
+                <SimpleTooltip content={t('runtime.database.deleteDatabase')}>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    className="text-muted-foreground"
-                    onClick={handleDownload}
-                    disabled={isDownloading}
-                    aria-label={t('runtime.database.download')}
+                    className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setConfirmDeleteDatabase(true)
+                    }}
+                    aria-label={t('runtime.database.deleteDatabase')}
                   >
-                    <Download className="h-3.5 w-3.5" />
+                    <Trash2 className="size-3.5" />
                   </Button>
                 </SimpleTooltip>
-                {canManage && (
-                  <SimpleTooltip content={t('runtime.database.deleteDatabase')}>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      className="text-muted-foreground"
-                      onClick={() => setConfirmDeleteDatabase(true)}
-                      aria-label={t('runtime.database.deleteDatabase')}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </SimpleTooltip>
-                )}
-              </div>
+              )}
             </div>
           </div>
 
-          {/* Tables Section with Tree */}
-          <div className="space-y-2">
-            {canManage && (
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="mr-auto gap-2"
-                  onClick={() => setQueryToolState({ open: true, sql: '' })}
-                >
-                  <Play className="size-3.5" />
-                  {t('runtime.database.menu.openQueryTool')}
-                </Button>
-                <SidebarAddButton label={t('runtime.database.createTable')} onClick={() => setShowCreateTable(true)} />
-                <SimpleTooltip content={t('runtime.database.menu.refresh')}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t('runtime.database.menu.refresh')}
-                    onClick={() => {
-                      void schemaQuery.refetch()
-                      void dbQuery.refetch()
-                    }}
-                  >
-                    <RotateCw className="size-3.5" />
-                  </Button>
-                </SimpleTooltip>
-              </div>
-            )}
-
-            <RuntimeDatabaseTree
-              projectId={projectId}
-              canManage={canManage}
-              schemaTables={schemaTables}
-              onOpenQueryTool={(opts) => setQueryToolState({ open: true, ...opts })}
-              onEditTableData={(tableName) => setBrowsingTable(tableName)}
-              onRefresh={() => {
-                schemaQuery.refetch()
-                dbQuery.refetch()
-              }}
-              onCreateBackup={handleDownload}
-              onDropTable={handleDropTable}
-              onTruncateTable={handleTruncateTable}
-            />
-          </div>
-        </div>
+          <RuntimeDatabaseTree
+            projectId={projectId}
+            canManage={canManage}
+            schemaTables={schemaTables}
+            onOpenQueryTool={(opts) => setQueryToolState({ open: true, ...opts })}
+            onEditTableData={(tableName) => setBrowsingTable(tableName)}
+            onRefresh={refresh}
+            onCreateBackup={handleDownload}
+            onDropTable={handleDropTable}
+            onTruncateTable={handleTruncateTable}
+          />
+        </>
       )}
 
       {/* Browsing table data dialog */}
@@ -329,6 +362,6 @@ export function RuntimeDatabaseSection({ projectId, canManage }: RuntimeDatabase
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </>,
   )
 }

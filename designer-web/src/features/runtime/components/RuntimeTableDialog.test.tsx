@@ -41,9 +41,7 @@ describe('RuntimeTableDialog', () => {
       error: null,
     } as never)
 
-    renderWithProviders(
-      <RuntimeTableDialog projectId="p1" tableName="users" onClose={onClose} />,
-    )
+    renderWithProviders(<RuntimeTableDialog projectId="p1" tableName="users" onClose={onClose} />)
 
     expect(screen.getByRole('status')).toHaveTextContent(/Đang tải dữ liệu/)
   })
@@ -69,9 +67,7 @@ describe('RuntimeTableDialog', () => {
       error: null,
     } as never)
 
-    renderWithProviders(
-      <RuntimeTableDialog projectId="p1" tableName="users" onClose={onClose} />,
-    )
+    renderWithProviders(<RuntimeTableDialog projectId="p1" tableName="users" onClose={onClose} />)
 
     expect(screen.getByText('Bảng users')).toBeInTheDocument()
     expect(screen.getByText('id')).toBeInTheDocument()
@@ -103,9 +99,7 @@ describe('RuntimeTableDialog', () => {
       error: null,
     } as never)
 
-    renderWithProviders(
-      <RuntimeTableDialog projectId="p1" tableName="users" canManage={true} onClose={onClose} />,
-    )
+    renderWithProviders(<RuntimeTableDialog projectId="p1" tableName="users" canManage={true} onClose={onClose} />)
 
     expect(screen.getByRole('button', { name: 'Thêm dòng' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Thêm cột' })).toBeInTheDocument()
@@ -136,9 +130,7 @@ describe('RuntimeTableDialog', () => {
       error: null,
     } as never)
 
-    renderWithProviders(
-      <RuntimeTableDialog projectId="p1" tableName="users" canManage={true} onClose={onClose} />,
-    )
+    renderWithProviders(<RuntimeTableDialog projectId="p1" tableName="users" canManage={true} onClose={onClose} />)
 
     expect(screen.getByText(/Bảng chỉ đọc/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Thêm dòng' })).not.toBeInTheDocument()
@@ -161,9 +153,7 @@ describe('RuntimeTableDialog', () => {
       error: null,
     } as never)
 
-    renderWithProviders(
-      <RuntimeTableDialog projectId="p1" tableName="users" onClose={onClose} />,
-    )
+    renderWithProviders(<RuntimeTableDialog projectId="p1" tableName="users" onClose={onClose} />)
 
     expect(screen.getByText('Trang 1 / 2')).toBeInTheDocument()
     const nextButton = screen.getByLabelText('Trang sau')
@@ -171,12 +161,7 @@ describe('RuntimeTableDialog', () => {
 
     fireEvent.click(nextButton)
 
-    expect(runtimeAdminHooks.useRuntimeTableData).toHaveBeenCalledWith(
-      'p1',
-      'users',
-      { offset: 50, limit: 50 },
-      true,
-    )
+    expect(runtimeAdminHooks.useRuntimeTableData).toHaveBeenCalledWith('p1', 'users', { offset: 50, limit: 50 }, true)
   })
 
   it('renders error message on load failure', () => {
@@ -187,9 +172,7 @@ describe('RuntimeTableDialog', () => {
       error: new Error('Permission denied'),
     } as never)
 
-    renderWithProviders(
-      <RuntimeTableDialog projectId="p1" tableName="users" onClose={onClose} />,
-    )
+    renderWithProviders(<RuntimeTableDialog projectId="p1" tableName="users" onClose={onClose} />)
 
     expect(screen.getByRole('alert')).toHaveTextContent('Permission denied')
   })

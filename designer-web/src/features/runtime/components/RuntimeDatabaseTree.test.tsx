@@ -40,7 +40,7 @@ describe('RuntimeDatabaseTree', () => {
 
     expect(screen.queryByText('runtime.db')).not.toBeInTheDocument()
     expect(screen.getByText('Bảng')).toBeInTheDocument()
-    expect(screen.getByText('(2)')).toBeInTheDocument()
+    expect(screen.getByText('Bảng').parentElement).toHaveTextContent('Bảng2')
     expect(screen.getByText('users')).toBeInTheDocument()
     expect(screen.getByText('logs')).toBeInTheDocument()
   })

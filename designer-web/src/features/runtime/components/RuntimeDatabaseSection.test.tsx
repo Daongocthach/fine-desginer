@@ -5,23 +5,16 @@ import { RuntimeDatabaseSection } from './RuntimeDatabaseSection'
 import * as runtimeAdminHooks from '../hooks/useRuntimeAdmin'
 import type { RuntimeDatabaseInfo } from '../types/runtime.types'
 
-const {
-  mutateCreate,
-  mutateDelete,
-  mutateDeleteDatabase,
-  mutateDropTable,
-  mutateCreateTable,
-  download,
-  save,
-} = vi.hoisted(() => ({
-  download: vi.fn(),
-  save: vi.fn(),
-  mutateCreate: vi.fn(),
-  mutateDelete: vi.fn(),
-  mutateDeleteDatabase: vi.fn(),
-  mutateDropTable: vi.fn(),
-  mutateCreateTable: vi.fn(),
-}))
+const { mutateCreate, mutateDelete, mutateDeleteDatabase, mutateDropTable, mutateCreateTable, download, save } =
+  vi.hoisted(() => ({
+    download: vi.fn(),
+    save: vi.fn(),
+    mutateCreate: vi.fn(),
+    mutateDelete: vi.fn(),
+    mutateDeleteDatabase: vi.fn(),
+    mutateDropTable: vi.fn(),
+    mutateCreateTable: vi.fn(),
+  }))
 
 vi.mock('../hooks/useRuntimeAdmin', () => ({
   useRuntimeDatabase: vi.fn(),
@@ -147,7 +140,7 @@ describe('RuntimeDatabaseSection', () => {
       isError: false,
     } as never)
 
-    renderWithProviders(<RuntimeDatabaseSection projectId="p1" canManage={true} />)
+    renderWithProviders(<RuntimeDatabaseSection title="Dữ liệu nội bộ" projectId="p1" canManage={true} />)
     expect(screen.getByRole('status')).toHaveTextContent(/Đang tải/)
   })
 
@@ -167,7 +160,7 @@ describe('RuntimeDatabaseSection', () => {
       isError: false,
     } as never)
 
-    renderWithProviders(<RuntimeDatabaseSection projectId="p1" canManage={true} />)
+    renderWithProviders(<RuntimeDatabaseSection title="Dữ liệu nội bộ" projectId="p1" canManage={true} />)
     expect(screen.getByText('Chưa có dữ liệu – được tạo khi runtime chạy lần đầu')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Tạo bảng' })).toBeInTheDocument()
   })
@@ -179,7 +172,7 @@ describe('RuntimeDatabaseSection', () => {
       isError: false,
     } as never)
 
-    renderWithProviders(<RuntimeDatabaseSection projectId="p1" canManage={true} />)
+    renderWithProviders(<RuntimeDatabaseSection title="Dữ liệu nội bộ" projectId="p1" canManage={true} />)
 
     expect(screen.getByText('runtime.db')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Tạo bảng' })).toBeInTheDocument()
@@ -194,10 +187,25 @@ describe('RuntimeDatabaseSection', () => {
     mutateCreate.mockResolvedValue(sampleDb.backups[0])
     const blob = new Blob(['sqlite'])
     download.mockResolvedValue(blob)
-    renderWithProviders(<RuntimeDatabaseSection projectId="p1" canManage />)
+    renderWithProviders(<RuntimeDatabaseSection title="Dữ liệu nội bộ" projectId="p1" canManage />)
     fireEvent.click(screen.getByRole('button', { name: 'Tải về' }))
     await waitFor(() => expect(save).toHaveBeenCalledWith(blob, 'runtime.db'))
     expect(download).toHaveBeenCalledWith('p1', sampleDb.backups[0].fileName)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opens the SQL query tool when clicking the runtime.db row', () => {
+    vi.mocked(runtimeAdminHooks.useRuntimeDatabase).mockReturnValue({
+      data: sampleDb,
+      isPending: false,
+      isError: false,
+    } as never)
+
+    renderWithProviders(<RuntimeDatabaseSection title="Dữ liệu nội bộ" projectId="p1" canManage={true} />)
+
+    fireEvent.click(screen.getByText('runtime.db'))
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('opens table dialog when clicking "Sửa dữ liệu" on table', () => {
@@ -207,7 +215,7 @@ describe('RuntimeDatabaseSection', () => {
       isError: false,
     } as never)
 
-    renderWithProviders(<RuntimeDatabaseSection projectId="p1" canManage={true} />)
+    renderWithProviders(<RuntimeDatabaseSection title="Dữ liệu nội bộ" projectId="p1" canManage={true} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Sửa dữ liệu users' }))
 
@@ -222,7 +230,7 @@ describe('RuntimeDatabaseSection', () => {
       isError: false,
     } as never)
 
-    renderWithProviders(<RuntimeDatabaseSection projectId="p1" canManage={true} />)
+    renderWithProviders(<RuntimeDatabaseSection title="Dữ liệu nội bộ" projectId="p1" canManage={true} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Xóa bảng users' }))
     expect(mutateDropTable).toHaveBeenCalledWith('users')
@@ -235,7 +243,7 @@ describe('RuntimeDatabaseSection', () => {
       isError: false,
     } as never)
 
-    renderWithProviders(<RuntimeDatabaseSection projectId="p1" canManage={true} />)
+    renderWithProviders(<RuntimeDatabaseSection title="Dữ liệu nội bộ" projectId="p1" canManage={true} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Xoá database' }))
     expect(screen.getByText('Xoá database?')).toBeInTheDocument()
@@ -254,7 +262,7 @@ describe('RuntimeDatabaseSection', () => {
       isError: false,
     } as never)
 
-    renderWithProviders(<RuntimeDatabaseSection projectId="p1" canManage={false} />)
+    renderWithProviders(<RuntimeDatabaseSection title="Dữ liệu nội bộ" projectId="p1" canManage={false} />)
 
     expect(screen.queryByRole('button', { name: 'Tạo bảng' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Mở Query Tool' })).not.toBeInTheDocument()

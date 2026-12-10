@@ -5,13 +5,7 @@ import { Checkbox } from '@/common/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/common/components/ui/dialog'
 import { Input } from '@/common/components/ui/input'
 import { Label } from '@/common/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/common/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/common/components/ui/select'
 import { toast } from '@/common/components/ui/sonner'
 import { getErrorMessage } from '@/services/api'
 import { useAddRuntimeColumn } from '../hooks/useRuntimeAdmin'
@@ -27,12 +21,7 @@ export interface AddRuntimeColumnDialogProps {
   onClose: () => void
 }
 
-export function AddRuntimeColumnDialog({
-  projectId,
-  tableName,
-  open,
-  onClose,
-}: AddRuntimeColumnDialogProps) {
+export function AddRuntimeColumnDialog({ projectId, tableName, open, onClose }: AddRuntimeColumnDialogProps) {
   const { t } = useTranslation()
   const addColumn = useAddRuntimeColumn(projectId, tableName)
 
@@ -146,11 +135,7 @@ export function AddRuntimeColumnDialog({
           </div>
 
           <div className="flex items-center space-x-2">
-            <Checkbox
-              id="col-not-null"
-              checked={notNull}
-              onCheckedChange={(checked) => setNotNull(Boolean(checked))}
-            />
+            <Checkbox id="col-not-null" checked={notNull} onCheckedChange={(checked) => setNotNull(Boolean(checked))} />
             <Label htmlFor="col-not-null" className="text-xs font-medium cursor-pointer">
               {t('runtime.database.notNull')}
             </Label>

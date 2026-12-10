@@ -9,13 +9,7 @@ describe('RuntimeConfirmTableDialog', () => {
     const onClose = vi.fn()
 
     renderWithProviders(
-      <RuntimeConfirmTableDialog
-        open={true}
-        onClose={onClose}
-        tableName="users"
-        action="drop"
-        onConfirm={onConfirm}
-      />,
+      <RuntimeConfirmTableDialog open={true} onClose={onClose} tableName="users" action="drop" onConfirm={onConfirm} />,
     )
 
     const confirmBtn = screen.getByRole('button', { name: 'Xóa bảng' })

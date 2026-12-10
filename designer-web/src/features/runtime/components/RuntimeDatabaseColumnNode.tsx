@@ -6,13 +6,10 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from '@/common/components/ui/context-menu'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/common/components/ui/table'
+import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import type { RuntimeColumnSchema, RuntimeSchemaTable } from '../types/runtime.types'
 import { generateSqlScript } from '../utils/runtime-sql.utils'
-
-const DASH = <span className="text-muted-foreground/60">–</span>
-const CELL = 'px-2 py-1.5 text-2xs'
 
 interface ColumnNodeProps {
   table: RuntimeSchemaTable
@@ -24,7 +21,7 @@ interface ColumnNodeProps {
   onOpenQueryTool: (options: { sql: string; autoRun?: boolean }) => void
 }
 
-/** One column of a runtime table, as a row of the column grid: name, key, type and constraint. */
+/** One column of a runtime table, as a compact tree row: name, key/constraint badge, and type. */
 export function ColumnNode({
   table,
   column,
@@ -39,33 +36,36 @@ export function ColumnNode({
   return (
     <ContextMenu modal={false}>
       <ContextMenuTrigger asChild>
-        <TableRow
+        <li
           onClick={onSelect}
-          className={cn('cursor-pointer hover:bg-accent/50', isSelected && 'bg-accent text-accent-foreground')}
+          className={cn(
+            'flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-2xs transition-colors hover:bg-accent/60',
+            isSelected && 'bg-accent text-accent-foreground',
+          )}
         >
-          <TableCell className={cn(CELL, 'max-w-0 truncate font-semibold text-foreground')}>{column.name}</TableCell>
-          <TableCell className={cn(CELL, 'border-l border-border text-center')}>
-            {column.primaryKey ? (
-              <span className="rounded bg-warning/15 px-1.5 py-0.5 text-3xs font-bold text-warning">PK</span>
-            ) : (
-              DASH
+          <span className="flex min-w-0 flex-1 items-center gap-1.5">
+            <SimpleTooltip content={column.name}>
+              <span className="min-w-0 truncate font-mono font-medium text-foreground">{column.name}</span>
+            </SimpleTooltip>
+            {column.primaryKey && (
+              <SimpleTooltip content={t('runtime.database.tree.primaryKey')}>
+                <span className="shrink-0 rounded bg-warning/15 px-1 py-0.5 text-3xs leading-none font-bold text-warning">
+                  PK
+                </span>
+              </SimpleTooltip>
             )}
-          </TableCell>
-          <TableCell className={cn(CELL, 'border-l border-border text-center font-mono text-3xs uppercase')}>
-            {column.type || 'TEXT'}
-          </TableCell>
-          <TableCell className={cn(CELL, 'border-l border-border text-center')}>
-            {column.primaryKey ? (
-              <span className="text-3xs whitespace-nowrap">{t('runtime.database.tree.primaryKey')}</span>
-            ) : column.notNull ? (
-              <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-3xs font-bold whitespace-nowrap text-destructive">
-                NOT NULL
-              </span>
-            ) : (
-              DASH
+          </span>
+          <span className="flex shrink-0 items-center gap-1">
+            <span className="font-mono text-3xs uppercase text-muted-foreground">{column.type || 'TEXT'}</span>
+            {!column.primaryKey && column.notNull && (
+              <SimpleTooltip content="NOT NULL">
+                <span className="rounded bg-destructive/10 px-1 py-0.5 text-3xs leading-none font-bold text-destructive">
+                  NN
+                </span>
+              </SimpleTooltip>
             )}
-          </TableCell>
-        </TableRow>
+          </span>
+        </li>
       </ContextMenuTrigger>
 
       {canManage && (
@@ -91,34 +91,7 @@ export function ColumnNode({
   )
 }
 
-/** Bordered column grid shown under an expanded runtime table. */
+/** Compact tree list of columns shown under an expanded runtime table. */
 export function ColumnGrid({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslation()
-  const head = 'h-auto px-2 py-1.5 text-3xs font-bold normal-case tracking-normal text-foreground'
-
-  return (
-    <Table wrapperClassName="h-auto flex-none overflow-hidden" className="table-fixed text-2xs">
-      <colgroup>
-        <col />
-        <col className="w-10" />
-        <col className="w-[4.5rem]" />
-        <col className="w-[5.5rem]" />
-      </colgroup>
-      <TableHeader className="bg-primary/10">
-        <TableRow className="hover:bg-transparent">
-          <TableHead className={cn(head, 'text-left')}>{t('runtime.database.columnName')}</TableHead>
-          <TableHead className={cn(head, 'border-l border-border text-center')}>
-            {t('runtime.database.tree.key')}
-          </TableHead>
-          <TableHead className={cn(head, 'border-l border-border text-center')}>
-            {t('runtime.database.columnType')}
-          </TableHead>
-          <TableHead className={cn(head, 'border-l border-border text-center')}>
-            {t('runtime.database.tree.constraints')}
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>{children}</TableBody>
-    </Table>
-  )
+  return <ul className="space-y-0.5 py-0.5">{children}</ul>
 }
