@@ -22,7 +22,11 @@ const LIBRARY: ModelLibrary = {
   names: () => Promise.resolve(['robot.glb', 'cnc.glb']),
 };
 
-function setup(objects: unknown[] = [], type = 'MODEL_3D') {
+function setup(
+  objects: unknown[] = [],
+  type = 'MODEL_3D',
+  library: ModelLibrary = LIBRARY,
+) {
   const draft = new AgentDraft(
     {
       screen: { name: 'Main' },
@@ -52,7 +56,7 @@ function setup(objects: unknown[] = [], type = 'MODEL_3D') {
   const tools = createToolContext(
     fakePrisma([]) as unknown as PrismaService,
     draft,
-    { modelLibrary: LIBRARY },
+    { modelLibrary: library },
   );
   const objectsOf = () =>
     draft.widget('m3d').config?.objects as Record<string, unknown>[];
@@ -222,5 +226,44 @@ describe('layout_model_scene', () => {
         tools,
       ),
     ).rejects.toThrow('không phải MODEL_3D');
+  });
+
+  it('puts the signals and ports of generated equipment on its objects', async () => {
+    const url = `/uploads/projects/${PROJECT_ID}/assets/tank.glb`;
+    const { tools, objectsOf } = setup([], 'MODEL_3D', {
+      describe: () =>
+        Promise.resolve({
+          name: 'tank.glb',
+          url,
+          format: 'glb',
+          bounds: { min: [-1, 0, -1], max: [1, 4, 1] },
+        }),
+      names: () => Promise.resolve(['tank.glb']),
+      equipment: (ref) =>
+        Promise.resolve(
+          ref === url ? { kind: 'tank', params: { diameter: 2 } } : undefined,
+        ),
+    });
+    const result = (await runTool(
+      'layout_model_scene',
+      {
+        widgetId: 'm3d',
+        floor: false,
+        types: [{ type: 'Tank', model: 'tank.glb', unit: 'm' }],
+        items: [{ name: 'T1', type: 'Tank', x: 0, z: 0 }],
+      },
+      tools,
+    )) as { types: { signals?: string[] }[] };
+    const [tank] = objectsOf();
+    expect(tank).toMatchObject({
+      id: 'ly1',
+      kind: 'model',
+      equipment: { kind: 'tank', params: { diameter: 2, head: 'dished' } },
+      signals: [{ key: 'level', kind: 'level', part: 'Liquid' }],
+    });
+    expect((tank.ports as { name: string }[]).map((port) => port.name)).toEqual(
+      ['top', 'outlet', 'inlet'],
+    );
+    expect(result.types[0].signals).toEqual(['level (level)']);
   });
 });

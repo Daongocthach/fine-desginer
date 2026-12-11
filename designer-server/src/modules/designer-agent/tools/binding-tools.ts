@@ -19,6 +19,10 @@ import {
   modelPartBinding,
   partMotionStyle,
 } from './model-part-tools';
+import {
+  objectBindingError,
+  objectBindingProperty,
+} from './model-object-bindings';
 import { findTag, projectTags } from './project-tags';
 import {
   objectList,
@@ -34,8 +38,8 @@ export const BINDING_TOOLS: AgentTool[] = [
     name: 'bind_tags',
     kind: 'propose',
     description:
-      'Bind tags to widget properties (PROGRESS_BAR value, ...). TEXT text is stored as a text template fed by the tag (current style; no legacy text binding is created). Property must be bindable for the widget type; tag = tag id or exact tag name. Charts use set_chart_series. MODEL_3D parts (incl. motion): part=key|name from inspect_model_parts, property color|visible|angle|spin|move (move = travel in % of model size), axis? x|y|z|[x,y,z], motionTime? s. rules map values (e.g. [{op:"==",value:true,result:"#16a34a"}]). mode READ by default; WRITE/TWO_WAY only when asked.',
-    args: '{bindings:[{widgetId,property,tag,part?,axis?,motionTime?,mode?,rules?,defaultResult?}]}',
+      'Bind tags to widget properties (PROGRESS_BAR value, ...). TEXT text is stored as a text template fed by the tag (current style; no legacy text binding is created). Property must be bindable for the widget type; tag = tag id or exact tag name. Charts use set_chart_series. MODEL_3D parts (incl. motion): part=key|name from inspect_model_parts, property color|visible|angle|spin|move (move = travel in % of model size), axis? x|y|z|[x,y,z], motionTime? s. MODEL_3D scene objects (config.objects): object=<objectId>, property color|visible|blink|speed or a key of the object signals (generated equipment: motions, level 0-100, lamps), or property "obj_<objectId>_<key>". rules map values (e.g. [{op:"==",value:true,result:"#16a34a"}]). mode READ by default; WRITE/TWO_WAY only when asked.',
+    args: '{bindings:[{widgetId,property,tag,part?,object?,axis?,motionTime?,mode?,rules?,defaultResult?}]}',
     async run(args, context) {
       const items = objectList(args, 'bindings', 200);
       const tags = await projectTags(context);
@@ -61,12 +65,22 @@ export const BINDING_TOOLS: AgentTool[] = [
           const definition = catalog.get(widget.type.toUpperCase());
           const bindable = bindableOf(definition);
           const requested = reqString(item, 'property', 100);
+          const model3d = widget.type.toUpperCase() === 'MODEL_3D';
+          const objectProperty = model3d
+            ? objectBindingProperty(optString(item, 'object', 60), requested)
+            : undefined;
+          if (objectProperty) {
+            const error = objectBindingError(widget.config, objectProperty);
+            if (error) throw new BadRequestException(error);
+          }
           const partProperty =
-            widget.type.toUpperCase() === 'MODEL_3D' &&
+            model3d &&
+            !objectProperty &&
             (item.part !== undefined || requested.toLowerCase() !== 'visible')
               ? await modelPartBinding(context, widget, item)
               : undefined;
           const property =
+            objectProperty ??
             partProperty ??
             bindable.find(
               (name) => name.toLowerCase() === requested.toLowerCase(),
@@ -74,6 +88,7 @@ export const BINDING_TOOLS: AgentTool[] = [
             requested;
           if (
             !partProperty &&
+            !objectProperty &&
             restrictsBindings(definition) &&
             !bindable.includes(property)
           )
@@ -86,7 +101,9 @@ export const BINDING_TOOLS: AgentTool[] = [
             widget.type.toUpperCase() === 'TEXT' &&
             property === 'text' &&
             Array.isArray(bindingTransform(item).rules) &&
-            (bindingTransform(item).rules as { op: string }[]).some((rule) => rule.op !== '==')
+            (bindingTransform(item).rules as { op: string }[]).some(
+              (rule) => rule.op !== '==',
+            )
           )
             throw new BadRequestException(
               `${widget.name} (TEXT) chỉ đổi giá trị bằng luật "==" (bảng giá trị).`,
@@ -248,16 +265,20 @@ export const BINDING_TOOLS: AgentTool[] = [
             ? null
             : findScreen(screens, reqString(item, 'screen', 200), label);
         if (target?.type === 'POPUP' && type === 'NAVIGATION_BUTTON')
-          throw new BadRequestException(`${label}: dùng BUTTON với OPEN_POPUP cho màn hình popup.`);
-        if (target && (type !== 'NAVIGATION_BUTTON' || target.type === 'POPUP')) {
-          const actionType = target.type === 'POPUP' ? 'OPEN_POPUP' : 'NAVIGATE_SCREEN';
+          throw new BadRequestException(
+            `${label}: dùng BUTTON với OPEN_POPUP cho màn hình popup.`,
+          );
+        if (
+          target &&
+          (type !== 'NAVIGATION_BUTTON' || target.type === 'POPUP')
+        ) {
+          const actionType =
+            target.type === 'POPUP' ? 'OPEN_POPUP' : 'NAVIGATE_SCREEN';
           const schema = catalog.get(type)?.propertySchema as
             { actions?: unknown } | undefined;
           if (
             Array.isArray(schema?.actions) &&
-            !schema.actions.some(
-              (action) => upper(action) === actionType,
-            )
+            !schema.actions.some((action) => upper(action) === actionType)
           )
             throw new BadRequestException(
               `${label}: ${type} không có hành động mở màn hình.`,
@@ -274,7 +295,12 @@ export const BINDING_TOOLS: AgentTool[] = [
           continue;
         }
         const actions = (widget.actions ?? []).filter(
-          (action) => !isClickNavigation(action) && !(upper(action.event) === 'CLICK' && upper(action.action) === 'OPEN_POPUP'),
+          (action) =>
+            !isClickNavigation(action) &&
+            !(
+              upper(action.event) === 'CLICK' &&
+              upper(action.action) === 'OPEN_POPUP'
+            ),
         );
         if (target)
           actions.push({

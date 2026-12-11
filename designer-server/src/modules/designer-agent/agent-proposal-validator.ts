@@ -6,6 +6,10 @@ import { PrismaService } from '../../database/prisma.service';
 import { ICON_DATA_PROPERTIES } from '../../hmi-core/icon-bindings';
 import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
 import { parsePartBindingProperty } from '../hmi/model-parts';
+import {
+  objectBindingError,
+  parseObjectBindingProperty,
+} from './tools/model-object-bindings';
 import { SaveScreenDesignDto } from '../screens/dto/save-screen-design.dto';
 import {
   DESIGN_AGENT_INSTRUCTIONS,
@@ -222,6 +226,19 @@ export class AgentProposalValidator {
       const partProperty = (property: string) =>
         definition.type === 'MODEL_3D' &&
         parsePartBindingProperty(property) !== undefined;
+      // MODEL_3D scene objects bind `obj_<id>_<property|signal key>`, checked against config.objects.
+      const objectProperty = (property: string) => {
+        if (
+          definition.type !== 'MODEL_3D' ||
+          !parseObjectBindingProperty(property) ||
+          existingBindings.has(`${widget.id}|${property}`)
+        )
+          return false;
+        const error = objectBindingError(widget.config, property);
+        if (error)
+          throw new BadRequestException(`Widget ${widget.name}: ${error}`);
+        return true;
+      };
       if (
         bindable &&
         (widget.bindings ?? []).some((binding) => {
@@ -230,6 +247,7 @@ export class AgentProposalValidator {
             !bindable.has(property) &&
             !seriesProperty(property) &&
             !partProperty(property) &&
+            !objectProperty(property) &&
             !existingBindings.has(`${widget.id}|${binding.property}`)
           );
         })

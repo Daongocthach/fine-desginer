@@ -91,6 +91,16 @@ export class AgentIntegrations {
     return {
       describe: async (ref) => (await service()).describe(projectId, ref),
       names: async () => (await service()).names(projectId),
+      equipment: async (url) => {
+        const stored = await (await service()).modelFile(projectId, url);
+        if (stored?.format !== 'glb') return undefined;
+        const [{ readFile }, { readEquipmentTag }] = await Promise.all([
+          import('node:fs/promises'),
+          import('../hmi/equipment/store-generated'),
+        ]);
+        const bytes = await readFile(stored.file).catch(() => undefined);
+        return bytes && readEquipmentTag(bytes);
+      },
     };
   }
 

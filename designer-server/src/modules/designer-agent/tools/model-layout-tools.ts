@@ -1,4 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
+import {
+  equipmentKind,
+  generateEquipment,
+  type EquipmentPort,
+  type GeneratedSignal,
+} from '../../hmi/equipment';
+import type { Params } from '../../hmi/equipment/equipment-types';
 import type { ModelBounds } from '../../hmi/model-geometry';
 import type { AgentTool, AgentToolContext } from './agent-tool.types';
 import {
@@ -32,6 +39,38 @@ export interface ModelLibrary {
     | undefined
   >;
   names(): Promise<string[]>;
+  /** Generator settings when the model (by URL) is a generated equipment model. */
+  equipment?(
+    url: string,
+  ): Promise<{ kind: string; params: Record<string, unknown> } | undefined>;
+}
+
+/** What a generated equipment model brings to its scene objects (see the web's `Model3DObject`). */
+interface EquipmentInfo {
+  equipment: { kind: string; params: Params };
+  signals: GeneratedSignal[];
+  ports: EquipmentPort[];
+}
+
+/** Signals and ports of a stored generated model, built again from its settings. */
+async function equipmentInfo(
+  library: ModelLibrary,
+  url: string,
+): Promise<EquipmentInfo | undefined> {
+  const tag = await library.equipment?.(url);
+  if (!tag || !equipmentKind(tag.kind)) return undefined;
+  try {
+    const model = generateEquipment(tag.kind, tag.params);
+    return {
+      equipment: { kind: model.kind, params: model.params },
+      signals: model.signals,
+      ports: model.ports,
+    };
+  } catch (error) {
+    // Settings of an older generator: place it as a plain model.
+    if (error instanceof BadRequestException) return undefined;
+    throw error;
+  }
 }
 
 /** Objects the tool writes carry this id prefix, so a new layout replaces the last one. */
@@ -73,6 +112,7 @@ interface TypeSpec {
     bounds?: ModelBounds;
     up: UpAxis;
     scale: number;
+    equipment?: EquipmentInfo;
   };
 }
 
@@ -143,7 +183,12 @@ async function readType(
     model.format === 'stl' ? 'Z' : 'Y',
   );
   const size = model.bounds && boxSize(uprightBox(model.bounds, up));
-  spec.model = { ...model, up, scale: modelScale(item, size) };
+  spec.model = {
+    ...model,
+    up,
+    scale: modelScale(item, size),
+    equipment: await equipmentInfo(library, model.url),
+  };
   if (size)
     spec.footprint = [size[0] * spec.model.scale, size[2] * spec.model.scale];
   return spec;
@@ -200,6 +245,8 @@ function sceneObject(id: string, item: Placed): Record<string, unknown> {
       format: model.format,
       size: [model.scale, model.scale, model.scale],
       ...placeModel(box, model.up, model.scale, item),
+      // Tags drive each signal through `obj_<id>_<signal.key>`.
+      ...(model.equipment ?? {}),
     };
   }
   if (spec.shape === 'conveyor')
@@ -314,7 +361,7 @@ export const MODEL_LAYOUT_TOOLS: AgentTool[] = [
     name: 'layout_model_scene',
     kind: 'propose',
     description:
-      'Builds a 3D plant/line layout in a MODEL_3D widget from a floor plan (usually an attached layout image): one scene object per machine. Declare each machine TYPE once (types): model = project 3D model file name to copy for that type (scaled from its unit m|cm|mm, else fitted to footprint [width,depth] m, else height; upAxis Y for GLB, Z for most CAD exports); without model the type is a coloured box (shape box|cylinder|conveyor, footprint, height, color — use the legend colours of the image). Then list EVERY machine of the plan (items) with its label (e.g. "CNC56 OP2"), type and centre x (right) and z (down the image), in metres, or in image pixels with metersPerUnit (estimate it from a known size, e.g. a 2 m machine box). rotation = extra yaw in degrees. Each machine gets a name label above it (label:false on a type or item to skip; conveyors have none unless label:true). The layout is centred on the viewer and laid on a floor (floor:false to skip); running it again replaces the previous layout, objects added by hand stay. Read the image carefully: count machines per cell, keep relative positions.',
+      'Builds a 3D plant/line layout in a MODEL_3D widget from a floor plan (usually an attached layout image): one scene object per machine. Declare each machine TYPE once (types): model = project 3D model file name to copy for that type (scaled from its unit m|cm|mm, else fitted to footprint [width,depth] m, else height; upAxis Y for GLB, Z for most CAD exports); without model the type is a coloured box (shape box|cylinder|conveyor, footprint, height, color — use the legend colours of the image). Then list EVERY machine of the plan (items) with its label (e.g. "CNC56 OP2"), type and centre x (right) and z (down the image), in metres, or in image pixels with metersPerUnit (estimate it from a known size, e.g. a 2 m machine box). rotation = extra yaw in degrees. Each machine gets a name label above it (label:false on a type or item to skip; conveyors have none unless label:true). The layout is centred on the viewer and laid on a floor (floor:false to skip); running it again replaces the previous layout, objects added by hand stay. Read the image carefully: count machines per cell, keep relative positions. Objects of generated equipment models carry their signals (tag binding property obj_<objectId>_<signal key>: motions, level, lamps) and pipe ports.',
     args: '{widgetId,types:[{type,model?,unit?,footprint?:[w,d],height?,upAxis?,yaw?,shape?,color?,label?}],items:[{name,type,x,z,rotation?,label?}],metersPerUnit?,floor?}',
     async run(args, context) {
       const widgetId = reqString(args, 'widgetId', 200);
@@ -374,6 +421,13 @@ export const MODEL_LAYOUT_TOOLS: AgentTool[] = [
             ? {
                 model: spec.model.name,
                 scale: Number(spec.model.scale.toPrecision(4)),
+                ...(spec.model.equipment
+                  ? {
+                      signals: spec.model.equipment.signals.map(
+                        (signal) => `${signal.key} (${signal.kind})`,
+                      ),
+                    }
+                  : {}),
                 footprintMetres: spec.footprint.map((side) => round(side, 2)),
                 ...(spec.model.bounds
                   ? {}

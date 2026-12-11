@@ -135,6 +135,16 @@ export const MODEL_GENERATE_TOOLS: AgentTool[] = [
           ...(motion.percentRange ? { movePercent: motion.percentRange } : {}),
           note: motion.note,
         })),
+        ...(generated.signals.length
+          ? {
+              signals: generated.signals.map(
+                (signal) => `${signal.key}: ${signal.kind} ${signal.part}`,
+              ),
+            }
+          : {}),
+        ...(generated.ports.length
+          ? { ports: generated.ports.map((port) => port.name) }
+          : {}),
         ...(widget
           ? {
               widget: widget.name,
