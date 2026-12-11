@@ -26,7 +26,10 @@ import {
   ProjectImagesService,
 } from './project-images.service';
 import { normalizeHmiTheme } from './project-design';
-import { STARTER_GLOSSARY } from './project-starter-glossary';
+import {
+  DEFAULT_PROJECT_LANGUAGES,
+  STARTER_GLOSSARY,
+} from './project-starter-glossary';
 import { TAG_LIST_ORDER, tagListWhere } from './tag-list-query';
 
 @Injectable()
@@ -70,32 +73,10 @@ export class ProjectsService {
           },
         });
         await tx.projectLanguage.createMany({
-          data: [
-            {
-              projectId: created.id,
-              locale: 'vi',
-              displayName: 'Tiếng Việt',
-              isDefault: true,
-            },
-            {
-              projectId: created.id,
-              locale: 'en',
-              displayName: 'English',
-              isDefault: false,
-            },
-            {
-              projectId: created.id,
-              locale: 'zh-TW',
-              displayName: '繁體中文',
-              isDefault: false,
-            },
-            {
-              projectId: created.id,
-              locale: 'zh-CN',
-              displayName: '简体中文',
-              isDefault: false,
-            },
-          ],
+          data: DEFAULT_PROJECT_LANGUAGES.map((language) => ({
+            projectId: created.id,
+            ...language,
+          })),
         });
         await tx.projectGlossaryTerm.createMany({
           data: STARTER_GLOSSARY.map((term, sortOrder) => ({

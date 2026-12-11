@@ -8,7 +8,7 @@ export interface WorldLanguageOption {
 export const WORLD_LANGUAGES: readonly WorldLanguageOption[] = [
   { locale: 'en', nativeName: 'English' },
   { locale: 'vi', nativeName: 'Tiếng Việt' },
-  { locale: 'zh', nativeName: '简体中文' },
+  { locale: 'zh-CN', nativeName: '简体中文' },
   { locale: 'zh-TW', nativeName: '繁體中文' },
   { locale: 'ja', nativeName: '日本語' },
   { locale: 'ko', nativeName: '한국어' },

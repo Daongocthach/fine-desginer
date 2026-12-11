@@ -1,3 +1,15 @@
+/** Default languages created with every new project (and fallback when importing a package without languages). */
+export const DEFAULT_PROJECT_LANGUAGES: ReadonlyArray<{
+  locale: string;
+  displayName: string;
+  isDefault: boolean;
+}> = [
+  { locale: 'vi', displayName: 'Tiếng Việt', isDefault: true },
+  { locale: 'en', displayName: 'English', isDefault: false },
+  { locale: 'zh-TW', displayName: '繁體中文', isDefault: false },
+  { locale: 'zh-CN', displayName: '简体中文', isDefault: false },
+];
+
 /**
  * Glossary every new project starts with (and that "add starter terms" merges
  * into existing projects): common app words and operation states in the

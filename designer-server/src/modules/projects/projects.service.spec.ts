@@ -201,3 +201,75 @@ describe('ProjectsService tag list', () => {
     expect($transaction).toHaveBeenCalledWith(['find', 'count']);
   });
 });
+
+describe('ProjectsService create', () => {
+  it('seeds vi (default), en, zh-TW and zh-CN languages with starter glossary', async () => {
+    const createProject = jest.fn().mockResolvedValue({
+      id: projectId,
+      screenWidth: 1920,
+      screenHeight: 1080,
+    });
+    const createLanguages = jest.fn().mockResolvedValue({ count: 4 });
+    const createGlossary = jest.fn().mockResolvedValue({ count: 0 });
+    const createMember = jest.fn().mockResolvedValue({});
+    const createScreen = jest.fn().mockResolvedValue({});
+    const prisma = {
+      project: { create: createProject },
+      projectLanguage: { createMany: createLanguages },
+      projectGlossaryTerm: { createMany: createGlossary },
+      projectMember: { create: createMember },
+      screen: { create: createScreen },
+      $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
+    };
+    const service = new ProjectsService(
+      prisma as unknown as PrismaService,
+      {} as ProjectImagesService,
+    );
+    jest.spyOn(service, 'findOne').mockResolvedValue({ id: projectId } as never);
+
+    await service.create(
+      { name: 'Factory Line' },
+      { id: 'u1', role: 'ADMIN' } as never,
+    );
+
+    expect(createLanguages).toHaveBeenCalledWith({
+      data: [
+        {
+          projectId,
+          locale: 'vi',
+          displayName: 'Tiếng Việt',
+          isDefault: true,
+        },
+        {
+          projectId,
+          locale: 'en',
+          displayName: 'English',
+          isDefault: false,
+        },
+        {
+          projectId,
+          locale: 'zh-TW',
+          displayName: '繁體中文',
+          isDefault: false,
+        },
+        {
+          projectId,
+          locale: 'zh-CN',
+          displayName: '简体中文',
+          isDefault: false,
+        },
+      ],
+    });
+    expect(createGlossary).toHaveBeenCalledTimes(1);
+    const glossaryRows = createGlossary.mock.calls[0][0].data as Array<{
+      texts: Record<string, string>;
+    }>;
+    expect(glossaryRows.length).toBeGreaterThan(0);
+    expect(Object.keys(glossaryRows[0].texts).sort()).toEqual([
+      'en',
+      'vi',
+      'zh-CN',
+      'zh-TW',
+    ]);
+  });
+});

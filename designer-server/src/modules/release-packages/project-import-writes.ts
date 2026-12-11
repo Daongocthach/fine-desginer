@@ -1,6 +1,7 @@
 /** Rows written by ProjectImportService.commit inside its transaction. */
 import { Prisma, ProjectStatus, TranslationStatus } from '@prisma/client';
 import { normalizeHmiTheme } from '../projects/project-design';
+import { DEFAULT_PROJECT_LANGUAGES } from '../projects/project-starter-glossary';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
 import type { CommitProjectImportDto } from './dto/project-import.dto';
 import type { ImportedConnection } from './project-import-plan';
@@ -53,7 +54,7 @@ export async function writeImportedProject(
   });
   const languages = data.languages.length
     ? data.languages
-    : [{ locale: 'vi', displayName: 'Tiếng Việt', isDefault: true }];
+    : DEFAULT_PROJECT_LANGUAGES;
   const hasDefault = languages.some((language) => language.isDefault);
   await tx.projectLanguage.createMany({
     data: languages.map((language, index) => ({
