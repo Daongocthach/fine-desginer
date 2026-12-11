@@ -303,6 +303,7 @@ export class AgentDraft {
           target.config?.text,
           config.rules,
           config.defaultResult,
+          config.decimals,
         ),
       };
       target.bindings = (target.bindings ?? []).filter(

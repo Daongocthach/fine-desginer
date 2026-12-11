@@ -29,6 +29,25 @@ import {
   stringList,
 } from './tool-args';
 import { normalizeWidgetConfig } from './widget-config';
+import { isTextDecimals, setTemplateDecimals } from './text-value-template';
+
+/**
+ * A TEXT text template ignores config.decimals: its decimals are the `fixed` filter. Setting
+ * config.decimals rewrites that filter so the reading really changes, keeping the tags.
+ */
+function syncTextDecimals(widget: ScreenDesignWidgetDto, decimals: unknown) {
+  const template = widget.config?.textTemplate as { source?: unknown } | undefined;
+  if (widget.type.toUpperCase() !== 'TEXT' || typeof template?.source !== 'string') return;
+  // null drops `fixed` (the viewer's default of 2 decimals).
+  if (decimals !== null && !isTextDecimals(decimals))
+    throw new BadRequestException(
+      `${widget.name}: "decimals" phải là số nguyên từ 0 đến 10.`,
+    );
+  widget.config = {
+    ...widget.config,
+    textTemplate: { ...template, source: setTemplateDecimals(template.source, decimals) },
+  };
+}
 
 /** Tools that add, change, remove and arrange widgets. */
 export const WIDGET_EDIT_TOOLS: AgentTool[] = [
@@ -139,7 +158,7 @@ export const WIDGET_EDIT_TOOLS: AgentTool[] = [
     name: 'update_widgets',
     kind: 'propose',
     description:
-      'Change name, position, size, zIndex, visible, config (merged), parent (parentWidgetId, null = screen) or autoLayout/layoutItem (same shape as add_widgets). Move loose widgets into a PANEL/GROUP to give a screen layers.',
+      'Change name, position, size, zIndex, visible, config (merged), parent (parentWidgetId, null = screen) or autoLayout/layoutItem (same shape as add_widgets). Move loose widgets into a PANEL/GROUP to give a screen layers. TEXT with a text template: config.decimals 0-10 (null = default 2) rewrites fixed:<n> in every number placeholder (bindings kept; map/bool placeholders unchanged).',
     args: '{updates:[{id,name?,x?,y?,width?,height?,zIndex?,visible?,config?,parentWidgetId?,autoLayout?,layoutItem?}]}',
     async run(args, context) {
       const updates = objectList(args, 'updates', 200);
@@ -174,6 +193,8 @@ export const WIDGET_EDIT_TOOLS: AgentTool[] = [
             ...normalized.config,
             ...layout,
           };
+        if (config && 'decimals' in config)
+          syncTextDecimals(widget, config.decimals);
         // Only a symbol this update sets is checked; old screens may keep others.
         if (
           config &&

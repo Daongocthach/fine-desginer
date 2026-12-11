@@ -24,13 +24,38 @@ import {
   objectBindingProperty,
 } from './model-object-bindings';
 import { findTag, projectTags } from './project-tags';
+import { isTextDecimals } from './text-value-template';
 import {
   objectList,
   oneOf,
   optBoolean,
   optString,
   reqString,
+  type ToolArgs,
 } from './tool-args';
+
+/** `decimals` of a TEXT reading (`fixed:<n>` of its text template); other bindings refuse it. */
+function textDecimals(
+  item: ToolArgs,
+  type: string,
+  property: string,
+  mode: string,
+): number | undefined {
+  if (item.decimals === undefined || item.decimals === null) return undefined;
+  if (type.toUpperCase() !== 'TEXT' || property !== 'text' || mode !== 'READ')
+    throw new BadRequestException(
+      '"decimals" chỉ dùng khi gắn tag đọc vào TEXT (property text); widget khác đặt config.decimals qua update_widgets.',
+    );
+  if (!isTextDecimals(item.decimals))
+    throw new BadRequestException(
+      '"decimals" phải là số nguyên từ 0 đến 10.',
+    );
+  if (Array.isArray(item.rules) && item.rules.length)
+    throw new BadRequestException(
+      '"decimals" không đi cùng "rules": bảng giá trị so khớp giá trị gốc của tag.',
+    );
+  return item.decimals;
+}
 
 /** Tools that bind tags, chart series and navigation. */
 export const BINDING_TOOLS: AgentTool[] = [
@@ -38,8 +63,8 @@ export const BINDING_TOOLS: AgentTool[] = [
     name: 'bind_tags',
     kind: 'propose',
     description:
-      'Bind tags to widget properties (PROGRESS_BAR value, ...). TEXT text is stored as a text template fed by the tag (current style; no legacy text binding is created). Property must be bindable for the widget type; tag = tag id or exact tag name. Charts use set_chart_series. MODEL_3D parts (incl. motion): part=key|name from inspect_model_parts, property color|visible|angle|spin|move (move = travel in % of model size), axis? x|y|z|[x,y,z], motionTime? s. MODEL_3D scene objects (config.objects): object=<objectId>, property color|visible|blink|speed or a key of the object signals (generated equipment: motions, level 0-100, lamps), or property "obj_<objectId>_<key>". rules map values (e.g. [{op:"==",value:true,result:"#16a34a"}]). mode READ by default; WRITE/TWO_WAY only when asked.',
-    args: '{bindings:[{widgetId,property,tag,part?,object?,axis?,motionTime?,mode?,rules?,defaultResult?}]}',
+      'Bind tags to widget properties (PROGRESS_BAR value, ...). TEXT text is stored as a text template fed by the tag (current style; no legacy text binding is created). Property must be bindable for the widget type; tag = tag id or exact tag name. Charts use set_chart_series. MODEL_3D parts (incl. motion): part=key|name from inspect_model_parts, property color|visible|angle|spin|move (move = travel in % of model size), axis? x|y|z|[x,y,z], motionTime? s. MODEL_3D scene objects (config.objects): object=<objectId>, property color|visible|blink|speed or a key of the object signals (generated equipment: motions, level 0-100, lamps), or property "obj_<objectId>_<key>". rules map values (e.g. [{op:"==",value:true,result:"#16a34a"}]). TEXT decimals? 0-10 = decimal places of the reading (adds fixed:<n> to the template; without it numbers show 2 decimals; not with rules). mode READ by default; WRITE/TWO_WAY only when asked.',
+    args: '{bindings:[{widgetId,property,tag,part?,object?,axis?,motionTime?,mode?,rules?,defaultResult?,decimals?}]}',
     async run(args, context) {
       const items = objectList(args, 'bindings', 200);
       const tags = await projectTags(context);
@@ -114,12 +139,16 @@ export const BINDING_TOOLS: AgentTool[] = [
             ['READ', 'WRITE', 'TWO_WAY'] as const,
             'READ',
           );
+          const decimals = textDecimals(item, widget.type, property, mode);
           valid.push([
             widget.id!,
             property,
             tagId,
             mode,
-            bindingTransform(item),
+            {
+              ...bindingTransform(item),
+              ...(decimals === undefined ? {} : { decimals }),
+            },
           ]);
           if (partProperty)
             motions.push([widget, partProperty, partMotionStyle(item)]);
