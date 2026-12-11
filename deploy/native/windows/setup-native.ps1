@@ -142,7 +142,7 @@ $WebDist = Join-Path $AppDir "web\dist"
 $RuntimeTemplate = Join-Path $AppDir "web\dist-runtime"
 $RouterCli = Join-Path $AppDir "runtime\ai-router\node_modules\9router\cli.js"
 
-# 1. Stop web/server/ai-router first (keep PG running if upgrading to take backup)
+# 1. Stop web/server/ai-router (an upgrade already stopped them in pre-upgrade.ps1)
 Stop-ServiceSafe "FineDesign-Web"
 Stop-ServiceSafe "FineDesign-Server"
 Stop-ServiceSafe "FineDesign-AIRouter"
@@ -165,17 +165,7 @@ $manifestUrl = if ($envMap["UPDATE_MANIFEST_URL"]) { $envMap["UPDATE_MANIFEST_UR
 $dbUrl = "postgresql://${pgUser}:${pgPass}@127.0.0.1:${pgPort}/${pgDb}"
 $cadPython = if (Test-Path $PythonExe) { $PythonExe } else { "" }
 
-# Auto-backup DB before upgrade if PG service is already running
-$pgSvc = Get-Service -Name "FineDesign-PG" -ErrorAction SilentlyContinue
-if ($pgSvc -and $pgSvc.Status -eq "Running" -and (Test-Path (Join-Path $PgData "PG_VERSION"))) {
-  $ts = Get-Date -Format "yyyyMMdd-HHmmss"
-  $bkDir = Join-Path $BackupsDir "pre-upgrade-$ts"
-  New-Item -ItemType Directory -Force -Path $bkDir | Out-Null
-  $env:PGPASSWORD = $pgPass
-  & (Join-Path $PgBin "pg_dump.exe") -h 127.0.0.1 -p $pgPort -U $pgUser -d $pgDb -F c -f (Join-Path $bkDir "database.dump")
-  if (Test-Path $EnvFile) { Copy-Item $EnvFile (Join-Path $bkDir ".env") }
-}
-
+# The pre-upgrade DB backup is taken by pre-upgrade.ps1, before the installer replaces files.
 Stop-ServiceSafe "FineDesign-PG"
 
 # Persist .env

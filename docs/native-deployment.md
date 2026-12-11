@@ -59,6 +59,17 @@ Khi máy cài FineDesign đang chạy, người dùng mở **Cài đặt → C�
     --dir deploy/native/out
   ```
 
+### Cách C: Gói cập nhật code nhanh cho Windows (~1 phút, ~20 MB)
+
+Dùng khi chỉ sửa code server/web trên máy đã cài bằng `.exe`; không đóng gói lại Node, PostgreSQL, Nginx, Python.
+
+1. Trên Mac: bấm đúp `DONG-GOI-CAP-NHAT-WINDOWS.command` (hoặc chạy `./deploy/native/windows/build-update.sh`).
+   Kết quả: `deploy/native/out/FineDesign-CapNhat-<thời gian>.zip` (chỉ giữ bản mới nhất).
+2. Trên Windows: giải nén, bấm đúp `CAP-NHAT.bat`. Script sao lưu database và code cũ vào
+   `C:\ProgramData\FineDesign\backups\pre-update-<thời gian>`, thay code, chạy migration rồi khởi động lại. Dữ liệu giữ nguyên.
+
+Gói cập nhật tự từ chối nếu thư viện server (`pnpm-lock.yaml`) khác bản đang cài: khi đó build lại file `.exe` đầy đủ.
+
 ---
 
 ## 3. Đẩy bản phát hành lên `192.168.8.67` bằng SCP

@@ -14,7 +14,7 @@ param(
   [string]$NginxVersion = "1.27.4",
   [string]$PythonVersion = "3.12.9",
   [string]$WinSwVersion = "2.12.0",
-  [string]$NineRouterVersion = "0.5.86"
+  [string]$NineRouterVersion = "0.5.123"
 )
 
 $ErrorActionPreference = "Stop"
@@ -84,7 +84,7 @@ try {
   $env:VITE_API_URL = "/api"
   npm ci --no-audit --no-fund
   npm run build
-  npm run build:runtime
+  # `npm run build` also builds the runtime template (dist-runtime).
   Copy-Item -Recurse -Force "dist" "$StageDir\web\dist"
   Copy-Item -Recurse -Force "dist-runtime" "$StageDir\web\dist-runtime"
 } finally {
@@ -103,6 +103,10 @@ try {
   Copy-Item -Force "package.json" "$StageDir\server\package.json"
   New-Item -ItemType Directory -Force -Path "$StageDir\server\scripts" | Out-Null
   Copy-Item -Force "scripts\cad-to-glb.py" "$StageDir\server\scripts\cad-to-glb.py"
+  # Fingerprint of the server dependencies (same as build-update.sh: SHA-256 of the lock file without CRs).
+  $lock = [IO.File]::ReadAllText((Resolve-Path "pnpm-lock.yaml")).Replace("`r", "")
+  $sha = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($lock))
+  [IO.File]::WriteAllText("$StageDir\server\.deps-hash", (-join ($sha | ForEach-Object { $_.ToString("x2") })))
 } finally {
   Pop-Location
 }
@@ -110,6 +114,7 @@ try {
 # 9. Copy native setup scripts
 Copy-Item -Force "$NativeRoot\windows\setup-native.ps1" "$StageDir\scripts\setup-native.ps1"
 Copy-Item -Force "$NativeRoot\windows\uninstall-native.ps1" "$StageDir\scripts\uninstall-native.ps1"
+Copy-Item -Force "$NativeRoot\windows\pre-upgrade.ps1" "$StageDir\scripts\pre-upgrade.ps1"
 Copy-Item -Force "$NativeRoot\common\render-nginx-conf.mjs" "$StageDir\scripts\render-nginx-conf.mjs"
 Copy-Item -Force "$RepoRoot\deploy\site\server\bootstrap-admin.cjs" "$StageDir\scripts\bootstrap-admin.cjs"
 

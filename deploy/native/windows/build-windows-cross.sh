@@ -16,7 +16,7 @@ PG_VERSION="${PG_VERSION:-17.4-1}"
 NGINX_VERSION="${NGINX_VERSION:-1.27.4}"
 PYTHON_VERSION="${PYTHON_VERSION:-3.12.9}"
 WINSW_VERSION="${WINSW_VERSION:-2.12.0}"
-NINEROUTER_VERSION="${NINEROUTER_VERSION:-0.5.86}"
+NINEROUTER_VERSION="${NINEROUTER_VERSION:-0.5.123}"
 ISCC_IMAGE="${ISCC_IMAGE:-amake/innosetup:latest}"
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -82,8 +82,7 @@ log "7. designer-web (SPA + runtime template)"
 (
   cd "$REPO_ROOT/designer-web"
   [ -d node_modules ] || npm ci --no-audit --no-fund
-  VITE_API_URL=/api npm run build
-  VITE_API_URL=/api npm run build:runtime
+  VITE_API_URL=/api npm run build   # also builds dist-runtime
 )
 cp -R "$REPO_ROOT/designer-web/dist" "$STAGE/web/dist"
 cp -R "$REPO_ROOT/designer-web/dist-runtime" "$STAGE/web/dist-runtime"
@@ -121,6 +120,8 @@ cp -R "$SRV/node_modules" "$STAGE/server/node_modules"
 cp "$SRV/package.json" "$STAGE/server/package.json"
 mkdir -p "$STAGE/server/scripts"
 cp "$REPO_ROOT/designer-server/scripts/cad-to-glb.py" "$STAGE/server/scripts/cad-to-glb.py"
+# Fingerprint of the server dependencies: build-update.sh packages refuse a mismatching install.
+tr -d '\r' < "$REPO_ROOT/designer-server/pnpm-lock.yaml" | shasum -a 256 | cut -c1-64 > "$STAGE/server/.deps-hash"
 
 log "8b. Sanity-check Windows native binaries"
 need=(
@@ -136,7 +137,7 @@ ls "$STAGE/server/node_modules/@prisma/engines/" | grep -i -q 'schema-engine-win
   || echo "WARN: Windows schema-engine not pre-fetched; migrate deploy will need internet." >&2
 
 log "9. Native setup scripts"
-cp "$NATIVE_ROOT/windows/setup-native.ps1" "$NATIVE_ROOT/windows/uninstall-native.ps1" "$STAGE/scripts/"
+cp "$NATIVE_ROOT/windows/setup-native.ps1" "$NATIVE_ROOT/windows/uninstall-native.ps1" "$NATIVE_ROOT/windows/pre-upgrade.ps1" "$STAGE/scripts/"
 cp "$NATIVE_ROOT/common/render-nginx-conf.mjs" "$STAGE/scripts/"
 cp "$REPO_ROOT/deploy/site/server/bootstrap-admin.cjs" "$STAGE/scripts/"
 # Drop macOS/symlink leftovers that Inno Setup cannot pack.

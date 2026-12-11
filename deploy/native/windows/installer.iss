@@ -32,6 +32,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Extracted to {tmp} by PrepareToInstall to stop the old install before files are replaced.
+Source: "{#StageDir}\scripts\pre-upgrade.ps1"; Flags: dontcopy
 
 [Icons]
 Name: "{autodesktop}\FineDesign"; Filename: "http://localhost:18080"
@@ -97,6 +99,24 @@ begin
       Result := False;
     end;
   end;
+end;
+
+// Upgrading over a running install: its services lock nginx.exe/postgres.exe/node.exe,
+// so stop them (after a DB backup) before any file is copied.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Result := '';
+  if not DirExists(ExpandConstant('{app}\runtime')) then Exit;
+  WizardForm.PreparingLabel.Caption := 'Đang sao lưu dữ liệu và dừng FineDesign đang chạy...';
+  ExtractTemporaryFile('pre-upgrade.ps1');
+  if not Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' +
+      ExpandConstant('{tmp}\pre-upgrade.ps1') + '" -AppDir "' + ExpandConstant('{app}') + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+    Result := 'Không dừng được FineDesign đang chạy (mã ' + IntToStr(ResultCode) + ').' + #13#10 +
+      'Xem log: ' + ExpandConstant('{commonappdata}\FineDesign\logs\pre-upgrade.log') + #13#10 +
+      'Khởi động lại máy rồi chạy lại bộ cài.';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
