@@ -26,7 +26,7 @@ Bản đồ ngắn để tìm đúng chỗ mà không cần quét cả repo. `W`
 | Script khởi động (server chạy khi dự án khởi động) | `W/features/project-code/components/StartupScriptCard.tsx`, `hooks/useProjectStartup.ts` | `S/modules/startup-scripts/` (sandbox QuickJS), `S/modules/projects/project-startup.service.ts` |
 | Màn hình, cộng tác realtime | `W/features/screens` | `S/modules/screens` (`screen-collaboration.gateway.ts`, `screen-document-sync.ts`) |
 | Mô hình tài liệu HMI (binding, expr, template, layout) | — | `S/hmi-core/` |
-| Asset, 3D model, thư viện component | `W/features/widgets/components/model-3d` | `S/modules/hmi` (`model-*.ts`, `assets.service.ts`); thiết bị 3D tham số → GLB `S/modules/hmi/equipment/` (tool agent `generate_equipment_model`) |
+| Asset, 3D model, thư viện component | `W/features/widgets/components/model-3d` (`model-3d-object-drag.ts`, `model-3d-object-editing.ts`, `model-3d-object-signals.ts`, `model-3d-ports.ts`), `W/features/widgets/utils/model-3d-arrange.utils.ts`, `W/features/widgets/stores/model-3d-editor.store.ts` | `S/modules/hmi` (`model-*.ts`, `equipment-models.*`, `assets.service.ts`); thiết bị 3D tham số → GLB `S/modules/hmi/equipment/` (`kinds-piping.ts`, `kinds-electrical.ts`, `kinds-structure.ts`, `signals.ts`, …; tool agent `generate_equipment_model`) |
 | Đóng gói/release/import dự án | `W/features/projects` (`hooks/useProjectReleases.ts`, `utils/release.utils.ts`) | `S/modules/release-packages` |
 
 ## Trình thiết kế (`W/features/designer`)
@@ -39,7 +39,8 @@ Bản đồ ngắn để tìm đúng chỗ mà không cần quét cả repo. `W`
 | Canvas, kéo thả, zoom/pan, phím tắt | `components/DesignerCanvas.tsx`, `CanvasWidget.tsx`, `hooks/useCanvas*.ts`, `useKeyboardShortcuts.ts` |
 | Bố cục workspace, header, sidebar | `components/DesignerWorkspace.tsx`, `DesignerHeader.tsx`, `DesignerSidebar.tsx`, `DesignerRightSidebar.tsx` |
 | Tab sidebar dự án (màn hình, tag, code, alarm…) | `components/sidebar/Project*Tab.tsx` |
-| Inspector / property panel | `components/PropertyPanel.tsx`, `WidgetPropertyPanel.tsx`, `components/inspector/` (`WidgetDesignPanel.tsx`, `Model3D*.tsx`, `Scada*Controls.tsx`, `Table*.tsx`) |
+| Inspector / property panel | `components/PropertyPanel.tsx`, `WidgetPropertyPanel.tsx`, `components/inspector/` (`WidgetDesignPanel.tsx`, `Model3D*.tsx`, `Model3DEquipmentParams.tsx`, `Scada*Controls.tsx`, `Table*.tsx`) |
+| Trình chỉnh 3D (kéo thả, sắp xếp, thư viện) | `components/model-3d-editor/` (`Model3DFullEditor.tsx`, `Model3DLibrary.tsx`, `Model3DPartMenu.tsx`, `Model3DArrayDialog.tsx`), `hooks/useModel3DObjectCommands.ts`, `hooks/useEquipmentKinds.ts`, `utils/model-3d-equipment.utils.ts` |
 | Data binding, tag picker | `components/DataBindingPanel.tsx`, `TagPicker.tsx`, `BulkBindingDialog.tsx`, `inspector/InlineTagBinding.tsx` |
 | Event/action của widget | `components/actions/`, `WidgetActionsPanel.tsx` |
 | Palette widget, icon | `constants/palette.constants.ts`, `constants/lucide-categories.json` |
@@ -82,7 +83,7 @@ Bản đồ ngắn để tìm đúng chỗ mà không cần quét cả repo. `W`
 
 | Việc | Vị trí |
 | --- | --- |
-| Designer agent (server) | `S/modules/designer-agent/` — vòng lặp `tools/agent-loop.ts` (prompt `agent-loop-prompt.ts`, lọc tool theo ý định `agent-intent.ts`, tự kiểm tra `agent-loop-review.ts`), cây bố cục `tools/layout-tree*.ts` (`build_layout`), bộ bài đo `designer-server/scripts/agent-eval/`, định nghĩa tool `tools/agent-tools.ts`, thao tác thiết kế `tools/design-operations.ts`, symbol SCADA `tools/scada-*.ts` |
+| Designer agent (server) | `S/modules/designer-agent/` — vòng lặp `tools/agent-loop.ts` (prompt `agent-loop-prompt.ts`, lọc tool theo ý định `agent-intent.ts`, tự kiểm tra `agent-loop-review.ts`), cây bố cục `tools/layout-tree*.ts` (`build_layout`), bộ bài đo `designer-server/scripts/agent-eval/`, định nghĩa tool `tools/agent-tools.ts`, thao tác thiết kế `tools/design-operations.ts`, binding vật thể 3D `tools/model-object-bindings.ts`, symbol SCADA `tools/scada-*.ts` |
 | MCP server, access token | `S/modules/mcp/` (`mcp-tools.service.ts`, `mcp-protocol.ts`), web `W/pages/AccessTokensPage.tsx` |
 
 ## Tài liệu
