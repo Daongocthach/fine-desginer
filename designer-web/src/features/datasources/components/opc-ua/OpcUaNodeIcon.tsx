@@ -15,29 +15,16 @@ import {
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import type { OpcUaBrowseNode } from '../../types'
+import { opcUaGuideX } from '../../utils/opc-ua-tree.utils'
 import { isVariableNode } from '../../utils/opc-ua.utils'
 
-/** Horizontal indent per tree level, in px. */
-export const OPC_UA_LEVEL_INDENT = 20
-
-/** x position (px) of the vertical guide line drawn under a parent at `depth - 1`. */
-export const opcUaGuideX = (depth: number) => (depth - 1) * OPC_UA_LEVEL_INDENT + 14
-
-/** Short uppercase data-type label for compact tree/search rows. */
-export function formatShortDataType(dataType?: string | null): string | null {
-  const raw = dataType?.trim()
-  if (!raw) return null
-  const upper = raw.toUpperCase()
-  if (upper === 'BOOLEAN') return 'BOOL'
-  if (upper === 'STRING') return 'STR'
-  return upper.length > 10 ? `${upper.slice(0, 9)}…` : upper
-}
-
-function variableIcon(dataType?: string | null) {
+function renderVariableIcon(dataType: string | null | undefined, className: string) {
   const lower = (dataType ?? '').toLowerCase()
-  if (lower.includes('bool')) return ToggleRight
-  if (lower.includes('string') || lower.includes('char') || lower.includes('xml')) return Type
-  if (lower.includes('json') || lower.includes('struct') || lower.includes('extension')) return Braces
+  if (lower.includes('bool')) return <ToggleRight className={className} strokeWidth={1.8} aria-hidden="true" />
+  if (lower.includes('string') || lower.includes('char') || lower.includes('xml'))
+    return <Type className={className} strokeWidth={1.8} aria-hidden="true" />
+  if (lower.includes('json') || lower.includes('struct') || lower.includes('extension'))
+    return <Braces className={className} strokeWidth={1.8} aria-hidden="true" />
   if (
     lower.includes('int') ||
     lower.includes('float') ||
@@ -47,9 +34,9 @@ function variableIcon(dataType?: string | null) {
     lower.includes('decimal') ||
     lower.includes('duration')
   ) {
-    return Hash
+    return <Hash className={className} strokeWidth={1.8} aria-hidden="true" />
   }
-  return Tag
+  return <Tag className={className} strokeWidth={1.8} aria-hidden="true" />
 }
 
 /**
@@ -112,20 +99,28 @@ export function OpcUaNodeIcon({
   }
 
   if (kind === 'folder') {
-    const FolderIcon = expanded ? FolderOpen : Folder
-    return <FolderIcon className={baseClass} strokeWidth={1.8} aria-hidden="true" />
+    return expanded ? (
+      <FolderOpen className={baseClass} strokeWidth={1.8} aria-hidden="true" />
+    ) : (
+      <Folder className={baseClass} strokeWidth={1.8} aria-hidden="true" />
+    )
   }
 
   if (node && isVariableNode(node)) {
-    const Icon = variableIcon(node.dataType)
-    return <Icon className={baseClass} strokeWidth={1.8} aria-hidden="true" />
+    return renderVariableIcon(node.dataType, baseClass)
   }
 
   if (node && node.nodeClass.toUpperCase() === 'METHOD') {
     return <Terminal className={baseClass} strokeWidth={1.8} aria-hidden="true" />
   }
 
-  return <CircleDot className={cn(baseClass, !selected && 'text-muted-foreground/70')} strokeWidth={1.8} aria-hidden="true" />
+  return (
+    <CircleDot
+      className={cn(baseClass, !selected && 'text-muted-foreground/70')}
+      strokeWidth={1.8}
+      aria-hidden="true"
+    />
+  )
 }
 
 /** Compact indicator that an OPC UA variable is already linked to a project tag. */

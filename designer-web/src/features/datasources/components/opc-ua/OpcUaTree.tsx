@@ -4,18 +4,18 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useVirtualRows } from '@/hooks'
 import { cn } from '@/utils/cn'
 import type { OpcUaBrowseNode } from '../../types'
-import { buildTreeRows, type OpcUaTreeData, type OpcUaTreeRow } from '../../utils/opc-ua-tree.utils'
+import {
+  buildTreeRows,
+  formatShortDataType,
+  OPC_UA_LEVEL_INDENT,
+  type OpcUaTreeData,
+  type OpcUaTreeRow,
+} from '../../utils/opc-ua-tree.utils'
 import { nodeDisplayName, ROOT_NODE_KEY, ROOT_OBJECTS_NODE } from '../../utils/opc-ua.utils'
 import { Button } from '@/common/components/ui/button'
 import { Spinner } from '@/common/components/ui/spinner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
-import {
-  formatShortDataType,
-  OPC_UA_LEVEL_INDENT,
-  OpcUaLinkedBadge,
-  OpcUaNodeIcon,
-  OpcUaTreeGuides,
-} from './OpcUaNodeIcon'
+import { OpcUaLinkedBadge, OpcUaNodeIcon, OpcUaTreeGuides } from './OpcUaNodeIcon'
 
 export interface OpcUaTreeState extends OpcUaTreeData {
   loadingMoreIds: ReadonlySet<string>
@@ -41,7 +41,7 @@ const ROW_HEIGHT = 34
 const rowHeight = () => ROW_HEIGHT
 
 const rowClassName =
-  'group flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs cursor-pointer select-none transition-colors'
+  'group flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-2 text-xs cursor-pointer select-none transition-colors'
 
 function ExpandButton({
   expanded,
@@ -64,14 +64,12 @@ function ExpandButton({
         onToggle()
       }}
       aria-label={label}
-      className="h-5 w-5 rounded-md text-muted-foreground hover:bg-transparent hover:text-foreground"
+      className="h-5 w-5 shrink-0 rounded-md text-muted-foreground hover:bg-transparent hover:text-foreground"
     >
       {loading ? <Spinner className="size-3" /> : expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
     </Button>
   )
 }
-
-const indent = (depth: number) => 8 + depth * 16
 
 /**
  * Lazily expanded tree of the connection's address space, starting at the
@@ -125,64 +123,78 @@ export function OpcUaTree({
       const selected = selectedNodeId === ROOT_OBJECTS_NODE.nodeId
       const rootLoading = loadingNodeIds.has(ROOT_NODE_KEY) && !(childrenByParent[ROOT_NODE_KEY]?.length ?? 0)
       return (
-        <div
-          role="treeitem"
-          aria-level={1}
-          aria-expanded={objectsExpanded}
-          aria-selected={selected}
-          onClick={() => onSelect(ROOT_OBJECTS_NODE)}
-          className={cn(
-            rowClassName,
-            'hover:bg-muted/50',
-            selected && 'bg-primary/10 font-semibold hover:bg-primary/15',
-          )}
-        >
-          <ExpandButton
-            expanded={objectsExpanded}
-            loading={rootLoading}
-            label={toggleLabel(objectsExpanded, name)}
-            onToggle={onToggleObjects}
-          />
-          <span className={cn('min-w-0 flex-1 truncate font-medium', selected ? 'text-primary' : 'text-foreground')}>
-            {name}
-          </span>
+        <div className="relative flex h-full items-center">
+          <div
+            role="treeitem"
+            aria-level={1}
+            aria-expanded={objectsExpanded}
+            aria-selected={selected}
+            onClick={() => onSelect(ROOT_OBJECTS_NODE)}
+            onDoubleClick={onToggleObjects}
+            className={cn(
+              rowClassName,
+              'pl-1 hover:bg-accent/70',
+              selected && 'bg-primary/10 font-semibold hover:bg-primary/15',
+            )}
+          >
+            <ExpandButton
+              expanded={objectsExpanded}
+              loading={rootLoading}
+              label={toggleLabel(objectsExpanded, name)}
+              onToggle={onToggleObjects}
+            />
+            <OpcUaNodeIcon kind="objects" selected={selected} />
+            <span className={cn('min-w-0 flex-1 truncate font-medium', selected ? 'text-primary' : 'text-foreground')}>
+              {name}
+            </span>
+          </div>
         </div>
       )
     }
 
     if (row.kind === 'status') {
       const root = row.parentKey === ROOT_NODE_KEY
-      const leaf = { paddingLeft: `${indent(row.depth) + 26}px` }
-      if (row.status === 'loading')
-        return (
-          <div className="flex h-8 items-center gap-2 text-2xs text-muted-foreground" style={leaf} role="status">
+      const statusStyle = { marginLeft: row.depth * OPC_UA_LEVEL_INDENT }
+      const content =
+        row.status === 'loading' ? (
+          <div
+            className="flex h-8 items-center gap-2 pl-2 text-2xs text-muted-foreground"
+            style={statusStyle}
+            role="status"
+          >
             <Spinner className="size-3" /> {t('ioBrowser.loadingList')}
           </div>
-        )
-      if (row.status === 'more') {
-        const loaded = childrenByParent[row.parentKey]?.length ?? 0
-        return (
-          <div className="flex h-8 items-center gap-2 text-2xs text-muted-foreground" style={leaf} role="status">
+        ) : row.status === 'more' ? (
+          <div
+            className="flex h-8 items-center gap-2 pl-2 text-2xs text-muted-foreground"
+            style={statusStyle}
+            role="status"
+          >
             <Spinner className="size-3" />
             {t('ioBrowser.loadingMore', {
-              loaded: loaded.toLocaleString(),
-              total: (totalByParent[row.parentKey] ?? loaded).toLocaleString(),
+              loaded: (childrenByParent[row.parentKey]?.length ?? 0).toLocaleString(),
+              total: (totalByParent[row.parentKey] ?? childrenByParent[row.parentKey]?.length ?? 0).toLocaleString(),
             })}
           </div>
+        ) : (
+          <div className="flex h-8 items-center pl-2 text-2xs text-muted-foreground" style={statusStyle}>
+            {root
+              ? tree.error
+                ? t('ioBrowser.loadListError')
+                : t('ioBrowser.noChildNodes')
+              : t('ioBrowser.emptyFolder')}
+          </div>
         )
-      }
+
       return (
-        <div className="flex h-8 items-center text-2xs text-muted-foreground" style={leaf}>
-          {root
-            ? tree.error
-              ? t('ioBrowser.loadListError')
-              : t('ioBrowser.noChildNodes')
-            : t('ioBrowser.emptyFolder')}
+        <div className="relative flex h-full items-center">
+          <OpcUaTreeGuides depth={row.depth} guides={row.guides} isLast={row.isLast} />
+          {content}
         </div>
       )
     }
 
-    const { node, depth, folder, position, setSize } = row
+    const { node, depth, folder, guides, isLast, position, setSize } = row
     const name = nodeDisplayName(node)
     const selected = selectedNodeId === node.nodeId
     const common = {
@@ -195,27 +207,32 @@ export function OpcUaTree({
     } as const
 
     if (!folder) {
+      const shortType = formatShortDataType(node.dataType)
+      const linked = linkedNodeIds.has(node.nodeId)
       return (
-        <div
-          {...common}
-          className={cn(
-            rowClassName,
-            'hover:bg-muted/40',
-            selected && 'bg-primary/10 font-semibold hover:bg-primary/15',
-          )}
-          style={{ paddingLeft: `${indent(depth) + 26}px` }}
-        >
-          <SimpleTooltip content={name}>
-            <span className={cn('min-w-0 flex-1 truncate', selected ? 'text-primary' : 'text-foreground')}>{name}</span>
-          </SimpleTooltip>
-          {renderNodeAction?.(node)}
-          {linkedNodeIds.has(node.nodeId) && (
-            <SimpleTooltip content={t('ioBrowser.linkedTagSuccess')}>
-              <span className="ml-auto flex size-6 shrink-0 items-center justify-center text-success">
-                <Check className="size-3.5" aria-label={t('ioBrowser.linkedTag')} />
+        <div className="relative flex h-full items-center">
+          <OpcUaTreeGuides depth={depth} guides={guides} isLast={isLast} />
+          <div
+            {...common}
+            className={cn(
+              rowClassName,
+              'pl-2 hover:bg-accent/70',
+              selected && 'bg-primary/10 font-medium hover:bg-primary/15',
+            )}
+            style={{ marginLeft: depth * OPC_UA_LEVEL_INDENT }}
+          >
+            <OpcUaNodeIcon kind="leaf" node={node} selected={selected} />
+            <SimpleTooltip content={name}>
+              <span className={cn('min-w-0 flex-1 truncate', selected ? 'text-primary' : 'text-foreground')}>
+                {name}
               </span>
             </SimpleTooltip>
-          )}
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              {shortType && <span className="shrink-0 font-mono text-3xs text-muted-foreground/80">{shortType}</span>}
+              {renderNodeAction?.(node)}
+              {linked && <OpcUaLinkedBadge />}
+            </div>
+          </div>
         </div>
       )
     }
@@ -223,25 +240,36 @@ export function OpcUaTree({
     const expanded = isExpanded(node.nodeId)
     const total = totalByParent[node.nodeId]
     return (
-      <div
-        {...common}
-        aria-expanded={expanded}
-        className={cn(rowClassName, 'hover:bg-muted/50', selected && 'bg-primary/10 font-semibold hover:bg-primary/15')}
-        style={{ paddingLeft: `${indent(depth)}px` }}
-      >
-        <ExpandButton
-          expanded={expanded}
-          loading={loadingNodeIds.has(node.nodeId)}
-          label={toggleLabel(expanded, name)}
-          onToggle={() => tree.toggleNode(node.nodeId)}
-        />
-        <span className={cn('min-w-0 flex-1 truncate font-medium', selected ? 'text-primary' : 'text-foreground')}>
-          {name}
-        </span>
-        {renderNodeAction?.(node)}
-        {expanded && total !== undefined && (
-          <span className="shrink-0 text-3xs text-muted-foreground tabular-nums">{total.toLocaleString()}</span>
-        )}
+      <div className="relative flex h-full items-center">
+        <OpcUaTreeGuides depth={depth} guides={guides} isLast={isLast} />
+        <div
+          {...common}
+          aria-expanded={expanded}
+          onDoubleClick={() => tree.toggleNode(node.nodeId)}
+          className={cn(
+            rowClassName,
+            'pl-1 hover:bg-accent/70',
+            selected && 'bg-primary/10 font-semibold hover:bg-primary/15',
+          )}
+          style={{ marginLeft: depth * OPC_UA_LEVEL_INDENT }}
+        >
+          <ExpandButton
+            expanded={expanded}
+            loading={loadingNodeIds.has(node.nodeId)}
+            label={toggleLabel(expanded, name)}
+            onToggle={() => tree.toggleNode(node.nodeId)}
+          />
+          <OpcUaNodeIcon kind="folder" node={node} expanded={expanded} selected={selected} />
+          <span className={cn('min-w-0 flex-1 truncate font-medium', selected ? 'text-primary' : 'text-foreground')}>
+            {name}
+          </span>
+          {renderNodeAction?.(node)}
+          {expanded && total !== undefined && (
+            <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-3xs font-medium text-muted-foreground tabular-nums">
+              {total.toLocaleString()}
+            </span>
+          )}
+        </div>
       </div>
     )
   }
@@ -257,7 +285,7 @@ export function OpcUaTree({
       {/* Only the rows in view are mounted; the spacer keeps the full scroll height. */}
       <div className="relative w-full" style={{ height: totalHeight }}>
         {windowRows.map(({ index, top }) => (
-          <div key={rows[index].key} className="absolute inset-x-0" style={{ top, height: ROW_HEIGHT - 2 }}>
+          <div key={rows[index].key} className="absolute inset-x-0" style={{ top, height: ROW_HEIGHT }}>
             {renderRow(rows[index])}
           </div>
         ))}

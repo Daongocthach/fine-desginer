@@ -1,6 +1,20 @@
 import type { OpcUaBrowseNode } from '../types'
 import { canBrowseNode, ROOT_NODE_KEY } from './opc-ua.utils'
 
+/** Horizontal indent per tree level, in px. */
+export const OPC_UA_LEVEL_INDENT = 20
+
+/** x position (px) of the vertical guide line drawn under a parent at `depth - 1`. */
+export const opcUaGuideX = (depth: number) => (depth - 1) * OPC_UA_LEVEL_INDENT + 14
+
+/** Compact data-type label for tree/search rows (keeps title-case so it reads softly beside the name). */
+export function formatShortDataType(dataType?: string | null): string | null {
+  const raw = dataType?.trim()
+  if (!raw) return null
+  if (/^boolean$/i.test(raw)) return 'Bool'
+  return raw.length > 12 ? `${raw.slice(0, 11)}…` : raw
+}
+
 /** What the browser tree knows about the loaded part of the address space. */
 export interface OpcUaTreeData {
   childrenByParent: Readonly<Record<string, OpcUaBrowseNode[]>>

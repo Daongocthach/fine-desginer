@@ -5,8 +5,9 @@ import { Spinner } from '@/common/components/ui/spinner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { cn } from '@/utils/cn'
 import type { OpcUaBrowseNode } from '../../types'
+import { formatShortDataType } from '../../utils/opc-ua-tree.utils'
 import { canBrowseNode, nodeDisplayName } from '../../utils/opc-ua.utils'
-import { formatShortDataType, OpcUaLinkedBadge, OpcUaNodeIcon } from './OpcUaNodeIcon'
+import { OpcUaLinkedBadge, OpcUaNodeIcon } from './OpcUaNodeIcon'
 
 interface OpcUaSearchResultsProps {
   nodes: readonly OpcUaBrowseNode[]
@@ -75,6 +76,7 @@ export function OpcUaSearchResults({
               const name = nodeDisplayName(node)
               const folder = canBrowseNode(node)
               const selected = selectedNodeId === node.nodeId
+              const shortType = !folder ? formatShortDataType(node.dataType) : null
               const parentPath = node.path && node.path.length > 1 ? node.path.slice(0, -1).join(' / ') : ''
               const subtitle = parentPath ? `${parentPath} · ${node.nodeId}` : node.nodeId
 
@@ -85,11 +87,11 @@ export function OpcUaSearchResults({
                   aria-selected={selected}
                   onClick={() => onSelect(node)}
                   className={cn(
-                    'group flex cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-muted/50',
+                    'group flex cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-accent/70',
                     selected && 'bg-primary/10 hover:bg-primary/15',
                   )}
                 >
-                  {folder && <Folder className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                  <OpcUaNodeIcon kind={folder ? 'folder' : 'leaf'} node={node} selected={selected} />
                   <div className="min-w-0 flex-1">
                     <SimpleTooltip content={name}>
                       <div
@@ -104,14 +106,13 @@ export function OpcUaSearchResults({
                     </SimpleTooltip>
                     <div className="truncate text-2xs text-muted-foreground">{subtitle}</div>
                   </div>
-                  {renderNodeAction?.(node)}
-                  {linkedNodeIds.has(node.nodeId) && (
-                    <SimpleTooltip content={t('ioBrowser.linkedTagSuccess')}>
-                      <span className="flex size-6 shrink-0 items-center justify-center text-success">
-                        <Check className="size-3.5" aria-label={t('ioBrowser.linkedTag')} />
-                      </span>
-                    </SimpleTooltip>
-                  )}
+                  <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                    {shortType && (
+                      <span className="shrink-0 font-mono text-3xs text-muted-foreground/80">{shortType}</span>
+                    )}
+                    {renderNodeAction?.(node)}
+                    {linkedNodeIds.has(node.nodeId) && <OpcUaLinkedBadge />}
+                  </div>
                 </div>
               )
             })}
