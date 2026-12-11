@@ -77,6 +77,8 @@ export function writeGlb(
 
   const material = (node: EquipmentNode) => {
     const factors = linearColor(node.color);
+    const opacity = Math.min(Math.max(node.opacity ?? 1, 0), 1);
+    factors[3] = opacity;
     const metal = node.metal ?? 0.2;
     const rough = node.rough ?? 0.6;
     const key = JSON.stringify([factors, metal, rough]);
@@ -86,6 +88,7 @@ export function writeGlb(
       materials.push({
         name: `${node.name}_finish`,
         doubleSided: true,
+        ...(opacity < 1 ? { alphaMode: 'BLEND' } : {}),
         pbrMetallicRoughness: {
           baseColorFactor: factors,
           metallicFactor: metal,

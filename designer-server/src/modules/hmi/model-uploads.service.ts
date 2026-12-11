@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, open as openFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { ProjectChangeEvents } from '../../common/realtime/project-changes';
 import type { CadQuality } from './model-conversion';
@@ -21,14 +21,14 @@ import { ModelAssetsService } from './model-assets.service';
 /** Chunk size: well under the 100 MB request limit of Cloudflare and other proxies. */
 export const MODEL_UPLOAD_CHUNK_SIZE = 32 * 1024 * 1024;
 /** Largest model accepted by a chunked upload. */
-export const MODEL_UPLOAD_MAX_SIZE = 1024 * 1024 * 1024;
+export const MODEL_UPLOAD_MAX_SIZE = 5 * 1024 * 1024 * 1024;
 /** Uploads a user may have open (not yet stored) at once. */
 const MODEL_UPLOADS_PER_USER = 3;
 /**
  * Bytes of all open uploads together: bounds the disk used by chunks and the
  * memory used while joined files are stored.
  */
-const MODEL_UPLOADS_TOTAL_SIZE = 4 * MODEL_UPLOAD_MAX_SIZE;
+const MODEL_UPLOADS_TOTAL_SIZE = 2 * MODEL_UPLOAD_MAX_SIZE;
 /** Unfinished uploads are dropped (with their chunks), and results forgotten, after this time. */
 const UPLOAD_TTL_MS = 60 * 60_000;
 
@@ -102,7 +102,7 @@ export class ModelUploadsService implements OnModuleInit, OnModuleDestroy {
     }
     if (size > MODEL_UPLOAD_MAX_SIZE)
       throw new BadRequestException(
-        `The model must not exceed ${MODEL_UPLOAD_MAX_SIZE / 1024 / 1024} MB`,
+        `The model must not exceed ${MODEL_UPLOAD_MAX_SIZE / 1024 ** 3} GB`,
       );
     const open = [...this.sessions.values()].filter(
       (session) => !session.result && !session.error,
@@ -200,11 +200,22 @@ export class ModelUploadsService implements OnModuleInit, OnModuleDestroy {
   private async process(session: UploadSession, quality: CadQuality) {
     const started = Date.now();
     try {
-      const chunks: Buffer[] = [];
-      for (let index = 0; index < session.chunkCount; index++)
-        chunks.push(await readFile(join(session.directory, `${index}.part`)));
-      const content = Buffer.concat(chunks, session.size);
-      chunks.length = 0;
+      // Chunks are read straight into one buffer: a 5 GB model is held once, not twice.
+      const content = Buffer.allocUnsafe(session.size);
+      let offset = 0;
+      for (let index = 0; index < session.chunkCount; index++) {
+        const file = await openFile(
+          join(session.directory, `${index}.part`),
+          'r',
+        );
+        try {
+          const { size } = await file.stat();
+          await file.read(content, offset, size, 0);
+          offset += size;
+        } finally {
+          await file.close();
+        }
+      }
       session.result = await this.modelAssets.store(
         session.projectId,
         session.fileName,

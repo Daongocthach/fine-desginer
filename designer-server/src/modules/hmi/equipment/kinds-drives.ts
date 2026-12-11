@@ -84,6 +84,7 @@ function motorMotions(name: string): EquipmentMotion[] {
 
 const motor: EquipmentKind = {
   kind: 'motor',
+  category: 'drives',
   summary:
     'Foot-mounted electric motor, shaft along +X. Parts: Housing, Shaft (spins about x)',
   params: [
@@ -127,6 +128,7 @@ const motor: EquipmentKind = {
 
 const pump: EquipmentKind = {
   kind: 'pump',
+  category: 'process',
   summary:
     'Centrifugal pump set on a baseplate, along X (motor at -X). Parts: Baseplate, Motor, Coupling (spins about x), Casing, Suction (+X end), Discharge (up)',
   params: [
@@ -199,12 +201,21 @@ const pump: EquipmentKind = {
     return {
       root: part('Pump', undefined, {}, undefined, children),
       motions: motorMotions('Coupling'),
+      ports: [
+        { name: 'suction', at: [0.53 * s, axisY, 0], dir: [1, 0, 0] },
+        {
+          name: 'discharge',
+          at: [0.25 * s, axisY + 0.35 * s, 0.12 * s],
+          dir: [0, 1, 0],
+        },
+      ],
     };
   },
 };
 
 const fan: EquipmentKind = {
   kind: 'fan',
+  category: 'drives',
   summary:
     'Axial fan / blower, air along +Z. Parts: Housing, Rotor (hub+blades, spins about z), Motor, Stand?',
   params: [

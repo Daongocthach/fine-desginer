@@ -14,6 +14,8 @@ export interface EquipmentNode {
   color?: string;
   metal?: number;
   rough?: number;
+  /** 0–1; below 1 the part is see-through (liquids). */
+  opacity?: number;
   children?: EquipmentNode[];
 }
 
@@ -30,10 +32,43 @@ export interface EquipmentMotion {
   note: string;
 }
 
+/**
+ * A part that shows a value without moving: `level` is a fill body whose
+ * height scales 0–100 % from its node origin (its bottom); `light` is a lamp
+ * glowing in `color` when on.
+ */
+export interface EquipmentEffect {
+  part: string;
+  effect: 'level' | 'light';
+  color?: string;
+  /** Signal key when the part name does not make a good one (lamp colours). */
+  key?: string;
+  note: string;
+}
+
+/** Connection point (model metres) with its unit outward direction, for pipe snapping. */
+export interface EquipmentPort {
+  name: string;
+  at: Vec3;
+  dir: Vec3;
+}
+
 export interface EquipmentBuild {
   root: EquipmentNode;
   motions: EquipmentMotion[];
+  effects?: EquipmentEffect[];
+  ports?: EquipmentPort[];
 }
+
+export type EquipmentCategory =
+  | 'process'
+  | 'piping'
+  | 'valves'
+  | 'drives'
+  | 'conveying'
+  | 'motion'
+  | 'electrical'
+  | 'structure';
 
 export type ParamSpec =
   | {
@@ -52,6 +87,8 @@ export type Params = Record<string, number | string | boolean>;
 
 export interface EquipmentKind {
   kind: string;
+  /** Group of the component library. */
+  category: EquipmentCategory;
   /** Short description for the agent: what it is and its parts. */
   summary: string;
   params: ParamSpec[];
@@ -68,11 +105,18 @@ export const STEEL = { color: '#9ca3af', metal: 0.7, rough: 0.35 };
 export const DARK = { color: '#374151', metal: 0.4, rough: 0.6 };
 export const MOTOR_BLUE = { color: '#2563eb', metal: 0.3, rough: 0.5 };
 export const SAFETY_YELLOW = { color: '#facc15', metal: 0.1, rough: 0.6 };
+/** Fill of tanks and silos: translucent blue. */
+export const LIQUID = { color: '#3b82f6', metal: 0, rough: 0.2, opacity: 0.6 };
 
 export function part(
   name: string,
   mesh: Mesh | undefined,
-  finish: { color?: string; metal?: number; rough?: number } = {},
+  finish: {
+    color?: string;
+    metal?: number;
+    rough?: number;
+    opacity?: number;
+  } = {},
   at?: Vec3,
   children?: EquipmentNode[],
 ): EquipmentNode {

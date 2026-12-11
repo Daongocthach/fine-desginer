@@ -38,3 +38,35 @@ export async function storeGeneratedModel(
   );
   return { id: asset.id, name: asset.name, url: asset.url, reused: false };
 }
+
+/**
+ * Generator settings (`asset.extras.fineEquipment`) of a GLB this generator
+ * wrote, so a stored model can be built again for its signals and ports.
+ */
+export function readEquipmentTag(
+  glb: Uint8Array,
+): { kind: string; params: Record<string, unknown> } | undefined {
+  const bytes = Buffer.from(glb.buffer, glb.byteOffset, glb.byteLength);
+  if (bytes.length < 20 || bytes.toString('latin1', 0, 4) !== 'glTF')
+    return undefined;
+  const length = bytes.readUInt32LE(12);
+  if (bytes.readUInt32LE(16) !== 0x4e4f534a || 20 + length > bytes.length)
+    return undefined;
+  try {
+    const json = JSON.parse(bytes.toString('utf8', 20, 20 + length)) as {
+      asset?: { extras?: { fineEquipment?: unknown } };
+    };
+    const tag = json.asset?.extras?.fineEquipment as
+      { kind?: unknown; params?: unknown } | undefined;
+    if (
+      typeof tag?.kind !== 'string' ||
+      !tag.params ||
+      typeof tag.params !== 'object' ||
+      Array.isArray(tag.params)
+    )
+      return undefined;
+    return { kind: tag.kind, params: tag.params as Record<string, unknown> };
+  } catch {
+    return undefined;
+  }
+}

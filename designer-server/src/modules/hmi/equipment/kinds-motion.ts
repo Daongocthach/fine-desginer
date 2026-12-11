@@ -23,6 +23,7 @@ import {
 
 const robotArm: EquipmentKind = {
   kind: 'robot_arm',
+  category: 'motion',
   summary:
     'Articulated robot arm, nested so children follow: Base > Turret (angle y) > LowerArm (angle z, shoulder) > UpperArm (angle z, elbow; reaches +X) > Wrist (angle z) > Tool (angle x, gripper)',
   params: [
@@ -142,6 +143,7 @@ const robotArm: EquipmentKind = {
 
 const cabinet: EquipmentKind = {
   kind: 'cabinet',
+  category: 'electrical',
   summary:
     'Electrical control cabinet, doors on the front (+Z). Parts: Body, Plinth, Door1/Door2 (angle y, opens outwards), on Door1: Lamp1..n (pilot lights for colour/blink), Screen, Handle',
   params: [
@@ -306,6 +308,7 @@ const cabinet: EquipmentKind = {
 
 const pneumaticCylinder: EquipmentKind = {
   kind: 'cylinder',
+  category: 'motion',
   summary:
     'Pneumatic/hydraulic cylinder on feet, rod out to +X. Parts: Barrel (with end caps and ports), Feet, Rod (moves along x)',
   params: [

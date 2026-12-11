@@ -14,6 +14,7 @@ import { box, cylinderZ, merge, xf, type Mesh } from './mesh';
 
 const conveyor: EquipmentKind = {
   kind: 'conveyor',
+  category: 'conveying',
   summary:
     'Belt or roller conveyor along X, flow to +X. Parts: Frame, Legs, Drive (motor at +X), Belt + DrivePulley/TailPulley (spin about z) or Rollers/Roller1..n (each spins about z), Load? (box on the belt, moves along x)',
   params: [
@@ -193,6 +194,10 @@ const conveyor: EquipmentKind = {
     return {
       root: part('Conveyor', undefined, {}, undefined, children),
       motions,
+      ports: [
+        { name: 'infeed', at: [-half, height, 0], dir: [-1, 0, 0] },
+        { name: 'discharge', at: [half, height, 0], dir: [1, 0, 0] },
+      ],
     };
   },
 };

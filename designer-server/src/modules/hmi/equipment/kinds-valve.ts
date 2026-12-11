@@ -13,6 +13,7 @@ import { box, cylinder, cylinderX, merge, sphere, torus, xf } from './mesh';
 
 const valve: EquipmentKind = {
   kind: 'valve',
+  category: 'valves',
   summary:
     'Flanged valve on a pipe along X. Parts: Body, Flanges, Bonnet, then by operator: Handwheel (spins about y), Lever (angle y: 0 open … 90 closed) or Actuator + Indicator (angle y 0–90)',
   params: [
@@ -133,7 +134,14 @@ const valve: EquipmentKind = {
         note: 'position indicator: 0 open, 90 closed',
       });
     }
-    return { root: part('Valve', undefined, {}, undefined, children), motions };
+    return {
+      root: part('Valve', undefined, {}, undefined, children),
+      motions,
+      ports: [
+        { name: 'inlet', at: [-half, cy, 0], dir: [-1, 0, 0] },
+        { name: 'outlet', at: [half, cy, 0], dir: [1, 0, 0] },
+      ],
+    };
   },
 };
 export const VALVE_KINDS: EquipmentKind[] = [valve];

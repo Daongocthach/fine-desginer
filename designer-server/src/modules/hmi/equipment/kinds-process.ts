@@ -7,6 +7,8 @@ import {
   part,
   STEEL,
   str,
+  LIQUID,
+  type EquipmentEffect,
   type EquipmentKind,
   type EquipmentMotion,
 } from './equipment-types';
@@ -21,115 +23,30 @@ import {
   xf,
   type Mesh,
 } from './mesh';
+import {
+  heads,
+  ladder,
+  legs,
+  liquid,
+  nozzleY,
+  nozzleZ,
+  vesselParams,
+} from './vessel-parts';
 
-/** Legs just outside a vertical shell of radius `r`, from the floor to `top`. */
-function legs(count: number, r: number, top: number, size: number): Mesh {
-  const out: Mesh[] = [];
-  const at = r + size / 2;
-  for (let k = 0; k < count; k++) {
-    const angle = ((k + 0.5) / count) * Math.PI * 2;
-    const [x, z] = [Math.sin(angle) * at, Math.cos(angle) * at];
-    out.push(
-      xf(box(size, top, size), { at: [x, top / 2, z] }),
-      xf(box(size * 2.2, size * 0.25, size * 2.2), {
-        at: [x, size * 0.125, z],
-      }),
-    );
-  }
-  return merge(...out);
-}
-
-/** Cage-less ladder on the -X side of a shell, from y0 to y1. */
-function ladder(r: number, y0: number, y1: number): Mesh {
-  const x = -(r + 0.18);
-  const parts: Mesh[] = [
-    xf(box(0.04, y1 - y0, 0.04), { at: [x, (y0 + y1) / 2, 0.2] }),
-    xf(box(0.04, y1 - y0, 0.04), { at: [x, (y0 + y1) / 2, -0.2] }),
-  ];
-  for (let y = y0 + 0.3; y < y1; y += 0.3)
-    parts.push(xf(box(0.03, 0.03, 0.4), { at: [x, y, 0] }));
-  return merge(...parts);
-}
-
-/** Pipe stub with a flange, along +Z from `at`. */
-function nozzleZ(radius: number, length: number, at: [number, number, number]) {
-  return merge(
-    xf(cylinderZ(radius, length, 20), { at }),
-    xf(cylinderZ(radius * 1.6, length * 0.12, 20), {
-      at: [at[0], at[1], at[2] + length * 0.88],
-    }),
-  );
-}
-
-/** Vertical nozzle with a flange, up from `at`. */
-function nozzleY(radius: number, length: number, at: [number, number, number]) {
-  return merge(
-    xf(cylinder(radius, length, radius, 20), { at }),
-    xf(cylinder(radius * 1.6, length * 0.12, radius * 1.6, 20), {
-      at: [at[0], at[1] + length * 0.88, at[2]],
-    }),
-  );
-}
-
-/** Ends of a vertical vessel: dished (2:1 ellipsoidal), cone or flat. */
-function heads(head: string, r: number, depth: number) {
-  if (head === 'flat')
-    return {
-      top: cylinder(r * 1.02, depth),
-      bottom: xf(cylinder(r * 1.02, depth), { at: [0, -depth, 0] }),
-    };
-  if (head === 'cone')
-    return {
-      top: cylinder(r, depth, r * 0.08),
-      bottom: xf(cylinder(r * 0.08, depth, r), { at: [0, -depth, 0] }),
-    };
-  const scale: [number, number, number] = [1, depth / r, 1];
-  return {
-    top: xf(sphere(r, 0, 90), { scale }),
-    bottom: xf(sphere(r, 90, 180), { scale }),
-  };
-}
-
-const vesselParams = (diameter: number, height: number) =>
-  [
-    {
-      key: 'diameter',
-      type: 'number',
-      def: diameter,
-      min: 0.2,
-      max: 30,
-      help: 'Shell diameter m',
-    },
-    {
-      key: 'height',
-      type: 'number',
-      def: height,
-      min: 0.2,
-      max: 60,
-      help: 'Straight shell height m',
-    },
-    {
-      key: 'legs',
-      type: 'number',
-      def: 4,
-      min: 0,
-      max: 8,
-      help: 'Legs (0 = skirt on the floor)',
-    },
-    {
-      key: 'legHeight',
-      type: 'number',
-      def: 0.6,
-      min: 0,
-      max: 10,
-      help: 'Clearance under the vessel m',
-    },
-  ] as const;
+/** Level signal of the `Liquid` part every vessel has. */
+const LEVEL: EquipmentEffect[] = [
+  {
+    part: 'Liquid',
+    effect: 'level',
+    note: 'fill height 0–100 % (lower Shell opacity to see it)',
+  },
+];
 
 const tank: EquipmentKind = {
   kind: 'tank',
+  category: 'process',
   summary:
-    'Vertical storage tank/vessel. Parts: Shell, TopHead, BottomHead, Legs|Skirt, Nozzles, Ladder?, Manway?',
+    'Vertical storage tank/vessel. Parts: Shell, TopHead, BottomHead, Legs|Skirt, Nozzles, Liquid (level), Ladder?, Manway?',
   params: [
     ...vesselParams(1.6, 2.4),
     {
@@ -155,8 +72,20 @@ const tank: EquipmentKind = {
     const finish = { color: str(p, 'color'), metal: 0.5, rough: 0.35 };
     const ends = heads(str(p, 'head'), r, headDepth);
     const pipe = Math.max(0.025, r * 0.08);
+    const outletY = shellY + Math.min(0.25, height * 0.1);
+    const inlet: [number, number, number] = [
+      r * 0.5,
+      shellY + height * 0.85,
+      r * 0.8,
+    ];
     const children = [
       part('Shell', cylinder(r, height), finish, [0, shellY, 0]),
+      part(
+        'Liquid',
+        liquid(str(p, 'head'), r * 0.98, headDepth * 0.98, height),
+        LIQUID,
+        [0, shellY - headDepth * 0.98, 0],
+      ),
       part('TopHead', ends.top, finish, [0, top, 0]),
       part('BottomHead', ends.bottom, finish, [0, shellY, 0]),
       count
@@ -175,12 +104,8 @@ const tank: EquipmentKind = {
         'Nozzles',
         merge(
           nozzleY(pipe, headDepth + 0.2, [0, top, 0]),
-          nozzleZ(pipe, 0.25, [
-            0,
-            shellY + Math.min(0.25, height * 0.1),
-            r - 0.02,
-          ]),
-          nozzleZ(pipe * 0.8, 0.2, [r * 0.5, shellY + height * 0.85, r * 0.8]),
+          nozzleZ(pipe, 0.25, [0, outletY, r - 0.02]),
+          nozzleZ(pipe * 0.8, 0.2, inlet),
         ),
         STEEL,
       ),
@@ -205,14 +130,25 @@ const tank: EquipmentKind = {
     return {
       root: part('Tank', undefined, {}, undefined, children),
       motions: [],
+      effects: LEVEL,
+      ports: [
+        { name: 'top', at: [0, top + headDepth + 0.2, 0], dir: [0, 1, 0] },
+        { name: 'outlet', at: [0, outletY, r + 0.23], dir: [0, 0, 1] },
+        {
+          name: 'inlet',
+          at: [inlet[0], inlet[1], inlet[2] + 0.2],
+          dir: [0, 0, 1],
+        },
+      ],
     };
   },
 };
 
 const silo: EquipmentKind = {
   kind: 'silo',
+  category: 'process',
   summary:
-    'Silo / hopper bin on legs. Parts: Shell, Roof, Hopper, Outlet, Legs, Ladder?',
+    'Silo / hopper bin on legs. Parts: Shell, Roof, Hopper, Outlet, Legs, Liquid (fill level), Ladder?',
   params: [
     {
       key: 'diameter',
@@ -260,6 +196,15 @@ const silo: EquipmentKind = {
     const finish = { color: str(p, 'color'), metal: 0.5, rough: 0.4 };
     const children = [
       part('Shell', cylinder(r, num(p, 'height')), finish, [0, shellY, 0]),
+      part(
+        'Liquid',
+        merge(
+          ...(hopper ? [cylinder(outletR * 0.95, hopper, r * 0.98)] : []),
+          xf(cylinder(r * 0.98, num(p, 'height')), { at: [0, hopper, 0] }),
+        ),
+        LIQUID,
+        [0, base, 0],
+      ),
       part('Roof', cylinder(r * 1.02, r * 0.3, r * 0.08), finish, [0, top, 0]),
       part(
         'Hopper',
@@ -284,14 +229,17 @@ const silo: EquipmentKind = {
     return {
       root: part('Silo', undefined, {}, undefined, children),
       motions: [],
+      effects: LEVEL,
+      ports: [{ name: 'outlet', at: [0, base - 0.3, 0], dir: [0, -1, 0] }],
     };
   },
 };
 
 const mixer: EquipmentKind = {
   kind: 'mixer',
+  category: 'process',
   summary:
-    'Mixing tank with a top-entry agitator. Parts: Shell, BottomHead, Cover, Legs, Drive (motor+gearbox), Agitator (spins about y; inside the shell: lower Shell opacity to show it)',
+    'Mixing tank with a top-entry agitator. Parts: Shell, BottomHead, Cover, Legs, Drive (motor+gearbox), Liquid (level), Agitator (spins about y; inside the shell: lower Shell opacity to show it)',
   params: [
     ...vesselParams(1.6, 1.8),
     {
@@ -351,18 +299,29 @@ const mixer: EquipmentKind = {
             STEEL,
           )
         : part('Skirt', cylinder(r, shellY), finish),
+      part(
+        'Liquid',
+        liquid('dished', r * 0.98, headDepth * 0.98, height),
+        LIQUID,
+        [0, shellY - headDepth * 0.98, 0],
+      ),
       part('Drive', drive, MOTOR_BLUE, [0, top + 0.04, 0]),
       part('Agitator', merge(...impeller), STEEL, [0, hubY, 0]),
     ];
     const motions: EquipmentMotion[] = [
       { part: 'Agitator', motion: 'spin', axis: 'y', note: 'shaft + impeller' },
     ];
-    return { root: part('Mixer', undefined, {}, undefined, children), motions };
+    return {
+      root: part('Mixer', undefined, {}, undefined, children),
+      motions,
+      effects: LEVEL,
+    };
   },
 };
 
 const heatExchanger: EquipmentKind = {
   kind: 'heat_exchanger',
+  category: 'process',
   summary:
     'Horizontal shell-and-tube heat exchanger along X. Parts: Shell, FrontHead, RearHead, Flanges, Saddles, Nozzles',
   params: [
@@ -436,6 +395,28 @@ const heatExchanger: EquipmentKind = {
     return {
       root: part('HeatExchanger', undefined, {}, undefined, children),
       motions: [],
+      ports: [
+        {
+          name: 'shellin',
+          at: [-length * 0.35, cy + r * 1.3, 0],
+          dir: [0, 1, 0],
+        },
+        {
+          name: 'shellout',
+          at: [length * 0.35, cy - r * 1.3, 0],
+          dir: [0, -1, 0],
+        },
+        {
+          name: 'tubein',
+          at: [-half - r * 0.3, cy + r * 1.3, 0],
+          dir: [0, 1, 0],
+        },
+        {
+          name: 'tubeout',
+          at: [half + r * 0.3, cy + r * 1.3, 0],
+          dir: [0, 1, 0],
+        },
+      ],
     };
   },
 };

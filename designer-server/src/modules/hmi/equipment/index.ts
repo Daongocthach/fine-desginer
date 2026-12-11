@@ -3,6 +3,7 @@ import type {
   EquipmentKind,
   EquipmentMotion,
   EquipmentNode,
+  EquipmentPort,
   Params,
   ParamSpec,
 } from './equipment-types';
@@ -10,12 +11,26 @@ import { nodeOrigins, writeGlb } from './glb-writer';
 import { buildCustom, CUSTOM_SHAPES } from './kinds-custom';
 import { CONVEYOR_KINDS } from './kinds-conveyor';
 import { DRIVE_KINDS } from './kinds-drives';
+import { ELECTRICAL_KINDS } from './kinds-electrical';
 import { MOTION_KINDS } from './kinds-motion';
+import { PIPING_KINDS } from './kinds-piping';
 import { PROCESS_KINDS } from './kinds-process';
+import { STRUCTURE_KINDS } from './kinds-structure';
 import { VALVE_KINDS } from './kinds-valve';
 import type { Vec3 } from './mesh';
+import {
+  buildSignals,
+  readPorts,
+  roundVec,
+  type GeneratedSignal,
+} from './signals';
 
-export type { EquipmentMotion } from './equipment-types';
+export type {
+  EquipmentCategory,
+  EquipmentMotion,
+  EquipmentPort,
+} from './equipment-types';
+export type { GeneratedSignal } from './signals';
 
 /**
  * Parametric equipment models: a kind plus a few sizes become a GLB with
@@ -24,10 +39,13 @@ export type { EquipmentMotion } from './equipment-types';
  */
 export const EQUIPMENT_KINDS: EquipmentKind[] = [
   ...PROCESS_KINDS,
+  ...PIPING_KINDS,
   ...VALVE_KINDS,
   ...DRIVE_KINDS,
   ...CONVEYOR_KINDS,
   ...MOTION_KINDS,
+  ...ELECTRICAL_KINDS,
+  ...STRUCTURE_KINDS,
 ];
 
 /** Cap on generated triangles (custom models, huge conveyors). */
@@ -49,6 +67,10 @@ export interface GeneratedEquipment {
   motions: GeneratedMotion[];
   /** Part names in tree order. */
   parts: string[];
+  /** What tags can drive: one per motion and per effect (level, light). */
+  signals: GeneratedSignal[];
+  /** Pipe connection points in model coordinates. */
+  ports: EquipmentPort[];
 }
 
 function fail(message: string): never {
@@ -181,12 +203,13 @@ export function generateEquipment(
   ) as Vec3;
   const largest = Math.max(...size) || 1;
   const origins = nodeOrigins(build.root);
+  const origin = (part: string) =>
+    origins.get(part) ?? fail(`Chuyển động trỏ tới part không có: ${part}.`);
   const motions = build.motions.map((motion): GeneratedMotion => {
-    const pivot = origins.get(motion.part);
-    if (!pivot) fail(`Chuyển động trỏ tới part không có: ${motion.part}.`);
+    const pivot = origin(motion.part);
     return {
       ...motion,
-      pivot: pivot.map(round) as Vec3,
+      pivot: roundVec(pivot),
       ...(motion.motion === 'move' && motion.limits
         ? {
             percentRange: motion.limits.map((metres) =>
@@ -203,6 +226,8 @@ export function generateEquipment(
     size,
     motions,
     parts: list,
+    signals: buildSignals(build.motions, build.effects ?? [], origin),
+    ports: readPorts(build.ports ?? []),
   };
 }
 

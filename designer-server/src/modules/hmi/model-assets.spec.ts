@@ -553,7 +553,7 @@ describe('ModelAssetsService', () => {
         uploads.start(projectId, 'a.fbx', 10, 'u'),
       ).rejects.toBeInstanceOf(BadRequestException);
       await expect(
-        uploads.start(projectId, 'a.glb', 2 * 1024 * 1024 * 1024, 'u'),
+        uploads.start(projectId, 'a.glb', 6 * 1024 * 1024 * 1024, 'u'),
       ).rejects.toBeInstanceOf(BadRequestException);
       const { uploadId } = await uploads.start(projectId, 'a.glb', 100, 'u');
       await expect(
