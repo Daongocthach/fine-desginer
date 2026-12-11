@@ -27,6 +27,7 @@ import {
 } from './package.types';
 import { buildProjectPackage, releaseMediaUrls } from './project-package';
 import { isInside, ReleaseStorage } from './release-storage';
+import { compressReleaseGlb } from './release-glb';
 
 export interface RuntimeTemplateInfo {
   name: string;
@@ -217,7 +218,13 @@ export class ReleaseBuilderService {
       for (const url of mediaUrls) {
         const content = await this.readUpload(url);
         mediaContent.set(url, content);
-        await add(`dist/${releaseMediaPath(url)}`, content);
+        // The runtime copy only: project/ keeps the uploaded model.
+        await add(
+          `dist/${releaseMediaPath(url)}`,
+          url.toLowerCase().endsWith('.glb')
+            ? await compressReleaseGlb(content)
+            : content,
+        );
       }
       const runtimeConfig: RuntimeReleaseConfig = {
         projectId,
