@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { toApiError } from './api-error'
+import { extractErrorData, toApiError } from './api-error'
 
 describe('Retry-After', () => {
   it.each([
@@ -33,5 +33,16 @@ describe('Retry-After', () => {
     } finally {
       vi.restoreAllMocks()
     }
+  })
+})
+
+describe('extractErrorData', () => {
+  it('reads structured fields beside a string message', () => {
+    const data = extractErrorData({ message: 'in use', code: 'LANGUAGE_IN_USE', usages: [{ event: 'CLICK' }] })
+    expect(data.usages).toEqual([{ event: 'CLICK' }])
+  })
+
+  it('reads fields nested in the NestJS message object', () => {
+    expect(extractErrorData({ message: { message: 'x', importedBy: ['a'] } }).importedBy).toEqual(['a'])
   })
 })

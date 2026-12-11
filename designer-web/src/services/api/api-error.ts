@@ -64,10 +64,13 @@ export async function toApiError(response: Response, fallback: string): Promise<
   })
 }
 
-/** Structured fields of the NestJS error shape `{ message: { ...fields } }` or `{ details: { ... } }`. */
+/**
+ * Structured fields of an error body: top-level (`{ message: string, code, usages }`),
+ * the NestJS shape `{ message: { ...fields } }` or `{ details: { ... } }`.
+ */
 export function extractErrorData(body: unknown): Record<string, unknown> {
   if (!isRecord(body)) return {}
-  const base = isRecord(body.message) ? body.message : {}
+  const base = isRecord(body.message) ? body.message : body
   const details = isRecord(body.details) ? { details: body.details, ...body.details } : {}
   return { ...base, ...details }
 }
