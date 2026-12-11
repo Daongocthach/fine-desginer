@@ -238,8 +238,23 @@ export function validateEnvironment(config: Record<string, unknown>) {
     throw new Error('RUNTIME_PORT_LISTEN must be true or false');
   }
 
+  const updateManifestUrlRaw = String(
+    config.UPDATE_MANIFEST_URL ??
+      'http://192.168.8.67/fine-design/versions.json',
+  ).trim();
+  if (updateManifestUrlRaw) {
+    const parsedUpdateUrl = new URL(updateManifestUrlRaw);
+    if (!['http:', 'https:'].includes(parsedUpdateUrl.protocol)) {
+      throw new Error('UPDATE_MANIFEST_URL must be an HTTP(S) URL');
+    }
+  }
+  const appVersion = String(config.APP_VERSION ?? '0.1.0').trim() || '0.1.0';
+
   return {
     ...config,
+    APP_VERSION: appVersion,
+    UPDATE_MANIFEST_URL: updateManifestUrlRaw,
+    UPDATE_CHECK_TIMEOUT_MS: integer('UPDATE_CHECK_TIMEOUT_MS', 5000, 1000, 30000),
     RUNTIME_PORT_FIRST: runtimePortFirst,
     RUNTIME_PORT_LAST: runtimePortLast,
     RUNTIME_PORT_LISTEN: runtimePortListen === 'true',

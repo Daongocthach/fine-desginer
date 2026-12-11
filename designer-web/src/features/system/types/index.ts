@@ -12,6 +12,7 @@ export type {
   SystemStorageInfo,
   SystemUptimeInfo,
 } from './health.types'
+export type { SystemUpdateArtifact, SystemUpdateReport } from './update.types'
 export type {
   AuditActionCategory,
   AuditLogDetails,

@@ -29,6 +29,7 @@ import { ReleasePackagesModule } from './modules/release-packages/release-packag
 import { RuntimeModule } from './modules/runtime/runtime.module';
 import { RuntimeStoreModule } from './modules/runtime-store/runtime-store.module';
 import { ScreensModule } from './modules/screens/screens.module';
+import { SystemUpdateModule } from './modules/system-update/system-update.module';
 import { TagsModule } from './modules/tags/tags.module';
 import { UsersModule } from './modules/users/users.module';
 import { WidgetDefinitionsModule } from './modules/widget-definitions/widget-definitions.module';
@@ -57,6 +58,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     McpModule,
     TagsModule,
     ScreensModule,
+    SystemUpdateModule,
     WidgetDefinitionsModule,
     WidgetsModule,
     EventHandlersModule,
