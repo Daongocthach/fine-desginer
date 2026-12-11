@@ -1,10 +1,18 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
-import { getErrorMessage } from '@/services/api'
+import { ApiError, getErrorMessage } from '@/services/api'
 import type { ProjectLanguage, ProjectLanguageInput } from '../types'
 import { normalizeLocale } from '../utils/project-localization.utils'
 import { useAiTranslate, usePutProjectLanguages } from './useProjectLocalization'
 import { confirmDialog } from '@/common/components/feedback'
+
+/** "Screen › Widget (CLICK)" for each SET_LANGUAGE action that blocks the removal. */
+function languageUsageList(error: ApiError): string {
+  const usages = Array.isArray(error.data.usages) ? (error.data.usages as Record<string, unknown>[]) : []
+  return usages
+    .map((usage) => [usage.screenName, usage.widgetName].filter(Boolean).join(' › ') + ` (${String(usage.event)})`)
+    .join('; ')
+}
 
 function toInput({ locale, displayName, isDefault }: ProjectLanguage): ProjectLanguageInput {
   return { locale, displayName, isDefault }
@@ -56,6 +64,10 @@ export function useProjectLanguageActions(projectId: string, languages: readonly
       await putLanguages.mutateAsync(languages.filter((language) => language.locale !== locale).map(toInput))
       toast.success(t('localization.toast.languageRemoved', { name: displayName }))
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'LANGUAGE_IN_USE') {
+        toast.error(t('localization.toast.languageInUse', { name: displayName, list: languageUsageList(error) }))
+        return
+      }
       toast.error(getErrorMessage(error, t('localization.toast.removeFailed')))
     }
   }

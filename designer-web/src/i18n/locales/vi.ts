@@ -1402,7 +1402,8 @@ export const vi = {
         generating: 'Đang tạo {{name}}…',
         paramsTitle: 'Thông số component',
         apply: 'Áp dụng',
-        signalHint: 'Các bộ phận chuyển động và đèn của component: gắn tag để điều khiển (quay: bật/tắt hoặc vòng/phút; góc: độ; trượt: mét; mức: 0–100 %; đèn: bật/tắt).',
+        signalHint:
+          'Các bộ phận chuyển động và đèn của component: gắn tag để điều khiển (quay: bật/tắt hoặc vòng/phút; góc: độ; trượt: mét; mức: 0–100 %; đèn: bật/tắt).',
         categories: {
           basic: 'Hình cơ bản',
           process: 'Thiết bị quá trình',
@@ -1516,7 +1517,8 @@ export const vi = {
       },
       canvas: {
         section: 'Chi tiết & khớp 3D',
-        editing: 'Kéo để xoay, click để chọn chi tiết; kéo vật thể để di chuyển (Alt: không bắt lưới, Shift: khoá trục)',
+        editing:
+          'Kéo để xoay, click để chọn chi tiết; kéo vật thể để di chuyển (Alt: không bắt lưới, Shift: khoá trục)',
       },
       editor: {
         title: 'Trình chỉnh 3D',
@@ -1789,7 +1791,8 @@ export const vi = {
       showGrid: 'Hiện lưới nền',
       allowOrbit: 'Cho xoay khi chạy',
       runtimeHighQuality: 'Chất lượng cao khi chạy',
-      runtimeHighQualityHint: 'Tắt (mặc định): runtime vẽ nhẹ hơn cho máy yếu (không khử răng cưa, độ phân giải 1×, tối đa 30 FPS khi có chuyển động). Bật: khử răng cưa, độ nét HiDPI, 60 FPS.',
+      runtimeHighQualityHint:
+        'Tắt (mặc định): runtime vẽ nhẹ hơn cho máy yếu (không khử răng cưa, độ phân giải 1×, tối đa 30 FPS khi có chuyển động). Bật: khử răng cưa, độ nét HiDPI, 60 FPS.',
       autoRotate: 'Tự xoay',
       wireframe: 'Dạng khung dây',
       cameraSaved: 'Đang dùng góc nhìn đã lưu',
@@ -5324,7 +5327,8 @@ export const vi = {
       duplicateLocale: 'Ngôn ngữ này đã có trong dự án.',
     },
     confirm: {
-      removeLanguage: 'Bạn có chắc muốn xóa ngôn ngữ "{{name}}" khỏi dự án?',
+      removeLanguage:
+        'Xóa ngôn ngữ "{{name}}" khỏi dự án? Mọi bản dịch "{{name}}" của widget và từ điển sẽ bị xóa theo.',
       setDefault:
         'Đặt "{{name}}" làm ngôn ngữ mặc định? Tất cả widget sẽ dùng nội dung "{{name}}" làm nội dung nguồn để dịch.',
     },
@@ -5336,6 +5340,8 @@ export const vi = {
       cannotRemoveDefault: 'Không thể xóa ngôn ngữ mặc định của dự án.',
       languageRemoved: 'Đã xóa ngôn ngữ {{name}}.',
       removeFailed: 'Không thể xóa ngôn ngữ.',
+      languageInUse:
+        'Không thể xóa {{name}}: nút/sự kiện đổi ngôn ngữ còn chuyển sang ngôn ngữ này ({{list}}). Gỡ hoặc đổi các action đó trước.',
       defaultChanged: 'Đã đặt "{{name}}" làm ngôn ngữ mặc định.',
       defaultFailed: 'Không thể đổi ngôn ngữ mặc định.',
       needTargetLanguage: 'Hãy thêm ít nhất một ngôn ngữ đích để dịch.',

@@ -1388,7 +1388,8 @@ export const zh: TranslationResource = {
         generating: '正在创建 {{name}}…',
         paramsTitle: '组件参数',
         apply: '应用',
-        signalHint: '该组件的运动部件和指示灯：绑定变量来驱动（旋转：开/关或转速；角度：度；平移：米；液位：0–100 %；灯：开/关）。',
+        signalHint:
+          '该组件的运动部件和指示灯：绑定变量来驱动（旋转：开/关或转速；角度：度；平移：米；液位：0–100 %；灯：开/关）。',
         categories: {
           basic: '基本形状',
           process: '工艺设备',
@@ -1773,7 +1774,8 @@ export const zh: TranslationResource = {
       showGrid: '显示网格',
       allowOrbit: '运行时允许旋转',
       runtimeHighQuality: '运行时高画质',
-      runtimeHighQualityHint: '关闭（默认）：运行时以轻量方式绘制，适合性能较弱的面板（无抗锯齿、1× 分辨率、运动时最多 30 FPS）。开启：抗锯齿、HiDPI 清晰度、60 FPS。',
+      runtimeHighQualityHint:
+        '关闭（默认）：运行时以轻量方式绘制，适合性能较弱的面板（无抗锯齿、1× 分辨率、运动时最多 30 FPS）。开启：抗锯齿、HiDPI 清晰度、60 FPS。',
       autoRotate: '自动旋转',
       wireframe: '线框',
       cameraSaved: '正在使用已保存的视角',
@@ -5263,7 +5265,7 @@ export const zh: TranslationResource = {
       duplicateLocale: '项目中已有该语言。',
     },
     confirm: {
-      removeLanguage: '确定要从项目中删除语言“{{name}}”吗？',
+      removeLanguage: '确定要从项目中删除语言“{{name}}”吗？“{{name}}”的所有控件和词汇表翻译也将被删除。',
       setDefault: '将“{{name}}”设为默认语言？所有组件将以“{{name}}”内容为源。',
     },
     toast: {
@@ -5274,6 +5276,7 @@ export const zh: TranslationResource = {
       cannotRemoveDefault: '无法删除项目的默认语言。',
       languageRemoved: '已删除语言 {{name}}。',
       removeFailed: '无法删除语言。',
+      languageInUse: '无法删除 {{name}}：仍有切换语言的操作指向该语言（{{list}}）。请先删除或修改这些操作。',
       defaultChanged: '已将“{{name}}”设为默认语言。',
       defaultFailed: '无法更改默认语言。',
       needTargetLanguage: '请至少添加一种目标语言再翻译。',

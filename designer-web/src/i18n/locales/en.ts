@@ -1406,7 +1406,8 @@ export const en: TranslationResource = {
         generating: 'Creating {{name}}…',
         paramsTitle: 'Component settings',
         apply: 'Apply',
-        signalHint: 'Moving parts and lamps of this component: bind a tag to drive each one (spin: on/off or rpm; angle: degrees; slide: metres; level: 0–100 %; lamp: on/off).',
+        signalHint:
+          'Moving parts and lamps of this component: bind a tag to drive each one (spin: on/off or rpm; angle: degrees; slide: metres; level: 0–100 %; lamp: on/off).',
         categories: {
           basic: 'Basic shapes',
           process: 'Process',
@@ -1793,7 +1794,8 @@ export const en: TranslationResource = {
       showGrid: 'Show grid',
       allowOrbit: 'Allow rotating at runtime',
       runtimeHighQuality: 'High quality at runtime',
-      runtimeHighQualityHint: 'Off (default): the runtime draws lighter for weak panels (no antialiasing, 1× resolution, at most 30 FPS while moving). On: antialiasing, HiDPI sharpness, 60 FPS.',
+      runtimeHighQualityHint:
+        'Off (default): the runtime draws lighter for weak panels (no antialiasing, 1× resolution, at most 30 FPS while moving). On: antialiasing, HiDPI sharpness, 60 FPS.',
       autoRotate: 'Auto-rotate',
       wireframe: 'Wireframe',
       cameraSaved: 'Using the saved view',
@@ -5338,7 +5340,8 @@ export const en: TranslationResource = {
       duplicateLocale: 'This language is already in the project.',
     },
     confirm: {
-      removeLanguage: 'Remove the language "{{name}}" from the project?',
+      removeLanguage:
+        'Remove the language "{{name}}" from the project? All "{{name}}" widget and glossary translations will be deleted.',
       setDefault: 'Make "{{name}}" the default language? All widgets will use the "{{name}}" text as their source.',
     },
     toast: {
@@ -5349,6 +5352,8 @@ export const en: TranslationResource = {
       cannotRemoveDefault: 'The default language cannot be removed.',
       languageRemoved: 'Removed {{name}}.',
       removeFailed: 'Could not remove the language.',
+      languageInUse:
+        'Cannot remove {{name}}: language-switch actions still switch to it ({{list}}). Remove or change those actions first.',
       defaultChanged: '"{{name}}" is now the default language.',
       defaultFailed: 'Could not change the default language.',
       needTargetLanguage: 'Add at least one target language to translate.',
