@@ -1,0 +1,6 @@
+out/
+cache/
+*.exe
+*.run
+*.sha256
+versions.json

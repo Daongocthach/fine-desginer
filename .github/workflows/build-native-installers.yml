@@ -1,0 +1,87 @@
+name: Build Native Installers (Windows .exe & Linux .run)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 1.5.0)'
+        required: true
+        type: string
+      notes:
+        description: 'Release notes shown in FineDesign Settings'
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.25.0'
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build Windows 1-click installer (.exe)
+        shell: pwsh
+        run: |
+          .\deploy\native\windows\build-windows.ps1 -Version "${{ inputs.version }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fine-design-windows-x64
+          path: deploy/native/out/FineDesign-v${{ inputs.version }}-win-x64.exe
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build Linux 1-click installer (.run)
+        run: |
+          chmod +x deploy/native/linux/build-linux.sh
+          ./deploy/native/linux/build-linux.sh "${{ inputs.version }}" linux/amd64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fine-design-linux-x64
+          path: deploy/native/out/fine-design-v${{ inputs.version }}-linux-x64.run
+
+  generate-manifest:
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: deploy/native/out
+          merge-multiple: true
+
+      - name: Generate versions.json & SHA256 checksums
+        run: |
+          node deploy/native/generate-versions-json.mjs \
+            --version "${{ inputs.version }}" \
+            --base-url "http://192.168.8.67/fine-design" \
+            --notes "${{ inputs.notes }}" \
+            --dir deploy/native/out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fine-design-release-v${{ inputs.version }}
+          path: deploy/native/out/

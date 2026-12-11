@@ -14,6 +14,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 SERVER_DIR="$REPO_ROOT/designer-server"
 SERVER_ENV="$SERVER_DIR/.env"
 DEST="${1:-$REPO_ROOT/deploy/site/out/dev-data}"
+# Tuy chon: file danh sach duong dan (./projects/<id>, ./releases/<id>/...) khong dua vao goi.
+EXCLUDE_ARGS=()
+[ -n "${FINE_EXPORT_EXCLUDE_FILE:-}" ] && EXCLUDE_ARGS=(-X "$FINE_EXPORT_EXCLUDE_FILE")
 
 log()  { printf '\033[1;34m[export-dev]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[canh bao]\033[0m %s\n' "$*" >&2; }
@@ -76,7 +79,7 @@ log "Dump database bang $PG_DUMP_BIN..."
 log "Nen uploads (uploads.tar.gz)..."
 UPLOADS_DIR="$SERVER_DIR/uploads"
 if [ -d "$UPLOADS_DIR" ]; then
-  COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs --exclude='.DS_Store' -czf "$DEST/uploads.tar.gz" -C "$UPLOADS_DIR" .
+  COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs --exclude='.DS_Store' ${EXCLUDE_ARGS[@]+"${EXCLUDE_ARGS[@]}"} -czf "$DEST/uploads.tar.gz" -C "$UPLOADS_DIR" .
 else
   warn "Thu muc $UPLOADS_DIR khong ton tai; tao uploads.tar.gz rong."
   COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs -czf "$DEST/uploads.tar.gz" --files-from /dev/null
@@ -88,7 +91,7 @@ log "Nen storage (bo storage/work)..."
 STORAGE_DIR="$SERVER_DIR/storage"
 if [ -d "$STORAGE_DIR" ]; then
   COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs \
-    --exclude='./work' --exclude='.DS_Store' \
+    --exclude='./work' --exclude='.DS_Store' ${EXCLUDE_ARGS[@]+"${EXCLUDE_ARGS[@]}"} \
     -czf "$DEST/storage.tar.gz" -C "$STORAGE_DIR" .
 else
   warn "Thu muc $STORAGE_DIR khong ton tai; tao storage.tar.gz rong."
