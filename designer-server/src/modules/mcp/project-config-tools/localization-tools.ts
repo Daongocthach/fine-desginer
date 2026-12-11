@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import {
   GLOSSARY_MAX_TERMS,
   GLOSSARY_TEXT_MAX_LENGTH,
@@ -8,6 +8,7 @@ import {
   PutProjectLanguagesDto,
   TranslateGlossaryDto,
 } from '../../projects/dto/project-localization.dto';
+import { LANGUAGE_IN_USE } from '../../projects/project-language-removal';
 import type { ConfigTool, ConfigToolDeps } from './config-tool.types';
 import { PROJECT_ID_SCHEMA, omitKeys, validateDto } from './config-tool.utils';
 
@@ -49,7 +50,7 @@ export const LOCALIZATION_TOOLS: ConfigTool[] = [
     name: 'set_languages',
     scope: 'write',
     description:
-      'Cập nhật danh sách ngôn ngữ của dự án. Phải có ít nhất 1 ngôn ngữ, các locale không trùng nhau và có đúng 1 ngôn ngữ mặc định (isDefault: true).',
+      'Đặt danh sách ngôn ngữ của dự án (thay thế toàn bộ). Phải có ít nhất 1 ngôn ngữ, các locale không trùng nhau và có đúng 1 ngôn ngữ mặc định (isDefault: true). Ngôn ngữ không có trong danh sách bị xóa cùng bản dịch widget và text glossary của nó; bị từ chối nếu action SET_LANGUAGE còn chuyển sang ngôn ngữ đó.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -82,7 +83,22 @@ export const LOCALIZATION_TOOLS: ConfigTool[] = [
         PutProjectLanguagesDto,
         omitKeys(args, ['projectId']),
       );
-      return deps.localization.putLanguages(ctx.projectId, dto);
+      try {
+        return await deps.localization.putLanguages(ctx.projectId, dto);
+      } catch (error) {
+        const response =
+          error instanceof ConflictException ? error.getResponse() : null;
+        if (
+          response &&
+          typeof response === 'object' &&
+          'code' in response &&
+          response.code === LANGUAGE_IN_USE
+        )
+          throw new ConflictException(
+            `Không xóa được ngôn ngữ: action SET_LANGUAGE còn chuyển sang ngôn ngữ này. Gỡ hoặc đổi các action đó trước.\n${JSON.stringify((response as { usages?: unknown }).usages ?? [], null, 2)}`,
+          );
+        throw error;
+      }
     },
   },
   {
