@@ -48,6 +48,8 @@ export interface Subscription {
   simulated: CachedTag[];
   /** Addresses and datasources of the tags, to notice edits. */
   metadataKey: string;
+  /** SIMULATOR tags rest at their initial value (runtime without simulation). */
+  simulationFrozen?: boolean;
   /** Why live values are not read (project state), if they are not. */
   blocked?: string;
   errorsKey: string;

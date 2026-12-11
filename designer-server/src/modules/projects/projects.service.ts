@@ -172,6 +172,7 @@ export class ProjectsService {
                 ? undefined
                 : this.normalizeOptional(dto.screenBackground),
             runtimeFaviconUrl,
+            runtimeSimulation: dto.runtimeSimulation,
             hmiTheme:
               dto.hmiTheme === undefined
                 ? undefined

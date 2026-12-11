@@ -82,6 +82,8 @@ export interface PackageProject {
   screenBackground?: string | null;
   /** Widget theme; absent in packages built before it. */
   hmiTheme?: unknown;
+  /** Simulation keeps running on the runtime; absent: off. */
+  runtimeSimulation?: boolean;
   defaultScreenId: string;
 }
 

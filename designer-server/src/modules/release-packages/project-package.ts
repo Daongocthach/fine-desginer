@@ -32,6 +32,7 @@ interface SnapshotShape {
     screenBackground?: string | null;
     runtimeFaviconUrl?: string | null;
     hmiTheme?: unknown;
+    runtimeSimulation?: boolean;
     defaultScreenId?: string;
   };
   screens?: Array<{
@@ -170,6 +171,7 @@ export function buildProjectPackage(
     screenTheme: snapshot.project?.screenTheme === 'dark' ? 'dark' : 'light',
     screenBackground: snapshot.project?.screenBackground ?? null,
     hmiTheme: normalizeHmiTheme(snapshot.project?.hmiTheme),
+    runtimeSimulation: snapshot.project?.runtimeSimulation === true,
     defaultScreenId: snapshot.project?.defaultScreenId ?? startup?.id ?? '',
   };
 

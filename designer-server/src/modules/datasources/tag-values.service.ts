@@ -7,7 +7,7 @@ import {
   TagValueMode,
 } from './dto/read-tag-values.dto';
 import { TagMetadataCache } from './tag-metadata-cache.service';
-import { simulateTagValue } from './tag-simulation';
+import { simulateTagValue, simulationFrozen } from './tag-simulation';
 import { TagValueCollector } from './tag-value-collector.service';
 import { StoredTagValue, TagValueStore } from './tag-value-store.service';
 import { TAG_STALE_AFTER_MS } from './tag-values.constants';
@@ -83,7 +83,7 @@ export class TagValuesService {
       // Not cached: starting/stopping a project must take effect at once.
       this.prisma.project.findUnique({
         where: { id: projectId },
-        select: { status: true },
+        select: { status: true, runtimeSimulation: true },
       }),
       // Scoped to the project: IDs of other projects' tags are ignored.
       this.tagMetadata.resolve(projectId, tagIds),
@@ -114,7 +114,12 @@ export class TagValuesService {
         // opened, so the project state does not matter); live datasources
         // are read only in live mode.
         if (group.type === 'SIMULATOR') {
-          this.readSimulated(datasourceId, group.tags, response);
+          this.readSimulated(
+            datasourceId,
+            group.tags,
+            response,
+            simulationFrozen(consumer, project.runtimeSimulation),
+          );
           return undefined;
         }
         if (mode === 'simulator') return undefined;
@@ -136,12 +141,13 @@ export class TagValuesService {
     datasourceId: string,
     tags: RequestedTag[],
     response: TagValuesResponse,
+    frozen: boolean,
   ): void {
     const now = Date.now();
     const timestamp = new Date(now).toISOString();
     for (const tag of tags) {
       response.values[tag.id] = {
-        value: simulateTagValue(tag.dataType, tag.config, now),
+        value: simulateTagValue(tag.dataType, tag.config, now, frozen),
         quality: 'GOOD',
         timestamp,
         datasourceId,

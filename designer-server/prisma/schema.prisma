@@ -162,6 +162,8 @@ model Project {
   widgetStyles    Json                @default("[]") @map("widget_styles")
   /// Favicon of the runtime (uploaded PNG). Null: the FinePro logo of the Runtime template.
   runtimeFaviconUrl String?           @map("runtime_favicon_url") @db.VarChar(2048)
+  /// Whether SIMULATOR tags keep changing on the runtime (and 3D conveyors run without a speed tag). Off: they rest at their initial value there; the designer always simulates.
+  runtimeSimulation Boolean         @default(false) @map("runtime_simulation")
   /// Dedicated HTTP port for this project's runtime (optional).
   runtimePort     Int?                @unique @map("runtime_port")
   /// When the project was filed under the Archive tab of the project list (no effect on running or publishing). Null: not archived.

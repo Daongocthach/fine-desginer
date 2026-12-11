@@ -62,7 +62,9 @@ describe('TagValuesGateway', () => {
       jwtStrategy as unknown as JwtStrategy,
       prisma as unknown as PrismaService,
       hub as unknown as TagValuesHub,
-      { assertPublished: jest.fn().mockResolvedValue(undefined) } as unknown as RuntimePublicationService,
+      {
+        assertPublished: jest.fn().mockResolvedValue(undefined),
+      } as unknown as RuntimePublicationService,
     );
     gateway.onApplicationBootstrap();
   });

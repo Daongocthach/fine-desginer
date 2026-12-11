@@ -1,18 +1,38 @@
 import type { Prisma } from '@prisma/client';
+import type { TagValueConsumer } from './dto/read-tag-values.dto';
 
 type SimulatedValue = string | number | boolean | null;
 
-/** Value of a SIMULATOR tag at a point in time, from its `config.simulation`. */
+/**
+ * Whether SIMULATOR tags rest at their initial value: on the runtime of a
+ * project that does not run its simulation there (`Project.runtimeSimulation`).
+ * The designer (editor, preview) always simulates.
+ */
+export function simulationFrozen(
+  consumer: TagValueConsumer,
+  runtimeSimulation: boolean,
+): boolean {
+  return consumer === 'runtime' && !runtimeSimulation;
+}
+
+/**
+ * Value of a SIMULATOR tag at a point in time, from its `config.simulation`.
+ * `frozen`: its initial value (the configured value, else the minimum / false),
+ * whatever the mode.
+ */
 export function simulateTagValue(
   dataType: string,
   rawConfig: Prisma.JsonValue,
   nowMs: number,
+  frozen = false,
 ): SimulatedValue {
   const config = jsonObject(rawConfig);
   const simulation = jsonObject(config.simulation);
-  const mode = String(
-    simulation.mode ?? config.simulationMode ?? 'constant',
-  ).toLowerCase();
+  const mode = frozen
+    ? 'constant'
+    : String(
+        simulation.mode ?? config.simulationMode ?? 'constant',
+      ).toLowerCase();
   const normalizedType = dataType.trim().toUpperCase();
   const min = numberValue(simulation.min ?? config.min);
   const max = numberValue(simulation.max ?? config.max);

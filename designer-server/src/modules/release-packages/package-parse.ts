@@ -73,6 +73,7 @@ export function parseProjectPackage(pkg: ReadPackage): ProjectPackage {
       100,
     ),
     hmiTheme: normalizeHmiTheme(projectRaw.hmiTheme),
+    runtimeSimulation: projectRaw.runtimeSimulation === true,
     defaultScreenId: uuid(
       P.project,
       projectRaw.defaultScreenId,

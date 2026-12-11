@@ -32,6 +32,8 @@ export interface ReleaseSnapshotV2 {
     runtimeFaviconUrl?: string | null;
     /** Project widget theme (absent in releases published before it). */
     hmiTheme?: unknown;
+    /** Simulation keeps running on the runtime (absent: off). */
+    runtimeSimulation?: boolean;
     defaultScreenId: string;
   };
   screens: Array<{
@@ -181,6 +183,7 @@ export async function buildReleaseSnapshot(
       screenBackground: project.screenBackground,
       runtimeFaviconUrl: project.runtimeFaviconUrl,
       hmiTheme: normalizeHmiTheme(project.hmiTheme),
+      runtimeSimulation: project.runtimeSimulation,
       defaultScreenId: startup.id,
     },
     screens: project.screens.map((screen) => ({

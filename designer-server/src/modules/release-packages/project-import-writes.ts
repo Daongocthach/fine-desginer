@@ -43,6 +43,7 @@ export async function writeImportedProject(
       screenHeight: data.project.screenHeight,
       screenTheme: data.project.screenTheme ?? 'light',
       screenBackground: data.project.screenBackground?.trim() || null,
+      runtimeSimulation: data.project.runtimeSimulation === true,
       hmiTheme:
         (normalizeHmiTheme(
           data.project.hmiTheme,
