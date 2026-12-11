@@ -19,6 +19,7 @@ import { toProjectSettingsPayload, toProjectSettingsValues } from '@/features/pr
 import { getErrorMessage } from '@/services/api'
 import { ProjectResolutionTable } from './ProjectResolutionTable'
 import { ProjectRuntimeFaviconSection } from './ProjectRuntimeFaviconSection'
+import { ProjectRuntimeSimulationSection } from './ProjectRuntimeSimulationSection'
 import { ProjectScreenAppearanceSection } from './ProjectScreenAppearanceSection'
 import { ProjectWidgetThemeSection } from './ProjectWidgetThemeSection'
 
@@ -148,6 +149,7 @@ function ProjectSettingsForm({ project, onSaved }: ProjectSettingsTabProps) {
           <ProjectScreenAppearanceSection control={control} />
           <ProjectWidgetThemeSection control={control} />
           <ProjectRuntimeFaviconSection projectId={project.id} control={control} />
+          <ProjectRuntimeSimulationSection control={control} />
         </fieldset>
 
         {canSave && (

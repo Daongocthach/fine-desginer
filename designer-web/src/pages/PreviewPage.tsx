@@ -78,6 +78,8 @@ export default function PreviewPage() {
   const screen = screenQuery.data
   // Draft project settings: the screen theme and background follow them.
   const screenDefaults = useProject(screen?.projectId).data
+  // The preview reads tags as the designer, which always simulates.
+  const previewDesign = useMemo(() => screenDefaults && { ...screenDefaults, runtimeSimulation: true }, [screenDefaults])
   const languagesQuery = useProjectLanguages(screen?.projectId)
   const translationsQuery = useProjectTranslations(screen?.projectId)
   const glossaryQuery = useProjectGlossary(screen?.projectId)
@@ -266,7 +268,7 @@ export default function PreviewPage() {
     )
 
   return (
-    <ProjectDesignProvider project={screenDefaults}>
+    <ProjectDesignProvider project={previewDesign}>
       <TagListTableContext.Provider value={PREVIEW_TAG_LIST_DATA}>
         <DataTableSourceContext.Provider value={dataTableSource}>
           <HttpTableSourceContext.Provider value={PREVIEW_HTTP_TABLE_SOURCE}>

@@ -21,5 +21,6 @@ export function useProjectThemeVars(mode: 'light' | 'dark'): CSSProperties {
 /** Context value from a project or a release snapshot project (both carry the same fields). */
 export function useProjectDesignValue(project: ProjectDesign | null | undefined): ProjectDesign {
   const hmiTheme = project?.hmiTheme
-  return useMemo(() => ({ hmiTheme }), [hmiTheme])
+  const runtimeSimulation = project?.runtimeSimulation === true
+  return useMemo(() => ({ hmiTheme, runtimeSimulation }), [hmiTheme, runtimeSimulation])
 }

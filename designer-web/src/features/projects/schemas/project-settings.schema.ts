@@ -16,6 +16,8 @@ export const projectSettingsSchema = z.object({
   screenBackground: optionalText(100),
   /** Uploaded runtime favicon; empty: the FinePro logo. */
   runtimeFaviconUrl: z.string().max(2048),
+  /** Simulation keeps running on the runtime; off: SIMULATOR tags rest there. */
+  runtimeSimulation: z.boolean(),
   /** Project widget theme; every empty field keeps the built-in value. */
   hmiTheme: z.object({
     fontFamily: z.string().max(300),

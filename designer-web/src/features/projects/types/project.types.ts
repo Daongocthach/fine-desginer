@@ -37,6 +37,8 @@ export interface Project {
   screenBackground?: string | null
   /** Uploaded favicon of the runtime; null: the FinePro logo. */
   runtimeFaviconUrl?: string | null
+  /** SIMULATOR tags keep changing on the runtime (absent/false: they rest at their initial value there). */
+  runtimeSimulation?: boolean
   /** Widget theme of the project (accent, font, corners, light/dark colours); null: built-in. */
   hmiTheme?: ProjectHmiTheme | null
   createdAt: string
@@ -70,6 +72,7 @@ export interface ProjectPublication {
       | 'screenTheme'
       | 'screenBackground'
       | 'hmiTheme'
+      | 'runtimeSimulation'
       | 'defaultScreenId'
     > & {
       loginScreenId?: string | null
@@ -110,6 +113,7 @@ export interface ProjectPayload {
   screenBackground?: string
   /** URL from uploadProjectFavicon; empty: the FinePro logo. */
   runtimeFaviconUrl?: string
+  runtimeSimulation?: boolean
   /** Null: back to the built-in widget theme. */
   hmiTheme?: ProjectHmiTheme | null
 }
