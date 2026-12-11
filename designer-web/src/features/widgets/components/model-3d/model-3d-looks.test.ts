@@ -1,6 +1,6 @@
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Material } from 'three'
 import { describe, expect, it } from 'vitest'
-import { applyLook, partLook, updateBlinking, type BlinkingMaterial } from './model-3d-looks'
+import { applyLook, boundLookKey, partLook, updateBlinking, type BlinkingMaterial } from './model-3d-looks'
 
 describe('partLook', () => {
   it('lets bound values win and leaves plain parts alone', () => {
@@ -53,5 +53,15 @@ describe('applyLook', () => {
     applyLook(mesh, { blink: { color: '#ffffff', periodMs: 200 } }, [], blinking)
     updateBlinking(blinking, 100)
     expect((mesh.material as MeshBasicMaterial).color.equals(new Color('#ffffff'))).toBe(true)
+  })
+})
+
+describe('boundLookKey', () => {
+  it('ignores motion values and changes with looks', () => {
+    const base = boundLookKey({ arm: { angle: 10, color: '#f00' }, fan: { spin: 90 } })
+    expect(boundLookKey({ fan: { spin: 180 }, arm: { angle: 45, color: '#f00' } })).toBe(base)
+    expect(boundLookKey({ arm: { angle: 10, color: '#0f0' }, fan: { spin: 90 } })).not.toBe(base)
+    expect(boundLookKey({ arm: { angle: 10, color: '#f00' }, fan: { spin: 90, blink: true } })).not.toBe(base)
+    expect(boundLookKey({ arm: { angle: 10, color: '#f00' } })).not.toBe(base)
   })
 })

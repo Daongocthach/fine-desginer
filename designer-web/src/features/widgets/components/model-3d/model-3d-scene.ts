@@ -40,12 +40,16 @@ import { SceneObjects } from './model-3d-objects'
 import { ScenePointer } from './model-3d-pointer'
 import { objectSelectionKey, objectsExtent, selectedObjectId } from '../../utils/model-3d-objects.utils'
 import { hasActivePartBelow } from '../../utils/model-3d.utils'
-import { applyLook, partLook, updateBlinking, type BlinkingMaterial } from './model-3d-looks'
+import { applyLook, boundLookKey, partLook, updateBlinking, type BlinkingMaterial } from './model-3d-looks'
 import { PartMotion } from './model-3d-motion'
+import { FramePacer } from './model-3d-frame-pacer'
 import { createOrbitControls, KeyboardWalk, setLeftDrag } from './model-3d-navigation'
 import { boundsOf, SceneHighlights } from './model-3d-highlight'
 import { cameraOf, groundPosition, lookAtFrom, modelOrientation, VIEW_DIRECTIONS } from './model-3d-placement'
 import { niceSize, rebuildGrid } from './model-3d-grid'
+
+/** Frame-rate cap of `lowPower` scenes while something moves. */
+const LOW_POWER_FPS = 30
 
 /** Grid and empty-scene size in model units (metres for converted CAD files). */
 const EMPTY_SIZE = 2
@@ -68,6 +72,11 @@ export interface Model3DSceneOptions {
   onObjectChange?: (changes: Model3DObjectChange[]) => void
   /** A drag started on a scene object (the editor selects it). */
   onObjectGrab?: (id: string) => void
+  /**
+   * Weak runtime panels: no antialiasing, at most the screen's own resolution
+   * and LOW_POWER_FPS frames per second while something moves.
+   */
+  lowPower?: boolean
 }
 
 /**
@@ -120,6 +129,8 @@ export class Model3DScene {
   private gridSize = EMPTY_SIZE
   private staticParts: Record<string, Model3DPartStyle> = {}
   private boundParts: Record<string, Model3DPartValues> = {}
+  /** `boundLookKey` of the bound values the part looks were last applied with. */
+  private appliedLookKey: string | undefined
   /** Parts turned or moved by bound values. */
   private readonly motion = new PartMotion(
     (key) => this.rig.object(key),
@@ -146,7 +157,7 @@ export class Model3DScene {
     materialOf: (mesh) => this.originalMaterials.get(mesh) ?? mesh.material,
   })
   private readonly resolution: AdaptiveResolution
-  private frame = 0
+  private readonly pacer: FramePacer
   private loadToken = 0
   private disposed = false
 
@@ -154,8 +165,15 @@ export class Model3DScene {
     private readonly container: HTMLElement,
     private readonly options: Model3DSceneOptions,
   ) {
-    this.renderer = new WebGLRenderer({ antialias: true, alpha: true })
-    this.resolution = new AdaptiveResolution(this.renderer, window.devicePixelRatio || 1)
+    const lowPower = options.lowPower === true
+    this.renderer = new WebGLRenderer({
+      antialias: !lowPower,
+      alpha: true,
+      powerPreference: lowPower ? 'low-power' : 'default',
+    })
+    const pixelRatio = window.devicePixelRatio || 1
+    this.resolution = new AdaptiveResolution(this.renderer, lowPower ? Math.min(pixelRatio, 1) : pixelRatio)
+    this.pacer = new FramePacer(() => this.render(), container, lowPower ? 1000 / LOW_POWER_FPS : 0)
     this.renderer.setClearColor(0x000000, 0)
     const canvas = this.renderer.domElement
     canvas.style.display = 'block'
@@ -232,6 +250,7 @@ export class Model3DScene {
   }
 
   clearModel() {
+    this.appliedLookKey = undefined
     this.highlights.clear()
     if (this.model) {
       this.restoreMaterials()
@@ -325,6 +344,12 @@ export class Model3DScene {
   /** Tag-driven part values; they win over the designer overrides. */
   setPartValues(values: Record<string, Model3DPartValues>) {
     this.boundParts = values
+    // Only angles, spins or travel changed (simulated or live motion, many
+    // times a second): pose the parts, keep their materials.
+    if (this.model && boundLookKey(values) === this.appliedLookKey) {
+      this.applyMotion(0)
+      return
+    }
     this.applyParts()
   }
 
@@ -332,6 +357,7 @@ export class Model3DScene {
   private applyParts() {
     this.restoreMaterials()
     if (!this.model) return
+    this.appliedLookKey = boundLookKey(this.boundParts)
     // Joint links first: the motion reads joints at rest in the linked hierarchy.
     this.rig.link(this.staticParts, () => {
       this.motion.rest()
@@ -439,7 +465,7 @@ export class Model3DScene {
 
   dispose() {
     this.disposed = true
-    cancelAnimationFrame(this.frame)
+    this.pacer.dispose()
     this.resizeObserver.disconnect()
     this.controls?.dispose()
     this.walk?.dispose()
@@ -578,11 +604,7 @@ export class Model3DScene {
   }
 
   private requestRender() {
-    if (this.disposed || this.frame) return
-    this.frame = requestAnimationFrame(() => {
-      this.frame = 0
-      this.render()
-    })
+    if (!this.disposed) this.pacer.request()
   }
 
   private render() {

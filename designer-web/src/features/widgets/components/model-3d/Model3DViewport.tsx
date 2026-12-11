@@ -72,6 +72,8 @@ export interface Model3DViewportProps {
   onPartsChange?: (parts: Model3DPart[]) => void
   onCameraChange?: (camera: Model3DCamera) => void
   onReady?: (handle: Model3DViewportHandle | null) => void
+  /** Lighter drawing for weak runtime panels (see `Model3DSceneOptions.lowPower`); fixed per scene. */
+  lowPower?: boolean
 }
 
 /**
@@ -106,6 +108,7 @@ export function Model3DViewport({
   onPartsChange,
   onCameraChange,
   onReady,
+  lowPower = false,
 }: Model3DViewportProps) {
   const { t } = useTranslation()
   const [scene, setScene] = useState<Model3DScene | null>(null)
@@ -128,6 +131,7 @@ export function Model3DViewport({
       try {
         created = new Model3DScene(container, {
           interactive,
+          lowPower,
           onCameraChange: cameraChanged,
           onPick: picked,
           onHover: hovered,
@@ -153,7 +157,7 @@ export function Model3DViewport({
         setScene(null)
       }
     },
-    [cameraChanged, hovered, interactive, objectChanged, objectGrabbed, picked, ready, webglError],
+    [cameraChanged, hovered, interactive, lowPower, objectChanged, objectGrabbed, picked, ready, webglError],
   )
 
   const { modelFormat, modelName, upAxis, camera, parts, showGrid, wireframe, autoRotate } = settings

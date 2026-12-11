@@ -277,6 +277,8 @@ export interface Model3DSettings {
   /** Runtime: the operator can rotate/zoom/pan. */
   allowOrbit: boolean
   autoRotate: boolean
+  /** Runtime: antialiasing, HiDPI resolution and 60 FPS; off draws lighter (`Model3DSceneOptions.lowPower`). */
+  runtimeHighQuality: boolean
   wireframe: boolean
   /** CSS colour or `transparent`. */
   background: string

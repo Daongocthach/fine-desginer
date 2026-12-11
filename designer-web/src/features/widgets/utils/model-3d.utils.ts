@@ -200,6 +200,7 @@ export function model3DSettings(config: WidgetConfig): Model3DSettings {
     showGrid: config.showGrid !== false,
     allowOrbit: config.allowOrbit !== false,
     autoRotate: config.autoRotate === true,
+    runtimeHighQuality: config.runtimeHighQuality === true,
     wireframe: config.wireframe === true,
     background: typeof config.background === 'string' && config.background ? config.background : 'transparent',
     camera: readCamera(config.camera),

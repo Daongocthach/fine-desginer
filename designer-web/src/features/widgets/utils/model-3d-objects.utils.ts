@@ -280,3 +280,19 @@ export function objectSelectionKey(id: string): string {
 export function selectedObjectId(key: string | null | undefined): string | undefined {
   return key?.startsWith(OBJECT_SELECTION_PREFIX) ? key.slice(OBJECT_SELECTION_PREFIX.length) : undefined
 }
+
+/**
+ * Objects as the viewer gets them: uploaded files resolved to URLs and, with
+ * `restConveyors` (runtime without simulation), conveyors stopped unless a
+ * bound `obj_<id>_speed` tag drives them.
+ */
+export function viewObjects(
+  objects: Model3DObject[],
+  resolveUrl: (url: string) => string,
+  restConveyors: boolean,
+): Model3DObject[] {
+  return objects.map((object) => {
+    const resolved = object.url ? { ...object, url: resolveUrl(object.url) } : object
+    return restConveyors && resolved.conveyor ? { ...resolved, conveyor: { ...resolved.conveyor, speed: 0 } } : resolved
+  })
+}

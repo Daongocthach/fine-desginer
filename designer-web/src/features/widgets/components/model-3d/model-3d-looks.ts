@@ -21,6 +21,22 @@ export interface BlinkingMaterial {
   periodMs: number
 }
 
+/**
+ * What of the bound part values changes how parts look (colour, visibility,
+ * opacity, glow, and which parts are bound), not how they are posed: the
+ * scene re-applies looks (cloning materials) only when it changes.
+ */
+export function boundLookKey(values: Record<string, Model3DPartValues>): string {
+  return JSON.stringify(
+    Object.keys(values)
+      .sort()
+      .map((key) => {
+        const { color, visible, opacity, blink } = values[key]
+        return [key, color ?? null, visible ?? null, opacity ?? null, blink ?? null]
+      }),
+  )
+}
+
 /** Look of a part from its style and bound values (bound values win); `undefined` when it is drawn as loaded. */
 export function partLook(style: Model3DPartStyle | undefined, bound: Model3DPartValues): PartLook | undefined {
   const color = bound.color ?? style?.color

@@ -8,7 +8,8 @@ import { selectionOf, useModel3DEditorStore } from '../stores/model-3d-editor.st
 import type { Model3DCamera, Model3DPart, Model3DPick, WidgetComponentProps } from '../types'
 import type { Model3DViewportHandle } from './model-3d/Model3DViewport'
 import { labelBoundValues } from '../utils/model-3d-labels.utils'
-import { objectBoundValues, objectSelectionKey, selectedObjectId } from '../utils/model-3d-objects.utils'
+import { objectBoundValues, objectSelectionKey, selectedObjectId, viewObjects } from '../utils/model-3d-objects.utils'
+import { useProjectDesign } from '../hooks/useProjectDesign'
 import { isolationValues } from '../utils/model-3d-editor.utils'
 import { activePartKeys, model3DSettings, partBoundValues, pickedPartKey } from '../utils/model-3d.utils'
 
@@ -48,6 +49,7 @@ interface Model3DSceneProps extends WidgetComponentProps {
 export function Model3DScene({ widget, runtime, values, onPartClick, editing: editorOpen = false }: Model3DSceneProps) {
   const { t } = useTranslation()
   const settings = model3DSettings(widget.config)
+  const { runtimeSimulation } = useProjectDesign()
   const url = settings.modelUrl ? resolveApiAssetUrl(settings.modelUrl) : undefined
   const widgetId = widget.id
   const selection = useModel3DEditorStore((state) => (runtime ? null : selectionOf(state, widgetId)))
@@ -71,10 +73,10 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
   const addToSelection = useRef(false)
   // Runtime: parts addressed one by one; the viewport merges the meshes of the others once loaded.
   const activeKeys = runtime ? activePartKeys(settings, widget.bindings, widget.actions) : undefined
-  // Added objects load their own files (other uploaded models).
-  const objects = settings.objects.map((object) =>
-    object.url ? { ...object, url: resolveApiAssetUrl(object.url) } : object,
-  )
+  // Added objects load their own files (other uploaded models); on a runtime
+  // without simulation, conveyors run only with a bound speed tag.
+  const restConveyors = Boolean(runtime) && !runtimeSimulation
+  const objects = viewObjects(settings.objects, resolveApiAssetUrl, restConveyors)
   const test = selection?.test
   // The viewport compares part values by content, so a new object per render is fine.
   const tested = selectedKey && test && (test.angle || test.move) ? { ...bound, [selectedKey]: test } : bound
@@ -191,6 +193,7 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
           onCameraChange={editing ? onCameraChange : undefined}
           onPartsChange={onPartsChange}
           onReady={onReady}
+          lowPower={Boolean(runtime) && !settings.runtimeHighQuality}
         />
       </Suspense>
       {interaction.hover?.text && (
