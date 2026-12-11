@@ -1,4 +1,5 @@
 import { Mesh, MeshStandardMaterial, type Material, type Object3D, type Texture } from 'three'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
 import { STLLoader } from 'three/addons/loaders/STLLoader.js'
@@ -20,7 +21,9 @@ export async function loadModelFile(url: string, format: Model3DFormat, name: st
     return mesh
   }
   if (format === 'obj') return new OBJLoader().loadAsync(url)
-  return (await new GLTFLoader().loadAsync(url)).scene
+  const loader = new GLTFLoader()
+  loader.setMeshoptDecoder(MeshoptDecoder)
+  return (await loader.loadAsync(url)).scene
 }
 
 export function materialsOf(mesh: Mesh): Material[] {

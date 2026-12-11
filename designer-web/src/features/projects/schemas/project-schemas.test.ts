@@ -31,6 +31,7 @@ describe('projectSettingsSchema', () => {
       screenTheme: 'light',
       screenBackground: '',
       runtimeFaviconUrl: '',
+      runtimeSimulation: false,
       hmiTheme: NO_THEME,
     }
     expect(projectSettingsSchema.safeParse(base).success).toBe(true)
@@ -47,6 +48,7 @@ describe('projectSettingsSchema', () => {
       screenHeight: 1080,
       screenBackground: '',
       runtimeFaviconUrl: '',
+      runtimeSimulation: false,
       hmiTheme: NO_THEME,
     }
     expect(projectSettingsSchema.safeParse({ ...base, screenTheme: 'dark' }).success).toBe(true)
@@ -62,6 +64,7 @@ describe('projectSettingsSchema', () => {
       screenTheme: 'light',
       screenBackground: '',
       runtimeFaviconUrl: '',
+      runtimeSimulation: false,
     }
     expect(projectSettingsSchema.safeParse({ ...base, hmiTheme: { ...NO_THEME, radius: '12' } }).success).toBe(true)
     expect(projectSettingsSchema.safeParse({ ...base, hmiTheme: { ...NO_THEME, radius: '65' } }).success).toBe(false)

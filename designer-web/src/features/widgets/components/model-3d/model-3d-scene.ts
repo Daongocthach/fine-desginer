@@ -1,13 +1,11 @@
 import {
   Box3,
   Group,
-  Mesh,
   PerspectiveCamera,
   Scene,
   Sphere,
   Vector3,
   WebGLRenderer,
-  type Material,
   type Object3D,
   type Texture,
 } from 'three'
@@ -29,7 +27,8 @@ import type {
   Model3DView,
 } from '../../types'
 import { ModelRig } from './model-3d-joints'
-import { disposeObject, loadModelFile, materialsOf } from './model-3d-loaders'
+import { disposeObject, loadModelFile } from './model-3d-loaders'
+import { ModelMaterials } from './model-3d-materials'
 import { ObjectEditing } from './model-3d-object-editing'
 import { ModelLabels } from './model-3d-labels'
 import { mergeStaticMeshes } from './model-3d-merge'
@@ -40,7 +39,7 @@ import { SceneObjects } from './model-3d-objects'
 import { ScenePointer } from './model-3d-pointer'
 import { objectSelectionKey, objectsExtent, selectedObjectId } from '../../utils/model-3d-objects.utils'
 import { hasActivePartBelow } from '../../utils/model-3d.utils'
-import { applyLook, boundLookKey, partLook, updateBlinking, type BlinkingMaterial } from './model-3d-looks'
+import { boundLookKey, partLook } from './model-3d-looks'
 import { PartMotion } from './model-3d-motion'
 import { FramePacer } from './model-3d-frame-pacer'
 import { createOrbitControls, KeyboardWalk, setLeftDrag } from './model-3d-navigation'
@@ -98,10 +97,7 @@ export class Model3DScene {
   /** Turns Z-up files to the viewer's Y-up; holds the model. */
   private readonly pivot = new Group()
   private readonly resizeObserver: ResizeObserver
-  private readonly originalMaterials = new Map<Mesh, Material | Material[]>()
-  private readonly overrideMaterials: Material[] = []
-  /** Cloned materials glowing for a bound `blink`; the scene renders every frame while any glows. */
-  private readonly blinking: BlinkingMaterial[] = []
+  private readonly materials = new ModelMaterials()
   private readonly environment: Texture
   private model?: Object3D
   /** Part keys, joint links, picking and the joint marker. */
@@ -145,16 +141,15 @@ export class Model3DScene {
   private radius = EMPTY_SIZE / 2
   private modelSize = EMPTY_SIZE
   private gridOffset: Model3DSettings['gridOffset'] = [0, 0, 0]
-  private wireframe = false
   private autoRotate = false
   /** The user stopped orbiting; the camera is reported once damping settles. */
   private cameraSettling = false
   /** Designer: static parts drawn merged (`setDrawProxies`); runtime merges for good instead. */
   private drawProxies = false
   private readonly proxies = new DrawProxies({
-    added: (mesh) => this.originalMaterials.set(mesh, mesh.material),
-    removed: (mesh) => this.originalMaterials.delete(mesh),
-    materialOf: (mesh) => this.originalMaterials.get(mesh) ?? mesh.material,
+    added: (mesh) => this.materials.add(mesh),
+    removed: (mesh) => this.materials.remove(mesh),
+    materialOf: (mesh) => this.materials.originalOf(mesh),
   })
   private readonly resolution: AdaptiveResolution
   private readonly pacer: FramePacer
@@ -239,12 +234,10 @@ export class Model3DScene {
     }
     this.clearModel()
     this.model = object
-    object.traverse((child) => {
-      if (child instanceof Mesh) this.originalMaterials.set(child, child.material)
-    })
+    this.materials.capture(object)
     this.pivot.add(object)
     const tree = this.rig.load(object)
-    this.applyWireframe()
+    this.materials.applyWireframe(this.model)
     this.layout()
     return tree
   }
@@ -253,12 +246,12 @@ export class Model3DScene {
     this.appliedLookKey = undefined
     this.highlights.clear()
     if (this.model) {
-      this.restoreMaterials()
+      this.materials.restore()
       this.pivot.remove(this.model)
       disposeObject(this.model)
       this.model = undefined
     }
-    this.originalMaterials.clear()
+    this.materials.clear()
     this.proxies.forget()
     this.motion.clear()
     this.labels.clear()
@@ -286,8 +279,8 @@ export class Model3DScene {
   }
 
   setWireframe(wireframe: boolean) {
-    this.wireframe = wireframe
-    this.applyWireframe()
+    this.materials.setWireframe(wireframe, this.model)
+    this.requestRender()
   }
 
   setAutoRotate(autoRotate: boolean) {
@@ -355,7 +348,7 @@ export class Model3DScene {
 
   /** Visibility and colour (parents apply before children, so a child's colour wins), then motion. */
   private applyParts() {
-    this.restoreMaterials()
+    this.materials.restore()
     if (!this.model) return
     this.appliedLookKey = boundLookKey(this.boundParts)
     // Joint links first: the motion reads joints at rest in the linked hierarchy.
@@ -379,10 +372,11 @@ export class Model3DScene {
       const visible = bound.visible ?? this.staticParts[key]?.visible
       if (visible === false) object.visible = false
       const look = partLook(this.staticParts[key], bound)
-      if (look) applyLook(object, look, this.overrideMaterials, this.blinking)
+      if (look) this.materials.applyLook(object, look)
     }
     this.applyMotion(0)
-    this.applyWireframe()
+    this.materials.applyWireframe(this.model)
+    this.requestRender()
   }
 
   /** Poses the driven parts after `delta` seconds (see `PartMotion`). */
@@ -504,12 +498,9 @@ export class Model3DScene {
       (object) => this.rig.keyOf(object),
       (key) => hasActivePartBelow(activeKeys, key),
     )
-    for (const mesh of removed) {
-      this.originalMaterials.delete(mesh)
-      mesh.geometry.dispose()
-    }
-    for (const mesh of added) this.originalMaterials.set(mesh, mesh.material)
-    this.applyWireframe()
+    this.materials.replaceMerged(removed, added)
+    this.materials.applyWireframe(this.model)
+    this.requestRender()
   }
 
   /** Objects added next to the model; the gizmo follows a rebuilt object. */
@@ -533,20 +524,6 @@ export class Model3DScene {
   /** Gizmo, floor drag and drop point of scene objects (interactive scenes with `onObjectChange`). */
   get objectEditing(): ObjectEditing | undefined {
     return this.editing
-  }
-
-  private restoreMaterials() {
-    for (const [mesh, material] of this.originalMaterials) mesh.material = material
-    this.overrideMaterials.splice(0).forEach((material) => material.dispose())
-    this.blinking.length = 0
-  }
-
-  private applyWireframe() {
-    this.model?.traverse((object) => {
-      if (!(object instanceof Mesh)) return
-      for (const material of materialsOf(object)) if ('wireframe' in material) material.wireframe = this.wireframe
-    })
-    this.requestRender()
   }
 
   /** Centres the model on the grid, sizes the grid and camera range to it. */
@@ -622,14 +599,14 @@ export class Model3DScene {
     // Frame gaps (hidden tab) are capped so a part does not jump.
     if (animating) this.applyMotion(this.lastFrameTime ? Math.min((now - this.lastFrameTime) / 1000, 0.1) : 0)
     this.lastFrameTime = animating ? now : 0
-    if (this.blinking.length) updateBlinking(this.blinking, now)
+    this.materials.updateBlinking(now)
     const objectsMoving = this.objects.update(now)
     this.highlights.update()
     this.rig.updateMarker(this.modelSize, (key) => this.motion.jointOf(key))
     this.resolution.frame(now)
     this.renderer.render(this.scene, this.camera)
     this.labels.render(this.scene, this.camera)
-    if (moving || this.moving || objectsMoving || this.blinking.length || (this.autoRotate && this.controls))
+    if (moving || this.moving || objectsMoving || this.materials.hasBlinking || (this.autoRotate && this.controls))
       this.requestRender()
   }
 }

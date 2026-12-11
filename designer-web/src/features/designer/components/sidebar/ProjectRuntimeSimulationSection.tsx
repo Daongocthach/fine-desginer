@@ -1,5 +1,6 @@
 import { useController, type Control } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { Label } from '@/common/components/ui/label'
 import { Switch } from '@/common/components/ui/switch'
 import type { ProjectSettingsFormValues } from '@/features/projects/schemas'
 
@@ -17,9 +18,9 @@ export function ProjectRuntimeSimulationSection({ control }: { control: Control<
         {t('designer.projectSettings.runtimeSimulationSection')}
       </h3>
       <div className="flex items-center justify-between gap-3">
-        <label htmlFor="project-runtime-simulation" className="text-xs">
+        <Label htmlFor="project-runtime-simulation" className="text-xs font-normal">
           {t('designer.projectSettings.runtimeSimulationLabel')}
-        </label>
+        </Label>
         <Switch
           id="project-runtime-simulation"
           size="sm"

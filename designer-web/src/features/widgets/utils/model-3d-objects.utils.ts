@@ -288,11 +288,11 @@ export function selectedObjectId(key: string | null | undefined): string | undef
  */
 export function viewObjects(
   objects: Model3DObject[],
-  resolveUrl: (url: string) => string,
+  resolveUrl: (url: string) => string | undefined,
   restConveyors: boolean,
 ): Model3DObject[] {
   return objects.map((object) => {
-    const resolved = object.url ? { ...object, url: resolveUrl(object.url) } : object
+    const resolved = object.url ? { ...object, url: resolveUrl(object.url) ?? object.url } : object
     return restConveyors && resolved.conveyor ? { ...resolved, conveyor: { ...resolved.conveyor, speed: 0 } } : resolved
   })
 }

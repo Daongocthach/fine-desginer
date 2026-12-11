@@ -74,6 +74,7 @@ describe('model3DSettings', () => {
       allowOrbit: true,
       autoRotate: false,
       wireframe: false,
+      runtimeHighQuality: false,
       background: 'transparent',
       camera: undefined,
       parts: {},

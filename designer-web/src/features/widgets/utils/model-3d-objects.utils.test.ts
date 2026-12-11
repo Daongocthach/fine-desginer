@@ -9,6 +9,7 @@ import {
   parseSignalBindingProperty,
   readObjects,
   selectedObjectId,
+  viewObjects,
   withObject,
 } from './model-3d-objects.utils'
 
@@ -166,5 +167,24 @@ describe('model 3D scene objects', () => {
     })
     expect(selectedObjectId(objectSelectionKey('o3'))).toBe('o3')
     expect(selectedObjectId('0/1')).toBeUndefined()
+  })
+
+  it('resolves model URLs and rests conveyors only when requested', () => {
+    const objects = readObjects([
+      { id: 'o1', kind: 'model', url: '/uploads/pump.glb', format: 'glb' },
+      { id: 'o2', kind: 'conveyor', size: [4, 1, 1], conveyor: { speed: 1.5, spacing: 0.8 } },
+      { id: 'o3', kind: 'box', size: [1, 1, 1] },
+    ])
+    const resolve = (url: string) => `https://cdn.local${url}`
+
+    const active = viewObjects(objects, resolve, false)
+    expect(active[0].url).toBe('https://cdn.local/uploads/pump.glb')
+    expect(active[1].conveyor?.speed).toBe(1.5)
+    expect(active[2]).toBe(objects[2])
+
+    const rested = viewObjects(objects, resolve, true)
+    expect(rested[0].url).toBe('https://cdn.local/uploads/pump.glb')
+    expect(rested[1].conveyor?.speed).toBe(0)
+    expect(objects[1].conveyor?.speed).toBe(1.5)
   })
 })
