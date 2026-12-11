@@ -22,6 +22,7 @@ import type { Model3DObject, Model3DObjectValues, Model3DVector } from '../../ty
 import { DEFAULT_BLINK_COLOR, DEFAULT_BLINK_PERIOD_MS } from '../../utils/model-3d.utils'
 import { disposeObject, loadModelFile } from './model-3d-loaders'
 import { applyLook, updateBlinking, type BlinkingMaterial, type PartLook } from './model-3d-looks'
+import { ObjectSignals } from './model-3d-object-signals'
 
 const PRIMITIVE_COLOR = '#94a3b8'
 const FRAME_COLOR = '#64748b'
@@ -44,6 +45,8 @@ interface Entry {
   lookTarget: Object3D
   originals: Map<Mesh, Material | Material[]>
   conveyor?: Conveyor
+  /** Tag-driven parts of a generated model, once it is loaded. */
+  signals?: ObjectSignals
 }
 
 /** Transform an object's root takes from its config (models are scaled by `size`). */
@@ -159,6 +162,7 @@ export class SceneObjects {
     let moving = this.blinking.length > 0
     if (this.blinking.length) updateBlinking(this.blinking, time)
     for (const [id, entry] of this.entries) {
+      if (entry.signals && entry.root.visible && entry.signals.advance(this.values[id]?.signals, delta)) moving = true
       if (!entry.conveyor || entry.root.visible === false) continue
       const speed = this.values[id]?.speed ?? entry.conveyor.config.speed
       if (!speed) continue
@@ -228,6 +232,7 @@ export class SceneObjects {
         .then((model) => {
           if (this.disposed || this.entries.get(config.id) !== entry) return disposeObject(model)
           frame.add(model)
+          if (config.signals?.length) entry.signals = new ObjectSignals(model, config.signals)
           this.remember(entry)
           this.applyValues()
           this.loaded()
@@ -272,6 +277,7 @@ export class SceneObjects {
       if (entry.config.opacity !== undefined) look.opacity = entry.config.opacity
       if (bound.blink) look.blink = { color: DEFAULT_BLINK_COLOR, periodMs: DEFAULT_BLINK_PERIOD_MS }
       if (Object.keys(look).length) applyLook(entry.lookTarget, look, this.overrides, this.blinking)
+      entry.signals?.apply(bound.signals, this.overrides)
     }
     this.changed()
   }

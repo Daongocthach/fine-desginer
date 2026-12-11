@@ -8,7 +8,7 @@ import { selectionOf, useModel3DEditorStore } from '../stores/model-3d-editor.st
 import type { Model3DCamera, Model3DPart, Model3DPick, WidgetComponentProps } from '../types'
 import type { Model3DViewportHandle } from './model-3d/Model3DViewport'
 import { labelBoundValues } from '../utils/model-3d-labels.utils'
-import { objectBoundValues, selectedObjectId } from '../utils/model-3d-objects.utils'
+import { objectBoundValues, objectSelectionKey, selectedObjectId } from '../utils/model-3d-objects.utils'
 import { isolationValues } from '../utils/model-3d-editor.utils'
 import { activePartKeys, model3DSettings, partBoundValues, pickedPartKey } from '../utils/model-3d.utils'
 
@@ -115,6 +115,15 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
     },
     [t, widgetId],
   )
+  // A floor drag selects the grabbed object, unless it is already part of the selection (which moves along).
+  const onObjectGrab = useCallback(
+    (id: string) => {
+      const store = useModel3DEditorStore.getState()
+      const key = objectSelectionKey(id)
+      if (!selectionOf(store, widgetId)?.keys.includes(key)) store.select(widgetId, key)
+    },
+    [widgetId],
+  )
   useEffect(() => () => useModel3DEditorStore.getState().setHandle(widgetId, null), [widgetId])
 
   // While orbiting on the canvas, presses must not drag the widget or start a marquee.
@@ -175,8 +184,10 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
           mergeStatic={activeKeys}
           gizmo={editing ? { id: selectedObjectId(selectedKey) ?? null, mode: gizmoMode } : undefined}
           onObjectChange={
-            editing ? (id, change) => useModel3DEditorStore.getState().changeObject(widgetId, id, change) : undefined
+            editing ? (changes) => useModel3DEditorStore.getState().changeObjects(widgetId, changes) : undefined
           }
+          onObjectGrab={editing ? onObjectGrab : undefined}
+          objectDrag={!selection?.picking}
           onCameraChange={editing ? onCameraChange : undefined}
           onPartsChange={onPartsChange}
           onReady={onReady}
@@ -191,14 +202,14 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
           {interaction.hover.text}
         </div>
       )}
-      {!url && !runtime && (
+      {!url && !settings.objects.length && !runtime && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-3 text-center text-xs text-muted-foreground">
           <Box size={22} aria-hidden="true" />
           <span className="font-medium text-foreground/80">{t('widgets.model3d.emptyTitle')}</span>
           <span>{t('widgets.model3d.emptyHint')}</span>
         </div>
       )}
-      {editing && url && (
+      {editing && (url || settings.objects.length > 0) && (
         <div className="pointer-events-none absolute top-2 left-2 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-md bg-background/85 px-2 py-1 text-3xs text-muted-foreground shadow-sm">
           {selection?.picking ? (
             <Crosshair size={12} className="shrink-0 text-primary" aria-hidden="true" />

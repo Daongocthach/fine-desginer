@@ -169,6 +169,72 @@ export interface Model3DObject {
   format?: Model3DFormat
   /** `conveyor`: items moving along it. */
   conveyor?: Model3DConveyor
+  /** `model` made by the component library: the generator kind and params, to regenerate it. */
+  equipment?: { kind: string; params: Record<string, Model3DParamValue> }
+  /** Parts of a `model` that tags drive (`obj_<id>_<key>`): spin, turn, slide, fill level, lamp. */
+  signals?: Model3DSignal[]
+  /** Connection points of a `model` (model coordinates), for snapping pipes together. */
+  ports?: Model3DPort[]
+}
+
+export type Model3DParamValue = number | string | boolean
+
+export type Model3DSignalKind = 'spin' | 'angle' | 'move' | 'level' | 'light'
+
+/** A part of a generated model that a tag drives through `obj_<id>_<key>`. */
+export interface Model3DSignal {
+  key: string
+  /** Node name in the model file. */
+  part: string
+  kind: Model3DSignalKind
+  axis?: 'x' | 'y' | 'z'
+  /** angle: degrees; move: metres. */
+  limits?: [number, number]
+  pivot: Model3DVector
+  /** light: lamp colour when on. */
+  color?: string
+  note: string
+}
+
+export interface Model3DPort {
+  name: string
+  at: Model3DVector
+  /** Outward unit direction. */
+  dir: Model3DVector
+}
+
+/** Parameter of a component library kind. */
+export type Model3DParamSpec =
+  | { key: string; type: 'number'; def: number; min: number; max: number; help: string }
+  | { key: string; type: 'enum'; def: string; values: string[]; help: string }
+  | { key: string; type: 'boolean'; def: boolean; help: string }
+  | { key: string; type: 'color'; def: string; help: string }
+
+/** One kind of the component library (parametric equipment the server generates). */
+export interface Model3DEquipmentKind {
+  kind: string
+  category: string
+  summary: string
+  params: Model3DParamSpec[]
+}
+
+/** A generated component stored as a project model. */
+export interface Model3DGeneratedEquipment {
+  kind: string
+  params: Record<string, Model3DParamValue>
+  name: string
+  url: string
+  reused: boolean
+  size: Model3DVector
+  parts: string[]
+  signals: Model3DSignal[]
+  ports: Model3DPort[]
+}
+
+/** Place, turn and size of one object after a gizmo or floor drag. */
+export interface Model3DObjectChange {
+  id: string
+  change: Pick<Model3DObject, 'position' | 'rotation' | 'size'>
 }
 
 /** Items a conveyor carries along its length (local X), at `speed` model units per second. */
@@ -192,6 +258,8 @@ export interface Model3DObjectValues {
   visible?: boolean
   blink?: boolean
   speed?: number
+  /** Raw values of the object's signals, by signal key. */
+  signals?: Record<string, unknown>
 }
 
 /** MODEL_3D widget config, normalised (see `model3DSettings`). */

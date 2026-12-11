@@ -1,6 +1,13 @@
 import { ApiError, api } from '@/services/api'
 import { useModelUploadStore } from '../stores/model-upload.store'
-import type { Model3DJointDetection, Model3DQuality, ModelAsset } from '../types'
+import type {
+  Model3DEquipmentKind,
+  Model3DGeneratedEquipment,
+  Model3DJointDetection,
+  Model3DParamValue,
+  Model3DQuality,
+  ModelAsset,
+} from '../types'
 
 /** Files up to this size go in one request; larger ones in chunks (proxies such as Cloudflare cap bodies at 100 MB). */
 const SINGLE_UPLOAD_MAX_SIZE = 32 * 1024 * 1024
@@ -54,6 +61,26 @@ export function detectModelJoints(
     model,
     parts,
     ...(base ? { base } : {}),
+  })
+}
+
+/** Kinds of the component library (parametric equipment). */
+export async function listEquipmentKinds(projectId: string): Promise<Model3DEquipmentKind[]> {
+  const result = await api.get<{ kinds: Model3DEquipmentKind[] }>(
+    `/projects/${encodeURIComponent(projectId)}/assets/models/equipment`,
+  )
+  return result.kinds
+}
+
+/** Generates a component (same kind and params reuse the stored model). */
+export function generateEquipmentModel(
+  projectId: string,
+  kind: string,
+  params: Record<string, Model3DParamValue> = {},
+): Promise<Model3DGeneratedEquipment> {
+  return api.post<Model3DGeneratedEquipment>(`/projects/${encodeURIComponent(projectId)}/assets/models/equipment`, {
+    kind,
+    params,
   })
 }
 

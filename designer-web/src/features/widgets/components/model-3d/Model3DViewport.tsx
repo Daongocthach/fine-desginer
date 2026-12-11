@@ -5,14 +5,15 @@ import { useStableCallback } from '@/hooks/useStableCallback'
 import type {
   Model3DCamera,
   Model3DLabelValues,
+  Model3DObjectChange,
   Model3DObjectValues,
   Model3DPart,
   Model3DPartValues,
   Model3DPick,
   Model3DSettings,
+  Model3DVector,
   Model3DView,
 } from '../../types'
-import type { ObjectChange } from '../../stores/model-3d-editor.store'
 import type { GizmoMode } from './model-3d-gizmo'
 import { Model3DScene, supportsWebGL } from './model-3d-scene'
 
@@ -25,6 +26,8 @@ export interface Model3DViewportHandle {
   getCamera: () => Model3DCamera
   /** Part or object under a client position (context menu of the 3D editor). */
   pickAt: (clientX: number, clientY: number) => Model3DPick | null
+  /** Floor point under a client position, snapped to the grid (where a dropped component lands). */
+  floorPointAt: (clientX: number, clientY: number) => Model3DVector | null
 }
 
 export interface Model3DViewportProps {
@@ -58,8 +61,12 @@ export interface Model3DViewportProps {
   objectValues?: Record<string, Model3DObjectValues>
   /** Object with move/rotate/scale handles (interactive viewports). */
   gizmo?: { id: string | null; mode: GizmoMode }
-  /** An object was moved, turned or resized with the gizmo. */
-  onObjectChange?: (id: string, change: ObjectChange) => void
+  /** Objects were moved, turned or resized with the gizmo or dragged on the floor. */
+  onObjectChange?: (changes: Model3DObjectChange[]) => void
+  /** A floor drag started on an object. */
+  onObjectGrab?: (id: string) => void
+  /** Presses on scene objects drag them on the floor (needs `onObjectChange`). */
+  objectDrag?: boolean
   /** Part under the pointer (client position); hovering is on while this is set. */
   onHover?: (pick: Model3DPick | null, clientX: number, clientY: number) => void
   onPartsChange?: (parts: Model3DPart[]) => void
@@ -94,6 +101,8 @@ export function Model3DViewport({
   mergeStatic,
   gizmo,
   onObjectChange,
+  onObjectGrab,
+  objectDrag = true,
   onPartsChange,
   onCameraChange,
   onReady,
@@ -108,7 +117,8 @@ export function Model3DViewport({
   const picked = useStableCallback((pick: Model3DPick | null) => onPick?.(pick))
   const hovered = useStableCallback((pick: Model3DPick | null, x: number, y: number) => onHover?.(pick, x, y))
   const hoverEnabled = Boolean(onHover)
-  const objectChanged = useStableCallback((id: string, change: ObjectChange) => onObjectChange?.(id, change))
+  const objectChanged = useStableCallback((changes: Model3DObjectChange[]) => onObjectChange?.(changes))
+  const objectGrabbed = useStableCallback((id: string) => onObjectGrab?.(id))
 
   // One scene per mounted container; `interactive` is fixed for its lifetime.
   const containerRef = useCallback(
@@ -122,6 +132,7 @@ export function Model3DViewport({
           onPick: picked,
           onHover: hovered,
           onObjectChange: objectChanged,
+          onObjectGrab: objectGrabbed,
         })
       } catch {
         setWebglError(true)
@@ -134,6 +145,7 @@ export function Model3DViewport({
         focus: (key) => created.focus(key),
         getCamera: () => created.getCamera(),
         pickAt: (x, y) => created.pickAt(x, y),
+        floorPointAt: (x, y) => created.objectEditing?.floorPointAt(x, y) ?? null,
       })
       return () => {
         ready(null)
@@ -141,7 +153,7 @@ export function Model3DViewport({
         setScene(null)
       }
     },
-    [cameraChanged, hovered, interactive, objectChanged, picked, ready, webglError],
+    [cameraChanged, hovered, interactive, objectChanged, objectGrabbed, picked, ready, webglError],
   )
 
   const { modelFormat, modelName, upAxis, camera, parts, showGrid, wireframe, autoRotate } = settings
@@ -254,8 +266,11 @@ export function Model3DViewport({
   const gizmoId = gizmo?.id ?? null
   const gizmoMode = gizmo?.mode ?? 'translate'
   useEffect(() => {
-    scene?.setGizmo(gizmoId, gizmoMode)
+    scene?.objectEditing?.setGizmo(gizmoId, gizmoMode)
   }, [scene, gizmoId, gizmoMode])
+  useEffect(() => {
+    scene?.objectEditing?.setDragEnabled(objectDrag)
+  }, [scene, objectDrag])
 
   return (
     <div className="relative h-full w-full">

@@ -18,6 +18,7 @@ import type {
   Model3DLabel,
   Model3DLabelValues,
   Model3DObject,
+  Model3DObjectChange,
   Model3DObjectValues,
   Model3DPart,
   Model3DPartStyle,
@@ -29,13 +30,13 @@ import type {
 } from '../../types'
 import { ModelRig } from './model-3d-joints'
 import { disposeObject, loadModelFile, materialsOf } from './model-3d-loaders'
-import { ObjectGizmo, type GizmoMode } from './model-3d-gizmo'
+import { ObjectEditing } from './model-3d-object-editing'
 import { ModelLabels } from './model-3d-labels'
 import { mergeStaticMeshes } from './model-3d-merge'
 import { DrawProxies, proxyActiveKeys } from './model-3d-draw-proxies'
 import { addStudioLighting } from './model-3d-lighting'
 import { AdaptiveResolution } from './model-3d-resolution'
-import { objectChange, SceneObjects } from './model-3d-objects'
+import { SceneObjects } from './model-3d-objects'
 import { ScenePointer } from './model-3d-pointer'
 import { objectSelectionKey, objectsExtent, selectedObjectId } from '../../utils/model-3d-objects.utils'
 import { hasActivePartBelow } from '../../utils/model-3d.utils'
@@ -63,8 +64,10 @@ export interface Model3DSceneOptions {
   onPick?: (pick: Model3DPick | null) => void
   /** Part under the pointer while hovering is on (`setHoverEnabled`), with the pointer's client position. */
   onHover?: (pick: Model3DPick | null, clientX: number, clientY: number) => void
-  /** A scene object was moved, turned or resized with the gizmo (interactive scenes; enables the gizmo). */
-  onObjectChange?: (id: string, change: Pick<Model3DObject, 'position' | 'rotation' | 'size'>) => void
+  /** Scene objects were moved, turned or resized with the gizmo or a drag (interactive scenes; enables both). */
+  onObjectChange?: (changes: Model3DObjectChange[]) => void
+  /** A drag started on a scene object (the editor selects it). */
+  onObjectGrab?: (id: string) => void
 }
 
 /**
@@ -112,9 +115,9 @@ export class Model3DScene {
   /** Objects frame the view while no model is loaded; refit when their box changes. */
   private objectsFrame = ''
   private savedCamera = false
-  /** Move/rotate/scale handles on the selected object (designer only). */
-  private readonly gizmo?: ObjectGizmo
-  private gizmoTarget: { id: string | null; mode: GizmoMode } = { id: null, mode: 'translate' }
+  /** Gizmo and floor drag of scene objects (designer only). */
+  private readonly editing?: ObjectEditing
+  private gridSize = EMPTY_SIZE
   private staticParts: Record<string, Model3DPartStyle> = {}
   private boundParts: Record<string, Model3DPartValues> = {}
   /** Parts turned or moved by bound values. */
@@ -180,20 +183,25 @@ export class Model3DScene {
       const settled = () => options.onCameraChange?.(this.getCamera())
       this.walk = new KeyboardWalk(canvas, { start: () => this.requestRender(), stop: settled })
     }
-    if (options.interactive && options.onObjectChange)
-      this.gizmo = new ObjectGizmo(
-        this.camera,
+    const onObjectChange = options.onObjectChange
+    if (options.interactive && onObjectChange)
+      this.editing = new ObjectEditing({
+        camera: this.camera,
         canvas,
-        this.scene,
-        this.controls,
-        () => this.requestRender(),
-        (root) => this.commitObject(root),
-      )
+        scene: this.scene,
+        orbit: this.controls,
+        objects: this.objects,
+        pickAt: (x, y) => this.pickAt(x, y),
+        snapStep: () => this.gridSize / 20,
+        render: () => this.requestRender(),
+        onChange: onObjectChange,
+        onGrab: options.onObjectGrab,
+      })
     this.pointer = new ScenePointer(canvas, {
       click: (x, y) => options.onPick?.(this.pickAt(x, y, this.fitCylinder)),
       hover: (x, y) => options.onHover?.(this.pickAt(x, y, false), x, y),
       leave: () => options.onHover?.(null, 0, 0),
-      busy: () => this.gizmo?.busy ?? false,
+      busy: () => this.editing?.busy ?? false,
     })
     this.setView('iso')
 
@@ -370,6 +378,7 @@ export class Model3DScene {
 
   /** Outlines the selected parts/objects and the part hovered in the part list. */
   setHighlight(keys: readonly string[], hover: string | null = null) {
+    this.editing?.setSelection(keys)
     this.highlights.set(keys, hover)
     this.requestRender()
   }
@@ -435,7 +444,7 @@ export class Model3DScene {
     this.controls?.dispose()
     this.walk?.dispose()
     this.pointer.dispose()
-    this.gizmo?.dispose()
+    this.editing?.dispose()
     this.objects.dispose()
     this.clearModel()
     this.labels.dispose()
@@ -482,7 +491,7 @@ export class Model3DScene {
     this.objectConfigs = objects
     this.objects.set(objects)
     this.highlights.rebuild()
-    this.setGizmo(this.gizmoTarget.id, this.gizmoTarget.mode)
+    this.editing?.setConfigs(objects)
     this.setLabels(this.labelConfig)
     const frame = this.model ? '' : JSON.stringify(objectsExtent(objects) ?? null)
     if (frame === this.objectsFrame) return
@@ -495,17 +504,9 @@ export class Model3DScene {
     this.objects.setValues(values)
   }
 
-  /** Puts the move/rotate/scale handles on an object (`null`: none). */
-  setGizmo(id: string | null, mode: GizmoMode) {
-    this.gizmoTarget = { id, mode }
-    this.gizmo?.attach(id ? this.objects.object(id) : undefined, mode)
-    this.requestRender()
-  }
-
-  /** A gizmo drag ended: the object's new place (and size, from its scale) goes back to the config. */
-  private commitObject(root: Object3D) {
-    const config = this.objectConfigs.find((object) => object.id === root.userData.objectId)
-    if (config) this.options.onObjectChange?.(config.id, objectChange(config, root))
+  /** Gizmo, floor drag and drop point of scene objects (interactive scenes with `onObjectChange`). */
+  get objectEditing(): ObjectEditing | undefined {
+    return this.editing
   }
 
   private restoreMaterials() {
@@ -545,7 +546,8 @@ export class Model3DScene {
       this.target.set(...(extent?.center ?? [0, 0, 0]))
     }
     this.modelSize = size
-    rebuildGrid(this.grid, niceSize(size * 1.5))
+    this.gridSize = niceSize(size * 1.5)
+    rebuildGrid(this.grid, this.gridSize)
     this.setGroundOffset(this.gridOffset)
     this.camera.near = this.radius / 100
     this.camera.far = this.radius * 200

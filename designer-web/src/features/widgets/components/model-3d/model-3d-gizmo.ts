@@ -20,7 +20,7 @@ export class ObjectGizmo {
     private readonly scene: Scene,
     orbit: OrbitControls | undefined,
     onChange: () => void,
-    private readonly onCommit: (object: Object3D) => void,
+    private readonly onCommit: (objects: Object3D[]) => void,
   ) {
     this.controls = new TransformControls(camera, element)
     this.controls.addEventListener('change', onChange)
@@ -29,7 +29,7 @@ export class ObjectGizmo {
       if (!event.value) this.endedAt = performance.now()
     })
     this.controls.addEventListener('mouseUp', () => {
-      if (this.controls.object) this.onCommit(this.controls.object)
+      if (this.controls.object) this.onCommit([this.controls.object])
     })
     scene.add(this.controls.getHelper())
   }
@@ -41,6 +41,11 @@ export class ObjectGizmo {
     }
     if (this.controls.object !== object) this.controls.attach(object)
     this.controls.setMode(mode)
+  }
+
+  /** A handle is under the pointer or dragged: presses belong to the gizmo. */
+  get engaged(): boolean {
+    return this.controls.dragging || (Boolean(this.controls.object) && this.controls.axis !== null)
   }
 
   /** True while dragging and right after: the pointer-up of a drag is no click. */

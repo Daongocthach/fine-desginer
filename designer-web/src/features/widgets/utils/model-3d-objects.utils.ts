@@ -5,6 +5,10 @@ import type {
   Model3DObjectKind,
   Model3DObjectProperty,
   Model3DObjectValues,
+  Model3DParamValue,
+  Model3DPort,
+  Model3DSignal,
+  Model3DSignalKind,
   Model3DVector,
   WidgetConfig,
 } from '../types'
@@ -18,6 +22,12 @@ export const OBJECT_SELECTION_PREFIX = 'obj:'
 
 const OBJECT_ID_RE = /^[a-z][a-z0-9]{0,11}$/
 const OBJECT_BINDING_RE = /^obj_([a-z][a-z0-9]{0,11})_(color|visible|blink|speed)$/
+/** Signal property of a generated model object: `obj_<id>_<signal key>`. */
+const SIGNAL_BINDING_RE = /^obj_([a-z][a-z0-9]{0,11})_([a-z][a-z0-9]{0,15})$/
+const SIGNAL_KEY_RE = /^[a-z][a-z0-9]{0,15}$/
+const SIGNAL_KINDS = new Set<Model3DSignalKind>(['spin', 'angle', 'move', 'level', 'light'])
+const AXES = new Set(['x', 'y', 'z'])
+const MAX_SIGNALS = 32
 const FORMATS = new Set<Model3DFormat>(['glb', 'stl', 'obj'])
 
 function isVector(value: unknown): value is Model3DVector {
@@ -62,6 +72,53 @@ function readConveyor(value: unknown, size: Model3DVector): Model3DConveyor {
   return conveyor
 }
 
+function readSignals(value: unknown): Model3DSignal[] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
+  const signals: Model3DSignal[] = []
+  for (const raw of value.slice(0, MAX_SIGNALS)) {
+    const item = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+    const key = item.key as string
+    if (typeof key !== 'string' || !SIGNAL_KEY_RE.test(key) || seen.has(key)) continue
+    if (MODEL_3D_OBJECT_PROPERTIES.includes(key as Model3DObjectProperty)) continue
+    if (typeof item.part !== 'string' || !SIGNAL_KINDS.has(item.kind as Model3DSignalKind)) continue
+    seen.add(key)
+    const signal: Model3DSignal = {
+      key,
+      part: item.part,
+      kind: item.kind as Model3DSignalKind,
+      pivot: isVector(item.pivot) ? [...item.pivot] : [0, 0, 0],
+      note: typeof item.note === 'string' ? item.note.slice(0, 200) : '',
+    }
+    if (AXES.has(item.axis as string)) signal.axis = item.axis as Model3DSignal['axis']
+    if (Array.isArray(item.limits) && item.limits.length === 2 && item.limits.every(Number.isFinite))
+      signal.limits = [item.limits[0] as number, item.limits[1] as number]
+    if (typeof item.color === 'string' && item.color) signal.color = item.color
+    signals.push(signal)
+  }
+  return signals
+}
+
+function readPorts(value: unknown): Model3DPort[] {
+  if (!Array.isArray(value)) return []
+  return value.slice(0, MAX_SIGNALS).flatMap((raw) => {
+    const item = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+    if (!isVector(item.at) || !isVector(item.dir)) return []
+    return [{ name: typeof item.name === 'string' ? item.name.slice(0, 40) : '', at: [...item.at], dir: [...item.dir] }]
+  })
+}
+
+function readEquipment(value: unknown): Model3DObject['equipment'] {
+  const raw = (value && typeof value === 'object' ? value : undefined) as Record<string, unknown> | undefined
+  if (!raw || typeof raw.kind !== 'string' || !raw.kind) return undefined
+  const params: Record<string, Model3DParamValue> = {}
+  const rawParams = raw.params && typeof raw.params === 'object' && !Array.isArray(raw.params) ? raw.params : {}
+  for (const [key, item] of Object.entries(rawParams as Record<string, unknown>))
+    if (typeof item === 'string' || typeof item === 'boolean' || (typeof item === 'number' && Number.isFinite(item)))
+      params[key] = item
+  return { kind: raw.kind, params }
+}
+
 function readObject(raw: unknown): Model3DObject | undefined {
   if (!raw || typeof raw !== 'object') return undefined
   const value = raw as Record<string, unknown>
@@ -83,6 +140,12 @@ function readObject(raw: unknown): Model3DObject | undefined {
   if (kind === 'model') {
     object.url = value.url as string
     object.format = FORMATS.has(value.format as Model3DFormat) ? (value.format as Model3DFormat) : 'glb'
+    const equipment = readEquipment(value.equipment)
+    if (equipment) object.equipment = equipment
+    const signals = readSignals(value.signals)
+    if (signals.length) object.signals = signals
+    const ports = readPorts(value.ports)
+    if (ports.length) object.ports = ports
   }
   if (kind === 'conveyor') object.conveyor = readConveyor(value.conveyor, size)
   return object
@@ -132,6 +195,22 @@ export function parseObjectBindingProperty(property: string | undefined) {
   return match ? { id: match[1], property: match[2] as Model3DObjectProperty } : undefined
 }
 
+export function objectSignalProperty(id: string, key: string): string {
+  return `obj_${id}_${key}`
+}
+
+/** Object and signal key of an `obj_<id>_<key>` binding that is not one of the built-in properties. */
+export function parseSignalBindingProperty(property: string | undefined) {
+  if (!property || OBJECT_BINDING_RE.test(property)) return undefined
+  const match = SIGNAL_BINDING_RE.exec(property)
+  return match ? { id: match[1], key: match[2] } : undefined
+}
+
+/** Object id of any `obj_<id>_*` binding (built-in property or signal). */
+export function objectIdOfBinding(property: string | undefined): string | undefined {
+  return parseObjectBindingProperty(property)?.id ?? parseSignalBindingProperty(property)?.id
+}
+
 function truthy(value: unknown): boolean {
   if (typeof value === 'string') return !['', '0', 'false', 'off'].includes(value.trim().toLowerCase())
   return Boolean(value)
@@ -141,8 +220,15 @@ function truthy(value: unknown): boolean {
 export function objectBoundValues(values: WidgetConfig | undefined): Record<string, Model3DObjectValues> {
   const objects: Record<string, Model3DObjectValues> = {}
   for (const [name, value] of Object.entries(values ?? {})) {
+    if (value === undefined || value === null) continue
+    const signal = parseSignalBindingProperty(name)
+    if (signal) {
+      const object = (objects[signal.id] ??= {})
+      object.signals = { ...object.signals, [signal.key]: value }
+      continue
+    }
     const parsed = parseObjectBindingProperty(name)
-    if (!parsed || value === undefined || value === null) continue
+    if (!parsed) continue
     const object = (objects[parsed.id] ??= {})
     if (parsed.property === 'color') {
       if (typeof value === 'string' && value.trim()) object.color = value.trim()

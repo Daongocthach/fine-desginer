@@ -5,6 +5,7 @@ import type {
   Model3DCamera,
   Model3DJointTest,
   Model3DObject,
+  Model3DObjectChange,
   Model3DPart,
   Model3DPartStyle,
   Model3DPick,
@@ -36,8 +37,8 @@ interface Model3DEditorState {
   pendingPivot: { widgetId: string; key: string; point: Model3DPick['point']; axis?: Model3DVector } | null
   /** What the gizmo on a selected scene object does. */
   gizmoMode: GizmoMode
-  /** Object moved with the gizmo on the canvas, applied by the Data tab (it owns the widget config). */
-  pendingObjectChange: { widgetId: string; id: string; change: ObjectChange } | null
+  /** Objects moved with the gizmo or dragged on the canvas, applied by the Data tab (it owns the widget config). */
+  pendingObjectChange: { widgetId: string; changes: Model3DObjectChange[] } | null
   /** Camera left by orbiting a model on the canvas, saved by the canvas (it owns the widget config). */
   pendingCamera: { widgetId: string; camera: Model3DCamera } | null
   /** Part under the pointer in the 3D editor's part list, outlined in the scene. */
@@ -48,14 +49,19 @@ interface Model3DEditorState {
   navigation: Model3DNavigation
   /** Part settings copied in the 3D editor (look, axis, limits, motion time). */
   clipboard: Model3DPartStyle | null
+  /** Scene objects copied in the 3D editor (pasted into any MODEL_3D widget with new ids; bindings excluded). */
+  objectClipboard: Model3DObject[] | null
   setHover: (widgetId: string, key: string | null) => void
   setIsolated: (widgetId: string, key: string | null) => void
   setNavigation: (navigation: Model3DNavigation) => void
   setClipboard: (style: Model3DPartStyle | null) => void
+  setObjectClipboard: (objects: Model3DObject[] | null) => void
   /** Adds a part or object to the selection, or takes it out when already in it. */
   toggleSelect: (widgetId: string, key: string) => void
+  /** Selects these parts or objects (the last is the primary one). */
+  selectMany: (widgetId: string, keys: readonly string[]) => void
   setGizmoMode: (mode: GizmoMode) => void
-  changeObject: (widgetId: string, id: string, change: ObjectChange) => void
+  changeObjects: (widgetId: string, changes: Model3DObjectChange[]) => void
   clearPendingObjectChange: () => void
   changeCamera: (widgetId: string, camera: Model3DCamera) => void
   clearPendingCamera: () => void
@@ -93,6 +99,7 @@ export const useModel3DEditorStore = create<Model3DEditorState>()((set) => ({
   isolated: null,
   navigation: 'orbit',
   clipboard: null,
+  objectClipboard: null,
   setHover: (widgetId, key) =>
     set((state) => {
       if (!key) return state.hover?.widgetId === widgetId ? { hover: null } : {}
@@ -101,14 +108,21 @@ export const useModel3DEditorStore = create<Model3DEditorState>()((set) => ({
   setIsolated: (widgetId, key) => set({ isolated: key ? { widgetId, key } : null }),
   setNavigation: (navigation) => set({ navigation }),
   setClipboard: (clipboard) => set({ clipboard }),
+  setObjectClipboard: (objectClipboard) => set({ objectClipboard }),
   toggleSelect: (widgetId, key) =>
     set((state) => {
       const current = state.selection?.widgetId === widgetId ? state.selection.keys : []
       const keys = current.includes(key) ? current.filter((item) => item !== key) : [...current, key]
       return { selection: { widgetId, key: keys.at(-1) ?? null, keys, picking: false, test: AT_REST } }
     }),
+  selectMany: (widgetId, keys) =>
+    set({ selection: { widgetId, key: keys.at(-1) ?? null, keys: [...keys], picking: false, test: AT_REST } }),
   setGizmoMode: (gizmoMode) => set({ gizmoMode }),
-  changeObject: (widgetId, id, change) => set({ pendingObjectChange: { widgetId, id, change } }),
+  changeObjects: (widgetId, changes) =>
+    set((state) => {
+      const pending = state.pendingObjectChange?.widgetId === widgetId ? state.pendingObjectChange.changes : []
+      return { pendingObjectChange: { widgetId, changes: [...pending, ...changes] } }
+    }),
   clearPendingObjectChange: () => set({ pendingObjectChange: null }),
   changeCamera: (widgetId, camera) => set({ pendingCamera: { widgetId, camera } }),
   clearPendingCamera: () => set({ pendingCamera: null }),
