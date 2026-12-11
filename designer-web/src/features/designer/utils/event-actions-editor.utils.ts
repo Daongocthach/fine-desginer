@@ -6,11 +6,11 @@ import {
   type EventActionType,
 } from '@/features/widgets/utils/event-actions.utils'
 import type { WidgetAction } from '@/features/widgets/types'
+import { randomUuid } from '@/utils/uuid.utils'
 
 /** Client id for a new action (the server keeps UUIDs it is given). */
 export function newActionId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  return `00000000-0000-4000-8000-${Date.now().toString(16).padStart(12, '0').slice(-12)}`
+  return randomUuid()
 }
 
 /** Stable key of an action in a list (actions loaded without an id get one from their position). */

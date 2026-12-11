@@ -1,8 +1,8 @@
 import { storage, STORAGE_KEYS } from '@/utils/storage'
+import { randomUuid } from '@/utils/uuid.utils'
 
 function createClientId() {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  return randomUuid()
 }
 
 /** Identifies this browser for presence, so each open tab of a user counts once. */

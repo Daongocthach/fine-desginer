@@ -1,3 +1,4 @@
+import { randomUuid } from '@/utils/uuid.utils'
 import { migrateRetiredEquipment } from './retired-equipment.utils'
 import { migrateLegacyScript } from './event-actions.utils'
 import type { DesignerWidget, WidgetCreateInput, WidgetType } from '../types'
@@ -6,9 +7,9 @@ export function normalizeWidgetType(type: string): string {
   return type.trim().toUpperCase()
 }
 
+/** Always a UUID: the server rejects other widget ids (also over plain HTTP, see `randomUuid`). */
 export function createWidgetId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  return `widget-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  return randomUuid()
 }
 
 /** Fills defaults and flattens `position` so every widget has the canvas shape. */
