@@ -12,6 +12,7 @@ import {
 import { selectedObjectId } from '@/features/widgets/utils/model-3d-objects.utils'
 import { withPartStyle } from '@/features/widgets/utils/model-3d.utils'
 import type { Model3DEditing } from './useModel3DEditing'
+import { useModel3DObjectCommands } from './useModel3DObjectCommands'
 
 /**
  * Commands of the 3D editor on parts and scene objects, shared by the
@@ -24,7 +25,7 @@ export function useModel3DPartCommands(
   onConfigChange: (patch: WidgetConfig) => void,
 ) {
   const { t } = useTranslation()
-  const { settings, tree, handle, sceneObjects } = editing
+  const { settings, tree, handle } = editing
   const nameOf = (key: string) => {
     const objectId = selectedObjectId(key)
     if (objectId) {
@@ -40,7 +41,10 @@ export function useModel3DPartCommands(
     return isolated?.widgetId === widgetId ? isolated.key : null
   }
 
+  const objectCommands = useModel3DObjectCommands(editing)
+
   return {
+    ...objectCommands,
     nameOf,
     focus: (key: string) => handle?.focus(key),
     isIsolated: (key: string) => isolatedKey() === key,
@@ -82,10 +86,6 @@ export function useModel3DPartCommands(
     },
     canReset: (keys: readonly string[]) => partKeys(keys).some((key) => settings.parts[key]),
     reset: (keys: readonly string[]) => onConfigChange({ parts: resetStyles(settings.parts, partKeys(keys)) }),
-    removeObject: (key: string) => {
-      const objectId = selectedObjectId(key)
-      if (objectId) sceneObjects.remove(objectId)
-    },
   }
 }
 

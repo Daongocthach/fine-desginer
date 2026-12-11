@@ -17,8 +17,8 @@ function hasTextSelection() {
 /**
  * Keys of the 3D editor, as on the designer canvas where they exist: V orbit,
  * H pan, F zoom to the selection (fit when none), I isolate, Ctrl+Shift+H
- * hide/show, Ctrl+C/V copy and paste part settings, Delete removes a scene
- * object. Escape stops a joint pick, leaves isolation, drops the selection,
+ * hide/show, Ctrl+C/V copy and paste part settings or scene objects, Ctrl+D
+ * duplicates and Delete removes the selected scene objects. Escape stops a joint pick, leaves isolation, drops the selection,
  * then closes the editor. WASD walking stays with the focused 3D canvas.
  */
 export function useModel3DEditorShortcuts(
@@ -62,19 +62,34 @@ export function useModel3DEditorShortcuts(
         return
       }
       if (modifier && !event.shiftKey && !event.altKey && (letter === 'c' || letter === 'v') && !hasTextSelection()) {
-        if (letter === 'c' && key && run.canCopy(key)) {
-          handled()
-          run.copy(key)
-        } else if (letter === 'v' && run.canPaste(keys)) {
+        if (letter === 'c') {
+          if (selectedObjectId(key) || (run.canCopyObjects(keys) && (!key || !run.canCopy(key)))) {
+            handled()
+            run.copyObjects(keys)
+          } else if (key && run.canCopy(key)) {
+            handled()
+            run.copy(key)
+          }
+        } else if (keys.some((item) => !selectedObjectId(item)) && run.canPaste(keys)) {
           handled()
           run.paste(keys)
+        } else if (run.canPasteObjects()) {
+          handled()
+          run.pasteObjects()
+        }
+        return
+      }
+      if (modifier && !event.shiftKey && !event.altKey && letter === 'd') {
+        if (run.objectCount(keys)) {
+          handled()
+          run.duplicate(keys)
         }
         return
       }
       if (modifier || event.altKey) return
-      if ((event.key === 'Delete' || event.key === 'Backspace') && key && selectedObjectId(key)) {
+      if ((event.key === 'Delete' || event.key === 'Backspace') && run.objectCount(keys)) {
         handled()
-        run.removeObject(key)
+        run.removeObjects(keys)
       } else if (letter === 'f') {
         handled()
         if (key) run.focus(key)

@@ -44,7 +44,7 @@ export function useModel3DEditing(
   useEffect(() => {
     if (!pendingObjectChange || pendingObjectChange.widgetId !== widgetId) return
     useModel3DEditorStore.getState().clearPendingObjectChange()
-    sceneObjects.update(pendingObjectChange.id, pendingObjectChange.change)
+    sceneObjects.updateMany(pendingObjectChange.changes)
   }, [pendingObjectChange, sceneObjects, widgetId])
 
   // A joint origin picked on the model lands in this widget's config.

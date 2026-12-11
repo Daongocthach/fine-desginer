@@ -15,6 +15,7 @@ import { InspectorCardList, InspectorHeader } from '../InspectorSection'
 import { InspectorIconButton } from '../inspector/InspectorButtons'
 import { Model3DJointControls } from '../inspector/Model3DJointControls'
 import { Model3DJointDetect } from '../inspector/Model3DJointDetect'
+import { Model3DEquipmentParams } from '../inspector/Model3DEquipmentParams'
 import { Model3DObjectBindings, Model3DObjectEditor } from '../inspector/Model3DObjectEditor'
 import { Model3DPartBindings } from '../inspector/Model3DPartBindings'
 import { Model3DPartInteraction } from '../inspector/Model3DPartInteraction'
@@ -114,6 +115,12 @@ function InspectorBody({
                   object={selectedObject}
                   onUpdate={(patch) => editing.sceneObjects.update(selectedObject.id, patch)}
                   onRemove={() => editing.sceneObjects.remove(selectedObject.id)}
+                />
+                <Model3DEquipmentParams
+                  key={`${selectedObject.id}:${JSON.stringify(selectedObject.equipment?.params ?? {})}`}
+                  object={selectedObject}
+                  projectId={projectId}
+                  onApply={(params) => editing.sceneObjects.regenerate(selectedObject.id, params)}
                 />
                 <Model3DPartLabels
                   widget={widget}

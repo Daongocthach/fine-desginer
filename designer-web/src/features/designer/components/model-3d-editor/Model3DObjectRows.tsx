@@ -11,7 +11,7 @@ import {
 import { sidebarRowClass } from '@/common/components/ui/sidebar-panel.styles'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { Model3DObject, Model3DObjectKind, WidgetBinding } from '@/features/widgets/types'
-import { objectSelectionKey, parseObjectBindingProperty } from '@/features/widgets/utils/model-3d-objects.utils'
+import { objectIdOfBinding, objectSelectionKey } from '@/features/widgets/utils/model-3d-objects.utils'
 import { MODEL_FILE_ACCEPT } from '@/features/widgets/utils/model-3d.utils'
 import { cn } from '@/utils/cn'
 import type { PartRowHandlers } from './Model3DPartRows'
@@ -106,7 +106,7 @@ export function ObjectRows({
         const key = objectSelectionKey(object.id)
         const selected = selectedKeys.includes(key)
         const tags = (bindings ?? []).filter(
-          (binding) => binding.tagId && parseObjectBindingProperty(binding.property)?.id === object.id,
+          (binding) => binding.tagId && objectIdOfBinding(binding.property) === object.id,
         ).length
         const kind = t(`designer.model3d.objects.kinds.${object.kind}`)
         return (

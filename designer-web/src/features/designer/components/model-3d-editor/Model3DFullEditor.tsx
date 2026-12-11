@@ -6,8 +6,15 @@ import { Model3DScene } from '@/features/widgets/components/Model3DWidget'
 import { useModel3DEditorStore } from '@/features/widgets/stores/model-3d-editor.store'
 import { resolveWidgetBindingValues } from '@/features/widgets/utils/binding-values.utils'
 import { findPart, partDisplayName } from '@/features/widgets/utils/model-3d-editor.utils'
+import { objectSelectionKey } from '@/features/widgets/utils/model-3d-objects.utils'
 import { withPartName } from '@/features/widgets/utils/model-3d.utils'
-import type { DesignerWidget, WidgetAction, WidgetBinding, WidgetConfig } from '@/features/widgets/types'
+import type {
+  DesignerWidget,
+  Model3DVector,
+  WidgetAction,
+  WidgetBinding,
+  WidgetConfig,
+} from '@/features/widgets/types'
 import { useModel3DEditing } from '../../hooks/useModel3DEditing'
 import { useModel3DEditorShortcuts } from '../../hooks/useModel3DEditorShortcuts'
 import { useModel3DPartCommands } from '../../hooks/useModel3DPartCommands'
@@ -19,6 +26,12 @@ import { Model3DEditorInspector } from './Model3DEditorInspector'
 import { Model3DEditorSidebar } from './Model3DEditorSidebar'
 import { Model3DEditorToolbar } from './Model3DEditorToolbar'
 import { Model3DPartMenu, type Model3DMenuTarget } from './Model3DPartMenu'
+import {
+  MODEL3D_COMPONENT_MIME,
+  readLibraryItem,
+  type Model3DLibraryItem,
+} from '../../utils/model-3d-equipment.utils'
+import { Model3DArrayDialog } from './Model3DArrayDialog'
 import { Model3DRenameDialog } from './Model3DRenameDialog'
 
 /** A right press that moves further than this (pixels) pans the view instead of opening the menu. */
@@ -110,6 +123,7 @@ function Model3DEditorShell({
   const commands = useModel3DPartCommands(widgetId, editing, onConfigChange)
   const [menu, setMenu] = useState<Model3DMenuTarget | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
+  const [arraying, setArraying] = useState<string | null>(null)
   const rightPress = useRef<{ x: number; y: number } | null>(null)
   useModel3DEditorShortcuts(widgetId, editing, commands, onClose)
 
@@ -130,6 +144,7 @@ function Model3DEditorShell({
   )
   const isolatedPart = isolatedKey ? findPart(tree, isolatedKey) : undefined
   const renamedPart = renaming ? findPart(tree, renaming) : undefined
+  const arrayedObject = arraying ? settings.objects.find((object) => object.id === arraying) : undefined
 
   /** Menu of a row or a picked part: on the whole selection when the key is in it. */
   const openMenu = (key: string, x: number, y: number) => {
@@ -155,6 +170,13 @@ function Model3DEditorShell({
       return
     const pick = editing.handle?.pickAt(event.clientX, event.clientY)
     if (pick) openMenu(pick.key, event.clientX, event.clientY)
+    else if (commands.canPasteObjects()) setMenu({ x: event.clientX, y: event.clientY, key: null, keys: [] })
+  }
+
+  /** A library tile clicked (beside the model) or dropped on the view (at the floor point under it). */
+  const addComponent = (item: Model3DLibraryItem, at?: Model3DVector) => {
+    if (item.type === 'object') editing.sceneObjects.add(item.kind, {}, at)
+    else void editing.sceneObjects.addEquipment(item.kind, at)
   }
 
   const openCode = onOpenCode
@@ -192,6 +214,8 @@ function Model3DEditorShell({
         <aside className="w-72 shrink-0 border-r border-border bg-card max-md:hidden">
           <Model3DEditorSidebar
             widget={widget}
+            projectId={projectId}
+            onAddComponent={(item) => addComponent(item)}
             editing={editing}
             commands={commands}
             onConfigChange={onConfigChange}
@@ -202,6 +226,17 @@ function Model3DEditorShell({
           className="relative min-h-0 min-w-0 flex-1 bg-muted/30 max-md:min-h-[45%]"
           onPointerDownCapture={onPointerDownCapture}
           onPointerUpCapture={onPointerUpCapture}
+          onDragOver={(event) => {
+            if (!event.dataTransfer.types.includes(MODEL3D_COMPONENT_MIME)) return
+            event.preventDefault()
+            event.dataTransfer.dropEffect = 'copy'
+          }}
+          onDrop={(event) => {
+            const item = readLibraryItem(event.dataTransfer.getData(MODEL3D_COMPONENT_MIME))
+            if (!item) return
+            event.preventDefault()
+            addComponent(item, editing.handle?.floorPointAt(event.clientX, event.clientY) ?? undefined)
+          }}
         >
           <Model3DScene widget={widget} projectId={projectId} values={values} editing />
           {isolatedKey && (
@@ -242,7 +277,13 @@ function Model3DEditorShell({
         </aside>
       </div>
       {menu && (
-        <Model3DPartMenu target={menu} commands={commands} onRename={setRenaming} onClose={() => setMenu(null)} />
+        <Model3DPartMenu
+          target={menu}
+          commands={commands}
+          onRename={setRenaming}
+          onArray={setArraying}
+          onClose={() => setMenu(null)}
+        />
       )}
       <Model3DRenameDialog
         part={
@@ -259,6 +300,19 @@ function Model3DEditorShell({
           onConfigChange({ partNames: Object.keys(partNames).length ? partNames : undefined })
         }}
         onClose={() => setRenaming(null)}
+      />
+      <Model3DArrayDialog
+        target={
+          arrayedObject
+            ? {
+                id: arrayedObject.id,
+                name: commands.nameOf(objectSelectionKey(arrayedObject.id)),
+                spacing: commands.arraySpacing(arrayedObject.id),
+              }
+            : null
+        }
+        onApply={commands.array}
+        onClose={() => setArraying(null)}
       />
     </div>
   )

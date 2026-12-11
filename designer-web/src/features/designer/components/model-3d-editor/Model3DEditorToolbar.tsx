@@ -129,11 +129,15 @@ export function Model3DEditorToolbar({
       <Separator orientation="vertical" className="mx-0.5 h-6" />
       {(['translate', 'rotate', 'scale'] as const).map((mode) => {
         const name = t(`designer.model3d.objects.gizmoModes.${mode}`)
+        const activeLabel =
+          mode === 'translate' ? t('designer.model3d.editor.toolbar.gizmoTranslateTitle') : name
         return (
           <ToolButton
             key={mode}
             label={
-              objectSelected ? name : t('designer.model3d.editor.toolbar.gizmoHint', { mode: name.toLowerCase() })
+              objectSelected
+                ? activeLabel
+                : t('designer.model3d.editor.toolbar.gizmoHint', { mode: name.toLowerCase() })
             }
             active={objectSelected && gizmoMode === mode}
             disabled={!objectSelected}
@@ -168,7 +172,7 @@ export function Model3DEditorToolbar({
         </DropdownMenuContent>
       </DropdownMenu>
       <ToolButton
-        label={t('designer.model3d.editor.toolbar.fit')}
+        label={`${t('designer.model3d.editor.toolbar.fit')} (F)`}
         disabled={!handle}
         onClick={() => moveCamera((camera) => camera.fit())}
       >

@@ -21,15 +21,20 @@ import {
 import { cn } from '@/utils/cn'
 import type { Model3DEditing } from '../../hooks/useModel3DEditing'
 import type { Model3DPartCommands } from '../../hooks/useModel3DPartCommands'
+import { Model3DLibrary } from './Model3DLibrary'
 import { AddObjectMenu, ObjectRows } from './Model3DObjectRows'
+import type { Model3DLibraryItem } from '../../utils/model-3d-equipment.utils'
 import { PartMatches, PartTree } from './Model3DPartRows'
 
-type ListTab = 'parts' | 'objects'
+type ListTab = 'parts' | 'objects' | 'library'
 
 const FILTERS: readonly Model3DPartFilter[] = ['all', 'joints', 'bound', 'hidden']
 
 interface Model3DEditorSidebarProps {
   widget: DesignerWidget
+  projectId?: string
+  /** Adds a library component beside the model (a tile clicked). */
+  onAddComponent: (item: Model3DLibraryItem) => void
   editing: Model3DEditing
   commands: Model3DPartCommands
   onConfigChange: (patch: WidgetConfig) => void
@@ -41,7 +46,15 @@ interface Model3DEditorSidebarProps {
  * bar, a search box, Parts | Objects tabs and two-line rows. Searching or
  * filtering lists the matching parts flat, with the assemblies above them.
  */
-export function Model3DEditorSidebar({ widget, editing, commands, onConfigChange, onMenu }: Model3DEditorSidebarProps) {
+export function Model3DEditorSidebar({
+  widget,
+  projectId,
+  onAddComponent,
+  editing,
+  commands,
+  onConfigChange,
+  onMenu,
+}: Model3DEditorSidebarProps) {
   const { t } = useTranslation()
   const widgetId = widget.id
   const { settings, tree, boundKeys, selectedKeys, sceneObjects } = editing
@@ -78,7 +91,7 @@ export function Model3DEditorSidebar({ widget, editing, commands, onConfigChange
         value={query}
         onChange={(value) => {
           setQuery(value)
-          if (value) setTab('parts')
+          if (value && tab === 'objects') setTab('parts')
         }}
         placeholder={t('designer.model3d.editor.search')}
         label={t('designer.model3d.editor.searchLabel')}
@@ -123,6 +136,7 @@ export function Model3DEditorSidebar({ widget, editing, commands, onConfigChange
         tabs={[
           { id: 'parts', label: t('designer.model3d.editor.tabs.parts') },
           { id: 'objects', label: t('designer.model3d.editor.tabs.objects'), count: settings.objects.length },
+          { id: 'library', label: t('designer.model3d.editor.tabs.library') },
         ]}
         trailing={
           tab === 'parts' && (
@@ -155,7 +169,15 @@ export function Model3DEditorSidebar({ widget, editing, commands, onConfigChange
         }
       />
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-1.5">
-        {tab === 'objects' ? (
+        {tab === 'library' ? (
+          <Model3DLibrary
+            projectId={projectId}
+            disabled={sceneObjects.full}
+            query={deferredQuery}
+            onAdd={onAddComponent}
+            onAddModel={(file) => void sceneObjects.addModel(file)}
+          />
+        ) : tab === 'objects' ? (
           <ObjectRows
             objects={settings.objects}
             bindings={widget.bindings}

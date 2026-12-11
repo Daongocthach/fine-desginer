@@ -9,9 +9,13 @@ import type {
   Model3DVector,
   WidgetBinding,
 } from '@/features/widgets/types'
-import { MODEL_3D_OBJECT_PROPERTIES, objectBindingProperty } from '@/features/widgets/utils/model-3d-objects.utils'
+import {
+  MODEL_3D_OBJECT_PROPERTIES,
+  objectBindingProperty,
+  objectSignalProperty,
+} from '@/features/widgets/utils/model-3d-objects.utils'
 import { InlineTagBinding } from './InlineTagBinding'
-import { ColorControl, NumberControl, SegmentedControl, TextControl } from './InspectorControls'
+import { ColorControl, InspectorHint, NumberControl, SegmentedControl, TextControl } from './InspectorControls'
 import { InspectorIconButton } from './InspectorButtons'
 import { InspectorSection } from '../InspectorSection'
 
@@ -204,6 +208,17 @@ export function Model3DObjectBindings({
           onBindingsChange={onBindingsChange}
         />
       ))}
+      {(object.signals ?? []).map((signal) => (
+        <InlineTagBinding
+          key={signal.key}
+          widget={widget}
+          property={objectSignalProperty(object.id, signal.key)}
+          label={`${t(`designer.model3d.library.signals.${signal.kind}`)} · ${t(`designer.model3d.library.parts.${signal.key}`, { defaultValue: signal.key })}`}
+          projectId={projectId}
+          onBindingsChange={onBindingsChange}
+        />
+      ))}
+      {object.signals?.length ? <InspectorHint>{t('designer.model3d.library.signalHint')}</InspectorHint> : null}
     </InspectorSection>
   )
 }
