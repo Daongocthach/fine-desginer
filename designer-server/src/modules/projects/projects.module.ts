@@ -43,6 +43,13 @@ import { RuntimePortService } from './runtime-port.service';
     ProjectTagReplaceService,
     RuntimePortService,
   ],
-  exports: [RuntimePortService],
+  exports: [
+    RuntimePortService,
+    ProjectCodeService,
+    ProjectStartupService,
+    ProjectsService,
+    ProjectLocalizationService,
+    ProjectTagReplaceService,
+  ],
 })
 export class ProjectsModule {}

@@ -1,7 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { ScreenDesignWidgetDto } from '../../screens/dto/save-screen-design.dto';
-import { WIDGET_LIMIT, paletteDefinitions } from './agent-tool-data';
+import {
+  WIDGET_LIMIT,
+  paletteDefinitions,
+  projectScreens,
+} from './agent-tool-data';
 import {
   assertContainer,
   layoutConfig,
@@ -224,15 +228,72 @@ export const WIDGET_EDIT_TOOLS: AgentTool[] = [
   {
     name: 'set_screen',
     kind: 'propose',
-    description: 'Set the screen background color.',
-    args: '{background}',
+    description:
+      'Update screen properties: background color, name, description, width, height.',
+    args: '{background?,name?,description?,width?,height?}',
     async run(args, context) {
-      const background = reqString(args, 'background', 100);
+      const background = optString(args, 'background', 100);
+      let name: string | undefined;
+      if ('name' in args && args.name !== undefined) {
+        if (typeof args.name !== 'string')
+          throw new BadRequestException('"name" phải là chuỗi.');
+        const trimmed = args.name.trim();
+        if (!trimmed) throw new BadRequestException('"name" không được rỗng.');
+        if (trimmed.length > 150)
+          throw new BadRequestException('"name" dài quá 150 ký tự.');
+        const duplicate = (await projectScreens(context)).find(
+          (screen) =>
+            screen.id !== context.draft.screen.id &&
+            screen.name.trim().toLowerCase() === trimmed.toLowerCase(),
+        );
+        if (duplicate)
+          throw new BadRequestException(
+            `Tên màn hình "${trimmed}" đã tồn tại trong dự án.`,
+          );
+        name = trimmed;
+      }
+      let description: string | undefined;
+      if ('description' in args && args.description !== undefined) {
+        if (args.description === null) {
+          description = '';
+        } else {
+          if (typeof args.description !== 'string')
+            throw new BadRequestException('"description" phải là chuỗi.');
+          if (args.description.length > 1000)
+            throw new BadRequestException('"description" dài quá 1000 ký tự.');
+          description = args.description.trim();
+        }
+      }
+      const rawWidth = optNumber(args, 'width', { min: 1, max: 16384 });
+      const rawHeight = optNumber(args, 'height', { min: 1, max: 16384 });
+      const width = rawWidth === undefined ? undefined : Math.round(rawWidth);
+      const height =
+        rawHeight === undefined ? undefined : Math.round(rawHeight);
+      const patch: Partial<{
+        background: string;
+        name: string;
+        description: string;
+        width: number;
+        height: number;
+      }> = {};
+      if (background !== undefined) patch.background = background;
+      if (name !== undefined) patch.name = name;
+      if (description !== undefined) patch.description = description;
+      if (width !== undefined) patch.width = width;
+      if (height !== undefined) patch.height = height;
+      if (!Object.keys(patch).length)
+        throw new BadRequestException(
+          'Cần ít nhất một thuộc tính: background, name, description, width, height.',
+        );
       context.draft.document.screen = {
         ...context.draft.document.screen,
-        background,
+        ...patch,
       };
-      return { background };
+      if (patch.name !== undefined) context.draft.screen.name = patch.name;
+      if (patch.width !== undefined) context.draft.screen.width = patch.width;
+      if (patch.height !== undefined)
+        context.draft.screen.height = patch.height;
+      return patch;
     },
   },
   {

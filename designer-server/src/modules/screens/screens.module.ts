@@ -19,6 +19,6 @@ import { ScreenVideosService } from './screen-videos.service';
     ScreenDesignEvents,
     ScreenCollaborationGateway,
   ],
-  exports: [ScreensService],
+  exports: [ScreensService, ScreenGroupsService],
 })
 export class ScreensModule {}

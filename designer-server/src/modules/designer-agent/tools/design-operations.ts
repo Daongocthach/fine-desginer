@@ -75,12 +75,14 @@ export function applyDesignOperations(
     if (operation.type === 'UPDATE_SCREEN') {
       if (!operation.screen || operation.widget || operation.widgetId)
         throw new BadRequestException('Invalid UPDATE_SCREEN operation');
-      const { name, description, background } = operation.screen;
+      const { name, description, background, width, height } = operation.screen;
       next.screen = {
         ...next.screen,
         ...(name === undefined ? {} : { name }),
         ...(description === undefined ? {} : { description }),
         ...(background === undefined ? {} : { background }),
+        ...(width === undefined ? {} : { width }),
+        ...(height === undefined ? {} : { height }),
       };
     }
   }

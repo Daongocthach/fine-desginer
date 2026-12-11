@@ -9,7 +9,12 @@ import {
   purposeOf,
   restrictsBindings,
 } from './agent-tool-data';
-import { summarizeWidget, usedTagIds } from './agent-tool-widgets';
+import {
+  formatWidgetAction,
+  orderedActions,
+  summarizeWidget,
+  usedTagIds,
+} from './agent-tool-widgets';
 import type { AgentTool, BrowsedNode } from './agent-tool.types';
 import { EQUIPMENT_TEMPLATES } from './equipment-templates';
 import { HTML_DESIGN_EXAMPLE, HTML_DESIGN_GUIDE } from './html-design';
@@ -66,8 +71,12 @@ export const READ_TOOLS: AgentTool[] = [
       );
       return {
         screen: {
-          width: draft.screen.width,
-          height: draft.screen.height,
+          name: draft.document.screen?.name ?? draft.screen.name,
+          ...(draft.document.screen?.description !== undefined
+            ? { description: draft.document.screen.description }
+            : {}),
+          width: draft.document.screen?.width ?? draft.screen.width,
+          height: draft.document.screen?.height ?? draft.screen.height,
           background: draft.document.screen?.background,
         },
         widgetCount: draft.widgets.length,
@@ -114,7 +123,9 @@ export const READ_TOOLS: AgentTool[] = [
                 })),
               }
             : {}),
-          ...(actions?.length ? { actions } : {}),
+          ...(actions?.length
+            ? { actions: orderedActions(actions).map(formatWidgetAction) }
+            : {}),
         }));
     },
   },

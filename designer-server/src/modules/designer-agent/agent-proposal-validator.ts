@@ -5,6 +5,7 @@ import { validateWidgetCode } from '../../common/validation/widget-code';
 import { PrismaService } from '../../database/prisma.service';
 import { ICON_DATA_PROPERTIES } from '../../hmi-core/icon-bindings';
 import { migrateRetiredEquipment } from '../../hmi-core/retired-equipment';
+import { normalizeActionType } from '../../hmi-core/script-actions';
 import { parsePartBindingProperty } from '../hmi/model-parts';
 import {
   objectBindingError,
@@ -30,7 +31,10 @@ export class AgentProposalValidator {
       where: { id: screenId },
       include: {
         widgets: {
-          include: { bindings: true, actions: true },
+          include: {
+            bindings: true,
+            actions: { orderBy: [{ event: 'asc' }, { sortOrder: 'asc' }] },
+          },
           orderBy: [{ zIndex: 'asc' }, { createdAt: 'asc' }],
         },
       },
@@ -258,15 +262,18 @@ export class AgentProposalValidator {
       }
       const allowedActions = Array.isArray(propertySchema.actions)
         ? new Set(
-            propertySchema.actions.filter(
-              (action): action is string => typeof action === 'string',
-            ),
+            propertySchema.actions
+              .filter((action): action is string => typeof action === 'string')
+              .map((action) => normalizeActionType(action)),
           )
         : undefined;
       if (
         allowedActions &&
         (widget.actions ?? []).some(
-          (action) => !allowedActions.has((action.action ?? action.type)!),
+          (action) =>
+            !allowedActions.has(
+              normalizeActionType((action.action ?? action.type)!),
+            ),
         )
       ) {
         throw new BadRequestException(
@@ -315,6 +322,8 @@ export class AgentProposalValidator {
         ...widget.config,
       };
     }
+    const screenWidth = proposal.design.screen?.width ?? screen.width;
+    const screenHeight = proposal.design.screen?.height ?? screen.height;
     widgets.forEach((widget, index) => {
       const position = widget.position;
       if (!position) return;
@@ -323,8 +332,8 @@ export class AgentProposalValidator {
       if (
         (position.x ?? 0) < 0 ||
         (position.y ?? 0) < 0 ||
-        right > screen.width ||
-        bottom > screen.height
+        right > screenWidth ||
+        bottom > screenHeight
       ) {
         warnings.push(
           `Widget ${widget.name || index + 1} extends outside the screen bounds`,
@@ -369,6 +378,12 @@ export class AgentProposalValidator {
         name: context.screen.name,
         description: context.screen.description ?? undefined,
         background: context.screen.background ?? undefined,
+        ...(context.screen.width !== undefined
+          ? { width: context.screen.width }
+          : {}),
+        ...(context.screen.height !== undefined
+          ? { height: context.screen.height }
+          : {}),
       },
       widgets: context.screen.widgets.map((widget) => ({
         id: widget.id,
@@ -392,6 +407,9 @@ export class AgentProposalValidator {
           action: action.action,
           target: action.target ?? undefined,
           config: this.jsonObject(action.config as Record<string, unknown>),
+          ...(typeof action.sortOrder === 'number'
+            ? { sortOrder: action.sortOrder }
+            : {}),
         })),
       })),
     };
@@ -419,6 +437,14 @@ export class AgentProposalValidator {
       ...(base.screen?.background === next.screen?.background
         ? {}
         : { background: next.screen?.background }),
+      ...(next.screen?.width === undefined ||
+      base.screen?.width === next.screen?.width
+        ? {}
+        : { width: next.screen.width }),
+      ...(next.screen?.height === undefined ||
+      base.screen?.height === next.screen?.height
+        ? {}
+        : { height: next.screen.height }),
     };
     if (Object.keys(screen).length > 0)
       operations.push({ type: 'UPDATE_SCREEN', screen });

@@ -13,5 +13,6 @@ import { MonitoringService } from './monitoring.service';
   imports: [DatasourcesModule, RuntimeModule],
   controllers: [MonitoringController, RuntimeMonitoringController],
   providers: [MonitoringService, AlarmsService],
+  exports: [AlarmsService],
 })
 export class MonitoringModule {}

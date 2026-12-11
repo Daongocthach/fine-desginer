@@ -27,6 +27,11 @@ import { RuntimePublicationService } from './runtime-publication.service';
     RuntimeSqlService,
     RuntimeDbQueryService,
   ],
-  exports: [RuntimePublicationService, RuntimeLoginService],
+  exports: [
+    RuntimePublicationService,
+    RuntimeLoginService,
+    RuntimeDataService,
+    RuntimeDataEditService,
+  ],
 })
 export class RuntimeModule {}

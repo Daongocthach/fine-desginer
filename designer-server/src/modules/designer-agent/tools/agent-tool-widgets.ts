@@ -1,6 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import { migrateRetiredEquipment } from '../../../hmi-core/retired-equipment';
-import type { ScreenDesignWidgetDto } from '../../screens/dto/save-screen-design.dto';
+import { sortActions } from '../../../hmi-core/script-actions';
+import type {
+  ScreenDesignActionDto,
+  ScreenDesignWidgetDto,
+} from '../../screens/dto/save-screen-design.dto';
 import { WIDGET_LIMIT } from './agent-tool-data';
 import type { AgentToolContext } from './agent-tool.types';
 import { readAutoLayout } from './auto-layout';
@@ -105,6 +109,29 @@ export async function usedTagIds(context: AgentToolContext, ids?: string[]) {
   return used;
 }
 
+export function orderedActions<
+  T extends { event?: string; sortOrder?: number },
+>(actions: readonly T[]): T[] {
+  const byEvent = new Map<string, T[]>();
+  for (const action of actions) {
+    const key = String(action.event ?? '').toUpperCase();
+    byEvent.set(key, [...(byEvent.get(key) ?? []), action]);
+  }
+  return [...byEvent.values()].flatMap((group) => sortActions(group));
+}
+
+export function formatWidgetAction(action: ScreenDesignActionDto) {
+  return {
+    event: action.event,
+    action: action.action ?? action.type ?? '',
+    target: action.target ?? null,
+    config: action.config ?? {},
+    ...(typeof action.sortOrder === 'number'
+      ? { sortOrder: action.sortOrder }
+      : {}),
+  };
+}
+
 export function summarizeWidget(widget: ScreenDesignWidgetDto) {
   const position = widget.position ?? {};
   const layout = readAutoLayout(widget.config);
@@ -122,6 +149,9 @@ export function summarizeWidget(widget: ScreenDesignWidgetDto) {
     ...(widget.visible === false ? { hidden: true } : {}),
     ...(widget.bindings?.length
       ? { bound: widget.bindings.map((binding) => binding.property) }
+      : {}),
+    ...(widget.actions?.length
+      ? { actions: orderedActions(widget.actions).map(formatWidgetAction) }
       : {}),
   };
 }

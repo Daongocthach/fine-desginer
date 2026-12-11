@@ -20,35 +20,23 @@ import {
   DEFAULT_VISION_MODEL_PATTERNS,
   visionModelMatcher,
 } from './agent-model-patterns';
+import {
+  parseRouterQuotas,
+  record,
+  type RouterAccountUsage,
+  type RouterUsage,
+} from './agent-gateway-usage';
+
+export {
+  parseRouterQuotas,
+  type QuotaWindow,
+  type RouterAccountUsage,
+  type RouterUsage,
+} from './agent-gateway-usage';
 
 export interface GatewayModel {
   id: string;
   vision: boolean;
-}
-
-/** One quota window of a provider account, e.g. "Gemini (5h)". */
-export interface QuotaWindow {
-  key: string;
-  label: string;
-  remainingPercent: number;
-  resetAt: string | null;
-}
-
-export interface RouterAccountUsage {
-  provider: string;
-  name: string;
-  plan?: string;
-  quotas: QuotaWindow[];
-  error?: string;
-}
-
-/** Remaining provider quota read from the 9Router dashboard. */
-export interface RouterUsage {
-  /** False when no dashboard password is configured. */
-  configured: boolean;
-  accounts: RouterAccountUsage[];
-  message?: string;
-  fetchedAt: string;
 }
 
 /** Providers whose remaining quota the 9Router dashboard reports. */
@@ -58,32 +46,6 @@ const USAGE_ERROR_CACHE_MS = 15_000;
 /** 9Router dashboard sessions last 24 hours. */
 const ROUTER_SESSION_MS = 20 * 60 * 60 * 1000;
 const ROUTER_TIMEOUT_MS = 10_000;
-
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-/** Quota windows of a 9Router usage reply ({quotas:{key:{remainingPercentage,…}}}). */
-export function parseRouterQuotas(body: unknown): QuotaWindow[] {
-  const root = record(body);
-  const source = record(root.quotas ?? root);
-  return Object.entries(source).flatMap(([key, value]) => {
-    const item = record(value);
-    const remaining = Number(item.remainingPercentage);
-    if (item.remainingPercentage == null || !Number.isFinite(remaining))
-      return [];
-    return [
-      {
-        key,
-        label: typeof item.displayName === 'string' ? item.displayName : key,
-        remainingPercent: Math.round(Math.min(100, Math.max(0, remaining))),
-        resetAt: typeof item.resetAt === 'string' ? item.resetAt : null,
-      },
-    ];
-  });
-}
 
 const MAX_RESPONSE_BYTES = 4_000_000;
 
@@ -117,11 +79,9 @@ export class AgentGatewayService {
 
   /** Whether the gateway lists a model as reading images. */
   async modelReadsImages(model?: string, signal?: AbortSignal) {
-    const wanted = model || this.config.get<string>('AI_MODEL') || undefined;
     try {
-      const models = await this.knownModels(signal, wanted);
-      const selected = wanted || models[0]?.id;
-      return Boolean(models.find((item) => item.id === selected)?.vision);
+      const models = await this.knownModels(signal, this.wantedModel(model));
+      return Boolean(this.pickModel(models, model)?.vision);
     } catch {
       return false;
     }
@@ -481,6 +441,20 @@ export class AgentGatewayService {
    * Model list for completions, cached so a chat turn does not wait for an
    * extra gateway round trip. A model missing from the cache refreshes it once.
    */
+  /**
+   * An explicit choice must exist; without one the configured default is used,
+   * or the first allowed model when the gateway no longer offers that default.
+   */
+  private pickModel(models: GatewayModel[], model?: string) {
+    const wanted = this.wantedModel(model);
+    const found = models.find((item) => item.id === wanted);
+    return model ? found : (found ?? models[0]);
+  }
+
+  private wantedModel(model?: string) {
+    return model || this.config.get<string>('AI_MODEL') || undefined;
+  }
+
   private async knownModels(signal?: AbortSignal, wanted?: string) {
     const cached = this.modelCache;
     if (
@@ -502,12 +476,16 @@ export class AgentGatewayService {
       tools?: unknown[];
     } = {},
   ): Promise<{ content: string; model: string; toolCalls?: NativeCall[] }> {
-    const wanted = model || this.config.get<string>('AI_MODEL') || undefined;
-    const models = await this.knownModels(options.signal, wanted);
-    const selected = wanted || models[0]?.id;
-    const available = models.find((item) => item.id === selected);
+    const models = await this.knownModels(
+      options.signal,
+      this.wantedModel(model),
+    );
+    const available = this.pickModel(models, model);
     if (!available)
-      throw new BadRequestException('Chọn một model đang có trong 9Router.');
+      throw new BadRequestException(
+        `Model "${model}" không có trong 9Router. Model khả dụng: ${models.map((item) => item.id).join(', ')}.`,
+      );
+    const selected = available.id;
     if (hasImages && !available.vision)
       throw new BadRequestException(
         'Model này chưa công bố hỗ trợ ảnh. Chọn model có Vision.',

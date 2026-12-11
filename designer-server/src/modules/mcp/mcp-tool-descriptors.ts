@@ -15,6 +15,7 @@ const screenIdSchema = {
 
 export function mcpToolDescriptors(
   scope: AccessTokenScope,
+  projectTools: readonly McpToolDescriptor[] = [],
 ): McpToolDescriptor[] {
   const write = scope === 'WRITE';
   const tools: McpToolDescriptor[] = [
@@ -40,6 +41,7 @@ export function mcpToolDescriptors(
       },
       annotations: { readOnlyHint: true },
     },
+    ...projectTools,
   ];
   for (const tool of AGENT_TOOLS.values()) {
     if (HIDDEN_AGENT_TOOLS.has(tool.name)) continue;

@@ -196,6 +196,27 @@ describe('9Router gateway', () => {
       BadRequestException,
     );
   });
+  it('falls back to the first model when AI_MODEL is gone and lists models for a wrong choice', async () => {
+    const offered = () =>
+      new Response(
+        JSON.stringify({ data: [{ id: 'other-a' }, { id: 'other-b' }] }),
+      );
+    fetchMock.mockResolvedValueOnce(offered()).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '{}' }, finish_reason: 'stop' }],
+        }),
+      ),
+    );
+    expect(await service.complete(undefined, [], false)).toEqual({
+      model: 'other-a',
+      content: '{}',
+    });
+    fetchMock.mockResolvedValueOnce(offered());
+    await expect(service.complete('test-model', [], false)).rejects.toThrow(
+      'Model khả dụng: other-a, other-b',
+    );
+  });
   it('does not expose upstream secrets on auth failure', async () => {
     fetchMock.mockResolvedValueOnce(
       new Response('secret-provider-token', { status: 401 }),

@@ -27,6 +27,7 @@ import {
 } from './dto/project-localization.dto';
 import { promoteDefaultLanguage } from './project-default-language';
 import { GlossaryMergeUndo, ProjectGlossary } from './project-glossary';
+import { removeProjectLanguages } from './project-language-removal';
 import { ProjectTranslator } from './project-translator';
 export type { GlossaryMergeUndo } from './project-glossary';
 
@@ -116,6 +117,14 @@ export class ProjectLocalizationService {
         },
         data: { isDefault: true },
       });
+      const kept = new Set(languages.map((item) => item.locale.toLowerCase()));
+      await removeProjectLanguages(
+        tx,
+        projectId,
+        currentLanguages
+          .map((item) => item.locale)
+          .filter((locale) => !kept.has(locale.toLowerCase())),
+      );
     });
     return this.getLanguages(projectId);
   }

@@ -153,11 +153,19 @@ export async function projectScreens(
         orderBy: { name: 'asc' },
       }),
     );
+  const renamed = new Map<string, string>();
+  for (const state of context.draft.screenStates()) {
+    const name = state.document.screen?.name?.trim();
+    if (name) renamed.set(state.screen.id, name);
+  }
   return [
-    ...(context.cache.get(key) as ProjectScreen[]),
+    ...(context.cache.get(key) as ProjectScreen[]).map((screen) => ({
+      ...screen,
+      name: renamed.get(screen.id) ?? screen.name,
+    })),
     ...context.draft.screenOperations.map((item) => ({
       id: item.screenId,
-      name: item.name,
+      name: renamed.get(item.screenId) ?? item.name,
       type: item.screenType ?? 'PAGE',
       pending: true,
     })),

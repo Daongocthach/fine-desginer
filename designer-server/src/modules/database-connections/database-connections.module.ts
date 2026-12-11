@@ -18,6 +18,6 @@ import { TestConcurrencyLimiter } from './test-concurrency-limiter';
     DatabaseQueryService,
   ],
   // DATA_TABLE widgets of a release run their query for runtime viewers.
-  exports: [DatabaseQueryService],
+  exports: [DatabaseConnectionsService, DatabaseQueryService],
 })
 export class DatabaseConnectionsModule {}

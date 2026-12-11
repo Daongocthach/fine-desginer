@@ -5,6 +5,7 @@ import { AgentDraft } from './agent-draft';
 import { screenName } from './agent-tool-data';
 import { widgetRoles } from './agent-tool-widgets';
 import type { AgentTool, AgentToolContext } from './agent-tool.types';
+import { ACTION_TOOLS } from './action-tools';
 import { BINDING_TOOLS } from './binding-tools';
 import { COMPOSE_TOOLS } from './compose-tools';
 import { type AgentDatabase } from './data-table';
@@ -44,6 +45,7 @@ const tools: AgentTool[] = [
   ...WIDGET_EDIT_TOOLS,
   ...THEME_TOOLS,
   ...BINDING_TOOLS,
+  ...ACTION_TOOLS,
   ...SCREEN_DATA_TOOLS,
   ...SCREEN_SWITCH_TOOLS,
   ...COMPOSE_TOOLS,
@@ -125,6 +127,11 @@ const TOOL_ALIASES: Record<string, string> = {
   switch_screen: 'open_screen',
   edit_screen: 'open_screen',
   goto_screen: 'open_screen',
+  set_actions: 'set_widget_actions',
+  widget_actions: 'set_widget_actions',
+  add_action: 'set_widget_actions',
+  add_actions: 'set_widget_actions',
+  update_screen: 'set_screen',
 };
 
 /** Tool for a name, accepting known aliases, case and singular/plural slips. */
