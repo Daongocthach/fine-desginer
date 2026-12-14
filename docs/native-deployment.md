@@ -88,13 +88,15 @@ scp deploy/native/out/versions.json \
 
 ## 4. Cài đặt & nâng cấp trên máy đích
 
+> Hướng dẫn thao tác đầy đủ cho người vận hành Windows (cập nhật nhanh, nhập dữ liệu, sao lưu, khôi phục, xử lý sự cố): trong app **Cài đặt → Hướng dẫn sử dụng → Vận hành trên Windows** (nguồn: [windows-operations.md](../designer-web/src/features/settings/content/guide/windows-operations.md)).
+
 ### Windows (1-click)
 1. Tải `FineDesign-v1.5.0-win-x64.exe` từ `http://192.168.8.67/fine-design/` hoặc bấm **Tải bản mới** trong trang **Cài đặt** của FineDesign.
 2. Bấm đúp file `.exe` → cài đặt tự động:
    - App: `C:\Program Files\FineDesign`
    - Dữ liệu (giữ nguyên khi nâng cấp): `C:\ProgramData\FineDesign` (`.env`, `pgdata/`, `uploads/`, `storage/`, `backups/`, `9router/`, `logs/`)
    - Tự đăng ký 4 Windows Services (`FineDesign-PG`, `FineDesign-AIRouter`, `FineDesign-Server`, `FineDesign-Web`), mở Firewall cổng `18080` & `9001–9050`, tạo shortcut Desktop và tự mở trình duyệt `http://localhost:18080`.
-   - Khi nâng cấp đè bản cũ: tự động `pg_dump` vào `C:\ProgramData\FineDesign\backups\pre-upgrade-*` trước khi ghi đè.
+   - Khi nâng cấp đè bản cũ (không cần tắt FineDesign): bộ cài tự `pg_dump` vào `C:\ProgramData\FineDesign\backups\pre-upgrade-*`, dừng toàn bộ service rồi mới chép file (log: `logs\pre-upgrade.log`).
 
 ### Linux (1-click)
 ```bash
