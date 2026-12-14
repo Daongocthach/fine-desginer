@@ -13,6 +13,7 @@ export const ROUTES = {
   auditLogs: '/audit-logs',
   settings: '/settings',
   helpCenter: '/settings/help',
+  guideArticle: '/settings/help/:articleId',
   feedback: '/settings/feedback',
   terms: '/settings/terms',
   privacy: '/settings/privacy',
@@ -42,6 +43,7 @@ export const paths = {
   projectDatabase: (projectId: string) => `/projects/${projectId}/database`,
   designer: (screenId: string) => `/designer/${screenId}`,
   preview: (screenId: string) => `/preview/${screenId}`,
+  guideArticle: (slug: string) => `/settings/help/${slug}`,
   runtime: (projectId: string, screenId?: string) =>
     screenId ? `/runtime/${projectId}/${screenId}` : `/runtime/${projectId}`,
 }

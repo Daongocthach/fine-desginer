@@ -1,114 +1,95 @@
-import { useId, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { SearchX, Send } from 'lucide-react'
+import { useId, useMemo } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { BookOpenText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { EmptyState } from '@/common/components/feedback'
 import { SearchField } from '@/common/components/SearchField'
-import { Button } from '@/common/components/ui/button'
-import { ROUTES } from '@/constants/routes'
-import { DESIGNER_SHORTCUTS, HELP_CONTENT } from '@/features/settings/content/help.content'
-import { HelpFaqList } from '@/features/settings/components/help/HelpFaqList'
-import { HelpGuideCard } from '@/features/settings/components/help/HelpGuideCard'
-import { KeyboardShortcutsCard } from '@/features/settings/components/help/KeyboardShortcutsCard'
-import { SupportContactCard } from '@/features/settings/components/help/SupportContactCard'
+import { paths } from '@/constants/routes'
+import { GUIDE_CHAPTERS } from '@/features/settings/content/guide/guide.manifest'
+import { GuideChapterCard } from '@/features/settings/components/guide/GuideChapterCard'
+import { GuideLanguageNotice } from '@/features/settings/components/guide/GuideLanguageNotice'
+import { GuideQuickStart } from '@/features/settings/components/guide/GuideQuickStart'
+import { GuideSearchResults } from '@/features/settings/components/guide/GuideSearchResults'
+import { SupportContactCard } from '@/features/settings/components/guide/SupportContactCard'
 import { SettingsSubpageLayout } from '@/features/settings/components/SettingsSubpageLayout'
-import { pickLocalized } from '@/features/settings/utils/localized-content'
-import { matchesSearch } from '@/features/settings/utils/search.utils'
+import { findGuideArticle, searchGuide } from '@/features/settings/utils/guide.utils'
 
-const SECTION_TITLE_CLASS = 'mb-3 text-base font-semibold text-foreground'
+/** Articles people look for most, offered under the search box. */
+const POPULAR = ['ai-agent-chat', 'mcp-connect', 'project-members', 'opc-ua', 'data-binding', 'model-3d']
 
-/** Quick guides, FAQs and designer shortcuts, searchable in the current UI language. */
+/** The user guide: search, quick start and every chapter. */
 export default function HelpCenterPage() {
-  const { t, i18n } = useTranslation()
-  const [query, setQuery] = useState('')
-  const guidesHeadingId = useId()
-  const faqHeadingId = useId()
-  const shortcutsHeadingId = useId()
+  const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  const query = params.get('q') ?? ''
+  const chaptersHeadingId = useId()
 
-  const content = pickLocalized(HELP_CONTENT, i18n.language)
   const searching = query.trim().length > 0
-  const guides = content.guides.filter((guide) => matchesSearch(query, guide.title, guide.description, ...guide.steps))
-  const faq = content.faq
-    .map((category) => ({
-      ...category,
-      items: category.items.filter((item) => matchesSearch(query, category.title, item.question, item.answer)),
-    }))
-    .filter((category) => category.items.length > 0)
-  const shortcuts = DESIGNER_SHORTCUTS.filter((shortcut) =>
-    matchesSearch(
-      query,
-      t('settings.helpCenter.shortcutsTitle'),
-      content.shortcuts[shortcut.id],
-      ...shortcut.combos.flat().map((key) => (key === 'Mod' ? 'Ctrl Cmd' : key)),
-    ),
-  )
-  const resultCount =
-    guides.length + shortcuts.length + faq.reduce((total, category) => total + category.items.length, 0)
+  const results = useMemo(() => searchGuide(query), [query])
+
+  const setQuery = (value: string) =>
+    setParams(value ? { q: value } : {}, { replace: true, preventScrollReset: true })
 
   return (
     <SettingsSubpageLayout title={t('settings.helpCenter.title')} subtitle={t('settings.helpCenter.subtitle')}>
-      <div className="w-full max-w-5xl space-y-8">
-        <div className="space-y-2">
+      <div className="mx-auto w-full max-w-6xl space-y-8">
+        <section className="relative overflow-hidden rounded-card border border-border bg-gradient-to-br from-primary/10 via-card to-card p-6 shadow-card sm:p-8">
+          <BookOpenText
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-6 -top-6 h-40 w-40 text-primary/10"
+          />
+          <h2 className="relative text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            {t('settings.helpCenter.heroTitle')}
+          </h2>
+          <p className="relative mt-1 max-w-2xl text-sm text-muted-foreground">
+            {t('settings.helpCenter.heroDescription')}
+          </p>
           <SearchField
             value={query}
             onChange={setQuery}
             placeholder={t('settings.helpCenter.searchPlaceholder')}
-            className="max-w-xl"
+            hideLabel
+            className="relative mt-5 max-w-2xl"
+            inputClassName="h-11 bg-background text-base sm:text-sm"
           />
-          <p role="status" className="min-h-4 px-1 text-xs text-muted-foreground">
-            {searching ? t('settings.helpCenter.resultCount', { count: resultCount }) : ''}
-          </p>
-        </div>
-
-        {searching && resultCount === 0 ? (
-          <EmptyState
-            icon={SearchX}
-            title={t('settings.helpCenter.noResultsTitle')}
-            description={t('settings.helpCenter.noResultsDescription')}
-            className="min-h-[260px] flex-none p-10"
-            action={
-              <Button asChild className="mt-5">
-                <Link to={ROUTES.feedback}>
-                  <Send size={16} aria-hidden="true" /> {t('settings.feedback.title')}
+          <div className="relative mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">{t('settings.helpCenter.popular')}</span>
+            {POPULAR.map((slug) => {
+              const article = findGuideArticle(slug)
+              if (!article) return null
+              return (
+                <Link
+                  key={slug}
+                  to={paths.guideArticle(slug)}
+                  className="rounded-full border border-border bg-background/80 px-3 py-1 text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {article.title}
                 </Link>
-              </Button>
-            }
-          />
+              )
+            })}
+          </div>
+          <GuideLanguageNotice className="relative mt-4" />
+        </section>
+
+        {searching ? (
+          <section aria-live="polite" className="space-y-3">
+            <p className="px-1 text-xs text-muted-foreground">
+              {t('settings.helpCenter.resultCount', { count: results.length })}
+            </p>
+            <GuideSearchResults results={results} />
+          </section>
         ) : (
           <>
-            {guides.length > 0 && (
-              <section aria-labelledby={guidesHeadingId}>
-                <h2 id={guidesHeadingId} className={SECTION_TITLE_CLASS}>
-                  {t('settings.helpCenter.guidesTitle')}
-                </h2>
-                <div className="grid gap-4 md:grid-cols-2">
-                  {guides.map((guide) => (
-                    <HelpGuideCard key={guide.id} guide={guide} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {faq.length > 0 && (
-              <section aria-labelledby={faqHeadingId}>
-                <h2 id={faqHeadingId} className={SECTION_TITLE_CLASS}>
-                  {t('settings.helpCenter.faqTitle')}
-                </h2>
-                <HelpFaqList categories={faq} expanded={searching} />
-              </section>
-            )}
-
-            {shortcuts.length > 0 && (
-              <section aria-labelledby={shortcutsHeadingId}>
-                <h2 id={shortcutsHeadingId} className="text-base font-semibold text-foreground">
-                  {t('settings.helpCenter.shortcutsTitle')}
-                </h2>
-                <p className="mb-3 mt-1 text-sm text-muted-foreground">
-                  {t('settings.helpCenter.shortcutsDescription')}
-                </p>
-                <KeyboardShortcutsCard shortcuts={shortcuts} descriptions={content.shortcuts} />
-              </section>
-            )}
+            <GuideQuickStart />
+            <section aria-labelledby={chaptersHeadingId}>
+              <h2 id={chaptersHeadingId} className="mb-3 text-base font-semibold text-foreground">
+                {t('settings.helpCenter.chaptersTitle')}
+              </h2>
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {GUIDE_CHAPTERS.map((chapter) => (
+                  <GuideChapterCard key={chapter.id} chapter={chapter} />
+                ))}
+              </div>
+            </section>
           </>
         )}
 
