@@ -4286,6 +4286,7 @@ export const vi = {
       loadError: 'Không thể tải dữ liệu thiết kế.',
       autosaveError: 'Không thể tự động lưu thiết kế.',
       autosaveRetry: '{{message}} Hệ thống sẽ tự động thử lại.',
+      autosaveRejected: '{{message}} Sửa lỗi này để lưu tiếp thiết kế.',
       designConflict: 'Màn hình đã được thay đổi ở nơi khác (tab hoặc người dùng khác).',
       designConflictHint:
         'Thiết kế này đã cũ nên không được lưu, để không ghi đè thay đổi mới hơn. Tải bản mới nhất để tiếp tục; các chỉnh sửa chưa lưu ở đây sẽ bị bỏ.',

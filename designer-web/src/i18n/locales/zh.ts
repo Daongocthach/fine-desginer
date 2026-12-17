@@ -4241,6 +4241,7 @@ export const zh: TranslationResource = {
       loadError: '无法加载设计数据。',
       autosaveError: '无法自动保存设计。',
       autosaveRetry: '{{message}} 系统将自动重试。',
+      autosaveRejected: '{{message}} 请修正此问题以继续保存设计。',
       designConflict: '此画面已在其他地方被修改（其他标签页或用户）。',
       designConflictHint:
         '此副本已过时，未被保存，以免覆盖较新的更改。请加载最新版本后继续；此处未保存的编辑将被丢弃。',

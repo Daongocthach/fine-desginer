@@ -4297,6 +4297,7 @@ export const en: TranslationResource = {
       loadError: 'Could not load the design.',
       autosaveError: 'Could not autosave the design.',
       autosaveRetry: '{{message}} Retrying automatically.',
+      autosaveRejected: '{{message}} Fix this to keep saving the design.',
       designConflict: 'This screen was changed elsewhere (another tab or user).',
       designConflictHint:
         'This copy is outdated and was not saved, so newer changes are not overwritten. Load the latest version to continue; unsaved edits here will be discarded.',

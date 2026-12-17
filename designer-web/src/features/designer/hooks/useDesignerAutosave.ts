@@ -131,7 +131,7 @@ export function useDesignerAutosave({
       // One toast per failure streak; retries continue silently. A failure of an
       // older revision is not shown: newer edits are saved right after it.
       if (!errorNotifiedRef.current && store.getState().documentRevision === revision) {
-        toastError(t('designer.page.autosaveRetry', { message }))
+        toastError(t(retryable ? 'designer.page.autosaveRetry' : 'designer.page.autosaveRejected', { message }))
         errorNotifiedRef.current = true
       }
     } finally {
