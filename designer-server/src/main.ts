@@ -11,6 +11,7 @@ import { AppModule } from './app.module';
 import { APP_OPTIONS } from './app.options';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { securityHeaders } from './common/security/security-headers';
+import { setUploadHeaders } from './common/security/upload-cors';
 import { RuntimeSiteService } from './modules/release-packages/runtime-site.service';
 import { startRuntimePortListeners } from './modules/projects/runtime-port-listener';
 import type * as http from 'node:http';
@@ -37,6 +38,7 @@ async function bootstrap() {
     prefix: '/uploads/',
     immutable: true,
     maxAge: '1y',
+    setHeaders: setUploadHeaders,
   });
   // Runtime entry on dedicated project port
   app.use(app.get(RuntimeSiteService).portMiddleware());
