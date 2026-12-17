@@ -10,4 +10,4 @@ export const TEXT_TEMPLATE_MISSING_TEXT = '--'
 export const TEXT_TEMPLATE_ALIAS_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
 export const TEXT_TEMPLATE_ALIAS_MAX_LENGTH = 60
 export const TEXT_TEMPLATE_FIXED_MAX = 10
-export const TEXT_TEMPLATE_FILTERS = ['fixed', 'bool', 'fallback'] as const
+export const TEXT_TEMPLATE_FILTERS = ['fixed', 'bool', 'duration', 'fallback'] as const

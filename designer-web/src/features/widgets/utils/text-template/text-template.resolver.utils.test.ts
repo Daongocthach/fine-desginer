@@ -55,6 +55,17 @@ describe('resolveTextTemplate', () => {
     expect(run(2)).toBe('--')
   })
 
+  it('formats seconds with duration and rejects negatives, text and arguments', () => {
+    const run = (value: unknown, source = '{{temp | duration}}') => render(source, { 'tag-temp': reading(value) })
+    expect(run(7149.6)).toBe('1h 59m')
+    expect(run(750)).toBe('12m 30s')
+    expect(run(45)).toBe('45s')
+    expect(run(0)).toBe('0s')
+    expect(run(-5)).toBe('--')
+    expect(run('7149')).toBe('--')
+    expect(run(60, '{{temp | duration:1}}')).toBe('--')
+  })
+
   it('treats 0 and false as values, not as missing', () => {
     expect(render('{{temp | fallback:"N/A"}}', { 'tag-temp': reading(0) })).toBe('0.00')
     expect(render('{{temp}}', { 'tag-temp': reading(false) })).toBe('false')

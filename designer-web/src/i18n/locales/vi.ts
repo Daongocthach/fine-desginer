@@ -2497,6 +2497,7 @@ export const vi = {
         boolOff: 'Dừng',
         value: { title: 'Giá trị tag', description: 'Hiển thị giá trị hiện tại của tag.' },
         fixed: { title: 'Số chữ số thập phân', description: 'Làm tròn số và giữ số 0 cuối (0–10 chữ số).' },
+        duration: { title: 'Thời lượng', description: 'Số giây hiển thị dạng 1h 05m, 12m 30s hoặc 45s.' },
         bool: { title: 'Chữ theo trạng thái', description: 'Chữ đầu khi đúng hoặc 1, chữ sau khi sai hoặc 0.' },
         fallback: {
           title: 'Giá trị khi mất dữ liệu',
@@ -2514,6 +2515,7 @@ export const vi = {
         unknownFilter: 'Không hỗ trợ bộ lọc {{name}}.',
         missingFilter: 'Thiếu tên bộ lọc sau dấu |.',
         fixedArg: 'fixed cần số nguyên từ 0 đến {{max}}.',
+        durationArgs: 'duration không có tham số, ví dụ v | duration.',
         boolArgs: 'bool cần hai chuỗi trong nháy kép, ví dụ bool:"Bật":"Tắt".',
         mapArgs: 'map cần các cặp chuỗi trong nháy kép, ví dụ map:"1":"Chạy":"0":"Dừng".',
         fallbackArg: 'fallback cần một chuỗi trong nháy kép.',

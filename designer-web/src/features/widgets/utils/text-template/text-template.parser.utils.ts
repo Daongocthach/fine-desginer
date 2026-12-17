@@ -132,6 +132,9 @@ function validateFilter(filter: TextTemplateFilter, last: boolean, issues: TextT
     case 'bool':
       if (filter.args.length !== 2 || !strings) issues.push({ code: 'boolArgs', ...range })
       return
+    case 'duration':
+      if (filter.args.length !== 0) issues.push({ code: 'durationArgs', ...range })
+      return
     case 'map':
       // Pairs "value":"text"; the value side is compared as text with the tag value.
       if (filter.args.length < 2 || filter.args.length % 2 !== 0 || !strings) issues.push({ code: 'mapArgs', ...range })

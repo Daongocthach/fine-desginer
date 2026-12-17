@@ -134,6 +134,17 @@ function filterPairIndex(args: TextTemplateArg[], key: string): number {
   return -1
 }
 
+/** Seconds as `1h 59m`, `12m 05s` or `45s` (`duration` filter). */
+export function formatDuration(seconds: number): string {
+  const total = Math.floor(seconds)
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`
+  if (minutes > 0) return `${minutes}m ${String(secs).padStart(2, '0')}s`
+  return `${secs}s`
+}
+
 /** Text of one valid placeholder, or undefined when the value is unavailable for its filters. */
 function applyFilters(placeholder: TextTemplatePlaceholderSegment, reading: TagValueState | undefined) {
   let available = usableReading(reading)
@@ -154,6 +165,9 @@ function applyFilters(placeholder: TextTemplatePlaceholderSegment, reading: TagV
       const pair = key === undefined ? -1 : filterPairIndex(filter.args, key)
       if (pair < 0) available = false
       else value = filter.args[pair + 1].value
+    } else if (filter.name === 'duration') {
+      if (typeof value === 'number' && Number.isFinite(value) && value >= 0) value = formatDuration(value)
+      else available = false
     } else if (filter.name === 'bool') {
       // Only real booleans and the numbers 1/0; the string "false" is not coerced.
       if (value === true || value === 1) value = filter.args[0].value

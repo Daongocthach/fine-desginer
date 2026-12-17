@@ -35,7 +35,7 @@ export function quoteTemplateString(value: string): string {
 }
 
 export function textTemplateSampleAlias(id: TextTemplateSampleId): string {
-  return id === 'bool' ? 'running' : 'temp'
+  return id === 'bool' ? 'running' : id === 'duration' ? 'runtime' : 'temp'
 }
 
 /** Syntax of a help sample; `words` are the translated state texts of the bool sample. */
@@ -47,6 +47,8 @@ export function textTemplateSampleSyntax(id: TextTemplateSampleId, words: { on: 
       return '{{temp | fixed:1}}'
     case 'bool':
       return `{{running | bool:${quoteTemplateString(words.on)}:${quoteTemplateString(words.off)}}}`
+    case 'duration':
+      return '{{runtime | duration}}'
     case 'fallback':
       return '{{temp | fallback:"--"}}'
     case 'combined':

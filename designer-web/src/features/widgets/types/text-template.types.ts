@@ -26,6 +26,7 @@ export type TextTemplateIssueCode =
   | 'missingFilter'
   | 'fixedArg'
   | 'boolArgs'
+  | 'durationArgs'
   | 'mapArgs'
   | 'fallbackArg'
   | 'fallbackNotLast'

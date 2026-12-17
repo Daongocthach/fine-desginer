@@ -2501,6 +2501,7 @@ export const en: TranslationResource = {
         boolOff: 'Stopped',
         value: { title: 'Tag value', description: 'Shows the current value of the tag.' },
         fixed: { title: 'Decimal places', description: 'Rounds numbers and keeps trailing zeros (0–10 digits).' },
+        duration: { title: 'Duration', description: 'Seconds shown as 1h 05m, 12m 30s or 45s.' },
         bool: { title: 'Text by state', description: 'First text for true or 1, second for false or 0.' },
         fallback: {
           title: 'Value when data is missing',
@@ -2518,6 +2519,7 @@ export const en: TranslationResource = {
         unknownFilter: 'Filter {{name}} is not supported.',
         missingFilter: 'Missing filter name after |.',
         fixedArg: 'fixed needs a whole number from 0 to {{max}}.',
+        durationArgs: 'duration takes no arguments, e.g. v | duration.',
         boolArgs: 'bool needs two double-quoted strings, e.g. bool:"On":"Off".',
         mapArgs: 'map needs pairs of double-quoted strings, e.g. map:"1":"Run":"0":"Stop".',
         fallbackArg: 'fallback needs one double-quoted string.',
