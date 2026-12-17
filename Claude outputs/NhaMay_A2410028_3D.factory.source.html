@@ -1,0 +1,1842 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VCAST CNC Plant SCADA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #090d13; --surface: rgba(14, 20, 28, 0.88); --surface-2: #131b25; --surface-3: #1a2430; --rail: #0c121a;
+    --border: rgba(148, 170, 196, 0.11); --border-strong: rgba(148, 170, 196, 0.24);
+    --text: #e6edf5; --muted: #8494a7; --faint: #576577;
+    --accent: #38bdf8; --accent-2: #6366f1; --accent-soft: rgba(56, 189, 248, 0.13);
+    --run: #22c55e; --idle: #f59e0b; --alarm: #ef4444; --off: #64748b;
+    --radius: 12px; --shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+    --rail-w: 72px; --header-h: 60px; --gap: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+    font: 13px/1.45 Inter, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .num, .mono { font-variant-numeric: tabular-nums; }
+  .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+  #view { position: fixed; inset: 0; }
+  .glass { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-thumb { background: rgba(148,170,196,.2); border-radius: 3px; }
+
+  /* ---------- Nav rail ---------- */
+  nav.rail { position: fixed; top: 0; left: 0; bottom: 0; width: var(--rail-w); z-index: 5; display: flex; flex-direction: column;
+    align-items: center; gap: 4px; padding: 12px 0; background: var(--rail); border-right: 1px solid var(--border); }
+  .logo { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; margin-bottom: 14px;
+    background: linear-gradient(135deg, #0ea5e9, var(--accent-2)); box-shadow: 0 6px 18px rgba(14,165,233,.35); }
+  .logo svg { width: 22px; height: 22px; }
+  .nav-btn { position: relative; width: 58px; padding: 9px 0 7px; border: 0; border-radius: 10px; background: transparent;
+    color: var(--faint); display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; }
+  .nav-btn svg { width: 20px; height: 20px; }
+  .nav-btn:hover { color: var(--text); background: rgba(255,255,255,.04); }
+  .nav-btn.on { color: var(--accent); background: var(--accent-soft); }
+  .nav-btn.on::before { content: ""; position: absolute; left: -7px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+  .nav-btn .badge { position: absolute; top: 4px; right: 8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+    background: var(--alarm); color: #fff; font-size: 10px; line-height: 16px; text-align: center; }
+  .rail .spacer { flex: 1; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700;
+    background: var(--surface-3); border: 1px solid var(--border-strong); color: var(--muted); }
+
+  /* ---------- Header ---------- */
+  header { position: fixed; top: 0; left: var(--rail-w); right: 0; height: var(--header-h); z-index: 4; display: flex; align-items: center;
+    gap: 16px; padding: 0 18px; background: linear-gradient(180deg, rgba(9,13,19,.97), rgba(9,13,19,.84));
+    border-bottom: 1px solid var(--border); backdrop-filter: blur(16px); }
+  .titles .t1 { font-size: 10.5px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; font-weight: 600; }
+  .crumbs { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .crumbs a { color: var(--text); cursor: pointer; }
+  .crumbs a.link { color: var(--muted); } .crumbs a.link:hover { color: var(--text); }
+  .crumbs .sep { color: var(--faint); font-weight: 400; }
+  .kpis { display: flex; gap: 8px; margin-left: auto; }
+  .kpi { min-width: 96px; padding: 6px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+  .kpi .l { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); white-space: nowrap; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .kpi .v { font-size: 18px; font-weight: 700; line-height: 1.25; }
+  .kpi .v small { font-size: 12px; color: var(--faint); font-weight: 500; margin-left: 2px; }
+  .hdr-r { display: flex; align-items: center; gap: 14px; padding-left: 6px; border-left: 1px solid var(--border); margin-left: 4px; }
+  .pill { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; padding: 3px 9px;
+    border-radius: 999px; color: var(--idle); background: rgba(245,158,11,.1); border: 1px solid rgba(245,158,11,.28); }
+  .pill .dot { background: var(--idle); animation: pulse 1.6s infinite; }
+  .pill.live { color: var(--run); background: rgba(34,197,94,.1); border-color: rgba(34,197,94,.3); } .pill.live .dot { background: var(--run); }
+  .clock { text-align: right; } .clock b { display: block; font-size: 15px; } .clock span { color: var(--muted); font-size: 11px; }
+
+  /* ---------- Side panel ---------- */
+  aside { position: fixed; top: calc(var(--header-h) + var(--gap)); left: calc(var(--rail-w) + var(--gap)); bottom: var(--gap);
+    width: 352px; z-index: 3; display: flex; flex-direction: column; transition: transform .25s, opacity .25s; }
+  aside.hidden { transform: translateX(-24px); opacity: 0; pointer-events: none; }
+  .panel-h { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; gap: 8px; }
+  .panel-h h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .panel-h .sub { color: var(--muted); font-size: 12px; }
+  .panel-body { flex: 1; overflow: auto; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .section-t { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; margin: 8px 6px 2px; }
+
+  .lc { padding: 11px 12px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer;
+    transition: border-color .15s, background .15s; }
+  .lc:hover { border-color: var(--border-strong); background: var(--surface-3); }
+  .lc.sel { border-color: var(--accent); background: linear-gradient(180deg, rgba(56,189,248,.1), var(--surface-2)); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .lc .top { display: flex; align-items: center; gap: 8px; }
+  .lc .name { font-size: 15px; font-weight: 700; }
+  .tag { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: var(--surface-3); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
+  .tag.abb { color: #fca5a5; border-color: rgba(239,68,68,.3); background: rgba(239,68,68,.08); }
+  .tag.fanuc { color: #fde047; border-color: rgba(234,179,8,.3); background: rgba(234,179,8,.08); }
+  .lc .oee { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .lc .oee .k { font-size: 10px; color: var(--muted); text-align: right; line-height: 1.15; text-transform: uppercase; letter-spacing: .05em; }
+  .lc .oee .k b { display: block; color: var(--text); font-size: 14px; letter-spacing: 0; }
+  .ring { --p: 0; --c: var(--accent); --hole: var(--surface-2); width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    background: conic-gradient(var(--c) calc(var(--p) * 1%), rgba(148,170,196,.15) 0); }
+  .ring::before { content: ""; width: 24px; height: 24px; border-radius: 50%; background: var(--hole); grid-area: 1/1; }
+  .lc:hover .ring, .lc.sel .ring { --hole: var(--surface-3); }
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: 10px 0 8px; }
+  .seg i { height: 4px; border-radius: 2px; }
+  .mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .mc { display: flex; align-items: center; gap: 7px; padding: 5px 8px; border-radius: 7px; background: rgba(255,255,255,.03);
+    border: 1px solid transparent; font-size: 12.5px; font-weight: 600; }
+  .mc:hover { background: rgba(255,255,255,.07); border-color: var(--border-strong); }
+  .mc.sel { border-color: var(--accent); background: var(--accent-soft); }
+  .mc .op { margin-left: auto; font-size: 10.5px; color: var(--muted); font-weight: 500; }
+  .lc .foot { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11.5px; color: var(--muted); }
+  .lc .foot b { color: var(--text); font-weight: 600; } .lc .foot .bad { color: #fca5a5; }
+
+  /* Tooling / OEE / alarm history rows */
+  .row-card { display: grid; gap: 4px 10px; padding: 9px 11px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; }
+  .row-card:hover { border-color: var(--border-strong); background: var(--surface-3); }
+  .tr { grid-template-columns: 1fr auto; }
+  .tr .a { font-weight: 700; } .tr .a small { color: var(--muted); font-weight: 500; margin-left: 5px; }
+  .tr .b { color: var(--muted); font-size: 12px; grid-column: 1 / -1; }
+  .tr .c { font-size: 12px; font-weight: 600; }
+  .bar { height: 6px; border-radius: 3px; background: rgba(148,170,196,.15); overflow: hidden; grid-column: 1 / -1; }
+  .bar i { display: block; height: 100%; border-radius: 3px; }
+  .oee-big { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+  .oee-big .ring { width: 64px; height: 64px; } .oee-big .ring::before { width: 50px; height: 50px; }
+  .oee-big .ring span, .metric.oee .ring span { grid-area: 1/1; font-weight: 700; font-size: 14px; }
+  .apq { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
+  .apq div { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .apq b { display: block; color: var(--text); font-size: 15px; letter-spacing: 0; }
+  .orow { grid-template-columns: 64px 1fr 48px; align-items: center; }
+  .orow .n { font-weight: 700; } .orow .v { text-align: right; font-weight: 700; }
+  .orow .bar { grid-column: auto; height: 8px; }
+  .hrow { grid-template-columns: 1fr auto; }
+  .hrow .a { font-weight: 700; } .hrow .a small { color: var(--muted); font-weight: 500; margin-left: 5px; }
+  .hrow .t { color: var(--muted); font-size: 11.5px; text-align: right; }
+  .hrow .b { grid-column: 1 / -1; font-size: 12px; color: #fecaca; }
+  .hrow.cleared .b { color: var(--muted); }
+  .st-chip { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 5px; }
+
+  /* ---------- Right column ---------- */
+  .right { position: fixed; top: calc(var(--header-h) + var(--gap)); right: var(--gap); bottom: var(--gap); width: 344px; z-index: 3;
+    display: flex; flex-direction: column; gap: var(--gap); pointer-events: none; }
+  .right > * { pointer-events: auto; }
+  #alarmBox { max-height: 40%; display: flex; flex-direction: column; min-height: 0; }
+  #alarmBox.hidden { display: none; }
+  .count { min-width: 22px; text-align: center; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(239,68,68,.16); color: #fca5a5; }
+  .alarm-list { overflow: auto; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .al { display: grid; grid-template-columns: 3px 1fr auto; gap: 10px; padding: 9px 10px; border-radius: 9px; cursor: pointer;
+    background: rgba(239,68,68,.07); border: 1px solid rgba(239,68,68,.18); }
+  .al:hover { background: rgba(239,68,68,.13); }
+  .al .sb { border-radius: 2px; background: var(--alarm); }
+  .al .m1 { font-weight: 700; } .al .m1 small { color: var(--muted); font-weight: 500; margin-left: 5px; }
+  .al .m2 { color: #fecaca; font-size: 12px; }
+  .al .ago { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .empty { color: var(--muted); padding: 2px 16px 14px; font-size: 12.5px; }
+  .ok-state { display: flex; align-items: center; gap: 8px; color: #86efac; padding: 2px 16px 14px; font-size: 12.5px; }
+
+  #detail { margin-top: auto; padding: 16px; }
+  #detail .hint { color: var(--muted); display: flex; gap: 12px; align-items: center; }
+  #detail .hint svg { width: 28px; height: 28px; flex: none; color: var(--faint); }
+  .md-h { display: flex; align-items: flex-start; gap: 10px; }
+  .md-h .k { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+  .md-h .nm { font-size: 24px; font-weight: 700; line-height: 1.15; }
+  .md-h .tags { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
+  .md-h .x { margin-left: auto; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); display: grid; place-items: center; }
+  .md-h .x:hover { color: var(--text); border-color: var(--border-strong); }
+  .status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 10px; padding: 10px 12px; border-radius: 10px;
+    background: color-mix(in srgb, var(--sc) 12%, transparent); border: 1px solid color-mix(in srgb, var(--sc) 35%, transparent); }
+  .status .dot { width: 10px; height: 10px; background: var(--sc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--sc) 22%, transparent); }
+  .status .s1 { font-weight: 700; color: var(--sc); font-size: 14px; text-transform: uppercase; letter-spacing: .04em; }
+  .status .s2 { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .status .why { flex-basis: 100%; color: #fecaca; font-size: 12px; padding-left: 20px; }
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .metric { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+  .metric .l { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .metric .v { font-size: 22px; font-weight: 700; line-height: 1.3; }
+  .metric .v small { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .metric.oee { display: flex; align-items: center; gap: 10px; }
+  .metric.oee .ring { width: 46px; height: 46px; } .metric.oee .ring::before { width: 36px; height: 36px; }
+  .tool { margin-top: 8px; padding: 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+  .tool .l { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; display: flex; justify-content: space-between; }
+  .tool .tn { font-size: 14px; font-weight: 600; margin: 4px 0 10px; } .tool .tn b { color: var(--accent); margin-right: 7px; }
+  .life { height: 8px; border-radius: 4px; background: rgba(148,170,196,.15); overflow: hidden; } .life i { display: block; height: 100%; border-radius: 4px; }
+  .tool .lf { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11.5px; color: var(--muted); } .tool .lf b { color: var(--text); }
+
+  /* ---------- Dock ---------- */
+  .dock { position: fixed; bottom: 16px; left: calc(50% + var(--rail-w) / 2); transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 4px; padding: 5px; }
+  .dock button { display: flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); font-weight: 500; white-space: nowrap; }
+  .dock button:hover { background: rgba(255,255,255,.06); color: var(--text); }
+  .dock button.on { background: var(--accent-soft); color: var(--accent); }
+  .dock svg { width: 16px; height: 16px; }
+  .dock .div { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+  .legend { display: flex; gap: 12px; padding: 0 10px; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+
+  /* ---------- 3D labels ---------- */
+  .ml { display: flex; align-items: stretch; border-radius: 8px; overflow: hidden; pointer-events: none; white-space: nowrap; font-size: 13.5px;
+    background: rgba(9,13,19,.9); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 6px 16px rgba(0,0,0,.45); transition: opacity .25s; }
+  .ml .sb { width: 5px; background: var(--sc); }
+  .ml .bd { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 8px; }
+  .ml .nm { font-weight: 700; color: #fff; }
+  .ml .op { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: rgba(255,255,255,.1); color: #cbd5e1; }
+  .ml.alarm { border-color: var(--alarm); animation: alarmGlow 1s infinite; }
+  .ml.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 6px 16px rgba(0,0,0,.45); }
+  .ml.dim, .ll.dim, .sl.dim { opacity: .18; }
+  .ml.far { display: none !important; }
+  .ll { pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 10px; white-space: nowrap;
+    background: linear-gradient(135deg, rgba(14,165,233,.92), rgba(99,102,241,.92)); color: #fff; font-weight: 700; font-size: 15px;
+    letter-spacing: .06em; box-shadow: 0 8px 20px rgba(14,165,233,.3); transition: opacity .25s; }
+  .ll small { font-size: 11px; font-weight: 600; opacity: .85; letter-spacing: 0; }
+  .sl { pointer-events: none; padding: 3px 9px; border-radius: 7px; background: rgba(9,13,19,.86); border: 1px solid rgba(255,255,255,.12);
+    font-size: 12px; color: #cbd5e1; white-space: nowrap; transition: opacity .25s; }
+  @keyframes alarmGlow { 50% { background: rgba(127,29,29,.94); } }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 9; color: var(--muted); }
+  @media (max-width: 1600px) { .kpi:nth-child(n+6) { display: none; } }
+  @media (max-width: 1350px) { .kpis { display: none; } aside { width: 310px; } .right { width: 310px; } .legend { display: none; } }
+  @media (max-width: 900px) { aside, #alarmBox { display: none; } .right { left: calc(var(--rail-w) + var(--gap)); width: auto; } .dock { display: none; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="view"></div>
+<nav class="rail">
+  <div class="logo" title="VCAST Digital Twin"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg></div>
+  <button class="nav-btn" data-tab="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>Overview</button>
+  <button class="nav-btn on" data-tab="lines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><rect x="3" y="15" width="18" height="5" rx="1.5"/><path d="M7 9v6M17 9v6"/></svg>Lines</button>
+  <button class="nav-btn" data-tab="alarms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Alarms<span class="badge num" id="navAlarm" hidden></span></button>
+  <button class="nav-btn" data-tab="tooling"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Tooling</button>
+  <button class="nav-btn" data-tab="oee"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/></svg>OEE</button>
+  <span class="spacer"></span>
+  <div class="avatar" title="Operator">OP</div>
+</nav>
+<header>
+  <div class="titles">
+    <div class="t1">VCAST · CNC Plant SCADA</div>
+    <div class="crumbs" id="crumbs"></div>
+  </div>
+  <div class="kpis" id="kpi"></div>
+  <div class="hdr-r">
+    <span class="pill" id="pill"><span class="dot"></span><span id="pillT">SIMULATION</span></span>
+    <div class="clock"><b class="num" id="clock"></b><span id="shift"></span></div>
+  </div>
+</header>
+<aside class="glass" id="side">
+  <div class="panel-h"><h2 id="sideTitle"></h2><span class="sub" id="sideSub"></span></div>
+  <div class="panel-body" id="sideBody"></div>
+</aside>
+<div class="right">
+  <section id="alarmBox" class="glass">
+    <div class="panel-h"><h2>Active alarms</h2><span class="count num" id="alarmCount">0</span></div>
+    <div class="alarm-list" id="alarms"></div>
+  </section>
+  <section id="detail" class="glass"></section>
+</div>
+<div class="dock glass">
+  <button data-cam="iso" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>Perspective</button>
+  <button data-cam="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>Top view</button>
+  <span class="div"></span>
+  <button id="btnColor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>Status colors</button>
+  <button id="btnLabels" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12 12 20 3 11V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Labels</button>
+  <span class="div"></span>
+  <div class="legend" id="legend"></div>
+</div>
+<div id="loading">Loading plant model…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const JSONS = {"models/robots.json":{"IRB2600":{"links":["IRB2600-TYPEC_20kg-165_BASE_CAD_rev00.step","IRB2600-TYPEC_20kg-165_LINK1_CAD_rev00","IRB2600-TYPEC_20kg-165_LINK2_CAD_rev00","IRB2600-TYPEC_20kg-165_LINK3_CAD_rev00","IRB2600-TYPEC_20kg-165_LINK4_CAD_rev00","IRB2600-TYPEC_20kg-165_LINK5_CAD_rev00","IRB2600-TYPEC_20kg-165_LINK6_CAD_rev00"],"tool":"A2410028-CT1-TG","extras":{},"joints":[{"point":[-3.662,0.82,0.0],"dir":[0.0,0.0,1.0]},{"point":[-3.696007,-0.364271,1.474558],"dir":[-0.098083,0.995178,0.0]},{"point":[-3.575993,-0.352443,2.164092],"dir":[0.098083,-0.995178,-0.0]},{"point":[-0.944654,1.086912,3.040009],"dir":[-0.959759,-0.094592,-0.264416]},{"point":[-4.35771,-0.482392,2.045158],"dir":[0.102492,-0.994602,-0.016212]},{"point":[-1.293555,1.047716,3.238904],"dir":[0.934607,0.090704,0.343923]}]},"IRB1200":{"links":["base_stan_1","swing_1","lower arm_700_1","housing_700_1","tubular_(700)_1","tilt_(700)_Foundry option_1","S10E-10AM_1"],"tool":null,"extras":{"disk_(700)_1":3},"joints":[{"point":[-5.94372,0.849839,0.030658],"dir":[0.005045,-0.000792,0.999987]},{"point":[-5.599307,-1.01541,1.422],"dir":[-0.178435,0.983952,0.0]},{"point":[-5.39885,-0.979058,1.706598],"dir":[-0.178435,0.983952,-0.0]},{"point":[-0.212021,1.887537,1.085259],"dir":[0.977159,0.177204,-0.1173]},{"point":[-5.054186,-0.769979,1.901324],"dir":[0.190165,-0.97552,0.110449]},{"point":[-4.461886,0.779719,-1.382166],"dir":[-0.287141,0.052316,0.956458]}]}},"models/robots_fanuc.json":{"R1000iA":{"links":["T201","T301","T302","T401","T501","T502","T600"],"tool":null,"extras":{"CNC028_R1000iA80F_PortCoverPlate_01":0,"CNC028_R1000iA80F_MountingPlate_01":3,"CNC028_R1000iA80F_MountingPlate_02":3,"CNC028_R1000iA80F_MountingPlate_03":3,"CNC028_R1000iA80F_MountingPlate_Laser":3,"200M3F":3,"4V230C08B":3,"EBox":3},"joints":[{"point":[-0.0,2.719992,0.0],"dir":[-0.0,-0.0,1.0]},{"point":[-1.58627,1.58627,0.565],"dir":[-0.707107,-0.707107,-0.0]},{"point":[-1.491185,1.491185,1.424545],"dir":[0.707107,0.707107,0.0]},{"point":[0.102199,2.617793,2.015862],"dir":[-0.530203,0.530203,-0.661641]},{"point":[-2.064531,2.304197,1.001432],"dir":[0.734128,0.677493,-0.045384]},{"point":[0.817484,1.644922,-0.936814],"dir":[-0.519005,0.602975,0.605851]}]}},"models/line.json":{"robotBases":[[-0.7071067809692876,-0.7071067814038082,2.365475012988875e-16,0,0.7071067814038079,-0.7071067809692876,-5.5121448487043356e-17,0,-3.7597666606186486e-17,1.491582448572468e-18,1.0000000000000004,0,-2.262067326709585e-16,-1.1262190566175063e-16,0.075,1],[-0.7071067814038008,0.7071067809692944,-8.595889125368001e-17,0,-0.7071067809692946,-0.7071067814038009,-7.089526750037563e-16,0,-7.232290165313163e-16,-1.5607088014170474e-16,1.0000000000000002,0,-8.357180517736338e-10,2.7199918143882997,0.07500000000000974,1]]}};
+
+// =====================================================================
+// 1. LAYOUT
+//  - 8 chuyền theo "Sơ đồ máy chuyền A2410028": cột/hàng, mã máy, phía Line In.
+//  - Thiết bị mỗi chuyền lấy đúng từ CAD "VCAST_CNC 028_LAYOUT" (models/line.glb):
+//    bàn loading -> robot 1 (OP2 NWS, OP3 TMV-850) -> bàn transfer -> robot 2 (OP4, OP5) -> bàn unloading.
+//    Chuyền được xoay/lật để bàn loading nằm phía Line In và máy trái/phải khớp sơ đồ.
+// =====================================================================
+const COL_X = { A: 0, B: 9.5 };               // tâm 2 cột chuyền (m)
+const ROW_Z = [-15.75, -5.25, 5.25, 15.75];   // tâm 4 hàng chuyền (m)
+
+// [tên, cột, hàng, hàng trên [máy trái, OP, máy phải, OP], hàng dưới [...], cạnh trên 'in'/'out', robot]
+// OP ghi đúng theo sơ đồ: mỗi line gồm OP2..OP5.
+const CELLS = [
+  ['C5', 'A', 0, ['CNC56', 'OP2', 'MC29', 'OP3'],  ['MC43', 'OP5', 'CNC55', 'OP4'], 'in',  'ABB'],
+  ['C1', 'B', 0, ['MC53', 'OP3', 'CNC42', 'OP2'],  ['CNC41', 'OP4', 'MC48', 'OP5'], 'in',  'ABB'],
+  ['C6', 'A', 1, ['CNC59', 'OP4', 'MC30', 'OP5'],  ['MC42', 'OP3', 'CNC60', 'OP2'], 'out', 'FANUC'],
+  ['C2', 'B', 1, ['MC52', 'OP5', 'CNC39', 'OP4'],  ['CNC40', 'OP2', 'MC56', 'OP3'], 'out', 'ABB'],
+  ['C7', 'A', 2, ['CNC48', 'OP2', 'MC58', 'OP3'],  ['MC28', 'OP5', 'CNC47', 'OP4'], 'in',  'FANUC'],
+  ['C3', 'B', 2, ['MC59', 'OP3', 'CNC44', 'OP2'],  ['CNC46', 'OP4', 'MC57', 'OP5'], 'in',  'ABB'],
+  ['C8', 'A', 3, ['CNC50', 'OP4', 'MC55', 'OP5'],  ['MC46', 'OP3', 'CNC49', 'OP2'], 'out', 'FANUC'],
+  ['C4', 'B', 3, ['MC51', 'OP5', 'CNC43', 'OP4'],  ['CNC45', 'OP2', 'MC54', 'OP3'], 'out', 'ABB'],
+];
+// Máy đứng riêng khu OP1: [tên, OP, tâm x, tâm y (pixel bản vẽ), hướng mặt máy (độ)]
+const STANDALONE = [
+  ['MC110', 'OP1', 48, 39, 0], ['MC109', 'OP1', 152, 39, 0], ['MC31', 'OP1', 274, 39, 0],
+  ['MC112', 'OP1', 48, 120, 180], ['MC111', 'OP1', 152, 120, 180],
+];
+// Khu OP1 giữ bố trí theo pixel bản vẽ; pixel (402, 0) = góc trên-trái cột chuyền A
+const PX = 0.042;   // mét / pixel bản vẽ
+const toWorld = (px, py) => new THREE.Vector3((px - 402) * PX + COL_X.A - 4.2, 0, py * PX + ROW_Z[0] - 4.6);
+
+// =====================================================================
+// 2. SCENE
+// =====================================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping;   // giữ độ bão hoà màu (ACES làm xanh lá bị nhạt)
+renderer.toneMappingExposure = 1.0;
+document.getElementById('view').appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(innerWidth, innerHeight);
+Object.assign(labelRenderer.domElement.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: 1 });
+document.body.appendChild(labelRenderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0e1318);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xf4f7fb, 0x5a6660, 1.1));   // ánh sáng trần nhà xưởng
+const sun = new THREE.DirectionalLight(0xfff4e2, 1.6);
+sun.position.set(-20, 35, 25);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 110 });
+scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 400);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.48;
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); labelRenderer.setSize(innerWidth, innerHeight);
+});
+
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.2, ...o });
+const MAT = {
+  floor: std(0x2a3036, { roughness: 0.9, metalness: 0 }),
+  cellFloor: std(0x323a42, { roughness: 0.85, metalness: 0 }),
+  dark: std(0x2b3038), steel: std(0x9aa3ad, { metalness: 0.6, roughness: 0.4 }),
+  body: std(0xdfe3e8), cnc: std(0x3b82c4), mc: std(0x3fae6a),
+  glass: std(0x1b2a38, { metalness: 0.5, roughness: 0.1, transparent: true, opacity: 0.75 }),
+  robot: std(0xf3a32b), robotDark: std(0x3a3f47),
+  belt: std(0x1d2126, { roughness: 0.95 }), part: std(0xc8ccd2, { metalness: 0.8, roughness: 0.3 }),
+  fence: new THREE.MeshStandardMaterial({ color: 0x9fc3e6, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }),
+  post: std(0xf2c230), yellowLine: new THREE.MeshBasicMaterial({ color: 0xd8b52a }),
+  table: std(0x8c939b), granite: std(0x3a3d42, { roughness: 0.4 }),
+  // Vật liệu máy CNC kiểu trong ảnh mẫu
+  shell: std(0xeef0f2, { roughness: 0.45, metalness: 0.05 }),
+  doorCNC: std(0x22409a, { roughness: 0.35, metalness: 0.15 }),
+  doorMC: std(0x1f7a48, { roughness: 0.35, metalness: 0.15 }),
+  win: std(0xc2ccd6, { roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.88 }),
+  pendant: std(0x4a5058, { roughness: 0.5 }),
+  screen: new THREE.MeshBasicMaterial({ color: 0x3b7bd1 }),
+  keys: std(0xd5d9de, { roughness: 0.5 }),
+  estop: std(0xd32424, { roughness: 0.4 }),
+  btnG: std(0x2fb35a), btnY: std(0xe0b020),
+  magazine: std(0x25292f, { roughness: 0.5, metalness: 0.3 }),
+};
+const box = (w, h, d, mat, x = 0, y = 0, z = 0) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; return m;
+};
+const cyl = (r, h, mat, x = 0, y = 0, z = 0, seg = 24) => {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat);
+  m.position.set(x, y, z); m.castShadow = true; return m;
+};
+// Chữ sơn trên sàn: đậm, có viền tối để nổi trên nền epoxy; không chịu tone mapping để giữ màu sáng
+function floorText(text, size, color = '#ffffff', w = 4) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+  const g = c.getContext('2d');
+  g.font = `800 ${size * 2}px Inter, "Segoe UI", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineWidth = size * 0.28; g.strokeStyle = 'rgba(6,30,16,.85)';
+  g.strokeText(text, 512, 128);
+  g.fillStyle = color; g.fillText(text, 512, 128);
+  const tex = new THREE.CanvasTexture(c); tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.02; return m;
+}
+
+// ---- Nhà xưởng: sàn epoxy, tường panel, cột thép, giàn mái, đèn high-bay ----
+const FLOOR = { x0: -24, x1: 17, z0: -24, z1: 24 };
+const HALL_H = 9;   // chiều cao tường (m)
+scene.background = new THREE.Color(0x9ba7b0);
+scene.fog = new THREE.Fog(0x9ba7b0, 70, 160);
+
+function canvasTex(w, h, draw, repeat) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) t.repeat.set(...repeat);
+  return t;
+}
+// Sàn epoxy xanh lá đậm (như nhà xưởng thực tế), có khe co giãn mỗi 6 m và vệt bóng nhẹ
+const floorTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#0a6d30'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.03})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  g.strokeStyle = 'rgba(12,30,20,.5)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h);
+}, [(FLOOR.x1 - FLOOR.x0) / 6, (FLOOR.z1 - FLOOR.z0) / 6]);
+MAT.floor = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.22, metalness: 0.05, envMapIntensity: 0.35 });   // epoxy bóng, ít loá
+MAT.cellFloor = new THREE.MeshStandardMaterial({ color: 0x085f29, roughness: 0.24, metalness: 0.05, envMapIntensity: 0.35 });   // khu vực line đậm hơn
+MAT.yellowLine.color.set(0xf5c518);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR.x1 - FLOOR.x0, FLOOR.z1 - FLOOR.z0), MAT.floor);
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+floor.position.set((FLOOR.x0 + FLOOR.x1) / 2, 0, (FLOOR.z0 + FLOOR.z1) / 2);
+scene.add(floor);
+
+function floorLine(x1, z1, x2, z2, mat = MAT.yellowLine, w = 0.12) {   // vạch sơn sàn
+  const a = new THREE.Vector3(x1, 0, z1), b = new THREE.Vector3(x2, 0, z2);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(a.distanceTo(b), w), mat);
+  m.rotation.x = -Math.PI / 2; m.rotation.z = -Math.atan2(b.z - a.z, b.x - a.x);
+  m.position.copy(a.add(b).multiplyScalar(0.5)).setY(0.012); scene.add(m);
+}
+MAT.focus = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9, depthWrite: false });   // viền line đang chọn
+
+// Tường panel tôn: gân dọc, dải chân tường xanh đậm, dải cửa sổ trên cao. Tường phía camera sẽ tự ẩn.
+const wallTex = canvasTex(256, 512, (g, w, h) => {
+  g.fillStyle = '#eceff1'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 32) { g.fillStyle = 'rgba(0,0,0,.06)'; g.fillRect(x, 0, 5, h); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + 5, 0, 2, h); }
+  g.fillStyle = '#9dbccf'; g.fillRect(0, h * 0.14, w, h * 0.1);                 // cửa sổ
+  g.fillStyle = 'rgba(255,255,255,.35)'; for (let x = 0; x < w; x += 64) g.fillRect(x, h * 0.14, 3, h * 0.1);
+  g.fillStyle = '#353d44'; g.fillRect(0, h * 0.86, w, h * 0.14);                // chân tường xám than
+  g.fillStyle = '#f5c518'; g.fillRect(0, h * 0.855, w, h * 0.008);              // chỉ vàng
+});
+const walls = [];
+function addWall(x1, z1, x2, z2, inward) {
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  const tex = wallTex.clone(); tex.needsUpdate = true; tex.repeat.set(len / 4, 1);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(len, HALL_H), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, side: THREE.DoubleSide }));
+  m.position.set((x1 + x2) / 2, HALL_H / 2, (z1 + z2) / 2);
+  m.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+  m.userData.dynamic = true; m.receiveShadow = true;
+  scene.add(m);
+  walls.push({ m, p: new THREE.Vector3((x1 + x2) / 2, 0, (z1 + z2) / 2), n: new THREE.Vector3(...inward) });
+}
+addWall(FLOOR.x0, FLOOR.z0, FLOOR.x1, FLOOR.z0, [0, 0, 1]);
+addWall(FLOOR.x1, FLOOR.z0, FLOOR.x1, FLOOR.z1, [-1, 0, 0]);
+addWall(FLOOR.x1, FLOOR.z1, FLOOR.x0, FLOOR.z1, [0, 0, -1]);
+addWall(FLOOR.x0, FLOOR.z1, FLOOR.x0, FLOOR.z0, [1, 0, 0]);
+function updateWalls() {   // ẩn tường nằm giữa camera và xưởng
+  for (const w of walls) w.m.visible = camera.position.clone().sub(w.p).dot(w.n) > 0;
+}
+
+
+// =====================================================================
+// 3. MODEL 3D CÁC THIẾT BỊ (dựng bằng khối, mặt máy hướng +z cục bộ)
+// =====================================================================
+const machines = new Map();   // id -> { id, type, op, cell, group, body, lights, ... }
+const pickables = [];
+
+// Kích thước máy (m). Mặt máy hướng +z cục bộ, tủ điều khiển ở mép phải.
+const MW = 1.9, MD = 2.1, MH = 2.15;   // MH: đỉnh thân máy (chưa tính cụm trên nóc)
+
+// Dựng mẫu máy một lần cho mỗi loại, rồi gộp hình học theo vật liệu
+// -> mỗi máy chỉ ~10 lệnh vẽ dù có nhiều chi tiết.
+const templates = {};
+function machineTemplate(type) {
+  if (templates[type]) return templates[type];
+  const isCNC = type === 'CNC';
+  const t = new THREE.Group();
+  const add = (geo, key, x, y, z, parent = t) => {
+    const m = new THREE.Mesh(geo, null); m.userData.key = key; m.position.set(x, y, z); parent.add(m); return m;
+  };
+  const rbox = (w, h, d, r = 0.035) => new RoundedBoxGeometry(w, h, d, 2, r);
+  const rrect = (w, h, r) => {
+    const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+    s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+    s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+    s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+    return new THREE.ShapeGeometry(s, 6);
+  };
+  const F = MD / 2;   // mặt trước
+
+  // --- Đế: khối xanh đậm lùi vào, hai bên trắng ---
+  add(rbox(MW * 0.74, 0.52, 0.4, 0.02), 'door', -0.08, 0.26, F - 0.12);
+  add(rbox(MW, 0.52, MD - 0.35, 0.03), 'shell', 0, 0.26, -0.17);
+  add(new THREE.BoxGeometry(MW * 0.74, 0.05, 0.42), 'magazine', -0.08, 0.025, F - 0.12);   // chân đế tối
+  // --- Gờ máng phoi trắng nhô ra + tấm inox trên gờ ---
+  add(rbox(MW + 0.02, 0.16, 0.42, 0.03), 'shell', 0, 0.6, F + 0.02);
+  add(new THREE.BoxGeometry(MW * 0.86, 0.015, 0.3), 'steel', -0.04, 0.685, F + 0.04);
+  // --- Thân chính ---
+  add(rbox(MW, MH - 0.52, MD - 0.2, 0.045), 'shell', 0, 0.52 + (MH - 0.52) / 2, -0.1);
+  // --- Mảng cửa xanh + 2 ô kính bo góc ---
+  const DX = -0.1, DY = 1.3;
+  add(rbox(1.22, 1.15, 0.07, 0.03), 'door', DX, DY, F - 0.16);
+  add(rbox(1.22, 0.16, 0.09, 0.02), 'door', DX, DY + 0.66, F - 0.17);                  // nẹp trên cửa
+  for (const sx of [-0.29, 0.29]) {
+    add(rrect(0.42, 0.68, 0.07), 'win', DX + sx, DY - 0.04, F - 0.12);
+    add(new THREE.BoxGeometry(0.03, 0.36, 0.035), 'steel', DX + sx * 0.12, DY - 0.04, F - 0.1); // tay nắm
+  }
+  add(new THREE.BoxGeometry(0.34, 0.07, 0.01), 'magazine', DX + 0.22, DY + 0.66, F - 0.12);   // bảng tên
+  add(new THREE.BoxGeometry(0.12, 0.07, 0.012), 'btnY', DX - 0.05, DY + 0.66, F - 0.118);     // logo
+  // --- Cụm trên nóc: hộp trục chính + nắp phải ---
+  add(rbox(0.95, 0.4, 0.95, 0.04), 'shell', -0.12, MH + 0.18, -0.4);
+  add(rbox(0.55, 0.22, 0.75, 0.03), 'shell', 0.55, MH + 0.1, -0.45);
+  if (isCNC) {
+    // Máy tiện: băng tải phoi bên hông trái
+    add(rbox(0.42, 0.62, MD * 0.85, 0.03), 'pendant', -MW / 2 - 0.22, 0.31, -0.1);
+    add(new THREE.BoxGeometry(0.3, 0.35, 0.3), 'pendant', -MW / 2 - 0.22, 0.8, F - 0.4);
+  } else {
+    // Máy phay: ổ dao dạng đĩa sau nóc bên trái
+    const mag = add(new THREE.CylinderGeometry(0.34, 0.34, 0.18, 32), 'magazine', -0.55, MH + 0.42, -0.62);
+    mag.rotation.x = Math.PI / 2;
+    const cap = add(new THREE.CylinderGeometry(0.2, 0.2, 0.2, 24), 'shell', -0.55, MH + 0.42, -0.6);
+    cap.rotation.x = Math.PI / 2;
+  }
+
+  // --- Tủ điều khiển (pendant) xoay chéo ở mép phải ---
+  const pd = new THREE.Group();
+  pd.position.set(MW / 2 - 0.06, 1.25, F - 0.02);
+  pd.rotation.y = -0.28;
+  t.add(pd);
+  add(rbox(0.48, 1.0, 0.13, 0.025), 'pendant', 0, 0, 0, pd);
+  add(new THREE.PlaneGeometry(0.36, 0.26), 'screen', 0, 0.28, 0.071, pd);
+  add(new THREE.BoxGeometry(0.4, 0.34, 0.012), 'magazine', 0, 0.28, 0.062, pd);        // viền màn hình
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) {                            // bàn phím
+    add(new THREE.BoxGeometry(0.045, 0.035, 0.015), 'keys', -0.15 + c * 0.06, 0.02 - r * 0.05, 0.07, pd);
+  }
+  for (let c = 0; c < 4; c++) add(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 12).rotateX(Math.PI / 2),
+    c % 2 ? 'btnY' : 'btnG', -0.12 + c * 0.06, -0.26, 0.07, pd);                         // nút vận hành
+  add(new THREE.CylinderGeometry(0.04, 0.045, 0.04, 20).rotateX(Math.PI / 2), 'estop', 0.15, -0.38, 0.075, pd);
+  add(new THREE.BoxGeometry(0.06, 0.25, 0.06), 'pendant', -0.12, -0.6, -0.05, pd);     // tay đỡ
+
+  // --- Cột đèn tháp ---
+  add(new THREE.CylinderGeometry(0.018, 0.018, 0.6, 8), 'steel', MW / 2 - 0.22, MH + 0.3, -MD / 2 + 0.3);
+
+  // Gộp theo vật liệu
+  t.updateMatrixWorld(true);
+  const groups = {};
+  t.traverse((m) => {
+    if (!m.isMesh) return;
+    const g = m.geometry.clone();
+    g.applyMatrix4(m.matrixWorld);
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+    (groups[m.userData.key] ??= []).push(g);
+  });
+  templates[type] = Object.fromEntries(Object.entries(groups).map(([k, gs]) => [k, mergeGeometries(gs, false)]));
+  return templates[type];
+}
+
+// Mỗi máy chỉ là một Group rỗng (vị trí + nhãn). Phần hình được vẽ bằng InstancedMesh:
+// một lệnh vẽ cho mỗi (loại máy, vật liệu) dù có bao nhiêu máy. Màu thân và đèn tháp đặt
+// riêng từng máy qua instanceColor.
+const LIGHT_KEYS = ['lRun', 'lIdle', 'lAlarm'];
+const LIGHT_ON = { lRun: 0x45e08a, lIdle: 0xffc83d, lAlarm: 0xff3030 };
+const LIGHT_OFF = { lRun: 0x1d4a30, lIdle: 0x4f4018, lAlarm: 0x4a1a1e };
+const machineMeshes = {};   // type -> { key: InstancedMesh }
+
+function buildMachine(id, type, op, cell, pos, rotY) {
+  const g = new THREE.Group();
+  g.position.copy(pos); g.rotation.y = rotY;
+  scene.add(g);
+  const el = document.createElement('div');
+  el.className = 'ml';
+  const lbl = new CSS2DObject(el);
+  lbl.position.set(0, MH + 1.35, 0); g.add(lbl);
+  machines.set(id, { id, type, op, cell, group: g, label: el, shellColor: new THREE.Color(0xeef0f2) });
+}
+
+function finalizeMachines() {
+  for (const type of ['CNC', 'MC']) {
+    const list = [...machines.values()].filter((m) => m.type === type && m.kind !== 'line');
+    if (!list.length) continue;
+    const tpl = { ...machineTemplate(type) };
+    // Đèn tháp: xanh (dưới) - vàng - đỏ (trên), cùng vị trí với cột đèn trong mẫu
+    const tx = MW / 2 - 0.22, tz = -MD / 2 + 0.3;
+    LIGHT_KEYS.forEach((k, i) => (tpl[k] = new THREE.CylinderGeometry(0.06, 0.06, 0.11, 16).translate(tx, MH + 0.66 + i * 0.115, tz)));
+    machineMeshes[type] = {};
+    for (const [key, geo] of Object.entries(tpl)) {
+      const mat = key === 'shell' ? MAT.shell.clone()
+        : key === 'door' ? (type === 'CNC' ? MAT.doorCNC : MAT.doorMC)
+        : LIGHT_KEYS.includes(key) ? new THREE.MeshBasicMaterial()
+        : MAT[key];
+      if (key === 'shell') mat.color.set(0xffffff);   // màu thật lấy từ instanceColor
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      im.castShadow = !['win', 'screen', ...LIGHT_KEYS].includes(key);
+      im.receiveShadow = true;
+      list.forEach((m, i) => {
+        m.group.updateMatrixWorld();
+        im.setMatrixAt(i, m.group.matrixWorld);
+        m.index = i;
+      });
+      if (key === 'shell' || LIGHT_KEYS.includes(key)) list.forEach((m, i) => im.setColorAt(i, new THREE.Color(0xffffff)));
+      im.userData.ids = list.map((m) => m.id);
+      im.computeBoundingSphere();
+      scene.add(im);
+      pickables.push(im);
+      machineMeshes[type][key] = im;
+    }
+  }
+}
+
+// Hộp bao của mẫu máy (để vẽ khung chọn)
+const templateBox = new THREE.Box3(new THREE.Vector3(-MW / 2 - 0.45, 0, -MD / 2), new THREE.Vector3(MW / 2 + 0.2, MH + 1.1, MD / 2 + 0.25));
+
+// Chuẩn hoá hình học trước khi gộp: chỉ giữ position/normal dạng Float32, luôn có index
+function cleanGeo(src, matrix) {
+  const g = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal']) {
+    const a = src.attributes[k];
+    if (!a) continue;
+    const arr = new Float32Array(a.count * 3);
+    for (let i = 0; i < a.count; i++) { arr[i * 3] = a.getX(i); arr[i * 3 + 1] = a.getY(i); arr[i * 3 + 2] = a.getZ(i); }
+    g.setAttribute(k, new THREE.BufferAttribute(arr, 3));
+  }
+  g.setIndex(src.index ? [...src.index.array] : [...Array(src.attributes.position.count).keys()]);
+  if (matrix) g.applyMatrix4(matrix);
+  if (g.attributes.normal) return g;
+  // Không có pháp tuyến (bản LOD xa đã hàn đỉnh): tách tam giác để có pháp tuyến phẳng, cạnh sắc như CAD
+  const flat = g.toNonIndexed(); flat.computeVertexNormals();
+  flat.setIndex([...Array(flat.attributes.position.count).keys()]);
+  return flat;
+}
+
+// ---- Robot: mô hình CAD thật + trục khớp đo từ CAD ----
+//   ABB IRB 2600      : models/irb2600.glb + robots.json (IRB2600)
+//   FANUC R-1000iA/80F: models/fanuc.glb   + robots_fanuc.json (R1000iA), lấy từ file layout chuyền
+// Mỗi loại dựng 1 "khung khớp" mẫu: gốc = chân trục J1 ở đáy đế, cánh tay hướng +x khi J1 = 0.
+// Robot trong xưởng là bản sao khung (không mesh); hình vẽ bằng InstancedMesh theo (khâu, vật liệu).
+async function loadRobotTemplate(url, cfgUrl, key) {
+  const [gltf, cfgAll] = await Promise.all([new GLTFLoader().loadAsync(url), Promise.resolve(JSONS[cfgUrl])]);
+  const cfg = cfgAll[key];
+  const content = gltf.scene;
+  content.rotation.x = -Math.PI / 2;                    // CAD Z hướng lên -> Y hướng lên
+  const off = new THREE.Group(), spin = new THREE.Group(), root = new THREE.Group();
+  off.add(content); spin.add(off); root.add(spin);
+  root.updateMatrixWorld(true);
+  const byName = (n) => content.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(n));
+  const links = cfg.links.map(byName);
+  // Phụ kiện gắn cứng vào khâu (vd EBox, van khí trên khâu J3 của FANUC); GLTFLoader thêm _1, _2 cho tên trùng
+  for (const [n, li] of Object.entries(cfg.extras ?? {})) {
+    const s = THREE.PropertyBinding.sanitizeNodeName(n), found = [];
+    content.traverse((o) => { if (o.name === s || o.name.startsWith(s + '_')) found.push(o); });
+    found.filter((o) => !found.includes(o.parent)).forEach((o) => links[li].attach(o));
+  }
+  const P = (p) => content.localToWorld(new THREE.Vector3(...p));
+  const Dv = (d) => new THREE.Vector3(...d).applyQuaternion(content.getWorldQuaternion(new THREE.Quaternion())).normalize();
+
+  // Đặt trục J1 vào gốc, đáy đế chạm y = 0, hướng cánh tay (trục J4) về +x
+  const j1 = P(cfg.joints[0].point);
+  off.position.set(-j1.x, -new THREE.Box3().setFromObject(links[0]).min.y, -j1.z);
+  const fwd = Dv(cfg.joints[3].dir);
+  spin.rotation.y = Math.atan2(fwd.z, fwd.x);
+  root.updateMatrixWorld(true);
+
+  // Chuỗi pivot khớp: khâu i+1 và pivot sau là con của pivot i
+  let parent = links[0].parent;
+  const pivots = cfg.joints.map((j, i) => {
+    const pv = new THREE.Group();
+    pv.name = `J${i + 1}`;
+    pv.position.copy(P(j.point));
+    root.add(pv); root.updateMatrixWorld(true);
+    parent.attach(pv);
+    pv.attach(links[i + 1]);
+    parent = pv;
+    return pv;
+  });
+  // Trục quay (hệ cục bộ pivot) và tư thế gốc — dùng chung cho mọi bản sao
+  // (không để trong userData vì clone() sao chép userData qua JSON)
+  const axes = pivots.map((pv, i) => Dv(cfg.joints[i].dir).applyQuaternion(pv.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize());
+  const rests = pivots.map((pv) => pv.quaternion.clone());
+  root.updateMatrixWorld(true);
+
+  // Tâm cổ tay W = giao điểm trục J5 và J6
+  const lp = (j) => [P(j.point), Dv(j.dir)];
+  const [p5, d5] = lp(cfg.joints[4]), [p6, d6] = lp(cfg.joints[5]);
+  const w0 = p5.clone().sub(p6), b = d5.dot(d6), dd = d5.dot(w0), e = d6.dot(w0), den = 1 - b * b;
+  const W = p5.clone().addScaledVector(d5, (b * e - dd) / den);
+
+  // Tay gắp gắn ở mặt bích: điểm xa nhất của khâu 6 dọc trục J6
+  if (new THREE.Box3().setFromObject(links[6]).getCenter(new THREE.Vector3()).sub(W).dot(d6) < 0) d6.negate();
+  let reach6 = 0;
+  const v = new THREE.Vector3();
+  links[6].traverse((o) => {
+    if (!o.isMesh) return;
+    const pos = o.geometry.attributes.position;
+    for (let k = 0; k < pos.count; k += 3) reach6 = Math.max(reach6, v.fromBufferAttribute(pos, k).applyMatrix4(o.matrixWorld).sub(W).dot(d6));
+  });
+  const grip = new THREE.Group();
+  grip.position.copy(W).addScaledVector(d6, reach6);
+  grip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d6);
+  grip.add(cyl(0.07, 0.06, MAT.steel, 0, 0.03, 0));
+  grip.add(box(0.2, 0.09, 0.12, MAT.robotDark, 0, 0.1, 0));
+  grip.add(box(0.03, 0.15, 0.06, MAT.steel, 0.07, 0.22, 0));
+  grip.add(box(0.03, 0.15, 0.06, MAT.steel, -0.07, 0.22, 0));
+  const tcp = new THREE.Object3D(); tcp.name = 'TCP'; tcp.position.y = 0.28; grip.add(tcp);
+  root.add(grip); root.updateMatrixWorld(true);
+  links[6].attach(grip);
+  const wrist = new THREE.Object3D(); wrist.name = 'WRIST'; wrist.position.copy(W);
+  root.add(wrist); root.updateMatrixWorld(true); links[5].attach(wrist);
+
+  // Gộp mesh của từng khâu theo vật liệu (toạ độ cục bộ của khâu) rồi bỏ mesh khỏi khung
+  root.updateMatrixWorld(true);
+  const parts = [];
+  links.forEach((L, li) => {
+    L.name = `L${li}`;
+    const inv = L.matrixWorld.clone().invert(), byMat = new Map(), victims = [];
+    L.traverse((o) => {
+      if (!o.isMesh) return;
+      const g = cleanGeo(o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      if (!byMat.has(o.material)) byMat.set(o.material, []);
+      byMat.get(o.material).push(g);
+      victims.push(o);
+    });
+    // Khâu có thể chính là một mesh (vd T501 của FANUC): giữ node khâu, chỉ bỏ hình
+    victims.forEach((o) => { if (o === L) o.geometry = new THREE.BufferGeometry(); else o.removeFromParent(); });
+    for (const [mat, geos] of byMat) parts.push({ li, mat, geo: mergeGeometries(geos, false) });
+  });
+  const tpl = { cfg, root, parts, axes, rests, spin: spin.rotation.y, toolLen: tcp.getWorldPosition(new THREE.Vector3()).distanceTo(W) };
+  // Chiều dương J1 (nhìn từ trên): xoay thử 30° xem cổ tay đi về phía nào
+  const r = makeRig(tpl, root), wp = new THREE.Vector3();
+  setRobotAngles(r, [0, 0, 0, 0, 0, 0]); const a0 = Math.atan2(-r.wrist.getWorldPosition(wp).z, wp.x);
+  setRobotAngles(r, [30, 0, 0, 0, 0, 0]); const a30 = Math.atan2(-r.wrist.getWorldPosition(wp).z, wp.x);
+  setRobotAngles(r, [0, 0, 0, 0, 0, 0]);
+  tpl.s1 = Math.sign(a30 - a0) || 1;
+  return tpl;
+}
+
+function makeRig(tpl, rig) {
+  return {
+    tpl, rig,
+    pivots: [1, 2, 3, 4, 5, 6].map((i) => rig.getObjectByName(`J${i}`)),
+    links: [0, 1, 2, 3, 4, 5, 6].map((i) => rig.getObjectByName(`L${i}`)),
+    tcp: rig.getObjectByName('TCP'), wrist: rig.getObjectByName('WRIST'),
+  };
+}
+const _rq = new THREE.Quaternion();
+function setRobotAngles(r, deg) {
+  r.pivots.forEach((pv, i) => pv.quaternion.copy(r.tpl.rests[i]).multiply(_rq.setFromAxisAngle(r.tpl.axes[i], THREE.MathUtils.degToRad(deg[i]))));
+  r.rig.updateMatrixWorld(true);
+}
+
+// Tìm góc khớp đưa đầu gắp tới điểm cách trục J1 `dist`, cao `h` (so với đáy đế), hướng gắp `dir`
+// [ngang, đứng]: dò J2, J3 (thô rồi tinh) cho tâm cổ tay, rồi J5 cho hướng dụng cụ (J1 = J4 = J6 = 0).
+function makeSolver(tpl) {
+  const calib = makeRig(tpl, tpl.root);
+  const wp = new THREE.Vector3(), tp = new THREE.Vector3();
+  const wristErr = (a2, a3, target) => {
+    setRobotAngles(calib, [0, a2, a3, 0, 0, 0]);
+    return calib.wrist.getWorldPosition(wp).distanceTo(target) + 0.0002 * (Math.abs(a2) + Math.abs(a3));   // ưu tiên tư thế gần CAD
+  };
+  const cache = new Map();
+  return (dist, h, dir) => {
+    const key = [dist, h, ...dir].map((x) => x.toFixed(3)).join('|');
+    if (cache.has(key)) return cache.get(key);
+    const d = new THREE.Vector3(dir[0], dir[1], 0).normalize();
+    const wT = new THREE.Vector3(dist, h, 0).addScaledVector(d, -tpl.toolLen);
+    let best = { err: Infinity };
+    for (let a2 = -90; a2 <= 90; a2 += 6) for (let a3 = -150; a3 <= 150; a3 += 6) {
+      const e = wristErr(a2, a3, wT); if (e < best.err) best = { err: e, a2, a3 };
+    }
+    const c = { ...best };
+    for (let a2 = c.a2 - 6; a2 <= c.a2 + 6; a2 += 1) for (let a3 = c.a3 - 6; a3 <= c.a3 + 6; a3 += 1) {
+      const e = wristErr(a2, a3, wT); if (e < best.err) best = { err: e, a2, a3 };
+    }
+    let bestDir = { err: Infinity };
+    for (let a5 = -180; a5 <= 180; a5 += 2) {
+      const a = [0, best.a2, best.a3, 0, a5, 0];
+      setRobotAngles(calib, a);
+      const err = 1 - calib.tcp.getWorldPosition(tp).sub(calib.wrist.getWorldPosition(wp)).normalize().dot(d);
+      if (err < bestDir.err) bestDir = { err, a };
+    }
+    setRobotAngles(calib, [0, 0, 0, 0, 0, 0]);
+    cache.set(key, bestDir.a);
+    return bestDir.a;
+  };
+}
+
+const ROBOT_TPL = {
+  ABB: await loadRobotTemplate('/uploads/projects/23b2f3ac-3279-468c-bd12-65ea47791b12/assets/adc041c4-3980-4c64-a2a4-78dcf3e4f93d.glb', 'models/robots.json', 'IRB2600'),
+  FANUC: await loadRobotTemplate('/uploads/projects/23b2f3ac-3279-468c-bd12-65ea47791b12/assets/f5d92b07-b7fd-4891-8df3-57d0f21c8ebb.glb', 'models/robots_fanuc.json', 'R1000iA'),
+};
+const SOLVE = { ABB: makeSolver(ROBOT_TPL.ABB), FANUC: makeSolver(ROBOT_TPL.FANUC) };
+const ROBOT_NAME = { ABB: 'ABB IRB 2600', FANUC: 'FANUC R-1000iA/80F' };
+
+const robotUnits = [];
+function buildRobot(brand, pos, yaw) {
+  const tpl = ROBOT_TPL[brand];
+  const r = makeRig(tpl, tpl.root.clone(true));
+  r.rig.position.copy(pos);
+  r.rig.rotation.y = yaw;
+  Object.assign(r, { brand, yawDeg: THREE.MathUtils.radToDeg(yaw), index: robotUnits.filter((u) => u.brand === brand).length });
+  robotUnits.push(r);
+  return r;
+}
+
+const robotMeshes = { ABB: [], FANUC: [] };
+function finalizeRobots() {
+  for (const brand of Object.keys(ROBOT_TPL)) {
+    const n = robotUnits.filter((u) => u.brand === brand).length;
+    if (!n) continue;
+    robotMeshes[brand] = ROBOT_TPL[brand].parts.map(({ li, mat, geo }) => {
+      const im = new THREE.InstancedMesh(geo, mat, n);
+      im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true;
+      im.userData.li = li;
+      scene.add(im);
+      return im;
+    });
+  }
+  robotUnits.forEach(updateRobotInstance);
+}
+function updateRobotInstance(r) {
+  setRobotAngles(r, r.angles);
+  for (const im of robotMeshes[r.brand]) im.setMatrixAt(r.index, r.links[im.userData.li].matrixWorld);
+}
+
+// ---- Chuyền CNC từ CAD (models/line.glb, sinh bởi tools/build_line.mjs) ----
+// Toạ độ "L": hệ của một chuyền sau khi đổi Z-lên -> Y-lên và đưa tâm chuyền về gốc.
+// Trên CAD bàn loading nằm ở +z (L), hàng gần loading: TMV-850 bên trái (x âm), NWS bên phải.
+const LINE = await (async () => {
+  const [gltf, gltfLo, meta] = await Promise.all([
+    new GLTFLoader().loadAsync('/uploads/projects/23b2f3ac-3279-468c-bd12-65ea47791b12/assets/aa34a790-5eed-454e-946e-f44cccbe3414.glb'),
+    new GLTFLoader().loadAsync('/uploads/projects/23b2f3ac-3279-468c-bd12-65ea47791b12/assets/1193235e-f452-4375-9e3a-facc8dc0e642.glb'),   // LOD xa (tools/build_lod.mjs)
+    Promise.resolve(JSONS['models/line.json']),
+  ]);
+  const content = gltf.scene, contentLo = gltfLo.scene;
+  content.rotation.x = contentLo.rotation.x = -Math.PI / 2;
+  const wrap = new THREE.Group(); wrap.add(content, contentLo);
+  wrap.updateMatrixWorld(true);
+  const get = (n) => content.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(n));
+  const SLOTS = ['TMV_1', 'TMV_2', 'NWS_1', 'NWS_2'];
+  const bb = new THREE.Box3();
+  ['STATIC', ...SLOTS].forEach((n) => bb.expandByObject(get(n)));
+  const c = bb.getCenter(new THREE.Vector3());
+  wrap.position.set(-c.x, 0.03, -c.z);        // mặt sàn CAD ở z = -30 mm
+  wrap.updateMatrixWorld(true);
+
+  // Gộp theo màu (làm tròn) để giảm số vật liệu/lệnh vẽ; hình học ở toạ độ L
+  const matCache = new Map();
+  const qmat = (m) => {
+    // Làm tròn màu 6 mức/kênh: các màu gần nhau dùng chung vật liệu -> ít lệnh vẽ hơn
+    const key = [m.color.r, m.color.g, m.color.b].map((x) => Math.round(x * 5)).join(',') + (m.opacity < 1 ? 't' : '');
+    if (!matCache.has(key)) matCache.set(key, new THREE.MeshStandardMaterial({
+      color: m.color.clone(), roughness: 0.55, metalness: Math.min(0.5, m.metalness ?? 0.2),
+      transparent: m.opacity < 1, opacity: m.opacity,
+    }));
+    return [key, matCache.get(key)];
+  };
+  // Máy WSI WVT-500 (nhóm NWS): vỏ máy trong CAD là 1 chi tiết màu xám xanh (159,173,206) phủ cả máy.
+  // Tô lại theo ảnh hãng bằng màu từng tam giác: dưới 1 m là chân đế xanh cyan, phía trên trắng.
+  // Cửa mở, đồ gá, phôi (các màu khác) giữ nguyên.
+  const WVT_SHELL = new THREE.Color().setRGB(159 / 255, 173 / 255, 206 / 255);
+  const WVT_BASE_H = 1.0;
+  const WVT_CYAN = new THREE.Color('#1b8fd0'), WVT_WHITE = new THREE.Color('#eceef1');
+  const wvtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.1 });
+  // Khối bảng điều khiển gốc của CAD: hộp nhô ra ~0,2 m ở mặt trước (mặt quay về giữa line, z = 0 trong L).
+  // Tìm từ vỏ máy (chi tiết lớn nhất), bỏ tam giác của nó; bảng mới đặt đúng chỗ này (buildWVTPanels).
+  const findPanel = (g, f) => {
+    const P = g.attributes.position, zf = f < 0 ? Infinity : -Infinity;
+    let front = zf;
+    for (let i = 0; i < P.count; i++) front = f < 0 ? Math.min(front, P.getZ(i)) : Math.max(front, P.getZ(i));
+    const b = new THREE.Box3();
+    for (let i = 0; i < P.count; i++) if (Math.abs(P.getZ(i) - front) < 0.03) b.expandByPoint(new THREE.Vector3(P.getX(i), P.getY(i), P.getZ(i)));
+    b.expandByScalar(0.03); b.min.y -= 0.18;            // gồm cả mấy chi tiết nhỏ ngay dưới bảng
+    if (f < 0) b.max.z = front + 0.22; else b.min.z = front - 0.22;
+    return { box: b, f, center: new THREE.Vector3((b.min.x + b.max.x) / 2, (b.min.y + 0.18 + b.max.y) / 2, front - f * 0.2) };
+  };
+  const dropInside = (g, box) => {
+    const t = g.index ? g.toNonIndexed() : g, P = t.attributes.position, keep = [];
+    const v = new THREE.Vector3();
+    for (let i = 0; i < P.count; i += 3) {
+      let inside = true;
+      for (let j = 0; j < 3 && inside; j++) inside = box.containsPoint(v.fromBufferAttribute(P, i + j));
+      if (!inside) keep.push(i, i + 1, i + 2);
+    }
+    const out = new THREE.BufferGeometry();
+    for (const k of Object.keys(t.attributes)) {
+      const a = t.attributes[k], arr = new Float32Array(keep.length * a.itemSize);
+      keep.forEach((src, d) => { for (let c = 0; c < a.itemSize; c++) arr[d * a.itemSize + c] = a.array[src * a.itemSize + c]; });
+      out.setAttribute(k, new THREE.BufferAttribute(arr, a.itemSize));
+    }
+    return out;
+  };
+  const wvtPanels = {};
+  const paintWVT = (g) => {
+    const t = g.index ? g.toNonIndexed() : g, pos = t.attributes.position;
+    const col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i += 3) {
+      const c = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3 < WVT_BASE_H ? WVT_CYAN : WVT_WHITE;
+      for (let j = 0; j < 3; j++) { col[(i + j) * 3] = c.r; col[(i + j) * 3 + 1] = c.g; col[(i + j) * 3 + 2] = c.b; }
+    }
+    t.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    t.setIndex([...Array(pos.count).keys()]);
+    return t;
+  };
+  const mergeGroup = (obj, wvt = null) => {
+    const by = new Map();
+    const isShell = (o) => wvt && Math.abs(o.material.color.r - WVT_SHELL.r) + Math.abs(o.material.color.g - WVT_SHELL.g) + Math.abs(o.material.color.b - WVT_SHELL.b) < 0.03;
+    let panel = null;
+    if (wvt) {   // vùng bảng gốc: tìm trên chi tiết vỏ lớn nhất của nhóm
+      // Vỏ máy = chi tiết vỏ có khối bao lớn nhất (sau khi giảm lưới, số đỉnh không còn đáng tin)
+      let big = null, bigV = 0;
+      obj.traverse((o) => {
+        if (!o.isMesh || !isShell(o)) return;
+        const sz = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()), v = sz.x * sz.y * sz.z;
+        if (v > bigV) { big = o; bigV = v; }
+      });
+      if (big) { panel = findPanel(cleanGeo(big.geometry, big.matrixWorld), wvt.f); wvtPanels[wvt.slot] ??= panel; }
+    }
+    obj.traverse((o) => {
+      if (!o.isMesh) return;
+      const shell = isShell(o);
+      const [k, mat] = shell ? ['wvtShell', wvtMat] : qmat(o.material);
+      let g = cleanGeo(o.geometry, o.matrixWorld);
+      if (shell) g = paintWVT(panel ? dropInside(g, panel.box) : g);
+      if (!g.attributes.position.count) return;
+      if (!by.has(k)) by.set(k, { mat, geos: [] });
+      by.get(k).geos.push(g);
+    });
+    return [...by.values()].map(({ mat, geos }) => {
+      const geo = mergeGeometries(geos, false);
+      // Bản lật gương (x -> -x) cho các chuyền bố trí ngược; đảo chiều tam giác để mặt không bị lộn
+      const mir = geo.clone().applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1));
+      const idx = mir.index.array;
+      for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
+      return { mat, geo, mir };
+    });
+  };
+  const boxOf = (n) => new THREE.Box3().setFromObject(get(n));
+  const getLo = (n) => contentLo.getObjectByName(n);
+  const parts = { STATIC: mergeGroup(get('STATIC')) }, partsLo = { STATIC: mergeGroup(getLo('STATIC')) };
+  const boxes = {};
+  for (const s of SLOTS) {
+    boxes[s] = boxOf(s);
+    // WVT-500: mặt trước quay về giữa line (z = 0 trong L)
+    const wvt = s.startsWith('NWS') ? { slot: s, f: -Math.sign((boxes[s].min.z + boxes[s].max.z) / 2) } : null;
+    parts[s] = mergeGroup(get(s), wvt); partsLo[s] = mergeGroup(getLo(s), wvt);
+  }
+  boxes.LD = boxOf('LD_028'); boxes.TR = boxOf('TRANFER 028'); boxes.ULD = boxOf('ULD');
+  return {
+    parts, partsLo, boxes, wvtPanels, size: bb.getSize(new THREE.Vector3()),
+    cadToL: (p) => content.localToWorld(new THREE.Vector3(...p)),
+    robotBases: meta.robotBases.map((a) => new THREE.Matrix4().fromArray(a)),   // ma trận đế T201 (toạ độ CAD)
+  };
+})();
+
+// Vị trí 2 robot trong chuyền (toạ độ L). Mẫu FANUC dựng từ robot 2, nên robot 2 lấy thẳng trục J1 của nó;
+// robot 1 = robot 2 biến đổi theo ma trận đế (T201) của hai robot (tính trên toạ độ CAD).
+const LINE_ROBOTS = (() => {
+  const tpl = ROBOT_TPL.FANUC;
+  const [M1, M2] = LINE.robotBases;
+  const rel = M1.clone().multiply(M2.clone().invert());
+  const p2 = new THREE.Vector3(...tpl.cfg.joints[0].point).setZ(M2.elements[14]);   // chân J1 trên mặt đế
+  const p1 = p2.clone().applyMatrix4(rel);
+  const dYaw = Math.atan2(rel.elements[1], rel.elements[0]);   // xoay quanh Z (CAD) = xoay quanh Y (three)
+  return [{ pos: LINE.cadToL(p1.toArray()), yaw: -tpl.spin + dYaw }, { pos: LINE.cadToL(p2.toArray()), yaw: -tpl.spin }];
+})();
+
+// Điểm làm việc của robot (toạ độ L): trong cửa máy phía gần robot, hoặc trên mặt bàn phía gần robot
+const clampV = THREE.MathUtils.clamp;
+function machinePoint(b, rp) {
+  const x = rp.x < (b.min.x + b.max.x) / 2 ? b.min.x + 0.25 : b.max.x - 0.25;
+  return new THREE.Vector3(x, 1.1, clampV(rp.z, b.min.z + 0.5, b.max.z - 0.5));
+}
+// Kích thước máy Tongtai TMV-850 dựng lại (xem tmvTemplate) và lỗ cửa hông, dùng cả cho điểm nạp phôi của robot
+const TMV = { W: 2.4, D: 2.2, H: 2.2 };   // H: đỉnh thân (chưa tính cụm đầu trục chính)
+const TMV_SIDE = { z: 0.15, y: 1.35, w: 0.9, h: 0.8 };   // tâm & kích thước lỗ mở (cục bộ)
+// TMV-850: cửa chính quay dọc chuyền về giữa line; robot nạp phôi qua cửa hông phía robot.
+// Toạ độ L: thân máy (rộng TMV.W, sâu TMV.D) căn giữa hộp theo x, mặt trước sát mặt hộp hướng về z = 0.
+function tmvDoorPoint(b, rp) {
+  const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
+  const front = cz > 0 ? -1 : 1;                                   // hướng cửa chính (dọc z)
+  const zc = (front > 0 ? b.max.z : b.min.z) - front * TMV.D / 2;  // tâm thân máy
+  const sx = Math.sign(rp.x - cx);
+  return new THREE.Vector3(cx + sx * (TMV.W / 2 - 0.25), TMV_SIDE.y - 0.15, zc + front * TMV_SIDE.z);
+}
+function tablePoint(b, rp) {
+  const z = rp.z < (b.min.z + b.max.z) / 2 ? b.min.z + 0.35 : b.max.z - 0.35;
+  return new THREE.Vector3(clampV(rp.x, b.min.x + 0.3, b.max.x - 0.3), 0.95, z);
+}
+// Chu trình: robot 1 lấy ở bàn loading -> OP2 (NWS_1) -> OP3 (TMV_1) -> đặt bàn transfer;
+//            robot 2 lấy ở bàn transfer -> OP4 (NWS_2) -> OP5 (TMV_2) -> đặt bàn unloading.
+const B = LINE.boxes;
+const LINE_TARGETS = [
+  [['table', B.LD], ['machine', B.NWS_1], ['tmv', B.TMV_1], ['table', B.TR]],
+  [['table', B.TR], ['machine', B.NWS_2], ['tmv', B.TMV_2], ['table', B.ULD]],
+].map((list, k) => list.map(([kind, b]) => {
+  const rp = LINE_ROBOTS[k].pos;
+  if (kind === 'tmv') return { kind: 'machine', p: tmvDoorPoint(b, rp) };
+  return { kind, p: kind === 'machine' ? machinePoint(b, rp) : tablePoint(b, rp) };
+}));
+const DIR = { machine: [1, -0.15], table: [0, -1] };
+
+// ---- Dựng 8 chuyền ----
+const cells = [];
+const lineMachines = [];   // máy trên chuyền (để tạo InstancedMesh + đèn tháp)
+const isCNC = (id) => id.startsWith('CNC');
+for (const [name, col, row, top, bot, topIs, brand] of CELLS) {
+  const near = topIs === 'in' ? top : bot, far = topIs === 'in' ? bot : top;
+  // Xoay 180° nếu Line In ở phía trên (bàn loading trên CAD nằm ở +z = phía dưới bản vẽ)
+  const rot = topIs === 'in' ? Math.PI : 0;
+  // Sau khi xoay, máy bên trái hàng gần loading là NWS (CNC) nếu đã xoay, TMV (MC) nếu không; lật nếu khác sơ đồ
+  const mirror = (rot ? 'CNC' : 'MC') !== (isCNC(near[0]) ? 'CNC' : 'MC');
+  const center = new THREE.Vector3(COL_X[col], 0, ROW_Z[row]);
+  const xf = new THREE.Matrix4().makeTranslation(center.x, 0, center.z).multiply(new THREE.Matrix4().makeRotationY(rot));
+  const full = xf.clone(); if (mirror) full.multiply(new THREE.Matrix4().makeScale(-1, 1, 1));
+  const line = { name, brand, mirror, xf, full, center };
+
+  // Sàn chuyền + nhãn
+  const cf = new THREE.Mesh(new THREE.PlaneGeometry(LINE.size.x + 0.6, LINE.size.z + 0.6), MAT.cellFloor);
+  cf.rotation.x = -Math.PI / 2; cf.receiveShadow = true;
+  cf.position.copy(center).setY(0.008); scene.add(cf);
+  const lblEl = document.createElement('div'); lblEl.className = 'll';
+  lblEl.innerHTML = `LINE ${name.slice(1)}<small>${ROBOT_NAME[brand]}</small>`;
+  const lbl = new CSS2DObject(lblEl); lbl.position.copy(center).setY(4.6); scene.add(lbl);
+  // Viền vàng đánh dấu khu vực line (tĩnh) + viền xanh khi line được chọn (động)
+  const W2 = LINE.size.x / 2 + 0.3, D2 = LINE.size.z / 2 + 0.3;
+  [[-W2, -D2, W2, -D2], [W2, -D2, W2, D2], [W2, D2, -W2, D2], [-W2, D2, -W2, -D2]]
+    .forEach(([a, b, c2, d]) => floorLine(center.x + a, center.z + b, center.x + c2, center.z + d, MAT.yellowLine, 0.08));
+  const outline = new THREE.Group();
+  outline.userData.dynamic = true; outline.visible = false;
+  for (const [w, d, x, z] of [[2 * W2 + 0.5, 0.18, 0, -D2 - 0.25], [2 * W2 + 0.5, 0.18, 0, D2 + 0.25], [0.18, 2 * D2 + 0.5, -W2 - 0.25, 0], [0.18, 2 * D2 + 0.5, W2 + 0.25, 0]]) {
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), MAT.focus);
+    pl.rotation.x = -Math.PI / 2; pl.position.set(center.x + x, 0.03, center.z + z); outline.add(pl);
+  }
+  scene.add(outline);
+  // Chữ sơn sàn sát mép chuyền (lối đi giữa hai hàng chỉ ~2 m, hai chuyền kề nhau đều có chữ)
+  const tIn = floorText('LINE IN · LOADING', 40, '#ffffff', 3.2), tOut = floorText('LINE OUT · UNLOADING', 40, '#ffffff', 3.2);
+  tIn.position.copy(new THREE.Vector3(0, 0, LINE.size.z / 2 + 0.55).applyMatrix4(full)).setY(0.02);
+  tOut.position.copy(new THREE.Vector3(0, 0, -LINE.size.z / 2 - 0.55).applyMatrix4(full)).setY(0.02);
+  scene.add(tIn, tOut);
+
+  // Máy: hàng gần loading -> NWS_1 (CNC, OP1) + TMV_1 (MC, OP2); hàng xa -> NWS_2 (OP3) + TMV_2 (OP4)
+  const ids = [];
+  const rows = [near, far].map((r, k) => {
+    const cnc = isCNC(r[0]) ? [r[0], r[1]] : [r[2], r[3]];
+    const mc = isCNC(r[0]) ? [r[2], r[3]] : [r[0], r[1]];
+    for (const [[id, op], slot, type, model] of [[cnc, `NWS_${k + 1}`, 'CNC', 'WSI WVT-500'], [mc, `TMV_${k + 1}`, 'MC', 'Tongtai TMV-850']]) {
+      const bx = LINE.boxes[slot].clone().applyMatrix4(full);
+      const g = new THREE.Object3D(); g.position.copy(bx.getCenter(new THREE.Vector3())).setY(0); scene.add(g);
+      const el = document.createElement('div'); el.className = 'ml';
+      const l2 = new CSS2DObject(el); l2.position.set(0, bx.max.y + 0.5, 0); g.add(l2);
+      const m = { id, type, op, cell: name, model, group: g, label: el, kind: 'line', slot, line, box: bx };
+      machines.set(id, m); lineMachines.push(m); ids.push(id);
+    }
+    return [cnc[0], mc[0]];
+  });
+
+  // Robot: vị trí lật/xoay theo chuyền, bản thân robot không lật
+  const robots = LINE_ROBOTS.map((R, k) => {
+    const pos = R.pos.clone().applyMatrix4(full);
+    const yaw = (mirror ? Math.PI - R.yaw : R.yaw) + rot;
+    const r = buildRobot(brand, pos, yaw);
+    const solve = SOLVE[brand];
+    r.rest = solve(0.8, 1.45 - pos.y, [0.4, -1]);
+    r.targets = LINE_TARGETS[k].map(({ kind, p }) => {
+      const w = p.clone().applyMatrix4(full);
+      const dx = w.x - pos.x, dz = w.z - pos.z;
+      return { kind, yaw: THREE.MathUtils.radToDeg(Math.atan2(-dz, dx)), pose: solve(Math.hypot(dx, dz), w.y - pos.y, DIR[kind]) };
+    });
+    r.angles = [...r.rest];
+    r.angles[0] = r.tpl.s1 * (r.targets[0].yaw - r.yawDeg);
+    return r;
+  });
+  cells.push({ name, brand, ids, robots, rows, line, outline, labelEl: lblEl });
+}
+
+// InstancedMesh cho thiết bị chuyền: mỗi (nhóm, vật liệu, thường/lật) một lệnh vẽ cho cả 8 chuyền.
+// Máy dùng instanceColor để tô màu trạng thái riêng từng máy.
+const lineLights = {};
+// ---- Tongtai TMV-850: dựng lại theo ảnh máy thật (CAD trong file layout chỉ là khối xám) ----
+// Kích thước theo thông số đại lý: cao ~2,64 m, chiếm sàn ~2,0 × 2,87 m. Mặt máy hướng +z cục bộ, gốc ở sàn.
+MAT.tmvNavy = std(0x1e2f86, { roughness: 0.38, metalness: 0.15 });
+MAT.tmvWinIn = std(0xdfe5ea, { roughness: 0.25, metalness: 0.2 });
+MAT.tmvLabel = new THREE.MeshBasicMaterial({ color: 0xffffff });
+let tmvParts = null;
+function tmvTemplate() {
+  if (tmvParts) return tmvParts;
+  const { W, D, H } = TMV, F = D / 2;
+  const t = new THREE.Group();
+  const add = (geo, key, x, y, z, parent = t) => { const m = new THREE.Mesh(geo, null); m.userData.key = key; m.position.set(x, y, z); parent.add(m); return m; };
+  const rbox = (w, h, d, r = 0.035) => new RoundedBoxGeometry(w, h, d, 2, r);
+  const rrect = (w, h, r) => {
+    const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+    s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+    s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+    return new THREE.ShapeGeometry(s, 6);
+  };
+
+  // Đế xanh navy lùi vào + hai bên trắng
+  add(rbox(W * 0.66, 0.6, 0.5, 0.02), 'door', -0.15, 0.3, F - 0.3);
+  add(rbox(W, 0.6, D - 0.55, 0.03), 'shell', 0, 0.3, -0.27);
+  add(new THREE.BoxGeometry(W * 0.66, 0.05, 0.52), 'magazine', -0.15, 0.025, F - 0.3);
+  // Gờ máng phoi trắng nhô ra, viền xám phía trên
+  add(rbox(W + 0.04, 0.2, 0.5, 0.03), 'shell', 0, 0.72, F - 0.05);
+  add(new THREE.BoxGeometry(W + 0.04, 0.035, 0.06), 'pendant', 0, 0.835, F + 0.17);
+  add(new THREE.BoxGeometry(W * 0.9, 0.015, 0.36), 'steel', -0.05, 0.825, F - 0.07);
+  // Thân chính trắng: lõi giữa + vách hai bên, chừa khoang gia công sau cửa hông (bên robot nhìn vào được,
+  // bên kia đóng bằng tấm che trong tmvSideParts)
+  const bodyY0 = 0.6, bodyH = H - 0.6, bz0 = -0.15 - (D - 0.3) / 2, bz1 = -0.15 + (D - 0.3) / 2;
+  const S = TMV_SIDE, oy0 = S.y - S.h / 2, oy1 = S.y + S.h / 2, oz0 = S.z - S.w / 2, oz1 = S.z + S.w / 2;
+  const CAV = 0.5;   // độ sâu khoang mỗi bên
+  add(rbox(W - 2 * CAV + 0.02, bodyH, D - 0.3, 0.05), 'shell', 0, bodyY0 + bodyH / 2, -0.15);
+  for (const sx of [1, -1]) {
+    const x = sx * (W / 2 - CAV / 2);
+    const wall = (y0, y1, z0, z1) => add(rbox(CAV, y1 - y0, z1 - z0, 0.03), 'shell', x, (y0 + y1) / 2, (z0 + z1) / 2);
+    wall(bodyY0, oy0, bz0, bz1); wall(oy1, bodyY0 + bodyH, bz0, bz1);   // dưới / trên lỗ mở
+    wall(oy0, oy1, oz1, bz1); wall(oy0, oy1, bz0, oz0);                 // trước / sau lỗ mở
+  }
+  // Khối cửa xanh navy: khung + 2 ô kính bo góc (ô phải nhìn thấy lòng máy sáng)
+  const DX = -0.18, DY = 1.45, DZ = F - 0.27;
+  add(rbox(1.55, 1.3, 0.1, 0.03), 'door', DX, DY, DZ);
+  add(rbox(1.55, 0.26, 0.14, 0.03), 'door', DX, DY + 0.74, DZ - 0.01);          // nẹp trên cửa
+  add(rbox(0.12, 1.45, 0.14, 0.02), 'door', DX + 0.78, DY + 0.05, DZ);          // trụ phải khối cửa
+  add(rrect(0.5, 0.78, 0.08), 'win', DX - 0.36, DY - 0.08, DZ + 0.052);
+  add(rrect(0.5, 0.78, 0.08), 'winIn', DX + 0.3, DY - 0.08, DZ + 0.052);
+  for (const sx of [-0.04, 0.04]) add(new THREE.BoxGeometry(0.025, 0.42, 0.03), 'steel', DX + sx, DY - 0.08, DZ + 0.07);   // tay nắm
+  add(new THREE.BoxGeometry(0.17, 0.13, 0.012), 'magazine', DX - 0.5, DY + 0.74, DZ + 0.08);   // logo Tongtai
+  add(new THREE.BoxGeometry(0.07, 0.05, 0.013), 'btnY', DX - 0.52, DY + 0.75, DZ + 0.081);
+  add(new THREE.BoxGeometry(0.26, 0.06, 0.012), 'tmvLabel', DX - 0.22, DY + 0.74, DZ + 0.08);  // nhãn tên máy
+  // Cụm đầu trục chính + nắp trụ trên nóc
+  add(rbox(1.05, 0.62, 1.05, 0.04), 'shell', -0.05, H + 0.31, -0.25);
+  add(rbox(0.85, 0.42, 1.15, 0.04), 'shell', -0.85, H + 0.21, -0.35);
+  add(new THREE.CylinderGeometry(0.17, 0.17, 0.3, 24), 'shell', 0.42, H + 0.42, 0.05);        // motor trục chính
+  // Xích dẫn cáp cong màu đen trên nóc
+  const chain = add(new THREE.TorusGeometry(0.26, 0.055, 8, 28, Math.PI), 'magazine', 0.42, H + 0.62, -0.2);
+  chain.rotation.y = Math.PI / 2;
+  // Tủ điều khiển (pendant) đen ở mép phải: màn hình, bàn phím, nút, dừng khẩn, tay quay
+  const pd = new THREE.Group(); pd.position.set(W / 2 - 0.02, 1.5, F - 0.12); pd.rotation.y = -0.22; t.add(pd);
+  add(rbox(0.6, 1.25, 0.16, 0.025), 'pendant', 0, 0, 0, pd);
+  add(new THREE.BoxGeometry(0.44, 0.32, 0.012), 'magazine', 0, 0.38, 0.082, pd);
+  add(new THREE.PlaneGeometry(0.36, 0.25), 'screen', 0, 0.38, 0.09, pd);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 7; c++) add(new THREE.BoxGeometry(0.04, 0.03, 0.014), 'keys', -0.16 + c * 0.053, 0.12 - r * 0.042, 0.085, pd);
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 7; c++) add(new THREE.BoxGeometry(0.042, 0.042, 0.014), r ? 'btnG' : 'keys', -0.16 + c * 0.053, -0.12 - r * 0.06, 0.085, pd);
+  for (let c = 0; c < 3; c++) add(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 16).rotateX(Math.PI / 2), 'magazine', -0.13 + c * 0.11, -0.32, 0.09, pd);   // núm xoay
+  add(new THREE.CylinderGeometry(0.045, 0.05, 0.045, 20).rotateX(Math.PI / 2), 'estop', 0.18, -0.46, 0.095, pd);
+  add(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 20).rotateX(Math.PI / 2), 'magazine', -0.36, -0.1, 0.03, pd);   // tay quay MPG
+  add(new THREE.CylinderGeometry(0.012, 0.012, 1.0, 6), 'magazine', -0.36, -0.62, 0.03, pd);                      // dây tay quay
+
+  t.updateMatrixWorld(true);
+  const groups = {};
+  t.traverse((m) => { if (m.isMesh) (groups[m.userData.key] ??= []).push(cleanGeo(m.geometry, m.matrixWorld)); });
+  tmvParts = Object.entries(groups).map(([key, gs]) => ({ key, geo: mergeGeometries(gs, false) }));
+  return tmvParts;
+}
+// Cửa hông tự động (đang mở) để robot nạp phôi: lỗ mở viền trắng như thân máy, lòng máy tối,
+// tấm cửa trượt đã lùi về phía sau trên ray. s = +1: hông phải (x+ cục bộ), -1: hông trái.
+MAT.tmvInner = std(0x5b636b, { roughness: 0.7 });
+MAT.tmvLiner = std(0xcfd6dc, { roughness: 0.35, metalness: 0.4 });   // vách inox trong khoang
+MAT.tmvNavyDark = std(0x23305f, { roughness: 0.5 });
+MAT.tmvPart = std(0xd9dde2, { roughness: 0.25, metalness: 0.85 });
+MAT.tmvTool = std(0xc9a227, { roughness: 0.3, metalness: 0.8 });       // dao phủ TiN vàng
+MAT.tmvLed = new THREE.MeshBasicMaterial({ color: 0xfafcff });
+const tmvSideCache = {};
+function tmvSideParts(s) {
+  if (tmvSideCache[s]) return tmvSideCache[s];
+  const { W } = TMV, { z, y, w, h } = TMV_SIDE, X = s * W / 2;
+  const t = new THREE.Group();
+  const add = (geo, key, px, py, pz) => { const m = new THREE.Mesh(geo, null); m.userData.key = key; m.position.set(px, py, pz); t.add(m); return m; };
+  // Khoang gia công nhìn qua cửa hông: vách inox sáng, máng phoi, bàn máy + ê tô + phôi, trục chính + dao, đèn LED
+  const CAV = 0.5, xi = s * (W / 2 - CAV);                     // mặt lõi (vách sau của khoang)
+  const xm = s * (W / 2 - CAV / 2);                             // giữa khoang
+  add(new THREE.BoxGeometry(0.01, h, w), 'tmvLiner', xi + s * 0.006, y, z);
+  for (const dz of [-w / 2, w / 2]) add(new THREE.BoxGeometry(CAV, h, 0.01), 'tmvLiner', xm, y, z + dz + (dz > 0 ? -0.006 : 0.006));
+  add(new THREE.BoxGeometry(CAV, 0.01, w), 'tmvLiner', xm, y + h / 2 - 0.006, z);
+  add(new THREE.BoxGeometry(CAV, 0.03, w), 'tmvInner', xm, y - h / 2 + 0.015, z);                         // máng phoi
+  add(new THREE.BoxGeometry(CAV * 0.7, 0.08, w * 0.75), 'steel', xm, y - h / 2 + 0.07, z);               // bàn máy
+  add(new THREE.BoxGeometry(0.16, 0.1, 0.24), 'tmvNavyDark', xm, y - h / 2 + 0.16, z);                   // ê tô
+  add(new THREE.CylinderGeometry(0.045, 0.045, 0.07, 20), 'tmvPart', xm, y - h / 2 + 0.245, z);          // phôi
+  add(new THREE.BoxGeometry(0.2, 0.24, 0.2), 'pendant', xm, y + h / 2 - 0.13, z);                         // đầu trục chính
+  add(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 16), 'steel', xm, y + h / 2 - 0.3, z);                 // cán dao
+  add(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 12), 'tmvTool', xm, y + h / 2 - 0.42, z);           // dao
+  add(new THREE.BoxGeometry(CAV * 0.8, 0.015, 0.05), 'tmvLed', xm, y + h / 2 - 0.02, z - w / 2 + 0.06);  // đèn LED
+  // Phía hông còn lại: tấm che kín, cùng màu thân
+  add(new RoundedBoxGeometry(0.04, h + 0.02, w + 0.02, 2, 0.01), 'shell', -s * (W / 2 - 0.02), y, z);
+  for (const [dy, dz, hh, ww] of [[h / 2 + 0.04, 0, 0.08, w + 0.16], [-h / 2 - 0.04, 0, 0.08, w + 0.16], [0, w / 2 + 0.04, h, 0.08], [0, -w / 2 - 0.04, h, 0.08]])
+    add(new THREE.BoxGeometry(0.05, hh, ww), 'shell', X + s * 0.02, y + dy, z + dz);                    // khung trắng cùng màu thân
+  // Tấm cửa trượt đã mở: lùi về phía sau, nằm ngoài thân máy
+  add(new RoundedBoxGeometry(0.05, h + 0.12, w + 0.1, 2, 0.02), 'shell', X + s * 0.07, y, z - w - 0.12);
+  add(new THREE.BoxGeometry(0.012, h * 0.55, w * 0.45), 'win', X + s * 0.1, y + 0.05, z - w - 0.12);
+  for (const dy of [h / 2 + 0.1, -h / 2 - 0.1]) add(new THREE.BoxGeometry(0.03, 0.03, 2 * w + 0.4), 'steel', X + s * 0.05, y + dy, z - w / 2 - 0.1);   // ray trượt
+  t.updateMatrixWorld(true);
+  const groups = {};
+  t.traverse((m) => { if (m.isMesh) (groups[m.userData.key] ??= []).push(cleanGeo(m.geometry, m.matrixWorld)); });
+  return (tmvSideCache[s] = Object.entries(groups).map(([key, gs]) => ({ key, geo: mergeGeometries(gs, false) })));
+}
+const TMV_MAT = (key) => ({ shell: MAT.shell, door: MAT.tmvNavy, winIn: MAT.tmvWinIn }[key] ?? MAT[key]);
+const TMV_SLOTS = ['TMV_1', 'TMV_2'];
+
+// Đặt TMV-850 vào hộp máy của CAD: cửa quay dọc theo chuyền, về phía giữa line
+// -> hai máy TMV-850 của một line nhìn đối diện nhau qua khu bàn transfer. Mặt trước sát mặt hộp.
+function buildTMVs() {
+  const list = lineMachines.filter((m) => TMV_SLOTS.includes(m.slot));
+  const c = new THREE.Vector3();
+  const mats = list.map((m) => {
+    m.box.getCenter(c);
+    const dz = m.line.center.z - c.z;   // trục chuyền luôn là trục z thế giới (line chỉ xoay 0/180° hoặc lật x)
+    const yaw = dz > 0 ? 0 : Math.PI;
+    const p = c.clone().setY(0);
+    p.z = (dz > 0 ? m.box.max.z : m.box.min.z) - Math.sign(dz) * TMV.D / 2;
+    // Cửa hông mở về phía robot: trục x cục bộ = +x thế giới khi yaw = 0, -x khi yaw = 180°
+    const robot = cells.find((x) => x.name === m.cell).robots[m.slot === 'TMV_1' ? 0 : 1].rig.position;
+    m.side = Math.sign(robot.x - c.x) * (yaw === 0 ? 1 : -1);
+    return new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(1, 1, 1));
+  });
+  for (const sd of [1, -1]) {
+    const idx = list.map((m, i) => (m.side === sd ? i : -1)).filter((i) => i >= 0);
+    if (!idx.length) continue;
+    for (const { key, geo } of tmvSideParts(sd)) {
+      const im = new THREE.InstancedMesh(geo, TMV_MAT(key), idx.length);
+      im.castShadow = key !== 'win'; im.receiveShadow = true;
+      idx.forEach((i, j) => im.setMatrixAt(j, mats[i]));
+      im.userData.ids = idx.map((i) => list[i].id);
+      im.computeBoundingSphere();
+      scene.add(im); pickables.push(im);
+    }
+  }
+  for (const { key, geo } of tmvTemplate()) {
+    const im = new THREE.InstancedMesh(geo, TMV_MAT(key), list.length);
+    im.castShadow = !['win', 'winIn', 'screen', 'tmvLabel'].includes(key); im.receiveShadow = true;
+    mats.forEach((mx, i) => im.setMatrixAt(i, mx));
+    im.userData.ids = list.map((m) => m.id);
+    if (key === 'shell') { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3).fill(1), 3); }
+    im.computeBoundingSphere();
+    scene.add(im);
+    pickables.push(im);
+    // Chỉ tô màu trạng thái lên thân trắng
+    if (key === 'shell') list.forEach((m, i) => (m.fixedMeshes = [{ im, idx: i }]));
+  }
+}
+
+// ---- Bảng điều khiển WSI WVT-500 (theo ảnh hãng): hộp màn hình nhỏ phía trên + bảng chính vỏ trắng ----
+// Thay đúng vào chỗ khối bảng gốc của CAD (đã bỏ khỏi vỏ máy khi nạp line.glb). Mặt bảng hướng +z cục bộ.
+MAT.wvtKey = std(0x3a4047, { roughness: 0.5 });
+MAT.wvtScreen = new THREE.MeshBasicMaterial({ color: 0x9fb8cc });
+let wvtPanelParts = null;
+function wvtPanelTemplate() {
+  if (wvtPanelParts) return wvtPanelParts;
+  const t = new THREE.Group();
+  const add = (geo, key, x, y, z) => { const m = new THREE.Mesh(geo, null); m.userData.key = key; m.position.set(x, y, z); t.add(m); return m; };
+  const rbox = (w, h, d, r = 0.02) => new RoundedBoxGeometry(w, h, d, 2, r);
+  // Hộp màn hình nhỏ phía trên
+  add(rbox(0.44, 0.27, 0.16), 'shell', 0, 0.6, 0);
+  add(new THREE.BoxGeometry(0.26, 0.17, 0.01), 'magazine', 0.05, 0.6, 0.081);
+  add(new THREE.PlaneGeometry(0.22, 0.13), 'screen', 0.05, 0.6, 0.087);
+  add(new THREE.BoxGeometry(0.06, 0.08, 0.06), 'pendant', 0, 0.43, -0.02);      // cổ nối
+  // Bảng chính: màn hình, phím, nút dừng khẩn, công tắc chìa khoá, núm xoay
+  add(rbox(0.52, 0.98, 0.17), 'shell', 0, -0.07, 0);
+  add(new THREE.BoxGeometry(0.29, 0.22, 0.01), 'magazine', -0.05, 0.22, 0.086);
+  add(new THREE.PlaneGeometry(0.25, 0.18), 'wvtScreen', -0.05, 0.22, 0.092);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) add(new THREE.BoxGeometry(0.045, 0.032, 0.014), 'wvtKey', -0.16 + c * 0.064, 0.03 - r * 0.048, 0.09);
+  for (let c = 0; c < 6; c++) add(new THREE.BoxGeometry(0.045, 0.045, 0.014), c % 3 === 1 ? 'btnG' : 'wvtKey', -0.16 + c * 0.064, -0.18, 0.09);
+  add(new THREE.CylinderGeometry(0.05, 0.055, 0.04, 20).rotateX(Math.PI / 2), 'btnY', -0.13, -0.4, 0.09);   // vòng vàng
+  add(new THREE.CylinderGeometry(0.04, 0.045, 0.05, 20).rotateX(Math.PI / 2), 'estop', -0.13, -0.4, 0.105);  // dừng khẩn
+  add(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 12).rotateX(Math.PI / 2), 'steel', 0.0, -0.4, 0.095);     // công tắc chìa khoá
+  for (const x of [0.1, 0.18]) add(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 14).rotateX(Math.PI / 2), 'wvtKey', x, -0.4, 0.095);
+  t.updateMatrixWorld(true);
+  const groups = {};
+  t.traverse((m) => { if (m.isMesh) (groups[m.userData.key] ??= []).push(cleanGeo(m.geometry, m.matrixWorld)); });
+  return (wvtPanelParts = Object.entries(groups).map(([key, gs]) => ({ key, geo: mergeGeometries(gs, false) })));
+}
+function buildWVTPanels() {
+  const list = lineMachines.filter((m) => m.slot.startsWith('NWS'));
+  const mats = list.map((m) => {
+    // Vị trí khối bảng gốc (toạ độ L) -> thế giới theo phép xoay/lật của line; mặt bảng hướng ra trước
+    const pn = LINE.wvtPanels[m.slot];
+    const p = pn.center.clone().applyMatrix4(m.line.full).setY(pn.center.y);
+    const fz = new THREE.Vector3(0, 0, pn.f).transformDirection(m.line.full).z;
+    p.z += fz * 0.085;   // mặt sau bảng áp vào mặt máy
+    return new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), fz > 0 ? 0 : Math.PI), new THREE.Vector3(1, 1, 1));
+  });
+  for (const { key, geo } of wvtPanelTemplate()) {
+    const im = new THREE.InstancedMesh(geo, MAT[key], list.length);
+    im.castShadow = key === 'shell'; im.receiveShadow = true;
+    mats.forEach((mx, i) => im.setMatrixAt(i, mx));
+    im.userData.ids = list.map((m) => m.id);
+    im.computeBoundingSphere();
+    scene.add(im); pickables.push(im);
+  }
+}
+
+// LOD: line gần camera / đang chọn dùng bản chi tiết, line xa dùng bản nhẹ (~1/4 tam giác).
+// Mỗi (nhóm, vật liệu, thường/lật, mức LOD) là một InstancedMesh; assignLOD() xếp lại instance khi có line đổi mức.
+const lineIMs = [];
+const LOD_NEAR = 15;   // m: line có tâm gần camera hơn ngưỡng này dùng bản chi tiết
+function finalizeLines() {
+  for (const [lod, src] of [['hi', LINE.parts], ['lo', LINE.partsLo]]) {
+    for (const [slot, parts] of Object.entries(src)) {
+      if (TMV_SLOTS.includes(slot)) continue;   // TMV-850 dựng lại theo ảnh thật (buildTMVs)
+      for (const { mat, geo, mir } of parts) {
+        for (const isMir of [false, true]) {
+          const cap = cells.filter((c) => c.line.mirror === isMir).length;
+          if (!cap) continue;
+          const im = new THREE.InstancedMesh(isMir ? mir : geo, mat, cap);
+          im.castShadow = im.receiveShadow = true;
+          im.frustumCulled = false;
+          if (slot !== 'STATIC') { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); pickables.push(im); }
+          scene.add(im);
+          lineIMs.push({ im, lod, slot, isMir });
+        }
+      }
+    }
+  }
+  // Đèn tháp trên nóc từng máy: xanh (dưới) - vàng - đỏ (trên)
+  const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.02, 0.35, 8), MAT.steel, lineMachines.length);
+  scene.add(pole);
+  LIGHT_KEYS.forEach((k, i) => {
+    const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.11, 16), new THREE.MeshBasicMaterial(), lineMachines.length);
+    lineMachines.forEach((m, j) => {
+      const c = m.box.getCenter(new THREE.Vector3());
+      im.setMatrixAt(j, new THREE.Matrix4().makeTranslation(c.x, m.box.max.y + 0.4 + i * 0.115, c.z));
+      im.setColorAt(j, new THREE.Color(0xffffff));
+      if (i === 0) pole.setMatrixAt(j, new THREE.Matrix4().makeTranslation(c.x, m.box.max.y + 0.17, c.z));
+      m.lightIdx = j;
+    });
+    scene.add(im);
+    lineLights[k] = im;
+  });
+  buildTMVs();
+  buildWVTPanels();
+  assignLOD(true);
+}
+
+let lodSig = '';
+function assignLOD(force) {
+  const want = cells.map((c) => (c.name === selectedLine || camera.position.distanceTo(c.line.center) < LOD_NEAR ? 'hi' : 'lo'));
+  const sig = want.join();
+  if (sig === lodSig && !force) return;
+  lodSig = sig;
+  cells.forEach((c, i) => (c.lod = want[i]));
+  for (const m of lineMachines) m.meshes = [...(m.fixedMeshes ?? [])];
+  for (const { im, lod, slot, isMir } of lineIMs) {
+    const list = cells.filter((c) => c.line.mirror === isMir && c.lod === lod);
+    im.count = list.length; im.visible = list.length > 0;
+    list.forEach((c, i) => im.setMatrixAt(i, c.line.xf));
+    im.instanceMatrix.needsUpdate = true;
+    if (slot === 'STATIC') continue;
+    im.userData.ids = list.map((c) => lineMachines.find((m) => m.line === c.line && m.slot === slot).id);
+    list.forEach((c, i) => lineMachines.find((m) => m.line === c.line && m.slot === slot).meshes.push({ im, idx: i }));
+  }
+  if (machines.values().next().value?.state) machines.forEach((m) => m.kind === 'line' && refreshMachine(m));   // tô lại màu theo slot mới
+}
+
+// ---- Khu OP1 ----
+{
+  const el = document.createElement('div'); el.className = 'll'; el.innerHTML = 'OP1 AREA<small>Standalone machining</small>';
+  const o = new CSS2DObject(el); o.position.copy(toWorld(160, 80)).setY(4.6); scene.add(o);
+}
+{ // Viền vàng bao quanh khu OP1 (theo khung máy trên bản vẽ: pixel x 22..300, y 15..145, chừa 0,8 m)
+  const a = toWorld(22, 15), b = toWorld(300, 145), m = 0.8;
+  const [x0, z0, x1, z1] = [a.x - m, a.z - m, b.x + m, b.z + m];
+  [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]].forEach((l) => floorLine(...l, MAT.yellowLine, 0.08));
+}
+for (const [id, op, px, py, rot] of STANDALONE) buildMachine(id, 'MC', op, 'OP1', toWorld(px, py), THREE.MathUtils.degToRad(rot));
+{ // Bàn gá hàng + máy đo độ nghiêng (MĐĐN)
+  const t = toWorld(216, 128);
+  const g = new THREE.Group();
+  g.add(box(2.6, 0.06, 1.3, MAT.table, 0, 0.85, 0));
+  for (const [sx, sz] of [[-1.2, -0.55], [1.2, -0.55], [-1.2, 0.55], [1.2, 0.55]]) g.add(box(0.06, 0.85, 0.06, MAT.steel, sx, 0.42, sz));
+  for (let i = 0; i < 4; i++) g.add(box(0.35, 0.18, 0.3, MAT.cnc, -0.9 + i * 0.6, 0.97, 0));
+  g.position.copy(t); scene.add(g);
+  const m = toWorld(269, 128), h = new THREE.Group();
+  h.add(box(1.5, 0.8, 1.2, MAT.dark, 0, 0.4, 0));
+  h.add(box(1.4, 0.15, 1.1, MAT.granite, 0, 0.88, 0));
+  h.add(box(0.08, 0.8, 0.08, MAT.steel, -0.6, 1.35, 0)); h.add(box(0.08, 0.8, 0.08, MAT.steel, 0.6, 1.35, 0));
+  h.add(box(1.3, 0.12, 0.14, MAT.steel, 0, 1.75, 0)); h.add(box(0.12, 0.45, 0.12, MAT.body, 0.1, 1.5, 0));
+  h.position.copy(m); scene.add(h);
+  const l1 = document.createElement('div'); l1.className = 'sl'; l1.textContent = 'Fixture table';
+  const l2 = document.createElement('div'); l2.className = 'sl'; l2.textContent = 'Tilt gauge (MĐĐN)';
+  const o1 = new CSS2DObject(l1); o1.position.set(0, 1.6, 0); g.add(o1);
+  const o2 = new CSS2DObject(l2); o2.position.set(0, 2.5, 0); h.add(o2);
+}
+
+// =====================================================================
+// 4. DỮ LIỆU — hiện là MÔ PHỎNG.
+//    Khi nối thật: nhận dữ liệu (MTConnect / OPC UA / FOCAS qua gateway -> WebSocket)
+//    rồi gọi applyUpdate(id, { state, parts, tool, alarm, ... }).
+// =====================================================================
+const STATE = {
+  RUN:   { name: 'Running', color: '#22c55e' },
+  IDLE:  { name: 'Stopped', color: '#f59e0b' },
+  ALARM: { name: 'Alarm',   color: '#ef4444' },
+  OFF:   { name: 'Offline', color: '#64748b' },
+};
+const ALARMS = ['EX1002 Spindle overload', 'Door opened during cycle', 'Tool life expired', 'Low air pressure',
+  'Z-axis servo fault', 'Low coolant level', 'Chuck not clamped'];
+const TOOLS = {
+  CNC: [['T0101', 'OD turning insert CNMG 120408'], ['T0202', 'Boring bar Ø16'], ['T0303', 'Drill Ø8.5'], ['T0505', 'Threading insert M12']],
+  MC: [['T05', 'End mill Ø10 4F'], ['T08', 'Face mill Ø50'], ['T12', 'Drill Ø6.8'], ['T15', 'Tap M8×1.25']],
+};
+const TYPE_NAME = { CNC: 'CNC vertical lathe', MC: 'Machining center' };
+const rand = (a, b) => a + Math.random() * (b - a);
+const newTool = (m, i) => {
+  const [code, name] = TOOLS[m.type][i % TOOLS[m.type].length];
+  return { i, code, name, life: [300, 500, 800, 1200][Math.floor(Math.random() * 4)], used: 0 };
+};
+const SHIFT_SEC = 6 * 3600;   // lịch sử giả lập đầu ca, để OEE không bắt đầu từ 0
+
+for (const m of machines.values()) {
+  const tool = newTool(m, Math.floor(rand(0, 4)));
+  tool.used = Math.floor(tool.life * rand(0.1, 0.97));
+  Object.assign(m, {
+    state: 'RUN', parts: Math.floor(rand(120, 260)), cycle: m.type === 'CNC' ? rand(55, 90) : rand(80, 140),
+    progress: Math.random(), alarm: null, since: Date.now() - rand(30, 1500) * 1000,
+    runSec: SHIFT_SEC * rand(0.72, 0.95), totalSec: SHIFT_SEC, P: rand(0.86, 0.97), Q: rand(0.965, 0.995), tool,
+    lineName: m.cell === 'OP1' ? 'OP1 Area' : `Line ${m.cell.slice(1)}`,
+  });
+}
+const oee = (m) => (m.runSec / m.totalSec) * m.P * m.Q;
+const alarmLog = [];   // { id, msg, start, end }
+
+function applyUpdate(id, patch) {
+  const m = machines.get(id);
+  if (!m) return;
+  if (patch.state && patch.state !== m.state) {
+    m.since = Date.now();
+    if (patch.state === 'ALARM') alarmLog.unshift({ id, msg: patch.alarm ?? m.alarm ?? 'Alarm', start: Date.now(), end: null });
+    else if (m.state === 'ALARM') { const e = alarmLog.find((a) => a.id === id && !a.end); if (e) e.end = Date.now(); }
+  }
+  Object.assign(m, patch);
+  if (m.state !== 'ALARM') m.alarm = null;
+  refreshMachine(m);
+}
+// Trạng thái ban đầu cho đa dạng
+['MC112', 'CNC59'].forEach((id) => (machines.get(id).state = 'OFF'));
+['MC30', 'CNC43', 'MC110'].forEach((id) => (machines.get(id).state = 'IDLE'));
+Object.assign(machines.get('CNC47'), { state: 'ALARM', alarm: ALARMS[0] });   // InstancedMesh chưa tạo -> chưa tô màu ở đây
+alarmLog.push({ id: 'CNC47', msg: ALARMS[0], start: machines.get('CNC47').since, end: null });
+
+function simulateTick(dt) {
+  for (const m of machines.values()) {
+    m.totalSec += dt; if (m.state === 'RUN') m.runSec += dt;
+    const p = m.live ? 1 : Math.random();
+    let next = m.state;
+    if (m.state === 'RUN') next = p < 0.004 ? 'ALARM' : p < 0.012 ? 'IDLE' : 'RUN';
+    else if (m.state === 'IDLE') next = p < 0.12 ? 'RUN' : 'IDLE';
+    else if (m.state === 'ALARM') next = p < 0.04 ? 'IDLE' : 'ALARM';
+    const patch = { state: next };
+    if (next === 'ALARM' && m.state !== 'ALARM') patch.alarm = ALARMS[Math.floor(Math.random() * ALARMS.length)];
+    if (next === 'RUN') {
+      patch.progress = m.progress + dt / m.cycle;
+      if (patch.progress >= 1) {
+        patch.progress -= 1; patch.parts = m.parts + 1;
+        m.tool.used++;
+        if (m.tool.used >= m.tool.life) m.tool = newTool(m, m.tool.i + 1);   // thay dao mới
+      }
+    }
+    applyUpdate(m.id, patch);
+  }
+  refreshPanels();
+}
+
+// =====================================================================
+// 5. GIAO DIỆN
+// =====================================================================
+let colorByState = false;
+let tab = 'lines';           // overview | lines | alarms | tooling | oee
+let selected = null;         // mã máy đang chọn
+let selectedLine = null;     // tên line đang focus (vd 'C3')
+let labelsFar = false;       // camera ở xa: chỉ hiện nhãn line và máy lỗi
+const LINES = [...cells].sort((a, b) => Number(a.name.slice(1)) - Number(b.name.slice(1)));
+LINES.forEach((c) => (c.title = `Line ${c.name.slice(1)}`));
+const pct = (x) => Math.round(x * 100);
+const oeeColor = (x) => (x >= 0.85 ? '#22c55e' : x >= 0.65 ? '#f59e0b' : '#ef4444');
+const lifeColor = (r) => (r <= 0.1 ? '#ef4444' : r <= 0.25 ? '#f59e0b' : '#22c55e');
+const fmtDur = (ms) => { const s = Math.floor(ms / 1000); return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m`; };
+const fmtTime = (t) => new Date(t).toLocaleTimeString('en-GB');
+
+const _c = new THREE.Color();
+const _ic = new THREE.Color();
+function setInstColor(m, key, color) {
+  if (m.kind === 'line') {   // máy trên chuyền: tô cả máy (instanceColor) hoặc đèn tháp riêng
+    _ic.set(color);
+    const list = key === 'shell' ? m.meshes : [{ im: lineLights[key], idx: m.lightIdx }];
+    for (const { im, idx } of list) { im.setColorAt(idx, _ic); im.instanceColor.needsUpdate = true; }
+    return;
+  }
+  const im = machineMeshes[m.type][key];
+  im.setColorAt(m.index, _ic.set(color));
+  im.instanceColor.needsUpdate = true;
+}
+function refreshMachine(m) {
+  const s = STATE[m.state];
+  const on = { lRun: m.state === 'RUN', lIdle: m.state === 'IDLE', lAlarm: m.state === 'ALARM' };
+  for (const k of LIGHT_KEYS) setInstColor(m, k, on[k] ? LIGHT_ON[k] : LIGHT_OFF[k]);
+  setInstColor(m, 'shell', selected === m.id ? 0x7cc8f5 : colorByState ? _c.set(s.color).lerp(new THREE.Color(0xffffff), 0.35) : m.kind === 'line' ? 0xffffff : 0xeef0f2);
+  const other = selectedLine && m.cell !== selectedLine;   // máy thuộc line khác line đang focus
+  // (CSS2DRenderer tự đặt style.display mỗi khung hình nên ẩn nhãn bằng class 'far')
+  m.label.className = 'ml' + (m.state === 'ALARM' ? ' alarm' : '') + (selected === m.id ? ' sel' : '') + ((labelsFar || other) && m.state !== 'ALARM' && selected !== m.id ? ' far' : '');
+  m.label.style.setProperty('--sc', s.color);
+  setHTML(m.label, `<span class="sb"></span><span class="bd"><span class="nm">${m.id}</span><span class="op">${m.op}</span></span>`);
+}
+
+const $ = (id) => document.getElementById(id);
+const setHTML = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };
+const chip = (id) => {
+  const m = machines.get(id);
+  return `<div class="mc${selected === id ? ' sel' : ''}" data-id="${id}"><span class="dot" style="background:${STATE[m.state].color}"></span>${id}<span class="op">${m.op}</span></div>`;
+};
+const ring = (x, cls = '') => `<div class="ring ${cls}" style="--p:${pct(x)};--c:${oeeColor(x)}">${cls ? `<span>${pct(x)}%</span>` : ''}</div>`;
+const lineStats = (c) => {
+  const ms = c.ids.map((id) => machines.get(id));
+  return {
+    ms, oee: c.liveOee ?? ms.reduce((a, m) => a + oee(m), 0) / ms.length, out: c.liveOut ?? machines.get(c.ids[3]).parts,   // sản lượng line = OP cuối (OP5)
+    alarms: ms.filter((m) => m.state === 'ALARM').length, run: ms.filter((m) => m.state === 'RUN').length,
+  };
+};
+
+function renderKPI() {
+  const all = [...machines.values()];
+  const n = (st) => all.filter((m) => m.state === st).length;
+  const out = LINES.reduce((a, c) => a + lineStats(c).out, 0);
+  const plant = all.reduce((a, m) => a + oee(m), 0) / all.length;
+  const k = (label, color, v, extra = '') => `<div class="kpi"><div class="l">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${label}</div><div class="v num">${v}${extra}</div></div>`;
+  setHTML($('kpi'),
+    k('Running', STATE.RUN.color, n('RUN'), `<small>/ ${all.length}</small>`) + k('Stopped', STATE.IDLE.color, n('IDLE')) +
+    k('Alarm', STATE.ALARM.color, n('ALARM')) + k('Offline', STATE.OFF.color, n('OFF')) +
+    k('Shift output', '', out.toLocaleString('en-US'), '<small>pcs</small>') + k('Plant OEE', '', pct(plant), '<small>%</small>'));
+}
+
+function renderCrumbs() {
+  const line = selectedLine && LINES.find((c) => c.name === selectedLine);
+  setHTML($('crumbs'), `<a class="${line ? 'link' : ''}" data-crumb="plant">Plant A2410028</a>` +
+    (line ? `<span class="sep">/</span><a class="${selected ? 'link' : ''}" data-line="${line.name}">${line.title}</a>` : '') +
+    (selected ? `<span class="sep">/</span><a>${selected}</a>` : ''));
+}
+
+function renderSide() {
+  const side = $('side');
+  side.classList.toggle('hidden', tab === 'overview');
+  const all = [...machines.values()];
+  let title = '', sub = '', body = '';
+  if (tab === 'lines') {
+    title = 'Production lines'; sub = `${LINES.length} lines · ${all.length} machines`;
+    body = LINES.map((c) => {
+      const s = lineStats(c);
+      return `<div class="lc${selectedLine === c.name ? ' sel' : ''}" data-line="${c.name}">
+        <div class="top"><span class="name">${c.title}</span><span class="tag ${c.brand.toLowerCase()}">${c.brand}</span>
+          <div class="oee"><div class="k">OEE<b class="num">${pct(s.oee)}%</b></div>${ring(s.oee)}</div></div>
+        <div class="seg">${s.ms.map((m) => `<i style="background:${STATE[m.state].color}"></i>`).join('')}</div>
+        <div class="mgrid">${c.ids.map(chip).join('')}</div>
+        <div class="foot"><span>Output <b class="num">${s.out}</b> pcs</span>${s.alarms ? `<span class="bad">${s.alarms} alarm${s.alarms > 1 ? 's' : ''}</span>` : `<span><b>${s.run}</b>/4 running</span>`}</div>
+      </div>`;
+    }).join('') +
+      `<div class="section-t">Standalone</div><div class="lc" data-line="OP1"><div class="top"><span class="name">OP1 Area</span><span class="tag">5 machining centers</span></div>
+        <div class="mgrid" style="margin-top:10px">${STANDALONE.map((s) => chip(s[0])).join('')}</div></div>`;
+  } else if (tab === 'alarms') {
+    const active = all.filter((m) => m.state === 'ALARM').sort((a, b) => a.since - b.since);
+    title = 'Alarms'; sub = `${active.length} active · ${alarmLog.length} today`;
+    body = `<div class="section-t">Active</div>` + (active.length ? active.map(alarmRow).join('') : '<div class="ok-state">✓ No active alarms</div>') +
+      `<div class="section-t">History</div>` + alarmLog.slice(0, 40).map((a) => {
+        const m = machines.get(a.id);
+        return `<div class="row-card hrow${a.end ? ' cleared' : ''}" data-id="${a.id}"><div class="a">${a.id}<small>${m.lineName} · ${m.op}</small></div>
+          <div class="t mono">${fmtTime(a.start)}${a.end ? ` → ${fmtTime(a.end)}` : ''}</div>
+          <div class="b">${a.end ? '✓ ' : '● '}${a.msg}${a.end ? ` · cleared after ${fmtDur(a.end - a.start)}` : ''}</div></div>`;
+      }).join('');
+  } else if (tab === 'tooling') {
+    const rows = all.map((m) => ({ m, rem: 1 - m.tool.used / m.tool.life })).sort((a, b) => a.rem - b.rem);
+    title = 'Tool life'; sub = `${rows.filter((r) => r.rem <= 0.1).length} tools due for change`;
+    body = rows.map(({ m, rem }) => `<div class="row-card tr" data-id="${m.id}">
+        <div class="a">${m.id}<small>${m.lineName} · ${m.op}</small></div><div class="c num" style="color:${lifeColor(rem)}">${pct(rem)}%</div>
+        <div class="b"><span class="mono">${m.tool.code}</span> · ${m.tool.name} — ${m.tool.used}/${m.tool.life} pcs</div>
+        <div class="bar"><i style="width:${pct(rem)}%;background:${lifeColor(rem)}"></i></div></div>`).join('');
+  } else if (tab === 'oee') {
+    const avg = (f) => all.reduce((a, m) => a + f(m), 0) / all.length;
+    const A = avg((m) => m.runSec / m.totalSec), P = avg((m) => m.P), Q = avg((m) => m.Q);
+    title = 'Overall equipment effectiveness'; sub = 'current shift';
+    body = `<div class="oee-big">${ring(A * P * Q, 'big')}<div class="apq"><div>Availability<b class="num">${pct(A)}%</b></div><div>Performance<b class="num">${pct(P)}%</b></div><div>Quality<b class="num">${pct(Q)}%</b></div></div></div>
+      <div class="section-t">By line</div>` +
+      LINES.map((c) => ({ c, s: lineStats(c) })).sort((a, b) => b.s.oee - a.s.oee).map(({ c, s }) =>
+        `<div class="row-card orow" data-line="${c.name}"><span class="n">${c.title}</span><div class="bar"><i style="width:${pct(s.oee)}%;background:${oeeColor(s.oee)}"></i></div><span class="v num">${pct(s.oee)}%</span></div>`).join('');
+  }
+  $('sideTitle').textContent = title; $('sideSub').textContent = sub;
+  if (tab !== 'overview') setHTML($('sideBody'), body);
+}
+
+function alarmRow(m) {
+  return `<div class="al" data-id="${m.id}"><span class="sb"></span><div><div class="m1">${m.id}<small>${m.lineName} · ${m.op}</small></div><div class="m2">${m.alarm}</div></div><span class="ago">${fmtDur(Date.now() - m.since)}</span></div>`;
+}
+function renderAlarmBox() {
+  const active = [...machines.values()].filter((m) => m.state === 'ALARM').sort((a, b) => a.since - b.since);
+  $('alarmBox').classList.toggle('hidden', tab === 'alarms');
+  $('alarmCount').textContent = active.length;
+  setHTML($('alarms'), active.length ? active.map(alarmRow).join('') : '<div class="ok-state">✓ All machines clear</div>');
+  $('navAlarm').hidden = !active.length; $('navAlarm').textContent = active.length;
+}
+
+function renderDetail() {
+  const m = selected && machines.get(selected);
+  if (!m) {
+    setHTML($('detail'), `<div class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+      <span>Select a machine in the 3D view or from a line card to see its live status.</span></div>`);
+    return;
+  }
+  const s = STATE[m.state], rem = 1 - m.tool.used / m.tool.life, o = oee(m);
+  setHTML($('detail'), `
+    <div class="md-h"><div><div class="k">${TYPE_NAME[m.type]}</div><div class="nm">${m.id}</div>
+      <div class="tags"><span class="tag">${m.op}</span><span class="tag">${m.lineName}</span></div></div>
+      <button class="x" data-close title="Close">✕</button></div>
+    <div class="status" style="--sc:${s.color}"><span class="dot"></span><span class="s1">${s.name}</span><span class="s2">for ${fmtDur(Date.now() - m.since)}</span>${m.alarm ? `<span class="why">${m.alarm}</span>` : ''}</div>
+    <div class="metrics">
+      <div class="metric oee">${ring(o, 'big')}<div><div class="l">OEE</div><div class="v num">${pct(o)}<small>%</small></div></div></div>
+      <div class="metric"><div class="l">Output</div><div class="v num">${m.parts}<small> pcs</small></div></div>
+    </div>
+    <div class="tool"><div class="l"><span>Current tool</span><span>Tool life</span></div>
+      <div class="tn"><b class="mono">${m.tool.code}</b>${m.tool.name}</div>
+      <div class="life"><i style="width:${pct(rem)}%;background:${lifeColor(rem)}"></i></div>
+      <div class="lf"><span><b class="num">${m.tool.used}</b> / ${m.tool.life} pcs used</span><span><b class="num" style="color:${lifeColor(rem)}">${pct(rem)}%</b> remaining</span></div></div>`);
+}
+
+function refreshPanels() {
+  renderKPI(); renderCrumbs(); renderSide(); renderAlarmBox(); renderDetail();
+}
+
+// ---- Chọn máy / line ----
+const hl = new THREE.Box3Helper(new THREE.Box3(), 0x38bdf8); hl.visible = false; scene.add(hl);
+function select(id, fly) {
+  const m = id && machines.get(id);
+  selected = m ? id : null;
+  hl.visible = !!m;
+  if (m) {
+    m.group.updateMatrixWorld();
+    if (m.box) hl.box.copy(m.box); else hl.box.copy(templateBox).applyMatrix4(m.group.matrixWorld);
+    if (m.cell !== 'OP1') selectedLine = m.cell;
+    if (fly) flyTo(m.group.position.clone().setY(1), new THREE.Vector3(6, 7, 8));
+  }
+  updateLineFocus();
+}
+function focusLine(name) {
+  selectedLine = name;
+  selected = null; hl.visible = false;
+  if (name === 'OP1') flyTo(toWorld(160, 80).setY(0.5), new THREE.Vector3(4, 13, 13));
+  else if (name) flyTo(LINES.find((c) => c.name === name).line.center.clone().setY(0.8), new THREE.Vector3(4.5, 8.5, 8));
+  else flyTo(center, VIEWS.iso);
+  updateLineFocus();
+}
+function updateLineFocus() {
+  for (const c of LINES) {
+    c.outline.visible = selectedLine === c.name;
+    c.labelEl.classList.toggle('dim', !!selectedLine && selectedLine !== c.name);
+  }
+  machines.forEach(refreshMachine);
+  refreshPanels();
+}
+let pressed = null;
+function onPanelDown(e) { pressed = e.button === 0 ? { el: e.target, x: e.clientX, y: e.clientY } : null; }
+function onPanelUp(e) {
+  const p = pressed; pressed = null;
+  if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6) return;
+  const t = p.el;
+  if (t.closest('[data-close]')) { select(null); return; }
+  if (t.closest('[data-crumb]')) { focusLine(null); return; }
+  const id = t.closest('[data-id]')?.dataset.id;
+  if (id) { select(id, true); return; }
+  const line = t.closest('[data-line]')?.dataset.line;
+  if (line) focusLine(line);
+}
+['side', 'detail', 'alarmBox', 'crumbs'].forEach((id) => $(id).addEventListener('pointerdown', onPanelDown));
+addEventListener('pointerup', onPanelUp);
+document.querySelectorAll('.nav-btn').forEach((b) => (b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('.nav-btn').forEach((x) => x.classList.toggle('on', x === b));
+  if (tab === 'overview') focusLine(null); else refreshPanels();
+}));
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', (e) => (downAt = [e.clientX, e.clientY]));
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) return;
+  mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(pickables, false)[0];
+  if (hit) select(hit.object.userData.ids[hit.instanceId], true);
+});
+renderer.domElement.addEventListener('dblclick', () => selected && select(selected, true));
+
+// ---- Camera ----
+const center = new THREE.Vector3(-3, 0, 0);
+function flyTo(target, offset) {
+  const from = camera.position.clone(), fromT = controls.target.clone(), to = target.clone().add(offset);
+  let t = 0;
+  const step = () => {
+    t = Math.min(1, t + 0.035); const k = t * t * (3 - 2 * t);
+    camera.position.lerpVectors(from, to, k); controls.target.lerpVectors(fromT, target, k);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  step();
+}
+const VIEWS = { iso: new THREE.Vector3(18, 30, 36), top: new THREE.Vector3(0, 58, 0.1) };
+camera.position.copy(center).add(VIEWS.iso); controls.target.copy(center);
+document.querySelectorAll('[data-cam]').forEach((b) => (b.onclick = () => {
+  document.querySelectorAll('[data-cam]').forEach((x) => x.classList.toggle('on', x === b));
+  const target = selectedLine && selectedLine !== 'OP1' ? LINES.find((c) => c.name === selectedLine).line.center : center;
+  flyTo(target, selectedLine ? VIEWS[b.dataset.cam].clone().multiplyScalar(0.4) : VIEWS[b.dataset.cam]);
+}));
+$('btnColor').onclick = (e) => {
+  colorByState = !colorByState; e.currentTarget.classList.toggle('on', colorByState);
+  machines.forEach(refreshMachine);
+};
+$('btnLabels').onclick = (e) => {
+  const on = labelRenderer.domElement.style.display === 'none';
+  labelRenderer.domElement.style.display = on ? '' : 'none'; e.currentTarget.classList.toggle('on', on);
+};
+$('legend').innerHTML = Object.values(STATE).map((s) => `<span><span class="dot" style="background:${s.color}"></span>${s.name}</span>`).join('');
+function updateClock() {
+  const d = new Date(), h = d.getHours();
+  $('clock').textContent = d.toLocaleTimeString('en-GB');
+  $('shift').textContent = h >= 6 && h < 14 ? 'Shift A · 06:00–14:00' : h >= 14 && h < 22 ? 'Shift B · 14:00–22:00' : 'Shift C · 22:00–06:00';
+}
+updateClock();
+
+// =====================================================================
+// 6. HOẠT CẢNH: robot gắp/đặt theo chu trình chuyền, đèn lỗi nhấp nháy
+// =====================================================================
+const smooth = (t) => t * t * (3 - 2 * t);
+const lerpA = (a, b, t) => a + (b - a) * t;
+// r.targets: [{ yaw (độ, hướng thế giới), pose }] — bàn lấy -> máy A -> máy B -> bàn đặt
+function animateRobot(r, t, active) {
+  const a = r.angles;
+  if (!active) {   // máy dừng: robot từ từ về tư thế thu tay
+    for (let j = 1; j < 6; j++) a[j] = lerpA(a[j], r.rest[j], 0.04);
+    return;
+  }
+  const T = r.targets, SEG = 2.8, k = (t / SEG) % T.length, i = Math.floor(k), f = k - i;
+  const from = T[(i + T.length - 1) % T.length].yaw, to = T[i].yaw;
+  const d = ((to - from + 540) % 360) - 180;                    // quay đường ngắn nhất
+  a[0] = r.tpl.s1 * (from + d * smooth(Math.min(1, f / 0.4)) - r.yawDeg);
+  const reach = f < 0.4 ? 0 : f < 0.7 ? smooth((f - 0.4) / 0.3) : smooth(1 - (f - 0.7) / 0.3);
+  for (let j = 1; j < 6; j++) a[j] = lerpA(r.rest[j], T[i].pose[j], reach);
+}
+
+// Độ phân giải tự thích ứng: giữ ~30–60 FPS trên cả GPU tích hợp
+// Không bao giờ vẽ thấp hơn độ phân giải gốc của màn hình (thấp hơn là hình bị mờ);
+// chỉ giảm bớt phần siêu lấy mẫu trên màn hình HiDPI khi máy yếu.
+const PR_MAX = Math.min(devicePixelRatio, 2), PR_MIN = Math.min(devicePixelRatio, 1);
+let pixelRatio = PR_MAX, prFrames = 0, prT = performance.now();
+renderer.setPixelRatio(pixelRatio);
+function adaptResolution(now) {
+  prFrames++;
+  if (now - prT < 1500) return;
+  const fps = prFrames * 1000 / (now - prT); prFrames = 0; prT = now;
+  const next = fps < 30 ? Math.max(PR_MIN, pixelRatio - 0.25) : fps > 55 ? Math.min(PR_MAX, pixelRatio + 0.25) : pixelRatio;
+  if (Math.abs(next - pixelRatio) > 0.01) { pixelRatio = next; renderer.setPixelRatio(pixelRatio); }
+}
+const fpsT = { last: performance.now() };
+let simAcc = 0;
+renderer.setAnimationLoop(() => {
+  const now = performance.now(), dt = Math.min(0.1, (now - fpsT.last) / 1000); fpsT.last = now;
+  const t = now / 1000;
+  adaptResolution(now);
+  simAcc += dt;
+  if (simAcc >= 1) { simulateTick(simAcc); simAcc = 0; updateClock(); }
+
+  for (const c of cells) {
+    c.robots.forEach((r, ri) => {
+      const active = c.rows[ri].some((id) => machines.get(id).state === 'RUN');
+      animateRobot(r, t + ri * 1.4 + c.name.charCodeAt(1), active);
+      updateRobotInstance(r);
+    });
+  }
+  for (const list of Object.values(robotMeshes)) for (const im of list) im.instanceMatrix.needsUpdate = true;
+  updateWalls();
+  assignLOD();
+  // Nhìn xa chỉ giữ nhãn line + nhãn máy đang lỗi; gần hoặc đang chọn line thì hiện đủ
+  const far = camera.position.distanceTo(controls.target) > 26 && !selectedLine;
+  if (far !== labelsFar) { labelsFar = far; machines.forEach(refreshMachine); }
+  MAT.focus.opacity = 0.55 + 0.4 * Math.sin(t * 3);
+  const blink = Math.sin(t * 8) > 0;
+  for (const m of machines.values()) if (m.state === 'ALARM') setInstColor(m, 'lAlarm', blink ? LIGHT_ON.lAlarm : LIGHT_OFF.lAlarm);
+
+  controls.update();
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+});
+
+// Gộp mọi mesh đứng yên (hàng rào, khung băng tải, sàn, bàn...) theo vật liệu -> vài lệnh vẽ
+function mergeStaticScene() {
+  scene.updateMatrixWorld(true);
+  const isDynamic = (o) => { for (let x = o; x; x = x.parent) if (x.userData.dynamic) return true; return false; };
+  const byMat = new Map(), victims = [];
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.material.map || isDynamic(o)) return;
+    const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+    if (!byMat.has(o.material)) byMat.set(o.material, { geos: [], cast: o.castShadow, recv: o.receiveShadow });
+    byMat.get(o.material).geos.push(g);
+    victims.push(o);
+  });
+  victims.forEach((o) => o.removeFromParent());
+  for (const [mat, { geos, cast, recv }] of byMat) {
+    const m = new THREE.Mesh(mergeGeometries(geos, false), mat);
+    m.castShadow = cast && !mat.transparent; m.receiveShadow = recv || !cast;
+    scene.add(m);
+  }
+}
+
+finalizeMachines();
+finalizeLines();
+finalizeRobots();
+mergeStaticScene();
+// Cảnh gần như tĩnh: tính shadow map một lần thay vì mỗi khung hình (tiết kiệm ~60% thời gian vẽ)
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
+
+// ---- Dữ liệu thật: tag của project FineDesign (window.fine, htmlTagRefs của widget) ----
+// <Lx|OP1>_<máy>_State: 0 mất kết nối, 1 chạy, 2 dừng, 3 lỗi; Lx_Output, Lx_OEE cho thẻ line.
+const TAG_STATE = { 0: 'OFF', 1: 'RUN', 2: 'IDLE', 3: 'ALARM' };
+const tagFns = new Map();
+for (const m of machines.values()) {
+  tagFns.set(`${m.cell === 'OP1' ? 'OP1' : 'L' + m.cell.slice(1)}_${m.id}_State`, (v) => {
+    const st = TAG_STATE[Math.round(Number(v))];
+    if (!st) return;
+    m.live = true;
+    const patch = { state: st };
+    if (st === 'ALARM' && m.state !== 'ALARM') patch.alarm = ALARMS[[...m.id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % ALARMS.length];
+    applyUpdate(m.id, patch);
+  });
+}
+for (const c of LINES) {
+  const n = c.name.slice(1), num = (v) => (v === null || v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
+  tagFns.set(`L${n}_Output`, (v) => (c.liveOut = num(v)));
+  tagFns.set(`L${n}_OEE`, (v) => { const x = num(v); c.liveOee = x === undefined ? undefined : x > 1 ? x / 100 : x; });
+}
+const TAG_NAMES = ["L1_CNC41_State", "L1_CNC42_State", "L1_MC48_State", "L1_MC53_State", "L1_OEE", "L1_Output", "L2_CNC39_State", "L2_CNC40_State", "L2_MC52_State", "L2_MC56_State", "L2_OEE", "L2_Output", "L3_CNC44_State", "L3_CNC46_State", "L3_MC57_State", "L3_MC59_State", "L3_OEE", "L3_Output", "L4_CNC43_State", "L4_CNC45_State", "L4_MC51_State", "L4_MC54_State", "L4_OEE", "L4_Output", "L5_CNC55_State", "L5_CNC56_State", "L5_MC29_State", "L5_MC43_State", "L5_OEE", "L5_Output", "L6_CNC59_State", "L6_CNC60_State", "L6_MC30_State", "L6_MC42_State", "L6_OEE", "L6_Output", "L7_CNC47_State", "L7_CNC48_State", "L7_MC28_State", "L7_MC58_State", "L7_OEE", "L7_Output", "L8_CNC49_State", "L8_CNC50_State", "L8_MC46_State", "L8_MC55_State", "L8_OEE", "L8_Output", "OP1_MC109_State", "OP1_MC110_State", "OP1_MC111_State", "OP1_MC112_State", "OP1_MC31_State"];
+if (TAG_NAMES.some((n) => !tagFns.has(n)) || tagFns.size !== TAG_NAMES.length) console.warn('tag list out of sync', [...tagFns.keys()].filter((n) => !TAG_NAMES.includes(n)));
+if (window.fine) fine.subscribe(["L1_CNC41_State", "L1_CNC42_State", "L1_MC48_State", "L1_MC53_State", "L1_OEE", "L1_Output", "L2_CNC39_State", "L2_CNC40_State", "L2_MC52_State", "L2_MC56_State", "L2_OEE", "L2_Output", "L3_CNC44_State", "L3_CNC46_State", "L3_MC57_State", "L3_MC59_State", "L3_OEE", "L3_Output", "L4_CNC43_State", "L4_CNC45_State", "L4_MC51_State", "L4_MC54_State", "L4_OEE", "L4_Output", "L5_CNC55_State", "L5_CNC56_State", "L5_MC29_State", "L5_MC43_State", "L5_OEE", "L5_Output", "L6_CNC59_State", "L6_CNC60_State", "L6_MC30_State", "L6_MC42_State", "L6_OEE", "L6_Output", "L7_CNC47_State", "L7_CNC48_State", "L7_MC28_State", "L7_MC58_State", "L7_OEE", "L7_Output", "L8_CNC49_State", "L8_CNC50_State", "L8_MC46_State", "L8_MC55_State", "L8_OEE", "L8_Output", "OP1_MC109_State", "OP1_MC110_State", "OP1_MC111_State", "OP1_MC112_State", "OP1_MC31_State"], (vals) => {
+  let live = false;
+  for (const [k, v] of Object.entries(vals)) if (v !== undefined && v !== null) { tagFns.get(k)?.(v); live = true; }
+  if (!live) return;
+  $('pill').classList.add('live'); $('pillT').textContent = 'LIVE';
+  refreshPanels();
+});
+machines.forEach(refreshMachine);
+refreshPanels();
+document.getElementById('loading').remove();
+window.scada = { machines, cells, applyUpdate, select, camera, controls, renderer, scene, robotUnits, LINE, LINE_ROBOTS, ROBOT_TPL, THREE };
+</script>
+</body>
+</html>
