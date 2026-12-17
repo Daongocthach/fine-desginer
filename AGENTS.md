@@ -68,3 +68,32 @@ Không coi thay đổi full-stack là hoàn thành nếu tên field, status code
 5. Báo cáo ngắn gọn file đã đổi, kiểm tra đã chạy và giới hạn/rủi ro còn lại.
 
 Nếu không thể chạy một bước kiểm tra, nói rõ bước nào chưa chạy và lý do; không suy đoán rằng nó đã pass.
+
+## Dựng/sửa màn hình của project không qua Designer UI
+
+Khi agent cần đọc/ghi thiết kế một màn hình (ví dụ MCP `fine-design` không kết nối được), dùng tool `screen:doc` trong `designer-server/` thay vì `UPDATE screen_documents` bằng SQL:
+
+```bash
+cd designer-server
+npm run screen:doc -- get <screen> --out doc.json          # <screen> = id hoặc tên màn hình (+ --project <id> nếu trùng tên)
+npm run screen:doc -- put <screen> doc.json                 # ghi lại cả document; revision trong file phải là revision đang lưu
+npm run screen:doc -- set-html <screen> <widget> page.html --minify [--dry-run] [--save-html out.html]
+```
+
+- Tool gọi `DocumentsService.save` như Designer: validate, tăng `revision` **và** `screens.design_version`, đồng bộ bảng `widgets`. Sửa SQL trực tiếp bỏ qua những bước này; tab Designer đang mở bản cũ sẽ lưu đè mất thay đổi.
+- `set-html` thay `htmlSource` của một widget HTML: minify CSS/JS, kiểm tra giới hạn 100.000 ký tự, quét tên tag (`fine.subscribe/readTag/writeTag`, `data-tag`) và gán `htmlTagRefs` theo tag của project. Kết quả in ra tag thiếu/trùng tên.
+- Conflict (`REVISION_CONFLICT`): chạy `get` lại rồi làm lại thay đổi trên bản mới.
+- Runtime chỉ chạy bản đã publish: ghi xong phải Publish trong Designer.
+
+## Import model 3D vào project không qua Designer UI
+
+Khi agent cần thêm file 3D (GLB/STL/OBJ/STEP/IGES/BREP) vào project mà không upload qua UI, dùng tool `model:import` trong `designer-server/` thay vì chép tay vào `uploads/` và `INSERT project_assets`:
+
+```bash
+cd designer-server
+npm run model:import -- <projectId> <file.glb> [--name "Tên hiển thị.glb"] [--dry-run]
+```
+
+- Tool gọi `ModelAssetsService.store` như upload qua UI: validate/chuyển đổi, lưu file vào `uploads/projects/<projectId>/assets/`, tạo bản ghi `project_assets` (`kind: MODEL3D`) và sinh `<assetId>.parts.json`.
+- `--dry-run` chỉ validate file và đếm part, không ghi DB hay đĩa.
+- Kết quả in JSON gồm `assetId`, `url`, `partCount`, `meshCount` và danh sách tên part mẫu.
