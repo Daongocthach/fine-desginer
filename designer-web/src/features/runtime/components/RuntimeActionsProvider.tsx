@@ -1,11 +1,13 @@
-import { useMemo, useRef, useEffect, type ReactNode } from 'react'
+import { useMemo, useRef, useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/common/components/ui/sonner'
 import { useMonitoringSource } from '@/features/monitoring/hooks/useMonitoring'
 import type { ProjectLanguage } from '@/features/projects/types'
 import { LiveDataStaleProvider } from '@/features/widgets/hooks/useLiveDataStale'
+import { Model3DRegistryContext } from '@/features/widgets/hooks/useModel3DRegistry'
 import { RuntimeActionsContext, type RuntimeActions } from '@/features/widgets/hooks/useRuntimeActions'
+import { Model3DRuntimeRegistry } from '@/features/widgets/utils/model-3d-runtime-registry'
 import { getErrorMessage } from '@/services/api'
 
 /**
@@ -31,6 +33,7 @@ export function RuntimeActionsProvider({
   const { t } = useTranslation()
   const source = useMonitoringSource()
   const queryClient = useQueryClient()
+  const [model3DRegistry] = useState(() => new Model3DRuntimeRegistry())
   const latest = useRef({ projectId, source, languages, onSetLanguage, t })
   useEffect(() => {
     latest.current = { projectId, source, languages, onSetLanguage, t }
@@ -64,12 +67,15 @@ export function RuntimeActionsProvider({
         // Only a language of the project; anything else is ignored.
         if (available.some((language) => language.locale === locale)) change(locale)
       },
+      onFocus3D: (widgetId, command) => model3DRegistry.focus(widgetId, command),
     }),
-    [queryClient],
+    [model3DRegistry, queryClient],
   )
   return (
-    <RuntimeActionsContext.Provider value={actions}>
-      <LiveDataStaleProvider stale={stale}>{children}</LiveDataStaleProvider>
-    </RuntimeActionsContext.Provider>
+    <Model3DRegistryContext.Provider value={model3DRegistry}>
+      <RuntimeActionsContext.Provider value={actions}>
+        <LiveDataStaleProvider stale={stale}>{children}</LiveDataStaleProvider>
+      </RuntimeActionsContext.Provider>
+    </Model3DRegistryContext.Provider>
   )
 }

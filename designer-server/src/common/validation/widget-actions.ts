@@ -20,7 +20,7 @@ import {
 
 export type ActionScope = 'widget' | 'screen';
 
-export const MAX_ACTIONS_PER_SOURCE = 50;
+export const MAX_ACTIONS_PER_SOURCE = 500;
 export const MAX_SCRIPT_TAGS = 100;
 export const MAX_SCRIPT_ARGS_LENGTH = 10_000;
 export const MAX_TIMER_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -154,6 +154,10 @@ export function normalizeAction(
   }
   if (action === 'WRITE_TAG' && !target)
     throw new BadRequestException(`${label}: WRITE_TAG needs a target tag`);
+  if (action === 'FOCUS_3D' && !target)
+    throw new BadRequestException(
+      `${label}: FOCUS_3D needs a target MODEL_3D widget`,
+    );
   if (action === 'OPEN_POPUP') {
     const problem = popupTagMapProblem(config);
     if (problem) throw new BadRequestException(`${label}: ${problem}`);

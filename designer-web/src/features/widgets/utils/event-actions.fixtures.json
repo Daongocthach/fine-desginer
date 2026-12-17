@@ -101,6 +101,10 @@
     "toast": "NOTIFY",
     "setLanguage": "SET_LANGUAGE",
     "set-locale": "SET_LANGUAGE",
-    "SET_LANGUAGE": "SET_LANGUAGE"
+    "SET_LANGUAGE": "SET_LANGUAGE",
+    "focus3d": "FOCUS_3D",
+    "focus_3d": "FOCUS_3D",
+    "focus-3d": "FOCUS_3D",
+    "FOCUS_3D": "FOCUS_3D"
   }
 }

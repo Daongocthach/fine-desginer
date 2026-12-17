@@ -48,6 +48,8 @@ export const ACTION_TYPES = [
   'NOTIFY',
   // Switch the runtime language: config.locale.
   'SET_LANGUAGE',
+  // Fly a MODEL_3D widget's camera to a part or back to its home view.
+  'FOCUS_3D',
 ] as const;
 
 export type WidgetEvent = (typeof WIDGET_EVENTS)[number];
@@ -81,6 +83,14 @@ export type NotifyTone = (typeof NOTIFY_TONES)[number];
 export const MAX_NOTIFY_MESSAGE_LENGTH = 500;
 export const MAX_ALARM_IDS = 100;
 export const DEFAULT_VALUE_CHANGE_DEBOUNCE_MS = 250;
+/** FOCUS_3D defaults and bounds. */
+export const DEFAULT_FOCUS_3D_DURATION_MS = 700;
+export const MIN_FOCUS_3D_DURATION_MS = 0;
+export const MAX_FOCUS_3D_DURATION_MS = 10_000;
+export const DEFAULT_FOCUS_3D_DISTANCE = 1;
+export const MIN_FOCUS_3D_DISTANCE = 0.1;
+export const MAX_FOCUS_3D_DISTANCE = 10;
+export const MAX_FOCUS_3D_PART_KEY_LENGTH = 200;
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -104,6 +114,7 @@ const ACTION_ALIASES: Record<string, EventActionType> = {
   TOAST: 'NOTIFY',
   SETLANGUAGE: 'SET_LANGUAGE',
   SETLOCALE: 'SET_LANGUAGE',
+  FOCUS3D: 'FOCUS_3D',
 };
 
 /** `click`, `onClick`, `value-change` → `CLICK`, `CLICK`, `VALUE_CHANGE`; unknown names keep their upper-case form. */

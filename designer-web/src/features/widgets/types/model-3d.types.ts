@@ -143,6 +143,8 @@ export interface Model3DLabel {
 export interface Model3DLabelValues {
   value?: unknown
   color?: string
+  /** Status colour: a bar on the label's left edge (`label_<id>_accent`). */
+  accent?: string
 }
 
 export type Model3DObjectKind = 'box' | 'cylinder' | 'sphere' | 'model' | 'conveyor'

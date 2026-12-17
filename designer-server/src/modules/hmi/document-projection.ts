@@ -48,6 +48,7 @@ const LEGACY_ACTION: Record<string, string> = {
   ackAlarms: 'ACK_ALARMS',
   notify: 'NOTIFY',
   setLanguage: 'SET_LANGUAGE',
+  focus3d: 'FOCUS_3D',
 };
 
 /**

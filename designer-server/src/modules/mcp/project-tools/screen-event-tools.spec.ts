@@ -70,6 +70,11 @@ function setup() {
         { id: popupScreenId, name: 'Pump Popup' },
       ]),
     },
+    widget: {
+      findMany: jest
+        .fn()
+        .mockResolvedValue([{ id: 'model-widget-1', name: 'Factory 3D' }]),
+    },
   };
   const eventHandlers = {
     list: jest.fn().mockResolvedValue(existing),
@@ -238,5 +243,33 @@ describe('ScreenEventProjectTools', () => {
     expect(error.message).toBe(
       'Handler có sẵn của sự kiện SCREEN_CLOSE: bad; Event handler 9: x',
     );
+  });
+
+  it('set_screen_events resolves FOCUS_3D target MODEL_3D widget by name', async () => {
+    const { tool, eventHandlers } = setup();
+    await tool('set_screen_events').run(ctx, {
+      screenId,
+      event: 'SCREEN_OPEN',
+      actions: [
+        {
+          action: 'FOCUS_3D',
+          target: 'Factory 3D',
+          config: { partKey: 'CNC46', duration: 800 },
+        },
+      ],
+    });
+    expect(eventHandlers.replace).toHaveBeenCalledWith(projectId, {
+      screenId,
+      handlers: [
+        expect.objectContaining({ id: 'h-close', event: 'SCREEN_CLOSE' }),
+        {
+          event: 'SCREEN_OPEN',
+          action: 'FOCUS_3D',
+          target: 'model-widget-1',
+          config: { partKey: 'CNC46', duration: 800 },
+          sortOrder: 0,
+        },
+      ],
+    });
   });
 });

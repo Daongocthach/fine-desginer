@@ -557,6 +557,75 @@ describe('set_widget_actions tool', () => {
     });
   });
 
+  it('creates FOCUS_3D actions targeting MODEL_3D widgets by name or id', async () => {
+    const { tools } = setup([
+      button('btn-1', 'Focus CNC46'),
+      { ...button('model-1', 'Factory 3D', 'MODEL_3D'), locked: true },
+    ]);
+
+    const res = (await runTool(
+      'set_widget_actions',
+      {
+        widgetId: 'btn-1',
+        event: 'CLICK',
+        actions: [
+          {
+            action: 'FOCUS_3D',
+            target: 'Factory 3D',
+            config: { partKey: 'CNC46', distance: 1.2, duration: 700 },
+          },
+        ],
+      },
+      tools,
+    )) as { actions: { action: string; target: string; config: Record<string, unknown> }[] };
+    expect(res.actions).toEqual([
+      expect.objectContaining({
+        action: 'FOCUS_3D',
+        target: 'model-1',
+        config: { partKey: 'CNC46', distance: 1.2, duration: 700 },
+      }),
+    ]);
+
+    const homeRes = (await runTool(
+      'set_widget_actions',
+      {
+        widgetId: 'btn-1',
+        event: 'CLICK',
+        actions: [{ action: 'FOCUS_3D', target: 'model-1', config: { view: 'home' } }],
+      },
+      tools,
+    )) as { actions: { action: string; target: string; config: Record<string, unknown> }[] };
+    expect(homeRes.actions[0]).toMatchObject({
+      action: 'FOCUS_3D',
+      target: 'model-1',
+      config: { view: 'home' },
+    });
+
+    // Rejects non-MODEL_3D targets and missing config.
+    await expect(
+      runTool(
+        'set_widget_actions',
+        {
+          widgetId: 'btn-1',
+          event: 'CLICK',
+          actions: [{ action: 'FOCUS_3D', target: 'btn-1', config: { view: 'home' } }],
+        },
+        tools,
+      ),
+    ).rejects.toThrow('MODEL_3D');
+    await expect(
+      runTool(
+        'set_widget_actions',
+        {
+          widgetId: 'btn-1',
+          event: 'CLICK',
+          actions: [{ action: 'FOCUS_3D', target: 'model-1', config: {} }],
+        },
+        tools,
+      ),
+    ).rejects.toThrow('partKey');
+  });
+
   it('surfaces widget actions clearly in read_widgets and get_screen_summary', async () => {
     const { tools } = setup();
     await runTool(

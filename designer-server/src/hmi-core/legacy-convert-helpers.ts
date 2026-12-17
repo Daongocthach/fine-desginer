@@ -47,6 +47,7 @@ const ACTION_MAP: Record<string, NodeAction['type']> = {
   ACK_ALARMS: 'ackAlarms',
   NOTIFY: 'notify',
   SET_LANGUAGE: 'setLanguage',
+  FOCUS_3D: 'focus3d',
 };
 export function asObject(value: unknown): JsonObject {
   return value && typeof value === 'object' && !Array.isArray(value)

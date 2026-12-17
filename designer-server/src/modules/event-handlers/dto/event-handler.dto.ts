@@ -38,7 +38,7 @@ export class EventHandlerDto {
   @ApiProperty({
     example: 'RUN_SCRIPT',
     description:
-      'NAVIGATE_SCREEN, OPEN_POPUP, CLOSE_POPUP, WRITE_TAG, RUN_SCRIPT, ACK_ALARMS, NOTIFY, SET_LANGUAGE',
+      'NAVIGATE_SCREEN, OPEN_POPUP, CLOSE_POPUP, WRITE_TAG, RUN_SCRIPT, ACK_ALARMS, NOTIFY, SET_LANGUAGE, FOCUS_3D',
   })
   @IsString()
   @MinLength(1)
@@ -54,7 +54,7 @@ export class EventHandlerDto {
   @ApiPropertyOptional({
     type: Object,
     description:
-      'RUN_SCRIPT: { assetId, function, args? }; WRITE_TAG: { mode (set|toggle|increment|bit-set|bit-clear|bit-toggle), value?, bit? }; ACK_ALARMS: { alarmIds? }; NOTIFY: { message, tone? }; SET_LANGUAGE: { locale }; TIMER: { intervalMs }; ALARM_RAISED/ALARM_CLEARED: { alarmIds? }',
+      'RUN_SCRIPT: { assetId, function, args? }; WRITE_TAG: { mode (set|toggle|increment|bit-set|bit-clear|bit-toggle), value?, bit? }; ACK_ALARMS: { alarmIds? }; NOTIFY: { message, tone? }; SET_LANGUAGE: { locale }; FOCUS_3D: { partKey? | view?: "home", distance?, duration? }; TIMER: { intervalMs }; ALARM_RAISED/ALARM_CLEARED: { alarmIds? }',
   })
   @IsOptional()
   @IsObject()

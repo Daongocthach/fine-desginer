@@ -44,10 +44,11 @@ export const ACTION_TYPES = [
   'CLOSE_POPUP',
   'WRITE_TAG',
   'RUN_SCRIPT',
-  // SCADA actions (runtime only): acknowledge alarms, show a message, change the runtime language.
+  // SCADA actions (runtime only): acknowledge alarms, show a message, change the runtime language, focus 3D camera.
   'ACK_ALARMS',
   'NOTIFY',
   'SET_LANGUAGE',
+  'FOCUS_3D',
 ] as const
 
 export type WidgetEvent = (typeof WIDGET_EVENTS)[number]
@@ -101,6 +102,14 @@ export const DEFAULT_REPEAT_INTERVAL_MS = 250
 export const NOTIFY_TONES = ['info', 'success', 'warning', 'error'] as const
 export type NotifyTone = (typeof NOTIFY_TONES)[number]
 export const MAX_NOTIFY_MESSAGE_LENGTH = 500
+/** FOCUS_3D defaults and bounds. */
+export const DEFAULT_FOCUS_3D_DURATION_MS = 700
+export const MIN_FOCUS_3D_DURATION_MS = 0
+export const MAX_FOCUS_3D_DURATION_MS = 10_000
+export const DEFAULT_FOCUS_3D_DISTANCE = 1
+export const MIN_FOCUS_3D_DISTANCE = 0.1
+export const MAX_FOCUS_3D_DISTANCE = 10
+export const MAX_FOCUS_3D_PART_KEY_LENGTH = 200
 
 const EVENT_ALIASES: Record<string, string> = { ONCLICK: 'CLICK', ONLOAD: 'LOAD' }
 const ACTION_ALIASES: Record<string, EventActionType> = {
@@ -115,6 +124,7 @@ const ACTION_ALIASES: Record<string, EventActionType> = {
   TOAST: 'NOTIFY',
   SETLANGUAGE: 'SET_LANGUAGE',
   SETLOCALE: 'SET_LANGUAGE',
+  FOCUS3D: 'FOCUS_3D',
 }
 
 export function normalizeEventName(value: unknown): string {

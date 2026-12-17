@@ -3,11 +3,18 @@ import type { ScriptHostController } from '@/features/project-code/script-host/s
 import type { TagValueSnapshot } from '@/features/tags/types'
 import {
   actionTypeOf,
+  DEFAULT_FOCUS_3D_DISTANCE,
+  DEFAULT_FOCUS_3D_DURATION_MS,
+  MAX_FOCUS_3D_DISTANCE,
+  MAX_FOCUS_3D_DURATION_MS,
   MAX_NOTIFY_MESSAGE_LENGTH,
+  MIN_FOCUS_3D_DISTANCE,
+  MIN_FOCUS_3D_DURATION_MS,
   NOTIFY_TONES,
   type NotifyTone,
   type RunScriptConfig,
 } from './event-actions.utils'
+import type { Focus3DCommand } from './model-3d-runtime-registry'
 import { writeTagActionValue, type WriteTagActionConfig } from './widget-actions.utils'
 import type { TagWriter, WidgetAction } from '../types'
 
@@ -39,6 +46,8 @@ export interface ActionContext {
   onAcknowledgeAlarms?: (alarmIds?: string[]) => Promise<boolean | void>
   onNotify?: (message: string, tone: NotifyTone) => void
   onSetLanguage?: (locale: string) => boolean | void
+  /** Runtime only: flies a MODEL_3D widget's camera to a part or back to its home view. */
+  onFocus3D?: (widgetId: string, command: Focus3DCommand) => void
   /** Asks the operator before a write; absent for unattended events (timers, tag changes). */
   confirmWrite?: (value: unknown, message?: string) => Promise<boolean>
   /** Every write asks first (a button's "require confirmation"). */
@@ -121,6 +130,28 @@ export async function executeEventAction(
     const locale = (action.config as Record<string, unknown> | undefined)?.locale
     if (!context.onSetLanguage || typeof locale !== 'string' || !locale) return
     if (context.onSetLanguage(locale) === false) throw new ReportedActionError()
+    return
+  }
+  if (type === 'FOCUS_3D') {
+    if (!target || !context.onFocus3D) return
+    const config = (action.config ?? {}) as Record<string, unknown>
+    const rawDuration = config.duration
+    const duration =
+      typeof rawDuration === 'number' && Number.isFinite(rawDuration)
+        ? Math.min(MAX_FOCUS_3D_DURATION_MS, Math.max(MIN_FOCUS_3D_DURATION_MS, Math.round(rawDuration)))
+        : DEFAULT_FOCUS_3D_DURATION_MS
+    if (config.view === 'home') {
+      context.onFocus3D(target, { view: 'home', duration })
+      return
+    }
+    const partKey = typeof config.partKey === 'string' ? config.partKey.trim() : ''
+    if (!partKey) return
+    const rawDistance = config.distance
+    const distance =
+      typeof rawDistance === 'number' && Number.isFinite(rawDistance)
+        ? Math.min(MAX_FOCUS_3D_DISTANCE, Math.max(MIN_FOCUS_3D_DISTANCE, rawDistance))
+        : DEFAULT_FOCUS_3D_DISTANCE
+    context.onFocus3D(target, { partKey, distance, duration })
     return
   }
   if (type === 'RUN_SCRIPT') {

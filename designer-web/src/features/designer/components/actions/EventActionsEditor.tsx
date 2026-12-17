@@ -24,6 +24,7 @@ import {
 import type { TagOption } from '../../utils/tag-picker.utils'
 import { EventActionStep } from './EventActionStep'
 import { ActionTypeMenuContent, EventOptionsSection } from './EventChainParts'
+import type { Model3DTargetOption } from './event-action-meta.utils'
 import type { LanguageOption } from './ScadaActionForms'
 
 export interface EventActionsEditorProps {
@@ -44,6 +45,10 @@ export interface EventActionsEditorProps {
   onOpenCode?: (assetId?: string) => void
   /** Project languages (SET_LANGUAGE targets). */
   languages?: readonly LanguageOption[]
+  /** MODEL_3D widgets on the current screen (FOCUS_3D targets). */
+  model3DWidgets?: readonly Model3DTargetOption[]
+  /** Preferred default target for FOCUS_3D (e.g. current MODEL_3D widget in PART_CLICK). */
+  defaultFocus3DTarget?: string
 }
 
 /**
@@ -65,6 +70,8 @@ export function EventActionsEditor({
   watchableTags,
   onOpenCode,
   languages = [],
+  model3DWidgets = [],
+  defaultFocus3DTarget,
 }: EventActionsEditorProps) {
   const { t } = useTranslation()
   const [opened, setOpened] = useState<string[]>([])
@@ -91,6 +98,8 @@ export function EventActionsEditor({
           watchableTags={watchableTags}
           onOpenCode={onOpenCode}
           languages={languages}
+          model3DWidgets={model3DWidgets}
+          defaultFocus3DTarget={defaultFocus3DTarget}
         />
       ))}
       {hidden.length > 0 && (
@@ -133,6 +142,8 @@ function EventChain({
   watchableTags,
   onOpenCode,
   languages = [],
+  model3DWidgets = [],
+  defaultFocus3DTarget,
 }: {
   event: string
   chain: WidgetAction[]
@@ -140,7 +151,16 @@ function EventChain({
   onChange: (chain: WidgetAction[]) => void
 } & Pick<
   EventActionsEditorProps,
-  'pages' | 'popups' | 'scripts' | 'tags' | 'writableTags' | 'watchableTags' | 'onOpenCode' | 'languages'
+  | 'pages'
+  | 'popups'
+  | 'scripts'
+  | 'tags'
+  | 'writableTags'
+  | 'watchableTags'
+  | 'onOpenCode'
+  | 'languages'
+  | 'model3DWidgets'
+  | 'defaultFocus3DTarget'
 >) {
   const { t } = useTranslation()
   const [dragged, setDragged] = useState<number>()
@@ -160,7 +180,9 @@ function EventChain({
             ? popups.find((popup) => !popup.disabled)?.id
             : type === 'WRITE_TAG'
               ? writableTags[0]?.id
-              : undefined,
+              : type === 'FOCUS_3D'
+                ? (defaultFocus3DTarget ?? model3DWidgets[0]?.id)
+                : undefined,
       scriptId: scripts[0]?.id,
       locale: languages[0]?.locale,
       scriptFunction: scripts[0] ? parseScriptExports(scripts[0].source).functions[0]?.name : undefined,
@@ -257,6 +279,7 @@ function EventChain({
                 tags={tags}
                 writableTags={writableTags}
                 languages={languages}
+                model3DWidgets={model3DWidgets}
                 onToggleExpand={() => toggleExpand(key)}
                 onReplace={(next) => replace(index, next)}
                 onMove={(toIndex) => onChange(moveItem(chain, index, toIndex))}

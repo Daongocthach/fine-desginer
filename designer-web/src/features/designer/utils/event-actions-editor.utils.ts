@@ -91,6 +91,13 @@ function createActionOfType(
   if (type === 'NOTIFY') return { ...base, config: { ...options, message: '', tone: 'info' } }
   if (type === 'SET_LANGUAGE')
     return { ...base, config: defaults.locale ? { ...options, locale: defaults.locale } : options }
+  if (type === 'FOCUS_3D')
+    return {
+      ...base,
+      target: defaults.target ?? null,
+      // PART_CLICK gets config.partKey from Model3DPartInteraction; other events start at Home so the action is valid right away.
+      config: event === 'PART_CLICK' ? options : { ...options, view: 'home' },
+    }
   if (type === 'CLOSE_POPUP' || type === 'ACK_ALARMS') return { ...base, config: options }
   return { ...base, target: defaults.target ?? null, config: options }
 }

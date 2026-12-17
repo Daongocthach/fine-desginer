@@ -14,15 +14,18 @@ import type {
   Model3DVector,
   Model3DView,
 } from '../../types'
+import type { Model3DFocusOptions } from './model-3d-camera-tween'
 import type { GizmoMode } from './model-3d-gizmo'
 import { Model3DScene, supportsWebGL } from './model-3d-scene'
 
-/** Camera commands of an interactive viewport (viewer dialog toolbar). */
+/** Camera commands of an interactive viewport (viewer dialog toolbar and runtime FOCUS_3D). */
 export interface Model3DViewportHandle {
   setView: (view: Model3DView) => void
   fit: () => void
-  /** Turns the camera on a part or scene object and zooms to it. */
-  focus: (key: string) => void
+  /** Turns the camera on a part (key, unique node name, or `object:<id>`) and zooms to it. */
+  focus: (key: string, options?: Model3DFocusOptions) => void
+  /** Returns the camera to the saved view (or fits the whole model when none is saved). */
+  home: (options?: Pick<Model3DFocusOptions, 'animate' | 'duration'>) => void
   getCamera: () => Model3DCamera
   /** Part or object under a client position (context menu of the 3D editor). */
   pickAt: (clientX: number, clientY: number) => Model3DPick | null
@@ -72,6 +75,8 @@ export interface Model3DViewportProps {
   onPartsChange?: (parts: Model3DPart[]) => void
   onCameraChange?: (camera: Model3DCamera) => void
   onReady?: (handle: Model3DViewportHandle | null) => void
+  /** Fires `true` once the scene and its model (if any) are loaded and oriented, `false` while loading/unmounted. */
+  onModelReady?: (ready: boolean) => void
   /** Lighter drawing for weak runtime panels (see `Model3DSceneOptions.lowPower`); fixed per scene. */
   lowPower?: boolean
 }
@@ -108,6 +113,7 @@ export function Model3DViewport({
   onPartsChange,
   onCameraChange,
   onReady,
+  onModelReady,
   lowPower = false,
 }: Model3DViewportProps) {
   const { t } = useTranslation()
@@ -117,6 +123,7 @@ export function Model3DViewport({
   const cameraChanged = useStableCallback((camera: Model3DCamera) => onCameraChange?.(camera))
   const partsChanged = useStableCallback((parts: Model3DPart[]) => onPartsChange?.(parts))
   const ready = useStableCallback((handle: Model3DViewportHandle | null) => onReady?.(handle))
+  const modelReady = useStableCallback((isReady: boolean) => onModelReady?.(isReady))
   const picked = useStableCallback((pick: Model3DPick | null) => onPick?.(pick))
   const hovered = useStableCallback((pick: Model3DPick | null, x: number, y: number) => onHover?.(pick, x, y))
   const hoverEnabled = Boolean(onHover)
@@ -146,7 +153,8 @@ export function Model3DViewport({
       ready({
         setView: (view) => created.setView(view),
         fit: () => created.fit(),
-        focus: (key) => created.focus(key),
+        focus: (key, options) => created.focus(key, options),
+        home: (options) => created.home(options),
         getCamera: () => created.getCamera(),
         pickAt: (x, y) => created.pickAt(x, y),
         floorPointAt: (x, y) => created.objectEditing?.floorPointAt(x, y) ?? null,
@@ -216,6 +224,7 @@ export function Model3DViewport({
   // included), and re-applying the saved camera would undo the operator's orbit.
   const cameraKey = camera ? JSON.stringify(camera) : ''
   const partsKey = JSON.stringify(parts)
+  const partNamesKey = JSON.stringify(settings.partNames)
   const partValuesKey = JSON.stringify(partValues ?? {})
   const labelsKey = JSON.stringify(settings.labels)
   const labelValuesKey = JSON.stringify(labelValues ?? {})
@@ -225,6 +234,9 @@ export function Model3DViewport({
   useEffect(() => {
     scene?.setParts(JSON.parse(partsKey) as Model3DSettings['parts'])
   }, [scene, partsKey, loadedUrl])
+  useEffect(() => {
+    scene?.setPartNames(JSON.parse(partNamesKey) as Record<string, string>)
+  }, [scene, partNamesKey, loadedUrl])
   useEffect(() => {
     scene?.setPartValues(JSON.parse(partValuesKey) as Record<string, Model3DPartValues>)
   }, [scene, partValuesKey, loadedUrl])
@@ -275,6 +287,12 @@ export function Model3DViewport({
   useEffect(() => {
     scene?.objectEditing?.setDragEnabled(objectDrag)
   }, [scene, objectDrag])
+  // Declared after orientation/camera/parts/objects effects so queued FOCUS_3D runs once ready.
+  const isModelReady = Boolean(scene && (!url || loadedUrl === url))
+  // Reported again for every new scene: its handle registers afresh, without readiness.
+  useEffect(() => {
+    modelReady(isModelReady)
+  }, [isModelReady, modelReady, scene])
 
   return (
     <div className="relative h-full w-full">

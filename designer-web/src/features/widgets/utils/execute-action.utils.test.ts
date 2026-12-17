@@ -54,4 +54,28 @@ describe('executeEventAction SCADA actions', () => {
     )
     expect(onWriteTag).toHaveBeenCalledWith('t', 17)
   })
+
+  it('runs FOCUS_3D for part keys, node names and home view (including PART_CLICK precedence)', async () => {
+    const onFocus3D = vi.fn()
+    await run(
+      { event: 'CLICK', action: 'FOCUS_3D', target: 'model-1', config: { partKey: 'CNC46' } },
+      { onFocus3D },
+    )
+    await run(
+      { event: 'CLICK', action: 'focus3d', target: 'model-1', config: { view: 'home', duration: 400 } },
+      { onFocus3D },
+    )
+    await run(
+      { event: 'PART_CLICK', action: 'FOCUS_3D', target: 'model-1', config: { partKey: '0/1', view: 'home' } },
+      { onFocus3D },
+    )
+    // Missing target or partKey/view is ignored safely
+    await run({ event: 'CLICK', action: 'FOCUS_3D', config: { partKey: 'CNC46' } }, { onFocus3D })
+    await run({ event: 'CLICK', action: 'FOCUS_3D', target: 'model-1', config: {} }, { onFocus3D })
+    expect(onFocus3D.mock.calls).toEqual([
+      ['model-1', { partKey: 'CNC46', distance: 1, duration: 700 }],
+      ['model-1', { view: 'home', duration: 400 }],
+      ['model-1', { view: 'home', duration: 700 }],
+    ])
+  })
 })

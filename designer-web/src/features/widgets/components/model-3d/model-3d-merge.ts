@@ -1,10 +1,11 @@
-import { InstancedMesh, Matrix4, Mesh, SkinnedMesh, type BufferGeometry, type Material, type Object3D } from 'three'
+import { Box3, InstancedMesh, Matrix4, Mesh, SkinnedMesh, type BufferGeometry, type Material, type Object3D } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-/** What merging changed: meshes taken out of the scene and the merged meshes that replace them. */
+/** What merging changed: meshes taken out of the scene, the merged meshes that replace them, and model-local bounds of merged parts. */
 export interface MergeResult {
   removed: Mesh[]
   added: Mesh[]
+  bounds: Map<string, Box3>
 }
 
 /** A mesh's own material, before any look replaced it (looks clone materials). */
@@ -76,10 +77,38 @@ export function mergeUnit(unit: Object3D, { skip, materialOf = (mesh) => mesh.ma
   return result
 }
 
+/** Records model-local bounds of each removed mesh on itself and its ancestor parts before detachment. */
+function recordMergedBounds(
+  mesh: Mesh,
+  model: Object3D,
+  toModel: Matrix4,
+  keyOf: (object: Object3D) => string | undefined,
+  bounds: Map<string, Box3>,
+) {
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
+  const geomBox = mesh.geometry.boundingBox
+  if (!geomBox || geomBox.isEmpty()) return
+  const localBox = geomBox.clone().applyMatrix4(new Matrix4().multiplyMatrices(toModel, mesh.matrixWorld))
+  for (let current: Object3D | null = mesh; current && current !== model; current = current.parent) {
+    const key = keyOf(current)
+    if (!key) continue
+    const existing = bounds.get(key)
+    if (existing) existing.union(localBox)
+    else bounds.set(key, localBox.clone())
+  }
+}
+
 /** Merges the meshes below `unit` into one mesh per material, children of `unit`, in place of them. */
-function mergeInto(unit: Object3D, result: MergeResult) {
+function mergeInto(
+  unit: Object3D,
+  model: Object3D,
+  toModel: Matrix4,
+  keyOf: (object: Object3D) => string | undefined,
+  result: MergeResult,
+) {
   const { sources, merged } = mergeUnit(unit)
   for (const mesh of sources) {
+    recordMergedBounds(mesh, model, toModel, keyOf, result.bounds)
     mesh.removeFromParent()
     result.removed.push(mesh)
   }
@@ -101,12 +130,13 @@ export function mergeStaticMeshes(
   keyOf: (object: Object3D) => string | undefined,
   hasActiveBelow: (key: string) => boolean,
 ): MergeResult {
-  const result: MergeResult = { removed: [], added: [] }
+  const result: MergeResult = { removed: [], added: [], bounds: new Map() }
   model.updateMatrixWorld(true)
+  const toModel = new Matrix4().copy(model.matrixWorld).invert()
   const visit = (object: Object3D) => {
     const key = keyOf(object)
     if (key !== undefined && !hasActiveBelow(key)) {
-      mergeInto(object, result)
+      mergeInto(object, model, toModel, keyOf, result)
       return
     }
     for (const child of [...object.children]) visit(child)

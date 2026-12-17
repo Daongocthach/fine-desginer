@@ -3,6 +3,7 @@ import {
   Bell,
   CheckCheck,
   Code2,
+  Focus,
   Languages,
   MonitorPlay,
   PencilLine,
@@ -10,9 +11,33 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { CodeAsset } from '@/features/project-code/types'
-import type { WidgetAction } from '@/features/widgets/types'
+import type { DesignerWidget, WidgetAction } from '@/features/widgets/types'
 import { actionTypeOf, type EventActionType, type EventOptions } from '@/features/widgets/utils/event-actions.utils'
+import { model3DSettings } from '@/features/widgets/utils/model-3d.utils'
 import type { TagOption } from '../../utils/tag-picker.utils'
+
+export interface Model3DTargetOption {
+  id: string
+  name: string
+  partNames: Record<string, string>
+  objects: ReadonlyArray<{ id: string; name: string }>
+}
+
+/** Extracts MODEL_3D widgets on the screen as targets for FOCUS_3D actions. */
+export function model3DTargetOptions(widgets: readonly DesignerWidget[] | undefined): Model3DTargetOption[] {
+  if (!widgets?.length) return []
+  return widgets
+    .filter((widget) => widget.type.toUpperCase() === 'MODEL_3D')
+    .map((widget) => {
+      const settings = model3DSettings(widget.config)
+      return {
+        id: widget.id,
+        name: widget.name || widget.type,
+        partNames: settings.partNames,
+        objects: settings.objects.map((item) => ({ id: item.id, name: item.name || item.id })),
+      }
+    })
+}
 
 /** Short one-line target summary shown on a collapsed action step. */
 export function summarizeAction(
@@ -22,11 +47,15 @@ export function summarizeAction(
     popups,
     tags,
     scripts,
+    model3DWidgets = [],
+    homeLabel = 'Home',
   }: {
     pages: ReadonlyArray<{ id: string; name: string }>
     popups: ReadonlyArray<{ id: string; name: string }>
     tags: readonly TagOption[]
     scripts: readonly CodeAsset[]
+    model3DWidgets?: ReadonlyArray<{ id: string; name: string }>
+    homeLabel?: string
   },
 ): string | undefined {
   const type = actionTypeOf(action)
@@ -61,6 +90,17 @@ export function summarizeAction(
       return typeof config.message === 'string' && config.message.trim() ? config.message.trim() : undefined
     case 'ACK_ALARMS':
       return undefined
+    case 'FOCUS_3D': {
+      const widgetName = model3DWidgets.find((widget) => widget.id === action.target)?.name
+      const viewLabel =
+        config.view === 'home'
+          ? homeLabel
+          : typeof config.partKey === 'string' && config.partKey.trim()
+            ? config.partKey.trim()
+            : undefined
+      if (widgetName && viewLabel) return `${widgetName} · ${viewLabel}`
+      return widgetName ?? viewLabel
+    }
   }
 }
 
@@ -73,11 +113,12 @@ export const ACTION_TYPE_ICONS: Record<EventActionType, LucideIcon> = {
   NOTIFY: Bell,
   SET_LANGUAGE: Languages,
   ACK_ALARMS: CheckCheck,
+  FOCUS_3D: Focus,
 }
 
 /** Action types grouped for the "add action" menu, in display order. */
 export const ACTION_TYPE_GROUPS: ReadonlyArray<{ key: string; types: readonly EventActionType[] }> = [
-  { key: 'navigation', types: ['NAVIGATE_SCREEN', 'OPEN_POPUP', 'CLOSE_POPUP'] },
+  { key: 'navigation', types: ['NAVIGATE_SCREEN', 'OPEN_POPUP', 'CLOSE_POPUP', 'FOCUS_3D'] },
   { key: 'data', types: ['WRITE_TAG', 'RUN_SCRIPT'] },
   { key: 'system', types: ['NOTIFY', 'SET_LANGUAGE', 'ACK_ALARMS'] },
 ]

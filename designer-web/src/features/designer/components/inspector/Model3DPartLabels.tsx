@@ -37,7 +37,7 @@ interface Model3DPartLabelsProps {
 /**
  * Labels pinned above one part of a MODEL_3D widget: caption, the value of a
  * bound tag with unit and decimals, colours and an offset. Value and text
- * colour are ordinary bindings (`label_<id>_value`, `label_<id>_color`).
+ * colour and status colour are ordinary bindings (`label_<id>_value`, `label_<id>_color`, `label_<id>_accent`).
  */
 export function Model3DPartLabels({
   widget,
@@ -162,6 +162,13 @@ function LabelEditor({
         widget={widget}
         property={labelBindingProperty(label.id, 'color')}
         label={t('designer.model3d.label.colorTag')}
+        projectId={projectId}
+        onBindingsChange={onBindingsChange}
+      />
+      <InlineTagBinding
+        widget={widget}
+        property={labelBindingProperty(label.id, 'accent')}
+        label={t('designer.model3d.label.accentTag')}
         projectId={projectId}
         onBindingsChange={onBindingsChange}
       />

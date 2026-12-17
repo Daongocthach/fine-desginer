@@ -127,7 +127,8 @@ export type ActionType =
   | 'writeTag'
   | 'ackAlarms'
   | 'notify'
-  | 'setLanguage';
+  | 'setLanguage'
+  | 'focus3d';
 export type WriteMode =
   | 'set'
   | 'toggle'
@@ -141,7 +142,7 @@ export interface NodeAction {
   /** Event declared by the component manifest (e.g. `click`, `change`). */
   event: string;
   type: ActionType;
-  /** Screen id (navigate/openPopup), tag id (writeTag). */
+  /** Screen id (navigate/openPopup), tag id (writeTag), MODEL_3D widget id (focus3d). */
   target?: string;
   config?: {
     mode?: WriteMode;
@@ -159,6 +160,11 @@ export interface NodeAction {
     /** openPopup: tags passed to a parameterized popup (popup tag id → shown tag id). */
     tagMap?: Record<string, string>;
     tagPrefix?: string;
+    /** focus3d: part key/name (or view: 'home'), optional distance multiplier and duration (ms). */
+    partKey?: string;
+    view?: 'home';
+    distance?: number;
+    duration?: number;
   };
 }
 

@@ -162,4 +162,58 @@ describe('WidgetActionsPanel chains', () => {
     )
     expect(screen.getByText('Hàm "main" không tồn tại trong file')).toBeInTheDocument()
   })
+
+  it('creates and edits a FOCUS_3D action targeting a MODEL_3D widget on the screen', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn<(actions: WidgetAction[]) => void>()
+    const modelWidget: DesignerWidget = {
+      id: 'model-1',
+      type: 'MODEL_3D',
+      name: 'Factory 3D',
+      x: 0,
+      y: 0,
+      width: 600,
+      height: 400,
+      rotation: 0,
+      zIndex: 0,
+      config: {},
+    }
+    function FocusStateful() {
+      const [actions, setActions] = useState<WidgetAction[]>([])
+      return (
+        <WidgetActionsPanel
+          projectId="p1"
+          widget={{ ...buttonWith({}), actions }}
+          widgets={[modelWidget]}
+          onChange={(next) => {
+            setActions(next)
+            onSave(next)
+          }}
+        />
+      )
+    }
+    renderWithProviders(<FocusStateful />)
+    const click = screen.getByRole('region', { name: 'Khi nhấn' })
+    await user.click(within(click).getByRole('button', { name: 'Thêm hành động' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Bay camera 3D' }))
+    expect(onSave.mock.lastCall![0]).toEqual([
+      expect.objectContaining({
+        event: 'CLICK',
+        action: 'FOCUS_3D',
+        target: 'model-1',
+        config: { view: 'home' },
+      }),
+    ])
+
+    await user.click(screen.getByRole('combobox', { name: 'Góc nhìn' }))
+    await user.click(await screen.findByRole('option', { name: 'Chi tiết / vật thể 3D' }))
+    const partInput = screen.getByLabelText('Key hoặc tên chi tiết 3D')
+    fireEvent.change(partInput, { target: { value: 'CNC46' } })
+    fireEvent.blur(partInput)
+    expect(onSave.mock.lastCall![0][0]).toMatchObject({
+      action: 'FOCUS_3D',
+      target: 'model-1',
+      config: { partKey: 'CNC46' },
+    })
+  })
 })

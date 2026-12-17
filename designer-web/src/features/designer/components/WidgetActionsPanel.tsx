@@ -8,6 +8,7 @@ import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.uti
 import { DESIGNER_WIDGET_EVENTS, normalizeEventName } from '@/features/widgets/utils/event-actions.utils'
 import type { DesignerWidget, WidgetAction } from '@/features/widgets/types'
 import { EventActionsEditor } from './actions/EventActionsEditor'
+import { model3DTargetOptions } from './actions/event-action-meta.utils'
 
 const WRITABLE_ACCESS = new Set(['WRITE', 'READ_WRITE'])
 
@@ -34,6 +35,7 @@ interface WidgetActionsPanelProps {
 export function WidgetActionsPanel({
   projectId,
   widget,
+  widgets,
   onChange,
   showTitle = true,
   onOpenCode,
@@ -73,6 +75,8 @@ export function WidgetActionsPanel({
   const boundTagIds = new Set((widget.bindings ?? []).map((binding) => binding.tagId).filter(Boolean))
   const watchableTags = tags.filter((tag) => boundTagIds.has(tag.id))
   const scripts = useMemo(() => (codeQuery.data ?? []).filter((item) => item.kind === 'SCRIPT'), [codeQuery.data])
+  const model3DWidgets = useMemo(() => model3DTargetOptions(widgets), [widgets])
+  const defaultFocus3DTarget = widget.type.toUpperCase() === 'MODEL_3D' ? widget.id : undefined
   // PART_CLICK chains are edited per part (MODEL_3D Data tab), not here; they are kept as they are.
   const partActions = (widget.actions ?? []).filter((action) => normalizeEventName(action.event) === 'PART_CLICK')
   const ownActions = (widget.actions ?? []).filter((action) => normalizeEventName(action.event) !== 'PART_CLICK')
@@ -98,6 +102,8 @@ export function WidgetActionsPanel({
         watchableTags={watchableTags}
         onOpenCode={onOpenCode}
         languages={languagesQuery.data}
+        model3DWidgets={model3DWidgets}
+        defaultFocus3DTarget={defaultFocus3DTarget}
       />
       {screensQuery.isError && (
         <p role="alert" className="text-2xs text-destructive">

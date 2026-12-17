@@ -7,8 +7,13 @@
 import {
   BIT_WRITE_MODES,
   MAX_ALARM_IDS,
+  MAX_FOCUS_3D_DISTANCE,
+  MAX_FOCUS_3D_DURATION_MS,
+  MAX_FOCUS_3D_PART_KEY_LENGTH,
   MAX_NOTIFY_MESSAGE_LENGTH,
   MAX_WRITE_BIT,
+  MIN_FOCUS_3D_DISTANCE,
+  MIN_FOCUS_3D_DURATION_MS,
   NOTIFY_TONES,
   WRITE_TAG_MODES,
   type NotifyTone,
@@ -134,4 +139,45 @@ export function keyProblem(
 
 export function isNonIntegerDataType(dataType: string): boolean {
   return NON_INTEGER_TYPE_RE.test(dataType.trim());
+}
+
+/** Validates FOCUS_3D config: either `view: "home"` or non-empty `partKey`, plus optional `distance` and `duration`. */
+export function focus3dProblem(
+  config: Record<string, unknown>,
+): string | undefined {
+  const view = config.view;
+  if (view !== undefined && view !== null && view !== 'home')
+    return 'config.view must be "home"';
+  const partKey = config.partKey;
+  if (partKey !== undefined && partKey !== null) {
+    if (
+      typeof partKey !== 'string' ||
+      partKey.trim().length > MAX_FOCUS_3D_PART_KEY_LENGTH
+    )
+      return `config.partKey must be a string of at most ${MAX_FOCUS_3D_PART_KEY_LENGTH} characters`;
+  }
+  const hasPartKey = typeof partKey === 'string' && partKey.trim() !== '';
+  if (view !== 'home' && !hasPartKey)
+    return 'FOCUS_3D needs config.partKey or config.view: "home"';
+  const distance = config.distance;
+  if (distance !== undefined && distance !== null) {
+    if (
+      typeof distance !== 'number' ||
+      !Number.isFinite(distance) ||
+      distance < MIN_FOCUS_3D_DISTANCE ||
+      distance > MAX_FOCUS_3D_DISTANCE
+    )
+      return `config.distance must be a number between ${MIN_FOCUS_3D_DISTANCE} and ${MAX_FOCUS_3D_DISTANCE}`;
+  }
+  const duration = config.duration;
+  if (duration !== undefined && duration !== null) {
+    if (
+      typeof duration !== 'number' ||
+      !Number.isFinite(duration) ||
+      duration < MIN_FOCUS_3D_DURATION_MS ||
+      duration > MAX_FOCUS_3D_DURATION_MS
+    )
+      return `config.duration must be a number between ${MIN_FOCUS_3D_DURATION_MS} and ${MAX_FOCUS_3D_DURATION_MS}`;
+  }
+  return undefined;
 }

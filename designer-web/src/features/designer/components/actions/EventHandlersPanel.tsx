@@ -12,6 +12,7 @@ import { tagBelongsToProject } from '@/features/widgets/utils/binding-values.uti
 import { SCREEN_EVENTS } from '@/features/widgets/utils/event-actions.utils'
 import { getErrorMessage } from '@/services/api'
 import { EventActionsEditor } from './EventActionsEditor'
+import type { Model3DTargetOption } from './event-action-meta.utils'
 
 const WRITABLE_ACCESS = new Set(['WRITE', 'READ_WRITE'])
 
@@ -25,6 +26,7 @@ export function EventHandlersPanel({
   screenId,
   canEdit = true,
   popups = [],
+  model3DWidgets = [],
   onOpenCode,
 }: {
   projectId: string
@@ -32,6 +34,8 @@ export function EventHandlersPanel({
   canEdit?: boolean
   /** Popups of the screen (OPEN_POPUP targets). */
   popups?: ReadonlyArray<{ id: string; name: string }>
+  /** MODEL_3D widgets on the screen (FOCUS_3D targets). */
+  model3DWidgets?: readonly Model3DTargetOption[]
   onOpenCode?: (assetId?: string) => void
 }) {
   const { t } = useTranslation()
@@ -61,6 +65,7 @@ export function EventHandlersPanel({
       version={query.dataUpdatedAt}
       canEdit={canEdit}
       popups={popups}
+      model3DWidgets={model3DWidgets}
       onOpenCode={onOpenCode}
     />
   )
@@ -76,6 +81,7 @@ function HandlersDraft({
   version,
   canEdit,
   popups,
+  model3DWidgets,
   onOpenCode,
 }: {
   projectId: string
@@ -85,6 +91,7 @@ function HandlersDraft({
   version: number
   canEdit: boolean
   popups: ReadonlyArray<{ id: string; name: string }>
+  model3DWidgets: readonly Model3DTargetOption[]
   onOpenCode?: (assetId?: string) => void
 }) {
   const { t } = useTranslation()
@@ -171,6 +178,7 @@ function HandlersDraft({
         writableTags={writableTags}
         onOpenCode={onOpenCode}
         languages={languagesQuery.data}
+        model3DWidgets={model3DWidgets}
       />
       {save.error && (
         <p role="alert" className="text-xs text-destructive">

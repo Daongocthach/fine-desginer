@@ -182,4 +182,57 @@ describe('document-derived widget rows', () => {
     );
     expect(tx.widget.update).not.toHaveBeenCalled();
   });
+
+  it('round-trips FOCUS_3D actions on CLICK and PART_CLICK through projection', () => {
+    const modelId = '50000000-0000-4000-8000-000000000010';
+    const doc = convertLegacyScreen({ id: screenId, width: 1280, height: 720 }, [
+      {
+        id: modelId,
+        type: 'MODEL_3D',
+        x: 0,
+        y: 0,
+        width: 800,
+        height: 500,
+        config: {},
+        actions: [
+          {
+            id: actionId,
+            event: 'CLICK',
+            action: 'FOCUS_3D',
+            target: modelId,
+            config: { view: 'home', duration: 600 },
+            sortOrder: 0,
+          },
+          {
+            event: 'PART_CLICK',
+            action: 'FOCUS_3D',
+            target: modelId,
+            config: { partKey: '442/0/1' },
+            sortOrder: 0,
+          },
+        ],
+      },
+    ]).document;
+    const node = doc.nodes[modelId];
+    expect(node.actions?.[0]).toMatchObject({
+      type: 'focus3d',
+      target: modelId,
+      config: { view: 'home', duration: 600 },
+    });
+    expect(projectedActions(node)).toEqual([
+      expect.objectContaining({
+        id: actionId,
+        event: 'CLICK',
+        action: 'FOCUS_3D',
+        target: modelId,
+        config: { view: 'home', duration: 600 },
+      }),
+      expect.objectContaining({
+        event: 'PART_CLICK',
+        action: 'FOCUS_3D',
+        target: modelId,
+        config: { partKey: '442/0/1' },
+      }),
+    ]);
+  });
 });

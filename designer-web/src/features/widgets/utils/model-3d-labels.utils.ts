@@ -2,7 +2,7 @@ import type { Model3DLabel, Model3DLabelValues, Model3DVector, WidgetConfig } fr
 
 /** Label identifiers are short so binding names stay identifiers (`label_<id>_value`). */
 const LABEL_ID_RE = /^[a-z][a-z0-9]{0,11}$/
-const LABEL_BINDING_RE = /^label_([a-z][a-z0-9]{0,11})_(value|color)$/
+const LABEL_BINDING_RE = /^label_([a-z][a-z0-9]{0,11})_(value|color|accent)$/
 /** A model part key (`0/2`) or a scene object (`obj:<id>`). */
 const PART_KEY_RE = /^(\d+(\/\d+)*|obj:[a-z][a-z0-9]{0,11})$/
 
@@ -13,7 +13,7 @@ export const MAX_LABEL_DECIMALS = 6
 /** Most labels one widget shows. */
 export const MAX_LABELS = 100
 
-export type Model3DLabelProperty = 'value' | 'color'
+export type Model3DLabelProperty = 'value' | 'color' | 'accent'
 
 function isVector(value: unknown): value is Model3DVector {
   return (
@@ -113,7 +113,7 @@ export function labelBoundValues(values: WidgetConfig | undefined): Record<strin
     if (!parsed || value === undefined || value === null) continue
     const label = (labels[parsed.id] ??= {})
     if (parsed.property === 'value') label.value = value
-    else if (typeof value === 'string' && value.trim()) label.color = value.trim()
+    else if (typeof value === 'string' && value.trim()) label[parsed.property] = value.trim()
   }
   return labels
 }

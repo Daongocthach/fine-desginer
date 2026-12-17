@@ -368,12 +368,12 @@ export function checkActions(
           severity: 'error',
         });
       if (
-        action.type === 'openPopup' &&
+        (action.type === 'openPopup' || action.type === 'focus3d') &&
         (typeof action.target !== 'string' || !action.target)
       )
         issues.push({
           path: apath,
-          message: 'openPopup needs a target',
+          message: `${action.type} needs a target`,
           severity: 'error',
         });
       checkActionConfig(action, apath, issues);

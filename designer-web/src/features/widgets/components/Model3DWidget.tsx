@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from '@/common/components/ui/sonner'
 import { resolveApiAssetUrl } from '@/services/api'
 import { useModel3DPartInteraction } from '../hooks/useModel3DPartInteraction'
+import { useModel3DRegistry } from '../hooks/useModel3DRegistry'
 import { selectionOf, useModel3DEditorStore } from '../stores/model-3d-editor.store'
 import type { Model3DCamera, Model3DPart, Model3DPick, WidgetComponentProps } from '../types'
 import type { Model3DViewportHandle } from './model-3d/Model3DViewport'
@@ -50,6 +51,7 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
   const { t } = useTranslation()
   const settings = model3DSettings(widget.config)
   const { runtimeSimulation } = useProjectDesign()
+  const runtimeRegistry = useModel3DRegistry()
   const url = settings.modelUrl ? resolveApiAssetUrl(settings.modelUrl) : undefined
   const widgetId = widget.id
   const selection = useModel3DEditorStore((state) => (runtime ? null : selectionOf(state, widgetId)))
@@ -64,7 +66,9 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
   const selectedKey = selection?.key ?? null
   const gizmoMode = useModel3DEditorStore((state) => state.gizmoMode)
   const navigation = useModel3DEditorStore((state) => state.navigation)
-  const hoverKey = useModel3DEditorStore((state) => (editorOpen && state.hover?.widgetId === widgetId ? state.hover.key : null))
+  const hoverKey = useModel3DEditorStore((state) =>
+    editorOpen && state.hover?.widgetId === widgetId ? state.hover.key : null,
+  )
   const isolatedKey = useModel3DEditorStore((state) =>
     editorOpen && state.isolated?.widgetId === widgetId ? state.isolated.key : null,
   )
@@ -95,9 +99,16 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
   )
   const onReady = useCallback(
     (handle: Model3DViewportHandle | null) => {
-      if (!runtime) useModel3DEditorStore.getState().setHandle(widgetId, handle)
+      if (runtime) runtimeRegistry?.register(widgetId, handle)
+      else useModel3DEditorStore.getState().setHandle(widgetId, handle)
     },
-    [runtime, widgetId],
+    [runtime, runtimeRegistry, widgetId],
+  )
+  const onModelReady = useCallback(
+    (ready: boolean) => {
+      if (runtime) runtimeRegistry?.setReady(widgetId, ready)
+    },
+    [runtime, runtimeRegistry, widgetId],
   )
   const onPick = useCallback(
     (pick: Model3DPick | null) => {
@@ -126,7 +137,14 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
     },
     [widgetId],
   )
-  useEffect(() => () => useModel3DEditorStore.getState().setHandle(widgetId, null), [widgetId])
+  // The runtime handle leaves the registry when the viewport disposes its scene (`onReady(null)`):
+  // dropping it here too would also drop it when only these deps change, while the scene stays.
+  useEffect(
+    () => () => {
+      if (!runtime) useModel3DEditorStore.getState().setHandle(widgetId, null)
+    },
+    [runtime, widgetId],
+  )
 
   // While orbiting on the canvas, presses must not drag the widget or start a marquee.
   const stop = editing ? (event: SyntheticEvent) => event.stopPropagation() : undefined
@@ -193,6 +211,7 @@ export function Model3DScene({ widget, runtime, values, onPartClick, editing: ed
           onCameraChange={editing ? onCameraChange : undefined}
           onPartsChange={onPartsChange}
           onReady={onReady}
+          onModelReady={onModelReady}
           lowPower={Boolean(runtime) && !settings.runtimeHighQuality}
         />
       </Suspense>

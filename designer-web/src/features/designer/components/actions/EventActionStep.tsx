@@ -17,11 +17,12 @@ import { cn } from '@/utils/cn'
 import type { TagOption } from '../../utils/tag-picker.utils'
 import { TargetSelect, WriteTagActionForm } from './ActionForms'
 import { RunScriptActionForm } from './RunScriptActionForm'
-import { summarizeAction } from './event-action-meta.utils'
+import { summarizeAction, type Model3DTargetOption } from './event-action-meta.utils'
 import { ActionTypeIcon } from './EventChainParts'
 import { KeyNameField } from './KeyNameField'
 import { PopupParamsForm } from './PopupParamsForm'
 import { NotifyActionForm, SetLanguageActionForm, type LanguageOption } from './ScadaActionForms'
+import { Focus3DActionForm } from './Focus3DActionForm'
 import { InspectorIconButton } from '../inspector/InspectorButtons'
 
 interface EventActionStepProps {
@@ -37,6 +38,7 @@ interface EventActionStepProps {
   tags: readonly TagOption[]
   writableTags: readonly TagOption[]
   languages: readonly LanguageOption[]
+  model3DWidgets: readonly Model3DTargetOption[]
   onToggleExpand: () => void
   onReplace: (action: WidgetAction) => void
   onMove: (toIndex: number) => void
@@ -63,6 +65,7 @@ export function EventActionStep({
   tags,
   writableTags,
   languages,
+  model3DWidgets,
   onToggleExpand,
   onReplace,
   onMove,
@@ -77,7 +80,14 @@ export function EventActionStep({
   const { t } = useTranslation()
   const rowRef = useRef<HTMLLIElement>(null)
   const type = actionTypeOf(action)
-  const summary = summarizeAction(action, { pages, popups, tags, scripts })
+  const summary = summarizeAction(action, {
+    pages,
+    popups,
+    tags,
+    scripts,
+    model3DWidgets,
+    homeLabel: t('scripts.actions.focus3dModeHome'),
+  })
   const typeLabel = t(`scripts.actionTypes.${type}`, type)
 
   return (
@@ -199,6 +209,15 @@ export function EventActionStep({
           {type === 'NOTIFY' && <NotifyActionForm action={action} onChange={onReplace} />}
           {type === 'SET_LANGUAGE' && (
             <SetLanguageActionForm action={action} languages={languages} onChange={onReplace} />
+          )}
+          {type === 'FOCUS_3D' && (
+            <Focus3DActionForm
+              event={event}
+              action={action}
+              model3DWidgets={model3DWidgets}
+              disabled={disabled}
+              onChange={onReplace}
+            />
           )}
           {type === 'RUN_SCRIPT' && (
             <RunScriptActionForm

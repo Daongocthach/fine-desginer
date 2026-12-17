@@ -82,6 +82,17 @@ describe('checkActionConfig (document actions)', () => {
       [],
     );
     expect(issues({ type: 'setLanguage', config: {} })).toHaveLength(1);
+    expect(
+      issues({ type: 'focus3d', config: { partKey: 'CNC46', distance: 1.5, duration: 700 } }),
+    ).toEqual([]);
+    expect(issues({ type: 'focus3d', config: { view: 'home' } })).toEqual([]);
+    expect(issues({ type: 'focus3d', config: {} })).toHaveLength(1);
+    expect(
+      issues({ type: 'focus3d', config: { view: 'side' as never } }),
+    ).toHaveLength(1);
+    expect(
+      issues({ type: 'focus3d', config: { partKey: 'CNC46', distance: 0 } }),
+    ).toHaveLength(1);
   });
 });
 
@@ -105,6 +116,21 @@ describe('convertAction: SCADA actions', () => {
         'fallback',
       )?.type,
     ).toBe('setLanguage');
+    expect(
+      convertAction(
+        {
+          event: 'CLICK',
+          action: 'FOCUS_3D',
+          target: TAG,
+          config: { partKey: 'CNC46', duration: 600 },
+        },
+        'fallback',
+      ),
+    ).toMatchObject({
+      type: 'focus3d',
+      target: TAG,
+      config: { partKey: 'CNC46', duration: 600 },
+    });
   });
 
   it('keeps bit write modes', () => {

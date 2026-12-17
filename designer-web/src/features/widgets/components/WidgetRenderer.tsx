@@ -16,6 +16,7 @@ import { useScriptHost, useScriptWidgetProps } from '@/features/project-code/scr
 import { useScriptText } from '@/features/project-code/script-host/script-texts'
 import { splitWidgetProps } from '@/features/project-code/script-host/script-widgets'
 import { useWidgetEvents } from '../hooks/useWidgetEvents'
+import { useRuntimeActions } from '../hooks/useRuntimeActions'
 import { usePendingKeyCommit } from '../hooks/usePendingKeyCommit'
 import { useWidgetPress } from '../hooks/useWidgetPress'
 import { actionTypeOf, eventOptionsOf, withMigratedScript } from '../utils/event-actions.utils'
@@ -78,6 +79,7 @@ function WidgetRendererComponent({
   const sampleAllowed = useWidgetSampleMode(runtime)
   const isGlobalStale = useLiveDataStale()
   const requestWrite = useWidgetWriteGuard()
+  const runtimeActions = useRuntimeActions()
   const scriptHost = useScriptHost()
   const latestValues = useLatestTagValues()
   // Props a script set (`ctx.widget(...).set`, `ctx.setText`): they win over config and bound values.
@@ -203,6 +205,7 @@ function WidgetRendererComponent({
     if (type === 'CLOSE_POPUP') return Boolean(onClosePopup)
     if (type === 'WRITE_TAG') return Boolean(target && onWriteTag && !(controlWrites && target === writeTagId))
     if (type === 'RUN_SCRIPT') return Boolean(scriptHost)
+    if (type === 'FOCUS_3D') return Boolean(target && runtimeActions?.onFocus3D)
     return false
   })
   const actionEnabled = Boolean(runtime && clickRunnable && effectiveConfig.disabled !== true)

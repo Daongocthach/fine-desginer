@@ -28,6 +28,7 @@ import type {
 } from '../../screens/dto/save-screen-design.dto';
 import {
   definitions,
+  findModel3DWidget,
   findScreen,
   projectScreens,
   type CatalogEntry,
@@ -58,6 +59,8 @@ const ACTION_CONFIG_HINTS: Record<EventActionType, string> = {
   ACK_ALARMS: 'config?:{alarmIds?}',
   NOTIFY: `config:{message, tone?:"${NOTIFY_TONES.join('"|"')}"}`,
   SET_LANGUAGE: 'config:{locale}',
+  FOCUS_3D:
+    'target=model3dWidgetId|name, config:{partKey?:key|nodeName, view?:"home", distance?:number, duration?:ms}',
 };
 
 const ACTION_DESCRIPTION =
@@ -334,6 +337,18 @@ async function resolveAction(
 
   if (actionType === 'CLOSE_POPUP' && target) {
     target = findScreen(await deps.getScreens(), target, label).id;
+  }
+
+  if (actionType === 'FOCUS_3D') {
+    if (!target)
+      throw new BadRequestException(
+        `${label}: FOCUS_3D cần target (id hoặc tên widget MODEL_3D trên màn hình).`,
+      );
+    target = findModel3DWidget(
+      deps.context.draft.widgets,
+      target,
+      label,
+    ).id!;
   }
 
   if (event === 'VALUE_CHANGE' && config.tagIds !== undefined) {

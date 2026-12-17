@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import {
   alarmIdsOf,
   alarmIdsProblem,
+  focus3dProblem,
   isBitWriteMode,
   isNonIntegerDataType,
   isUuid,
@@ -46,6 +47,17 @@ export function normalizeScadaConfig(
     Object.assign(config, notifyConfig(config));
   }
   if (action === 'SET_LANGUAGE') fail(label, localeProblem(config.locale));
+  if (action === 'FOCUS_3D') {
+    fail(label, focus3dProblem(config));
+    if (typeof config.partKey === 'string') {
+      const trimmed = config.partKey.trim();
+      if (trimmed) config.partKey = trimmed;
+      else delete config.partKey;
+    } else if (config.partKey === null) delete config.partKey;
+    if (config.view === null) delete config.view;
+    if (config.distance === null) delete config.distance;
+    if (config.duration === null) delete config.duration;
+  }
   if (event === 'KEY') fail(label, keyProblem(config));
   if (event === 'WHILE_PRESSED') {
     const interval = config.intervalMs;

@@ -3,9 +3,9 @@ import {
   Group,
   PerspectiveCamera,
   Scene,
-  Sphere,
   Vector3,
   WebGLRenderer,
+  Sphere,
   type Object3D,
   type Texture,
 } from 'three'
@@ -43,8 +43,9 @@ import { boundLookKey, partLook } from './model-3d-looks'
 import { PartMotion } from './model-3d-motion'
 import { FramePacer } from './model-3d-frame-pacer'
 import { createOrbitControls, KeyboardWalk, setLeftDrag } from './model-3d-navigation'
-import { boundsOf, SceneHighlights } from './model-3d-highlight'
-import { cameraOf, groundPosition, lookAtFrom, modelOrientation, VIEW_DIRECTIONS } from './model-3d-placement'
+import { FocusMark, SceneHighlights } from './model-3d-highlight'
+import { boxOfPart, SceneCamera, type Model3DFocusOptions } from './model-3d-camera-tween'
+import { groundPosition, layoutSceneFrame, modelOrientation } from './model-3d-placement'
 import { niceSize, rebuildGrid } from './model-3d-grid'
 
 /** Frame-rate cap of `lowPower` scenes while something moves. */
@@ -119,7 +120,9 @@ export class Model3DScene {
   private objectConfigs: Model3DObject[] = []
   /** Objects frame the view while no model is loaded; refit when their box changes. */
   private objectsFrame = ''
-  private savedCamera = false
+  private readonly view: SceneCamera
+  private mergedBounds = new Map<string, Box3>()
+  private partNames: Record<string, string> = {}
   /** Gizmo and floor drag of scene objects (designer only). */
   private readonly editing?: ObjectEditing
   private gridSize = EMPTY_SIZE
@@ -138,6 +141,7 @@ export class Model3DScene {
   private lastFrameTime = 0
   /** Outlines of the selected parts/objects and the hovered part. */
   private readonly highlights = new SceneHighlights(this.scene, (key) => this.objectOf(key))
+  private readonly focusMark = new FocusMark(this.scene, (...args) => this.labels.showBadge(this.scene, ...args))
   private radius = EMPTY_SIZE / 2
   private modelSize = EMPTY_SIZE
   private gridOffset: Model3DSettings['gridOffset'] = [0, 0, 0]
@@ -169,6 +173,12 @@ export class Model3DScene {
     const pixelRatio = window.devicePixelRatio || 1
     this.resolution = new AdaptiveResolution(this.renderer, lowPower ? Math.min(pixelRatio, 1) : pixelRatio)
     this.pacer = new FramePacer(() => this.render(), container, lowPower ? 1000 / LOW_POWER_FPS : 0)
+    this.view = new SceneCamera(
+      this.camera,
+      this.target,
+      () => this.controls,
+      () => this.requestRender(),
+    )
     this.renderer.setClearColor(0x000000, 0)
     const canvas = this.renderer.domElement
     canvas.style.display = 'block'
@@ -184,6 +194,7 @@ export class Model3DScene {
 
     if (options.interactive) {
       const controls = createOrbitControls(this.camera, canvas)
+      controls.addEventListener('start', () => this.view.cancelTween())
       controls.addEventListener('change', () => this.requestRender())
       // Damping keeps moving the camera after the input ends: reported now (the
       // editor may close at once) and again where it settles.
@@ -194,7 +205,13 @@ export class Model3DScene {
       })
       this.controls = controls
       const settled = () => options.onCameraChange?.(this.getCamera())
-      this.walk = new KeyboardWalk(canvas, { start: () => this.requestRender(), stop: settled })
+      this.walk = new KeyboardWalk(canvas, {
+        start: () => {
+          this.view.cancelTween()
+          this.requestRender()
+        },
+        stop: settled,
+      })
     }
     const onObjectChange = options.onObjectChange
     if (options.interactive && onObjectChange)
@@ -243,8 +260,11 @@ export class Model3DScene {
   }
 
   clearModel() {
+    this.view.cancelTween()
+    this.mergedBounds.clear()
     this.appliedLookKey = undefined
     this.highlights.clear()
+    this.focusMark.clear()
     if (this.model) {
       this.materials.restore()
       this.pivot.remove(this.model)
@@ -409,14 +429,30 @@ export class Model3DScene {
     return objectId ? this.objects.object(objectId) : this.rig.object(key)
   }
 
-  /** Turns the camera on a part or object, close enough that it fills the view. */
-  focus(key: string) {
-    const object = this.objectOf(key)
-    const sphere = object && boundsOf(object)
-    if (!sphere) return
-    const direction = this.camera.position.clone().sub(this.target)
-    lookAtFrom(this.camera, this.target.copy(sphere.center), direction, Math.max(sphere.radius, this.radius / 500))
-    this.syncControls()
+  /** Designer custom display names of parts (used as fallback when resolving FOCUS_3D names). */
+  setPartNames(partNames: Record<string, string>) {
+    this.partNames = partNames
+  }
+
+  /** Turns the camera on a part (key path, unique node name, or `object:<id>`); `mark` outlines it. */
+  focus(ref: string, options?: Model3DFocusOptions) {
+    const box = (part: string) => boxOfPart(this.objectOf(part), this.scene, this.model, this.mergedBounds, part)
+    const lookup = {
+      hasObject: (id: string) => Boolean(this.objects.object(id)),
+      hasPartKey: (key: string) => Boolean(this.rig.object(key)),
+      parts: this.rig.entries(),
+      partNames: this.partNames,
+    }
+    const key = this.view.focus(ref, lookup, (part) => box(part)?.getBoundingSphere(new Sphere()), options)
+    if (options?.mark && key) this.focusMark.show(box(key), this.partNames[key] || this.objectOf(key)?.name || ref, key)
+    this.requestRender()
+  }
+
+  /** Returns the camera to the widget's saved camera, or fits the whole model when none is saved. */
+  home(options?: Pick<Model3DFocusOptions, 'animate' | 'duration'>) {
+    this.focusMark.clear()
+    this.view.home(options)
+    this.requestRender()
   }
 
   /** What a left drag does (designer toolbar). */
@@ -425,36 +461,21 @@ export class Model3DScene {
   }
 
   setView(view: Model3DView) {
-    this.lookFrom(new Vector3(...VIEW_DIRECTIONS[view]))
+    this.view.setView(view)
   }
 
   /** Keeps the viewing direction and zooms so the whole model fits. */
   fit() {
-    const direction = this.camera.position.clone().sub(this.target)
-    this.lookFrom(direction.lengthSq() === 0 ? direction.set(1, 0.8, 1) : direction)
-  }
-
-  /** Looks at the target from a direction, far enough away to see the whole model. */
-  private lookFrom(direction: Vector3) {
-    lookAtFrom(this.camera, this.target, direction, this.radius)
-    this.syncControls()
+    this.view.fit()
   }
 
   getCamera(): Model3DCamera {
-    return cameraOf(this.camera, this.target)
+    return this.view.getCamera()
   }
 
   /** Applies a saved camera, or the iso view when none is saved. */
   setCamera(camera: Model3DCamera | undefined) {
-    this.savedCamera = Boolean(camera)
-    if (!camera) {
-      this.setView('iso')
-      return
-    }
-    this.target.set(...camera.target)
-    this.camera.position.set(...camera.position)
-    this.camera.lookAt(this.target)
-    this.syncControls()
+    this.view.setCamera(camera)
   }
 
   dispose() {
@@ -493,11 +514,12 @@ export class Model3DScene {
    */
   mergeStatic(activeKeys: readonly string[]) {
     if (!this.model) return
-    const { removed, added } = mergeStaticMeshes(
+    const { removed, added, bounds } = mergeStaticMeshes(
       this.model,
       (object) => this.rig.keyOf(object),
       (key) => hasActivePartBelow(activeKeys, key),
     )
+    this.mergedBounds = bounds
     this.materials.replaceMerged(removed, added)
     this.materials.applyWireframe(this.model)
     this.requestRender()
@@ -514,7 +536,7 @@ export class Model3DScene {
     if (frame === this.objectsFrame) return
     this.objectsFrame = frame
     this.layout()
-    if (!this.savedCamera) this.setView('iso')
+    if (!this.view.hasSavedCamera) this.setView('iso')
   }
 
   setObjectValues(values: Record<string, Model3DObjectValues>) {
@@ -528,45 +550,21 @@ export class Model3DScene {
 
   /** Centres the model on the grid, sizes the grid and camera range to it. */
   private layout() {
-    this.modelRoot.position.set(0, 0, 0)
-    let size = EMPTY_SIZE
-    if (this.model) {
-      this.scene.updateMatrixWorld(true)
-      const box = new Box3().setFromObject(this.modelRoot)
-      if (!box.isEmpty()) {
-        const center = box.getCenter(new Vector3())
-        // Centre on the grid, standing on it.
-        this.modelRoot.position.set(-center.x, -box.min.y, -center.z)
-        const sphere = box.getBoundingSphere(new Sphere())
-        this.radius = Math.max(sphere.radius, 1e-3)
-        size = Math.max(box.max.x - box.min.x, box.max.z - box.min.z, box.max.y - box.min.y)
-        this.target.set(0, (box.max.y - box.min.y) / 2, 0)
-      }
-    } else {
-      const extent = objectsExtent(this.objectConfigs)
-      this.radius = extent?.radius ?? EMPTY_SIZE / 2
-      size = extent?.size ?? EMPTY_SIZE
-      this.target.set(...(extent?.center ?? [0, 0, 0]))
-    }
+    const { size, radius } = layoutSceneFrame(
+      this.scene,
+      this.modelRoot,
+      this.model,
+      this.objectConfigs,
+      EMPTY_SIZE,
+      this.target,
+      this.radius,
+    )
+    this.radius = radius
+    this.view.setFrame(this.target, this.radius)
     this.modelSize = size
     this.gridSize = niceSize(size * 1.5)
     rebuildGrid(this.grid, this.gridSize)
     this.setGroundOffset(this.gridOffset)
-    this.camera.near = this.radius / 100
-    this.camera.far = this.radius * 200
-    this.camera.updateProjectionMatrix()
-    if (this.controls) {
-      this.controls.minDistance = this.radius * 0.05
-      this.controls.maxDistance = this.radius * 50
-    }
-    this.requestRender()
-  }
-
-  private syncControls() {
-    if (this.controls) {
-      this.controls.target.copy(this.target)
-      this.controls.update()
-    }
     this.requestRender()
   }
 
@@ -586,15 +584,17 @@ export class Model3DScene {
 
   private render() {
     if (this.disposed) return
-    const walking = this.controls ? (this.walk?.step(this.camera, this.controls.target, this.radius) ?? false) : false
+    const now = performance.now()
+    const tweening = this.view.stepTween(now)
+    const walking =
+      !tweening && this.controls ? (this.walk?.step(this.camera, this.controls.target, this.radius) ?? false) : false
     // Damping and auto-rotate keep moving after the input stops.
-    const moving = (this.controls?.update() ?? false) || walking
-    if (this.controls) this.target.copy(this.controls.target)
+    const moving = (!tweening && (this.controls?.update() ?? false)) || walking
+    if (!tweening && this.controls) this.target.copy(this.controls.target)
     if (this.cameraSettling && !moving) {
       this.cameraSettling = false
       this.options.onCameraChange?.(this.getCamera())
     }
-    const now = performance.now()
     const animating = this.moving
     // Frame gaps (hidden tab) are capped so a part does not jump.
     if (animating) this.applyMotion(this.lastFrameTime ? Math.min((now - this.lastFrameTime) / 1000, 0.1) : 0)
@@ -606,7 +606,14 @@ export class Model3DScene {
     this.resolution.frame(now)
     this.renderer.render(this.scene, this.camera)
     this.labels.render(this.scene, this.camera)
-    if (moving || this.moving || objectsMoving || this.materials.hasBlinking || (this.autoRotate && this.controls))
+    if (
+      tweening ||
+      moving ||
+      this.moving ||
+      objectsMoving ||
+      this.materials.hasBlinking ||
+      (this.autoRotate && this.controls)
+    )
       this.requestRender()
   }
 }

@@ -23,13 +23,19 @@ interface RefLookups {
   scripts: () => Promise<Array<{ id: string; kind: string; name: string }>>;
   tags: () => Promise<NamedRef[]>;
   screens: () => Promise<NamedRef[]>;
+  model3dWidgets: () => Promise<NamedRef[]>;
 }
 
-function makeLookups(prisma: PrismaService, projectId: string): RefLookups {
+function makeLookups(
+  prisma: PrismaService,
+  projectId: string,
+  screenId: string,
+): RefLookups {
   let scriptsCache:
     Promise<Array<{ id: string; kind: string; name: string }>> | undefined;
   let tagsCache: Promise<NamedRef[]> | undefined;
   let screensCache: Promise<NamedRef[]> | undefined;
+  let model3dCache: Promise<NamedRef[]> | undefined;
   return {
     scripts: () =>
       (scriptsCache ??= prisma.projectCodeAsset.findMany({
@@ -46,6 +52,12 @@ function makeLookups(prisma: PrismaService, projectId: string): RefLookups {
     screens: () =>
       (screensCache ??= prisma.screen.findMany({
         where: { projectId },
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      })),
+    model3dWidgets: () =>
+      (model3dCache ??= prisma.widget.findMany({
+        where: { screenId, type: 'MODEL_3D' },
         select: { id: true, name: true },
         orderBy: { name: 'asc' },
       })),
@@ -138,6 +150,12 @@ async function resolveActionItem(
       }
       config.tagMap = resolvedMap;
     }
+  } else if (action === 'FOCUS_3D' && target) {
+    target = matchNamedRef(
+      await lookups.model3dWidgets(),
+      target,
+      'widget MODEL_3D',
+    ).id;
   }
 
   return {
@@ -229,7 +247,7 @@ export class ScreenEventProjectTools implements McpProjectToolGroup {
     return {
       name: 'set_screen_events',
       description:
-        'Thay toàn bộ chuỗi action của một sự kiện màn hình (giữ nguyên các sự kiện khác). RUN_SCRIPT nhận tên/id script; WRITE_TAG nhận tên/id tag; NAVIGATE_SCREEN/OPEN_POPUP nhận tên/id màn hình.',
+        'Thay toàn bộ chuỗi action của một sự kiện màn hình (giữ nguyên các sự kiện khác). RUN_SCRIPT nhận tên/id script; WRITE_TAG nhận tên/id tag; NAVIGATE_SCREEN/OPEN_POPUP nhận tên/id màn hình; FOCUS_3D nhận tên/id widget MODEL_3D trên màn hình.',
       scope: 'write',
       permission: ProjectPermission.EDIT,
       target: 'screen',
@@ -257,12 +275,12 @@ export class ScreenEventProjectTools implements McpProjectToolGroup {
                 target: {
                   type: 'string',
                   description:
-                    'Tag (WRITE_TAG), màn hình (NAVIGATE_SCREEN/OPEN_POPUP), hoặc script (RUN_SCRIPT). Nhận id hoặc tên.',
+                    'Tag (WRITE_TAG), màn hình (NAVIGATE_SCREEN/OPEN_POPUP), widget MODEL_3D (FOCUS_3D), hoặc script (RUN_SCRIPT). Nhận id hoặc tên.',
                 },
                 config: {
                   type: 'object',
                   description:
-                    'RUN_SCRIPT: { assetId|script, function, args?, readTagIds?, writeTagIds? }; TIMER: { intervalMs }; WRITE_TAG: { mode, value?, bit? }; NOTIFY: { message, tone? }; SET_LANGUAGE: { locale }; ACK_ALARMS/ALARM_*: { alarmIds? }.',
+                    'RUN_SCRIPT: { assetId|script, function, args?, readTagIds?, writeTagIds? }; TIMER: { intervalMs }; WRITE_TAG: { mode, value?, bit? }; NOTIFY: { message, tone? }; SET_LANGUAGE: { locale }; ACK_ALARMS/ALARM_*: { alarmIds? }; FOCUS_3D: { partKey?: key|nodeName, view?: "home", distance?: number, duration?: ms }.',
                 },
               },
               required: ['action'],
@@ -295,7 +313,7 @@ export class ScreenEventProjectTools implements McpProjectToolGroup {
           throw new BadRequestException(
             `Tổng số event handler của màn hình vượt quá ${MAX_SCREEN_HANDLERS}.`,
           );
-        const lookups = makeLookups(this.prisma, ctx.projectId);
+        const lookups = makeLookups(this.prisma, ctx.projectId, screenId);
         const nextActions: EventHandlerDto[] = [];
         for (let i = 0; i < args.actions.length; i += 1) {
           nextActions.push(

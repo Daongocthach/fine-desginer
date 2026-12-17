@@ -409,3 +409,38 @@ export function compactTag(tag: DraftTag, pending: boolean) {
     ...(pending ? { pending: true } : {}),
   };
 }
+
+/** Finds a MODEL_3D widget on the current screen by id or unique name (locked widgets allowed). */
+export function findModel3DWidget(
+  widgets: readonly ScreenDesignWidgetDto[],
+  ref: string,
+  label: string,
+): ScreenDesignWidgetDto {
+  const trimmed = ref.trim();
+  const byId = widgets.find((widget) => widget.id === trimmed);
+  if (byId) {
+    if (byId.type.toUpperCase() !== 'MODEL_3D')
+      throw new BadRequestException(
+        `${label}: widget "${byId.name}" (${byId.type}) không phải MODEL_3D.`,
+      );
+    return byId;
+  }
+  const models = widgets.filter(
+    (widget) => widget.type.toUpperCase() === 'MODEL_3D',
+  );
+  const key = trimmed.toLowerCase();
+  const named = models.filter(
+    (widget) => widget.name?.trim().toLowerCase() === key,
+  );
+  if (named.length === 1) return named[0];
+  if (named.length > 1)
+    throw new BadRequestException(
+      `${label}: có ${named.length} widget MODEL_3D tên "${ref}": ${named.map((w) => w.id).join(', ')}. Dùng id.`,
+    );
+  const available = models.slice(0, 20).map((widget) => widget.name);
+  throw new BadRequestException(
+    available.length
+      ? `${label}: không có widget MODEL_3D "${ref}" trên màn hình này. Có: ${available.join(', ')}.`
+      : `${label}: màn hình này chưa có widget MODEL_3D nào.`,
+  );
+}

@@ -226,6 +226,50 @@ describe('normalizeAction: SCADA actions', () => {
         widget({ event: 'CLICK', action: 'WRITE_TAG', target: TAG, config }),
       ).toThrow(BadRequestException);
   });
+
+  it('normalizes and validates FOCUS_3D (partKey, home view, distance, duration)', () => {
+    expect(
+      widget({
+        event: 'CLICK',
+        action: 'focus3d',
+        target: TAG,
+        config: { partKey: ' CNC46 ', distance: 1.5, duration: 700 },
+      }),
+    ).toEqual({
+      event: 'CLICK',
+      action: 'FOCUS_3D',
+      target: TAG,
+      config: { partKey: 'CNC46', distance: 1.5, duration: 700 },
+    });
+    expect(
+      widget({
+        event: 'PART_CLICK',
+        action: 'FOCUS_3D',
+        target: TAG,
+        config: { partKey: '0/1', view: 'home' },
+      }),
+    ).toEqual({
+      event: 'PART_CLICK',
+      action: 'FOCUS_3D',
+      target: TAG,
+      config: { partKey: '0/1', view: 'home' },
+    });
+    expect(() =>
+      widget({ event: 'CLICK', action: 'FOCUS_3D', config: { view: 'home' } }),
+    ).toThrow('MODEL_3D');
+    for (const config of [
+      {},
+      { partKey: '   ' },
+      { view: 'top' },
+      { partKey: 'CNC46', distance: 0 },
+      { partKey: 'CNC46', distance: 20 },
+      { partKey: 'CNC46', duration: -1 },
+      { partKey: 'CNC46', duration: 99_999 },
+    ])
+      expect(() =>
+        widget({ event: 'CLICK', action: 'FOCUS_3D', target: TAG, config }),
+      ).toThrow(BadRequestException);
+  });
 });
 
 describe('assertActionReferences: SCADA actions', () => {

@@ -26,7 +26,7 @@ Bản đồ ngắn để tìm đúng chỗ mà không cần quét cả repo. `W`
 | Script khởi động (server chạy khi dự án khởi động) | `W/features/project-code/components/StartupScriptCard.tsx`, `hooks/useProjectStartup.ts` | `S/modules/startup-scripts/` (sandbox QuickJS), `S/modules/projects/project-startup.service.ts` |
 | Màn hình, cộng tác realtime | `W/features/screens` | `S/modules/screens` (`screen-collaboration.gateway.ts`, `screen-document-sync.ts`) |
 | Mô hình tài liệu HMI (binding, expr, template, layout) | — | `S/hmi-core/` |
-| Asset, 3D model, thư viện component | `W/features/widgets/components/model-3d` (`model-3d-object-drag.ts`, `model-3d-object-editing.ts`, `model-3d-object-signals.ts`, `model-3d-ports.ts`), `W/features/widgets/utils/model-3d-arrange.utils.ts`, `W/features/widgets/stores/model-3d-editor.store.ts` | `S/modules/hmi` (`model-*.ts`, `equipment-models.*`, `assets.service.ts`); thiết bị 3D tham số → GLB `S/modules/hmi/equipment/` (`kinds-piping.ts`, `kinds-electrical.ts`, `kinds-structure.ts`, `signals.ts`, …; tool agent `generate_equipment_model`) |
+| Asset, 3D model, thư viện component | `W/features/widgets/components/model-3d` (`model-3d-camera-tween.ts`, `model-3d-part-resolve.ts`, `model-3d-object-drag.ts`, `model-3d-object-editing.ts`, `model-3d-object-signals.ts`, `model-3d-ports.ts`), `W/features/widgets/utils/model-3d-runtime-registry.ts`, `W/features/widgets/utils/model-3d-arrange.utils.ts`, `W/features/widgets/stores/model-3d-editor.store.ts` | `S/modules/hmi` (`model-*.ts`, `equipment-models.*`, `assets.service.ts`); thiết bị 3D tham số → GLB `S/modules/hmi/equipment/` (`kinds-piping.ts`, `kinds-electrical.ts`, `kinds-structure.ts`, `signals.ts`, …; tool agent `generate_equipment_model`) |
 | Đóng gói/release/import dự án | `W/features/projects` (`hooks/useProjectReleases.ts`, `utils/release.utils.ts`) | `S/modules/release-packages` |
 
 ## Trình thiết kế (`W/features/designer`)
@@ -42,7 +42,7 @@ Bản đồ ngắn để tìm đúng chỗ mà không cần quét cả repo. `W`
 | Inspector / property panel | `components/PropertyPanel.tsx`, `WidgetPropertyPanel.tsx`, `components/inspector/` (`WidgetDesignPanel.tsx`, `Model3D*.tsx`, `Model3DEquipmentParams.tsx`, `Scada*Controls.tsx`, `Table*.tsx`) |
 | Trình chỉnh 3D (kéo thả, sắp xếp, thư viện) | `components/model-3d-editor/` (`Model3DFullEditor.tsx`, `Model3DLibrary.tsx`, `Model3DPartMenu.tsx`, `Model3DArrayDialog.tsx`), `hooks/useModel3DObjectCommands.ts`, `hooks/useEquipmentKinds.ts`, `utils/model-3d-equipment.utils.ts` |
 | Data binding, tag picker | `components/DataBindingPanel.tsx`, `TagPicker.tsx`, `BulkBindingDialog.tsx`, `inspector/InlineTagBinding.tsx` |
-| Event/action của widget | `components/actions/`, `WidgetActionsPanel.tsx` |
+| Event/action của widget | `components/actions/` (`Focus3DActionForm.tsx`, …), `WidgetActionsPanel.tsx` |
 | Palette widget, icon | `constants/palette.constants.ts`, `constants/lucide-categories.json` |
 | AI designer agent (UI) | `components/DesignerAgentPanel.tsx`, `Agent*.tsx`, `hooks/useDesignerAgent.ts` |
 | Mô phỏng tag trong designer | `hooks/useDesignerSimulator.ts`, `components/DesignerSimulatorProvider.tsx` |

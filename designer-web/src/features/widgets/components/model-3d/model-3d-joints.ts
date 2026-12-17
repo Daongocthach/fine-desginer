@@ -99,6 +99,11 @@ export class ModelRig {
     return this.keys.get(object)
   }
 
+  /** All indexed parts as `(key, nodeName)` pairs (for resolving unique node names). */
+  entries(): Array<{ key: string; name: string }> {
+    return [...this.objects.entries()].map(([key, object]) => ({ key, name: object.name }))
+  }
+
   /**
    * Hangs parts under the part they are jointed to (`style.parent`), keeping
    * where they are in the world, and puts unlinked parts back in the file

@@ -47,10 +47,17 @@ describe('model 3D labels', () => {
     expect(parseLabelBindingProperty('label_l3_color')).toEqual({ id: 'l3', property: 'color' })
     expect(parseLabelBindingProperty('part_0_color')).toBeUndefined()
     expect(
-      labelBoundValues({ label_l1_value: 21.456, label_l1_color: ' #f00 ', label_l2_value: null, other: 1 }),
+      labelBoundValues({
+        label_l1_value: 21.456,
+        label_l1_color: ' #f00 ',
+        label_l1_accent: '#22c55e',
+        label_l2_value: null,
+        other: 1,
+      }),
     ).toEqual({
-      l1: { value: 21.456, color: '#f00' },
+      l1: { value: 21.456, color: '#f00', accent: '#22c55e' },
     })
+    expect(parseLabelBindingProperty('label_l3_accent')).toEqual({ id: 'l3', property: 'accent' })
   })
 
   it('shows the caption, the rounded value and the unit, or the part name', () => {

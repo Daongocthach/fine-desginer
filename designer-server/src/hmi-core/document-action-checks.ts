@@ -1,6 +1,7 @@
 /** Per-type config checks of document actions (checkActions in document-node-checks.ts). */
 import {
   alarmIdsProblem,
+  focus3dProblem,
   localeProblem,
   notifyProblem,
   writeModeProblem,
@@ -15,6 +16,7 @@ export const DOCUMENT_ACTION_TYPES: readonly ActionType[] = [
   'ackAlarms',
   'notify',
   'setLanguage',
+  'focus3d',
 ];
 
 /** Config problems of one action (its type is known). */
@@ -39,4 +41,5 @@ export function checkActionConfig(
   if (action.type === 'ackAlarms') error(alarmIdsProblem(config.alarmIds));
   if (action.type === 'notify') error(notifyProblem(config));
   if (action.type === 'setLanguage') error(localeProblem(config.locale));
+  if (action.type === 'focus3d') error(focus3dProblem(config));
 }
