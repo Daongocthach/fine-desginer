@@ -5,6 +5,9 @@ import { NavigationSelectionContext } from '../hooks/useNavigationSelection'
 import { LatestTagValuesContext, useLatestTagValuesHolder } from '../hooks/useLatestTagValues'
 import { RepeaterHostContext, type RepeaterHostValue, type RepeaterItemRenderArgs } from '../hooks/useRepeaterHost'
 import { repeaterOwnerIds, repeaterTemplates } from '../utils/repeater.utils'
+import { hiddenDescendantIds } from '../utils/hidden-ancestors.utils'
+import { resolveWidgetBindingValues } from '../utils/binding-values.utils'
+import { isActiveState } from '../utils/widget-values.utils'
 import type { ProjectLanguage } from '@/features/projects/types'
 import { WidgetRenderer } from './WidgetRenderer'
 import type { DesignerWidget, TagWriter } from '../types'
@@ -127,6 +130,21 @@ function RuntimeWidgetCanvasComponent({
   const navigationSelection = useMemo(() => ({ screenId, selected, select }), [screenId, selected, select])
   // Scripts may move and resize widgets (`ctx.widget(...).set({ x, y, width, height })`).
   const scriptProps = useScriptWidgetMap()
+  // A hidden container hides what it holds (same rule as WidgetRenderer for the widget itself).
+  const hiddenInside = useMemo(() => {
+    const byId = new Map(widgets.map((widget) => [widget.id, widget]))
+    return hiddenDescendantIds(widgets, (id) => {
+      const widget = byId.get(id)
+      if (!widget) return false
+      const scriptVisible = widgetPropsOf(scriptProps, widget)?.visible
+      if (scriptVisible !== undefined) return !isActiveState(scriptVisible)
+      if (widget.visible === false) return true
+      const bound = resolveWidgetBindingValues(widget, values, {
+        requireUsableQuality: widget.config.strictData === true,
+      })
+      return 'visible' in bound && !isActiveState(bound.visible)
+    })
+  }, [scriptProps, values, widgets])
   // Actions read the newest snapshot, also for widgets the memo kept from re-rendering.
   const latestValues = useLatestTagValuesHolder(values)
 
@@ -136,7 +154,7 @@ function RuntimeWidgetCanvasComponent({
         <RepeaterHostContext.Provider value={repeaterHost}>
           <NavigationSelectionContext.Provider value={navigationSelection}>
             {widgets.map((widget) => {
-              if (repeaterOwners.has(widget.id)) return null
+              if (repeaterOwners.has(widget.id) || hiddenInside.has(widget.id)) return null
               const box = scriptGeometry(widgetPropsOf(scriptProps, widget), widget)
               return (
                 // The wrapper takes no clicks itself: a hidden widget renders nothing inside it,
