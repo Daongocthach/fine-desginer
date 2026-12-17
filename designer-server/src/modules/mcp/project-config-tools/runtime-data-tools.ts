@@ -6,7 +6,6 @@ import {
 } from '../../runtime/dto/runtime-data.dto';
 import {
   COLUMN_TYPES,
-  IDENTIFIER_PATTERN,
   assertExistingTableName,
 } from '../../runtime/runtime-sql.utils';
 import type { ConfigTool } from './config-tool.types';
@@ -21,10 +20,17 @@ import {
 const MAX_COLUMNS_BATCH = 50;
 const MAX_ROWS_BATCH = 200;
 
+/**
+ * Advertised identifier pattern: IDENTIFIER_PATTERN without its `sqlite_`
+ * lookahead, which some MCP clients (Go regexp) reject, refusing every tool
+ * of the server. The DTOs still check the full pattern.
+ */
+const IDENTIFIER_SCHEMA_PATTERN = '^[A-Za-z_][A-Za-z0-9_]{0,63}$';
+
 const COLUMN_BASE_PROPERTIES = {
   name: {
     type: 'string',
-    pattern: IDENTIFIER_PATTERN.source,
+    pattern: IDENTIFIER_SCHEMA_PATTERN,
     maxLength: 64,
   },
   type: { type: 'string', enum: [...COLUMN_TYPES] },
@@ -63,7 +69,7 @@ export const RUNTIME_DATA_TOOLS: ConfigTool[] = [
         projectId: PROJECT_ID_SCHEMA,
         name: {
           type: 'string',
-          pattern: IDENTIFIER_PATTERN.source,
+          pattern: IDENTIFIER_SCHEMA_PATTERN,
           maxLength: 64,
         },
         columns: {
