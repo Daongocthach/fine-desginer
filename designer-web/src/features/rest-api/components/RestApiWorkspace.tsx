@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Inbox, Plus, Search, Trash2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
@@ -10,7 +10,12 @@ import { RestApiFunctionList } from './RestApiFunctionList'
 import { RestRequestBar } from './RestRequestBar'
 import { RestRequestTabs } from './RestRequestTabs'
 import { RestResponsePanel } from './RestResponsePanel'
+import { RestResponseResizer } from './RestResponseResizer'
 import { RestSaveDialog } from './RestSaveDialog'
+
+const DEFAULT_RESPONSE_PERCENT = 40
+const MIN_RESPONSE_PERCENT = 15
+const MAX_RESPONSE_PERCENT = 85
 
 export interface RestApiWorkspaceProps {
   projectId: string
@@ -24,8 +29,11 @@ export function RestApiWorkspace({ projectId, canEdit, initialFunctionId }: Rest
   const client = useRestApiClient({ projectId, canEdit, initialFunctionId })
   const { draft, drafts } = client
   const [search, setSearch] = useState('')
+  const [responsePercent, setResponsePercent] = useState(DEFAULT_RESPONSE_PERCENT)
+  const splitContainerRef = useRef<HTMLDivElement | null>(null)
   const items = filterRestFunctions(client.functions, search)
   const urlError = client.urlFilled && !client.urlValid ? t('restApi.invalidUrl') : undefined
+  const showResponse = Boolean(client.sending || client.result || client.sendError)
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-card">
@@ -103,30 +111,46 @@ export function RestApiWorkspace({ projectId, canEdit, initialFunctionId }: Rest
             onSave={client.save}
             onSaveAs={() => client.setSaveAsOpen(true)}
           />
-          <RestRequestTabs
-            projectId={projectId}
-            draft={draft}
-            canEdit={canEdit}
-            functions={client.functions.filter((item) => item.id !== client.selectedId)}
-            varNames={client.varNames}
-            headersInvalid={client.headersInvalid}
-            snippet={client.snippet}
-            onParamsChange={drafts.setParams}
-            onHeadersChange={(headers) => drafts.update({ headers })}
-            onBodyTypeChange={(bodyType) => drafts.update({ bodyType })}
-            onBodyChange={(body) => drafts.update({ body })}
-            onFormFieldsChange={(formFields) => drafts.update({ formFields })}
-            onAuthChange={drafts.setAuth}
-            onSaveRowsChange={(saveToVariables) => drafts.update({ saveToVariables })}
-            onVarChange={drafts.setVar}
-            className="min-h-0 flex-1"
-          />
-          <RestResponsePanel
-            result={client.result}
-            sending={client.sending}
-            error={client.sendError}
-            className="h-[40%] min-h-48 shrink-0 border-t border-border bg-muted/20"
-          />
+          <div ref={splitContainerRef} className="flex min-h-0 flex-1 flex-col">
+            <RestRequestTabs
+              projectId={projectId}
+              draft={draft}
+              canEdit={canEdit}
+              functions={client.functions.filter((item) => item.id !== client.selectedId)}
+              varNames={client.varNames}
+              headersInvalid={client.headersInvalid}
+              snippet={client.snippet}
+              onParamsChange={drafts.setParams}
+              onHeadersChange={(headers) => drafts.update({ headers })}
+              onBodyTypeChange={(bodyType) => drafts.update({ bodyType })}
+              onBodyChange={(body) => drafts.update({ body })}
+              onFormFieldsChange={(formFields) => drafts.update({ formFields })}
+              onAuthChange={drafts.setAuth}
+              onSaveRowsChange={(saveToVariables) => drafts.update({ saveToVariables })}
+              onVarChange={drafts.setVar}
+              className={showResponse ? 'min-h-24 flex-1' : 'min-h-0 flex-1'}
+            />
+            {showResponse && (
+              <>
+                <RestResponseResizer
+                  percent={responsePercent}
+                  minPercent={MIN_RESPONSE_PERCENT}
+                  maxPercent={MAX_RESPONSE_PERCENT}
+                  defaultPercent={DEFAULT_RESPONSE_PERCENT}
+                  containerRef={splitContainerRef}
+                  label={t('restApi.resizeResponse')}
+                  onResize={setResponsePercent}
+                />
+                <RestResponsePanel
+                  result={client.result}
+                  sending={client.sending}
+                  error={client.sendError}
+                  style={{ height: `${responsePercent}%` }}
+                  className="min-h-24 shrink-0 bg-muted/20"
+                />
+              </>
+            )}
+          </div>
         </section>
       </div>
 

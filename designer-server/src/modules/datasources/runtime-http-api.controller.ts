@@ -3,6 +3,7 @@ import {
   Controller,
   HttpCode,
   HttpStatus,
+  Logger,
   Param,
   ParseUUIDPipe,
   Post,
@@ -27,6 +28,8 @@ import { HttpApiClient } from './http-api/http-api.client';
 @Public()
 @Controller('runtime/:projectId')
 export class RuntimeHttpApiController {
+  private readonly logger = new Logger(RuntimeHttpApiController.name);
+
   constructor(
     private readonly access: RuntimePublicationService,
     private readonly auth: HttpApiAuthService,
@@ -47,9 +50,15 @@ export class RuntimeHttpApiController {
     @Body() dto: CallHttpApiDto,
   ) {
     await this.access.assertPublished(projectId);
-    return callSavedHttpApi(() =>
+    const result = await callSavedHttpApi(() =>
       this.auth.callFunction(projectId, dto.name, dto.vars ?? {}, 'runtime'),
     );
+    if (!result.success) {
+      this.logger.warn(
+        `Runtime HTTP API "${dto.name}" failed (project ${projectId}): ${result.message}`,
+      );
+    }
+    return result;
   }
 
   @Post('http-api/fetch')
@@ -64,6 +73,12 @@ export class RuntimeHttpApiController {
     @Body() dto: FetchHttpApiDto,
   ) {
     await this.access.assertPublished(projectId);
-    return this.http.sendDirect(dto);
+    const result = await this.http.sendDirect(dto);
+    if (!result.success) {
+      this.logger.warn(
+        `Runtime HTTP fetch "${dto.url}" failed (project ${projectId}): ${result.message}`,
+      );
+    }
+    return result;
   }
 }

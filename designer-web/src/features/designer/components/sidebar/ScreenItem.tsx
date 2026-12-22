@@ -54,7 +54,7 @@ export function ScreenItem({
       {...dragHandlers}
       {...dropHandlers}
       className={cn(
-        'group flex items-center gap-1 border border-transparent pr-1',
+        'group relative flex items-center border border-transparent',
         sidebarRowClass(active),
         dropActive && 'border-primary/60',
         dragHandlers?.draggable && 'cursor-grab active:cursor-grabbing',
@@ -92,7 +92,11 @@ export function ScreenItem({
             </span>
           </span>
         </Button>
-        {canEdit && renderActions(screen, 'shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
+        {canEdit && (
+          <div className="pointer-events-none absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-card/95 p-0.5 opacity-0 shadow-xs ring-1 ring-border/50 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
+            {renderActions(screen, 'shrink-0')}
+          </div>
+        )}
       </ScreenPreviewPopover>
     </div>
   )

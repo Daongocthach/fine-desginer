@@ -9,6 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { AppModule } from './app.module';
 import { APP_OPTIONS } from './app.options';
+import { AppLogger } from './common/logging/error-log.store';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { securityHeaders } from './common/security/security-headers';
 import { setUploadHeaders } from './common/security/upload-cors';
@@ -16,10 +17,10 @@ import { RuntimeSiteService } from './modules/release-packages/runtime-site.serv
 import { startRuntimePortListeners } from './modules/projects/runtime-port-listener';
 import type * as http from 'node:http';
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(
-    AppModule,
-    APP_OPTIONS,
-  );
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    ...APP_OPTIONS,
+    logger: new AppLogger(),
+  });
   // SIGTERM/SIGINT run the destroy hooks: PLC sessions are closed and poll
   // leases released instead of waiting for their TTL on every deploy.
   app.enableShutdownHooks();

@@ -1,11 +1,10 @@
 import { SidebarAddButton, SidebarFilterTabs, SidebarSearchHeader } from '@/common/components/ui/sidebar-panel'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, PlusCircle, RefreshCw, X } from 'lucide-react'
+import { RefreshCw, X } from 'lucide-react'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
 import { Button } from '@/common/components/ui/button'
 import { Skeleton } from '@/common/components/ui/skeleton'
-import { Spinner } from '@/common/components/ui/spinner'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import type { TagListGroup, TagListPage } from '@/features/tags/types'
 import {
@@ -20,12 +19,11 @@ import { useProjectVariables } from '@/features/variables/hooks'
 import type { ProjectVariable } from '@/features/variables/types'
 import { useDesignerStore } from '@/features/designer/stores/designer.store'
 import { useDebouncedValue, useStableCallback, useVirtualRows } from '@/hooks'
-import { getErrorMessage } from '@/services/api'
 import { protocolLabel } from '@/features/datasources/utils'
 import { cn } from '@/utils/cn'
 import { DESIGNER_TAG_MIME } from '../../constants/palette.constants'
 import type { TagDragPayload } from '../../utils/binding.utils'
-import { buildTagListLayout, resolveTagListRow } from '../../utils/tag-list-layout.utils'
+import { buildTagListLayout, folderStateKey, resolveTagListRow } from '../../utils/tag-list-layout.utils'
 import { toTableItem, type TableTagItem } from '../../utils/tag-table-item.utils'
 import { RenameTagDialog } from './RenameTagDialog'
 import { TagMonitoringDialog } from '@/features/monitoring/components/TagMonitoringDialog'
@@ -33,6 +31,11 @@ import { TagUsagesDialog } from '../TagUsagesDialog'
 import { TagDeleteDialog } from './TagDeleteDialog'
 import { TagListRow } from './TagListRow'
 import { TagGroupHeader } from './TagGroupHeader'
+import { TagFolderRow } from './TagFolderRow'
+import { TagAttachButton } from './TagAttachButton'
+import { TagListStatus } from './TagListStatus'
+import { TagUsageFilterMenu, type TagUsageChoice } from './TagUsageFilterMenu'
+import { useTagFolderTrees } from '../../hooks/useTagFolderTrees'
 import { useUsedTagIds } from '../../hooks/useUsedTagIds'
 import { DatabaseQueryTagList } from '@/features/datasources/components/DatabaseQueryTagList'
 import { useShowTagUsagesOnCanvas } from '../../hooks/useShowTagUsagesOnCanvas'
@@ -54,7 +57,8 @@ export interface ProjectDataTabProps {
 
 /** Row heights in px; must match the layout classes below and virtual scroll maths. */
 const GROUP_ROW_HEIGHT = 44
-const TAG_ROW_HEIGHT = 56
+/** Tag and folder rows: one compact line each. */
+const TAG_ROW_HEIGHT = 32
 /** The search is sent once typing pauses. */
 const SEARCH_DEBOUNCE_MS = 300
 /** Pages not cached yet are fetched once scrolling pauses, not for every row passed. */
@@ -96,10 +100,13 @@ export function ProjectDataTab({
   const screenId = useDesignerStore((state) => state.screen?.id)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS)
-  const summaryQuery = useProjectTagSummary(projectId, debouncedSearch)
+  const [usageChoice, setUsageChoice] = useState<TagUsageChoice>('all')
+  const usageFilter = usageChoice === 'all' ? undefined : usageChoice
+  const summaryQuery = useProjectTagSummary(projectId, debouncedSearch, true, usageFilter)
   const summary = summaryQuery.data
-  // The search of the layout shown (the previous one while a new search loads).
+  // The search and usage filter of the layout shown (the previous ones while new ones load).
   const q = summary?.q ?? debouncedSearch
+  const usage = summary ? summary.usage : usageFilter
   const summaryGroups = summary?.groups ?? EMPTY_GROUPS
   const [deletingTag, setDeletingTag] = useState<TableTagItem | null>(null)
   const [renamingTag, setRenamingTag] = useState<TableTagItem | null>(null)
@@ -130,7 +137,24 @@ export function ProjectDataTab({
   const groups =
     kindFilter === 'internal' ? internalGroups : kindFilter === 'connections' ? connectionGroups : allGroups
 
-  const layout = useMemo(() => buildTagListLayout(groups, collapsedGroups), [collapsedGroups, groups])
+  const groupName = useCallback(
+    (group: TagListGroup) =>
+      group.datasourceId === internalDatasourceId
+        ? t('variables.title')
+        : group.name || t('designer.dataTab.unknownConnection'),
+    [internalDatasourceId, t],
+  )
+  const folders = useTagFolderTrees({ projectId, groups, q, usage, groupName })
+  const layout = useMemo(
+    () =>
+      buildTagListLayout(groups, collapsedGroups, {
+        trees: folders.trees,
+        openFolders: folders.openFolders,
+        // The "internal" tab already names its only source.
+        hideSingleHeader: kindFilter === 'internal',
+      }),
+    [collapsedGroups, folders.openFolders, folders.trees, groups, kindFilter],
+  )
   const rowHeight = useCallback(
     (index: number) => (resolveTagListRow(layout, index).kind === 'group' ? GROUP_ROW_HEIGHT : TAG_ROW_HEIGHT),
     [layout],
@@ -169,7 +193,7 @@ export function ProjectDataTab({
     const settled = new Set(settledSignature.split('|'))
     return visiblePages.map((page) => ({ ...page, fetch: settled.has(pageKey(page.datasourceId, page.offset)) }))
   }, [settledSignature, visiblePages])
-  const pagesResult = useProjectTagPages(projectId, q, pageRequests)
+  const pagesResult = useProjectTagPages(projectId, q, pageRequests, usage)
   const pageByKey = useMemo(() => {
     const pages = new Map<string, TagListPage>()
     pageRequests.forEach((request, index) => {
@@ -179,10 +203,6 @@ export function ProjectDataTab({
     return pages
   }, [pageRequests, pagesResult.pages])
 
-  const groupName = (group: TagListGroup) =>
-    group.datasourceId === internalDatasourceId
-      ? t('variables.title')
-      : group.name || t('designer.dataTab.unknownConnection')
   const tagAt = (group: TagListGroup, position: number): TableTagItem | undefined => {
     const offset = pageOffset(position)
     const item = pageByKey.get(pageKey(group.datasourceId, offset))?.items[position - offset]
@@ -207,7 +227,6 @@ export function ProjectDataTab({
         protocol={internal || !group.type ? undefined : protocolLabel(group.type)}
         count={group.count}
         collapsed={collapsedGroups[group.datasourceId] ?? false}
-        internal={internal}
         first={pinned || groupIndex === 0}
         pinned={pinned}
         tooltip={
@@ -224,6 +243,7 @@ export function ProjectDataTab({
   // Header of the group under the top edge, once its own header has scrolled out of view;
   // the next header pushes it up as it arrives.
   const pinnedHeader = (() => {
+    if (!layout.headers) return null
     const firstRow = virtualRows.find((row) => row.top + row.height > scrollOffset)
     if (!firstRow) return null
     const ref = resolveTagListRow(layout, firstRow.index)
@@ -243,15 +263,21 @@ export function ProjectDataTab({
   }
 
   const selectedWidgetTagIds = useSelectedWidgetTagIds()
-  const resetKindFilter = useCallback(() => setKindFilter('all'), [])
+  // Locating a tag clears the filters that could hide it.
+  const resetFilters = useCallback(() => {
+    setKindFilter('all')
+    setUsageChoice('all')
+  }, [])
   const flashedTagId = useRevealTagInDataTab({
     request: revealTagRequest,
     layout,
     pageByKey,
     scrollToIndex,
     setSearch,
-    resetKindFilter,
+    resetKindFilter: resetFilters,
+    collapsedGroups,
     setCollapsedGroups,
+    openTagFolder: folders.openTagFolder,
   })
 
   const loading = summaryQuery.isFetching || pagesResult.isFetching
@@ -325,6 +351,7 @@ export function ProjectDataTab({
           { id: 'internal', label: t('designer.dataTab.filterInternal'), count: countOf(internalGroups) },
           { id: 'connections', label: t('designer.dataTab.filterConnections'), count: countOf(connectionGroups) },
         ]}
+        trailing={<TagUsageFilterMenu value={usageChoice} onChange={setUsageChoice} />}
       />
 
       {onPickTag && <DatabaseQueryTagList projectId={projectId} canEdit={canEdit} onPickTag={onPickTag} />}
@@ -336,28 +363,11 @@ export function ProjectDataTab({
         aria-busy={loading}
       >
         {!summary && summaryQuery.isError ? (
-          <div className="space-y-3 px-4 py-12 text-center" role="alert">
-            <p className="text-xs font-medium text-destructive">
-              {getErrorMessage(summaryQuery.error, t('designer.dataTab.loadError'))}
-            </p>
-            <Button variant="outline" size="sm" onClick={refreshData}>
-              {t('designer.dataTab.refresh')}
-            </Button>
-          </div>
+          <TagListStatus kind="error" error={summaryQuery.error} onRetry={refreshData} />
         ) : !summary ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-xs text-muted-foreground" role="status">
-            <Spinner className="size-3.5" />
-            {t('designer.dataTab.loadingTags')}
-          </div>
+          <TagListStatus kind="loading" />
         ) : groups.length === 0 ? (
-          <div className="px-4 py-12 text-center">
-            <p className="text-xs font-medium text-foreground">
-              {q ? t('designer.dataTab.noMatch', { search: q }) : t('designer.dataTab.empty')}
-            </p>
-            <p className="mx-auto mt-1 max-w-xs text-2xs text-muted-foreground">
-              {q ? t('designer.sidebar.clearFilter') : t('designer.dataTab.selectHint')}
-            </p>
-          </div>
+          <TagListStatus kind="empty" search={q} filtered={Boolean(usage)} />
         ) : (
           <>
             {pinnedHeader && (
@@ -387,6 +397,20 @@ export function ProjectDataTab({
                   if (pinnedHeader?.groupIndex === row.groupIndex) return null
                   return renderGroupHeader(group, row.groupIndex, style)
                 }
+                if (row.kind === 'folder') {
+                  const dragIds = folders.folderTagIds(group.datasourceId, row.key)
+                  return (
+                    <TagFolderRow
+                      key={`folder:${folderStateKey(group.datasourceId, row.key)}`}
+                      style={style}
+                      name={row.name}
+                      count={row.count}
+                      open={row.open}
+                      onToggle={() => folders.toggleFolder(group.datasourceId, row.key)}
+                      onDragStart={dragIds ? (event) => startTagDrag(event, dragIds) : undefined}
+                    />
+                  )
+                }
 
                 const tag = tagAt(group, row.position)
                 if (!tag) {
@@ -404,8 +428,6 @@ export function ProjectDataTab({
                 }
 
                 const variable = variableById.get(tag.id)
-                const isVariable = Boolean(variable || tag.datasourceId === internalDatasourceId)
-
                 const tagLower = tag.id.toLowerCase()
 
                 return (
@@ -416,37 +438,14 @@ export function ProjectDataTab({
                       highlighted={selectedWidgetTagIds.has(tagLower)}
                       flashed={flashedTagId === tagLower}
                       reading={tagValues.data?.values[tag.id]}
-                      isVariable={isVariable}
+                      label={row.label}
+                      depth={row.depth}
                       showSource={Boolean(q)}
                       picking={Boolean(onPickTag)}
                       onDragStart={(event) => startTagDrag(event, [tag.id])}
                       actions={
                         onPickTag && (
-                          <SimpleTooltip
-                            content={t(attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach')}
-                          >
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              className={cn(
-                                'size-7 rounded-full transition-colors',
-                                attachedTagIds.includes(tag.id)
-                                  ? 'text-primary hover:bg-primary/10'
-                                  : 'text-muted-foreground hover:bg-primary/10 hover:text-primary',
-                              )}
-                              aria-label={t(
-                                attachedTagIds.includes(tag.id) ? 'tagManager.change' : 'tagManager.attach',
-                              )}
-                              onClick={() => onPickTag(tag)}
-                            >
-                              {attachedTagIds.includes(tag.id) ? (
-                                <CheckCircle2 className="size-4" aria-hidden="true" />
-                              ) : (
-                                <PlusCircle className="size-4" aria-hidden="true" />
-                              )}
-                            </Button>
-                          </SimpleTooltip>
+                          <TagAttachButton attached={attachedTagIds.includes(tag.id)} onClick={() => onPickTag(tag)} />
                         )
                       }
                       menu={{
@@ -472,13 +471,6 @@ export function ProjectDataTab({
           <AlertDescription className="text-2xs">{t('designer.dataTab.pageLoadError')}</AlertDescription>
         </Alert>
       )}
-
-      <div className="flex shrink-0 items-center gap-3 border-t border-border bg-muted/20 px-3 py-1.5 text-2xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />
-          <span>{t('designer.dataTab.legendUsed')}</span>
-        </span>
-      </div>
 
       <RenameTagDialog projectId={projectId} tag={renamingTag} onClose={() => setRenamingTag(null)} />
       {usagesTagId && (

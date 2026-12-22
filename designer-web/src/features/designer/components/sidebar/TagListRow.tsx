@@ -1,17 +1,16 @@
 import type { DragEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Box, Braces, Hash, MoreHorizontal, ToggleRight, Type } from 'lucide-react'
+import { MoreHorizontal } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/common/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/common/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/common/components/ui/popover'
-import { SidebarRowAvatar } from '@/common/components/ui/sidebar-panel'
 import { sidebarRowClass } from '@/common/components/ui/sidebar-panel.styles'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
 import { formatVariableValue } from '@/features/variables/utils/variable.utils'
 import { cn } from '@/utils/cn'
-import { formatTypeBadge, normalizeDataType, type TableTagItem } from '../../utils/tag-table-item.utils'
+import { formatTypeBadge, tagShortName, type TableTagItem } from '../../utils/tag-table-item.utils'
 import { TagRowMenu, type TagRowMenuProps } from './TagRowMenu'
 import { TagRowTooltipContent } from './TagRowTooltipContent'
 
@@ -28,9 +27,11 @@ export interface TagListRowProps {
   /** Brief stronger highlight right after clicking "Locate in Data tab". */
   flashed?: boolean
   reading?: TagReading
-  /** Internal variables get the variable icon; connection tags an icon of their data type. */
-  isVariable?: boolean
-  /** Shows the connection on the second line (search results mix connections). */
+  /** Name shown instead of the tag name (its leaf name inside a folder). */
+  label?: string
+  /** Indent level: 1 inside a folder. */
+  depth?: 0 | 1
+  /** Shows the connection after the name (search results mix connections). */
   showSource?: boolean
   /** Picking adds an attach button next to the menu, so the row keeps more room on the right. */
   picking: boolean
@@ -42,21 +43,15 @@ export interface TagListRowProps {
 
 const BADGE_CLASS = 'shrink-0 px-1.5 py-0 text-2xs leading-[18px]'
 
-/** Avatar icon of each data type. */
-const TYPE_ICON = {
-  bool: ToggleRight,
-  int: Hash,
-  float: Hash,
-  string: Type,
-  json: Braces,
-} as const
+/** The value (or unit) makes room for the three-dot button on hover. */
+const HIDE_ON_HOVER =
+  'transition-opacity [@media(hover:hover)]:group-hover/row:opacity-0 [@media(hover:hover)]:group-focus-within/row:opacity-0'
 
 /**
- * One row of the variable explorer, laid out like a Zalo conversation: a round
- * avatar (variable or data-type icon), the name in bold with the live value on
- * the right, and the data type and address on the second line. A used tag gets
- * a blue dot on the avatar's bottom-right edge. Actions open via the three-dot
- * button on hover or right-click context menu.
+ * One row of the variable explorer, a single compact line like a tag browser:
+ * a blue dot when a screen uses the tag (grey otherwise), the name, and on the right the live
+ * value once there is a reading (the unit before that). Details
+ * open on click; actions via the three-dot button on hover or right-click.
  */
 export function TagListRow({
   tag,
@@ -64,7 +59,8 @@ export function TagListRow({
   highlighted = false,
   flashed = false,
   reading,
-  isVariable = false,
+  label,
+  depth = 0,
   showSource = false,
   picking,
   onDragStart,
@@ -76,15 +72,12 @@ export function TagListRow({
   const valueText = hasValue ? formatVariableValue(reading!.value, 120) : '—'
   const value = hasValue ? reading!.value : undefined
   const live = hasValue && value !== null && value !== false
-  // Connection tags are often named `<connection>.<path>`; the group header already shows the connection.
-  const prefix = `${tag.source}.`
-  const shortName =
-    tag.name.startsWith(prefix) && tag.name.length > prefix.length ? tag.name.slice(prefix.length) : tag.name
-  const Icon = isVariable ? Box : (TYPE_ICON[normalizeDataType(tag.type) as keyof typeof TYPE_ICON] ?? Hash)
-  const detail = [tag.unit, isVariable ? undefined : tag.address].filter(Boolean).join(' · ')
+  const shortName = label ?? tagShortName(tag.name, tag.source)
 
   const row = (
-    <div className="group/row relative h-full py-0.5">
+    <div className="group/row relative h-full">
+      {/* Guide line from the folder down its tags. */}
+      {depth === 1 && <span aria-hidden="true" className="absolute inset-y-0 left-[15px] w-px bg-border" />}
       <Popover>
         <PopoverTrigger asChild>
           <div
@@ -94,55 +87,53 @@ export function TagListRow({
             data-tag-row={tag.id}
             className={cn(
               sidebarRowClass(false),
-              'flex h-full cursor-grab items-center gap-2.5 pl-2 focus:bg-accent/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+              'flex h-full cursor-grab items-center gap-2 rounded-md focus:bg-accent/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+              // Inside a folder the dot sits under the folder name.
+              depth === 1 ? 'pl-[30px]' : 'pl-2',
               highlighted && !flashed && 'bg-primary/8 ring-1 ring-inset ring-primary/25',
               flashed && 'bg-primary/15 ring-2 ring-inset ring-primary/60',
               picking ? (menu ? 'pr-[72px]' : 'pr-11') : 'pr-2',
             )}
           >
-            <SidebarRowAvatar
-              className={isVariable ? 'bg-muted text-muted-foreground' : undefined}
-              badge={
-                used && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      data-tag-used={tag.id}
-                      className="size-2.5 rounded-full bg-primary ring-2 ring-background"
-                    />
-                    <span className="sr-only">{t('designer.tagUsages.usedBadge')}</span>
-                  </>
-                )
-              }
-            >
-              <Icon aria-hidden="true" />
-            </SidebarRowAvatar>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium text-foreground">{shortName}</div>
-              <div className="mt-0.5 flex min-w-0 items-center gap-1 text-2xs text-muted-foreground">
-                {showSource && (
-                  <span data-tag-source className="max-w-[45%] shrink-0 truncate font-medium text-foreground/80">
-                    {tag.source} ·
-                  </span>
-                )}
-                <span className="shrink-0">{formatTypeBadge(tag.type)}</span>
-                {detail && <span className="min-w-0 truncate">· {detail}</span>}
-              </div>
-            </div>
-            <Badge
-              shape="soft"
-              variant={live ? 'active' : 'secondary'}
-              data-tag-value={tag.id}
-              className={cn(
-                BADGE_CLASS,
-                'block max-w-[38%] shrink-0 truncate font-mono tabular-nums',
-                menu &&
-                  !picking &&
-                  'transition-opacity [@media(hover:hover)]:group-hover/row:opacity-0 [@media(hover:hover)]:group-focus-within/row:opacity-0',
+            {/* Leading column, shared with the carets of folders and groups: blue when used on a screen, grey when not. */}
+            <span className="flex w-3.5 shrink-0 justify-center">
+              <span
+                aria-hidden="true"
+                data-tag-used={used ? tag.id : undefined}
+                className={cn('size-1.5 rounded-full', used ? 'bg-primary' : 'bg-muted-foreground/30')}
+              />
+            </span>
+            {used && <span className="sr-only">{t('designer.tagUsages.usedBadge')}</span>}
+            <span className="sr-only">{formatTypeBadge(tag.type)}</span>
+            <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+              {shortName}
+              {showSource && (
+                <span data-tag-source className="text-2xs text-muted-foreground">
+                  {' · '}
+                  {tag.source}
+                </span>
               )}
-            >
-              {valueText}
-            </Badge>
+            </span>
+            {reading ? (
+              <Badge
+                shape="soft"
+                variant={live ? 'active' : 'secondary'}
+                data-tag-value={tag.id}
+                className={cn(
+                  BADGE_CLASS,
+                  'block max-w-[40%] shrink-0 truncate font-mono tabular-nums',
+                  menu && !picking && HIDE_ON_HOVER,
+                )}
+              >
+                {valueText}
+              </Badge>
+            ) : (
+              tag.unit && (
+                <span className={cn('shrink-0 text-2xs text-muted-foreground', menu && !picking && HIDE_ON_HOVER)}>
+                  {tag.unit}
+                </span>
+              )
+            )}
           </div>
         </PopoverTrigger>
         <PopoverContent side="right" align="start" className="w-80 select-text">

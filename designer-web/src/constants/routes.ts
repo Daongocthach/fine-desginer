@@ -19,6 +19,7 @@ export const ROUTES = {
   privacy: '/settings/privacy',
   deviceInfo: '/settings/device-info',
   accessTokens: '/settings/access-tokens',
+  errorLogs: '/settings/error-logs',
   profile: '/profile',
 } as const
 

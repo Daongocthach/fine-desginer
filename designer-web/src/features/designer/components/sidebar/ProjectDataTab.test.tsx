@@ -100,7 +100,7 @@ describe('ProjectDataTab with many tags', { timeout: 20_000 }, () => {
 
     // Scrolling far down requests the page under the new rows, not everything before it.
     const list = header.closest<HTMLElement>('[aria-busy]')!
-    fireEvent.scroll(list, { target: { scrollTop: 56 * 30_000 } })
+    fireEvent.scroll(list, { target: { scrollTop: 32 * 30_000 } })
     await waitFor(() => expect(screen.getByText('Load.Tag30000')).toBeInTheDocument(), SLOW)
     // The connection stays named at the top while its tags scroll, with one header per group.
     expect(document.querySelector('[data-pinned-group]')).toHaveTextContent('Simulator')
@@ -136,12 +136,12 @@ describe('ProjectDataTab with many tags', { timeout: 20_000 }, () => {
     fireEvent.change(screen.getByLabelText('Tìm kiếm biến'), { target: { value: 'tag4999' } })
     // Tag49990..Tag49999 (names are zero-padded, so Tag04999 does not match).
     await waitFor(
-      () => expect(screen.getByRole('button', { name: 'Kết nối Simulator' })).toHaveTextContent(/10$/),
+      () => expect(screen.getByRole('button', { name: 'Kết nối Simulator' })).toHaveTextContent(/\(10\)$/),
       SLOW,
     )
-    expect(getProjectTagSummary).toHaveBeenLastCalledWith('p1', 'tag4999', expect.anything())
+    expect(getProjectTagSummary).toHaveBeenLastCalledWith('p1', 'tag4999', expect.anything(), undefined)
     await waitFor(() => expect(screen.getByText('Load.Tag49999')).toBeInTheDocument(), SLOW)
-    // Search results name their connection on the second line.
+    // Search results name their connection after the tag name.
     expect(document.querySelector('[data-tag-row="tag-49998"] [data-tag-source]')).toHaveTextContent('Simulator')
   })
 

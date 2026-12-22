@@ -134,7 +134,6 @@ export function LinkedComponentBanner({ widget, projectId }: { widget: DesignerW
           {t('designer.linkedComponent.detach')}
         </Button>
       </div>
-      {latest && <p className="text-3xs text-muted-foreground">{t('designer.linkedComponent.updateHint')}</p>}
     </div>
   )
 }

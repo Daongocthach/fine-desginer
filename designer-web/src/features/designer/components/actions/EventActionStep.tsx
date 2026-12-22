@@ -197,9 +197,6 @@ export function EventActionStep({
                 options={popups}
                 onChange={(target) => onReplace({ ...action, target })}
               />
-              {popups.length === 0 && (
-                <p className="text-2xs text-muted-foreground">{t('designer.actionsPanel.noPopupsHint')}</p>
-              )}
               <PopupParamsForm action={action} tags={tags} onChange={onReplace} />
             </>
           )}

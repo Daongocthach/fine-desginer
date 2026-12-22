@@ -1,11 +1,13 @@
-import { RefreshCw } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { AlertTriangle, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/common/components/ui/button'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
+import { ROUTES } from '@/constants/routes'
 import { SystemResourcesTable } from '@/features/system/components/health/SystemResourcesTable'
 import { useBackendHealth } from '@/features/system/hooks'
 import { cn } from '@/utils/cn'
-import { SettingsCard } from './SettingsCard'
+import { SettingsCard, SettingsItem } from './SettingsCard'
 
 const REFRESH_MS = 5000
 
@@ -41,6 +43,16 @@ export function SystemResourcesCard() {
           {backend.isError ? t('settings.resources.unavailable') : t('systemHealth.loading')}
         </p>
       )}
+      <div className="border-t border-border">
+        <SettingsItem title={t('settings.errorLogs.title')} description={t('settings.errorLogs.description')}>
+          <Button asChild variant="outline" size="sm" className="h-9">
+            <Link to={ROUTES.errorLogs}>
+              <AlertTriangle size={14} className="text-muted-foreground" />
+              {t('settings.errorLogs.open')}
+            </Link>
+          </Button>
+        </SettingsItem>
+      </div>
     </SettingsCard>
   )
 }

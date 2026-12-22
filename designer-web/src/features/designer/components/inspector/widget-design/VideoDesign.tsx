@@ -68,7 +68,6 @@ export function VideoDesign({ widget, widgets, onChange, onConfigChange, onVideo
           onChange={(src) => onConfigChange({ src: src.trim() })}
         />
         {rawSrc && !settings.src && <InspectorHint>{t('designer.video.invalidSource')}</InspectorHint>}
-        <InspectorHint>{t('designer.video.formatsHint')}</InspectorHint>
         <SegmentedControl<VideoFit>
           label={t('designer.properties.objectFit')}
           value={settings.objectFit}
@@ -93,7 +92,6 @@ export function VideoDesign({ widget, widgets, onChange, onConfigChange, onVideo
           value={settings.muted}
           onChange={(muted) => onConfigChange({ muted })}
         />
-        {settings.autoplay && !settings.muted && <InspectorHint>{t('designer.video.autoplaySoundHint')}</InspectorHint>}
         <ToggleControl
           label={t('designer.video.controls')}
           value={settings.controls}

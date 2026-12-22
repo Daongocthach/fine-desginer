@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { TAG_LIST_PAGE_SIZE } from '@/features/tags/hooks'
 import type { TagListPage } from '@/features/tags/types'
 import { useDesignerStore } from '../stores/designer.store'
-import type { TagListLayout } from '../utils/tag-list-layout.utils'
+import { findTagRow, type TagListLayout } from '../utils/tag-list-layout.utils'
 import { widgetAttachedTagIds } from '../utils/widget-tag-refs.utils'
 
 export interface RevealTagInDataTabRequest {
@@ -44,7 +44,10 @@ interface UseRevealTagInDataTabOptions {
   scrollToIndex: (index: number) => void
   setSearch: (value: string) => void
   resetKindFilter: () => void
+  collapsedGroups: Readonly<Record<string, boolean>>
   setCollapsedGroups: Dispatch<SetStateAction<Record<string, boolean>>>
+  /** Opens the folder holding a tag, when its connection is shown as a folder tree. */
+  openTagFolder?: (datasourceId: string, position: number) => void
 }
 
 /**
@@ -58,9 +61,13 @@ export function useRevealTagInDataTab({
   scrollToIndex,
   setSearch,
   resetKindFilter,
+  collapsedGroups,
   setCollapsedGroups,
+  openTagFolder,
 }: UseRevealTagInDataTabOptions): string | null {
   const [flashedTagId, setFlashedTagId] = useState<string | null>(null)
+  // The tag to scroll to once its group and folder are open in the layout.
+  const pendingRef = useRef<{ datasourceId: string; position: number } | null>(null)
   const handledRequestIdRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -91,23 +98,30 @@ export function useRevealTagInDataTab({
     }
 
     if (found) {
-      setCollapsedGroups((current) =>
-        current[found.datasourceId] ? { ...current, [found.datasourceId]: false } : current,
-      )
-      const targetGroupIndex = found.groupIndex
-      const targetPosition = found.position
-      window.requestAnimationFrame(() => {
-        const rowIndex = layout.starts[targetGroupIndex] + 1 + targetPosition
-        scrollToIndex(rowIndex)
-      })
+      const { datasourceId, position } = found
+      setCollapsedGroups((current) => (current[datasourceId] ? { ...current, [datasourceId]: false } : current))
+      openTagFolder?.(datasourceId, position)
+      pendingRef.current = { datasourceId, position }
       return
     }
 
+    pendingRef.current = null
     if (request.tagName) {
       setCollapsedGroups({})
       setSearch(request.tagName)
     }
-  }, [layout, pageByKey, request, resetKindFilter, scrollToIndex, setCollapsedGroups, setSearch])
+  }, [layout, openTagFolder, pageByKey, request, resetKindFilter, setCollapsedGroups, setSearch])
+
+  // Runs after the request effect above and again once opening the group or folder changes the layout.
+  useEffect(() => {
+    const pending = pendingRef.current
+    if (!pending) return
+    const groupIndex = layout.groups.findIndex((group) => group.datasourceId === pending.datasourceId)
+    const rowIndex = findTagRow(layout, groupIndex, pending.position, collapsedGroups)
+    if (rowIndex < 0) return
+    pendingRef.current = null
+    window.requestAnimationFrame(() => scrollToIndex(rowIndex))
+  }, [collapsedGroups, layout, request, scrollToIndex])
 
   return flashedTagId
 }

@@ -37,6 +37,16 @@ done
 echo "Bo qua $(wc -l < "$EXCLUDE_FILE" | tr -d ' ') thu muc khong con duoc database tham chieu."
 
 FINE_EXPORT_EXCLUDE_FILE="$EXCLUDE_FILE" "$REPO_ROOT/deploy/site/scripts/export-dev-data.sh" "$PKG/data"
+
+# The Windows install bundles an older PostgreSQL 17 that rejects what a newer pg_dump/server
+# writes: column options SET (pg_attver=...) and psql's \restrict/\unrestrict lines.
+# Ship a plain SQL copy without them; import-data.ps1 loads it with psql when present.
+PG_RESTORE="$(command -v pg_restore || true)"
+[ -n "$PG_RESTORE" ] || { echo "Khong tim thay pg_restore tren Mac." >&2; exit 1; }
+"$PG_RESTORE" --no-owner --no-acl -f - "$PKG/data/database.dump" \
+  | grep -vE '^ALTER TABLE ONLY .* ALTER COLUMN .* SET \(pg_attver=[0-9]+\);$|^\\(un)?restrict ' \
+  > "$PKG/data/database.sql"
+(cd "$PKG/data" && shasum -a 256 database.sql | sed 's#  database.sql#  ./database.sql#' >> SHA256SUMS)
 cp "$WIN_DIR/import-data.ps1" "$WIN_DIR/setup-native.ps1" "$PKG/scripts/"
 cp "$WIN_DIR/NHAP-DU-LIEU.bat" "$PKG/"
 

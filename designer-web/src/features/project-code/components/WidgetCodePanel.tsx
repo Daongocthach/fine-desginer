@@ -104,8 +104,7 @@ export function WidgetCodePanel({
 
       {inlineHtml && <HtmlTagRefsList html={inlineHtml} config={config} tags={tagsQuery.data} onChange={onChange} />}
 
-      <div className="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
-        <span className="min-w-0 truncate">{t('scripts.codePanel.scriptsMoved')}</span>
+      <div className="flex items-center justify-end gap-2 text-2xs text-muted-foreground">
         <Button
           type="button"
           variant="link"

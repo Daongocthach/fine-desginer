@@ -14,7 +14,7 @@
 | Claude Code/VSCode qua MCP, token     | [MCP](mcp.md)                                                 |
 | Faceplate, animation, khung, tra cứu biến | [Thiết kế SCADA](scada-designer.md)                      |
 | Release build, runtime auth, đóng gói | [Release và runtime](releases-runtime.md)                     |
-| Cài đặt offline tại nhà máy (site)    | [Triển khai site](site-deployment.md)                         |
+| Cài đặt 1-click Native (Windows `.exe`, Linux `.run`, không Docker) | [Triển khai Native](native-deployment.md)               |
 | OPC UA/Modbus TCP: đọc/ghi Modbus     | [Modbus TCP](modbus-tcp.md)                                   |
 | PostgreSQL/MySQL/SQL Server ngoài     | [Database connections](database-connections.md)               |
 | Migration và seed                     | [Database README](../database/README.md)                      |

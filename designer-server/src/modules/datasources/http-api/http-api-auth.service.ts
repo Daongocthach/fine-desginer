@@ -4,6 +4,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { DatabaseQueryService } from '../../database-connections/query/database-query.service';
 import { ProjectDirectoryService } from '../../runtime-store/project-directory.service';
 import { PrismaService } from '../../../database/prisma.service';
 import type { TagValueConsumer } from '../dto/read-tag-values.dto';
@@ -43,6 +44,7 @@ export class HttpApiAuthService {
     private readonly writer: TagWriteService,
     private readonly tokens: HttpApiTokenReader,
     @Optional() private readonly directory?: ProjectDirectoryService,
+    @Optional() private readonly database?: DatabaseQueryService,
   ) {}
 
   /** Calls the saved HTTP_API `name` of a project with `vars`. */
@@ -75,12 +77,50 @@ export class HttpApiAuthService {
         truncated: false,
       };
     }
+    if (datasource.type === 'DATABASE_QUERY') {
+      return this.callDatabaseQuery(projectId, raw);
+    }
     return this.run(
       { projectId, consumer },
       (datasource.config as Record<string, unknown>) ?? {},
       vars,
       false,
     );
+  }
+
+  private async callDatabaseQuery(
+    projectId: string,
+    raw: Record<string, unknown>,
+  ): Promise<HttpApiSendOutcome> {
+    if (!this.database)
+      throw new NotFoundException('Database query service unavailable');
+    const connectionId =
+      typeof raw.connectionId === 'string' ? raw.connectionId : '';
+    const sql = typeof raw.sql === 'string' ? raw.sql : '';
+    const outcome = await this.database.executeForRuntime({
+      projectId,
+      connectionId,
+      sql,
+      maxRows: 500,
+    });
+    if (!outcome.success) {
+      return {
+        success: false,
+        durationMs: outcome.durationMs,
+        message: outcome.message || 'Database query failed',
+      };
+    }
+    const json = { status: true, data: outcome.rows };
+    return {
+      success: true,
+      status: 200,
+      statusText: 'OK',
+      durationMs: outcome.durationMs,
+      headers: {},
+      body: JSON.stringify(json),
+      json,
+      truncated: false,
+    };
   }
 
   /** Sends a request as it is being edited (not saved), with its auth. */
@@ -94,12 +134,16 @@ export class HttpApiAuthService {
   }
 
   private async findFunction(projectId: string, name: string) {
-    const datasource = await this.prisma.datasource.findFirst({
+    const httpDs = await this.prisma.datasource.findFirst({
       where: { projectId, type: 'HTTP_API', name },
     });
-    if (!datasource)
+    if (httpDs) return httpDs;
+    const dbDs = await this.prisma.datasource.findFirst({
+      where: { projectId, type: 'DATABASE_QUERY', name },
+    });
+    if (!dbDs)
       throw new NotFoundException(`HTTP API "${name}" not found`);
-    return datasource;
+    return dbDs;
   }
 
   /**

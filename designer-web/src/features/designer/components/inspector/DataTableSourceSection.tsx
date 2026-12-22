@@ -18,7 +18,7 @@ import {
   toDataTablePreview,
 } from '@/features/widgets/utils/data-table.utils'
 import { getErrorMessage } from '@/services/api'
-import { InspectorHint, NumberControl, SelectControl } from './InspectorControls'
+import { NumberControl, SelectControl } from './InspectorControls'
 import { Section } from './widget-design/DesignFields'
 import { InspectorButton } from './InspectorButtons'
 
@@ -117,9 +117,6 @@ export function DataTableSourceSection({
         options={connectionOptions}
         onChange={(value) => onConfigChange({ dataConnectionId: value === NO_CONNECTION ? '' : value })}
       />
-      {!connectionsQuery.isLoading && connections.length === 0 && (
-        <InspectorHint>{t('designer.dataTable.noConnectionsHint')}</InspectorHint>
-      )}
       <Textarea
         label={t('designer.dataTable.query')}
         value={sqlDraft ?? settings.query}

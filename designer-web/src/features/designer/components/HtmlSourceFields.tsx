@@ -58,7 +58,6 @@ export function HtmlSourceFields({
             value={config.fullscreenButton === true}
             onChange={(fullscreenButton) => onConfigChange({ fullscreenButton })}
           />
-          <p className="text-2xs text-muted-foreground">{t('designer.properties.webViewHint')}</p>
         </>
       )}
     </div>

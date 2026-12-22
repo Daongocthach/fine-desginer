@@ -4,7 +4,11 @@ import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/common/components/ui/button'
 import { Input } from '@/common/components/ui/input'
 import type { DesignerWidget, TextTemplateConfig } from '@/features/widgets/types'
-import { parseValueMapSource, buildValueMapSource, type ValueMapRow } from '@/features/widgets/utils/text-template/text-template.value-map.utils'
+import {
+  parseValueMapSource,
+  buildValueMapSource,
+  type ValueMapRow,
+} from '@/features/widgets/utils/text-template/text-template.value-map.utils'
 import { useDesignerActions, useDesignerStore } from '../../stores/designer.store'
 
 interface ValueTableProps {
@@ -45,14 +49,14 @@ export function ValueTableEditor({ widget, template, tagMissing = false, action 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex h-6 items-center justify-between gap-2">
-        <span className="text-2xs text-muted-foreground select-none">{t('designer.textTemplate.valueTable.title')}</span>
+        <span className="text-2xs text-muted-foreground select-none">
+          {t('designer.textTemplate.valueTable.title')}
+        </span>
         {action}
       </div>
       {tagMissing && <p className="text-2xs text-warning">{t('designer.textTemplate.valueTable.noTag')}</p>}
 
-      {rows.length === 0 ? (
-        <p className="text-2xs text-muted-foreground">{t('designer.textTemplate.valueTable.hint')}</p>
-      ) : (
+      {rows.length > 0 && (
         <>
           <div className="flex items-center gap-1.5 px-0.5 text-3xs text-muted-foreground">
             <span className="w-20 shrink-0">{t('designer.textTemplate.valueTable.value')}</span>

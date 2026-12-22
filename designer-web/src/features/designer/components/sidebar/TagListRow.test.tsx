@@ -13,7 +13,7 @@ function renderRow(reading?: TagReading) {
 }
 
 describe('TagListRow', () => {
-  it('shows the name with the value, the data type on the second line, and has tabIndex 0', () => {
+  it('shows the name on one line with the data type for screen readers, and has tabIndex 0', () => {
     renderRow()
     expect(screen.getByText('Pump.Running')).toBeInTheDocument()
     expect(screen.getByText('Bool')).toBeInTheDocument()
@@ -21,7 +21,7 @@ describe('TagListRow', () => {
     expect(row).toHaveAttribute('tabindex', '0')
   })
 
-  it('marks used tags with a dot on the rail and leaves unused tags unmarked', () => {
+  it('marks used tags with a blue dot and unused tags with a grey one', () => {
     const { rerender } = renderWithProviders(
       <TagListRow tag={tag} used picking={false} onDragStart={() => {}} actions={null} />,
     )
@@ -103,9 +103,14 @@ describe('TagListRow', () => {
     expect(nil).toHaveClass('text-badge-neutral')
   })
 
-  it('shows the data type badge for internal variables', () => {
-    renderWithProviders(<TagListRow tag={tag} isVariable picking={false} onDragStart={() => {}} actions={null} />)
-    expect(screen.getByText('Bool')).toBeInTheDocument()
+  it('shows the leaf name inside a folder, indented, and no value badge before a reading', () => {
+    renderWithProviders(
+      <TagListRow tag={tag} label="Running" depth={1} picking={false} onDragStart={() => {}} actions={null} />,
+    )
+    expect(screen.getByText('Running')).toBeInTheDocument()
+    expect(screen.queryByText('Pump.Running')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-tag-row="t1"]')).toHaveClass('pl-[30px]')
+    expect(document.querySelector('[data-tag-value="t1"]')).toBeNull()
   })
 
   it('marks a bad reading as unavailable', () => {

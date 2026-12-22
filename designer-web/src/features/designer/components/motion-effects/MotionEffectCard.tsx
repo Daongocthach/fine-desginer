@@ -6,7 +6,7 @@ import { Slider } from '@/common/components/ui/slider'
 import type { WidgetConfig } from '@/features/widgets/types'
 import { cn } from '@/utils/cn'
 import { FigmaNumberField } from '../FigmaField'
-import { CompactSelect, InspectorHint, SegmentedControl } from '../inspector/InspectorControls'
+import { CompactSelect, SegmentedControl } from '../inspector/InspectorControls'
 import { InspectorIconButton } from '../inspector/InspectorButtons'
 import { TagPicker } from '../TagPicker'
 import type { TagOption } from '../../utils/tag-picker.utils'
@@ -211,7 +211,6 @@ export function MotionEffectCard({
               {number(settings.onValue, (onValue) => set({ onValue }), t(`${P}.onValue.${kind}`), def.unit)}
             </div>
           )}
-          {!onOff && <InspectorHint>{t(`${P}.otherwise`)}</InspectorHint>}
         </div>
       )}
 
@@ -234,19 +233,11 @@ export function MotionEffectCard({
               def.unit,
             )}
           </div>
-          {settings.inputFrom === settings.inputTo ? (
+          {settings.inputFrom === settings.inputTo && (
             <p className="text-3xs text-warning">{t('designer.binding.guide.invalidRange')}</p>
-          ) : (
-            <InspectorHint>{t(`${P}.rangeHelp`)}</InspectorHint>
           )}
         </div>
       )}
-
-      {settings.mode === 'direct' && <InspectorHint>{t(`${P}.directHelp.${kind}`)}</InspectorHint>}
-      {settings.mode !== 'direct' &&
-        (kind === 'moveX' || kind === 'moveY' || kind === 'scale' || kind === 'opacity') && (
-          <InspectorHint>{t(`${P}.hint.${kind}`)}</InspectorHint>
-        )}
 
       {kind === 'blink' && (
         <SegmentedControl<MotionSpeed>

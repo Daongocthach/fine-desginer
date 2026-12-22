@@ -69,7 +69,7 @@ Backend có simulator tích hợp mặc định ở cổng 4840. Nếu dùng pac
 - [HTML/script của dự án](designer-web/docs/project-code.md)
 - [Backend, cấu hình và vận hành](designer-server/README.md)
 - [Publish, runtime, export/import](docs/releases-runtime.md)
-- [Triển khai offline tại nhà máy](docs/site-deployment.md)
+- [Đóng gói & triển khai Native 1-click (Windows `.exe` / Linux `.run`, không cần Docker)](docs/native-deployment.md)
 - [Modbus TCP](docs/modbus-tcp.md)
 - [Kết nối database của dự án](docs/database-connections.md)
 - [Schema](database/docs/database-schema.md) và [quan hệ](database/docs/erd.md)

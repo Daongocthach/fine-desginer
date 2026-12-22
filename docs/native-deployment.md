@@ -70,6 +70,19 @@ Dùng khi chỉ sửa code server/web trên máy đã cài bằng `.exe`; không
 
 Gói cập nhật tự từ chối nếu thư viện server (`pnpm-lock.yaml`) khác bản đang cài: khi đó build lại file `.exe` đầy đủ.
 
+### Cách D: Xuất & ghi đè dữ liệu từ máy Mac sang máy Windows (không cần Docker)
+
+Dùng khi cần mang toàn bộ dữ liệu (database, `uploads`, `storage`, `9Router`, secrets) từ máy Mac sang ghi đè trên máy Windows đã cài bản `.exe`:
+
+1. Trên Mac (từ gốc repo):
+   ```bash
+   ./deploy/native/windows/export-data.sh
+   ```
+   Script tự bỏ qua các thư mục `uploads/` và `storage/releases/` không còn được database tham chiếu, rồi tạo file `deploy/native/out/FineDesign-DuLieu-<thời gian>.zip` (chỉ chứa data + script nạp, không kèm Docker image).
+2. Trên Windows: chép file `.zip` sang, giải nén rồi bấm đúp **`NHAP-DU-LIEU.bat`** để tự động nạp và ghi đè dữ liệu.
+
+> **Cảnh báo:** File `FineDesign-DuLieu-*.zip` chứa `secrets.env` (`JWT_SECRET`, `DATABASE_CONNECTIONS_ENCRYPTION_KEY`) và toàn bộ database — không đẩy lên git hoặc chia sẻ công khai.
+
 ---
 
 ## 3. Đẩy bản phát hành lên `192.168.8.67` bằng SCP

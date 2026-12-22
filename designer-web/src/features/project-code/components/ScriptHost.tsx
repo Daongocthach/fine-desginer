@@ -89,9 +89,11 @@ export function ScriptHost({
           loginOnlyInRuntime: t('scripts.host.loginOnlyInRuntime'),
         },
         onError: (message, request) => {
+          const source = request.source ?? request.fn
+          console.error(`[FineDesign Script] ${source}: ${message}`)
           if (showErrorsRef.current)
-            toast.error(t('scripts.host.errorToast', { source: request.source ?? request.fn, message }), {
-              id: `script-error:${request.source ?? request.fn}`,
+            toast.error(t('scripts.host.errorToast', { source, message }), {
+              id: `script-error:${source}`,
             })
         },
       }),

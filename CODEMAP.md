@@ -88,4 +88,4 @@ Bản đồ ngắn để tìm đúng chỗ mà không cần quét cả repo. `W`
 
 ## Tài liệu
 
-`docs/` (kiến trúc HMI, designer agent, MCP, Modbus, MQTT, triển khai site), `designer-web/docs/` (kiến trúc và quy ước frontend), `database/docs/`, `deploy/site/`.
+`docs/` (kiến trúc HMI, designer agent, MCP, Modbus, MQTT, triển khai Native `.exe`), `designer-web/docs/` (kiến trúc và quy ước frontend), `database/docs/`, `deploy/native/`.

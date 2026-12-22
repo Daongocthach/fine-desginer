@@ -1,6 +1,6 @@
 /** Global and per-key limit of running DATA_TABLE queries. */
-export const MAX_CONCURRENT_QUERIES = 16;
-export const MAX_CONCURRENT_QUERIES_PER_CONNECTION = 3;
+export const MAX_CONCURRENT_QUERIES = 64;
+export const MAX_CONCURRENT_QUERIES_PER_CONNECTION = 16;
 
 export class QueryConcurrencyLimiter {
   private active = 0;

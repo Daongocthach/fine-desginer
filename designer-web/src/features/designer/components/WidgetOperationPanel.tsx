@@ -70,7 +70,7 @@ export function WidgetOperationPanel({
       )}
       {type === 'MODEL_3D' && (
         <InspectorSection id="operation.model3d" title={t('designer.model3d.canvas.section')}>
-          <OpenModel3DEditorButton widgetId={widget.id} hint />
+          <OpenModel3DEditorButton widgetId={widget.id} />
         </InspectorSection>
       )}
       {/* Tables read their rows themselves (tag list, database query). */}

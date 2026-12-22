@@ -8,7 +8,7 @@ import {
   type NavMenuStyle,
 } from '@/features/widgets/utils/nav-menu.utils'
 import { draftItemsOf } from '../../../utils/nav-menu-tree.utils'
-import { ColorControl, InspectorHint, NumberControl, PropPair, TextControl, ToggleControl } from '../InspectorControls'
+import { ColorControl, NumberControl, PropPair, TextControl, ToggleControl } from '../InspectorControls'
 import { ScreenTargetSelect } from '../ScreenTargetSelect'
 import { AdvancedStyleSection } from './AdvancedStyleSection'
 import { Section } from './DesignFields'
@@ -63,7 +63,6 @@ export function NavMenuDesign({ widget, widgets, onChange, onConfigChange, proje
           projectId={projectId}
           onChange={(previewScreenId) => onConfigChange({ previewScreenId })}
         />
-        <InspectorHint>{t('designer.navMenu.previewScreenHint')}</InspectorHint>
       </Section>
       <Section id="navMenuRows" title={t('designer.navMenu.layout')}>
         <PropPair>

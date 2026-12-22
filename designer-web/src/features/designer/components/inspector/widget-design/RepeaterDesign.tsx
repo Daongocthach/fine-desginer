@@ -13,7 +13,7 @@ import {
 import { useBindingsChange } from '../../../hooks/useBindingsChange'
 import { DataTableSourceSection } from '../DataTableSourceSection'
 import { InlineTagBinding } from '../InlineTagBinding'
-import { InspectorHint, NumberControl, SegmentedControl, SelectControl, TextControl } from '../InspectorControls'
+import { NumberControl, SegmentedControl, SelectControl, TextControl } from '../InspectorControls'
 import { AdvancedStyleSection } from './AdvancedStyleSection'
 import { AdvancedGeometryFields, Section } from './DesignFields'
 import { GeometrySection } from './GeometrySection'
@@ -54,16 +54,13 @@ export function RepeaterDesign({ widget, widgets, onChange, onConfigChange, proj
           </>
         )}
         {settings.dataSource === 'json' && (
-          <>
-            <TextControl
-              label={t('designer.repeater.itemsJson')}
-              value={settings.itemsJson}
-              placeholder="{{projects}}"
-              commitOnBlur
-              onChange={(itemsJson) => onConfigChange({ itemsJson })}
-            />
-            <InspectorHint>{t('designer.repeater.itemsJsonHint')}</InspectorHint>
-          </>
+          <TextControl
+            label={t('designer.repeater.itemsJson')}
+            value={settings.itemsJson}
+            placeholder="{{projects}}"
+            commitOnBlur
+            onChange={(itemsJson) => onConfigChange({ itemsJson })}
+          />
         )}
         {settings.dataSource === 'database' && (
           <SelectControl

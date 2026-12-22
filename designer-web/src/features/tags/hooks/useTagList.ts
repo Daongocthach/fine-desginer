@@ -2,28 +2,35 @@ import { useCallback } from 'react'
 import { keepPreviousData, useQueries, useQuery, useQueryClient, type QueryObserverResult } from '@tanstack/react-query'
 import { getProjectTagSummary, listProjectTagPage } from '../services'
 import { tagKeys } from '../tags.keys'
-import type { TagListPage, TagListSummary } from '../types'
+import type { TagListPage, TagListSummary, TagUsageFilter } from '../types'
 
 /** Tags per request of the paged tag list. */
 export const TAG_LIST_PAGE_SIZE = 200
 /** Pages stay fresh briefly so scrolling back and forth does not refetch them. */
 const TAG_LIST_STALE_MS = 30_000
 
-/** The summary together with the search it was loaded for. */
+/** The summary together with the search and usage filter it was loaded for. */
 export interface TagListSummaryResult extends TagListSummary {
   q: string
+  usage?: TagUsageFilter
 }
 
 /**
  * Tag counts per connection. While a new search loads, the previous result
  * stays (with its own `q`), so pages are always requested for the layout shown.
  */
-export function useProjectTagSummary(projectId: string | undefined, q: string, enabled = true) {
+export function useProjectTagSummary(
+  projectId: string | undefined,
+  q: string,
+  enabled = true,
+  usage?: TagUsageFilter,
+) {
   return useQuery({
-    queryKey: tagKeys.summary(projectId ?? '', q),
+    queryKey: tagKeys.summary(projectId ?? '', q, usage),
     queryFn: async ({ signal }): Promise<TagListSummaryResult> => ({
-      ...(await getProjectTagSummary(projectId ?? '', q || undefined, signal)),
+      ...(await getProjectTagSummary(projectId ?? '', q || undefined, signal, usage)),
       q,
+      usage,
     }),
     enabled: Boolean(projectId) && enabled,
     placeholderData: keepPreviousData,
@@ -54,14 +61,19 @@ function combinePages(results: Array<QueryObserverResult<TagListPage>>): TagPage
 }
 
 /** Pages of the tag list (`TAG_LIST_PAGE_SIZE` tags of one connection each). */
-export function useProjectTagPages(projectId: string | undefined, q: string, requests: readonly TagPageRequest[]) {
+export function useProjectTagPages(
+  projectId: string | undefined,
+  q: string,
+  requests: readonly TagPageRequest[],
+  usage?: TagUsageFilter,
+) {
   return useQueries({
     queries: requests.map(({ datasourceId, offset, fetch }) => ({
-      queryKey: tagKeys.page(projectId ?? '', q, datasourceId, offset, TAG_LIST_PAGE_SIZE),
+      queryKey: tagKeys.page(projectId ?? '', q, datasourceId, offset, TAG_LIST_PAGE_SIZE, usage),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         listProjectTagPage(
           projectId ?? '',
-          { q: q || undefined, datasourceId, offset, limit: TAG_LIST_PAGE_SIZE },
+          { q: q || undefined, usage, datasourceId, offset, limit: TAG_LIST_PAGE_SIZE },
           signal,
         ),
       enabled: Boolean(projectId) && fetch,

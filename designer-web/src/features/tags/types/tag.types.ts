@@ -67,8 +67,12 @@ export interface TagListSummary {
   groups: TagListGroup[]
 }
 
+/** Only tags used (or not used) by a screen, widget or event handler. */
+export type TagUsageFilter = 'used' | 'unused'
+
 export interface TagListPageParams {
   q?: string
+  usage?: TagUsageFilter
   datasourceId?: string
   offset: number
   limit: number

@@ -92,7 +92,6 @@ export function LegacyTextContent({ widget, projectId }: { widget: DesignerWidge
           <Link2 className="mt-px size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 break-words">{t('designer.textTemplate.legacyTitle', { tag: tag.name })}</span>
         </p>
-        <p className="text-2xs text-muted-foreground">{t('designer.textTemplate.legacyDescription')}</p>
         <Button
           type="button"
           variant="outline"

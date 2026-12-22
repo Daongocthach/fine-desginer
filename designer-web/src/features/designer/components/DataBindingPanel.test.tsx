@@ -83,7 +83,8 @@ describe('DataBindingPanel', () => {
     const card = screen.getByRole('group', { name: 'Xoay theo giá trị' })
     expect(card).toHaveTextContent('Tag_1')
     // A binding saved without settings uses the tag value as is.
-    expect(card).toHaveTextContent('Tag = 45 thì xoay 45°.')
+    expect(card).toHaveTextContent('Bằng đúng giá trị tag')
+    expect(card).not.toHaveTextContent('Tag = 45 thì xoay 45°.')
     fireEvent.click(screen.getByRole('button', { name: 'Xoá hiệu ứng Xoay theo giá trị' }))
     expect(onChange).toHaveBeenCalledWith([])
   })

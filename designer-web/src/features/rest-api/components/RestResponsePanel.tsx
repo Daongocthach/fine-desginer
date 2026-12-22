@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Send } from 'lucide-react'
 import { Badge } from '@/common/components/ui/badge'
@@ -32,16 +32,22 @@ export function RestResponsePanel({
   sending,
   error,
   className,
+  style,
 }: {
   result?: HttpApiSendResult
   sending: boolean
   error?: string
   className?: string
+  style?: CSSProperties
 }) {
   const { t } = useTranslation()
   const [view, setView] = useState('body')
   const shell = (content: React.ReactNode) => (
-    <section className={cn('flex min-h-0 flex-col bg-card', className)} aria-label={t('restApi.response')}>
+    <section
+      style={style}
+      className={cn('flex min-h-0 flex-col bg-card', className)}
+      aria-label={t('restApi.response')}
+    >
       {content}
     </section>
   )
@@ -63,7 +69,7 @@ export function RestResponsePanel({
         <StripShell>
           <Badge variant="destructive">{t('restApi.sendFailed')}</Badge>
         </StripShell>
-        <div className="p-4">
+        <div className="min-h-0 flex-1 overflow-auto p-4">
           <p
             role="alert"
             className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs break-words text-destructive"
@@ -91,7 +97,7 @@ export function RestResponsePanel({
             {t('restApi.duration')}: {result.durationMs} ms
           </span>
         </StripShell>
-        <div className="p-4">
+        <div className="min-h-0 flex-1 overflow-auto p-4">
           <p
             role="alert"
             className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs break-words text-destructive"
@@ -129,7 +135,7 @@ export function RestResponsePanel({
             {headerCount > 0 && <span className={REST_TAB_COUNT_CLASS}>{headerCount}</span>}
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="body" className="min-h-0 flex-1 overflow-auto p-4">
+        <TabsContent value="body" className="flex min-h-0 flex-1 flex-col p-4">
           <ResponseBody result={result} />
         </TabsContent>
         <TabsContent value="headers" className="min-h-0 flex-1 overflow-auto p-4">
@@ -150,12 +156,12 @@ function ResponseBody({ result }: { result: SuccessfulSend }) {
   const text = responseBodyText(result)
   if (!text) return <p className="text-xs text-muted-foreground">{t('restApi.emptyBody')}</p>
   return (
-    <div className="relative">
+    <div className="relative flex min-h-0 flex-1 flex-col">
       <RestCopyButton
         text={text}
         className="absolute top-2 right-2 z-10 border border-border bg-card/90 backdrop-blur-sm"
       />
-      <pre className="max-h-80 overflow-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs leading-5 break-all whitespace-pre-wrap text-foreground">
+      <pre className="min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs leading-5 break-all whitespace-pre-wrap text-foreground">
         {text}
       </pre>
     </div>

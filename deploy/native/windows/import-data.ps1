@@ -7,7 +7,7 @@
   Package layout (made by deploy/native/windows/export-data.sh):
     NHAP-DU-LIEU.bat
     scripts\import-data.ps1, scripts\setup-native.ps1
-    data\database.dump, uploads.tar.gz, storage.tar.gz, 9router.tar.gz, secrets.env, SHA256SUMS
+    data\database.dump, database.sql (preferred), uploads.tar.gz, storage.tar.gz, 9router.tar.gz, secrets.env, SHA256SUMS
 #>
 param(
   [Parameter(Mandatory = $true)][string]$PackageDir,
@@ -144,8 +144,17 @@ Step "Nap database (co the mat 1-2 phut)"
 Assert-LastExit "dropdb"
 & (Join-Path $PgBin "createdb.exe") -h 127.0.0.1 -p $pgPort -U $pgUser $pgDb
 Assert-LastExit "createdb"
-& (Join-Path $PgBin "pg_restore.exe") -h 127.0.0.1 -p $pgPort -U $pgUser -d $pgDb --no-owner --no-acl --exit-on-error $dump
-Assert-LastExit "pg_restore"
+$sql = Join-Path $DataPath "database.sql"
+if (Test-Path $sql) {
+  # Plain SQL made by export-data.sh, without options the bundled PostgreSQL 17 rejects.
+  $env:PGCLIENTENCODING = "UTF8"
+  $env:PGOPTIONS = "-c client_min_messages=warning"
+  & (Join-Path $PgBin "psql.exe") -h 127.0.0.1 -p $pgPort -U $pgUser -d $pgDb -q -X -v ON_ERROR_STOP=1 -f $sql | Out-Null
+  Assert-LastExit "psql (database.sql)"
+} else {
+  & (Join-Path $PgBin "pg_restore.exe") -h 127.0.0.1 -p $pgPort -U $pgUser -d $pgDb --no-owner --no-acl --exit-on-error $dump
+  Assert-LastExit "pg_restore"
+}
 
 # 4. Files
 Step "Chep uploads"

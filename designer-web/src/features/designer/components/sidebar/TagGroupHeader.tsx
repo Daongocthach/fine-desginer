@@ -1,7 +1,5 @@
 import type { CSSProperties, DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Box, Database } from 'lucide-react'
-import { Badge } from '@/common/components/ui/badge'
 import { Button } from '@/common/components/ui/button'
 import { SidebarCaret } from '@/common/components/ui/sidebar-panel'
 import { SimpleTooltip } from '@/common/components/ui/tooltip'
@@ -13,7 +11,6 @@ interface TagGroupHeaderProps {
   protocol?: string
   count: number
   collapsed: boolean
-  internal: boolean
   /** The first group has no divider above it. */
   first: boolean
   /** Copy pinned to the top of the list while scrolling: opaque, so rows slide under it. */
@@ -31,7 +28,6 @@ export function TagGroupHeader({
   protocol,
   count,
   collapsed,
-  internal,
   first,
   pinned = false,
   tooltip,
@@ -40,7 +36,6 @@ export function TagGroupHeader({
   onDragStart,
 }: TagGroupHeaderProps) {
   const { t } = useTranslation()
-  const Icon = internal ? Box : Database
 
   return (
     <div
@@ -56,26 +51,23 @@ export function TagGroupHeader({
         onDragStart={onDragStart}
         aria-expanded={!collapsed}
         aria-label={t('designer.dataTab.connectionGroup', { name })}
-        className="group/header flex h-8 w-full items-center justify-start gap-2 rounded-lg px-2 text-left hover:bg-accent/60"
+        className="group/header flex h-8 w-full items-center justify-start gap-2 rounded-md bg-muted/60 px-2 text-left hover:bg-accent focus-visible:bg-accent focus-visible:ring-0 focus-visible:ring-offset-0"
       >
-        <Icon className="size-3.5 shrink-0 text-foreground" aria-hidden="true" />
-        <SimpleTooltip content={tooltip}>
-          <span className="min-w-0 truncate text-sm font-semibold text-foreground">{name}</span>
+        <SidebarCaret open={!collapsed} />
+        {/* The name keeps its room; the protocol gives way first in a narrow sidebar. */}
+        <SimpleTooltip content={protocol ? `${tooltip} · ${protocol}` : tooltip}>
+          <span className="max-w-[75%] shrink-0 truncate text-xs font-semibold tracking-wide text-foreground uppercase">
+            {name}
+          </span>
         </SimpleTooltip>
         {protocol && (
-          <Badge
-            shape="soft"
-            variant="secondary"
-            data-group-protocol
-            className="shrink-0 px-1.5 py-0 text-2xs leading-[18px] font-normal"
-          >
+          <span data-group-protocol className="min-w-0 truncate text-2xs font-normal text-muted-foreground">
             {protocol}
-          </Badge>
+          </span>
         )}
-        <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
-          {count.toLocaleString()}
+        <span className="ml-auto shrink-0 text-2xs font-normal text-muted-foreground tabular-nums">
+          ({count.toLocaleString()})
         </span>
-        <SidebarCaret open={!collapsed} className="ml-auto" />
       </Button>
     </div>
   )

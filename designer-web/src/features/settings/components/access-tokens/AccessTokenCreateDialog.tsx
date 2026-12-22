@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Check, Plus, TriangleAlert } from 'lucide-react'
+import { Check, KeyRound, Plus, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FormErrorAlert, FormSelect, useFieldError } from '@/common/components/form'
 import { Alert, AlertDescription } from '@/common/components/ui/alert'
@@ -86,14 +86,21 @@ function AccessTokenCreateForm({ serverUrl, onClose }: Omit<AccessTokenCreateDia
     return (
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{t('settings.accessTokens.createdTitle')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('settings.accessTokens.createdDescription')}</DialogDescription>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <Check size={17} aria-hidden="true" />
+            </div>
+            <div>
+              <DialogTitle>{t('settings.accessTokens.createdTitle')}</DialogTitle>
+              <DialogDescription className="sr-only">{t('settings.accessTokens.createdDescription')}</DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
         <Alert variant="warning" className="rounded-xl border-warning/25 p-3 leading-5">
           <TriangleAlert aria-hidden="true" />
           <AlertDescription className="leading-5">{t('settings.accessTokens.onceWarning')}</AlertDescription>
         </Alert>
-        <CopyableCode label={t('settings.accessTokens.token')} value={token} />
+        <CopyableCode label={t('settings.accessTokens.token')} value={token} highlighted />
         <CopyableCode label={t('settings.accessTokens.claudeCode')} value={claudeMcpCommand(serverUrl, token)} />
         <DialogFooter>
           <Button type="button" onClick={onClose}>
@@ -108,8 +115,15 @@ function AccessTokenCreateForm({ serverUrl, onClose }: Omit<AccessTokenCreateDia
     <DialogContent className="max-w-lg">
       <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
         <DialogHeader>
-          <DialogTitle>{t('settings.accessTokens.createTitle')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('settings.accessTokens.createDescription')}</DialogDescription>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
+              <KeyRound size={17} aria-hidden="true" />
+            </div>
+            <div>
+              <DialogTitle>{t('settings.accessTokens.createTitle')}</DialogTitle>
+              <DialogDescription className="sr-only">{t('settings.accessTokens.createDescription')}</DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
         <Input
           enableSymbols

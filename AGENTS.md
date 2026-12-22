@@ -21,7 +21,7 @@ FineDesign là ứng dụng Web SCADA/HMI gồm:
 - `designer-server/`: NestJS + Prisma.
 - `database/`: PostgreSQL migrations, seed và tài liệu thiết kế.
 - `opcua-simulator/`: OPC UA server độc lập cho dev/test (node-opcua, pnpm riêng).
-- `deploy/site/`: đóng gói và cài offline tại nhà máy (Docker images, compose, script cài/nâng cấp/backup). Xem `docs/site-deployment.md`.
+- `deploy/native/`: **bộ cài chính thức** 1-click không cần Docker (Windows `.exe`, Linux `.run`, cập nhật code nhanh `build-update.sh` và xuất/ghi đè dữ liệu `export-data.sh` → `NHAP-DU-LIEU.bat`). Xem `docs/native-deployment.md`. *(Lưu ý: `deploy/site/` là bộ cài Docker cũ, không dùng cho máy Windows cài bản `.exe`.)*
 
 Luồng chính:
 

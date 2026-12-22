@@ -12,7 +12,7 @@ import {
   httpTableSettings,
   type HttpTableColumn,
 } from '@/features/widgets/utils/http-table.utils'
-import { InspectorHint, NumberControl, SelectControl, ToggleControl, TextControl } from './InspectorControls'
+import { NumberControl, SelectControl, ToggleControl, TextControl } from './InspectorControls'
 import { AdvancedStyleSection } from './widget-design/AdvancedStyleSection'
 import { AdvancedGeometryFields, Section } from './widget-design/DesignFields'
 import { GeometrySection } from './widget-design/GeometrySection'
@@ -69,13 +69,10 @@ export function HttpTableDesign({ widget, projectId, onConfigChange, widgets, on
           options={options}
           onChange={(value) => onConfigChange({ httpDatasource: value === NO_DATASOURCE ? '' : value })}
         />
-        {httpDatasources.length === 0 && <InspectorHint>{t('designer.httpTable.noHttpApis')}</InspectorHint>}
       </Section>
 
       <Section flat id="httpTableColumns" title={t('designer.httpTable.sections.columns')}>
-        {columns.length === 0 ? (
-          <InspectorHint>{t('designer.httpTable.noColumnsHint')}</InspectorHint>
-        ) : (
+        {columns.length > 0 && (
           <ul className="space-y-1.5">
             {columns.map((column, index) => (
               <ColumnRow

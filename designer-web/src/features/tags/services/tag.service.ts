@@ -6,6 +6,7 @@ import type {
   TagListPage,
   TagListPageParams,
   TagListSummary,
+  TagUsageFilter,
   TagPayload,
   TagUpdatePayload,
   TagValueConsumer,
@@ -19,18 +20,24 @@ export function listProjectTags(projectId: string, signal?: AbortSignal) {
   return api.get<Tag[]>(`/projects/${encodeURIComponent(projectId)}/tags`, { signal })
 }
 
-/** Tag counts per connection of a project, optionally filtered by `q`. */
-export function getProjectTagSummary(projectId: string, q?: string, signal?: AbortSignal) {
-  return api.get<TagListSummary>(withQuery(`/projects/${encodeURIComponent(projectId)}/tags/summary`, { q }), {
-    signal,
-  })
+/** Tag counts per connection of a project, optionally filtered by `q` and usage. */
+export function getProjectTagSummary(
+  projectId: string,
+  q?: string,
+  signal?: AbortSignal,
+  usage?: TagUsageFilter,
+) {
+  return api.get<TagListSummary>(
+    withQuery(`/projects/${encodeURIComponent(projectId)}/tags/summary`, { q, usage }),
+    { signal },
+  )
 }
 
 /** One page of a project's tags (list columns only), ordered by name. */
 export function listProjectTagPage(projectId: string, params: TagListPageParams, signal?: AbortSignal) {
-  const { q, datasourceId, offset, limit } = params
+  const { q, usage, datasourceId, offset, limit } = params
   return api.get<TagListPage>(
-    withQuery(`/projects/${encodeURIComponent(projectId)}/tags/page`, { q, datasourceId, offset, limit }),
+    withQuery(`/projects/${encodeURIComponent(projectId)}/tags/page`, { q, usage, datasourceId, offset, limit }),
     { signal },
   )
 }

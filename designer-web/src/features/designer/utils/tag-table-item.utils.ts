@@ -37,6 +37,12 @@ export function formatTypeBadge(type: string): string {
   return normalized.charAt(0).toUpperCase() + normalized.slice(1)
 }
 
+/** Connection tags are often named `<connection>.<path>`; the group header already shows the connection. */
+export function tagShortName(name: string, source: string): string {
+  const prefix = `${source}.`
+  return name.startsWith(prefix) && name.length > prefix.length ? name.slice(prefix.length) : name
+}
+
 export function toTableItem(tag: TagListItem, source: string): TableTagItem {
   return {
     id: tag.id,

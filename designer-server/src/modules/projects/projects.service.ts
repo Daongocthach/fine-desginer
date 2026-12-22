@@ -31,6 +31,7 @@ import {
   STARTER_GLOSSARY,
 } from './project-starter-glossary';
 import { TAG_LIST_ORDER, tagListWhere } from './tag-list-query';
+import { withTagUsageFilter } from './project-tag-usage-loader';
 
 @Injectable()
 export class ProjectsService {
@@ -280,14 +281,20 @@ export class ProjectsService {
    * these counts and each connection's rows are then loaded page by page.
    */
   async tagSummary(id: string, query: ProjectTagSearchQueryDto) {
-    const where = tagListWhere(id, query.q);
+    const where = await withTagUsageFilter(
+      this.prisma,
+      id,
+      tagListWhere(id, query.q),
+      query.usage,
+    );
+    const filtered = Boolean(query.q || query.usage);
     const [counts, total] = await Promise.all([
       this.prisma.tag.groupBy({
         by: ['datasourceId'],
         where,
         _count: { _all: true },
       }),
-      query.q
+      filtered
         ? this.prisma.tag.count({ where: { projectId: id } })
         : Promise.resolve(undefined),
     ]);
@@ -319,7 +326,12 @@ export class ProjectsService {
 
   /** One page of tags (list columns only), ordered by name. */
   async tagPage(id: string, query: ProjectTagPageQueryDto) {
-    const where = tagListWhere(id, query.q, query.datasourceId);
+    const where = await withTagUsageFilter(
+      this.prisma,
+      id,
+      tagListWhere(id, query.q, query.datasourceId),
+      query.usage,
+    );
     const [items, total] = await this.prisma.$transaction([
       this.prisma.tag.findMany({
         where,

@@ -3,9 +3,10 @@ export const tagKeys = {
   project: (projectId: string) => [...tagKeys.all, 'project', projectId] as const,
   /** Under `project`, so invalidating a project's tags refreshes the paged list as well. */
   list: (projectId: string) => [...tagKeys.project(projectId), 'list'] as const,
-  summary: (projectId: string, q: string) => [...tagKeys.list(projectId), 'summary', q] as const,
-  page: (projectId: string, q: string, datasourceId: string, offset: number, limit: number) =>
-    [...tagKeys.list(projectId), 'page', q, datasourceId, offset, limit] as const,
+  /** `usage` is the used/unused filter, '' for every tag. */
+  summary: (projectId: string, q: string, usage = '') => [...tagKeys.list(projectId), 'summary', q, usage] as const,
+  page: (projectId: string, q: string, datasourceId: string, offset: number, limit: number, usage = '') =>
+    [...tagKeys.list(projectId), 'page', q, datasourceId, offset, limit, usage] as const,
 }
 
 export const tagValueKeys = {

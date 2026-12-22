@@ -18,6 +18,7 @@ const accessTokensPage = lazy(() => import('@/pages/AccessTokensPage'))
 const feedbackPage = lazy(() => import('@/pages/FeedbackPage'))
 const helpCenterPage = lazy(() => import('@/pages/HelpCenterPage'))
 const guideArticlePage = lazy(() => import('@/pages/GuideArticlePage'))
+const errorLogsPage = lazy(() => import('@/pages/ErrorLogsPage'))
 const legalDocumentPage = lazy(() => import('@/pages/LegalDocumentPage'))
 const loginPage = lazy(() => import('@/pages/LoginPage'))
 const newProjectPage = lazy(() => import('@/pages/NewProjectPage'))
@@ -101,6 +102,7 @@ export const router = createBrowserRouter([
           { path: ROUTES.privacy, element: lazyRoute(legalDocumentPage, { documentKey: 'privacy' }) },
           { path: ROUTES.deviceInfo, element: lazyRoute(deviceInfoPage, {}) },
           { path: ROUTES.accessTokens, element: lazyRoute(accessTokensPage, {}) },
+          { path: ROUTES.errorLogs, element: lazyRoute(errorLogsPage, {}) },
           { path: ROUTES.profile, element: lazyRoute(profilePage, {}) },
         ],
       },

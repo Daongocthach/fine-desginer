@@ -436,6 +436,7 @@ export function RuntimeShell({
                           onWriteTag={writeTag}
                           callApi={callApi}
                           fetchHttp={fetchHttp}
+                          showErrors={false}
                         >
                           <main className="h-screen h-dvh max-h-dvh overflow-hidden bg-black text-foreground">
                             {(writeOutdated || hasNewerRelease(project.activePublicationId, publication.id)) && (

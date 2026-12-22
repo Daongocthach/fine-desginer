@@ -172,7 +172,6 @@ export function Model3DDesign({ widget, projectId, onChange, onConfigChange, wid
           value={settings.runtimeHighQuality}
           onChange={(runtimeHighQuality) => onConfigChange({ runtimeHighQuality })}
         />
-        <InspectorHint>{t('designer.model3d.runtimeHighQualityHint')}</InspectorHint>
         {settings.camera && (
           <div className="flex items-center justify-between gap-2">
             <InspectorHint>{t('designer.model3d.cameraSaved')}</InspectorHint>

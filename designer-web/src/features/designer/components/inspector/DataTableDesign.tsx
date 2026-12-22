@@ -15,14 +15,7 @@ import {
   type DataTableColumnConfig,
 } from '@/features/widgets/utils/data-table.utils'
 import { DataTableSourceSection } from './DataTableSourceSection'
-import {
-  InspectorHint,
-  NumberControl,
-  SegmentedControl,
-  SelectControl,
-  TextControl,
-  ToggleControl,
-} from './InspectorControls'
+import { NumberControl, SegmentedControl, SelectControl, TextControl, ToggleControl } from './InspectorControls'
 import { AdvancedStyleSection } from './widget-design/AdvancedStyleSection'
 import { AdvancedGeometryFields, Section } from './widget-design/DesignFields'
 import { GeometrySection } from './widget-design/GeometrySection'
@@ -60,17 +53,15 @@ export function DataTableDesign({ widget, projectId, onConfigChange, widgets, on
         onConfigChange={onConfigChange}
       />
 
-      <Section flat id="dataTableColumns" title={t('designer.dataTable.sections.columns')}>
-        {settings.columns.length === 0 ? (
-          <InspectorHint>{t('designer.dataTable.noColumnsHint')}</InspectorHint>
-        ) : (
+      {settings.columns.length > 0 && (
+        <Section flat id="dataTableColumns" title={t('designer.dataTable.sections.columns')}>
           <ul className="space-y-1.5">
             {settings.columns.map((column) => (
               <ColumnRow key={column.key} column={column} onChange={(patch) => updateColumn(column.key, patch)} />
             ))}
           </ul>
-        )}
-      </Section>
+        </Section>
+      )}
 
       <Section flat id="dataTableDisplay" title={t('designer.dataTable.sections.display')}>
         <TextControl

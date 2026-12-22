@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Sparkles } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { CountBadge } from '@/common/components/ui/count-badge'
 import {
   DropdownMenu,
@@ -10,7 +10,6 @@ import {
 } from '@/common/components/ui/dropdown-menu'
 import type { DesignerWidget, WidgetBinding, WidgetConfig } from '@/features/widgets/types'
 import { InspectorAddButton } from '../inspector/InspectorButtons'
-import { InspectorHint } from '../inspector/InspectorControls'
 import type { TagOption } from '../../utils/tag-picker.utils'
 import {
   defaultMotionSettings,
@@ -103,12 +102,11 @@ export function MotionEffectsPanel({
   return (
     <div className="space-y-1.5 border-t border-border/50 pt-2" aria-label={t('designer.binding.effects')}>
       <p className="flex h-6 items-center gap-1.5 text-xs text-muted-foreground select-none">
-        <Sparkles size={13} aria-hidden="true" className="shrink-0" />
         <span className="flex-1">{t('designer.binding.effects')}</span>
         {bound.length > 0 && <CountBadge value={bound.length} />}
       </p>
 
-      {bound.length + pending.length > 0 ? (
+      {bound.length + pending.length > 0 && (
         <ul className="space-y-1.5">
           {bound.map(({ kind, index }) => (
             <MotionEffectCard
@@ -136,11 +134,7 @@ export function MotionEffectsPanel({
             />
           ))}
         </ul>
-      ) : (
-        <InspectorHint>{t(`${P}.empty`)}</InspectorHint>
       )}
-
-      {bound.length > 0 && <InspectorHint>{t(`${P}.previewOnly`)}</InspectorHint>}
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild disabled={disabled}>

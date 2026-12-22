@@ -7,6 +7,7 @@ export type {
   TagListPage,
   TagListPageParams,
   TagListSummary,
+  TagUsageFilter,
   TagPayload,
   TagUpdatePayload,
 } from './tag.types'
